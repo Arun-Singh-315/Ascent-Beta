@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/dimension_tokens.dart';
 import '../../app/theme/glass_theme.dart';
-import '../../app/theme/shared_control_tokens.dart';
 import '../../app/theme/text_styles.dart';
 
 /// The core button variants in the Ascent design system.
@@ -295,24 +295,21 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
       bg = _pressed ? g.recessed : Colors.transparent;
       fg = g.ink;
     } else if (isPrimary) {
-      final blue = Theme.of(context).brightness == Brightness.dark
-          ? SharedControlColors.actionBlueDark
-          : SharedControlColors.actionBlue;
-      bg = Color.alphaBlend(
-        blue.withValues(
-          alpha: _pressed ? (g.monochrome != null ? .14 : .18) : .10,
-        ),
-        Theme.of(context).colorScheme.surface,
-      );
-      fg =
-          g.monochrome != null &&
-              Theme.of(context).brightness == Brightness.light
-          ? SharedControlColors.actionBlueInkLight
-          : blue;
-      border = Border.all(color: blue.withValues(alpha: .18), width: .8);
+      // The one main action: filled navy with a white label (CLAUDE.md
+      // §6.3), so it always reads as the button to press.
+      final t = context.tokens;
+      bg = _pressed
+          ? Color.alphaBlend(Colors.black.withValues(alpha: .14), t.actionFill)
+          : t.actionFill;
+      fg = t.onAction;
     } else if (isDestructive) {
-      bg = _pressed ? g.destructivePressed : g.destructiveBg;
-      fg = g.destructiveFg;
+      // Destructive is a quiet red label on a neutral fill: never the loudest
+      // thing on a screen. Confirm dialogs carry the strong red.
+      final t = context.tokens;
+      bg = _pressed
+          ? Color.alphaBlend(t.danger.withValues(alpha: .12), t.recessed)
+          : t.recessed;
+      fg = t.danger;
     } else if (isTonal) {
       final baseBg = g.tonalBg;
       bg = _pressed
