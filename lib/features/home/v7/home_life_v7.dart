@@ -128,16 +128,16 @@ class _Panel extends StatelessWidget {
       key: ValueKey('home_life_$id'),
       padding: _Unpadded.of(context)
           ? EdgeInsets.zero
-          : const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          : const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: Color.alphaBlend(color.withValues(alpha: .05), t.region),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(28),
           border: Border.all(
             color: Color.alphaBlend(color.withValues(alpha: .18), t.separator),
           ),
         ),
-        child: Padding(padding: const EdgeInsets.all(16), child: child),
+        child: Padding(padding: const EdgeInsets.all(18), child: child),
       ),
     );
   }
@@ -292,7 +292,7 @@ class _Pair extends StatelessWidget {
           );
         }
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,

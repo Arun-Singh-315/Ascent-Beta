@@ -39,6 +39,8 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
     required this.region,
     required this.line,
     required this.lineFaint,
+    required this.oceanTop,
+    required this.oceanBottom,
     required this.zones,
   });
 
@@ -95,6 +97,10 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
   final Color line;
   final Color lineFaint;
 
+  /// Home sections' edge: a soft sky-to-sea gradient.
+  final Color oceanTop;
+  final Color oceanBottom;
+
   /// Background tint for each Home zone, before it is mixed into [canvas].
   final Map<HomeZone, Color> zones;
 
@@ -128,6 +134,8 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
     region: CalmBluePalette.region,
     line: CalmBluePalette.line,
     lineFaint: CalmBluePalette.lineFaint,
+    oceanTop: CalmBluePalette.oceanTop,
+    oceanBottom: CalmBluePalette.oceanBottom,
     zones: {
       HomeZone.now: CalmBluePalette.zoneNow,
       HomeZone.plan: CalmBluePalette.zonePlan,
@@ -165,6 +173,8 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
     region: CalmBluePalette.darkRegion,
     line: CalmBluePalette.darkLine,
     lineFaint: CalmBluePalette.darkLineFaint,
+    oceanTop: CalmBluePalette.darkOceanTop,
+    oceanBottom: CalmBluePalette.darkOceanBottom,
     zones: {
       HomeZone.now: CalmBluePalette.darkZoneNow,
       HomeZone.plan: CalmBluePalette.darkZonePlan,
@@ -204,6 +214,8 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
         region: region,
         line: line,
         lineFaint: lineFaint,
+        oceanTop: oceanTop,
+        oceanBottom: oceanBottom,
         zones: zones,
       );
 
@@ -239,6 +251,8 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
       region: c(region, other.region),
       line: c(line, other.line),
       lineFaint: c(lineFaint, other.lineFaint),
+      oceanTop: c(oceanTop, other.oceanTop),
+      oceanBottom: c(oceanBottom, other.oceanBottom),
       zones: {
         for (final z in HomeZone.values) z: c(zones[z]!, other.zones[z]!),
       },

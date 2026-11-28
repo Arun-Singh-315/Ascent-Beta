@@ -40,7 +40,12 @@ class AppTextField extends StatelessWidget {
     this.contentPadding,
     this.style,
     this.hintStyle,
+    this.radius,
   });
+
+  /// Corner radius; defaults to the field radius. Home's capture bar uses a
+  /// fully round one.
+  final double? radius;
 
   final TextEditingController? controller;
   final String? initialValue;
@@ -77,30 +82,22 @@ class AppTextField extends StatelessWidget {
     final resolvedErrorColor = colorScheme.error;
 
     final defaultBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(Rd.field),
-      borderSide: BorderSide(
-        color: resolvedBorderColor,
-        width: 1.0,
-      ),
+      borderRadius: BorderRadius.circular(radius ?? Rd.field),
+      borderSide: BorderSide(color: resolvedBorderColor, width: 1.0),
     );
 
     final focusedBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(Rd.field),
-      borderSide: BorderSide(
-        color: resolvedFocusColor,
-        width: 1.5,
-      ),
+      borderRadius: BorderRadius.circular(radius ?? Rd.field),
+      borderSide: BorderSide(color: resolvedFocusColor, width: 1.5),
     );
 
     final errorBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(Rd.field),
-      borderSide: BorderSide(
-        color: resolvedErrorColor,
-        width: 1.0,
-      ),
+      borderRadius: BorderRadius.circular(radius ?? Rd.field),
+      borderSide: BorderSide(color: resolvedErrorColor, width: 1.0),
     );
 
-    final effectiveTextStyle = style ??
+    final effectiveTextStyle =
+        style ??
         TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w500,
@@ -108,7 +105,8 @@ class AppTextField extends StatelessWidget {
           letterSpacing: -0.1,
         );
 
-    final effectiveHintStyle = hintStyle ??
+    final effectiveHintStyle =
+        hintStyle ??
         TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w400,
@@ -126,7 +124,8 @@ class AppTextField extends StatelessWidget {
       labelStyle: effectiveHintStyle,
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
-      contentPadding: contentPadding ??
+      contentPadding:
+          contentPadding ??
           EdgeInsets.symmetric(
             horizontal: prefixIcon != null ? 12 : 16,
             vertical: 14,

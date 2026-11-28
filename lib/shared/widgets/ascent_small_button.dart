@@ -120,18 +120,17 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
                   width: widget.expanded ? double.infinity : null,
                   alignment: widget.expanded ? Alignment.center : null,
                   constraints: BoxConstraints(
-                    minHeight: widget.expanded ? 48 : 32,
+                    minHeight: widget.expanded ? 50 : 34,
                   ),
                   padding: EdgeInsets.symmetric(
                     horizontal: widget.style == AscentSmallButtonStyle.ghost
-                        ? 4
-                        : 11,
+                        ? 6
+                        : 14,
                   ),
                   decoration: BoxDecoration(
                     color: bg,
-                    borderRadius: BorderRadius.circular(
-                      widget.expanded ? 14 : 8,
-                    ),
+                    // Pill shaped: soft, round, clearly a button.
+                    borderRadius: BorderRadius.circular(999),
                     border: Border.all(color: edge),
                   ),
                   child: Row(

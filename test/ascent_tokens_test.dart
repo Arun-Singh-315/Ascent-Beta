@@ -125,8 +125,8 @@ void main() {
     expect(AscentTextStyles.greeting.fontFamily, startsWith('InterTight'));
     expect(AscentTextStyles.value.fontFamily, startsWith('InterTight'));
     expect(AscentTextStyles.row.fontFamily, startsWith('Inter'));
-    expect(AscentTextStyles.row.fontSize, 14.5);
+    expect(AscentTextStyles.row.fontSize, 16);
     expect(AscentTextStyles.thought.fontFamily, isNot(startsWith('InterTight')));
-    expect(AscentTextStyles.button.fontSize, 12.5);
+    expect(AscentTextStyles.button.fontSize, 14);
   });
 }

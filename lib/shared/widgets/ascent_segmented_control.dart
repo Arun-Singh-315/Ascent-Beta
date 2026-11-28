@@ -80,10 +80,10 @@ class AscentSegmentedControl<T> extends StatelessWidget {
     final t = context.tokens;
     final reduce = MediaQuery.disableAnimationsOf(context);
     return Container(
-      padding: const EdgeInsets.all(2),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         border: Border.all(color: t.line),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         children: [
@@ -101,7 +101,7 @@ class AscentSegmentedControl<T> extends StatelessWidget {
                   child: ConstrainedBox(
                     // 26 pt drawn; the row's padding and edge make 32, and
                     // the surrounding layout leaves room for a 44 pt touch.
-                    constraints: const BoxConstraints(minHeight: 30),
+                    constraints: const BoxConstraints(minHeight: 34),
                     child: AnimatedContainer(
                       duration: Duration(milliseconds: reduce ? 0 : 200),
                       curve: Curves.easeOutCubic,
@@ -111,7 +111,7 @@ class AscentSegmentedControl<T> extends StatelessWidget {
                         color: s.value == selected
                             ? t.actionTint
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,

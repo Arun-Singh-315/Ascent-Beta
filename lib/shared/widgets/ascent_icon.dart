@@ -17,6 +17,7 @@ enum AscentGlyph {
   money,
   promise,
   walk,
+  travel,
   life,
   chevron,
   plus,
@@ -50,6 +51,8 @@ const _paths = <AscentGlyph, String>{
       '<path d="M12 3.8 14 6l3-.2.4 3 2.4 1.9-1.4 2.7.7 3-2.9.9-1.3 2.7-2.9-1.1-2.9 1.1-1.3-2.7-2.9-.9.7-3L4.2 10.7l2.4-1.9.4-3 3 .2z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m9.3 12.2 1.9 1.9 3.6-3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
   AscentGlyph.walk:
       '<path d="M8.5 15.5c-1.6 0-2.5-1.8-2.5-4.2S7 6.5 8.7 6.5s2.3 2.3 2.1 4.6c-.2 2.5-.8 4.4-2.3 4.4zM15.5 19.5c-1.5 0-2.3-1.9-2.1-4.4.2-2.3.8-4.6 2.4-4.6S18 12.8 18 15.2s-.9 4.3-2.5 4.3z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5"/>',
+  AscentGlyph.travel:
+      '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/>',
   AscentGlyph.life:
       '<path d="M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 12.5h2.3l1.2-2 1.8 4 1.2-2h2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
   AscentGlyph.chevron:

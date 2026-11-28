@@ -11,13 +11,16 @@ class HomeRegion extends StatelessWidget {
   const HomeRegion({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    this.padding = const EdgeInsets.all(18),
+    this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 22),
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry margin;
+
+  /// Corner radius of every Home section: round and soft.
+  static const radius = 28.0;
 
   /// The section's colour as seen on the page (its soft fill over the
   /// canvas), for fades that blend a scrolling list into the section.
@@ -29,15 +32,28 @@ class HomeRegion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    // A 1.2 pt ocean edge (sky into sea) around the soft fill.
     return Padding(
       padding: margin,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: t.region,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: t.separator),
+          borderRadius: BorderRadius.circular(radius),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [t.oceanTop, t.oceanBottom],
+          ),
         ),
-        child: Padding(padding: padding, child: child),
+        child: Padding(
+          padding: const EdgeInsets.all(1.2),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: solid(context),
+              borderRadius: BorderRadius.circular(radius - 1.2),
+            ),
+            child: Padding(padding: padding, child: child),
+          ),
+        ),
       ),
     );
   }

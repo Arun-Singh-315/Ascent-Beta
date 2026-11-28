@@ -340,6 +340,7 @@ class _CaptureCardState extends ConsumerState<CaptureCard> {
       textInputAction: TextInputAction.done,
       onSubmitted: (_) => _save(),
       fillColor: widget.bar ? t.region : null,
+      radius: widget.bar ? 28 : null,
       prefixIcon: widget.bar
           ? Padding(
               padding: const EdgeInsets.only(left: 12, right: 4),

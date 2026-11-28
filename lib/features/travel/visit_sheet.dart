@@ -486,14 +486,13 @@ class _Detail extends ConsumerWidget {
             minLines: 2,
             textCapitalization: TextCapitalization.sentences,
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: AscentButton.ghost(
-              key: const ValueKey('visit_note_save'),
-              label: 'Save note',
-              compact: true,
-              onPressed: onSaveNote,
-            ),
+          const SizedBox(height: AppSpace.s8),
+          AscentButton.primary(
+            key: const ValueKey('visit_note_save'),
+            label: 'Save note',
+            icon: Icons.check_rounded,
+            expanded: true,
+            onPressed: onSaveNote,
           ),
         ] else if ((visit.note ?? '').isNotEmpty) ...[
           const SizedBox(height: AppSpace.s12),

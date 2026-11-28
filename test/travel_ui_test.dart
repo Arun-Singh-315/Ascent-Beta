@@ -294,13 +294,15 @@ void main() {
     await tearDownAll(t);
   });
 
-  testWidgets('Home card: hidden until a visit waits, then asks once', (
+  testWidgets('Home card: quick capture, then asks once about a visit', (
     t,
   ) async {
     await setUpWith();
     await t.pumpWidget(app(const Scaffold(body: HomeTravelCard())));
     await flush(t);
-    expect(find.byKey(const ValueKey('home_travel_card')), findsNothing);
+    // Always there once Travel is on: one tap saves where you are.
+    expect(find.byKey(const ValueKey('home_travel_card')), findsOneWidget);
+    expect(find.text('Save where you are'), findsOneWidget);
     late String v;
     travel.addVisit(name: 'Thalassa').then((id) => v = id);
     await flush(t);
@@ -309,7 +311,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('prompt_skip')));
     await flush(t);
     expect((await t.runAsync(() => travel.visit(v)))!.settled, isTrue);
-    expect(find.byKey(const ValueKey('home_travel_card')), findsNothing);
+    expect(find.text('Any bill to add?'), findsNothing);
     await tearDownAll(t);
   });
 

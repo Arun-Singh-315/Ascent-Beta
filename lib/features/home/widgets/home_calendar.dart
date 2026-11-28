@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../v7/home_region.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -106,138 +108,121 @@ class _HomeCalendarState extends ConsumerState<HomeCalendar> {
     );
     final agenda = on(selected);
     final dateKey = DateFormat('yyyy-MM-dd').format(selected);
-    return Padding(
+    // The same soft, ocean-edged section as the rest of Home.
+    return HomeRegion(
       key: const ValueKey('home_calendar'),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.s16,
-        0,
-        AppSpace.s16,
-        AppSpace.s20,
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: g.surface,
-          borderRadius: AppGeometry.roundedr20,
-          border: Border.all(color: g.line),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.s16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
+      child: Padding(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'This week',
+                      style: AscentTextStyles.homeTitle.copyWith(color: g.ink),
+                    ),
+                  ),
+                ),
+                AscentButton.ghost(
+                  key: const ValueKey('home_calendar_open'),
+                  label: 'Calendar',
+                  compact: true,
+                  onPressed: () => context.open('/calendar?date=$dateKey'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.s8),
+            LayoutBuilder(
+              builder: (context, box) {
+                Widget cell(DateTime d) => AscentCalendarDay(
+                  key: ValueKey(
+                    'home_calendar_day_${DateFormat('yyyy-MM-dd').format(d)}',
+                  ),
+                  date: d,
+                  weekdayLabel: DateFormat('E').format(d).substring(0, 1),
+                  today: d == today,
+                  selected: d == selected,
+                  hasScheduledItems: on(d).isNotEmpty,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _selected = d);
+                  },
+                );
+                // Large text or a narrow screen: scroll the week instead
+                // of squeezing seven days into the width.
+                final roomy =
+                    box.maxWidth / 7 >= 44 &&
+                    MediaQuery.textScalerOf(context).scale(1) < 1.45;
+                if (roomy) {
+                  return Row(
+                    children: [for (final d in days) Expanded(child: cell(d))],
+                  );
+                }
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      for (final d in days) SizedBox(width: 64, child: cell(d)),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: AppSpace.s12),
+            Divider(height: 1, thickness: 1, color: g.line),
+            if (agenda.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.event_available_outlined,
+                      size: 18,
+                      color: g.inkSecondary,
+                    ),
+                    const SizedBox(width: AppSpace.s12),
+                    Expanded(
                       child: Text(
-                        'This week',
-                        style: AscentTextStyles.homeTitle.copyWith(
-                          color: g.ink,
+                        selected == today
+                            ? 'Nothing scheduled today'
+                            : 'Nothing on ${DateFormat('EEEE').format(selected)}',
+                        style: AscentTextStyles.body.copyWith(
+                          color: g.inkSecondary,
                         ),
                       ),
                     ),
-                  ),
-                  AscentButton.ghost(
-                    key: const ValueKey('home_calendar_open'),
-                    label: 'Calendar',
+                    AscentButton.ghost(
+                      key: const ValueKey('home_calendar_add'),
+                      label: 'Add',
+                      compact: true,
+                      onPressed: () =>
+                          showMultiDayTodoSheet(context, [selected]),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              for (final (i, e) in agenda.take(4).indexed) ...[
+                if (i > 0)
+                  Divider(height: 1, thickness: 1, indent: 30, color: g.line),
+                _AgendaRow(entry: e),
+              ],
+              if (agenda.length > 4)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: AscentButton.ghost(
+                    label: 'Show all ${agenda.length}',
                     compact: true,
                     onPressed: () => context.open('/calendar?date=$dateKey'),
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpace.s8),
-              LayoutBuilder(
-                builder: (context, box) {
-                  Widget cell(DateTime d) => AscentCalendarDay(
-                    key: ValueKey(
-                      'home_calendar_day_${DateFormat('yyyy-MM-dd').format(d)}',
-                    ),
-                    date: d,
-                    weekdayLabel: DateFormat('E').format(d).substring(0, 1),
-                    today: d == today,
-                    selected: d == selected,
-                    hasScheduledItems: on(d).isNotEmpty,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _selected = d);
-                    },
-                  );
-                  // Large text or a narrow screen: scroll the week instead
-                  // of squeezing seven days into the width.
-                  final roomy =
-                      box.maxWidth / 7 >= 44 &&
-                      MediaQuery.textScalerOf(context).scale(1) < 1.45;
-                  if (roomy) {
-                    return Row(
-                      children: [
-                        for (final d in days) Expanded(child: cell(d)),
-                      ],
-                    );
-                  }
-                  return SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    child: Row(
-                      children: [
-                        for (final d in days)
-                          SizedBox(width: 64, child: cell(d)),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: AppSpace.s12),
-              Divider(height: 1, thickness: 1, color: g.line),
-              if (agenda.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.event_available_outlined,
-                        size: 18,
-                        color: g.inkSecondary,
-                      ),
-                      const SizedBox(width: AppSpace.s12),
-                      Expanded(
-                        child: Text(
-                          selected == today
-                              ? 'Nothing scheduled today'
-                              : 'Nothing on ${DateFormat('EEEE').format(selected)}',
-                          style: AscentTextStyles.body.copyWith(
-                            color: g.inkSecondary,
-                          ),
-                        ),
-                      ),
-                      AscentButton.ghost(
-                        key: const ValueKey('home_calendar_add'),
-                        label: 'Add',
-                        compact: true,
-                        onPressed: () =>
-                            showMultiDayTodoSheet(context, [selected]),
-                      ),
-                    ],
-                  ),
-                )
-              else ...[
-                for (final (i, e) in agenda.take(4).indexed) ...[
-                  if (i > 0)
-                    Divider(height: 1, thickness: 1, indent: 30, color: g.line),
-                  _AgendaRow(entry: e),
-                ],
-                if (agenda.length > 4)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: AscentButton.ghost(
-                      label: 'Show all ${agenda.length}',
-                      compact: true,
-                      onPressed: () => context.open('/calendar?date=$dateKey'),
-                    ),
-                  ),
-              ],
+                ),
             ],
-          ),
+          ],
         ),
       ),
     );

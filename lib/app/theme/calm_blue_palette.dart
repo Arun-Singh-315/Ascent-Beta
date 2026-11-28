@@ -179,6 +179,12 @@ abstract final class CalmBluePalette {
   static const line = Color(0xFFE2E9F3);
   static const darkLine = Color(0xFF18212E);
   static const lineFaint = Color(0xFFE7EDF5);
+
+  // Ocean edge for Home sections: sky at the top into a deeper sea blue.
+  static const oceanTop = Color(0x8CA9D6F2);
+  static const oceanBottom = Color(0x8C3E8CC4);
+  static const darkOceanTop = Color(0x8C3D6F94);
+  static const darkOceanBottom = Color(0x8C1F4D73);
   static const darkLineFaint = Color(0xFF151E2A);
 
   // ── Home summary panel (deep navy, same in both themes' spirit) ──────────
