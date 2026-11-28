@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/theme/glass_theme.dart';
 import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/promises/promise_providers.dart';
@@ -11,8 +10,9 @@ import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../promise_copy.dart';
 import '../promise_sheet.dart';
-import 'promise_dots.dart';
-
+import '../../../app/theme/ascent_tokens.dart';
+import '../../../shared/widgets/ascent_icon.dart';
+import 'promise_calendar.dart';
 
 /// Answers today (or yesterday) for a promise, with haptics, Undo and a
 /// small celebration at milestones.
@@ -58,39 +58,52 @@ Future<void> answerPromise(
   }
 }
 
-/// The big state of one promise. Also used on the detail screen.
+/// One promise, laid out so the next step is obvious: what it is, how far
+/// along (a progress bar and three numbers), today's question with a filled
+/// Kept it button, the next milestone, and the last two weeks as a
+/// calendar. Also the top of the detail.
 class PromiseHero extends ConsumerWidget {
-  const PromiseHero({super.key, required this.view, this.linkToDetail = true});
+  const PromiseHero({
+    super.key,
+    required this.view,
+    this.linkToDetail = true,
+    this.calendarDays = 14,
+  });
   final PromiseView view;
   final bool linkToDetail;
 
+  /// Days of calendar to show; null hides it (the detail shows the run).
+  final int? calendarDays;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final g = context.glass;
-    final gold = promiseTint(context);
+    final t = context.tokens;
     final p = view.progress;
     final finished = view.promise.status == 'done';
-    final facts = promiseFacts(p);
+    final milestone = finished ? null : promiseMilestoneLine(p);
     final header = Row(
       children: [
         Container(
           width: 30,
           height: 30,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: gold.withValues(alpha: .14),
-            borderRadius: BorderRadius.circular(8),
+            color: t.commit.withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(9),
           ),
-          child: Icon(Icons.handshake_outlined, size: 18, color: gold),
+          child: AscentIcon(AscentGlyph.promise, size: 17, color: t.commit),
         ),
-        const SizedBox(width: AppSpace.s8),
+        const SizedBox(width: 10),
         Expanded(
           child: Text(
-            finished ? 'Promise kept' : 'Promise · ${promiseDayLabel(p)}',
-            style: AscentTextStyles.caption.copyWith(color: g.inkSecondary),
+            finished
+                ? 'PROMISE KEPT'
+                : 'PROMISE · ${promiseDayLabel(p).toUpperCase()}',
+            style: AscentTextStyles.eyebrow.copyWith(color: t.commit),
           ),
         ),
         if (linkToDetail)
-          Icon(Icons.chevron_right_rounded, color: g.inkMuted, size: 22),
+          AscentIcon(AscentGlyph.chevron, size: 16, color: t.labelTertiary),
       ],
     );
     return Column(
@@ -104,54 +117,29 @@ class PromiseHero extends ConsumerWidget {
               key: ValueKey('promise_open_${view.id}'),
               borderRadius: BorderRadius.circular(12),
               onTap: () => showPromiseDetail(context, view.id),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
                 child: ExcludeSemantics(child: header),
               ),
             ),
           )
         else
           header,
-        const SizedBox(height: AppSpace.s8),
+        const SizedBox(height: 6),
         Text(
           view.title,
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
-          style: AscentTextStyles.pageTitle.copyWith(color: g.ink),
-        ),
-        const SizedBox(height: AppSpace.s16),
-        PromiseDots(progress: p),
-        if (facts.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.s12),
-          Wrap(
-            spacing: AppSpace.s12,
-            runSpacing: AppSpace.s4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final (i, f) in facts.indexed)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (i == 0 && p.streak > 1) ...[
-                      Icon(
-                        Icons.local_fire_department_rounded,
-                        size: 16,
-                        color: g.warningInk,
-                      ),
-                      const SizedBox(width: 2),
-                    ],
-                    Text(
-                      f,
-                      style: AscentTextStyles.caption.copyWith(
-                        color: g.inkSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-            ],
+          style: AscentTextStyles.greeting.copyWith(
+            color: t.label,
+            fontSize: 24,
           ),
-        ],
-        const SizedBox(height: AppSpace.s16),
+        ),
+        const SizedBox(height: 14),
+        _ProgressLine(p: p),
+        const SizedBox(height: 14),
+        _Stats(p: p),
+        const SizedBox(height: 16),
         AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
@@ -161,6 +149,187 @@ class PromiseHero extends ConsumerWidget {
             view: view,
           ),
         ),
+        if (milestone != null) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Icon(Icons.flag_rounded, size: 18, color: t.commit),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  milestone,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (calendarDays != null) ...[
+          const SizedBox(height: 18),
+          Text(
+            calendarDays! <= 7
+                ? 'THIS WEEK'
+                : calendarDays! <= 14
+                ? 'LAST 2 WEEKS'
+                : 'LAST $calendarDays DAYS',
+            style: AscentTextStyles.eyebrow.copyWith(color: t.labelTertiary),
+          ),
+          const SizedBox(height: 8),
+          PromiseCalendar(view: view, recentDays: calendarDays),
+        ],
+        if (linkToDetail) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AscentButton.ghost(
+              key: ValueKey('promise_see_all_${view.id}'),
+              label: 'See every day and edit',
+              icon: Icons.chevron_right_rounded,
+              iconAtEnd: true,
+              compact: true,
+              onPressed: () => showPromiseDetail(context, view.id),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// "Day 7 of 21" and "14 days to go" over a progress bar.
+class _ProgressLine extends StatelessWidget {
+  const _ProgressLine({required this.p});
+  final PromiseProgress p;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final left = p.daysLeft;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          runSpacing: 2,
+          children: [
+            Text(
+              promiseDayLabel(p),
+              style: AscentTextStyles.label.copyWith(color: t.label),
+            ),
+            Text(
+              left == null
+                  ? 'No end date'
+                  : left == 0
+                  ? 'Last day'
+                  : '$left ${left == 1 ? 'day' : 'days'} to go',
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+          ],
+        ),
+        if (p.length != null) ...[
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 8,
+              child: LinearProgressIndicator(
+                value: (p.dayNumber / p.length!).clamp(0.0, 1.0),
+                color: t.commit,
+                backgroundColor: t.lineFaint,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Streak, kept and grace left as three readable numbers.
+class _Stats extends StatelessWidget {
+  const _Stats({required this.p});
+  final PromiseProgress p;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    Widget stat(IconData icon, Color c, String value, String label) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: .08),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 16, color: c),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      value,
+                      style: AscentTextStyles.value.copyWith(color: c),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.meta.copyWith(
+                color: t.labelSecondary,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    final tiles = [
+      stat(
+        Icons.local_fire_department_rounded,
+        t.warning,
+        '${p.streak}',
+        'day streak',
+      ),
+      stat(Icons.check_circle_rounded, t.success, '${p.kept}', 'kept'),
+      stat(Icons.shield_rounded, t.action, '${p.graceLeft}', 'grace left'),
+    ];
+    // Large text: one number per line, so labels never squeeze.
+    if (MediaQuery.textScalerOf(context).scale(10) > 13) {
+      return Column(
+        children: [
+          for (final (i, w) in tiles.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Row(children: [w]),
+          ],
+        ],
+      );
+    }
+    return Row(
+      children: [
+        stat(
+          Icons.local_fire_department_rounded,
+          t.warning,
+          '${p.streak}',
+          p.streak == 1 ? 'day streak' : 'day streak',
+        ),
+        const SizedBox(width: 8),
+        stat(Icons.check_circle_rounded, t.success, '${p.kept}', 'kept'),
+        const SizedBox(width: 8),
+        stat(Icons.shield_rounded, t.action, '${p.graceLeft}', 'grace left'),
       ],
     );
   }
@@ -172,91 +341,126 @@ class _Actions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final g = context.glass;
+    final t = context.tokens;
     final p = view.progress;
     final service = ref.read(promiseServiceProvider);
-    if (view.promise.status == 'done') {
-      return Column(
+    Widget block({
+      required String question,
+      required String hint,
+      required Widget child,
+      Color? tint,
+    }) => Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: (tint ?? t.commit).withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: (tint ?? t.commit).withValues(alpha: .2)),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            promiseFinishLine(p),
-            style: AscentTextStyles.body.copyWith(color: g.ink),
+            question,
+            style: AscentTextStyles.section.copyWith(
+              color: t.label,
+              fontSize: 17,
+            ),
           ),
-          const SizedBox(height: AppSpace.s12),
-          AscentButton.primary(
-            key: const ValueKey('promise_again'),
-            label: 'Promise again',
-            icon: Icons.replay_rounded,
-            expanded: true,
-            onPressed: () => service.renew(view.id),
+          const SizedBox(height: 2),
+          Text(
+            hint,
+            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
           ),
+          const SizedBox(height: 12),
+          child,
         ],
+      ),
+    );
+    if (view.promise.status == 'done') {
+      return block(
+        question: 'You did it.',
+        hint: promiseFinishLine(p),
+        tint: t.success,
+        child: AscentButton.primary(
+          key: const ValueKey('promise_again'),
+          label: 'Promise again',
+          icon: Icons.replay_rounded,
+          expanded: true,
+          onPressed: () => service.renew(view.id),
+        ),
       );
     }
     if (p.yesterdayOpen) {
       final yesterday = DateTime.now().subtract(const Duration(days: 1));
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'How did yesterday go?',
-            style: AscentTextStyles.body.copyWith(color: g.ink),
-          ),
-          const SizedBox(height: AppSpace.s8),
-          _Pair(
-            keptKey: const ValueKey('promise_yesterday_kept'),
-            missedKey: const ValueKey('promise_yesterday_missed'),
-            keptLabel: 'I kept it',
-            missedLabel: 'I missed it',
-            onKept: () =>
-                answerPromise(context, ref, view, 'kept', day: yesterday),
-            onMissed: () =>
-                answerPromise(context, ref, view, 'missed', day: yesterday),
-          ),
-        ],
+      return block(
+        question: 'Did you keep it yesterday?',
+        hint: 'Yesterday is still open. Answer it so your streak counts.',
+        child: _Pair(
+          keptKey: const ValueKey('promise_yesterday_kept'),
+          missedKey: const ValueKey('promise_yesterday_missed'),
+          keptLabel: 'I kept it',
+          missedLabel: 'I missed it',
+          onKept: () =>
+              answerPromise(context, ref, view, 'kept', day: yesterday),
+          onMissed: () =>
+              answerPromise(context, ref, view, 'missed', day: yesterday),
+        ),
       );
     }
     if (!p.answeredToday) {
-      return _Pair(
-        keptKey: const ValueKey('promise_kept'),
-        missedKey: const ValueKey('promise_missed'),
-        keptLabel: 'Kept it',
-        missedLabel: 'Not today',
-        onKept: () => answerPromise(context, ref, view, 'kept'),
-        onMissed: () => answerPromise(context, ref, view, 'missed'),
+      return block(
+        question: 'Did you keep it today?',
+        hint: 'Answer once each evening. You can undo it.',
+        child: _Pair(
+          keptKey: const ValueKey('promise_kept'),
+          missedKey: const ValueKey('promise_missed'),
+          keptLabel: 'Kept it',
+          missedLabel: 'Not today',
+          onKept: () => answerPromise(context, ref, view, 'kept'),
+          onMissed: () => answerPromise(context, ref, view, 'missed'),
+        ),
       );
     }
     final kept = p.keptToday;
-    return Row(
-      children: [
-        Icon(
-          kept ? Icons.check_circle_rounded : Icons.nights_stay_outlined,
-          color: kept ? g.successInk : g.inkSecondary,
-          size: 22,
-        ),
-        const SizedBox(width: AppSpace.s8),
-        Expanded(
-          child: Text(
-            promiseAnsweredLine(p),
-            style: AscentTextStyles.body.copyWith(color: g.ink),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+      decoration: BoxDecoration(
+        color: (kept ? t.success : t.labelTertiary).withValues(alpha: .09),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            kept ? Icons.check_circle_rounded : Icons.nights_stay_rounded,
+            color: kept ? t.success : t.labelSecondary,
+            size: 26,
           ),
-        ),
-        AscentButton.ghost(
-          key: const ValueKey('promise_undo'),
-          label: 'Undo',
-          compact: true,
-          onPressed: () {
-            HapticFeedback.selectionClick();
-            service.clearCheckIn(view.id, DateTime.now());
-          },
-        ),
-      ],
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              promiseAnsweredLine(p),
+              style: AscentTextStyles.row.copyWith(
+                color: t.label,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          AscentButton.ghost(
+            key: const ValueKey('promise_undo'),
+            label: 'Undo',
+            compact: true,
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              service.clearCheckIn(view.id, DateTime.now());
+            },
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// "Kept it" (primary) beside "Not today" (secondary). Stacks when the
+/// "Kept it" (filled, the main action) beside "Not today". Stacks when the
 /// text is large so nothing truncates.
 class _Pair extends StatelessWidget {
   const _Pair({
@@ -306,5 +510,3 @@ class _Pair extends StatelessWidget {
     );
   }
 }
-
-

@@ -21,8 +21,7 @@ import '../../hydration/hydration_pace.dart';
 import '../../medicine/care_forms.dart' show carePlansProvider;
 import '../../promises/promise_copy.dart';
 import '../../promises/promise_sheet.dart';
-import '../../promises/widgets/promise_dots.dart';
-import '../../promises/widgets/promise_hero.dart' show answerPromise;
+import '../../promises/widgets/promise_hero.dart' show PromiseHero;
 import '../model/life_rows.dart';
 import 'home_region.dart';
 
@@ -1239,80 +1238,12 @@ class _PromisePanel extends ConsumerWidget {
         ),
       );
     }
-    final v = promises.first;
-    final p = v.progress;
+    // The same promise card as the Promises screen: progress, numbers,
+    // today's question with a filled Kept it, and the last week.
     return _Panel(
       id: 'promise',
       color: t.commit,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _PanelTitle(
-            glyph: AscentGlyph.promise,
-            color: t.commit,
-            title: 'Promise',
-            route: '/promises',
-            trailing: promises.length > 1 ? '${promises.length} active' : null,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            v.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.nowTitle.copyWith(color: t.label),
-          ),
-          const SizedBox(height: 4),
-          _Line(
-            [
-              'Day ${p.dayNumber}${p.length == null ? '' : ' of ${p.length}'}',
-              if (p.streak > 0) '${p.streak}-day streak',
-            ].join(' · '),
-            color: t.commit,
-            bold: true,
-          ),
-          const SizedBox(height: 12),
-          PromiseDots(progress: p, size: 14, window: 14, wrap: true),
-          const SizedBox(height: 12),
-          if (p.answeredToday)
-            Row(
-              children: [
-                Expanded(
-                  child: _Line(
-                    promiseAnsweredLine(p),
-                    color: p.keptToday ? t.success : null,
-                    bold: p.keptToday,
-                  ),
-                ),
-                AscentSmallButton.ghost(
-                  key: const ValueKey('promise_undo'),
-                  label: 'Undo',
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    ref
-                        .read(promiseServiceProvider)
-                        .clearCheckIn(v.id, DateTime.now());
-                  },
-                ),
-              ],
-            )
-          else if (v.isActive)
-            Wrap(
-              spacing: 8,
-              children: [
-                AscentSmallButton.filled(
-                  key: const ValueKey('promise_kept'),
-                  label: 'Kept it',
-                  onPressed: () => answerPromise(context, ref, v, 'kept'),
-                ),
-                AscentSmallButton(
-                  key: const ValueKey('promise_missed'),
-                  label: 'Not today',
-                  onPressed: () => answerPromise(context, ref, v, 'missed'),
-                ),
-              ],
-            ),
-        ],
-      ),
+      child: PromiseHero(view: promises.first, calendarDays: 7),
     );
   }
 }

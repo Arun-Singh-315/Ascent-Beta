@@ -45,3 +45,75 @@ const promiseStarters = [
   'No phone after 10 pm',
   'Read 10 pages',
 ];
+
+/// The next streak milestone within the run and how many more kept days
+/// it needs, or null when none is left.
+(int target, int need)? nextMilestone(PromiseProgress p) {
+  final sorted = promiseMilestones.toList()..sort();
+  for (final m in sorted) {
+    if (m <= p.streak) continue;
+    if (p.length != null && m > p.length!) return null;
+    return (m, m - p.streak);
+  }
+  return null;
+}
+
+/// "3 more kept days for a 7-day streak", or null.
+String? promiseMilestoneLine(PromiseProgress p) {
+  final n = nextMilestone(p);
+  if (n == null) return null;
+  final (target, need) = n;
+  return '$need more kept ${_plural(need, 'day', 'days')} for a '
+      '$target-day streak';
+}
+
+/// One square of the promise calendar.
+class PromiseCell {
+  const PromiseCell(this.day, this.mark, {this.isToday = false});
+  final DateTime day;
+
+  /// Null for days outside the run (before it began or after it ends).
+  final DayMark? mark;
+  final bool isToday;
+}
+
+/// The run laid out in Monday-first weeks. [recentDays] keeps only the
+/// weeks that cover the last that many days up to today (Home and lists);
+/// null shows the whole run (the detail).
+List<List<PromiseCell>> promiseWeeks(
+  DateTime startDay,
+  PromiseProgress p,
+  DateTime now, {
+  int? recentDays,
+}) {
+  DateTime d0(DateTime d) => DateTime(d.year, d.month, d.day);
+  final start = d0(startDay);
+  final today = d0(now);
+  final runEnd = start.add(Duration(days: p.days.length - 1));
+  var from = start;
+  var to = runEnd.isBefore(today) ? today : runEnd;
+  if (recentDays != null) {
+    final a = today.subtract(Duration(days: recentDays - 1));
+    from = a.isAfter(start) ? a : start;
+    to = today;
+  }
+  from = from.subtract(Duration(days: from.weekday - 1));
+  to = to.add(Duration(days: 7 - to.weekday));
+  final weeks = <List<PromiseCell>>[];
+  for (var w = from; !w.isAfter(to); w = w.add(const Duration(days: 7))) {
+    weeks.add([
+      for (var i = 0; i < 7; i++)
+        () {
+          final day = DateTime(w.year, w.month, w.day + i);
+          final idx = DateTime.utc(
+            day.year,
+            day.month,
+            day.day,
+          ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+          final mark = idx >= 0 && idx < p.days.length ? p.days[idx] : null;
+          return PromiseCell(day, mark, isToday: day == today);
+        }(),
+    ]);
+  }
+  return weeks;
+}

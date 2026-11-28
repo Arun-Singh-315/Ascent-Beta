@@ -2,8 +2,8 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
-import '../../app/theme/glass_theme.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/notifications/notification_service.dart';
@@ -11,14 +11,14 @@ import '../../core/promises/promise_providers.dart';
 import '../../core/promises/promise_service.dart';
 import '../../shared/widgets/app_chip.dart';
 import '../../shared/widgets/app_text_field.dart';
-import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
 import 'promise_copy.dart';
 import 'widgets/promise_hero.dart';
-import 'widgets/promise_dots.dart';
+import '../../app/theme/ascent_tokens.dart';
+import 'widgets/promise_calendar.dart';
 
 /// Opens the promise sheet: new when [editing] is null, else edit.
 Future<void> showPromiseSheet(
@@ -56,7 +56,6 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
   late final TextEditingController _why;
   int? _length = 21;
   int? _nudge;
-  bool _showWhy = false;
   bool _saving = false;
   String? _error;
 
@@ -68,7 +67,6 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
     final p = widget.editing?.promise;
     _title = TextEditingController(text: p?.title ?? widget.initial);
     _why = TextEditingController(text: p?.why ?? '');
-    _showWhy = (p?.why ?? '').isNotEmpty;
     if (p != null) {
       _length = p.lengthDays;
       _nudge = p.nudgeMinute;
@@ -161,19 +159,56 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
     }
   }
 
+  static String _lengthHint(int? l) => switch (l) {
+    7 => 'A one-week test. Good for trying something new.',
+    21 => 'Three weeks: long enough to start a habit.',
+    30 => 'A full month.',
+    66 => 'About how long a habit takes to feel automatic.',
+    null => 'No end date. Keep going as long as it helps.',
+    _ => '$l days.',
+  };
+
   @override
   Widget build(BuildContext context) {
-    final g = context.glass;
-    final gold = promiseTint(context);
+    final t = context.tokens;
     final grace = (_length ?? 7) ~/ 7;
+    final graceDays = grace < 1 ? 1 : grace;
+    final title = _title.text.trim();
+    Widget step(int n, String text) => Padding(
+      padding: const EdgeInsets.only(top: AppSpace.s20, bottom: AppSpace.s8),
+      child: Row(
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: t.commit, shape: BoxShape.circle),
+            child: Text(
+              '$n',
+              style: AscentTextStyles.meta.copyWith(
+                color: t.onAction,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: AscentTextStyles.label.copyWith(color: t.label),
+            ),
+          ),
+        ],
+      ),
+    );
     return SingleChildScrollView(
       primary: true,
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpace.s16,
-        0,
+        AppSpace.s4,
         AppSpace.s16,
-        AppSpace.s24,
+        AppSpace.s20,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -183,29 +218,20 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
               AscentButton.ghost(
                 key: const ValueKey('promise_cancel'),
                 label: 'Cancel',
+                compact: true,
                 onPressed: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: Text(
                   _isEdit ? 'Edit promise' : 'New promise',
                   textAlign: TextAlign.center,
-                  style: AscentTextStyles.cardTitle.copyWith(color: g.ink),
+                  style: AscentTextStyles.section.copyWith(color: t.label),
                 ),
               ),
-              AscentButton.ghost(
-                key: const ValueKey('promise_save'),
-                label: _isEdit ? 'Save' : 'Promise',
-                loading: _saving,
-                onPressed: _save,
-              ),
+              const SizedBox(width: 72),
             ],
           ),
-          const SizedBox(height: AppSpace.s12),
-          Text(
-            'I promise to',
-            style: AscentTextStyles.caption.copyWith(color: gold),
-          ),
-          const SizedBox(height: AppSpace.s8),
+          step(1, 'What will you do every day?'),
           AppTextField(
             key: const ValueKey('promise_title'),
             controller: _title,
@@ -213,11 +239,9 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
             hintText: 'e.g. Walk 20 minutes',
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _save(),
-            // Rebuild so the starters hide once typing begins.
             onChanged: (_) => setState(() => _error = null),
           ),
-          if (!_isEdit && _title.text.isEmpty) ...[
+          if (!_isEdit && title.isEmpty) ...[
             const SizedBox(height: AppSpace.s8),
             Wrap(
               spacing: AppSpace.s8,
@@ -226,6 +250,7 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
                 for (final s in promiseStarters)
                   AppChip(
                     label: s,
+                    icon: Icons.add_rounded,
                     onTap: () => setState(() {
                       _title.text = s;
                       _title.selection = TextSelection.collapsed(
@@ -240,12 +265,10 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
             const SizedBox(height: AppSpace.s8),
             Text(
               _error!,
-              style: AscentTextStyles.caption.copyWith(color: g.errorInk),
+              style: AscentTextStyles.meta.copyWith(color: t.danger),
             ),
           ],
-          const SizedBox(height: AppSpace.s20),
-          Text('For', style: AscentTextStyles.caption.copyWith(color: g.ink)),
-          const SizedBox(height: AppSpace.s8),
+          step(2, 'For how long?'),
           Wrap(
             spacing: AppSpace.s8,
             runSpacing: AppSpace.s8,
@@ -264,19 +287,32 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
           ),
           const SizedBox(height: AppSpace.s8),
           Text(
-            _length == null
-                ? 'No end date. One grace day each week forgives an off day.'
-                : 'Includes ${grace < 1 ? 1 : grace} grace '
-                      '${grace > 1 ? 'days' : 'day'} for off days, so one '
-                      'slip never breaks your streak.',
-            style: AscentTextStyles.caption.copyWith(color: g.inkSecondary),
+            _lengthHint(_length),
+            style: AscentTextStyles.meta.copyWith(
+              color: t.labelSecondary,
+              fontSize: 14,
+            ),
           ),
-          const SizedBox(height: AppSpace.s16),
+          step(3, 'Why does it matter to you? (optional)'),
+          AppTextField(
+            key: const ValueKey('promise_why'),
+            controller: _why,
+            hintText: 'e.g. I want calmer evenings',
+            maxLines: 3,
+            minLines: 1,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+          const SizedBox(height: AppSpace.s4),
+          Text(
+            'You will see this on hard days.',
+            style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+          ),
+          step(4, 'Remind me to check in'),
           AscentSwitchRow(
             key: const ValueKey('promise_nudge'),
             title: 'Evening nudge',
             helper: _nudge == null
-                ? 'A gentle reminder to check in'
+                ? 'Off. You can check in from Home any time.'
                 : 'Every day at ${_timeLabel(context, _nudge!)}',
             value: _nudge != null,
             onChanged: _toggleNudge,
@@ -291,27 +327,37 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
                 onPressed: _pickNudge,
               ),
             ),
-          const SizedBox(height: AppSpace.s8),
-          if (_showWhy)
-            AppTextField(
-              key: const ValueKey('promise_why'),
-              controller: _why,
-              hintText: 'Why it matters, e.g. I want calmer evenings',
-              maxLines: 3,
-              minLines: 1,
-              textCapitalization: TextCapitalization.sentences,
-            )
-          else
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AscentButton.ghost(
-                key: const ValueKey('promise_add_why'),
-                label: 'Add why it matters',
-                icon: Icons.add_rounded,
-                compact: true,
-                onPressed: () => setState(() => _showWhy = true),
+          const SizedBox(height: AppSpace.s16),
+          // What saving means, in one sentence.
+          Container(
+            key: const ValueKey('promise_summary'),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: t.commit.withValues(alpha: .07),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: t.commit.withValues(alpha: .2)),
+            ),
+            child: Text(
+              title.isEmpty
+                  ? 'Write your promise above to see how it will work.'
+                  : 'Every evening${_length == null ? '' : ' for $_length days'}, '
+                        'you will mark “$title” as kept or not. '
+                        '$graceDays grace ${graceDays == 1 ? 'day covers' : 'days cover'} '
+                        'off days, so one slip never breaks your streak.',
+              style: AscentTextStyles.meta.copyWith(
+                color: t.label,
+                fontSize: 14,
               ),
             ),
+          ),
+          const SizedBox(height: AppSpace.s16),
+          AscentButton.primary(
+            key: const ValueKey('promise_save'),
+            label: _isEdit ? 'Save changes' : 'Make this promise',
+            expanded: true,
+            loading: _saving,
+            onPressed: _save,
+          ),
         ],
       ),
     );
@@ -324,28 +370,13 @@ class PromiseDetailSheet extends ConsumerWidget {
   const PromiseDetailSheet({super.key, required this.id});
   final String id;
 
-  Future<void> _more(BuildContext context, WidgetRef ref, PromiseView v) async {
+  Future<void> _do(
+    BuildContext context,
+    WidgetRef ref,
+    PromiseView v,
+    String action,
+  ) async {
     final service = ref.read(promiseServiceProvider);
-    final action = await showAscentActionMenu<String>(
-      context: context,
-      title: v.title,
-      actions: [
-        const AscentAction('edit', 'Edit', Icons.edit_outlined),
-        if (v.isActive)
-          const AscentAction('release', 'Release promise', Icons.flag_outlined)
-        else ...[
-          const AscentAction('renew', 'Promise again', Icons.replay_rounded),
-          const AscentAction('reopen', 'Continue it', Icons.play_arrow_rounded),
-        ],
-        const AscentAction(
-          'delete',
-          'Delete',
-          Icons.delete_outline_rounded,
-          destructive: true,
-        ),
-      ],
-    );
-    if (action == null || !context.mounted) return;
     switch (action) {
       case 'edit':
         await showPromiseSheet(context, editing: v);
@@ -381,22 +412,29 @@ class PromiseDetailSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final g = context.glass;
+    final t = context.tokens;
     final all = ref.watch(promisesProvider).value ?? const [];
     final v = all.where((p) => p.id == id).firstOrNull;
     if (v == null) return const SizedBox(height: 120);
-    final p = v.progress;
     final status = switch (v.promise.status) {
       'done' => 'Finished',
       'released' => 'Released',
       _ => null,
     };
+    final history = [...v.checkIns]..sort((a, b) => b.day.compareTo(a.day));
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.only(top: AppSpace.s24, bottom: AppSpace.s8),
+      child: Text(
+        text.toUpperCase(),
+        style: AscentTextStyles.eyebrow.copyWith(color: t.labelTertiary),
+      ),
+    );
     return SingleChildScrollView(
       primary: true,
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpace.s20,
-        0,
+        AppSpace.s8,
         AppSpace.s20,
         AppSpace.s24,
       ),
@@ -405,139 +443,150 @@ class PromiseDetailSheet extends ConsumerWidget {
         children: [
           Row(
             children: [
+              AscentButton.ghost(
+                key: const ValueKey('promise_detail_close'),
+                label: 'Close',
+                compact: true,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              const Spacer(),
               if (status != null)
                 Text(
                   status,
-                  style: AscentTextStyles.caption.copyWith(
-                    color: g.inkSecondary,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
                   ),
                 ),
-              const Spacer(),
-              AscentButton.icon(
-                key: const ValueKey('promise_more'),
-                icon: Icons.more_horiz_rounded,
-                tooltip: 'More',
-                semanticLabel: 'More actions',
-                onPressed: () => _more(context, ref, v),
-              ),
             ],
           ),
           if (v.isActive || v.promise.status == 'done')
-            PromiseHero(view: v, linkToDetail: false)
+            PromiseHero(view: v, linkToDetail: false, calendarDays: null)
           else
             Text(
               v.title,
-              style: AscentTextStyles.pageTitle.copyWith(color: g.ink),
+              style: AscentTextStyles.greeting.copyWith(
+                color: t.label,
+                fontSize: 24,
+              ),
             ),
+          heading('Every day'),
+          PromiseCalendar(view: v),
+          heading('Why it matters'),
+          if ((v.promise.why ?? '').isNotEmpty)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: t.commit.withValues(alpha: .07),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                '“${v.promise.why!}”',
+                style: AscentTextStyles.row.copyWith(
+                  color: t.label,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            )
+          else
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AscentButton.secondary(
+                key: const ValueKey('promise_add_why_detail'),
+                label: 'Add why it matters',
+                icon: Icons.add_rounded,
+                compact: true,
+                onPressed: () => showPromiseSheet(context, editing: v),
+              ),
+            ),
+          if (history.isNotEmpty) ...[
+            heading('History'),
+            for (final c in history.take(30))
+              Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: t.lineFaint)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      c.result == 'kept'
+                          ? Icons.check_circle_rounded
+                          : Icons.remove_circle_outline_rounded,
+                      size: 20,
+                      color: c.result == 'kept' ? t.success : t.labelTertiary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        DateFormat('EEEE, d MMM').format(c.day),
+                        style: AscentTextStyles.row.copyWith(color: t.label),
+                      ),
+                    ),
+                    Text(
+                      c.result == 'kept' ? 'Kept' : 'Not that day',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: c.result == 'kept'
+                            ? t.success
+                            : t.labelSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
           const SizedBox(height: AppSpace.s24),
-          Row(
+          // What you can do with it, as plain buttons.
+          Wrap(
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.s8,
             children: [
-              _Stat(value: '${p.kept}', label: 'Kept'),
-              _Stat(value: '${p.best}', label: 'Best streak'),
-              _Stat(
-                value: '${p.graceLeft}',
-                label: p.graceLeft == 1 ? 'Grace day left' : 'Grace days left',
+              AscentButton.secondary(
+                key: const ValueKey('promise_edit'),
+                label: 'Edit',
+                icon: Icons.edit_outlined,
+                compact: true,
+                onPressed: () => showPromiseSheet(context, editing: v),
+              ),
+              if (v.isActive)
+                AscentButton.secondary(
+                  key: const ValueKey('promise_release'),
+                  label: 'Release',
+                  icon: Icons.flag_outlined,
+                  compact: true,
+                  onPressed: () => _do(context, ref, v, 'release'),
+                )
+              else ...[
+                AscentButton.secondary(
+                  label: 'Promise again',
+                  icon: Icons.replay_rounded,
+                  compact: true,
+                  onPressed: () => _do(context, ref, v, 'renew'),
+                ),
+                AscentButton.secondary(
+                  label: 'Continue it',
+                  icon: Icons.play_arrow_rounded,
+                  compact: true,
+                  onPressed: () => _do(context, ref, v, 'reopen'),
+                ),
+              ],
+              AscentButton.destructive(
+                key: const ValueKey('promise_delete'),
+                label: 'Delete',
+                compact: true,
+                onPressed: () => _do(context, ref, v, 'delete'),
               ),
             ],
           ),
-          const SizedBox(height: AppSpace.s24),
+          const SizedBox(height: AppSpace.s8),
           Text(
-            'Every day',
-            style: AscentTextStyles.homeTitle.copyWith(color: g.ink),
-          ),
-          const SizedBox(height: AppSpace.s12),
-          PromiseDots(progress: p, wrap: true, size: 18),
-          const SizedBox(height: AppSpace.s12),
-          Wrap(
-            spacing: AppSpace.s16,
-            runSpacing: AppSpace.s8,
-            children: const [
-              _Legend(mark: DayMark.kept, label: 'Kept'),
-              _Legend(mark: DayMark.grace, label: 'Grace day'),
-              _Legend(mark: DayMark.missed, label: 'Missed'),
-              _Legend(mark: DayMark.open, label: 'To answer'),
-            ],
-          ),
-          if ((v.promise.why ?? '').isNotEmpty) ...[
-            const SizedBox(height: AppSpace.s24),
-            Text(
-              'Why it matters',
-              style: AscentTextStyles.homeTitle.copyWith(color: g.ink),
-            ),
-            const SizedBox(height: AppSpace.s8),
-            Text(
-              v.promise.why!,
-              style: AscentTextStyles.body.copyWith(color: g.inkSecondary),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
-  final String value, label;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = context.glass;
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: AscentTextStyles.tabular(
-              AscentTextStyles.pageTitle,
-            ).copyWith(color: g.ink),
-          ),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: AscentTextStyles.caption.copyWith(color: g.inkSecondary),
+            v.isActive
+                ? 'Release ends it kindly and keeps its history in Past.'
+                : 'Promise again starts a fresh run from today.',
+            style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.mark, required this.label});
-  final DayMark mark;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = context.glass;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        PromiseDots(
-          progress: PromiseProgress(
-            dayNumber: 2,
-            length: 1,
-            kept: 0,
-            missed: 0,
-            graceAllowance: 0,
-            graceUsed: 0,
-            streak: 0,
-            best: 0,
-            today: null,
-            yesterdayOpen: false,
-            finished: false,
-            days: [mark],
-          ),
-          size: 10,
-          wrap: true,
-        ),
-        const SizedBox(width: AppSpace.s4),
-        Text(
-          label,
-          style: AscentTextStyles.caption.copyWith(color: g.inkMuted),
-        ),
-      ],
     );
   }
 }

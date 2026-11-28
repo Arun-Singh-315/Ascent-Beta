@@ -16,7 +16,9 @@ import '../../shared/widgets/glass_card.dart';
 import 'promise_copy.dart';
 import 'promise_sheet.dart';
 import 'widgets/promise_hero.dart';
-import 'widgets/promise_dots.dart';
+import '../../app/theme/ascent_tokens.dart';
+import '../../core/providers/settings_provider.dart';
+import 'widgets/promise_guide.dart';
 
 /// All promises: active ones as full cards you can answer right here, then
 /// Past (finished and released) as quiet rows you can start again.
@@ -63,6 +65,16 @@ class PromisesScreen extends ConsumerWidget {
                 AppSpace.s40,
               ),
               children: [
+                if (_showGuide(ref, active))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.s16),
+                    child: PromiseGuide(
+                      onDismiss: () => ref
+                          .read(sharedPreferencesProvider)
+                          .setBool(_guideKey, true)
+                          .then((_) => ref.invalidate(promisesProvider)),
+                    ),
+                  ),
                 for (final p in active)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpace.s16),
@@ -190,38 +202,86 @@ class _Empty extends StatelessWidget {
   const _Empty({required this.ref});
   final WidgetRef ref;
 
+  Future<void> _start(BuildContext context, String s) async {
+    HapticFeedback.lightImpact();
+    final service = ref.read(promiseServiceProvider);
+    final id = await service.create(title: s);
+    if (context.mounted) {
+      AscentSnackBar.undo(
+        context,
+        message: 'Promise made: $s, 21 days',
+        onUndo: () => service.delete(id),
+      );
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpace.s24),
-      child: EmptyState(
-        icon: Icons.handshake_outlined,
-        tint: promiseTint(context),
-        title: 'Keep your word to yourself',
-        subtitle:
-            'Make one small daily promise. Check in each evening and watch '
-            'the days fill in.',
-        actionLabel: 'Make a promise',
-        onAction: () => showPromiseSheet(context),
-        starters: [
-          for (final s in promiseStarters)
-            EmptyStarter(
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s8,
+        AppSpace.s16,
+        AppSpace.s40,
+      ),
+      children: [
+        Text(
+          'Keep your word to yourself',
+          style: AscentTextStyles.greeting.copyWith(
+            color: t.label,
+            fontSize: 24,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'One small daily promise builds trust in yourself, one evening '
+          'at a time.',
+          style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
+        ),
+        const SizedBox(height: AppSpace.s20),
+        const PromiseGuide(),
+        const SizedBox(height: AppSpace.s20),
+        Text(
+          'START WITH ONE OF THESE',
+          style: AscentTextStyles.eyebrow.copyWith(color: t.labelTertiary),
+        ),
+        const SizedBox(height: 8),
+        for (final s in promiseStarters)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: AscentButton.secondary(
+              key: ValueKey('promise_starter_$s'),
               label: s,
               icon: Icons.add_rounded,
-              onTap: () async {
-                final service = ref.read(promiseServiceProvider);
-                final id = await service.create(title: s);
-                if (context.mounted) {
-                  AscentSnackBar.undo(
-                    context,
-                    message: 'Promise made: $s',
-                    onUndo: () => service.delete(id),
-                  );
-                }
-              },
+              expanded: true,
+              onPressed: () => _start(context, s),
             ),
-        ],
-      ),
-    ),
+          ),
+        const SizedBox(height: AppSpace.s12),
+        AscentButton.primary(
+          key: const ValueKey('promise_make'),
+          label: 'Write my own promise',
+          expanded: true,
+          onPressed: () => showPromiseSheet(context),
+        ),
+      ],
+    );
+  }
+}
+
+const _guideKey = 'promise_guide_dismissed_v1';
+
+/// The guide stays until it is dismissed or the promises have a few
+/// answered days, by when the flow is familiar.
+bool _showGuide(WidgetRef ref, List<PromiseView> active) {
+  if (ref.watch(sharedPreferencesProvider).getBool(_guideKey) ?? false) {
+    return false;
+  }
+  final answered = active.fold<int>(
+    0,
+    (n, p) => n + p.progress.kept + p.progress.missed,
   );
+  return answered < 3;
 }

@@ -115,11 +115,11 @@ void main() {
     );
     await t.pumpWidget(app());
     await flush(t);
-    expect(find.text('How did yesterday go?'), findsOneWidget);
+    expect(find.text('Did you keep it yesterday?'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('promise_yesterday_kept')));
     await flush(t);
     expect(find.byKey(const ValueKey('promise_kept')), findsOneWidget);
-    expect(find.text('Promise · Day 2 of 21'), findsOneWidget);
+    expect(find.text('PROMISE · DAY 2 OF 21'), findsOneWidget);
   });
 
   testWidgets('the sheet makes a promise from one field', (t) async {
@@ -147,13 +147,14 @@ void main() {
       'I promise to stretch',
     );
     await t.tap(find.byKey(const ValueKey('promise_length_7')));
+    await t.ensureVisible(find.byKey(const ValueKey('promise_save')));
     await t.tap(find.byKey(const ValueKey('promise_save')));
     await flush(t);
     expect(find.byType(PromiseSheet), findsNothing);
     final view = (await t.runAsync(() => service.loadAll()))!.single;
     expect(view.title, 'Stretch');
     expect(view.promise.lengthDays, 7);
-    expect(find.text('Promise · Day 1 of 7'), findsOneWidget);
+    expect(find.text('PROMISE · DAY 1 OF 7'), findsOneWidget);
   });
 
   testWidgets('the detail opens from the card', (t) async {
@@ -163,8 +164,8 @@ void main() {
     await t.tap(find.byKey(ValueKey('promise_open_$id')));
     await flush(t);
     expect(find.byType(PromiseDetailSheet), findsOneWidget);
-    expect(find.text('Best streak'), findsOneWidget);
-    expect(find.text('Every day'), findsOneWidget);
+    expect(find.text('EVERY DAY'), findsOneWidget);
+    expect(find.byKey(const ValueKey('promise_edit')), findsOneWidget);
   });
 
   testWidgets('the Promises screen lists active and past', (t) async {
@@ -178,6 +179,11 @@ void main() {
     );
     await flush(t);
     expect(find.text('Walk'), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.text('Past'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Past'), findsOneWidget);
     expect(find.text('Read'), findsOneWidget);
   });
