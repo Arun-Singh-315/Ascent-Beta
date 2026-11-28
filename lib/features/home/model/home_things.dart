@@ -38,8 +38,10 @@ HomeThingsToday buildHomeThingsToday(List<TodayActivityItem> items) {
     ...view.today,
     ...view.completed.where((a) => !isAnytimeThing(a)),
   ];
-  // Keep each part in time order, done or not, so the list reads as a day.
+  // In each part: what is left first, by time; done ones after.
   todays.sort((a, b) {
+    final da = _done(a), db = _done(b);
+    if (da != db) return da ? 1 : -1;
     final at = a.scheduledTime, bt = b.scheduledTime;
     if (at == null && bt == null) return 0;
     if (at == null) return 1;

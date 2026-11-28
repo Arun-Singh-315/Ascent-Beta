@@ -10,6 +10,7 @@ import '../../../core/features/feature_registry.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
 import '../../../shared/widgets/ascent_icon.dart';
+import '../../../shared/widgets/scroll_card.dart';
 import '../../../shared/widgets/ascent_segmented_control.dart';
 import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
@@ -187,26 +188,24 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
         );
       case _View.upcoming:
         final up = ref.watch(upcomingThingsProvider).value ?? const [];
-        shown = up.take(4).toList();
+        shown = up;
+        final now = DateTime.now();
         body = _ListBody(
-          items: shown,
-          more: up.length - shown.length,
-          labelFor: (a) => a.plannedDate == null
-              ? null
-              : upcomingDayLabel(a.plannedDate!, DateTime.now()),
+          entries: [
+            for (final d in groupUpcoming(up, now)) ...[
+              _Entry.header(upcomingDayLabel(d.day, now), d.items.length),
+              for (final a in d.items) _Entry.item(a),
+            ],
+          ],
           empty: 'Nothing planned after today',
-          moreRoute: '/things?tab=upcoming',
           row: _row,
         );
       case _View.anytime:
         final any = anytimeThings(items);
-        shown = any.take(4).toList();
+        shown = any;
         body = _ListBody(
-          items: shown,
-          more: any.length - shown.length,
-          labelFor: (_) => null,
+          entries: [for (final a in any) _Entry.item(a)],
           empty: 'To-dos with no date wait here',
-          moreRoute: '/things?tab=anytime',
           row: _row,
         );
     }
@@ -358,7 +357,7 @@ class _TodayBody extends StatelessWidget {
               Flexible(
                 child: Text(
                   '$n overdue from earlier',
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AscentTextStyles.meta.copyWith(
                     color: t.danger,
@@ -398,34 +397,52 @@ class _TodayBody extends StatelessWidget {
                 .length,
             open: open.contains(part),
             onToggle: () => onToggle(part),
-            children: [for (final a in list) row(a)],
+            children: [
+              ScrollCard(
+                key: ValueKey('home_things_scroll_${part.name}'),
+                bare: true,
+                divider: false,
+                scrollAfter: 6,
+                maxHeight: _listHeight,
+                fadeColor: HomeRegion.solid(context),
+                itemCount: list.length,
+                itemBuilder: (context, i) => row(list[i]),
+              ),
+            ],
           ),
       ],
     );
   }
 }
 
+/// A row in a scrolling list: a day header or a thing.
+class _Entry {
+  const _Entry.header(this.header, this.count) : item = null;
+  const _Entry.item(this.item) : header = null, count = 0;
+  final String? header;
+  final int count;
+  final TodayActivityItem? item;
+}
+
+/// How tall a list gets before it scrolls inside the section (about six
+/// rows), so the page never grows with the data.
+const _listHeight = 6 * 44.0 + 8;
+
 class _ListBody extends StatelessWidget {
   const _ListBody({
-    required this.items,
-    required this.more,
-    required this.labelFor,
+    required this.entries,
     required this.empty,
-    required this.moreRoute,
     required this.row,
   });
 
-  final List<TodayActivityItem> items;
-  final int more;
-  final String? Function(TodayActivityItem) labelFor;
+  final List<_Entry> entries;
   final String empty;
-  final String moreRoute;
   final _RowBuilder row;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    if (items.isEmpty) {
+    if (entries.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Text(
@@ -434,19 +451,33 @@ class _ListBody extends StatelessWidget {
         ),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final a in items) row(a, label: labelFor(a)),
-        if (more > 0)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AscentSmallButton.ghost(
-              label: 'Show all ${items.length + more}',
-              onPressed: () => context.open(moreRoute),
+    return ScrollCard(
+      key: const ValueKey('home_things_list'),
+      bare: true,
+      divider: false,
+      scrollAfter: 6,
+      maxHeight: _listHeight,
+      fadeColor: HomeRegion.solid(context),
+      itemCount: entries.length,
+      itemBuilder: (context, i) {
+        final e = entries[i];
+        if (e.item != null) return row(e.item!);
+        return Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 4 : 12, bottom: 4),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: e.header!.toUpperCase()),
+                TextSpan(
+                  text: '  ${e.count}',
+                  style: TextStyle(color: t.labelTertiary),
+                ),
+              ],
             ),
+            style: AscentTextStyles.eyebrow.copyWith(color: t.action),
           ),
-      ],
+        );
+      },
     );
   }
 }
@@ -490,15 +521,26 @@ class _Group extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 44),
                 child: Row(
                   children: [
-                    Text(
-                      title,
-                      style: AscentTextStyles.label.copyWith(color: t.label),
+                    // The part's name keeps priority; the count gives way.
+                    Flexible(
+                      flex: 3,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.label.copyWith(color: t.label),
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      done == count ? 'All done' : '$done of $count',
-                      style: AscentTextStyles.meta.copyWith(
-                        color: done == count ? t.success : t.labelTertiary,
+                    Flexible(
+                      flex: 2,
+                      child: Text(
+                        done == count ? 'All done' : '$done of $count',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.meta.copyWith(
+                          color: done == count ? t.success : t.labelTertiary,
+                        ),
                       ),
                     ),
                     const Spacer(),

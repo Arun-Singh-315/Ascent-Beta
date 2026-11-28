@@ -35,7 +35,13 @@ String rupees(num v) {
       'k',
     );
   }
-  return '₹${(v / 100000).toStringAsFixed(1)}L';
+  String short(num x) =>
+      (x >= 100 ? x.round().toString() : x.toStringAsFixed(1)).replaceAll(
+        RegExp(r'\.0$'),
+        '',
+      );
+  if (v < 10000000) return '₹${short(v / 100000)}L';
+  return '₹${short(v / 10000000)}Cr';
 }
 
 /// Doses whose time has passed and are still not taken.

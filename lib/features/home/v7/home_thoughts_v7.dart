@@ -13,6 +13,7 @@ import '../../../shared/widgets/ascent_composer.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../../../shared/widgets/scroll_card.dart';
 import '../../thought_wall/board/thought_lines.dart';
 import '../model/thought_chat.dart';
 import 'home_region.dart';
@@ -34,14 +35,23 @@ List<int> _ids(String key) => [
 
 /// The latest thoughts as a chat: yours on the right, Ascent's replies
 /// (what really happened to each one) on the left.
+/// The thoughts Home's chat shows: the latest 20 (it scrolls inside its
+/// section, so more history costs no page height).
+final homeChatThoughtsProvider = StreamProvider.autoDispose<List<Thought>>((
+  ref,
+) {
+  return ref.watch(thoughtDaoProvider).watchRecentThoughts(limit: 20);
+});
+
 final homeThoughtChatProvider = Provider.autoDispose<List<ChatEntry>>((ref) {
-  final thoughts = ref.watch(recentThoughtsStreamProvider).value ?? const [];
+  final thoughts = ref.watch(homeChatThoughtsProvider).value ?? const [];
   final key = [for (final t in thoughts) t.id].join(',');
   return buildThoughtChat(
     thoughts,
     tasks: ref.watch(thoughtLinkedTasksProvider(key)).value ?? const [],
     reminders: ref.watch(thoughtLinkedRemindersProvider(key)).value ?? const [],
     now: DateTime.now(),
+    max: 20,
   );
 });
 
@@ -131,22 +141,7 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
               tone: null,
             )
           else
-            for (final e in chat) ...[
-              if (e.dayLabel != null) _DayLabel(e.dayLabel!),
-              _Mine(key: ValueKey('home_thought_${e.thought.id}'), entry: e),
-              if (e.reply case final r?)
-                _Reply(
-                  lead: r.lead,
-                  rest: r.rest,
-                  tone: r.tone,
-                  at: e.thought.createdAt,
-                  onTap: () => context.open(switch (r.tone) {
-                    ReplyTone.todo => '/things',
-                    ReplyTone.reminder => '/reminders',
-                    _ => '/thought-wall?thought=${e.thought.id}',
-                  }),
-                ),
-            ],
+            _ChatList(chat: chat),
           const SizedBox(height: 10),
           AscentComposer(
             key: const ValueKey('home_mind_composer'),
@@ -423,6 +418,46 @@ class _ThoughtText extends StatelessWidget {
             style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
           ),
       ],
+    );
+  }
+}
+
+/// The conversation, grouped by day. Short chats just show; longer ones
+/// scroll inside the section and open at the newest message, like a chat.
+class _ChatList extends StatelessWidget {
+  const _ChatList({required this.chat});
+  final List<ChatEntry> chat;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <Widget>[
+      for (final e in chat) ...[
+        if (e.dayLabel != null) _DayLabel(e.dayLabel!),
+        _Mine(key: ValueKey('home_thought_${e.thought.id}'), entry: e),
+        if (e.reply case final r?)
+          _Reply(
+            lead: r.lead,
+            rest: r.rest,
+            tone: r.tone,
+            at: e.thought.createdAt,
+            onTap: () => context.open(switch (r.tone) {
+              ReplyTone.todo => '/things',
+              ReplyTone.reminder => '/reminders',
+              _ => '/thought-wall?thought=${e.thought.id}',
+            }),
+          ),
+      ],
+    ];
+    return ScrollCard(
+      key: const ValueKey('home_thoughts_list'),
+      bare: true,
+      divider: false,
+      reverse: true,
+      scrollAfter: 7,
+      maxHeight: 340,
+      fadeColor: HomeRegion.solid(context),
+      itemCount: items.length,
+      itemBuilder: (context, i) => items[i],
     );
   }
 }

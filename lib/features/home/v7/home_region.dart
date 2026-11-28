@@ -19,6 +19,13 @@ class HomeRegion extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry margin;
 
+  /// The section's colour as seen on the page (its soft fill over the
+  /// canvas), for fades that blend a scrolling list into the section.
+  static Color solid(BuildContext context) {
+    final t = context.tokens;
+    return Color.alphaBlend(t.region, t.canvas);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -77,22 +84,26 @@ class HomeRegionHeader extends StatelessWidget {
               child: AscentIcon(glyph, size: 16, color: c),
             ),
             const SizedBox(width: 8),
+            // Title first; the count gives way when space is short.
             Expanded(
-              child: Text(
-                title,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: title),
+                    if (count != null)
+                      TextSpan(
+                        text: '  $count',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelTertiary,
+                        ),
+                      ),
+                  ],
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AscentTextStyles.section.copyWith(color: t.action),
               ),
             ),
-            if (count != null)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Text(
-                  count!,
-                  style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
-                ),
-              ),
             ?trailing,
           ],
         ),

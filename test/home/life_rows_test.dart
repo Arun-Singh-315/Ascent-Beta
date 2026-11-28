@@ -27,6 +27,8 @@ void main() {
     expect(rupees(1200), '₹1.2k');
     expect(rupees(12000), '₹12k');
     expect(rupees(250000), '₹2.5L');
+    expect(rupees(444000000), '₹44.4Cr');
+    expect(rupees(12345678900), '₹1235Cr');
   });
 
   test('missed doses are those 30 min past their time and not taken', () {

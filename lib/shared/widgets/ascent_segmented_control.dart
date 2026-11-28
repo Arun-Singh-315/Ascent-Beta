@@ -113,14 +113,16 @@ class AscentSegmentedControl<T> extends StatelessWidget {
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
-                        s.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.button.copyWith(
-                          color: s.value == selected
-                              ? t.action
-                              : t.labelSecondary,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          s.label,
+                          maxLines: 1,
+                          style: AscentTextStyles.button.copyWith(
+                            color: s.value == selected
+                                ? t.action
+                                : t.labelSecondary,
+                          ),
                         ),
                       ),
                     ),

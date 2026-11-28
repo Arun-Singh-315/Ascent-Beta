@@ -111,8 +111,8 @@ void main() {
 
   testWidgets('shows count, overdue line and day groups', (tester) async {
     await pump(tester, _items);
-    expect(find.text('Things'), findsOneWidget);
-    expect(find.text('2 of 4'), findsOneWidget);
+    expect(find.textContaining('Things'), findsWidgets);
+    expect(find.textContaining('2 of 4'), findsOneWidget);
     expect(find.text('1 overdue from earlier'), findsOneWidget);
     expect(find.text('Move to today'), findsOneWidget);
     expect(find.text('Morning'), findsOneWidget);

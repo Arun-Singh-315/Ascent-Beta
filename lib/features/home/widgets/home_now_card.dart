@@ -442,7 +442,25 @@ class _RailPainter extends CustomPainter {
         line..color = fill,
       );
     }
+    // With many things the dots would pile up: keep one per slot, the most
+    // telling one (overdue, then next, then open, then done).
+    int rank(int i, RailMark m) => m.overdue
+        ? 0
+        : i == nextIndex
+        ? 1
+        : m.done
+        ? 3
+        : 2;
+    final slots = <int, (int, RailMark)>{};
+    const slotWidth = r * 2 + 3;
     for (final (i, m) in rail.marks.indexed) {
+      final slot = ((w * m.at) / slotWidth).floor();
+      final had = slots[slot];
+      if (had == null || rank(i, m) < rank(had.$1, had.$2)) {
+        slots[slot] = (i, m);
+      }
+    }
+    for (final (i, m) in slots.values) {
       final c = Offset((w * m.at).clamp(r, w - r), y);
       final color = m.done
           ? done

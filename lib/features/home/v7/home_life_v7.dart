@@ -15,6 +15,7 @@ import '../../../core/streak/study_streak_provider.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../../../shared/widgets/scroll_card.dart';
 import '../../hydration/hydration_pace.dart';
 import '../../promises/promise_copy.dart';
 import '../../promises/promise_sheet.dart';
@@ -210,7 +211,7 @@ class _HomeLifeSectionState extends ConsumerState<HomeLifeSection> {
   }
 
   _Row _medicine(AscentTokens t) {
-    final doses = [
+    final doses = <MedicineLog>[
       ...(ref.watch(todayMedicineLogsStreamProvider).value ?? const []),
     ]..sort((a, b) => a.timeSlot.compareTo(b.timeSlot));
     final meds = {
@@ -247,23 +248,32 @@ class _HomeLifeSectionState extends ConsumerState<HomeLifeSection> {
       ),
       body: _Body(
         rows: [
-          for (final d in doses.take(5))
-            _DoseLine(
-              key: ValueKey('home_dose_${d.id}'),
-              name: meds[d.medicineId]?.name ?? 'Medicine',
-              dosage: meds[d.medicineId]?.dosage.trim() ?? '',
-              when: d.isTaken && d.takenAt != null
-                  ? 'taken ${_clock(d.takenAt!)}'
-                  : _slot(d.timeSlot),
-              taken: d.isTaken,
-              missed: !d.isTaken && missedDoses([(d.timeSlot, false)], now) > 0,
+          if (doses.isNotEmpty)
+            _InRowList(
+              key: const ValueKey('home_life_doses'),
+              entries: [
+                for (final (part, list) in _byPart(doses)) ...[
+                  _LineEntry.header(part, list.length),
+                  for (final d in list)
+                    _LineEntry.line(
+                      _DoseLine(
+                        key: ValueKey('home_dose_${d.id}'),
+                        name: meds[d.medicineId]?.name ?? 'Medicine',
+                        dosage: meds[d.medicineId]?.dosage.trim() ?? '',
+                        when: d.isTaken && d.takenAt != null
+                            ? 'taken ${_clock(d.takenAt!)}'
+                            : _slot(d.timeSlot),
+                        taken: d.isTaken,
+                        missed:
+                            !d.isTaken &&
+                            missedDoses([(d.timeSlot, false)], now) > 0,
+                      ),
+                    ),
+                ],
+              ],
             ),
         ],
-        note: doses.isEmpty
-            ? 'Nothing due today'
-            : doses.length > 5
-            ? '+${doses.length - 5} more'
-            : null,
+        note: doses.isEmpty ? 'Nothing due today' : null,
         warning: missed == 0
             ? null
             : '$missed ${missed == 1 ? 'dose' : 'doses'} not taken yet',
@@ -329,7 +339,7 @@ class _HomeLifeSectionState extends ConsumerState<HomeLifeSection> {
     final recent =
         (ref.watch(recentTransactionsStreamProvider).value ??
                 const <FinanceTransaction>[])
-            .take(3)
+            .take(30)
             .toList();
     final limit = budget != null && budget.monthlyLimit > 0
         ? budget.monthlyLimit
@@ -340,10 +350,6 @@ class _HomeLifeSectionState extends ConsumerState<HomeLifeSection> {
       decimalDigits: 0,
     );
     final now = DateTime.now();
-    String when(DateTime d) =>
-        d.year == now.year && d.month == now.month && d.day == now.day
-        ? _clock(d)
-        : DateFormat('d MMM').format(d);
     return _Row(
       id: 'money',
       glyph: AscentGlyph.money,
@@ -364,14 +370,30 @@ class _HomeLifeSectionState extends ConsumerState<HomeLifeSection> {
             ),
       body: _Body(
         rows: [
-          for (final x in recent)
-            _MoneyLine(
-              key: ValueKey('home_txn_${x.id}'),
-              title: x.title,
-              when: when(x.date),
-              amount:
-                  '${x.type == 'income' ? '+' : ''}${exact.format(x.amount)}',
-              income: x.type == 'income',
+          if (recent.isNotEmpty)
+            _InRowList(
+              key: const ValueKey('home_life_txns'),
+              entries: [
+                for (final (day, list) in _byDay(recent)) ...[
+                  _LineEntry.header(day, list.length),
+                  for (final x in list)
+                    _LineEntry.line(
+                      _MoneyLine(
+                        key: ValueKey('home_txn_${x.id}'),
+                        title: x.title,
+                        when:
+                            x.date.year == now.year &&
+                                x.date.month == now.month &&
+                                x.date.day == now.day
+                            ? _clock(x.date)
+                            : '',
+                        amount:
+                            '${x.type == 'income' ? '+' : ''}${x.amount >= 100000 ? rupees(x.amount) : exact.format(x.amount)}',
+                        income: x.type == 'income',
+                      ),
+                    ),
+                ],
+              ],
             ),
         ],
         note: recent.isEmpty
@@ -526,6 +548,7 @@ class _LifeRow extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
+                      flex: 5,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
@@ -544,24 +567,34 @@ class _LifeRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: row.value,
-                            style: AscentTextStyles.value.copyWith(
-                              color: row.value == '–'
-                                  ? t.labelTertiary
-                                  : row.color,
+                    // The value shrinks to fit; the name keeps its room.
+                    Flexible(
+                      flex: 4,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: row.value,
+                                  style: AscentTextStyles.value.copyWith(
+                                    color: row.value == '–'
+                                        ? t.labelTertiary
+                                        : row.color,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: row.unit,
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: t.labelTertiary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          TextSpan(
-                            text: row.unit,
-                            style: AscentTextStyles.meta.copyWith(
-                              color: t.labelTertiary,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -692,27 +725,46 @@ class _Dots extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     if (states.isEmpty) return const _Note('Nothing due today');
-    return Wrap(
-      spacing: 4,
-      runSpacing: 4,
-      children: [
-        for (final s in states)
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: switch (s) {
-                _DotState.done => t.success,
-                _DotState.missed => t.danger,
-                _DotState.open => Colors.transparent,
-              },
-              border: s == _DotState.open
-                  ? Border.all(color: t.labelTertiary, width: 1.4)
-                  : null,
-            ),
-          ),
-      ],
+    // As many dots as fit on one line, then "+N".
+    return LayoutBuilder(
+      builder: (context, box) {
+        final fit = ((box.maxWidth - 30) / 12).floor().clamp(1, 24);
+        final cap = states.length <= fit + 1 ? states.length : fit;
+        return Row(
+          children: [
+            for (final s in states.take(cap)) ...[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: switch (s) {
+                    _DotState.done => t.success,
+                    _DotState.missed => t.danger,
+                    _DotState.open => Colors.transparent,
+                  },
+                  border: s == _DotState.open
+                      ? Border.all(color: t.labelTertiary, width: 1.4)
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
+            if (states.length > cap)
+              Flexible(
+                child: Text(
+                  '+${states.length - cap}',
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelTertiary,
+                    fontSize: 10.5,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -856,11 +908,17 @@ class _MoneyLine extends StatelessWidget {
             style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
           ),
           const SizedBox(width: 10),
-          Text(
-            amount,
-            style: AscentTextStyles.meta.copyWith(
-              color: income ? t.success : t.label,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            flex: 0,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                amount,
+                style: AscentTextStyles.meta.copyWith(
+                  color: income ? t.success : t.label,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ],
@@ -900,6 +958,92 @@ class _PromiseAnswered extends ConsumerWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+/// Doses by part of the day, in time order.
+List<(String, List<MedicineLog>)> _byPart(List<MedicineLog> doses) {
+  String part(String slot) {
+    final h = int.tryParse(slot.split(':').first) ?? 0;
+    return h < 12
+        ? 'Morning'
+        : h < 17
+        ? 'Afternoon'
+        : h < 21
+        ? 'Evening'
+        : 'Night';
+  }
+
+  final out = <String, List<MedicineLog>>{};
+  for (final d in doses) {
+    (out[part(d.timeSlot)] ??= []).add(d);
+  }
+  return [for (final e in out.entries) (e.key, e.value)];
+}
+
+/// Transactions by day ("Today", "27 Nov"), newest first.
+List<(String, List<FinanceTransaction>)> _byDay(List<FinanceTransaction> txns) {
+  final now = DateTime.now();
+  String day(DateTime d) =>
+      d.year == now.year && d.month == now.month && d.day == now.day
+      ? 'Today'
+      : DateFormat('d MMM').format(d);
+  final out = <String, List<FinanceTransaction>>{};
+  for (final x in txns) {
+    (out[day(x.date)] ??= []).add(x);
+  }
+  return [for (final e in out.entries) (e.key, e.value)];
+}
+
+/// A small header or a line inside an open Life row's list.
+class _LineEntry {
+  const _LineEntry.header(this.header, this.count) : line = null;
+  const _LineEntry.line(this.line) : header = null, count = 0;
+  final String? header;
+  final int count;
+  final Widget? line;
+}
+
+/// An open row's list, grouped under small headers. Up to six lines it just
+/// shows; beyond that it scrolls inside the row (thin scrollbar, soft fade)
+/// so the page never grows with the data.
+class _InRowList extends StatelessWidget {
+  const _InRowList({super.key, required this.entries});
+  final List<_LineEntry> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ScrollCard(
+      bare: true,
+      divider: false,
+      scrollAfter: 8,
+      maxHeight: 220,
+      fadeColor: HomeRegion.solid(context),
+      itemCount: entries.length,
+      itemBuilder: (context, i) {
+        final e = entries[i];
+        if (e.line != null) return e.line!;
+        return Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 0 : 8, bottom: 2),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: e.header!.toUpperCase()),
+                TextSpan(
+                  text: '  ${e.count}',
+                  style: TextStyle(color: t.labelTertiary),
+                ),
+              ],
+            ),
+            style: AscentTextStyles.eyebrow.copyWith(
+              color: t.labelSecondary,
+              fontSize: 10.5,
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -107,7 +107,7 @@ void main() {
     for (final id in ['water', 'medicine', 'focus', 'money', 'promise']) {
       expect(find.byKey(ValueKey('home_life_$id')), findsOneWidget, reason: id);
     }
-    expect(find.text('Life'), findsOneWidget);
+    expect(find.textContaining('Life'), findsOneWidget);
     // Water starts open with its log action.
     expect(find.byKey(const ValueKey('home_bento_water_add')), findsOneWidget);
     expect(tester.takeException(), isNull);

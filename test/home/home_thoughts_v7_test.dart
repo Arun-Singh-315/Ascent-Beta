@@ -51,7 +51,7 @@ void main() {
           ),
           sharedPreferencesProvider.overrideWithValue(prefs),
           unlockedFeaturesProvider.overrideWith(_AllUnlocked.new),
-          recentThoughtsStreamProvider.overrideWith(
+          homeChatThoughtsProvider.overrideWith(
             (ref) => Stream.value(thoughts),
           ),
           todayThoughtsCountStreamProvider.overrideWith(
@@ -83,8 +83,8 @@ void main() {
       _t(1, 'A slow Sunday', category: 'ideas', minsAgo: 5),
       _t(2, 'Just a note'),
     ]);
-    expect(find.text('Thoughts'), findsOneWidget);
-    expect(find.text('2 today'), findsOneWidget);
+    expect(find.textContaining('Thoughts'), findsOneWidget);
+    expect(find.textContaining('2 today'), findsOneWidget);
     expect(find.byKey(const ValueKey('home_thought_1')), findsOneWidget);
     expect(
       find.textContaining('Kept in Ideas', findRichText: true),
