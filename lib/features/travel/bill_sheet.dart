@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/theme/glass_theme.dart';
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/travel/travel_providers.dart';
@@ -12,6 +12,7 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/form_step.dart';
 import 'travel_ui.dart';
 
 /// Adds a bill: how much, what for, who paid, who shares it. Only the
@@ -23,6 +24,7 @@ Future<void> showBillSheet(
   String title = '',
 }) => showAscentSheet<void>(
   context: context,
+  fullScreen: true,
   builder: (_) => BillSheet(tripId: tripId, visitId: visitId, title: title),
 );
 
@@ -100,7 +102,8 @@ class _BillSheetState extends ConsumerState<BillSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final g = context.glass;
+    final t = context.tokens;
+    final tint = t.money;
     final trip = widget.tripId == null
         ? null
         : ref.watch(tripProvider(widget.tripId!)).value;
@@ -110,6 +113,15 @@ class _BillSheetState extends ConsumerState<BillSheet> {
     final each = _value == null || shared.isEmpty
         ? null
         : splitEqually(_value!, shared.length).first;
+    final payerName = trip?.nameOf(payer) ?? 'You';
+    final what = _title.text.trim().isEmpty ? 'This bill' : _title.text.trim();
+    final summary = _value == null
+        ? 'Enter the amount above to see how it splits.'
+        : people.length > 1
+        ? '$what: ${rupees(_value)} paid by $payerName, '
+              '${each == null ? 'not split' : '${rupees(each)} each for ${shared.length} ${shared.length == 1 ? 'person' : 'people'}'}. '
+              'Settle up shows who pays whom.'
+        : '$what: ${rupees(_value)}, saved to ${trip?.trip.name ?? 'this place'}.';
     return SingleChildScrollView(
       primary: true,
       physics: const BouncingScrollPhysics(),
@@ -126,24 +138,20 @@ class _BillSheetState extends ConsumerState<BillSheet> {
             children: [
               AscentButton.ghost(
                 label: 'Cancel',
+                compact: true,
                 onPressed: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: Text(
                   'Add bill',
                   textAlign: TextAlign.center,
-                  style: AscentTextStyles.cardTitle.copyWith(color: g.ink),
+                  style: AscentTextStyles.section.copyWith(color: t.label),
                 ),
               ),
-              AscentButton.ghost(
-                key: const ValueKey('bill_save'),
-                label: 'Save',
-                loading: _saving,
-                onPressed: () => _save(trip),
-              ),
+              const SizedBox(width: 72),
             ],
           ),
-          const SizedBox(height: AppSpace.s12),
+          FormStep(number: 1, title: 'How much was it?', color: tint),
           AppTextField(
             key: const ValueKey('bill_amount'),
             controller: _amount,
@@ -153,30 +161,26 @@ class _BillSheetState extends ConsumerState<BillSheet> {
             textInputAction: TextInputAction.next,
             style: AscentTextStyles.tabular(
               AscentTextStyles.pageTitle,
-            ).copyWith(color: g.ink),
+            ).copyWith(color: t.label),
             onChanged: (_) => setState(() => _error = null),
           ),
-          const SizedBox(height: AppSpace.s8),
+          FormStep(number: 2, title: 'What was it for?', color: tint),
           AppTextField(
             key: const ValueKey('bill_title'),
             controller: _title,
-            hintText: 'What for, e.g. Dinner',
+            hintText: 'e.g. Dinner',
             textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setState(() {}),
           ),
           if (_error != null) ...[
             const SizedBox(height: AppSpace.s8),
             Text(
               _error!,
-              style: AscentTextStyles.caption.copyWith(color: g.errorInk),
+              style: AscentTextStyles.meta.copyWith(color: t.danger),
             ),
           ],
           if (people.length > 1) ...[
-            const SizedBox(height: AppSpace.s20),
-            Text(
-              'Paid by',
-              style: AscentTextStyles.caption.copyWith(color: g.ink),
-            ),
-            const SizedBox(height: AppSpace.s8),
+            FormStep(number: 3, title: 'Who paid?', color: tint),
             Wrap(
               spacing: AppSpace.s8,
               runSpacing: AppSpace.s8,
@@ -193,12 +197,12 @@ class _BillSheetState extends ConsumerState<BillSheet> {
                   ),
               ],
             ),
-            const SizedBox(height: AppSpace.s16),
-            Text(
-              'Split with',
-              style: AscentTextStyles.caption.copyWith(color: g.ink),
+            FormStep(
+              number: 4,
+              title: 'Split with',
+              hint: 'Split equally between the people ticked.',
+              color: tint,
             ),
-            const SizedBox(height: AppSpace.s8),
             Wrap(
               spacing: AppSpace.s8,
               runSpacing: AppSpace.s8,
@@ -218,14 +222,21 @@ class _BillSheetState extends ConsumerState<BillSheet> {
                   ),
               ],
             ),
-            const SizedBox(height: AppSpace.s8),
-            Text(
-              each == null
-                  ? 'Split equally between the people selected.'
-                  : '${rupees(each)} each, split ${shared.length} ways.',
-              style: AscentTextStyles.caption.copyWith(color: g.inkSecondary),
-            ),
           ],
+          const SizedBox(height: AppSpace.s20),
+          FormSummary(
+            key: const ValueKey('bill_summary'),
+            color: tint,
+            text: summary,
+          ),
+          const SizedBox(height: AppSpace.s16),
+          AscentButton.primary(
+            key: const ValueKey('bill_save'),
+            label: 'Save bill',
+            expanded: true,
+            loading: _saving,
+            onPressed: () => _save(trip),
+          ),
         ],
       ),
     );

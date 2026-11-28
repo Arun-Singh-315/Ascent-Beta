@@ -15,6 +15,7 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
+import '../../shared/widgets/form_step.dart';
 import 'promise_copy.dart';
 import 'widgets/promise_hero.dart';
 import '../../app/theme/ascent_tokens.dart';
@@ -27,6 +28,7 @@ Future<void> showPromiseSheet(
   String initial = '',
 }) => showAscentSheet<void>(
   context: context,
+  fullScreen: true,
   builder: (_) => PromiseSheet(editing: editing, initial: initial),
 );
 
@@ -34,6 +36,7 @@ Future<void> showPromiseSheet(
 Future<void> showPromiseDetail(BuildContext context, String id) =>
     showAscentSheet<void>(
       context: context,
+      fullScreen: true,
       builder: (_) => PromiseDetailSheet(id: id),
     );
 
@@ -174,33 +177,8 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
     final grace = (_length ?? 7) ~/ 7;
     final graceDays = grace < 1 ? 1 : grace;
     final title = _title.text.trim();
-    Widget step(int n, String text) => Padding(
-      padding: const EdgeInsets.only(top: AppSpace.s20, bottom: AppSpace.s8),
-      child: Row(
-        children: [
-          Container(
-            width: 24,
-            height: 24,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: t.commit, shape: BoxShape.circle),
-            child: Text(
-              '$n',
-              style: AscentTextStyles.meta.copyWith(
-                color: t.onAction,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: AscentTextStyles.label.copyWith(color: t.label),
-            ),
-          ),
-        ],
-      ),
-    );
+    Widget step(int n, String text) =>
+        FormStep(number: n, title: text, color: t.commit);
     return SingleChildScrollView(
       primary: true,
       physics: const BouncingScrollPhysics(),
@@ -329,26 +307,15 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
             ),
           const SizedBox(height: AppSpace.s16),
           // What saving means, in one sentence.
-          Container(
+          FormSummary(
             key: const ValueKey('promise_summary'),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: t.commit.withValues(alpha: .07),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: t.commit.withValues(alpha: .2)),
-            ),
-            child: Text(
-              title.isEmpty
-                  ? 'Write your promise above to see how it will work.'
-                  : 'Every evening${_length == null ? '' : ' for $_length days'}, '
-                        'you will mark “$title” as kept or not. '
-                        '$graceDays grace ${graceDays == 1 ? 'day covers' : 'days cover'} '
-                        'off days, so one slip never breaks your streak.',
-              style: AscentTextStyles.meta.copyWith(
-                color: t.label,
-                fontSize: 14,
-              ),
-            ),
+            color: t.commit,
+            text: title.isEmpty
+                ? 'Write your promise above to see how it will work.'
+                : 'Every evening${_length == null ? '' : ' for $_length days'}, '
+                      'you will mark “$title” as kept or not. '
+                      '$graceDays grace ${graceDays == 1 ? 'day covers' : 'days cover'} '
+                      'off days, so one slip never breaks your streak.',
           ),
           const SizedBox(height: AppSpace.s16),
           AscentButton.primary(

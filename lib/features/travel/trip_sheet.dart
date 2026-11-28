@@ -2,10 +2,9 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../app/app_navigation.dart';
-import '../../app/theme/glass_theme.dart';
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/travel/travel_providers.dart';
@@ -15,12 +14,15 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/form_step.dart';
+import 'travel_ui.dart';
 
 /// New trip (or edit when [editing] is set). Only the name is needed:
 /// it starts today, and people can be added any time.
 Future<void> showTripSheet(BuildContext context, {TripView? editing}) =>
     showAscentSheet<void>(
       context: context,
+      fullScreen: true,
       builder: (_) => TripSheet(editing: editing),
     );
 
@@ -131,9 +133,12 @@ class _TripSheetState extends ConsumerState<TripSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final g = context.glass;
-    final fmt = DateFormat('d MMM');
+    final t = context.tokens;
+    final tint = travelTint(context);
     final existing = widget.editing?.people.where((p) => !p.isMe) ?? const [];
+    final everyone = ['You', for (final p in existing) p.name, ..._people];
+    final name = _name.text.trim();
+    final dates = tripDates(_dates?.start, _dates?.end) ?? 'starting today';
     return SingleChildScrollView(
       primary: true,
       physics: const BouncingScrollPhysics(),
@@ -150,59 +155,59 @@ class _TripSheetState extends ConsumerState<TripSheet> {
             children: [
               AscentButton.ghost(
                 label: 'Cancel',
+                compact: true,
                 onPressed: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: Text(
                   _isEdit ? 'Edit trip' : 'New trip',
                   textAlign: TextAlign.center,
-                  style: AscentTextStyles.cardTitle.copyWith(color: g.ink),
+                  style: AscentTextStyles.section.copyWith(color: t.label),
                 ),
               ),
-              AscentButton.ghost(
-                key: const ValueKey('trip_save'),
-                label: _isEdit ? 'Save' : 'Create',
-                onPressed: _save,
-              ),
+              const SizedBox(width: 72),
             ],
           ),
-          const SizedBox(height: AppSpace.s12),
+          FormStep(number: 1, title: 'Where are you going?', color: tint),
           AppTextField(
             key: const ValueKey('trip_name'),
             controller: _name,
             autofocus: !_isEdit,
-            hintText: 'Where to? e.g. Goa',
+            hintText: 'e.g. Goa with friends',
             textCapitalization: TextCapitalization.words,
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
+            onChanged: (_) => setState(() => _error = null),
           ),
           if (_error != null) ...[
             const SizedBox(height: AppSpace.s8),
             Text(
               _error!,
-              style: AscentTextStyles.caption.copyWith(color: g.errorInk),
+              style: AscentTextStyles.meta.copyWith(color: t.danger),
             ),
           ],
-          const SizedBox(height: AppSpace.s16),
+          FormStep(
+            number: 2,
+            title: 'When?',
+            hint: 'Optional. Without dates the trip starts today.',
+            color: tint,
+          ),
           Align(
             alignment: Alignment.centerLeft,
-            child: AppChip(
+            child: AscentButton.secondary(
               key: const ValueKey('trip_dates'),
-              icon: Icons.calendar_month_outlined,
               label: _dates == null
-                  ? 'Starts today · add dates'
-                  : '${fmt.format(_dates!.start)} to ${fmt.format(_dates!.end)}',
-              isSelected: _dates != null,
-              onTap: _pickDates,
+                  ? 'Pick dates'
+                  : tripDates(_dates!.start, _dates!.end)!,
+              icon: Icons.calendar_month_outlined,
+              compact: true,
+              onPressed: _pickDates,
             ),
           ),
-          const SizedBox(height: AppSpace.s20),
-          Text(
-            'Who’s coming? (for splitting bills)',
-            style: AscentTextStyles.caption.copyWith(color: g.ink),
+          FormStep(
+            number: 3,
+            title: 'Who’s coming?',
+            hint: 'Add people to split bills fairly. You can add more later.',
+            color: tint,
           ),
-          const SizedBox(height: AppSpace.s8),
           Wrap(
             spacing: AppSpace.s8,
             runSpacing: AppSpace.s8,
@@ -228,9 +233,26 @@ class _TripSheetState extends ConsumerState<TripSheet> {
             onSubmitted: (_) => _addPerson(),
             suffixIcon: IconButton(
               tooltip: 'Add person',
-              icon: Icon(Icons.add_rounded, color: g.actionInk),
+              icon: Icon(Icons.add_rounded, color: t.action),
               onPressed: _addPerson,
             ),
+          ),
+          const SizedBox(height: AppSpace.s20),
+          FormSummary(
+            key: const ValueKey('trip_summary'),
+            color: tint,
+            text: name.isEmpty
+                ? 'Name the trip above to see how it will work.'
+                : '“$name”, $dates, with ${everyone.join(', ')}. '
+                      'Tap I’m here at each stop and add bills as you go; '
+                      'Ascent keeps the places by day and splits the money.',
+          ),
+          const SizedBox(height: AppSpace.s16),
+          AscentButton.primary(
+            key: const ValueKey('trip_save'),
+            label: _isEdit ? 'Save changes' : 'Create trip',
+            expanded: true,
+            onPressed: _save,
           ),
         ],
       ),

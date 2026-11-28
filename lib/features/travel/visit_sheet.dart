@@ -29,6 +29,8 @@ Future<void> showHereSheet(BuildContext context) {
   HapticFeedback.selectionClick();
   return showAscentSheet<void>(
     context: context,
+    fullScreen: true,
+    closeButton: true,
     builder: (_) => const VisitSheet(),
   );
 }
@@ -37,6 +39,8 @@ Future<void> showHereSheet(BuildContext context) {
 Future<void> showAddPlaceSheet(BuildContext context, {String? tripId}) =>
     showAscentSheet<void>(
       context: context,
+      fullScreen: true,
+      closeButton: true,
       builder: (_) => VisitSheet(manual: true, tripId: tripId),
     );
 
@@ -44,6 +48,8 @@ Future<void> showAddPlaceSheet(BuildContext context, {String? tripId}) =>
 Future<void> showVisitSheet(BuildContext context, String visitId) =>
     showAscentSheet<void>(
       context: context,
+      fullScreen: true,
+      closeButton: true,
       builder: (_) => VisitSheet(visitId: visitId),
     );
 

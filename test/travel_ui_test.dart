@@ -204,7 +204,14 @@ void main() {
     await t.tap(find.byKey(const ValueKey('bill_payer_Ravi')));
     await t.tap(find.byKey(const ValueKey('bill_share_Neha')));
     await t.pump();
-    expect(find.text('₹750 each, split 2 ways.'), findsOneWidget);
+    expect(
+      find.text(
+        'Dinner: ₹1,500 paid by Ravi, ₹750 each for 2 people. '
+        'Settle up shows who pays whom.',
+      ),
+      findsOneWidget,
+    );
+    await t.ensureVisible(find.byKey(const ValueKey('bill_save')));
     await t.tap(find.byKey(const ValueKey('bill_save')));
     await flush(t);
     expect(find.byType(BillSheet), findsNothing);

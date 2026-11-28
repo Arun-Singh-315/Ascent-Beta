@@ -23,6 +23,7 @@ import 'medicine_editor_sheet.dart';
 /// open so a whole shelf goes in one sitting. Returns the last new id.
 Future<int?> showMedicineQuickAdd(BuildContext context) => showAscentSheet<int>(
   context: context,
+  fullScreen: true,
   builder: (_) => const MedicineQuickAddSheet(),
 );
 
