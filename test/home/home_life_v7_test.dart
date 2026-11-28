@@ -7,6 +7,7 @@ import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/streak/study_streak_provider.dart';
 import 'package:ascent/features/home/v7/home_life_v7.dart';
+import 'package:ascent/features/medicine/care_forms.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +76,7 @@ void main() {
             (ref) => Stream.value(4200),
           ),
           overallBudgetStreamProvider.overrideWith((ref) => Stream.value(null)),
+          carePlansProvider.overrideWith((ref) => Stream.value(const <CarePlan>[])),
           recentTransactionsStreamProvider.overrideWith(
             (ref) => Stream.value(const <FinanceTransaction>[]),
           ),

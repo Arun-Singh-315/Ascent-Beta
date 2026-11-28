@@ -17,6 +17,7 @@ import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/widgets/scroll_card.dart';
 import '../../hydration/hydration_pace.dart';
+import '../../medicine/care_forms.dart' show carePlansProvider;
 import '../../promises/promise_copy.dart';
 import '../../promises/promise_sheet.dart';
 import '../../promises/widgets/promise_hero.dart' show answerPromise;
@@ -214,10 +215,15 @@ class _HomeLifeSectionState extends ConsumerState<HomeLifeSection> {
     final doses = <MedicineLog>[
       ...(ref.watch(todayMedicineLogsStreamProvider).value ?? const []),
     ]..sort((a, b) => a.timeSlot.compareTo(b.timeSlot));
-    final meds = {
+    final meds = <int, Medicine>{
       for (final m
-          in ref.watch(activeMedicinesStreamProvider).value ?? const [])
+          in ref.watch(activeMedicinesStreamProvider).value ??
+              const <Medicine>[])
         m.id: m,
+    };
+    final plans = {
+      for (final p in ref.watch(carePlansProvider).value ?? const <CarePlan>[])
+        if (!p.isArchived) p.id: p,
     };
     final now = DateTime.now();
     final taken = doses.where((d) => d.isTaken).length;
@@ -252,7 +258,7 @@ class _HomeLifeSectionState extends ConsumerState<HomeLifeSection> {
             _InRowList(
               key: const ValueKey('home_life_doses'),
               entries: [
-                for (final (part, list) in _byPart(doses)) ...[
+                for (final (part, list) in _byCourse(doses, meds, plans)) ...[
                   _LineEntry.header(part, list.length),
                   for (final d in list)
                     _LineEntry.line(
@@ -374,8 +380,8 @@ class _HomeLifeSectionState extends ConsumerState<HomeLifeSection> {
             _InRowList(
               key: const ValueKey('home_life_txns'),
               entries: [
-                for (final (day, list) in _byDay(recent)) ...[
-                  _LineEntry.header(day, list.length),
+                for (final (cat, total, list) in _byCategory(recent)) ...[
+                  _LineEntry.header(cat, list.length, rupees(total)),
                   for (final x in list)
                     _LineEntry.line(
                       _MoneyLine(
@@ -962,8 +968,14 @@ class _PromiseAnswered extends ConsumerWidget {
   }
 }
 
-/// Doses by part of the day, in time order.
-List<(String, List<MedicineLog>)> _byPart(List<MedicineLog> doses) {
+/// Doses grouped the way a prescription reads: each course ("Fever",
+/// "Medicines for Mum") together, then anything on its own by part of the
+/// day. Time order inside each group.
+List<(String, List<MedicineLog>)> _byCourse(
+  List<MedicineLog> doses,
+  Map<int, Medicine> meds,
+  Map<int, CarePlan> plans,
+) {
   String part(String slot) {
     final h = int.tryParse(slot.split(':').first) ?? 0;
     return h < 12
@@ -975,33 +987,54 @@ List<(String, List<MedicineLog>)> _byPart(List<MedicineLog> doses) {
         : 'Night';
   }
 
-  final out = <String, List<MedicineLog>>{};
+  final courses = <String, List<MedicineLog>>{};
+  final loose = <String, List<MedicineLog>>{};
   for (final d in doses) {
-    (out[part(d.timeSlot)] ??= []).add(d);
+    final plan = plans[meds[d.medicineId]?.carePlanId];
+    if (plan != null) {
+      (courses[plan.title] ??= []).add(d);
+    } else {
+      (loose[part(d.timeSlot)] ??= []).add(d);
+    }
   }
-  return [for (final e in out.entries) (e.key, e.value)];
+  return [
+    for (final e in courses.entries) (e.key, e.value),
+    for (final e in loose.entries) (e.key, e.value),
+  ];
 }
 
-/// Transactions by day ("Today", "27 Nov"), newest first.
-List<(String, List<FinanceTransaction>)> _byDay(List<FinanceTransaction> txns) {
+/// This month's spending by category, biggest first, with each total;
+/// income sits in its own group at the end.
+List<(String, double, List<FinanceTransaction>)> _byCategory(
+  List<FinanceTransaction> txns,
+) {
   final now = DateTime.now();
-  String day(DateTime d) =>
-      d.year == now.year && d.month == now.month && d.day == now.day
-      ? 'Today'
-      : DateFormat('d MMM').format(d);
-  final out = <String, List<FinanceTransaction>>{};
+  final spend = <String, List<FinanceTransaction>>{};
+  final income = <FinanceTransaction>[];
   for (final x in txns) {
-    (out[day(x.date)] ??= []).add(x);
+    if (x.date.year != now.year || x.date.month != now.month) continue;
+    if (x.type == 'income') {
+      income.add(x);
+    } else {
+      final c = x.category.trim().isEmpty ? 'Other' : x.category.trim();
+      (spend[c] ??= []).add(x);
+    }
   }
-  return [for (final e in out.entries) (e.key, e.value)];
+  double sum(List<FinanceTransaction> l) => l.fold(0, (a, x) => a + x.amount);
+  final groups = [for (final e in spend.entries) (e.key, sum(e.value), e.value)]
+    ..sort((a, b) => b.$2.compareTo(a.$2));
+  return [...groups, if (income.isNotEmpty) ('Income', sum(income), income)];
 }
 
 /// A small header or a line inside an open Life row's list.
 class _LineEntry {
-  const _LineEntry.header(this.header, this.count) : line = null;
-  const _LineEntry.line(this.line) : header = null, count = 0;
+  const _LineEntry.header(this.header, this.count, [this.total]) : line = null;
+  const _LineEntry.line(this.line) : header = null, count = 0, total = null;
   final String? header;
   final int count;
+
+  /// Shown instead of the count when set ("₹1,240").
+  final String? total;
   final Widget? line;
 }
 
@@ -1032,7 +1065,7 @@ class _InRowList extends StatelessWidget {
               children: [
                 TextSpan(text: e.header!.toUpperCase()),
                 TextSpan(
-                  text: '  ${e.count}',
+                  text: '  ${e.total ?? e.count}',
                   style: TextStyle(color: t.labelTertiary),
                 ),
               ],
