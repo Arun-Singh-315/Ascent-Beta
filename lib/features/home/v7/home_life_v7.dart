@@ -758,7 +758,7 @@ class _Dots extends StatelessWidget {
                   overflow: TextOverflow.clip,
                   style: AscentTextStyles.meta.copyWith(
                     color: t.labelTertiary,
-                    fontSize: 10.5,
+                    fontSize: 12,
                   ),
                 ),
               ),
@@ -815,7 +815,7 @@ class _Bars extends StatelessWidget {
                   h,
                   style: AscentTextStyles.meta.copyWith(
                     color: t.labelTertiary,
-                    fontSize: 9.5,
+                    fontSize: 11,
                   ),
                 ),
             ],
@@ -851,7 +851,7 @@ class _DoseLine extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AscentTextStyles.row.copyWith(
-                fontSize: 13.5,
+                fontSize: 15,
                 color: taken ? t.labelTertiary : t.label,
               ),
             ),
@@ -897,7 +897,7 @@ class _MoneyLine extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AscentTextStyles.row.copyWith(
-                fontSize: 13.5,
+                fontSize: 15,
                 color: t.label,
               ),
             ),
@@ -942,7 +942,7 @@ class _PromiseAnswered extends ConsumerWidget {
           child: Text(
             line,
             style: AscentTextStyles.row.copyWith(
-              fontSize: 13.5,
+              fontSize: 15,
               color: kept ? t.success : t.labelSecondary,
             ),
           ),
@@ -1039,7 +1039,7 @@ class _InRowList extends StatelessWidget {
             ),
             style: AscentTextStyles.eyebrow.copyWith(
               color: t.labelSecondary,
-              fontSize: 10.5,
+              fontSize: 12,
             ),
           ),
         );

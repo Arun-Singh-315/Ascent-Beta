@@ -399,7 +399,7 @@ class _DayRail extends ConsumerWidget {
             hole: t.canvas,
             labelStyle: AscentTextStyles.meta.copyWith(
               color: t.labelTertiary,
-              fontSize: 9.5,
+              fontSize: 11,
             ),
           ),
         ),

@@ -50,17 +50,21 @@ class AscentTextStyles {
     fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
   );
 
-  /// 28 · Inter Tight 650 · −0.8 — Home headline ("Good morning, Arun.").
+  /// 26 · Inter Tight 600 · −0.7 — Home's day line ("40% of today is done.")
+  /// and onboarding titles.
   static TextStyle get greeting =>
-      _tight(28, FontWeight.w600, height: 1.08, spacing: -0.8);
+      _tight(26, FontWeight.w600, height: 1.12, spacing: -0.7);
+
+  /// 17 · Inter 500 — the quieter hello above it ("Good evening, Arun.").
+  static TextStyle get hello => _inter(17, FontWeight.w500, height: 1.3);
 
   /// 17 · Inter Tight 650 · −0.4 — section titles ("Things").
   static TextStyle get section =>
-      _tight(17, FontWeight.w600, height: 1.2, spacing: -0.4);
+      _tight(19, FontWeight.w600, height: 1.2, spacing: -0.4);
 
   /// 20 · Inter Tight 650 · −0.4 — the title inside the Now card.
   static TextStyle get nowTitle =>
-      _tight(20, FontWeight.w600, height: 1.2, spacing: -0.4);
+      _tight(21, FontWeight.w600, height: 1.2, spacing: -0.4);
 
   /// 26 · Inter Tight 600 · tabular — big numbers (countdown, timer).
   static TextStyle get bigNumber =>
@@ -68,28 +72,28 @@ class AscentTextStyles {
 
   /// 17 · Inter Tight 600 · tabular — a metric value ("1.8").
   static TextStyle get value =>
-      _tight(17, FontWeight.w600, height: 1.1, spacing: -0.3, tabular: true);
+      _tight(19, FontWeight.w600, height: 1.1, spacing: -0.3, tabular: true);
 
   /// 14.5 · Inter 400 — row titles: to-dos, reminders, doses.
-  static TextStyle get row => _inter(14.5, FontWeight.w400, height: 1.3);
+  static TextStyle get row => _inter(16, FontWeight.w400, height: 1.3);
 
   /// 13.5 · Inter 400 · 1.4 — a thought, written like a message.
-  static TextStyle get thought => _inter(13.5, FontWeight.w400, height: 1.4);
+  static TextStyle get thought => _inter(15, FontWeight.w400, height: 1.4);
 
   /// 12 · Inter 400 · tabular — meta and units ("9:00 · 45 min").
   static TextStyle get meta =>
-      _inter(12, FontWeight.w400, height: 1.3, tabular: true);
+      _inter(13, FontWeight.w400, height: 1.3, tabular: true);
 
   /// 11 · Inter 700 · tracked — eyebrows ("UP NEXT · 10:00"), set in caps
   /// by the caller.
   static TextStyle get eyebrow =>
-      _inter(11, FontWeight.w700, height: 1.25, spacing: 0.6);
+      _inter(11.5, FontWeight.w700, height: 1.25, spacing: 0.6);
 
   /// 12.5 · Inter 600 — small buttons (28 pt tall).
-  static TextStyle get button => _inter(12.5, FontWeight.w600, height: 1.2);
+  static TextStyle get button => _inter(14, FontWeight.w600, height: 1.2);
 
   /// 13.5 · Inter 600 — row and list labels ("Water", "Morning").
-  static TextStyle get label => _inter(13.5, FontWeight.w600, height: 1.25);
+  static TextStyle get label => _inter(15, FontWeight.w600, height: 1.25);
 
   // Captions, tab labels and chips use the existing [caption] (12 · Medium).
 

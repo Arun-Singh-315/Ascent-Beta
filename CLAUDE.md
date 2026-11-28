@@ -96,13 +96,13 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 ### 3.2 Typography
 
 - Families, bundled in `assets/fonts` so they work offline: **Inter** for all UI, to-dos and numbers; **Newsreader** for thought text only (`AscentTextStyles.thought`); JetBrains Mono only for timers/code; Source Serif 4 only inside the book reader. DM Sans, Plus Jakarta Sans, Bricolage Grotesque and Merriweather are retired. Numbers in timers/stats use tabular figures.
-- New code uses the Day Page roles in `AscentTextStyles`: `greeting` 31/700, `dayLine` 17/400 (facts `dayLineFact` 17/600), `section` 20/700, `nowTitle` 21/600, `timer` 46/600, `value` 20/600, `thought` Newsreader 16.5/400 (1.5), `row` 15/400, `meta` 12.5/400, `eyebrow` 13/600, `button` 15/600, `caption` 12/500, `pageBarTitle` 17/600, `screenTitle` 34/700. Older styles render in Inter and move to these roles screen by screen.
+- New code uses the Home v7 roles in `AscentTextStyles` (Inter Tight for headings and numbers, Inter for text): `hello` 17/500, `greeting` 26/600, `section` 19/600, `nowTitle` 21/600, `bigNumber` 26/600, `value` 19/600, `row` 16/400, `thought` 15/400 (1.4), `label` 15/600, `meta` 13/400, `eyebrow` 11.5/700, `button` 14/600 (32 pt small buttons). Older styles move to these roles screen by screen.
 - iOS scale (size/weight, letter-spacing): Large Title 34/700 (-0.4) · Title 1 28/700 · Title 2 22/700 · Title 3 20/600 · Headline 17/600 · Body 17/400 · Callout 16/400 · Subhead 15/400 · Footnote 13/400 · Caption 12/500.
 - Home section headings all use one token (`AscentTextStyles.homeTitle`, Title 3). Never invent sizes.
 
 ### 3.3 Shape, space and depth
 
-- Continuous (squircle) corners: cards 20, grouped list 12, controls/inputs 12, sheets 28 (top), floating composer 24, chips/pills 999, icon tiles 8 (30 px) / 12 (44 px).
+- Continuous (squircle) corners: cards 20, grouped list 12, controls/inputs 12, panels 24, floating composer 24, chips/pills 999, icon tiles 8 (30 px) / 12 (44 px).
 - Spacing scale: 4 · 8 · 12 · 16 · 20 · 24 · 32 · 40. Screen gutter 16 (20 on ≥ 400 px). Section gap 28.
 - Depth: light cards use a soft shadow (`y 2, blur 12, black @ 5%`) and no border; dark cards use no shadow, a fill only, and an optional 1 px `separator`.
 - Inset grouped lists: rounded group, hairline separators inset 16 from leading (after the icon tile), chevron trailing, 30 px rounded-square tinted icon tile.
@@ -116,7 +116,7 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 
 - Springs over curves: default `SpringDescription(mass: 1, stiffness: 300, damping: 30)`; fallback `Curves.easeOutCubic` 250–350 ms. Exits 200 ms.
 - Press: scale 0.97 with spring back (`AscentPressFeedback`). Lists: staggered fade+rise 8 px, 30 ms apart, first 6 items only.
-- Card → detail uses a shared-element (`Hero`) transition. Sheets slide up with spring.
+- Card → detail uses a shared-element (`Hero`) transition. Panels fade and scale in (0.96 → 1); full-screen pages slide in.
 - Completion moments: check draws itself (250 ms) + `HapticFeedback.lightImpact`; streak milestones get one tasteful celebration (no confetti storms).
 - Haptics: `selectionClick` for toggles/chips/segments, `lightImpact` for send/complete, `mediumImpact` for destructive confirm.
 - Reduce-motion: replace movement with fades; stop ambient loops.
@@ -228,9 +228,9 @@ All buttons: press scale 0.97 with spring, haptic, disabled = 40% opacity, a loa
 
 `AppTextField` (single-line and multi-line forms) and `AppComposer` (chat/capture). Input bars on a page (quick add, capture, chat) use the **same `surface` as the cards** with a 1 px `separator` border, so they read as one more card on the screen. Form fields inside a card or sheet have **no fill of their own** and take that surface's colour. Never put an input on a strip or slab of its own colour: docks are transparent, and a list that scrolls under a bar fades out (`ScrollEdgeFade`) instead of ending in a hard cut. Focus is a 1 px `action` border; radius 12 (composer 24); a clear button when there is text; an error line in Footnote `danger` below.
 
-### 6.6 Sheets and dialogs
+### 6.6 Panels and dialogs
 
-Sheets: `AscentSheet`, grabber, title row with "Cancel" (left) and the primary action (right) as in iOS, detents medium/large, keyboard-safe. Dialogs: `AscentDialog`, centred title + message, stacked or side-by-side actions, destructive in `danger`.
+**No half-height bottom sheets, ever** (the user has asked for this many times). Create, edit and pick flows open either as a full-screen page or as a centred panel: `showAscentSheet` (one card in the middle of the screen, max width 560, rounded 24, scrolls inside, always above the keyboard). Title row with "Cancel" (left) and the primary action (right). Never call `showModalBottomSheet` in feature code. Dialogs: `AscentDialog`, centred title + message, stacked or side-by-side actions, destructive in `danger`.
 
 ---
 

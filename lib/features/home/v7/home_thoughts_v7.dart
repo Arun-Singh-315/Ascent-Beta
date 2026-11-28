@@ -15,6 +15,7 @@ import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/widgets/scroll_card.dart';
 import '../../thought_wall/board/thought_lines.dart';
+import '../../thought_wall/thought_quick_add.dart';
 import '../model/thought_chat.dart';
 import 'home_region.dart';
 
@@ -173,7 +174,7 @@ class _DayLabel extends StatelessWidget {
       textAlign: TextAlign.center,
       style: AscentTextStyles.eyebrow.copyWith(
         color: context.tokens.labelTertiary,
-        fontSize: 10.5,
+        fontSize: 12,
       ),
     ),
   );
@@ -231,7 +232,7 @@ class _Mine extends StatelessWidget {
                           ].join(' · '),
                           style: AscentTextStyles.meta.copyWith(
                             color: t.labelTertiary,
-                            fontSize: 10.5,
+                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -324,7 +325,7 @@ class _Reply extends StatelessWidget {
                           _time(at!),
                           style: AscentTextStyles.meta.copyWith(
                             color: t.labelTertiary,
-                            fontSize: 10.5,
+                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -445,6 +446,13 @@ class _ChatList extends StatelessWidget {
               ReplyTone.reminder => '/reminders',
               _ => '/thought-wall?thought=${e.thought.id}',
             }),
+          )
+        else
+          // Nothing has happened to it yet: say it is kept, and offer the
+          // next step right here.
+          _ActionReply(
+            key: ValueKey('home_thought_actions_${e.thought.id}'),
+            thought: e.thought,
           ),
       ],
     ];
@@ -458,6 +466,111 @@ class _ChatList extends StatelessWidget {
       fadeColor: HomeRegion.solid(context),
       itemCount: items.length,
       itemBuilder: (context, i) => items[i],
+    );
+  }
+}
+
+/// Ascent's reply to a thought nothing has happened to yet: it is kept,
+/// and one tap turns it into a to-do or a reminder, or pins it.
+class _ActionReply extends ConsumerWidget {
+  const _ActionReply({super.key, required this.thought});
+  final Thought thought;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: FractionallySizedBox(
+        widthFactor: 0.9,
+        alignment: Alignment.centerLeft,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: t.separator),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(14),
+                  topRight: Radius.circular(14),
+                  bottomLeft: Radius.circular(4),
+                  bottomRight: Radius.circular(14),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(11, 8, 6, 2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Kept',
+                            style: TextStyle(
+                              color: t.think,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const TextSpan(text: ' on your wall. Next step?'),
+                        ],
+                      ),
+                      style: AscentTextStyles.thought.copyWith(
+                        color: t.labelSecondary,
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 2,
+                      children: [
+                        AscentSmallButton.ghost(
+                          label: 'To-do',
+                          glyph: AscentGlyph.things,
+                          semanticLabel: 'Make this thought a to-do',
+                          onPressed: () =>
+                              convertThoughtWithQuickAdd(context, ref, thought),
+                        ),
+                        AscentSmallButton.ghost(
+                          label: 'Remind me',
+                          glyph: AscentGlyph.focus,
+                          semanticLabel: 'Set a reminder for this thought',
+                          onPressed: () => convertThoughtWithQuickAdd(
+                            context,
+                            ref,
+                            thought,
+                            remind: true,
+                          ),
+                        ),
+                        AscentSmallButton.ghost(
+                          label: 'Pin',
+                          glyph: AscentGlyph.promise,
+                          semanticLabel: 'Pin this thought',
+                          onPressed: () async {
+                            await ref
+                                .read(thoughtDaoProvider)
+                                .togglePin(thought.id);
+                            if (context.mounted) {
+                              AscentSnackBar.show(
+                                context,
+                                message: 'Pinned',
+                                actionLabel: 'Undo',
+                                onAction: () => ref
+                                    .read(thoughtDaoProvider)
+                                    .togglePin(thought.id),
+                              );
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

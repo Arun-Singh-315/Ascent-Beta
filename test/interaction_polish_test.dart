@@ -202,7 +202,7 @@ void main() {
           find.byKey(const ValueKey('activity_detail_sheet')),
           findsOneWidget,
         );
-        expect(find.byType(AscentSheetHandle), findsOneWidget);
+        expect(find.byType(AscentCenteredPanel), findsOneWidget);
         expect(t.takeException(), isNull);
         await snapshot(t, 'details-${dark ? 'dark' : 'light'}-large-text');
         await t.tapAt(const Offset(8, 8));
@@ -303,7 +303,7 @@ void main() {
       );
       await t.tap(find.text('Capture'));
       await flush(t);
-      expect(find.byType(AscentSheetHandle), findsOneWidget);
+      expect(find.byType(AscentCenteredPanel), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.tap(find.byKey(const ValueKey('capture_cancel')));
       await flush(t);

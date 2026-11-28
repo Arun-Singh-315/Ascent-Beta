@@ -17,7 +17,7 @@ enum AscentSmallButtonStyle {
   ghost,
 }
 
-/// Home v7's small 28 pt button. The drawn shape is small; the tap area is
+/// Home v7's small 32 pt button. The drawn shape is small; the tap area is
 /// still at least 44 pt. Press scales to 0.97 with a light haptic.
 class AscentSmallButton extends StatefulWidget {
   const AscentSmallButton({
@@ -120,7 +120,7 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
                   width: widget.expanded ? double.infinity : null,
                   alignment: widget.expanded ? Alignment.center : null,
                   constraints: BoxConstraints(
-                    minHeight: widget.expanded ? 48 : 28,
+                    minHeight: widget.expanded ? 48 : 32,
                   ),
                   padding: EdgeInsets.symmetric(
                     horizontal: widget.style == AscentSmallButtonStyle.ghost

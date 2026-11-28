@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
+import 'ascent_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/theme/glass_theme.dart';
@@ -129,12 +130,9 @@ class InlineListAddButton extends StatelessWidget {
   static void showHelperDialog(BuildContext context) {
     HapticFeedback.lightImpact();
     final g = context.glass;
-    showModalBottomSheet<void>(
+    showAscentSheet<void>(
       context: context,
-      useRootNavigator: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
+      framed: false,
       builder: (ctx) => Container(
         padding: const EdgeInsets.all(AppSpace.s20),
         decoration: BoxDecoration(

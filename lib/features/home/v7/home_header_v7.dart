@@ -71,7 +71,6 @@ class HomeMasthead extends ConsumerWidget {
                   style: AscentTextStyles.meta.copyWith(
                     color: t.labelSecondary,
                     fontWeight: FontWeight.w500,
-                    fontSize: 12.5,
                   ),
                 ),
               ),
@@ -84,10 +83,17 @@ class HomeMasthead extends ConsumerWidget {
           const SizedBox(height: 12),
           Semantics(
             header: true,
+            // A quiet hello, then the day itself, larger: two voices.
             child: Text.rich(
               TextSpan(
                 children: [
-                  TextSpan(text: '$hello\n', style: head),
+                  TextSpan(
+                    text: '$hello\n',
+                    style: AscentTextStyles.hello.copyWith(
+                      color: t.labelSecondary,
+                      height: 1.6,
+                    ),
+                  ),
                   second,
                 ],
               ),
@@ -206,7 +212,7 @@ class _Avatar extends StatelessWidget {
                       initial!,
                       style: AscentTextStyles.button.copyWith(
                         color: t.action,
-                        fontSize: 13,
+                        fontSize: 14,
                       ),
                     ),
             ),
@@ -331,7 +337,7 @@ class HomeSummaryPanel extends ConsumerWidget {
                   ),
                   key: const ValueKey('home_insight'),
                   style: AscentTextStyles.meta.copyWith(
-                    fontSize: 12.5,
+                    fontSize: 14,
                     height: 1.45,
                     color: CalmBluePalette.summarySoft,
                   ),
@@ -370,7 +376,7 @@ class _SummaryLineRow extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AscentTextStyles.meta.copyWith(
-              fontSize: 12.5,
+              fontSize: 14,
               color: CalmBluePalette.summaryMuted,
             ),
           ),
@@ -381,14 +387,14 @@ class _SummaryLineRow extends StatelessWidget {
               TextSpan(
                 text: line.value,
                 style: AscentTextStyles.value.copyWith(
-                  fontSize: 15,
+                  fontSize: 17,
                   color: CalmBluePalette.summaryInk,
                 ),
               ),
               TextSpan(
                 text: line.unit,
                 style: AscentTextStyles.meta.copyWith(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: CalmBluePalette.summaryMuted,
                 ),
               ),
@@ -401,7 +407,7 @@ class _SummaryLineRow extends StatelessWidget {
             line.delta ?? '',
             textAlign: TextAlign.end,
             style: AscentTextStyles.meta.copyWith(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: line.deltaUp
                   ? CalmBluePalette.summaryUp
