@@ -250,7 +250,12 @@ void main() {
     }))!;
     await t.pumpWidget(app(TripScreen(id: id)));
     await flush(t);
-    expect(find.text('Today'), findsOneWidget);
+    // Day-by-day headings, today marked.
+    expect(
+      find.textContaining('Day 1', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Today', findRichText: true), findsWidgets);
     expect(find.text('Fort Aguada'), findsOneWidget);
     expect(find.text('Thalassa'), findsOneWidget);
     await tearDownAll(t);
@@ -274,8 +279,10 @@ void main() {
         .then((_) => travel.addVisit(name: 'Baga beach'));
     await flush(t);
     await flush(t);
-    expect(find.text('Trips'), findsOneWidget);
-    expect(find.text('Places'), findsOneWidget);
+    // The live trip leads with its numbers; places follow by day.
+    expect(find.text('Goa'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel_add_bill')), findsOneWidget);
+    expect(find.text('Places you’ve been'), findsOneWidget);
     expect(find.byKey(const ValueKey('travel_here')), findsOneWidget);
     await tearDownAll(t);
   });

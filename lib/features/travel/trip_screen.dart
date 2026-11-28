@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/glass_theme.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
@@ -125,6 +127,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                       ),
                     ],
                     selected: _tab,
+                    slim: true,
                     onChanged: (v) => setState(() => _tab = v),
                   ),
                   const SizedBox(height: AppSpace.s16),
@@ -140,35 +143,95 @@ class _TripScreenState extends ConsumerState<TripScreen> {
   }
 }
 
+/// Dates, people, three numbers and the trip's next actions.
 class _Header extends StatelessWidget {
   const _Header({required this.trip});
   final TripView trip;
 
   @override
   Widget build(BuildContext context) {
-    final g = context.glass;
-    final names = trip.people.map((p) => p.name).join(', ');
+    final t = context.tokens;
     final day = trip.dayLabel(DateTime.now());
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (day != null)
-          Text(
-            day,
-            style: AscentTextStyles.caption.copyWith(color: g.actionInk),
+    final dates = tripDates(trip.trip.startDay, trip.trip.endDay);
+    final owe = trip.myNet;
+    return GlassCard(
+      padding: const EdgeInsets.all(AppSpace.s16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (day != null)
+            Text(
+              'ON NOW · ${day.toUpperCase()}',
+              style: AscentTextStyles.eyebrow.copyWith(
+                color: travelTint(context),
+              ),
+            ),
+          if (dates != null)
+            Text(dates, style: AscentTextStyles.label.copyWith(color: t.label)),
+          const SizedBox(height: AppSpace.s12),
+          PeopleRow(names: [for (final p in trip.people) p.name]),
+          const SizedBox(height: AppSpace.s12),
+          Row(
+            children: [
+              TravelStat(
+                value: rupees(trip.total),
+                label: 'spent',
+                color: t.money,
+              ),
+              const SizedBox(width: 8),
+              TravelStat(
+                value: rupees(trip.myShare),
+                label: 'your share',
+                color: t.action,
+              ),
+              const SizedBox(width: 8),
+              TravelStat(
+                value: owe.abs() < 0.01 ? 'Even' : rupees(owe.abs()),
+                label: owe > 0.009
+                    ? 'you owe'
+                    : owe < -0.009
+                    ? 'owed to you'
+                    : 'all settled',
+                color: owe > 0.009 ? t.warning : t.success,
+              ),
+            ],
           ),
-        Text(
-          names,
-          style: AscentTextStyles.supportingText.copyWith(
-            color: g.inkSecondary,
+          const SizedBox(height: AppSpace.s16),
+          Wrap(
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.s8,
+            children: [
+              AscentButton.primary(
+                key: const ValueKey('trip_here'),
+                label: 'I’m here',
+                icon: Icons.my_location_rounded,
+                compact: true,
+                onPressed: () => showHereSheet(context),
+              ),
+              AscentButton.secondary(
+                key: const ValueKey('trip_add_bill'),
+                label: 'Add bill',
+                icon: Icons.receipt_long_outlined,
+                compact: true,
+                onPressed: () => showBillSheet(context, tripId: trip.id),
+              ),
+              AscentButton.secondary(
+                key: const ValueKey('trip_add_place'),
+                label: 'Add place',
+                icon: Icons.add_location_alt_outlined,
+                compact: true,
+                onPressed: () => showAddPlaceSheet(context, tripId: trip.id),
+              ),
+            ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// Places grouped by day, newest day last, with "I'm here" at the end.
+/// The trip day by day ("Day 2 · Sat 28 Nov"), each with the places saved
+/// that day and their bills; days with nothing say so quietly.
 class _Plan extends ConsumerWidget {
   const _Plan({required this.trip});
   final TripView trip;
@@ -176,11 +239,11 @@ class _Plan extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final g = context.glass;
+    final t = context.tokens;
+    DateTime d0(DateTime d) => DateTime(d.year, d.month, d.day);
     final byDay = <DateTime, List<VisitRow>>{};
     for (final v in trip.visits) {
-      byDay
-          .putIfAbsent(DateTime(v.at.year, v.at.month, v.at.day), () => [])
-          .add(v);
+      byDay.putIfAbsent(d0(v.at), () => []).add(v);
     }
     final billByVisit = <String, double>{};
     for (final e in trip.expenses) {
@@ -188,60 +251,90 @@ class _Plan extends ConsumerWidget {
         billByVisit[e.visitId!] = (billByVisit[e.visitId!] ?? 0) + e.amount;
       }
     }
+    // Every day of the trip so far (and planned), plus any day with places.
+    final start = trip.trip.startDay == null ? null : d0(trip.trip.startDay!);
+    final now = d0(DateTime.now());
+    final days = <DateTime>{...byDay.keys};
+    if (start != null) {
+      final end = trip.trip.endDay == null ? now : d0(trip.trip.endDay!);
+      for (var d = start; !d.isAfter(end); d = d.add(const Duration(days: 1))) {
+        days.add(DateTime(d.year, d.month, d.day));
+      }
+    }
+    final ordered = days.toList()..sort();
+    if (ordered.isEmpty) {
+      return EmptyState.inline(
+        icon: Icons.place_outlined,
+        title: 'Tap I’m here at each stop to build the trip',
+        actionLabel: 'Add a place',
+        onAction: () => showAddPlaceSheet(context, tripId: trip.id),
+        tint: travelTint(context),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (byDay.isEmpty)
-          EmptyState.inline(
-            icon: Icons.place_outlined,
-            title: 'Tap I’m here at each stop to build the trip',
-            actionLabel: 'Add a place',
-            onAction: () => showAddPlaceSheet(context, tripId: trip.id),
-            tint: travelTint(context),
-          ),
-        for (final entry in byDay.entries) ...[
+        for (final day in ordered) ...[
           Padding(
             padding: const EdgeInsets.only(
               left: AppSpace.s4,
               bottom: AppSpace.s8,
             ),
-            child: Text(
-              humanDay(entry.key),
-              style: AscentTextStyles.homeTitle.copyWith(color: g.ink),
-            ),
-          ),
-          GlassCard(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.s16,
-              vertical: AppSpace.s4,
-            ),
-            child: Column(
-              children: [
-                for (final (i, v) in entry.value.indexed) ...[
-                  if (i > 0) Divider(height: 1, color: g.line),
-                  VisitRowTile(
-                    key: ValueKey('trip_visit_${v.id}'),
-                    visit: v,
-                    trailing: billByVisit[v.id] == null
-                        ? null
-                        : rupees(billByVisit[v.id]),
-                  ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  if (start != null)
+                    TextSpan(
+                      text: 'Day ${day.difference(start).inDays + 1} · ',
+                      style: TextStyle(color: travelTint(context)),
+                    ),
+                  TextSpan(text: DateFormat('EEE d MMM').format(day)),
+                  if (day == now)
+                    TextSpan(
+                      text: '  Today',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelTertiary,
+                      ),
+                    ),
                 ],
-              ],
+              ),
+              style: AscentTextStyles.section.copyWith(
+                color: t.label,
+                fontSize: 17,
+              ),
             ),
           ),
+          if (byDay[day] case final list?)
+            GlassCard(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s16,
+                vertical: AppSpace.s4,
+              ),
+              child: Column(
+                children: [
+                  for (final (i, v) in list.indexed) ...[
+                    if (i > 0) Divider(height: 1, color: g.line),
+                    VisitRowTile(
+                      key: ValueKey('trip_visit_${v.id}'),
+                      visit: v,
+                      trailing: billByVisit[v.id] == null
+                          ? null
+                          : rupees(billByVisit[v.id]),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpace.s4),
+              child: Text(
+                day.isAfter(now) ? 'Still ahead.' : 'Nothing saved this day.',
+                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+              ),
+            ),
           const SizedBox(height: AppSpace.s20),
         ],
-        HereCard(live: null),
-        Align(
-          alignment: Alignment.center,
-          child: AscentButton.ghost(
-            key: const ValueKey('trip_add_place'),
-            label: 'Add a place by name',
-            compact: true,
-            onPressed: () => showAddPlaceSheet(context, tripId: trip.id),
-          ),
-        ),
       ],
     );
   }
@@ -327,7 +420,7 @@ class _Money extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: AppSpace.s12),
-                      AscentButton.tonal(
+                      AscentButton.primary(
                         key: const ValueKey('trip_settle'),
                         label: 'Mark settled',
                         expanded: true,

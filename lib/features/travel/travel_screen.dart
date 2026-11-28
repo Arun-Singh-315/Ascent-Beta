@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/app_navigation.dart';
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/glass_theme.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
@@ -16,6 +17,7 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/glass_card.dart';
+import 'bill_sheet.dart';
 import 'travel_ui.dart';
 import 'trip_sheet.dart';
 import 'visit_sheet.dart';
@@ -109,39 +111,37 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                 children: [
                   HereCard(live: live),
                   const SizedBox(height: AppSpace.s28),
-                  if (trips.isNotEmpty) ...[
-                    _Heading('Trips'),
-                    GlassCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s16,
-                        vertical: AppSpace.s4,
-                      ),
-                      child: Column(
-                        children: [
-                          for (final (i, t) in trips.indexed) ...[
-                            if (i > 0) Divider(height: 1, color: g.line),
-                            _TripRow(key: ValueKey('trip_${t.id}'), trip: t),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.s28),
-                  ],
+                  ..._tripSections(context, trips, live),
                   if (visits.isNotEmpty) ...[
-                    _Heading('Places'),
+                    const _Heading('Places you’ve been'),
                     GlassCard(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpace.s16,
                         vertical: AppSpace.s4,
                       ),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (final (i, v) in visits.indexed) ...[
-                            if (i > 0) Divider(height: 1, color: g.line),
-                            VisitRowTile(
-                              key: ValueKey('visit_${v.id}'),
-                              visit: v,
+                          for (final (day, list) in _byDay(visits)) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppSpace.s12,
+                                bottom: AppSpace.s4,
+                              ),
+                              child: Text(
+                                day.toUpperCase(),
+                                style: AscentTextStyles.eyebrow.copyWith(
+                                  color: context.tokens.labelTertiary,
+                                ),
+                              ),
                             ),
+                            for (final (i, v) in list.indexed) ...[
+                              if (i > 0) Divider(height: 1, color: g.line),
+                              VisitRowTile(
+                                key: ValueKey('visit_${v.id}'),
+                                visit: v,
+                              ),
+                            ],
                           ],
                         ],
                       ),
@@ -152,6 +152,60 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
       ),
     );
   }
+}
+
+/// Trips other than the live one: what is coming, then what is done.
+List<Widget> _tripSections(
+  BuildContext context,
+  List<TripView> trips,
+  TripView? live,
+) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final rest = trips.where((t) => t.id != live?.id).toList();
+  final upcoming =
+      rest
+          .where(
+            (t) => t.trip.startDay != null && t.trip.startDay!.isAfter(today),
+          )
+          .toList()
+        ..sort((a, b) => a.trip.startDay!.compareTo(b.trip.startDay!));
+  final past = rest.where((t) => !upcoming.contains(t)).toList();
+  Widget group(String title, List<TripView> list) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _Heading(title),
+      GlassCard(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.s16,
+          vertical: AppSpace.s4,
+        ),
+        child: Column(
+          children: [
+            for (final (i, t) in list.indexed) ...[
+              if (i > 0) Divider(height: 1, color: context.glass.line),
+              _TripRow(key: ValueKey('trip_${t.id}'), trip: t),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpace.s28),
+    ],
+  );
+  return [
+    if (upcoming.isNotEmpty) group('Coming up', upcoming),
+    if (past.isNotEmpty) group('Past trips', past),
+  ];
+}
+
+/// Visits grouped by day ("Today", "Yesterday", "Fri 27 Nov"), newest
+/// first.
+List<(String, List<VisitRow>)> _byDay(List<VisitRow> visits) {
+  final out = <String, List<VisitRow>>{};
+  for (final v in visits) {
+    (out[humanDay(v.at)] ??= []).add(v);
+  }
+  return [for (final e in out.entries) (e.key, e.value)];
 }
 
 class _Heading extends StatelessWidget {
@@ -167,72 +221,147 @@ class _Heading extends StatelessWidget {
   );
 }
 
-/// The big "I'm here" card, with the live trip when there is one.
+/// The top of Travel. On a trip: its day, dates, people, three numbers
+/// and the next actions as real buttons. Otherwise: a plain question with
+/// I'm here and Plan a trip.
 class HereCard extends StatelessWidget {
   const HereCard({super.key, this.live});
   final TripView? live;
 
   @override
   Widget build(BuildContext context) {
-    final g = context.glass;
+    final t = context.tokens;
     final now = DateTime.now();
+    final trip = live;
+    final actions = Wrap(
+      spacing: AppSpace.s8,
+      runSpacing: AppSpace.s8,
+      children: [
+        AscentButton.primary(
+          key: const ValueKey('travel_here'),
+          label: 'I’m here',
+          icon: Icons.my_location_rounded,
+          compact: true,
+          onPressed: () => showHereSheet(context),
+        ),
+        if (trip != null) ...[
+          AscentButton.secondary(
+            key: const ValueKey('travel_add_bill'),
+            label: 'Add bill',
+            icon: Icons.receipt_long_outlined,
+            compact: true,
+            onPressed: () => showBillSheet(context, tripId: trip.id),
+          ),
+          AscentButton.ghost(
+            key: const ValueKey('travel_open_trip'),
+            label: 'Open trip',
+            icon: Icons.chevron_right_rounded,
+            iconAtEnd: true,
+            compact: true,
+            onPressed: () => context.open('/travel/trip?id=${trip.id}'),
+          ),
+        ] else
+          AscentButton.secondary(
+            key: const ValueKey('travel_plan_trip'),
+            label: 'Plan a trip',
+            icon: Icons.luggage_outlined,
+            compact: true,
+            onPressed: () => showTripSheet(context),
+          ),
+      ],
+    );
+    if (trip == null) {
+      return GlassCard(
+        padding: const EdgeInsets.all(AppSpace.s20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Where are you right now?',
+              style: AscentTextStyles.greeting.copyWith(
+                color: t.label,
+                fontSize: 22,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Tap I’m here at a café, a beach or a friend’s place. Ascent '
+              'saves the place, time and weather, then helps with the bill '
+              'and photos. Location turns off right after.',
+              style: AscentTextStyles.meta.copyWith(
+                color: t.labelSecondary,
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: AppSpace.s16),
+            actions,
+          ],
+        ),
+      );
+    }
+    final places = trip.visits.length;
+    final owe = trip.myNet;
     return GlassCard(
       padding: const EdgeInsets.all(AppSpace.s20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (live != null) ...[
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => context.open('/travel/trip?id=${live!.id}'),
-              child: Row(
-                children: [
-                  const VisitTile(kind: 'transit', size: 44),
-                  const SizedBox(width: AppSpace.s12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          live!.trip.name,
-                          style: AscentTextStyles.homeTitle.copyWith(
-                            color: g.ink,
-                          ),
-                        ),
-                        Text(
-                          [
-                            live!.dayLabel(now) ?? '',
-                            if (live!.total > 0) '${rupees(live!.total)} spent',
-                            if (live!.myNet > 0.009)
-                              'you owe ${rupees(live!.myNet)}',
-                          ].where((s) => s.isNotEmpty).join(' · '),
-                          style: AscentTextStyles.caption.copyWith(
-                            color: g.inkSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: g.inkMuted),
-                ],
+          Text(
+            'ON A TRIP · ${(trip.dayLabel(now) ?? '').toUpperCase()}',
+            style: AscentTextStyles.eyebrow.copyWith(
+              color: travelTint(context),
+            ),
+          ),
+          const SizedBox(height: 4),
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => context.open('/travel/trip?id=${trip.id}'),
+            child: Text(
+              trip.trip.name,
+              style: AscentTextStyles.greeting.copyWith(
+                color: t.label,
+                fontSize: 24,
               ),
             ),
-            const SizedBox(height: AppSpace.s16),
+          ),
+          if (tripDates(trip.trip.startDay, trip.trip.endDay)
+              case final d?) ...[
+            const SizedBox(height: 2),
+            Text(
+              d,
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
           ],
-          AscentButton.primary(
-            key: const ValueKey('travel_here'),
-            label: 'I’m here',
-            icon: Icons.my_location_rounded,
-            expanded: true,
-            onPressed: () => showHereSheet(context),
+          const SizedBox(height: AppSpace.s12),
+          PeopleRow(names: [for (final p in trip.people) p.name]),
+          const SizedBox(height: AppSpace.s12),
+          Row(
+            children: [
+              TravelStat(
+                value: rupees(trip.total),
+                label: 'spent',
+                color: t.money,
+              ),
+              const SizedBox(width: 8),
+              TravelStat(
+                value: '$places',
+                label: places == 1 ? 'place' : 'places',
+                color: travelTint(context),
+              ),
+              const SizedBox(width: 8),
+              TravelStat(
+                value: owe.abs() < 0.01 ? 'Even' : rupees(owe.abs()),
+                label: owe > 0.009
+                    ? 'you owe'
+                    : owe < -0.009
+                    ? 'owed to you'
+                    : 'all settled',
+                color: owe > 0.009 ? t.warning : t.success,
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpace.s8),
-          Text(
-            'One tap saves the place, time and weather. Location turns off '
-            'right after.',
-            textAlign: TextAlign.center,
-            style: AscentTextStyles.caption.copyWith(color: g.inkSecondary),
-          ),
+          const SizedBox(height: AppSpace.s16),
+          actions,
         ],
       ),
     );
@@ -258,6 +387,8 @@ class _TripRow extends StatelessWidget {
     final sub = [
       live ?? when ?? '',
       if (trip.people.length > 1) '${trip.people.length} people',
+      if (trip.visits.isNotEmpty)
+        '${trip.visits.length} ${trip.visits.length == 1 ? 'place' : 'places'}',
       if (trip.total > 0) rupees(trip.total),
     ].where((x) => x.isNotEmpty).join(' · ');
     return InkWell(

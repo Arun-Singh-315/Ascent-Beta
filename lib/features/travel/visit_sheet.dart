@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/glass_theme.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
@@ -362,11 +363,38 @@ class _Detail extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: AppSpace.s12),
-        Wrap(
-          spacing: AppSpace.s8,
-          runSpacing: AppSpace.s8,
-          children: [for (final f in facts) AppChip(label: f, height: 32)],
-        ),
+        for (final (icon, label, value) in [
+          (Icons.schedule_rounded, 'When', facts.first),
+          if (visit.weather != null)
+            (Icons.wb_sunny_outlined, 'Weather', visit.weather!),
+          if (trip != null) (Icons.luggage_outlined, 'Trip', trip.trip.name),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.s8),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: context.tokens.labelTertiary),
+                const SizedBox(width: AppSpace.s8),
+                SizedBox(
+                  width: 72,
+                  child: Text(
+                    label,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: context.tokens.labelTertiary,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    value,
+                    style: AscentTextStyles.row.copyWith(
+                      color: context.tokens.label,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (others.isNotEmpty) ...[
           const SizedBox(height: AppSpace.s16),
           Text(
@@ -396,48 +424,50 @@ class _Detail extends ConsumerWidget {
             ],
           ),
         ],
-        const SizedBox(height: AppSpace.s20),
-        Row(
-          children: [
-            Expanded(
-              child: _Action(
-                key: const ValueKey('visit_add_bill'),
-                icon: Icons.receipt_long_outlined,
-                label: bills.isEmpty
-                    ? 'Bill'
-                    : rupees(bills.fold<double>(0, (s, b) => s + b.amount)),
-                done: bills.isNotEmpty,
-                onTap: () => showBillSheet(
-                  context,
-                  tripId: visit.tripId,
-                  visitId: visit.id,
-                  title: visit.name,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpace.s8),
-            Expanded(
-              child: _Action(
-                key: const ValueKey('visit_add_photos'),
-                icon: Icons.photo_camera_outlined,
-                label: photos.isEmpty
-                    ? 'Photos'
-                    : '${photos.length} photo${photos.length == 1 ? '' : 's'}',
-                done: photos.isNotEmpty,
-                onTap: () => addVisitPhotos(context, ref, visit.id),
-              ),
-            ),
-            const SizedBox(width: AppSpace.s8),
-            Expanded(
-              child: _Action(
-                key: const ValueKey('visit_add_note'),
-                icon: Icons.edit_note_rounded,
-                label: 'Note',
-                done: (visit.note ?? '').isNotEmpty,
-                onTap: onEditNote,
-              ),
-            ),
-          ],
+        const SizedBox(height: AppSpace.s16),
+        Text(
+          'WHAT NEXT?',
+          style: AscentTextStyles.eyebrow.copyWith(
+            color: context.tokens.labelTertiary,
+          ),
+        ),
+        const SizedBox(height: AppSpace.s8),
+        _Action(
+          key: const ValueKey('visit_add_bill'),
+          icon: Icons.receipt_long_outlined,
+          label: bills.isEmpty ? 'Add the bill' : 'Bill',
+          detail: bills.isEmpty
+              ? 'Split it with the trip, or keep it as yours'
+              : '${rupees(bills.fold<double>(0, (s, b) => s + b.amount))} added · tap to add another',
+          done: bills.isNotEmpty,
+          onTap: () => showBillSheet(
+            context,
+            tripId: visit.tripId,
+            visitId: visit.id,
+            title: visit.name,
+          ),
+        ),
+        const SizedBox(height: AppSpace.s8),
+        _Action(
+          key: const ValueKey('visit_add_photos'),
+          icon: Icons.photo_camera_outlined,
+          label: photos.isEmpty ? 'Add photos' : 'Photos',
+          detail: photos.isEmpty
+              ? 'Pick from your gallery'
+              : '${photos.length} photo${photos.length == 1 ? '' : 's'} · tap to add more',
+          done: photos.isNotEmpty,
+          onTap: () => addVisitPhotos(context, ref, visit.id),
+        ),
+        const SizedBox(height: AppSpace.s8),
+        _Action(
+          key: const ValueKey('visit_add_note'),
+          icon: Icons.edit_note_rounded,
+          label: (visit.note ?? '').isEmpty ? 'Add a note' : 'Note',
+          detail: (visit.note ?? '').isEmpty
+              ? 'What to remember about this place'
+              : 'Tap to edit',
+          done: (visit.note ?? '').isNotEmpty,
+          onTap: onEditNote,
         ),
         if (editingNote) ...[
           const SizedBox(height: AppSpace.s12),
@@ -493,12 +523,12 @@ class _Detail extends ConsumerWidget {
             ),
           ),
         ],
-        const SizedBox(height: AppSpace.s16),
+        const SizedBox(height: AppSpace.s24),
         Align(
-          alignment: Alignment.centerLeft,
+          alignment: Alignment.center,
           child: AscentButton.destructive(
             key: const ValueKey('visit_delete'),
-            label: 'Delete visit',
+            label: 'Delete this place',
             compact: true,
             onPressed: onDelete,
           ),
@@ -508,45 +538,71 @@ class _Detail extends ConsumerWidget {
   }
 }
 
-/// A square action under a visit: Bill, Photos, Note.
+/// One next step for a visit: a full-width row with an icon, what it does
+/// and what is already there, so it reads as something to tap.
 class _Action extends StatelessWidget {
   const _Action({
     super.key,
     required this.icon,
     required this.label,
+    required this.detail,
     required this.onTap,
     this.done = false,
   });
   final IconData icon;
-  final String label;
+  final String label, detail;
   final VoidCallback onTap;
   final bool done;
 
   @override
   Widget build(BuildContext context) {
-    final g = context.glass;
-    final color = done ? g.successInk : g.actionInk;
+    final t = context.tokens;
+    final color = done ? t.success : t.action;
     return Material(
-      color: g.recessed,
-      borderRadius: BorderRadius.circular(12),
+      color: color.withValues(alpha: .07),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
+          constraints: const BoxConstraints(minHeight: 60),
           child: Padding(
-            padding: const EdgeInsets.all(AppSpace.s8),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
               children: [
-                Icon(done ? Icons.check_circle_rounded : icon, color: color),
-                const SizedBox(height: AppSpace.s4),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AscentTextStyles.caption.copyWith(color: g.ink),
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    done ? Icons.check_rounded : icon,
+                    color: color,
+                    size: 20,
+                  ),
                 ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: AscentTextStyles.label.copyWith(color: t.label),
+                      ),
+                      Text(
+                        detail,
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: t.labelTertiary),
               ],
             ),
           ),
