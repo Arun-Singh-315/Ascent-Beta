@@ -298,15 +298,6 @@ void main() {
               () => Future<void>.delayed(const Duration(milliseconds: 15)),
             );
           }
-          // Open every Life row once so its body is laid out too.
-          for (final name in ['Medicine', 'Money', 'Focus']) {
-            final f = find.text(name);
-            if (f.evaluate().isNotEmpty) {
-              await tester.ensureVisible(f.last);
-              await tester.tap(f.last, warnIfMissed: false);
-              await tester.pump(const Duration(milliseconds: 400));
-            }
-          }
           await tester.drag(
             find.byKey(const ValueKey('home_scroll')),
             const Offset(0, 3000),

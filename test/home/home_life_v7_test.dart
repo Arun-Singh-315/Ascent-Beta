@@ -76,7 +76,9 @@ void main() {
             (ref) => Stream.value(4200),
           ),
           overallBudgetStreamProvider.overrideWith((ref) => Stream.value(null)),
-          carePlansProvider.overrideWith((ref) => Stream.value(const <CarePlan>[])),
+          carePlansProvider.overrideWith(
+            (ref) => Stream.value(const <CarePlan>[]),
+          ),
           recentTransactionsStreamProvider.overrideWith(
             (ref) => Stream.value(const <FinanceTransaction>[]),
           ),
@@ -115,18 +117,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('one row open at a time', (tester) async {
+  testWidgets('every panel shows its action without a tap', (tester) async {
     await pump(tester, dark: true);
-    await tester.tap(find.text('Focus'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(
-      find.byKey(const ValueKey('home_bento_focus_start')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('home_bento_water_add')), findsNothing);
-    await tester.tap(find.text('Focus'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const ValueKey('home_bento_focus_start')), findsNothing);
+    for (final k in [
+      'home_bento_water_add',
+      'home_bento_water_add_500',
+      'home_bento_focus_start',
+      'home_bento_money_add',
+    ]) {
+      expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
+    }
   });
 
   testWidgets('empty values show a dash, never 0', (tester) async {
@@ -135,14 +135,15 @@ void main() {
         .widgetList<RichText>(find.byType(RichText))
         .map((r) => r.text.toPlainText())
         .toList();
-    expect(texts, contains('–/2.5 L'));
-    expect(texts.where((t) => t.startsWith('0/') || t.startsWith('0 ')), isEmpty);
+    expect(texts.any((t) => t.startsWith('– / 2.5 L')), isTrue);
+    expect(
+      texts.where((t) => t.startsWith('0/') || t.startsWith('0 ')),
+      isEmpty,
+    );
   });
 
   testWidgets('no promise yet invites one', (tester) async {
     await pump(tester);
-    await tester.tap(find.text('Promise'));
-    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey('promise_make')), findsOneWidget);
   });
 

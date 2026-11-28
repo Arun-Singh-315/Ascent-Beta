@@ -66,6 +66,11 @@ class AscentTextStyles {
   static TextStyle get nowTitle =>
       _tight(21, FontWeight.w600, height: 1.2, spacing: -0.4);
 
+  /// 38 · Inter Tight 600 · tabular — the headline number of a Life panel
+  /// ("1.8 L", "₹350").
+  static TextStyle get heroNumber =>
+      _tight(38, FontWeight.w600, height: 1, spacing: -1.2, tabular: true);
+
   /// 26 · Inter Tight 600 · tabular — big numbers (countdown, timer).
   static TextStyle get bigNumber =>
       _tight(26, FontWeight.w600, height: 1, spacing: -0.8, tabular: true);
