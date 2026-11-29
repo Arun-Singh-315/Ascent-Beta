@@ -85,7 +85,10 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   bool _saving = false;
   bool _applying = false;
   bool _searching = false;
-  bool _earlierOpen = false;
+
+  /// Earlier thoughts shown under today's; null means automatic (open when
+  /// today is quiet).
+  bool? _earlierOpen;
   bool _listening = false;
 
   /// The clipboard has text the user could save as a thought. Only whether
@@ -1225,8 +1228,9 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   _Entry _earlierRow(
     int count,
     List<Thought> earlier,
-    ThoughtWallAppearance appearance,
-  ) => _Entry('earlier_row', (context) {
+    ThoughtWallAppearance appearance, {
+    required bool open,
+  }) => _Entry('earlier_row', (context) {
     final g = context.glass;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.s10),
@@ -1241,7 +1245,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
               child: GestureDetector(
                 key: const ValueKey('earlier_row_toggle'),
                 behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _earlierOpen = !_earlierOpen),
+                onTap: () => setState(() => _earlierOpen = !open),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
                   padding: const EdgeInsets.symmetric(
@@ -1252,7 +1256,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                   child: Row(
                     children: [
                       Icon(
-                        _earlierOpen
+                        open
                             ? Icons.keyboard_arrow_up_rounded
                             : Icons.keyboard_arrow_down_rounded,
                         size: 20,
@@ -1558,35 +1562,60 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             }
           }
 
-          if (content.earlier.isNotEmpty && !_selecting) {
-            entries.add(
-              _earlierRow(content.earlier.length, content.earlier, appearance),
-            );
-            if (_earlierOpen) {
-              for (final t in _hoist(content.earlier)) {
-                entries.add(
-                  _card(
-                    '${t.id}',
-                    t,
-                    now,
-                    appearance,
-                    categories,
-                    earlier: true,
-                  ),
-                );
-              }
-            }
-          }
           section('pinned', 'Pinned', content.pinned);
           section('today', 'Today', content.open);
           section('done_today', 'Done today', content.doneToday);
           section('archived_today', 'Archived today', content.archivedToday);
+          // Earlier thoughts come after today's, grouped by day. They start
+          // open when today is quiet, so the wall never looks empty while
+          // older thoughts hide behind a count.
+          final earlierOpen =
+              _earlierOpen ?? (content.pinned.length + content.open.length < 6);
+          if (content.earlier.isNotEmpty && !_selecting) {
+            entries.add(
+              _earlierRow(
+                content.earlier.length,
+                content.earlier,
+                appearance,
+                open: earlierOpen,
+              ),
+            );
+            if (earlierOpen) {
+              for (final group in groupByDay(
+                content.earlier,
+                now,
+                (t) => t.carriedOn ?? t.createdAt,
+              )) {
+                entries.add(
+                  _header(
+                    'earlier_${group.day.millisecondsSinceEpoch}',
+                    group.label,
+                    group.thoughts.length,
+                  ),
+                );
+                for (final t in group.thoughts) {
+                  entries.add(
+                    _card(
+                      '${t.id}',
+                      t,
+                      now,
+                      appearance,
+                      categories,
+                      earlier: true,
+                    ),
+                  );
+                }
+              }
+            }
+          }
           visible = [
             ...content.pinned,
             ...content.open,
             ...content.doneToday,
             ...content.archivedToday,
-            if (_earlierOpen) ...content.earlier,
+            if (_earlierOpen ??
+                (content.pinned.length + content.open.length < 6))
+              ...content.earlier,
           ];
           if (filter.isActive && entries.isEmpty) {
             empty = const EmptyState(

@@ -70,6 +70,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   bool _notificationsEnabled = true;
   int _selectedTab = 0; // 0: Active, 1: Completed
   final Set<String> _collapsedSections = <String>{};
+
+  /// A long overdue pile shows its first few rows until asked for all.
+  bool _overdueExpanded = false;
+  static const _overduePreview = 3;
   bool _isCalendarView = false;
   DateTime _selectedCalendarDate = DateTime.now();
   DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
@@ -998,9 +1002,15 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
       if (group.$2.isEmpty) continue;
       entries.add(group);
       if (!_collapsedSections.contains(group.$1)) {
-        for (final r in group.$2) {
+        final capped =
+            upcoming &&
+            group.$1 == 'Overdue' &&
+            !_overdueExpanded &&
+            group.$2.length > _overduePreview + 2;
+        for (final r in capped ? group.$2.take(_overduePreview) : group.$2) {
           entries.add((r, group.$3));
         }
+        if (capped) entries.add(group.$2.length - _overduePreview);
       }
     }
     if (entries.isEmpty) return const SizedBox.shrink();
@@ -1029,6 +1039,16 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                   _collapsedSections.add(e.$1);
                 }
               });
+            },
+          );
+        }
+        if (e is int) {
+          return ScrollCardMoreRow(
+            key: const ValueKey('reminders_overdue_more'),
+            label: 'Show $e more overdue',
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() => _overdueExpanded = true);
             },
           );
         }
@@ -1182,13 +1202,12 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                                 ),
                               ),
                             ),
-                          Icon(
-                            reminder.alarmEnabled
-                                ? Icons.alarm_rounded
-                                : Icons.schedule_rounded,
-                            size: 13,
-                            color: isOverdue ? g.coral : g.inkMuted,
-                          ),
+                          if (reminder.alarmEnabled)
+                            Icon(
+                              Icons.alarm_rounded,
+                              size: 13,
+                              color: isOverdue ? g.coral : g.inkMuted,
+                            ),
                           Text(
                             formattedTime,
                             style: TextStyle(
@@ -1199,32 +1218,11 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                               color: isOverdue ? g.coral : g.inkMuted,
                             ),
                           ),
-                          if (isOverdue)
-                            Text(
-                              '· Overdue',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: g.coral,
-                              ),
-                            ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                // Trailing Snooze button for active reminders
-                if (reminder.isActive)
-                  IconButton(
-                    tooltip: 'Snooze 10 min',
-                    icon: const Icon(Icons.snooze_rounded, size: 18),
-                    color: g.inkMuted,
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      _snoozeReminder(reminder);
-                    },
-                  ),
                 // Trailing 3-dots Menu for Full Options
                 PopupMenuButton<String>(
                   icon: Icon(
@@ -1305,12 +1303,14 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             .toList()
           ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
 
+    // A to-do with no date lives in Anytime, not on today; only daily
+    // routines without a date belong to every day (shown on today).
     final dayTasks = allTasks.where((t) {
       if (t.actualCompletedDate != null) return false;
       if (t.plannedDate != null) {
         return _isSameDay(t.plannedDate!, _selectedCalendarDate);
       }
-      return _isSameDay(now, _selectedCalendarDate);
+      return t.isDailyStanding && _isSameDay(now, _selectedCalendarDate);
     }).toList();
 
     final dayTaskIds = dayTasks.map((t) => t.id).toSet();
@@ -1322,7 +1322,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
       if (a.plannedDate != null) {
         return _isSameDay(a.plannedDate!, _selectedCalendarDate);
       }
-      return _isSameDay(now, _selectedCalendarDate);
+      return a.isDailyStanding && _isSameDay(now, _selectedCalendarDate);
     }).toList();
 
     bool inMonth(DateTime date) =>
@@ -1331,6 +1331,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         .where(
           (task) =>
               task.actualCompletedDate == null &&
+              (task.plannedDate != null || task.isDailyStanding) &&
               inMonth(task.plannedDate ?? now),
         )
         .length;
@@ -1340,6 +1341,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           (activity) =>
               activity.status != TodayActivityStatus.done &&
               !taskIds.contains(activity.linkedTaskId) &&
+              (activity.plannedDate != null || activity.isDailyStanding) &&
               inMonth(activity.plannedDate ?? now),
         )
         .length;
@@ -1359,9 +1361,12 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     _busyDays = {
       for (final r in activeReminders) key(r.scheduledAt),
       for (final t in allTasks)
-        if (t.actualCompletedDate == null) key(t.plannedDate ?? today0),
+        if (t.actualCompletedDate == null &&
+            (t.plannedDate != null || t.isDailyStanding))
+          key(t.plannedDate ?? today0),
       for (final a in allActivities)
         if (a.status != TodayActivityStatus.done &&
+            (a.plannedDate != null || a.isDailyStanding) &&
             !(a.linkedTaskId != null && calTaskIds.contains(a.linkedTaskId)))
           key(a.plannedDate ?? today0),
     };

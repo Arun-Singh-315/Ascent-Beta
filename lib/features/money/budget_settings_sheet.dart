@@ -2,6 +2,7 @@ import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'money_format.dart';
 
 import '../../app/theme/color_tokens.dart';
 import '../../core/database/app_database.dart';
@@ -81,9 +82,7 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Budget updated to ₹${monthly.toStringAsFixed(0)}/month',
-          ),
+          content: Text('Budget updated to ${inr(monthly)}/month'),
           duration: const Duration(seconds: 2),
         ),
       );

@@ -159,14 +159,31 @@ class MedicineTodayHero extends StatelessWidget {
             Semantics(
               label: '$taken of ${logs.length} doses taken today',
               child: ExcludeSemantics(
-                child: Wrap(
-                  spacing: AppSpace.s8,
-                  runSpacing: AppSpace.s8,
-                  children: [
-                    for (final l in logs)
-                      _DoseDot(state: doseState(l, now), isNext: l == next),
-                  ],
-                ),
+                // Up to 10 doses read as dots; more become one slim bar
+                // so the line never wraps.
+                child: logs.length <= 10
+                    ? Wrap(
+                        spacing: AppSpace.s8,
+                        runSpacing: AppSpace.s8,
+                        children: [
+                          for (final l in logs)
+                            _DoseDot(
+                              state: doseState(l, now),
+                              isNext: l == next,
+                            ),
+                        ],
+                      )
+                    : Row(
+                        key: const ValueKey('medicine_dose_bar'),
+                        children: [
+                          for (final (i, l) in logs.indexed) ...[
+                            if (i > 0) const SizedBox(width: 3),
+                            Expanded(
+                              child: _DoseTick(state: doseState(l, now)),
+                            ),
+                          ],
+                        ],
+                      ),
               ),
             ),
           ],
@@ -246,6 +263,29 @@ class _DoseDot extends StatelessWidget {
         shape: BoxShape.circle,
         color: fill,
         border: ring == null ? null : Border.all(color: ring, width: 1.6),
+      ),
+    );
+  }
+}
+
+class _DoseTick extends StatelessWidget {
+  const _DoseTick({required this.state});
+  final DoseState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final color = switch (state) {
+      DoseState.taken => medicineTint(context),
+      DoseState.late => g.warningInk,
+      DoseState.due => g.actionInk,
+      DoseState.later => g.inkMuted.withValues(alpha: .22),
+    };
+    return Container(
+      height: 8,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(999),
       ),
     );
   }
@@ -348,6 +388,14 @@ class MedicineDoseList extends StatelessWidget {
       }
       final due = dueDoses(items, now);
       final taken = items.where((l) => l.isTaken).length;
+      // Care notes shared by every dose in the group ("After food") show
+      // once under the heading, not under each row.
+      final notes = {
+        for (final l in items) byId[l.medicineId]?.instructions.trim() ?? '',
+      };
+      final shared = notes.length == 1 && notes.first.isNotEmpty
+          ? notes.first
+          : null;
       rows.add(
         Padding(
           padding: const EdgeInsets.only(
@@ -377,6 +425,18 @@ class MedicineDoseList extends StatelessWidget {
           ),
         ),
       );
+      if (shared != null && items.length > 1) {
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.only(left: 42, bottom: AppSpace.s4),
+            child: Text(
+              shared,
+              key: ValueKey('dose_group_note_$title'),
+              style: AscentTextStyles.caption.copyWith(color: g.inkMuted),
+            ),
+          ),
+        );
+      }
       for (final log in items) {
         if (byId[log.medicineId] case final m?) {
           rows.add(
@@ -386,6 +446,7 @@ class MedicineDoseList extends StatelessWidget {
               medicine: m,
               busy: updating.contains(log.id),
               careLine: course ? null : careLine?.call(m),
+              showNote: shared == null || items.length == 1,
               onToggle: () => onToggle(log),
               onMore: () => onMore(log, m),
             ),
@@ -427,8 +488,10 @@ class _DoseRow extends StatelessWidget {
     required this.onToggle,
     required this.onMore,
     this.careLine,
+    this.showNote = true,
   });
   final MedicineLog log;
+  final bool showNote;
   final Medicine medicine;
   final bool busy;
   final String? careLine;
@@ -495,7 +558,7 @@ class _DoseRow extends StatelessWidget {
                       color: g.inkSecondary,
                     ),
                   ),
-                  if (medicine.instructions.isNotEmpty)
+                  if (showNote && medicine.instructions.isNotEmpty)
                     Text(
                       medicine.instructions,
                       style: AscentTextStyles.caption.copyWith(

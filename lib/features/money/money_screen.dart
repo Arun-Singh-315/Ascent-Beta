@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:drift/drift.dart' as drift;
+import 'money_format.dart';
 
 import '../../app/theme/color_tokens.dart';
 import '../../app/theme/glass_theme.dart';
@@ -113,7 +114,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     ).add(const Duration(days: 3));
     await db.reminderDao.insertReminder(
       ReminderTableCompanion.insert(
-        title: 'Bill Due: ${tx.title} (₹${tx.amount.toStringAsFixed(0)})',
+        title: 'Bill Due: ${tx.title} (${inr(tx.amount)})',
         scheduledAt: scheduled,
         isActive: const drift.Value(true),
         alertSyncPending: const drift.Value(true),
@@ -362,7 +363,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${goal.title} · ₹${goal.savedAmount.toStringAsFixed(0)} of ₹${goal.targetAmount.toStringAsFixed(0)}',
+                  '${goal.title} · ${inr(goal.savedAmount)} of ${inr(goal.targetAmount)}',
                   style: TextStyle(color: context.textMuted, fontSize: 13),
                 ),
                 const SizedBox(height: 14),
@@ -395,7 +396,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                       .map(
                         (amt) => ActionChip(
                           label: Text(
-                            '+₹$amt',
+                            '+${inr(amt)}',
                             style: const TextStyle(fontSize: 12),
                           ),
                           onPressed: () => setDialogState(() {
@@ -514,7 +515,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${isExpense ? '−' : '+'}₹${tx.amount.toStringAsFixed(0)}',
+                    '${isExpense ? '−' : '+'}${inr(tx.amount)}',
                     style:
                         AscentTextStyles.tabular(
                           AscentTextStyles.listRowTitle,
@@ -817,7 +818,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                         runSpacing: 4,
                         children: [
                           Text(
-                            '₹${safeRemainingToday.toStringAsFixed(0)}',
+                            inr(
+                              safeRemainingToday < 0 ? 0 : safeRemainingToday,
+                            ),
                             style: AscentTextStyles.displaySmall
                                 .copyWith(
                                   color: isMindfulPace ? g.sage : g.coral,
@@ -826,7 +829,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                 .merge(AppTypeRoles.typeRole45),
                           ),
                           Text(
-                            'available today (₹${safeDailySpend.toStringAsFixed(0)}/day allowance)',
+                            'left today · ${inr(safeDailySpend)} a day',
                             style: AscentTextStyles.bodySmall.copyWith(
                               color: context.textMuted,
                             ),
@@ -836,8 +839,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                       const SizedBox(height: 6),
                       Text(
                         isMindfulPace
-                            ? 'You are pacing mindfully within your monthly budget.'
-                            : 'Spending is ahead of daily pace. Prioritize essentials.',
+                            ? 'On pace'
+                            : 'Ahead of pace · essentials only',
                         style: TextStyle(
                           color: g.inkMuted,
                           fontSize: 12,
@@ -904,7 +907,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                         runSpacing: 4,
                         children: [
                           Text(
-                            '₹${monthSpend.toStringAsFixed(0)}',
+                            inr(monthSpend),
                             style: AscentTextStyles.displaySmall
                                 .copyWith(color: context.textPrimary)
                                 .merge(AppTypeRoles.typeRole45),
@@ -941,13 +944,13 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                         runSpacing: 4,
                         children: [
                           Text(
-                            'Remaining: ₹${remainingBudget.toStringAsFixed(0)}',
+                            'Remaining: ${inr(remainingBudget)}',
                             style: AscentTextStyles.bodySmall
                                 .copyWith(color: context.textPrimary)
                                 .merge(AppTypeRoles.typeRole8),
                           ),
                           Text(
-                            'Income: ₹${monthIncome.toStringAsFixed(0)}',
+                            'Income: ${inr(monthIncome)}',
                             style: AscentTextStyles.bodySmall
                                 .copyWith(color: g.sage)
                                 .merge(AppTypeRoles.typeRole8),
@@ -972,7 +975,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '₹${todaySpend.toStringAsFixed(0)}',
+                                inr(todaySpend),
                                 style: Theme.of(context).textTheme.titleLarge
                                     ?.copyWith(
                                       color: g.coral,
@@ -1042,7 +1045,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                 ),
                               ),
                               Text(
-                                '₹${totalCategorySpend.toStringAsFixed(0)}',
+                                inr(totalCategorySpend),
                                 style:
                                     AscentTextStyles.tabular(
                                       AscentTextStyles.listRowTitle,
@@ -1082,7 +1085,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                         ),
                                       ),
                                       Text(
-                                        '₹${entry.value.toStringAsFixed(0)} (${totalCategorySpend > 0 ? ((entry.value / totalCategorySpend) * 100).toInt() : 0}%)',
+                                        '${inr(entry.value)} (${totalCategorySpend > 0 ? ((entry.value / totalCategorySpend) * 100).toInt() : 0}%)',
                                         style: TextStyle(
                                           color: g.inkMuted,
                                           fontSize: 12,
@@ -1235,7 +1238,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                               ),
                                             ),
                                             Text(
-                                              '₹${bill.amount.toStringAsFixed(0)} · ${bill.category}',
+                                              '${inr(bill.amount)} · ${bill.category}',
                                               style: TextStyle(
                                                 color: g.inkMuted,
                                                 fontSize: 12,
@@ -1453,14 +1456,14 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      '₹${monthlyLimit.toStringAsFixed(0)} Limit',
+                      '${inr(monthlyLimit)} Limit',
                       style: AscentTextStyles.displaySmall
                           .copyWith(color: context.textPrimary)
                           .merge(AppTypeRoles.typeRole46),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Daily target: ₹${(budget?.dailyLimit ?? (monthlyLimit / 30)).toStringAsFixed(0)}/day',
+                      'Daily target: ${inr((budget?.dailyLimit ?? (monthlyLimit / 30)))}/day',
                       style: AscentTextStyles.bodySmall.copyWith(
                         color: context.textMuted,
                       ),
@@ -1653,7 +1656,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                               runSpacing: 6,
                               children: [
                                 Text(
-                                  '₹${g.savedAmount.toStringAsFixed(0)} of ₹${g.targetAmount.toStringAsFixed(0)}',
+                                  '${inr(g.savedAmount)} of ${inr(g.targetAmount)}',
                                   style: AscentTextStyles.bodySmall.copyWith(
                                     color: context.textMuted,
                                   ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:drift/drift.dart' as drift;
+import 'money_format.dart';
 
 import '../../app/theme/color_tokens.dart';
 import '../../core/database/app_database.dart';
@@ -233,25 +234,29 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     setState(() => _saving = true);
     try {
       final noteParts = [
-        if (_selectedIntent != null && _selectedIntent!.isNotEmpty) _selectedIntent!,
-        if (_notesController.text.trim().isNotEmpty) _notesController.text.trim(),
+        if (_selectedIntent != null && _selectedIntent!.isNotEmpty)
+          _selectedIntent!,
+        if (_notesController.text.trim().isNotEmpty)
+          _notesController.text.trim(),
       ];
       final combinedNotes = noteParts.isEmpty ? null : noteParts.join(' · ');
 
       if (widget.transactionToEdit != null) {
-        await ref.read(financeDaoProvider).updateTransaction(
-          FinanceTransactionTableCompanion(
-            id: drift.Value(widget.transactionToEdit!.id),
-            title: drift.Value(title),
-            amount: drift.Value(amount),
-            date: drift.Value(_date),
-            type: drift.Value(_type),
-            category: drift.Value(_category),
-            account: drift.Value(_account),
-            notes: drift.Value(combinedNotes),
-            isRecurring: drift.Value(_isRecurring),
-          ),
-        );
+        await ref
+            .read(financeDaoProvider)
+            .updateTransaction(
+              FinanceTransactionTableCompanion(
+                id: drift.Value(widget.transactionToEdit!.id),
+                title: drift.Value(title),
+                amount: drift.Value(amount),
+                date: drift.Value(_date),
+                type: drift.Value(_type),
+                category: drift.Value(_category),
+                account: drift.Value(_account),
+                notes: drift.Value(combinedNotes),
+                isRecurring: drift.Value(_isRecurring),
+              ),
+            );
         try {
           await widget.onSaved?.call(widget.transactionToEdit!.id);
         } catch (_) {}
@@ -261,7 +266,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           }
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Updated ₹${amount.toStringAsFixed(0)} for $title'),
+              content: Text('Updated ${inr(amount)} for $title'),
               duration: const Duration(seconds: 2),
             ),
           );
@@ -322,7 +327,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Logged ₹${amount.toStringAsFixed(0)} for $title'),
+            content: Text('Logged ${inr(amount)} for $title'),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -359,7 +364,9 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
             LayoutBuilder(
               builder: (context, constraints) {
                 final title = Text(
-                  widget.transactionToEdit != null ? 'Edit transaction' : 'Record transaction',
+                  widget.transactionToEdit != null
+                      ? 'Edit transaction'
+                      : 'Record transaction',
                   style: TextStyle(
                     color: context.textPrimary,
                     fontSize: 20,
@@ -446,40 +453,44 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: [
-                  'Essential 🍞',
-                  'Mindful Joy ☕',
-                  'Investment 📚',
-                  'Impulse 🛍️',
-                ].map((intent) {
-                  final selected = _selectedIntent == intent;
-                  return ChoiceChip(
-                    label: Text(
-                      intent,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w500,
-                        color: selected ? Colors.white : context.textPrimary,
-                      ),
-                    ),
-                    selected: selected,
-                    selectedColor: context.accentPrimary,
-                    backgroundColor: context.recessedSurface,
-                    showCheckmark: false,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 0,
-                    ),
-                    onSelected: _saving
-                        ? null
-                        : (val) {
-                            setState(() {
-                              _selectedIntent = val ? intent : null;
-                            });
-                          },
-                  );
-                }).toList(),
+                children:
+                    [
+                      'Essential 🍞',
+                      'Mindful Joy ☕',
+                      'Investment 📚',
+                      'Impulse 🛍️',
+                    ].map((intent) {
+                      final selected = _selectedIntent == intent;
+                      return ChoiceChip(
+                        label: Text(
+                          intent,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: selected
+                                ? Colors.white
+                                : context.textPrimary,
+                          ),
+                        ),
+                        selected: selected,
+                        selectedColor: context.accentPrimary,
+                        backgroundColor: context.recessedSurface,
+                        showCheckmark: false,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 0,
+                        ),
+                        onSelected: _saving
+                            ? null
+                            : (val) {
+                                setState(() {
+                                  _selectedIntent = val ? intent : null;
+                                });
+                              },
+                      );
+                    }).toList(),
               ),
               const SizedBox(height: 10),
               Text(
@@ -490,7 +501,9 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               AscentSelectField<String>(
                 label: 'Category',
                 value: _category,
-                options: [for (final v in _categories) AscentSelectOption(v, v)],
+                options: [
+                  for (final v in _categories) AscentSelectOption(v, v),
+                ],
                 onChanged: _saving
                     ? null
                     : (value) => setState(() => _category = value),

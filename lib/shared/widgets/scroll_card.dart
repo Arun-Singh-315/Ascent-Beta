@@ -313,3 +313,37 @@ class ScrollCardSection extends StatelessWidget {
     );
   }
 }
+
+/// A quiet "Show 28 more" row at the end of a capped group in a
+/// [ScrollCard] list.
+class ScrollCardMoreRow extends StatelessWidget {
+  const ScrollCardMoreRow({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+          alignment: Alignment.centerLeft,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AscentTextStyles.caption.copyWith(color: g.actionInk),
+          ),
+        ),
+      ),
+    );
+  }
+}
