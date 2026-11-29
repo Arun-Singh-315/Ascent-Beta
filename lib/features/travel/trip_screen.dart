@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -48,11 +49,11 @@ class _TripScreenState extends ConsumerState<TripScreen> {
       context: context,
       title: t.trip.name,
       actions: const [
-        AscentAction('edit', 'Edit trip and people', Icons.edit_outlined),
+        AscentAction('edit', 'Edit trip and people', AppIcons.edit),
         AscentAction(
           'delete',
           'Delete trip',
-          Icons.delete_outline_rounded,
+          AppIcons.deleteOutline,
           destructive: true,
         ),
       ],
@@ -84,7 +85,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
           if (t != null)
             AscentButton.icon(
               key: const ValueKey('trip_more'),
-              icon: Icons.more_horiz_rounded,
+              icon: AppIcons.moreHoriz,
               tooltip: 'More',
               semanticLabel: 'Trip actions',
               onPressed: () => _more(t),
@@ -94,7 +95,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
             ? (trip.isLoading
                   ? const SizedBox.shrink()
                   : const EmptyState(
-                      icon: Icons.luggage_outlined,
+                      icon: AppIcons.luggage,
                       title: 'This trip was deleted',
                       subtitle: 'Its places are still in Travel.',
                     ))
@@ -247,21 +248,21 @@ class _Header extends StatelessWidget {
               AscentButton.primary(
                 key: const ValueKey('trip_here'),
                 label: 'I’m here',
-                icon: Icons.my_location_rounded,
+                icon: AppIcons.myLocation,
                 compact: true,
                 onPressed: () => showHereSheet(context),
               ),
               AscentButton.secondary(
                 key: const ValueKey('trip_add_bill'),
                 label: 'Add bill',
-                icon: Icons.receipt_long_outlined,
+                icon: AppIcons.receiptLong,
                 compact: true,
                 onPressed: () => showBillSheet(context, tripId: trip.id),
               ),
               AscentButton.secondary(
                 key: const ValueKey('trip_add_place'),
                 label: 'Add place',
-                icon: Icons.add_location_alt_outlined,
+                icon: AppIcons.addLocationAlt,
                 compact: true,
                 onPressed: () => showAddPlaceSheet(context, tripId: trip.id),
               ),
@@ -307,7 +308,7 @@ class _Plan extends ConsumerWidget {
     final ordered = days.toList()..sort();
     if (ordered.isEmpty) {
       return EmptyState.inline(
-        icon: Icons.place_outlined,
+        icon: AppIcons.place,
         title: 'Tap I’m here at each stop to build the trip',
         actionLabel: 'Add a place',
         onAction: () => showAddPlaceSheet(context, tripId: trip.id),
@@ -474,7 +475,7 @@ class _Money extends ConsumerWidget {
             child: settle.isEmpty
                 ? Row(
                     children: [
-                      Icon(Icons.check_circle_rounded, color: g.successInk),
+                      Icon(AppIcons.checkCircle, color: g.successInk),
                       const SizedBox(width: AppSpace.s8),
                       Expanded(
                         child: Text(
@@ -554,7 +555,7 @@ class _Money extends ConsumerWidget {
             AscentButton.ghost(
               key: const ValueKey('trip_add_bill'),
               label: 'Add bill',
-              icon: Icons.add_rounded,
+              icon: AppIcons.add,
               compact: true,
               onPressed: () => showBillSheet(context, tripId: trip.id),
             ),
@@ -563,7 +564,7 @@ class _Money extends ConsumerWidget {
         const SizedBox(height: AppSpace.s8),
         if (bills.isEmpty)
           EmptyState.inline(
-            icon: Icons.receipt_long_outlined,
+            icon: AppIcons.receiptLong,
             title: 'Add a bill and Ascent works out who owes whom',
             actionLabel: 'Add bill',
             onAction: () => showBillSheet(context, tripId: trip.id),
@@ -609,7 +610,7 @@ class _BillRow extends ConsumerWidget {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: AppSpace.s16),
         color: g.errorInk.withValues(alpha: .12),
-        child: Icon(Icons.delete_outline_rounded, color: g.errorInk),
+        child: Icon(AppIcons.deleteOutline, color: g.errorInk),
       ),
       onDismissed: (_) {
         final travel = ref.read(travelServiceProvider);
@@ -698,7 +699,7 @@ class _Photos extends ConsumerWidget {
     final photos = ref.watch(tripPhotosProvider(trip.id)).value ?? const [];
     if (photos.isEmpty) {
       return EmptyState.inline(
-        icon: Icons.photo_library_outlined,
+        icon: AppIcons.photoLibrary,
         title: trip.visits.isEmpty
             ? 'Add a place, then attach its photos'
             : 'Open a place and tap Photos to attach some',
@@ -724,7 +725,7 @@ class _Photos extends ConsumerWidget {
             cacheWidth: 360,
             errorBuilder: (_, _, _) => Container(
               color: g.recessed,
-              child: Icon(Icons.image_outlined, color: g.inkMuted),
+              child: Icon(AppIcons.image, color: g.inkMuted),
             ),
           ),
         ),

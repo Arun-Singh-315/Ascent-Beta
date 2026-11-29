@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,7 +40,7 @@ class PromisesScreen extends ConsumerWidget {
         actions: [
           AscentButton.icon(
             key: const ValueKey('promises_new'),
-            icon: Icons.add_rounded,
+            icon: AppIcons.add,
             tooltip: 'New promise',
             semanticLabel: 'New promise',
             onPressed: () => showPromiseSheet(context),
@@ -48,7 +49,7 @@ class PromisesScreen extends ConsumerWidget {
         body: all.when(
           loading: () => const SizedBox.shrink(),
           error: (_, _) => EmptyState(
-            icon: Icons.cloud_off_rounded,
+            icon: AppIcons.cloudOff,
             title: "Couldn't load your promises",
             subtitle: 'Something went wrong. Please try again.',
             actionLabel: 'Try again',
@@ -189,7 +190,7 @@ class _PastRow extends ConsumerWidget {
             ),
             AscentButton.ghost(
               label: 'Again',
-              icon: Icons.replay_rounded,
+              icon: AppIcons.replay,
               compact: true,
               onPressed: () async {
                 HapticFeedback.lightImpact();
@@ -268,7 +269,7 @@ class _Empty extends StatelessWidget {
             child: AscentButton.secondary(
               key: ValueKey('promise_starter_$s'),
               label: s,
-              icon: Icons.add_rounded,
+              icon: AppIcons.add,
               expanded: true,
               onPressed: () => _start(context, s),
             ),
@@ -462,7 +463,7 @@ class _CompactPromise extends ConsumerWidget {
               AscentButton.primary(
                 key: ValueKey('promise_row_kept_${view.id}'),
                 label: 'Kept it',
-                icon: Icons.check_rounded,
+                icon: AppIcons.check,
                 compact: true,
                 onPressed: () => answerPromise(context, ref, view, 'kept'),
               ),

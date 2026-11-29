@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -128,9 +129,7 @@ class LiveSessionBar extends ConsumerWidget {
                     key: const ValueKey('live_session_toggle'),
                     tooltip: s.isRunning ? 'Pause' : 'Resume',
                     icon: Icon(
-                      s.isRunning
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
+                      s.isRunning ? AppIcons.pause : AppIcons.playArrow,
                       color: g.ink,
                     ),
                     onPressed: () {
@@ -143,7 +142,7 @@ class LiveSessionBar extends ConsumerWidget {
                   IconButton(
                     key: const ValueKey('live_session_done'),
                     tooltip: 'Finish session',
-                    icon: Icon(Icons.check_rounded, color: g.successInk),
+                    icon: Icon(AppIcons.check, color: g.successInk),
                     onPressed: () => _confirmComplete(context, ref, label),
                   ),
                 ],
@@ -166,7 +165,7 @@ Future<void> _confirmComplete(
     title: 'Finish this session?',
     content: '“$label” is saved with the time so far.',
     confirmLabel: 'Finish',
-    icon: Icons.check_circle_outline_rounded,
+    icon: AppIcons.checkCircleOutline,
   );
   if (ok != true) return;
   HapticFeedback.lightImpact();
@@ -232,9 +231,7 @@ class _ActiveSessionSheet extends ConsumerWidget {
               Expanded(
                 child: AscentButton.secondary(
                   label: s.isRunning ? 'Pause' : 'Resume',
-                  icon: s.isRunning
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
+                  icon: s.isRunning ? AppIcons.pause : AppIcons.playArrow,
                   onPressed: () => s.isRunning
                       ? notifier.pauseSession()
                       : notifier.resumeSession(),
@@ -245,7 +242,7 @@ class _ActiveSessionSheet extends ConsumerWidget {
                 child: AscentButton.primary(
                   key: const ValueKey('live_session_sheet_finish'),
                   label: 'Finish',
-                  icon: Icons.check_rounded,
+                  icon: AppIcons.check,
                   onPressed: () async {
                     Navigator.pop(context);
                     await notifier.completeSession();
@@ -257,7 +254,7 @@ class _ActiveSessionSheet extends ConsumerWidget {
           const SizedBox(height: AppSpace.s8),
           AscentButton.destructive(
             label: 'Abandon session',
-            icon: Icons.delete_outline_rounded,
+            icon: AppIcons.deleteOutline,
             expanded: true,
             onPressed: () async {
               final ok = await AscentDialog.confirm(
@@ -293,8 +290,8 @@ Future<void> showStartSessionSheet(
       context: context,
       title: '“${current.activeSession!.label}” is running',
       actions: const [
-        AscentAction('pause', 'Pause it and start new', Icons.pause_rounded),
-        AscentAction('stop', 'Finish it and start new', Icons.check_rounded),
+        AscentAction('pause', 'Pause it and start new', AppIcons.pause),
+        AscentAction('stop', 'Finish it and start new', AppIcons.check),
       ],
     );
     if (action == null) return;
@@ -404,7 +401,7 @@ class _StartSessionSheetState extends ConsumerState<_StartSessionSheet> {
                   AppChip(
                     key: ValueKey('start_session_category_${c.id}'),
                     label: c.name,
-                    icon: Icons.circle,
+                    icon: AppIcons.circle,
                     iconColor: parseHexColor(c.colorHex),
                     isSelected: _categoryId == c.id,
                     onTap: () => setState(() => _categoryId = c.id),
@@ -416,7 +413,7 @@ class _StartSessionSheetState extends ConsumerState<_StartSessionSheet> {
           AscentButton.primary(
             key: const ValueKey('start_session_go'),
             label: 'Start',
-            icon: Icons.play_arrow_rounded,
+            icon: AppIcons.playArrow,
             expanded: true,
             loading: _starting,
             onPressed: _label.text.trim().isEmpty || _starting

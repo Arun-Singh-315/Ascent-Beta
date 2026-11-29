@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -78,7 +79,7 @@ class SectionCard extends StatelessWidget {
                   radius: 22,
                   child: Padding(
                     padding: const EdgeInsets.all(6),
-                    child: Icon(Icons.chevron_right_rounded, size: 22, color: c.textSecondary),
+                    child: Icon(AppIcons.chevronRight, size: 22, color: c.textSecondary),
                   ),
                 ),
             ],

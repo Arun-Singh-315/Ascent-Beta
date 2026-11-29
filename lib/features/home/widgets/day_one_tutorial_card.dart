@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:math' as math;
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/ascent_tokens.dart';
@@ -27,7 +28,7 @@ class DayOneTutorialCard extends ConsumerWidget {
     }
     return AscentButton.tonal(
       label: 'Choose your first small step',
-      icon: Icons.add_rounded,
+      icon: AppIcons.add,
       onPressed: () => DayOneTutorialDialog.show(context, userName: userName),
     );
   }
@@ -172,7 +173,7 @@ class _DayOneTutorialDialogState extends ConsumerState<DayOneTutorialDialog> {
                       tooltip: 'Explore on my own',
                       onPressed: _saving ? null : _dismiss,
                       icon: Icon(
-                        Icons.close_rounded,
+                        AppIcons.close,
                         color: context.tokens.labelSecondary,
                         size: 20,
                       ),
@@ -199,7 +200,7 @@ class _DayOneTutorialDialogState extends ConsumerState<DayOneTutorialDialog> {
                           ),
                         ),
                         child: const Icon(
-                          Icons.wb_twilight_outlined,
+                          AppIcons.wbTwilight,
                           color: SharedControlColors.actionBlue,
                           size: 28,
                         ),
@@ -290,7 +291,7 @@ class _DayOneTutorialDialogState extends ConsumerState<DayOneTutorialDialog> {
                   child: AscentButton.primary(
                     key: const ValueKey('first_step_save'),
                     label: 'Add to today',
-                    icon: Icons.add_rounded,
+                    icon: AppIcons.add,
                     compact: true,
                     expanded: false,
                     loading: _saving,

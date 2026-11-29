@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -227,7 +228,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
         const HistoryAction(module: 'hydration'),
         IconButton(
           tooltip: 'Edit Daily Target',
-          icon: Icon(Icons.settings_outlined, color: g.clay),
+          icon: Icon(AppIcons.settings, color: g.clay),
           onPressed: () {
             HapticFeedback.lightImpact();
             _showSetGoalDialog(targetMl);
@@ -283,8 +284,8 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                           children: [
                             Icon(
                               isGoalMet
-                                  ? Icons.check_circle_rounded
-                                  : Icons.water_drop_rounded,
+                                  ? AppIcons.checkCircle
+                                  : AppIcons.waterDrop,
                               size: 20,
                               color: isGoalMet
                                   ? AppPalette.colorFF10B981
@@ -440,7 +441,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      Icons.undo_rounded,
+                                      AppIcons.undo,
                                       size: 14,
                                       color: context.textMuted,
                                     ),
@@ -486,7 +487,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                 AscentButton.ghost(
                   key: const ValueKey('hydration_custom'),
                   label: 'Custom amount',
-                  icon: Icons.add_rounded,
+                  icon: AppIcons.add,
                   compact: true,
                   onPressed: _showCustomIntakeDialog,
                 ),
@@ -506,10 +507,10 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                   runSpacing: 8,
                   children: [
                     for (final item in const [
-                      (150, 'Cup', Icons.local_cafe_outlined),
-                      (250, 'Glass', Icons.local_drink_rounded),
-                      (500, 'Bottle', Icons.water_drop_rounded),
-                      (750, 'Flask', Icons.water_rounded),
+                      (150, 'Cup', AppIcons.localCafe),
+                      (250, 'Glass', AppIcons.localDrink),
+                      (500, 'Bottle', AppIcons.waterDrop),
+                      (750, 'Flask', AppIcons.water),
                     ])
                       SizedBox(
                         width: buttonWidth,
@@ -586,7 +587,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.water_drop_outlined,
+                            AppIcons.waterDrop,
                             size: 32,
                             color: context.textMuted.withValues(alpha: 0.4),
                           ),
@@ -647,7 +648,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                                     shape: BoxShape.circle,
                                   ),
                                   child: Icon(
-                                    Icons.local_drink_rounded,
+                                    AppIcons.localDrink,
                                     size: 16,
                                     color: g.clay,
                                   ),
@@ -677,7 +678,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                                 ),
                                 IconButton(
                                   icon: Icon(
-                                    Icons.delete_outline_rounded,
+                                    AppIcons.deleteOutline,
                                     size: 18,
                                     color: context.textMuted,
                                   ),
@@ -717,8 +718,8 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                                   ? 'Show less'
                                   : 'Show all ${logs.length}',
                               icon: _showAllLogs
-                                  ? Icons.keyboard_arrow_up_rounded
-                                  : Icons.keyboard_arrow_down_rounded,
+                                  ? AppIcons.keyboardArrowUp
+                                  : AppIcons.keyboardArrowDown,
                               iconAtEnd: true,
                               compact: true,
                               onPressed: () {
@@ -737,7 +738,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                         child: Center(
                           child: AscentButton.ghost(
                             label: 'Full history',
-                            icon: Icons.history_rounded,
+                            icon: AppIcons.history,
                             compact: true,
                             onPressed: () =>
                                 context.push('/history?module=hydration'),
@@ -985,7 +986,7 @@ class _AppleHydrationWeeklyInsights extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
-                      Icons.insights_rounded,
+                      AppIcons.insights,
                       size: 15,
                       color: g.clay,
                     ),

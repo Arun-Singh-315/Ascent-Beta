@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/time_tracking_provider.dart';
@@ -89,7 +90,7 @@ Future<void> showActivityActions(
     context: context,
     title: activity.title,
     actions: [
-      const AscentAction('view', 'View details', Icons.open_in_new_rounded),
+      const AscentAction('view', 'View details', AppIcons.openInNew),
       if (!isDone &&
           activity.linkedTaskId != null &&
           activity.kind == ActivityKind.todo &&
@@ -97,30 +98,30 @@ Future<void> showActivityActions(
         const AscentAction(
           'done',
           'Mark as done',
-          Icons.check_circle_outline_rounded,
+          AppIcons.checkCircleOutline,
         ),
       if (!isDone && activity.linkedTaskId != null)
         AscentAction(
           'star',
           activity.priority == 'high' ? 'Remove star' : 'Mark important',
           activity.priority == 'high'
-              ? Icons.star_rounded
-              : Icons.star_border_rounded,
+              ? AppIcons.star
+              : AppIcons.starBorder,
         ),
       if (activity.linkedTaskId != null && !isDone)
         const AscentAction(
           'tomorrow',
           'Move to tomorrow',
-          Icons.next_plan_outlined,
+          AppIcons.nextPlan,
         ),
       if (activity.linkedTaskId != null && !isDone)
-        const AscentAction('edit', 'Edit activity', Icons.edit_outlined),
+        const AscentAction('edit', 'Edit activity', AppIcons.edit),
       AscentAction(
         'delete',
         removesActivityFromTodayOnly(activity)
             ? 'Remove from today'
             : 'Delete activity',
-        Icons.delete_outline_rounded,
+        AppIcons.deleteOutline,
         destructive: true,
       ),
     ],
@@ -195,7 +196,7 @@ Future<void> showActivityActions(
             'Open “${activity.title}” to make changes. Nothing changes until you save.',
         confirmLabel: 'Continue editing',
         cancelLabel: 'Keep as is',
-        icon: Icons.edit_outlined,
+        icon: AppIcons.edit,
       );
       if (confirmed != true || !context.mounted) return;
       final task = await dao.getTaskById(activity.linkedTaskId!);

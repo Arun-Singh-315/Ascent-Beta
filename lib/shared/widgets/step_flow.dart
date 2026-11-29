@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -107,7 +108,7 @@ class _StepFlowState extends State<StepFlow> {
               children: [
                 AscentButton.icon(
                   key: const ValueKey('step_flow_close'),
-                  icon: Icons.close_rounded,
+                  icon: AppIcons.close,
                   tooltip: 'Close',
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
@@ -198,7 +199,7 @@ class _StepFlowState extends State<StepFlow> {
                     child: AscentButton.outlined(
                       key: const ValueKey('step_flow_back'),
                       label: _i == 0 ? 'Cancel' : 'Back',
-                      icon: _i == 0 ? null : Icons.arrow_back_rounded,
+                      icon: _i == 0 ? null : AppIcons.arrowBack,
                       expanded: true,
                       onPressed: widget.busy ? null : _back,
                     ),
@@ -209,9 +210,7 @@ class _StepFlowState extends State<StepFlow> {
                     child: AscentButton.primary(
                       key: const ValueKey('step_flow_next'),
                       label: _last ? widget.finishLabel : 'Next',
-                      icon: _last
-                          ? Icons.check_rounded
-                          : Icons.arrow_forward_rounded,
+                      icon: _last ? AppIcons.check : AppIcons.arrowForward,
                       iconAtEnd: !_last,
                       expanded: true,
                       loading: widget.busy,

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/app/theme/glass_theme.dart';
 import 'package:ascent/shared/widgets/ascent_button.dart';
@@ -227,13 +228,13 @@ void main() {
             body: Column(
               children: [
                 AscentButton.icon(
-                  icon: Icons.close,
+                  icon: AppIcons.close,
                   tooltip: 'Close',
                   compact: true,
                   onPressed: () {},
                 ),
                 AscentButton.icon(
-                  icon: Icons.edit,
+                  icon: AppIcons.edit,
                   tooltip: 'Edit',
                   compact: false,
                   onPressed: () {},
@@ -245,10 +246,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.close), findsOneWidget);
-      expect(find.byIcon(Icons.edit), findsOneWidget);
+      expect(find.byIcon(AppIcons.close), findsOneWidget);
+      expect(find.byIcon(AppIcons.edit), findsOneWidget);
 
-      final closeSize = tester.getSize(find.byIcon(Icons.close));
+      final closeSize = tester.getSize(find.byIcon(AppIcons.close));
       expect(closeSize.width, greaterThanOrEqualTo(20.0));
     });
 

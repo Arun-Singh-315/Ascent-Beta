@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -198,7 +199,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                         border: Border.all(color: c.border, width: 1.0),
                       ),
                       child: Icon(
-                        Icons.close_rounded,
+                        AppIcons.close,
                         size: 20,
                         color: c.textPrimary,
                       ),
@@ -221,7 +222,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                   if (isEditing)
                     IconButton(
                       icon: const Icon(
-                        Icons.delete_outline_rounded,
+                        AppIcons.deleteOutline,
                         color: Colors.red,
                       ),
                       onPressed: _handleDelete,
@@ -251,16 +252,14 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                     onSubmitted: (_) => _handleSave(),
                     prefixIcon: Icon(
                       _kind == ActivityKind.duration
-                          ? Icons.timer_outlined
-                          : Icons.check_circle_outline_rounded,
+                          ? AppIcons.timer
+                          : AppIcons.checkCircleOutline,
                       color: colorScheme.primary,
                       size: 22,
                     ),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _isImportant
-                            ? Icons.star_rounded
-                            : Icons.star_border_rounded,
+                        _isImportant ? AppIcons.star : AppIcons.starBorder,
                         color: _isImportant
                             ? const Color(0xFFC99A3C) // soft gold
                             : c.textTertiary,
@@ -300,7 +299,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                     children: [
                       _buildChip(
                         label: 'Task',
-                        icon: Icons.check_rounded,
+                        icon: AppIcons.check,
                         isSelected: _kind == ActivityKind.todo,
                         onTap: () {
                           HapticFeedback.selectionClick();
@@ -312,7 +311,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                       ),
                       _buildChip(
                         label: '15m Focus',
-                        icon: Icons.timer_outlined,
+                        icon: AppIcons.timer,
                         isSelected:
                             _kind == ActivityKind.duration &&
                             _targetMinutes == 15,
@@ -329,7 +328,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                       ),
                       _buildChip(
                         label: '30m Focus',
-                        icon: Icons.timer_outlined,
+                        icon: AppIcons.timer,
                         isSelected:
                             _kind == ActivityKind.duration &&
                             _targetMinutes == 30,
@@ -346,7 +345,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                       ),
                       _buildChip(
                         label: '45m Focus',
-                        icon: Icons.timer_outlined,
+                        icon: AppIcons.timer,
                         isSelected:
                             _kind == ActivityKind.duration &&
                             _targetMinutes == 45,
@@ -363,7 +362,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                       ),
                       _buildChip(
                         label: '60m Focus',
-                        icon: Icons.timer_outlined,
+                        icon: AppIcons.timer,
                         isSelected:
                             _kind == ActivityKind.duration &&
                             _targetMinutes == 60,
@@ -427,7 +426,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                         label: (!isToday && !isTomorrow)
                             ? DateFormat('EEE, d MMM').format(_selectedDate)
                             : 'Pick date',
-                        icon: Icons.calendar_today_rounded,
+                        icon: AppIcons.calendarToday,
                         isSelected: !isToday && !isTomorrow,
                         onTap: () async {
                           final picked = await showDatePicker(

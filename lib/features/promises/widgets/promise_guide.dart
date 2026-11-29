@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/ascent_tokens.dart';
@@ -12,17 +13,17 @@ class PromiseGuide extends StatelessWidget {
 
   static const _steps = [
     (
-      Icons.edit_rounded,
+      AppIcons.edit,
       'Pick one small thing',
       'Something you can do every day, like a 20-minute walk.',
     ),
     (
-      Icons.touch_app_rounded,
+      AppIcons.touchApp,
       'Answer each evening',
       'Tap Kept it or Not today. It takes a second, and you can undo it.',
     ),
     (
-      Icons.calendar_month_rounded,
+      AppIcons.calendarMonth,
       'Watch the days fill in',
       'Kept days turn green. A missed day uses a grace day, so one slip '
           'never breaks your streak.',

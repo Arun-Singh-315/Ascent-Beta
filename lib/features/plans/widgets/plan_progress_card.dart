@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,7 +117,7 @@ class PlanProgressCard extends ConsumerWidget {
           Row(
             children: [
               Icon(
-                p.onTrack ? Icons.check_circle_rounded : Icons.schedule_rounded,
+                p.onTrack ? AppIcons.checkCircle : AppIcons.schedule,
                 size: 20,
                 color: p.onTrack ? g.sage : g.amber,
               ),
@@ -183,7 +184,7 @@ class PlanProgressCard extends ConsumerWidget {
                       AscentButton.secondary(
                         key: const ValueKey('plan_lighter'),
                         label: 'Make it lighter',
-                        icon: Icons.spa_outlined,
+                        icon: AppIcons.spa,
                         onPressed: () => _adjust(
                           context,
                           ref,
@@ -195,7 +196,7 @@ class PlanProgressCard extends ConsumerWidget {
                       AscentButton.secondary(
                         key: const ValueKey('plan_extend'),
                         label: 'Add a week',
-                        icon: Icons.add_rounded,
+                        icon: AppIcons.add,
                         onPressed: () => _adjust(
                           context,
                           ref,
@@ -213,7 +214,7 @@ class PlanProgressCard extends ConsumerWidget {
             AscentButton.tonal(
               key: const ValueKey('plan_catch_up'),
               label: 'Catch up today',
-              icon: Icons.redo_rounded,
+              icon: AppIcons.redo,
               compact: true,
               onPressed: () => _catchUp(context, ref, p),
             ),
@@ -232,7 +233,7 @@ class _Dot extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = context.glass;
     final (fill, border, icon) = switch (state) {
-      PlanDayState.done => (g.sage, g.sage, Icons.check_rounded),
+      PlanDayState.done => (g.sage, g.sage, AppIcons.check),
       PlanDayState.partial => (g.amber.withValues(alpha: .25), g.amber, null),
       PlanDayState.missed => (Colors.transparent, g.coral, null),
       PlanDayState.upcoming => (Colors.transparent, g.actionInk, null),

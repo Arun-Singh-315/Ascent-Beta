@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/thought_format_bar.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/utils/smart_list_input_formatter.dart';
@@ -88,7 +89,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
     {
       'key': 'thought',
       'label': 'Note',
-      'icon': Icons.edit_note_rounded,
+      'icon': AppIcons.editNote,
       'color': AppPalette.colorFF6E8565,
     },
   ];
@@ -304,7 +305,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                       ),
                     ),
                     child: Icon(
-                      Icons.edit_note_rounded,
+                      AppIcons.editNote,
                       color: context.accentPrimary,
                       size: 20,
                     ),
@@ -336,8 +337,8 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                   IconButton(
                     icon: Icon(
                       _isPinned
-                          ? Icons.push_pin_rounded
-                          : Icons.push_pin_outlined,
+                          ? AppIcons.pushPin
+                          : AppIcons.pushPin,
                       color: _isPinned
                           ? context.accentPrimary
                           : context.textMuted,
@@ -371,7 +372,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                   child: Row(
                     children: [
                       Icon(
-                        Icons.auto_awesome_rounded,
+                        AppIcons.autoAwesome,
                         size: 15,
                         color: context.accentPrimary,
                       ),
@@ -389,7 +390,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                         ),
                       ),
                       Icon(
-                        Icons.refresh_rounded,
+                        AppIcons.refresh,
                         size: 14,
                         color: context.textMuted,
                       ),
@@ -442,8 +443,8 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                     : (_isPinned ? 'Pin to Wall (Pinned)' : 'Pin to Mindspace'),
                 expanded: true,
                 icon: widget.existingThought != null
-                    ? Icons.check_rounded
-                    : Icons.push_pin_rounded,
+                    ? AppIcons.check
+                    : AppIcons.pushPin,
                 onPressed: _isSaving ? null : _saveThought,
               ),
             ],

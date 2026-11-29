@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/shared/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +25,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           EmptyState(
-            icon: Icons.check_circle_outline_rounded,
+            icon: AppIcons.checkCircleOutline,
             title: 'Your day is wide open',
             subtitle: 'Add one thing you want to get done today.',
             actionLabel: 'Add your first thing',
@@ -54,7 +55,7 @@ void main() {
     await tester.pumpWidget(
       _host(
         EmptyState.inline(
-          icon: Icons.lightbulb_outline_rounded,
+          icon: AppIcons.lightbulbOutline,
           title: 'Nothing captured yet',
           actionLabel: 'Add',
           onAction: () => actions++,
@@ -72,7 +73,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             EmptyState(
-              icon: Icons.check_circle_outline_rounded,
+              icon: AppIcons.checkCircleOutline,
               title: 'Your day is wide open',
               subtitle:
                   'Add one thing you want to get done today. You can add a time or reminder whenever you like.',

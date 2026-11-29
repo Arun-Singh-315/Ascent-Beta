@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
@@ -85,7 +86,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Show 28 more overdue'), findsOneWidget);
-    expect(find.byIcon(Icons.snooze_rounded), findsNothing);
+    expect(find.byIcon(AppIcons.snooze), findsNothing);
     await tester.tap(find.byKey(const ValueKey('reminders_overdue_more')));
     await tester.pumpAndSettle();
     expect(find.text('Show 28 more overdue'), findsNothing);

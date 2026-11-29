@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -372,10 +373,10 @@ class _Detail extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpace.s12),
         for (final (icon, label, value) in [
-          (Icons.schedule_rounded, 'When', facts.first),
+          (AppIcons.schedule, 'When', facts.first),
           if (visit.weather != null)
-            (Icons.wb_sunny_outlined, 'Weather', visit.weather!),
-          if (trip != null) (Icons.luggage_outlined, 'Trip', trip.trip.name),
+            (AppIcons.wbSunny, 'Weather', visit.weather!),
+          if (trip != null) (AppIcons.luggage, 'Trip', trip.trip.name),
         ])
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.s8),
@@ -457,7 +458,7 @@ class _Detail extends ConsumerWidget {
           AscentButton.primary(
             key: const ValueKey('visit_note_save'),
             label: 'Save note',
-            icon: Icons.check_rounded,
+            icon: AppIcons.check,
             expanded: true,
             onPressed: onSaveNote,
           ),
@@ -569,7 +570,7 @@ class _Detail extends ConsumerWidget {
                       width: 100,
                       height: 100,
                       color: t.recessed,
-                      child: Icon(Icons.image_outlined, color: t.labelTertiary),
+                      child: Icon(AppIcons.image, color: t.labelTertiary),
                     ),
                   ),
                 ),

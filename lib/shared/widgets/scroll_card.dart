@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_theme.dart';
@@ -301,8 +302,8 @@ class ScrollCardSection extends StatelessWidget {
               if (collapsed != null)
                 Icon(
                   collapsed!
-                      ? Icons.keyboard_arrow_down_rounded
-                      : Icons.keyboard_arrow_up_rounded,
+                      ? AppIcons.keyboardArrowDown
+                      : AppIcons.keyboardArrowUp,
                   size: 18,
                   color: g.inkMuted,
                 ),

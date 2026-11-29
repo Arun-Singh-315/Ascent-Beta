@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_theme.dart';
@@ -58,11 +59,7 @@ class SelectionTick extends StatelessWidget {
               opacity: selected ? 1 : 0,
               duration: duration,
               curve: Curves.easeOutCubic,
-              child: Icon(
-                Icons.check_rounded,
-                size: size * .68,
-                color: onAccent,
-              ),
+              child: Icon(AppIcons.check, size: size * .68, color: onAccent),
             ),
           ),
         ),

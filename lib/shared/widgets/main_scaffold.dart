@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,32 +61,32 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     final tabs = [
       const _TabItem(
         id: 'home',
-        icon: Icons.home_outlined,
-        activeIcon: Icons.home_rounded,
+        icon: AppIcons.home,
+        activeIcon: AppIcons.home,
         label: 'Home',
       ),
       const _TabItem(
         id: 'things',
-        icon: Icons.check_circle_outline_rounded,
-        activeIcon: Icons.check_circle_rounded,
+        icon: AppIcons.checkCircleOutline,
+        activeIcon: AppIcons.checkCircle,
         label: 'Things',
       ),
       _TabItem(
         id: 'assistant',
-        icon: Icons.auto_awesome_outlined,
-        activeIcon: Icons.auto_awesome_rounded,
+        icon: AppIcons.autoAwesome,
+        activeIcon: AppIcons.autoAwesome,
         label: assistantName,
       ),
       const _TabItem(
         id: 'mind',
-        icon: Icons.lightbulb_outline_rounded,
-        activeIcon: Icons.lightbulb_rounded,
+        icon: AppIcons.lightbulbOutline,
+        activeIcon: AppIcons.lightbulb,
         label: 'Mind',
       ),
       const _TabItem(
         id: 'you',
-        icon: Icons.person_outline_rounded,
-        activeIcon: Icons.person_rounded,
+        icon: AppIcons.personOutline,
+        activeIcon: AppIcons.person,
         label: 'You',
       ),
     ];

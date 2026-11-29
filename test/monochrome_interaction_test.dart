@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/shared/widgets/main_scaffold.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
@@ -160,13 +161,13 @@ skip: true, // Known bug: Tinted action labels are below 4.5:1 contrast
                 children: [
                   AscentButton.navigation(
                     label: 'Back',
-                    icon: Icons.chevron_left,
+                    icon: AppIcons.chevronLeft,
                     onPressed: () => previous++,
                   ),
                   const Spacer(),
                   AscentButton.navigation(
                     label: 'Next',
-                    icon: Icons.chevron_right,
+                    icon: AppIcons.chevronRight,
                     iconAtEnd: true,
                     onPressed: () => next++,
                   ),
@@ -178,7 +179,7 @@ skip: true, // Known bug: Tinted action labels are below 4.5:1 contrast
       );
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      expect(find.byIcon(AppIcons.chevronRight), findsOneWidget);
       await t.tap(find.text('Next'));
       await t.pumpAndSettle();
       await t.tap(find.text('Back'));

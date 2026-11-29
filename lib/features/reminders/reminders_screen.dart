@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/app_navigation.dart';
 import '../../shared/widgets/ascent_dialog.dart';
 import '../calendar/calendar_event_sheet.dart';
@@ -225,22 +226,22 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         const AscentAction(
           'things',
           'Open Things',
-          Icons.dashboard_customize_outlined,
+          AppIcons.dashboardCustomize,
         ),
         const AscentAction(
           'plans',
           'Routines and plans',
-          Icons.event_repeat_rounded,
+          AppIcons.eventRepeat,
         ),
         AscentAction(
           'sync',
           _syncingAlerts ? 'Syncing alerts…' : 'Sync reminder alerts',
-          Icons.sync_rounded,
+          AppIcons.sync,
         ),
         const AscentAction(
           'help',
           'How this works',
-          Icons.help_outline_rounded,
+          AppIcons.helpOutline,
         ),
       ],
     );
@@ -350,7 +351,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
       confirmLabel: 'Delete',
       cancelLabel: 'Keep reminder',
       isDestructive: true,
-      icon: Icons.delete_outline_rounded,
+      icon: AppIcons.deleteOutline,
     );
     if (confirmed == true && mounted) {
       await runReminderAction(context, ref, row, ReminderRowAction.delete);
@@ -374,7 +375,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.notifications_off_rounded, color: g.amber, size: 24),
+              Icon(AppIcons.notificationsOff, color: g.amber, size: 24),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -466,7 +467,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 ),
               if (sources.any((source) => source.hasError))
                 TextButton.icon(
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const Icon(AppIcons.refresh),
                   label: const Text('Some items could not load. Retry'),
                   onPressed: () {
                     ref.invalidate(allRemindersProvider);
@@ -478,7 +479,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   key: const ValueKey('calendar_schedule_event'),
-                  icon: const Icon(Icons.event_available_outlined),
+                  icon: const Icon(AppIcons.eventAvailable),
                   label: const Text('Schedule meeting or event'),
                   onPressed: () =>
                       showCalendarEventSheet(context, _selectedCalendarDate),
@@ -545,8 +546,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           tooltip: _isCalendarView ? 'List view' : 'Calendar view',
           icon: Icon(
             _isCalendarView
-                ? Icons.view_agenda_rounded
-                : Icons.calendar_month_rounded,
+                ? AppIcons.viewAgenda
+                : AppIcons.calendarMonth,
             key: const ValueKey('calendar_toggle_button'),
           ),
           onPressed: () {
@@ -558,7 +559,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           PopupMenuButton<String>(
             key: const ValueKey('calendar_more_actions'),
             tooltip: 'More calendar actions',
-            icon: const Icon(Icons.more_horiz_rounded),
+            icon: const Icon(AppIcons.moreHoriz),
             onSelected: (action) {
               switch (action) {
                 case 'activities':
@@ -595,7 +596,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           IconButton(
             key: const ValueKey('reminders_more'),
             tooltip: 'More',
-            icon: const Icon(Icons.more_horiz_rounded),
+            icon: const Icon(AppIcons.moreHoriz),
             onPressed: _more,
           ),
       ],
@@ -617,7 +618,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                   hint: 'e.g. Pay rent tomorrow 9am',
                   singleLine: true,
                   submitTooltip: 'Set reminder',
-                  leadingIcon: Icons.add_rounded,
+                  leadingIcon: AppIcons.add,
                   leadingTooltip: 'More options',
                   onLeadingTap: () => _openAddEditReminderSheet(),
                   onSubmit: _quickAdd,
@@ -663,7 +664,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                   ),
                   const SizedBox(height: 32),
                   EmptyState(
-                    icon: Icons.notifications_none_rounded,
+                    icon: AppIcons.notificationsNone,
                     title: 'No Reminders Yet',
                     subtitle:
                         'Set reminders for upcoming interviews, study blocks, and application deadlines.',
@@ -673,7 +674,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                   const SizedBox(height: 16),
                   Center(
                     child: TextButton.icon(
-                      icon: const Icon(Icons.calendar_month_rounded, size: 18),
+                      icon: const Icon(AppIcons.calendarMonth, size: 18),
                       label: const Text('Open Calendar & Schedule View'),
                       onPressed: () {
                         HapticFeedback.selectionClick();
@@ -793,26 +794,26 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                       'Overdue',
                       overdueReminders,
                       g.coral,
-                      Icons.schedule_rounded,
+                      AppIcons.schedule,
                     ),
-                    ('Today', todayReminders, g.amber, Icons.today_rounded),
+                    ('Today', todayReminders, g.amber, AppIcons.today),
                     (
                       'Tomorrow',
                       tomorrowReminders,
                       g.inkSecondary,
-                      Icons.event_rounded,
+                      AppIcons.event,
                     ),
                     (
                       'This Week',
                       thisWeekReminders,
                       g.inkSecondary,
-                      Icons.date_range_rounded,
+                      AppIcons.dateRange,
                     ),
                     (
                       'Upcoming & Later',
                       laterReminders,
                       g.inkMuted,
-                      Icons.calendar_month_rounded,
+                      AppIcons.calendarMonth,
                     ),
                   ]
                 : [
@@ -820,7 +821,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                       'Completed & Past',
                       pastReminders,
                       g.sage,
-                      Icons.history_rounded,
+                      AppIcons.history,
                     ),
                   ];
             // The list lives in one card that fills the screen below the
@@ -876,26 +877,26 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                       'Overdue',
                       overdueReminders,
                       g.coral,
-                      Icons.schedule_rounded,
+                      AppIcons.schedule,
                     ),
-                    ('Today', todayReminders, g.amber, Icons.today_rounded),
+                    ('Today', todayReminders, g.amber, AppIcons.today),
                     (
                       'Tomorrow',
                       tomorrowReminders,
                       g.inkSecondary,
-                      Icons.event_rounded,
+                      AppIcons.event,
                     ),
                     (
                       'This Week',
                       thisWeekReminders,
                       g.inkSecondary,
-                      Icons.date_range_rounded,
+                      AppIcons.dateRange,
                     ),
                     (
                       'Upcoming & Later',
                       laterReminders,
                       g.inkMuted,
-                      Icons.calendar_month_rounded,
+                      AppIcons.calendarMonth,
                     ),
                   ], upcoming: true),
                   if (overdueReminders.isEmpty &&
@@ -911,7 +912,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                         child: Column(
                           children: [
                             Icon(
-                              Icons.task_alt_rounded,
+                              AppIcons.taskAlt,
                               size: 40,
                               color: g.clay,
                             ),
@@ -942,7 +943,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                         'Completed & Past',
                         pastReminders,
                         g.sage,
-                        Icons.history_rounded,
+                        AppIcons.history,
                       ),
                     ], upcoming: false),
                   ] else ...[
@@ -954,7 +955,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                         child: Column(
                           children: [
                             Icon(
-                              Icons.history_toggle_off_rounded,
+                              AppIcons.historyToggleOff,
                               size: 40,
                               color: g.inkMuted,
                             ),
@@ -1108,7 +1109,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
               style: TextStyle(color: g.coral, fontWeight: FontWeight.w600),
             ),
             const SizedBox(width: 8),
-            Icon(Icons.delete_outline, color: g.coral),
+            Icon(AppIcons.delete, color: g.coral),
           ],
         ),
       ),
@@ -1151,7 +1152,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                       ),
                       child: reminder.isActive
                           ? null
-                          : Icon(Icons.check_rounded, size: 15, color: accent),
+                          : Icon(AppIcons.check, size: 15, color: accent),
                     ),
                   ),
                 ),
@@ -1204,7 +1205,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                             ),
                           if (reminder.alarmEnabled)
                             Icon(
-                              Icons.alarm_rounded,
+                              AppIcons.alarm,
                               size: 13,
                               color: isOverdue ? g.coral : g.inkMuted,
                             ),
@@ -1226,7 +1227,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 // Trailing 3-dots Menu for Full Options
                 PopupMenuButton<String>(
                   icon: Icon(
-                    Icons.more_vert_rounded,
+                    AppIcons.moreVert,
                     size: 20,
                     color: g.inkMuted,
                   ),
@@ -1261,7 +1262,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                       value: 'edit',
                       child: Row(
                         children: [
-                          Icon(Icons.edit_outlined, size: 16),
+                          Icon(AppIcons.edit, size: 16),
                           SizedBox(width: 8),
                           Text('Edit'),
                         ],
@@ -1271,7 +1272,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                       value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Icons.delete_outline, size: 16, color: g.coral),
+                          Icon(AppIcons.delete, size: 16, color: g.coral),
                           SizedBox(width: 8),
                           Text('Delete', style: TextStyle(color: g.coral)),
                         ],
@@ -1513,7 +1514,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             );
             final add = AscentButton.primary(
               label: 'Add',
-              icon: Icons.add_rounded,
+              icon: AppIcons.add,
               compact: true,
               onPressed: () => widget.calendarOnly
                   ? _addCalendarItem()
@@ -1555,7 +1556,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             child: Column(
               children: [
                 Icon(
-                  Icons.event_available_rounded,
+                  AppIcons.eventAvailable,
                   size: 32,
                   color: g.inkSecondary,
                 ),
@@ -1590,7 +1591,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           _agendaCard([
             (
               'Reminders',
-              Icons.notifications_none_rounded,
+              AppIcons.notificationsNone,
               [
                 for (final r in dayReminders)
                   () => _buildCalendarReminderTile(r, g),
@@ -1598,12 +1599,12 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             ),
             (
               'Tasks & to-dos',
-              Icons.check_circle_outline_rounded,
+              AppIcons.checkCircleOutline,
               [for (final t in dayTasks) () => _buildCalendarTaskTile(t, g)],
             ),
             (
               'Things & activities',
-              Icons.timer_outlined,
+              AppIcons.timer,
               [
                 for (final a in dayActivities)
                   () => _buildCalendarActivityTile(a, g),
@@ -1611,7 +1612,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             ),
             (
               'Thoughts',
-              Icons.lightbulb_outline_rounded,
+              AppIcons.lightbulbOutline,
               [
                 for (final t in dayThoughts)
                   () => _buildCalendarThoughtTile(t, g),
@@ -1632,22 +1633,22 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   }) => _agendaCard([
     (
       'Reminders',
-      Icons.notifications_none_rounded,
+      AppIcons.notificationsNone,
       [for (final r in dayReminders) () => _buildCalendarReminderTile(r, g)],
     ),
     (
       'Tasks & to-dos',
-      Icons.check_circle_outline_rounded,
+      AppIcons.checkCircleOutline,
       [for (final t in dayTasks) () => _buildCalendarTaskTile(t, g)],
     ),
     (
       'Things & activities',
-      Icons.timer_outlined,
+      AppIcons.timer,
       [for (final a in dayActivities) () => _buildCalendarActivityTile(a, g)],
     ),
     (
       'Thoughts',
-      Icons.lightbulb_outline_rounded,
+      AppIcons.lightbulbOutline,
       [for (final t in dayThoughts) () => _buildCalendarThoughtTile(t, g)],
     ),
   ], fill: fill);
@@ -1697,19 +1698,19 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: const Icon(Icons.check_circle_outline_rounded),
+            leading: const Icon(AppIcons.checkCircleOutline),
             title: const Text('Task or activity'),
             subtitle: Text(DateFormat.yMMMd().format(_selectedCalendarDate)),
             onTap: () => Navigator.pop(sheetContext, 'thing'),
           ),
           ListTile(
-            leading: const Icon(Icons.event_available_outlined),
+            leading: const Icon(AppIcons.eventAvailable),
             title: const Text('Meeting or event'),
             subtitle: const Text('Pick one or multiple dates'),
             onTap: () => Navigator.pop(sheetContext, 'event'),
           ),
           ListTile(
-            leading: const Icon(Icons.notifications_none_rounded),
+            leading: const Icon(AppIcons.notificationsNone),
             title: const Text('Reminder'),
             subtitle: const Text('Schedule a notification or alarm'),
             onTap: () => Navigator.pop(sheetContext, 'reminder'),
@@ -1759,7 +1760,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           key: const ValueKey('calendar_prev_month'),
           tooltip: 'Previous month',
           icon: Icon(
-            rtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+            rtl ? AppIcons.chevronRight : AppIcons.chevronLeft,
             size: 18,
           ),
           onPressed: () {
@@ -1776,7 +1777,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           key: const ValueKey('calendar_next_month'),
           tooltip: 'Next month',
           icon: Icon(
-            rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+            rtl ? AppIcons.chevronLeft : AppIcons.chevronRight,
             size: 18,
           ),
           onPressed: () {
@@ -1794,8 +1795,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           tooltip: _isMonthExpanded ? 'Compact week view' : 'Full month view',
           icon: Icon(
             _isMonthExpanded
-                ? Icons.expand_less_rounded
-                : Icons.expand_more_rounded,
+                ? AppIcons.expandLess
+                : AppIcons.expandMore,
             size: 20,
           ),
           onPressed: () {
@@ -1870,8 +1871,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                   tooltip: 'Previous week',
                   icon: Icon(
                     rtl
-                        ? Icons.chevron_right_rounded
-                        : Icons.chevron_left_rounded,
+                        ? AppIcons.chevronRight
+                        : AppIcons.chevronLeft,
                     size: 18,
                   ),
                   onPressed: () => _selectCalendarDay(
@@ -1883,8 +1884,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                   tooltip: 'Next week',
                   icon: Icon(
                     rtl
-                        ? Icons.chevron_left_rounded
-                        : Icons.chevron_right_rounded,
+                        ? AppIcons.chevronLeft
+                        : AppIcons.chevronRight,
                     size: 18,
                   ),
                   onPressed: () => _selectCalendarDay(
@@ -2047,7 +2048,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         child: AscentButton.ghost(
           key: const ValueKey('calendar_select_days'),
           label: 'Select days',
-          icon: Icons.done_all_rounded,
+          icon: AppIcons.doneAll,
           compact: true,
           onPressed: () {
             HapticFeedback.selectionClick();
@@ -2089,7 +2090,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         AscentButton.primary(
           key: const ValueKey('calendar_add_to_days'),
           label: 'Add to-do',
-          icon: Icons.add_rounded,
+          icon: AppIcons.add,
           compact: true,
           onPressed: n == 0 ? null : _addToSelectedDays,
         ),
@@ -2112,7 +2113,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           child: Row(
             children: [
               Icon(
-                Icons.lightbulb_outline_rounded,
+                AppIcons.lightbulbOutline,
                 size: 18,
                 color: g.inkSecondary,
               ),
@@ -2125,7 +2126,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                   style: AscentTextStyles.body.copyWith(color: g.ink),
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, size: 20, color: g.inkMuted),
+              Icon(AppIcons.chevronRight, size: 20, color: g.inkMuted),
             ],
           ),
         ),
@@ -2166,7 +2167,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     final complete = IconButton(
       key: ValueKey('calendar_reminder_complete_${reminder.id}'),
       tooltip: 'Complete reminder',
-      icon: Icon(Icons.circle_outlined, size: 22, color: g.clay),
+      icon: Icon(AppIcons.circle, size: 22, color: g.clay),
       onPressed: () {
         HapticFeedback.mediumImpact();
         _finishReminder(reminder);
@@ -2215,7 +2216,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.check_box_outlined,
+                AppIcons.checkBox,
                 size: 15,
                 color: g.inkSecondary,
               ),
@@ -2251,7 +2252,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             IconButton(
               key: ValueKey('calendar_task_complete_${task.id}'),
               tooltip: 'Complete task',
-              icon: Icon(Icons.circle_outlined, size: 22, color: g.clay),
+              icon: Icon(AppIcons.circle, size: 22, color: g.clay),
               onPressed: () async {
                 HapticFeedback.mediumImpact();
                 final undo = await ref
@@ -2298,10 +2299,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 ),
                 child: Icon(
                   isMedicine
-                      ? Icons.medication_rounded
+                      ? AppIcons.medication
                       : (isTimer
-                            ? Icons.timer_outlined
-                            : Icons.check_circle_outline_rounded),
+                            ? AppIcons.timer
+                            : AppIcons.checkCircleOutline),
                   size: 15,
                   color: g.inkSecondary,
                 ),
@@ -2333,7 +2334,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
               ),
               const SizedBox(width: 8),
               Icon(
-                Icons.arrow_forward_ios_rounded,
+                AppIcons.arrowForwardIos,
                 size: 13,
                 color: g.inkMuted,
               ),

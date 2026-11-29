@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/utils/thought_format.dart';
@@ -184,7 +185,7 @@ class _PalaceCardState extends State<PalaceCard> {
                 ),
               ),
               child: done
-                  ? Icon(Icons.check_rounded, size: 14, color: g.bg)
+                  ? Icon(AppIcons.check, size: 14, color: g.bg)
                   : null,
             ),
           ),
@@ -214,7 +215,7 @@ class _PalaceCardState extends State<PalaceCard> {
     if (widget.isLocked) {
       return Row(
         children: [
-          Icon(Icons.lock_rounded, size: 16, color: g.clay),
+          Icon(AppIcons.lock, size: 16, color: g.clay),
           const SizedBox(width: AppSpace.s8),
           Expanded(
             child: Text(
@@ -374,10 +375,10 @@ class _PalaceCardState extends State<PalaceCard> {
             children: [
               ...tags,
               if (thought.isPinned)
-                Icon(Icons.push_pin_rounded, size: 13, color: accent),
+                Icon(AppIcons.pushPin, size: 13, color: accent),
               if (thought.isCompleted)
                 Icon(
-                  Icons.check_circle_rounded,
+                  AppIcons.checkCircle,
                   size: 15,
                   color: context.doneInk,
                 ),
@@ -396,8 +397,8 @@ class _PalaceCardState extends State<PalaceCard> {
                 alignment: Alignment.centerRight,
                 child: Icon(
                   _expanded
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
+                      ? AppIcons.keyboardArrowUp
+                      : AppIcons.keyboardArrowDown,
                   size: 20,
                   color: g.inkSecondary,
                 ),
@@ -468,7 +469,7 @@ class _PalaceCardState extends State<PalaceCard> {
             _action(
               g,
               key: ValueKey('card_bring_${thought.id}'),
-              icon: Icons.today_rounded,
+              icon: AppIcons.today,
               label: 'Bring to Today',
               onTap: widget.onBring,
             ),
@@ -476,29 +477,29 @@ class _PalaceCardState extends State<PalaceCard> {
             g,
             key: ValueKey('card_done_${thought.id}'),
             icon: thought.isCompleted
-                ? Icons.replay_rounded
-                : Icons.check_rounded,
+                ? AppIcons.replay
+                : AppIcons.check,
             label: thought.isCompleted ? 'Reopen' : 'Done',
             onTap: widget.onDone,
           ),
           _action(
             g,
             key: ValueKey('card_edit_${thought.id}'),
-            icon: Icons.edit_outlined,
+            icon: AppIcons.edit,
             label: 'Edit',
             onTap: widget.onEdit,
           ),
           _action(
             g,
             key: ValueKey('card_archive_${thought.id}'),
-            icon: archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+            icon: archived ? AppIcons.unarchive : AppIcons.archive,
             label: archived ? 'Restore' : 'Archive',
             onTap: widget.onArchive,
           ),
           _action(
             g,
             key: ValueKey('card_more_${thought.id}'),
-            icon: Icons.more_horiz_rounded,
+            icon: AppIcons.moreHoriz,
             label: 'More',
             onTap: widget.onMore,
           ),
@@ -602,7 +603,7 @@ class _PalaceCardState extends State<PalaceCard> {
                         Icon(moodIcon, size: 15, color: accentColor),
                       if (high) ...[
                         const SizedBox(width: AppSpace.s6),
-                        Icon(Icons.star_rounded, size: 15, color: g.clay),
+                        Icon(AppIcons.star, size: 15, color: g.clay),
                       ],
                     ],
                   ),

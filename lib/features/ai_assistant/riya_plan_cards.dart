@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../plans/widgets/plan_generator_sheet.dart';
@@ -124,7 +125,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
                   ),
                 ),
                 child: Center(
-                  child: Icon(Icons.school_rounded, color: accent, size: 18),
+                  child: Icon(AppIcons.school, color: accent, size: 18),
                 ),
               ),
               const SizedBox(width: 10),
@@ -173,7 +174,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle_rounded, size: 12, color: g.sage),
+                      Icon(AppIcons.checkCircle, size: 12, color: g.sage),
                       const SizedBox(width: 4),
                       Text(
                         'Active',
@@ -300,7 +301,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
               AscentButton.secondary(
                 key: const ValueKey('riya_study_customize'),
                 label: 'Customize',
-                icon: Icons.tune_rounded,
+                icon: AppIcons.tune,
                 onPressed: () => showPlanGeneratorSheet(
                   context,
                   PlanKind.study,
@@ -418,7 +419,7 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
                 ),
                 child: Center(
                   child: Icon(
-                    Icons.restaurant_rounded,
+                    AppIcons.restaurant,
                     color: accent,
                     size: 18,
                   ),
@@ -470,7 +471,7 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle_rounded, size: 12, color: g.sage),
+                      Icon(AppIcons.checkCircle, size: 12, color: g.sage),
                       const SizedBox(width: 4),
                       Text(
                         'Active',
@@ -589,7 +590,7 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
               AscentButton.secondary(
                 key: const ValueKey('riya_meal_customize'),
                 label: 'Customize',
-                icon: Icons.tune_rounded,
+                icon: AppIcons.tune,
                 onPressed: () => showPlanGeneratorSheet(
                   context,
                   PlanKind.meals,

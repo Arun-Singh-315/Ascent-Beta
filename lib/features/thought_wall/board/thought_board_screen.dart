@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 
 import 'package:drift/drift.dart' as drift;
@@ -164,7 +165,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         NextStep(
           id: 'remind',
           label: 'Remind me $when',
-          icon: Icons.notifications_active_outlined,
+          icon: AppIcons.notificationsActive,
           onTap: () => _runNextStep(id, (t) async {
             await convertThoughtWithQuickAdd(context, ref, t, remind: true);
           }),
@@ -179,7 +180,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         NextStep(
           id: 'todos',
           label: 'Make these $ticks to-dos',
-          icon: Icons.add_task_rounded,
+          icon: AppIcons.addTask,
           onTap: () => _runNextStep(id, (t) async {
             await applyThoughtAction(context, ref.read(databaseProvider), [
               t,
@@ -237,7 +238,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       AscentSnackBar.show(
         context,
         message: 'Nothing to paste',
-        icon: Icons.content_paste_off_rounded,
+        icon: AppIcons.contentPasteOff,
       );
       return;
     }
@@ -389,7 +390,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         AscentSnackBar.show(
           context,
           message: 'Added to ${categories[tag.key]}',
-          icon: Icons.folder_outlined,
+          icon: AppIcons.folder,
         );
       }
       if (_scroll.hasClients) {
@@ -486,7 +487,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         message: moved == 1
             ? '1 thought brought to Today'
             : '$moved thoughts brought to Today',
-        icon: Icons.today_rounded,
+        icon: AppIcons.today,
       );
     } catch (_) {
       if (mounted) {
@@ -523,7 +524,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         context,
         message:
             'Voice isn’t available. Allow the microphone, or type instead.',
-        icon: Icons.mic_off_outlined,
+        icon: AppIcons.micOff,
       );
     }
   }
@@ -582,7 +583,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     AscentSnackBar.show(
       context,
       message: BulkResult(applied, picked.length - applied).summary('done'),
-      icon: Icons.check_circle_outline_rounded,
+      icon: AppIcons.checkCircleOutline,
     );
   }
 
@@ -607,41 +608,41 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           AscentAction(
             'pin',
             t.isPinned ? 'Unpin' : 'Pin to top',
-            Icons.push_pin_outlined,
+            AppIcons.pushPin,
           ),
-        const AscentAction('move', 'Move to space', Icons.folder_outlined),
-        const AscentAction('todo', 'Convert to to-do', Icons.add_task_rounded),
+        const AscentAction('move', 'Move to space', AppIcons.folder),
+        const AscentAction('todo', 'Convert to to-do', AppIcons.addTask),
         const AscentAction(
           'reminder',
           'Set reminder',
-          Icons.notifications_active_outlined,
+          AppIcons.notificationsActive,
         ),
         if (picked.length > 1)
-          const AscentAction('merge', 'Merge thoughts', Icons.merge_rounded),
-        const AscentAction('share', 'Share', Icons.share_outlined),
+          const AscentAction('merge', 'Merge thoughts', AppIcons.merge),
+        const AscentAction('share', 'Share', AppIcons.share),
         if (single) ...[
-          const AscentAction('copy', 'Copy text', Icons.copy_outlined),
+          const AscentAction('copy', 'Copy text', AppIcons.copy),
           const AscentAction(
             'bullets_todo',
             'Show every line as a checklist',
-            Icons.radio_button_unchecked_rounded,
+            AppIcons.radioButtonUnchecked,
           ),
           const AscentAction(
             'bullets_plain',
             'Show as a plain list',
-            Icons.format_list_bulleted_rounded,
+            AppIcons.formatListBulleted,
           ),
           if (t.bulletStyle != null)
             const AscentAction(
               'bullets_default',
               'Show lines as written',
-              Icons.restart_alt_rounded,
+              AppIcons.restartAlt,
             ),
         ],
         const AscentAction(
           'delete',
           'Delete',
-          Icons.delete_outline_rounded,
+          AppIcons.deleteOutline,
           destructive: true,
         ),
       ],
@@ -658,7 +659,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           AscentSnackBar.show(
             context,
             message: 'Copied',
-            icon: Icons.copy_outlined,
+            icon: AppIcons.copy,
           );
         }
       case 'bullets_todo':
@@ -709,18 +710,18 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         const AscentAction(
           'space',
           'New space',
-          Icons.create_new_folder_outlined,
+          AppIcons.createNewFolder,
         ),
         const AscentAction(
           'appearance',
           'Card style',
-          Icons.auto_awesome_outlined,
+          AppIcons.autoAwesome,
         ),
         if (space != null)
           AscentAction(
             'open_space',
             'Open ${categories[space] ?? 'space'} page',
-            Icons.folder_open_outlined,
+            AppIcons.folderOpen,
           ),
       ],
     );
@@ -783,13 +784,13 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           children: [
             ChoicePill(
               key: const ValueKey('select_done'),
-              icon: Icons.check_circle_outline_rounded,
+              icon: AppIcons.checkCircleOutline,
               label: 'Done',
               onTap: !enabled ? null : () => run(() => _bulkDone(picked)),
             ),
             ChoicePill(
               key: const ValueKey('select_archive'),
-              icon: Icons.archive_outlined,
+              icon: AppIcons.archive,
               label: 'Archive',
               onTap: !enabled
                   ? null
@@ -799,7 +800,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             ),
             ChoicePill(
               key: const ValueKey('select_more'),
-              icon: Icons.more_horiz_rounded,
+              icon: AppIcons.moreHoriz,
               label: 'More',
               onTap: !enabled ? null : () => _more(picked),
             ),
@@ -841,7 +842,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                 child: AppChip(
                   key: const ValueKey('palace_paste'),
                   label: 'Paste as a thought',
-                  icon: Icons.content_paste_rounded,
+                  icon: AppIcons.contentPaste,
                   onTap: _pasteAsThought,
                 ),
               ),
@@ -1017,10 +1018,10 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         const AscentAction(
           'merge',
           'Merge into one thought',
-          Icons.merge_rounded,
+          AppIcons.merge,
         ),
         if (!sameSpace)
-          AscentAction('space', 'Move to $spaceName', Icons.folder_outlined),
+          AscentAction('space', 'Move to $spaceName', AppIcons.folder),
       ],
     );
     if (choice == null || !mounted) return;
@@ -1046,9 +1047,9 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     final g = context.glass;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final spaces = [
-      (wallCategoryKey, 'Wall', Icons.dashboard_outlined),
+      (wallCategoryKey, 'Wall', AppIcons.dashboard),
       for (final e in categories.entries)
-        if (e.key != wallCategoryKey) (e.key, e.value, Icons.folder_outlined),
+        if (e.key != wallCategoryKey) (e.key, e.value, AppIcons.folder),
     ];
     Widget target({
       required Key key,
@@ -1114,7 +1115,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
               target(
                 key: const ValueKey('drop_space_new'),
                 label: 'New space',
-                icon: Icons.add_rounded,
+                icon: AppIcons.add,
                 enabled: true,
                 onDrop: (t) async {
                   final name = await showCreateSpaceDialog(context);
@@ -1258,8 +1259,8 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                     children: [
                       Icon(
                         open
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
+                            ? AppIcons.keyboardArrowUp
+                            : AppIcons.keyboardArrowDown,
                         size: 20,
                         color: g.inkSecondary,
                       ),
@@ -1340,7 +1341,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       controller: _search,
       autofocus: true,
       hintText: 'Search all thoughts',
-      prefixIcon: const Icon(Icons.search_rounded),
+      prefixIcon: const Icon(AppIcons.search),
       onChanged: ref.read(palaceFilterProvider.notifier).setQuery,
     ),
   );
@@ -1386,7 +1387,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                 child: AppChip(
                   key: ValueKey('space_chip_${e.key}'),
                   label: e.value,
-                  icon: Icons.circle,
+                  icon: AppIcons.circle,
                   iconColor: spaceAccentFor(g, e.key),
                   isSelected: filter.space == e.key,
                   onTap: () =>
@@ -1399,7 +1400,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           AppChip(
             key: const ValueKey('space_chip_new'),
             label: 'New space',
-            icon: Icons.add_rounded,
+            icon: AppIcons.add,
             onTap: _newSpace,
           ),
         ],
@@ -1442,7 +1443,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             },
             child: SizedBox(
               width: 48,
-              child: Icon(Icons.calendar_month_outlined, color: g.ink),
+              child: Icon(AppIcons.calendarMonth, color: g.ink),
             ),
           ),
           for (final d in days)
@@ -1513,7 +1514,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     var loading = false;
     Object? error;
     var empty = const EmptyState(
-      icon: Icons.bubble_chart_rounded,
+      icon: AppIcons.bubbleChart,
       title: 'Nothing here yet',
       subtitle: 'Write a thought below.',
     );
@@ -1530,7 +1531,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       visible = results;
       entries = _searchGroups(results, now, appearance, categories);
       empty = EmptyState(
-        icon: Icons.search_off_rounded,
+        icon: AppIcons.searchOff,
         title: 'No thoughts match “${filter.query.trim()}”',
         subtitle: filter.space == null
             ? 'Search looks through Today, Done and Archive.'
@@ -1620,13 +1621,13 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           ];
           if (filter.isActive && entries.isEmpty) {
             empty = const EmptyState(
-              icon: Icons.search_off_rounded,
+              icon: AppIcons.searchOff,
               title: 'No matches today',
               subtitle: 'Try another space or search.',
             );
           } else {
             empty = EmptyState(
-              icon: Icons.bubble_chart_rounded,
+              icon: AppIcons.bubbleChart,
               title: 'Nothing for today yet',
               subtitle:
                   'Write below. Add #movies (or any space) to file a thought straight into it.',
@@ -1636,7 +1637,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                 for (final prompt in _starterPrompts)
                   EmptyStarter(
                     label: prompt,
-                    icon: Icons.edit_outlined,
+                    icon: AppIcons.edit,
                     onTap: () => _startWith(prompt),
                   ),
               ],
@@ -1655,7 +1656,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             );
           }
           empty = EmptyState(
-            icon: Icons.check_circle_outline_rounded,
+            icon: AppIcons.checkCircleOutline,
             title: filter.isActive ? 'No matches' : 'Nothing done yet',
             subtitle: filter.isActive
                 ? 'Try another space or search.'
@@ -1674,7 +1675,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             );
           }
           empty = EmptyState(
-            icon: Icons.archive_outlined,
+            icon: AppIcons.archive,
             title: filter.isActive ? 'No matches' : 'Archive is empty',
             subtitle: filter.isActive
                 ? 'Try another space or search.'
@@ -1715,7 +1716,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             }
           }
           empty = EmptyState(
-            icon: Icons.history_rounded,
+            icon: AppIcons.history,
             title:
                 'Nothing on ${dayHeading(day, now).toLowerCase() == 'today' ? 'today' : dayHeading(day, now)}',
             subtitle:
@@ -1738,7 +1739,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     Widget list() {
       if (error != null) {
         return EmptyState(
-          icon: Icons.cloud_off_outlined,
+          icon: AppIcons.cloudOff,
           title: 'Could not load your thoughts',
           subtitle: 'Your records have not been changed.',
           actionLabel: 'Retry',
@@ -1817,7 +1818,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           showFeatureHelp: false,
           leading: _selecting
               ? IconButton(
-                  icon: Icon(Icons.close_rounded, color: g.ink),
+                  icon: Icon(AppIcons.close, color: g.ink),
                   tooltip: 'Exit selection',
                   onPressed: _stopSelecting,
                 )
@@ -1847,8 +1848,8 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                     tooltip: _searching ? 'Close search' : 'Search',
                     icon: Icon(
                       _searching
-                          ? Icons.search_off_rounded
-                          : Icons.search_rounded,
+                          ? AppIcons.searchOff
+                          : AppIcons.search,
                       color: g.ink,
                     ),
                     onPressed: () {
@@ -1862,7 +1863,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                   IconButton(
                     key: const ValueKey('board_settings'),
                     tooltip: 'Settings',
-                    icon: Icon(Icons.tune_rounded, color: g.ink),
+                    icon: Icon(AppIcons.tune, color: g.ink),
                     onPressed: _settings,
                   ),
                 ],

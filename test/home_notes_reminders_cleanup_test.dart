@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -183,7 +184,7 @@ void main() {
         expect(find.text('Spring Boot Architecture Review'), findsOneWidget);
         expect(find.text('03:04 / 30m'), findsOneWidget);
         // Shows pause icon
-        expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.pause), findsOneWidget);
       },
     );
 

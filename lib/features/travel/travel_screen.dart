@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/row_chevron.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -178,7 +179,7 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
         actions: [
           AscentButton.icon(
             key: const ValueKey('travel_new_trip'),
-            icon: Icons.add_rounded,
+            icon: AppIcons.add,
             tooltip: 'New trip',
             semanticLabel: 'New trip',
             onPressed: () => showTripSheet(context),
@@ -191,7 +192,7 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(AppSpace.s24),
                   child: EmptyState(
-                    icon: Icons.place_outlined,
+                    icon: AppIcons.place,
                     tint: travelTint(context),
                     title: 'Remember where you’ve been',
                     subtitle:
@@ -202,12 +203,12 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                     starters: [
                       EmptyStarter(
                         label: 'Plan a trip',
-                        icon: Icons.luggage_outlined,
+                        icon: AppIcons.luggage,
                         onTap: () => showTripSheet(context),
                       ),
                       EmptyStarter(
                         label: 'Add a place',
-                        icon: Icons.edit_location_alt_outlined,
+                        icon: AppIcons.editLocationAlt,
                         onTap: () => showAddPlaceSheet(context),
                       ),
                     ],
@@ -362,7 +363,7 @@ class HereCard extends StatelessWidget {
         AscentButton.primary(
           key: const ValueKey('travel_here'),
           label: 'I’m here',
-          icon: Icons.my_location_rounded,
+          icon: AppIcons.myLocation,
           compact: true,
           onPressed: () => showHereSheet(context),
         ),
@@ -370,14 +371,14 @@ class HereCard extends StatelessWidget {
           AscentButton.secondary(
             key: const ValueKey('travel_add_bill'),
             label: 'Add bill',
-            icon: Icons.receipt_long_outlined,
+            icon: AppIcons.receiptLong,
             compact: true,
             onPressed: () => showBillSheet(context, tripId: trip.id),
           ),
           AscentButton.ghost(
             key: const ValueKey('travel_open_trip'),
             label: 'Open trip',
-            icon: Icons.chevron_right_rounded,
+            icon: AppIcons.chevronRight,
             iconAtEnd: true,
             compact: true,
             onPressed: () => context.open('/travel/trip?id=${trip.id}'),
@@ -386,7 +387,7 @@ class HereCard extends StatelessWidget {
           AscentButton.secondary(
             key: const ValueKey('travel_plan_trip'),
             label: 'Plan a trip',
-            icon: Icons.luggage_outlined,
+            icon: AppIcons.luggage,
             compact: true,
             onPressed: () => showTripSheet(context),
           ),

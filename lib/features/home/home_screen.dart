@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/app_navigation.dart';
 import '../../core/theme/app_colors.dart';
 import 'widgets/home_content_transition.dart';
@@ -220,7 +221,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                   error: (err, _) {
                     debugPrint('Home profile load failed: $err');
                     return EmptyState(
-                      icon: Icons.cloud_off_rounded,
+                      icon: AppIcons.cloudOff,
                       title: "Couldn't load your Home",
                       subtitle:
                           'Something went wrong while loading. Please try again.',
@@ -365,7 +366,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
 
                           if (layout.visible.isEmpty)
                             EmptyState(
-                              icon: Icons.dashboard_customize_outlined,
+                              icon: AppIcons.dashboardCustomize,
                               title: 'Make this space yours',
                               subtitle: 'Choose what belongs on your Home.',
                               actionLabel: 'Open tools',
@@ -379,7 +380,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                             child: TextButton.icon(
                               key: const ValueKey('home_customize'),
                               onPressed: () => showHomeCustomization(context),
-                              icon: const Icon(Icons.tune_rounded, size: 18),
+                              icon: const Icon(AppIcons.tune, size: 18),
                               label: const Text('Customize Home'),
                             ),
                           ),

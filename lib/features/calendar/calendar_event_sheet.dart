@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -181,12 +182,12 @@ class _CalendarEventSheetState extends ConsumerState<CalendarEventSheet> {
               AscentSegment(
                 value: true,
                 label: 'Meeting',
-                icon: Icons.groups_outlined,
+                icon: AppIcons.groups,
               ),
               AscentSegment(
                 value: false,
                 label: 'Event',
-                icon: Icons.event_outlined,
+                icon: AppIcons.event,
               ),
             ],
             onChanged: (value) => setState(() => meeting = value),
@@ -215,7 +216,7 @@ class _CalendarEventSheetState extends ConsumerState<CalendarEventSheet> {
                     : () => setState(
                         () => month = DateTime(month.year, month.month - 1),
                       ),
-                icon: const Icon(Icons.chevron_left),
+                icon: const Icon(AppIcons.chevronLeft),
               ),
               Expanded(
                 child: Text(
@@ -230,7 +231,7 @@ class _CalendarEventSheetState extends ConsumerState<CalendarEventSheet> {
                     : () => setState(
                         () => month = DateTime(month.year, month.month + 1),
                       ),
-                icon: const Icon(Icons.chevron_right),
+                icon: const Icon(AppIcons.chevronRight),
               ),
             ],
           ),
@@ -320,7 +321,7 @@ class _CalendarEventSheetState extends ConsumerState<CalendarEventSheet> {
             ],
           ),
           TextButton.icon(
-            icon: const Icon(Icons.schedule_outlined),
+            icon: const Icon(AppIcons.schedule),
             label: Text('Time · ${time.format(context)}'),
             onPressed: saving
                 ? null

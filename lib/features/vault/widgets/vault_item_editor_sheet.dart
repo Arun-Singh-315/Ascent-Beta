@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -168,7 +169,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
       builder: (ctx) {
         final g = ctx.glass;
         return AscentDialog(
-          icon: Icons.auto_awesome_rounded,
+          icon: AppIcons.autoAwesome,
           title: 'Smart Auto-Capture',
           contentWidget: Column(
             mainAxisSize: MainAxisSize.min,
@@ -205,7 +206,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
                 ),
                 AscentButton.primary(
                   label: 'Extract & Fill',
-                  icon: Icons.bolt_rounded,
+                  icon: AppIcons.bolt,
                   compact: true,
                   onPressed: () {
                     final text = textController.text.trim();
@@ -477,7 +478,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
                   ),
                   TextButton.icon(
                     onPressed: _showSmartScanDialog,
-                    icon: Icon(Icons.auto_awesome_rounded, color: g.clay, size: 18),
+                    icon: Icon(AppIcons.autoAwesome, color: g.clay, size: 18),
                     label: Text('Auto-Fill', style: TextStyle(color: g.clay, fontWeight: FontWeight.w600)),
                   ),
                 ],
@@ -515,7 +516,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
                 controller: _titleController,
                 label: 'Title',
                 hint: _getCategoryTitleHint(_selectedCategory),
-                icon: Icons.label_outline_rounded,
+                icon: AppIcons.labelOutline,
                 errorText: _titleError,
                 g: g,
               ),
@@ -546,12 +547,12 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
                     spacing: 4,
                     children: [
                       IconButton(
-                        icon: Icon(Icons.camera_alt_outlined, color: g.clay, size: 20),
+                        icon: Icon(AppIcons.cameraAlt, color: g.clay, size: 20),
                         onPressed: () => _pickImage(ImageSource.camera),
                         tooltip: 'Take Photo',
                       ),
                       IconButton(
-                        icon: Icon(Icons.photo_library_outlined, color: g.clay, size: 20),
+                        icon: Icon(AppIcons.photoLibrary, color: g.clay, size: 20),
                         onPressed: () => _pickImage(ImageSource.gallery),
                         tooltip: 'Choose from Gallery',
                       ),
@@ -582,7 +583,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
                                 width: 64,
                                 height: 64,
                                 color: g.line,
-                                child: const Icon(Icons.broken_image, size: 20),
+                                child: const Icon(AppIcons.brokenImage, size: 20),
                               ),
                             ),
                           ),
@@ -597,7 +598,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
                                   color: Colors.black54,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(Icons.close, color: Colors.white, size: 14),
+                                child: const Icon(AppIcons.close, color: Colors.white, size: 14),
                               ),
                             ),
                           ),
@@ -622,7 +623,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
                   onPressed: _saving ? null : _save,
                   icon: _saving
                       ? const SizedBox(width: 18, height: 18, child: CupertinoActivityIndicator(color: Colors.white, radius: 9))
-                      : const Icon(Icons.lock_rounded, size: 18),
+                      : const Icon(AppIcons.lock, size: 18),
                   label: Text(
                     widget.initialItem != null ? 'Update Item' : 'Secure & Save to Vault',
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
@@ -742,7 +743,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
           controller: _bankNameController,
           label: 'Bank / Issuer',
           hint: 'e.g. HDFC Bank, SBI, Chase',
-          icon: Icons.account_balance_outlined,
+          icon: AppIcons.accountBalance,
           g: g,
         ),
         const SizedBox(height: AppSpace.s12),
@@ -750,7 +751,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
           controller: _cardNumberController,
           label: 'Card Number',
           hint: '16 digits (spaces optional)',
-          icon: Icons.credit_card_rounded,
+          icon: AppIcons.creditCard,
           keyboardType: TextInputType.number,
           errorText: _cardError,
           g: g,
@@ -763,7 +764,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
                 controller: _expiryController,
                 label: 'Expiry',
                 hint: 'MM/YY',
-                icon: Icons.calendar_today_outlined,
+                icon: AppIcons.calendarToday,
                 keyboardType: TextInputType.datetime,
                 errorText: _expiryError,
                 g: g,
@@ -775,7 +776,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
                 controller: _cvvController,
                 label: 'CVV',
                 hint: '3 or 4 digits',
-                icon: Icons.security_rounded,
+                icon: AppIcons.security,
                 keyboardType: TextInputType.number,
                 obscureText: true,
                 g: g,
@@ -788,7 +789,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
           controller: _cardholderController,
           label: 'Cardholder Name',
           hint: 'Name as printed on card',
-          icon: Icons.person_outline_rounded,
+          icon: AppIcons.personOutline,
           g: g,
         ),
       ],
@@ -810,7 +811,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
           controller: _idNumberController,
           label: 'Document Number',
           hint: 'e.g. Document or identification number',
-          icon: Icons.pin_outlined,
+          icon: AppIcons.pin,
           errorText: _idError,
           g: g,
         ),
@@ -819,7 +820,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
           controller: _idHolderController,
           label: 'Full Name on Document',
           hint: 'Name as printed on ID',
-          icon: Icons.person_outline_rounded,
+          icon: AppIcons.personOutline,
           g: g,
         ),
       ],
@@ -836,7 +837,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
           controller: _loginWebsiteController,
           label: 'Website / App',
           hint: 'e.g. github.com, mywork.portal.com',
-          icon: Icons.language_rounded,
+          icon: AppIcons.language,
           g: g,
         ),
         const SizedBox(height: AppSpace.s12),
@@ -844,7 +845,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
           controller: _loginUsernameController,
           label: 'Username / Email',
           hint: 'e.g. user@domain.com',
-          icon: Icons.alternate_email_rounded,
+          icon: AppIcons.alternateEmail,
           errorText: _emailError ?? _loginError,
           g: g,
         ),
@@ -853,7 +854,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
           controller: _loginPasswordController,
           label: 'Password',
           hint: 'Enter or generate password',
-          icon: Icons.lock_outline_rounded,
+          icon: AppIcons.lockOutline,
           onChanged: (_) => setState(() {}),
           g: g,
         ),
@@ -874,7 +875,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
               ),
             ),
             TextButton.icon(
-              icon: Icon(Icons.generating_tokens_outlined, size: 16, color: g.clay),
+              icon: Icon(AppIcons.generatingTokens, size: 16, color: g.clay),
               label: Text('Generate Strong', style: TextStyle(color: g.clay, fontSize: 12)),
               onPressed: () {
                 final generated = VaultPatternExtractor.generatePassword(length: 16);
@@ -895,7 +896,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
       controller: _noteContentController,
       label: 'Secure Content',
       hint: 'Type your secret notes, recovery codes, or locker combinations here...',
-      icon: Icons.notes_rounded,
+      icon: AppIcons.notes,
       maxLines: 5,
       errorText: _noteError,
       g: g,

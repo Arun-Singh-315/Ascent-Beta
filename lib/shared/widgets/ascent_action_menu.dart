@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_theme.dart';
@@ -75,7 +76,7 @@ Future<T?> showAscentActionMenu<T>({
                     IconButton(
                       tooltip: 'Close actions',
                       onPressed: () => Navigator.pop(ctx),
-                      icon: Icon(Icons.close_rounded, color: g.inkMuted, size: 20),
+                      icon: Icon(AppIcons.close, color: g.inkMuted, size: 20),
                     ),
                   ],
                 ),
@@ -122,7 +123,7 @@ Future<T?> showAscentActionMenu<T>({
                                   ),
                                   const SizedBox(width: 8),
                                   Icon(
-                                    Icons.chevron_right_rounded,
+                                    AppIcons.chevronRight,
                                     size: 16,
                                     color: ink.withValues(alpha: .6),
                                   ),

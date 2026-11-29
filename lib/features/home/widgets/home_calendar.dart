@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../v7/home_region.dart';
@@ -38,7 +39,7 @@ List<HomeAgendaEntry> homeAgendaFor(
     for (final r in reminders)
       if (r.isActive && same(r.scheduledAt))
         HomeAgendaEntry(
-          Icons.notifications_none_rounded,
+          AppIcons.notificationsNone,
           r.title,
           r.scheduledAt,
           '/reminders?reminder=${r.id}',
@@ -48,7 +49,7 @@ List<HomeAgendaEntry> homeAgendaFor(
           t.plannedDate != null &&
           same(t.plannedDate!))
         HomeAgendaEntry(
-          Icons.check_circle_outline_rounded,
+          AppIcons.checkCircleOutline,
           t.title,
           null,
           '/today?task=${t.id}',
@@ -56,7 +57,7 @@ List<HomeAgendaEntry> homeAgendaFor(
     for (final t in thoughts)
       if (same(calendarDayOf(t)))
         HomeAgendaEntry(
-          Icons.lightbulb_outline_rounded,
+          AppIcons.lightbulbOutline,
           t.content.trim().split('\n').first,
           null,
           '/thought-wall?thought=${t.id}',
@@ -181,7 +182,7 @@ class _HomeCalendarState extends ConsumerState<HomeCalendar> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.event_available_outlined,
+                      AppIcons.eventAvailable,
                       size: 18,
                       color: g.inkSecondary,
                     ),

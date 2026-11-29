@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/widgets/ascent_button.dart';
@@ -15,7 +16,7 @@ class CaptureButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AscentButton.icon(
     key: const ValueKey('capture_nav'),
-    icon: Icons.bolt_rounded,
+    icon: AppIcons.bolt,
     tooltip: label,
     semanticLabel: label,
     onPressed: () => showCaptureSheet(context),

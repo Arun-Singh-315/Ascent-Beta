@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
@@ -150,7 +151,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // In-front ⋯ button exists
-        final moreButton = find.byIcon(Icons.more_horiz_rounded);
+        final moreButton = find.byIcon(AppIcons.moreHoriz);
         expect(moreButton, findsOneWidget);
 
         // Tap ⋯ button -> opens actions sheet directly in front

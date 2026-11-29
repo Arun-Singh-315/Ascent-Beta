@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -163,7 +164,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             const SizedBox(height: 16),
             if (event.module == 'tasks' && event.action == 'archived')
               TextButton.icon(
-                icon: const Icon(Icons.unarchive_outlined),
+                icon: const Icon(AppIcons.unarchive),
                 label: const Text('Restore archived task'),
                 onPressed: () async {
                   final id = int.tryParse(event.entityId);
@@ -182,7 +183,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 },
               ),
             TextButton.icon(
-              icon: const Icon(Icons.timeline_rounded),
+              icon: const Icon(AppIcons.timeline),
               label: const Text('This item’s history'),
               onPressed: () {
                 Navigator.pop(ctx);
@@ -212,18 +213,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   IconData _moduleIcon(String module) => switch (historyModule(module)) {
-        'tasks' => Icons.check_circle_outline_rounded,
-        'focus' => Icons.timer_outlined,
-        'thoughts' => Icons.bubble_chart_outlined,
-        'promises' => Icons.handshake_outlined,
-        'medicines' => Icons.medication_outlined,
-        'hydration' => Icons.water_drop_outlined,
-        'walks' => Icons.directions_walk_rounded,
-        'routines' => Icons.repeat_rounded,
-        'money' => Icons.account_balance_wallet_outlined,
-        'learning' => Icons.menu_book_rounded,
-        'breaks' => Icons.coffee_outlined,
-        _ => Icons.history_rounded,
+        'tasks' => AppIcons.checkCircleOutline,
+        'focus' => AppIcons.timer,
+        'thoughts' => AppIcons.bubbleChart,
+        'promises' => AppIcons.handshake,
+        'medicines' => AppIcons.medication,
+        'hydration' => AppIcons.waterDrop,
+        'walks' => AppIcons.directionsWalk,
+        'routines' => AppIcons.repeat,
+        'money' => AppIcons.accountBalanceWallet,
+        'learning' => AppIcons.menuBook,
+        'breaks' => AppIcons.coffee,
+        _ => AppIcons.history,
       };
 
   @override
@@ -237,7 +238,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         if (widget.entity != null)
           IconButton(
             tooltip: 'All history',
-            icon: const Icon(Icons.history_rounded),
+            icon: const Icon(AppIcons.history),
             onPressed: () => context.push('/history'),
           ),
       ],
@@ -250,7 +251,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 AppTextField(
                   key: const ValueKey('history_search'),
                   hintText: 'Search your history',
-                  prefixIcon: const Icon(Icons.search_rounded),
+                  prefixIcon: const Icon(AppIcons.search),
                   textInputAction: TextInputAction.search,
                   onChanged: (v) => setState(() {
                     _query = v.trim().toLowerCase();
@@ -298,7 +299,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           ? 'Choose date range'
                           : 'Change date range',
                       icon: Icon(
-                        Icons.date_range_outlined,
+                        AppIcons.dateRange,
                         color: _range == null ? g.inkMuted : g.primaryButtonBg,
                       ),
                       onPressed: () async {
@@ -320,7 +321,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     if (_range != null)
                       IconButton(
                         tooltip: 'Clear dates',
-                        icon: const Icon(Icons.close_rounded),
+                        icon: const Icon(AppIcons.close),
                         onPressed: () => setState(() => _range = null),
                       ),
                   ],
@@ -428,7 +429,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             child: Center(
                               child: TextButton.icon(
                                 onPressed: () => setState(() => _limit += 60),
-                                icon: const Icon(Icons.arrow_downward_rounded, size: 16),
+                                icon: const Icon(AppIcons.arrowDownward, size: 16),
                                 label: Text(
                                   'Show more · ${matches.length - _limit} remaining',
                                 ),
@@ -591,7 +592,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                               ),
                                               const SizedBox(width: 8),
                                               Icon(
-                                                Icons.chevron_right_rounded,
+                                                AppIcons.chevronRight,
                                                 size: 16,
                                                 color: g.inkMuted.withValues(
                                                   alpha: 0.6,

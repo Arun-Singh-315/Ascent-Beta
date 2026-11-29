@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:math' as math;
 import 'package:go_router/go_router.dart';
 import '../../shared/widgets/history_action.dart';
@@ -74,7 +75,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           message: enable
               ? 'Evening expense reflection reminder enabled'
               : 'Evening expense reflection reminder paused',
-          icon: enable ? Icons.alarm_on_rounded : Icons.alarm_off_rounded,
+          icon: enable ? AppIcons.alarmOn : AppIcons.alarmOff,
         );
       }
     } else if (enable) {
@@ -95,7 +96,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         AscentSnackBar.show(
           context,
           message: 'Daily expense check-in scheduled for 9:00 PM',
-          icon: Icons.alarm_on_rounded,
+          icon: AppIcons.alarmOn,
         );
       }
     }
@@ -124,7 +125,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       AscentSnackBar.show(
         context,
         message: 'Reminder scheduled for ${tx.title}',
-        icon: Icons.notifications_active_outlined,
+        icon: AppIcons.notificationsActive,
       );
     }
   }
@@ -132,23 +133,23 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   IconData _categoryIcon(String category) {
     switch (category) {
       case 'Food & Groceries':
-        return Icons.restaurant_outlined;
+        return AppIcons.restaurant;
       case 'Transport':
-        return Icons.directions_subway_outlined;
+        return AppIcons.directionsSubway;
       case 'Shopping':
-        return Icons.shopping_bag_outlined;
+        return AppIcons.shoppingBag;
       case 'Education':
-        return Icons.school_outlined;
+        return AppIcons.school;
       case 'Bills & Subscriptions':
-        return Icons.receipt_long_outlined;
+        return AppIcons.receiptLong;
       case 'Health':
-        return Icons.favorite_outline_rounded;
+        return AppIcons.favoriteOutline;
       case 'Entertainment':
-        return Icons.movie_outlined;
+        return AppIcons.movie;
       case 'Savings':
-        return Icons.savings_outlined;
+        return AppIcons.savings;
       default:
-        return Icons.payments_outlined;
+        return AppIcons.payments;
     }
   }
 
@@ -257,7 +258,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                         .merge(AppTypeRoles.typeRole1),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(AppIcons.close),
                     onPressed: () => Navigator.pop(ctx),
                   ),
                 ],
@@ -356,7 +357,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                           .merge(AppTypeRoles.typeRole1),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(AppIcons.close),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -529,14 +530,14 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             ),
             IconButton(
               tooltip: 'Edit transaction',
-              icon: Icon(Icons.edit_outlined, size: 20, color: g.inkMuted),
+              icon: Icon(AppIcons.edit, size: 20, color: g.inkMuted),
               onPressed: () =>
                   AddTransactionSheet.show(context, transactionToEdit: tx),
             ),
             IconButton(
               tooltip: 'Delete transaction',
               icon: Icon(
-                Icons.delete_outline_rounded,
+                AppIcons.deleteOutline,
                 size: 20,
                 color: g.inkMuted,
               ),
@@ -576,7 +577,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                         .merge(AppTypeRoles.typeRole1),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(AppIcons.close),
                     onPressed: () => Navigator.pop(ctx),
                   ),
                 ],
@@ -707,7 +708,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       actions: [
         const HistoryAction(module: 'money'),
         IconButton(
-          icon: Icon(Icons.tune_outlined, color: g.ink),
+          icon: Icon(AppIcons.tune, color: g.ink),
           tooltip: 'Budget Limits',
           onPressed: () =>
               BudgetSettingsSheet.show(context, currentBudget: budget),
@@ -759,8 +760,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                             ),
                             child: Icon(
                               isMindfulPace
-                                  ? Icons.spa_outlined
-                                  : Icons.speed_rounded,
+                                  ? AppIcons.spa
+                                  : AppIcons.speed,
                               color: isMindfulPace ? g.sage : g.amber,
                               size: 20,
                             ),
@@ -985,7 +986,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                             ],
                           ),
                           AscentButton.primary(
-                            icon: Icons.add_rounded,
+                            icon: AppIcons.add,
                             label: 'Add Expense',
                             expanded: false,
                             onPressed: () => AddTransactionSheet.show(context),
@@ -1028,7 +1029,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                   borderRadius: AppGeometry.roundedr8,
                                 ),
                                 child: Icon(
-                                  Icons.pie_chart_outline_rounded,
+                                  AppIcons.pieChartOutline,
                                   color: g.clay,
                                   size: 18,
                                 ),
@@ -1148,7 +1149,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 data: (transactions) {
                   if (transactions.isEmpty) {
                     return EmptyState(
-                      icon: Icons.receipt_long_outlined,
+                      icon: AppIcons.receiptLong,
                       title: 'No Transactions Yet',
                       subtitle:
                           'Use Add Expense in the summary to record spending or income.',
@@ -1197,7 +1198,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                               Row(
                                 children: [
                                   Icon(
-                                    Icons.repeat_rounded,
+                                    AppIcons.repeat,
                                     color: g.coral,
                                     size: 18,
                                   ),
@@ -1280,7 +1281,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                             );
                                           }
                                           return AscentButton.ghost(
-                                            icon: Icons.alarm_add_rounded,
+                                            icon: AppIcons.alarmAdd,
                                             label: 'Remind',
                                             compact: true,
                                             onPressed: () =>
@@ -1355,7 +1356,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                       Center(
                         child: AscentButton.ghost(
                           key: const ValueKey('money_view_all'),
-                          icon: Icons.history_rounded,
+                          icon: AppIcons.history,
                           label: 'View all $total in History',
                           compact: true,
                           onPressed: () =>
@@ -1488,7 +1489,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                         borderRadius: AppGeometry.roundedr10,
                       ),
                       child: Icon(
-                        Icons.nightlight_round,
+                        AppIcons.nightlightRound,
                         color: g.clay,
                         size: 20,
                       ),
@@ -1541,7 +1542,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                         .merge(AppTypeRoles.typeRole13),
                   ),
                   AscentButton.outlined(
-                    icon: Icons.add_rounded,
+                    icon: AppIcons.add,
                     label: 'New Goal',
                     expanded: false,
                     onPressed: _showAddGoalDialog,
@@ -1560,7 +1561,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                         child: Column(
                           children: [
                             Icon(
-                              Icons.savings_outlined,
+                              AppIcons.savings,
                               size: 36,
                               color: context.accentPrimary,
                             ),
@@ -1614,7 +1615,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                   children: [
                                     IconButton(
                                       icon: Icon(
-                                        Icons.edit_outlined,
+                                        AppIcons.edit,
                                         size: 16,
                                         color: context.textMuted,
                                       ),
@@ -1667,7 +1668,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                   children: [
                                     IconButton(
                                       icon: Icon(
-                                        Icons.add_card_rounded,
+                                        AppIcons.addCard,
                                         size: 16,
                                         color: context.accentPrimary,
                                       ),
@@ -1700,7 +1701,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                     ),
                                     IconButton(
                                       icon: Icon(
-                                        Icons.delete_outline_rounded,
+                                        AppIcons.deleteOutline,
                                         size: 16,
                                         color: context.textMuted,
                                       ),

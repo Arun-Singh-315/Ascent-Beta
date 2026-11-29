@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/features/home/widgets/welcome_back_banner.dart';
 import 'package:flutter/material.dart';
@@ -29,11 +30,11 @@ void main() {
       // Verify initial entrance animation
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Welcome back! You were away 4 days.'), findsOneWidget);
-      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.close), findsOneWidget);
       expect(dismissed, isFalse);
 
       // Verify close button dismisses banner
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.tap(find.byIcon(AppIcons.close));
       await tester.pumpAndSettle();
       expect(dismissed, isTrue);
     },

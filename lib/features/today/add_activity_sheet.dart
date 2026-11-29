@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_star_button.dart';
 import '../../shared/widgets/schedule_picker.dart';
@@ -371,7 +372,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 22),
+                          icon: const Icon(AppIcons.close, size: 22),
                           color: context.textMuted,
                           onPressed: () => Navigator.of(context).pop(),
                         ),
@@ -399,7 +400,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.event_repeat_rounded,
+                                AppIcons.eventRepeat,
                                 size: 14,
                                 color: context.glass.clay,
                               ),
@@ -422,7 +423,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                         children: [
                           TextButton.icon(
                             icon: const Icon(
-                              Icons.event_repeat_rounded,
+                              AppIcons.eventRepeat,
                               size: 16,
                             ),
                             label: const Text('Make repeating routine'),
@@ -521,7 +522,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                     Row(
                       children: [
                         _TypeSelectChip(
-                          icon: Icons.check_circle_outline_rounded,
+                          icon: AppIcons.checkCircleOutline,
                           label: 'To-do',
                           isSelected: _kind == ActivityKind.todo,
                           onTap: () {
@@ -531,7 +532,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                         ),
                         const SizedBox(width: 8),
                         _TypeSelectChip(
-                          icon: Icons.timer_outlined,
+                          icon: AppIcons.timer,
                           label: 'Timed',
                           isSelected: _kind == ActivityKind.duration,
                           onTap: () {
@@ -541,7 +542,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                         ),
                         const SizedBox(width: 8),
                         _TypeSelectChip(
-                          icon: Icons.all_inclusive_rounded,
+                          icon: AppIcons.allInclusive,
                           label: 'Flexible',
                           isSelected: _kind == ActivityKind.flexible,
                           onTap: () {
@@ -705,7 +706,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                   ),
                                   IconButton(
                                     icon: const Icon(
-                                      Icons.calendar_today_rounded,
+                                      AppIcons.calendarToday,
                                       size: 20,
                                     ),
                                     color: context.accentPrimary,
@@ -774,7 +775,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                               child: TextButton.icon(
                                 onPressed: () => _chooseReminder(true),
                                 icon: const Icon(
-                                  Icons.edit_calendar_outlined,
+                                  AppIcons.editCalendar,
                                   size: 16,
                                 ),
                                 label: const Text('Change reminder time'),
@@ -867,8 +868,8 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                             ? 'Save changes'
                             : 'Add activity',
                         icon: widget.existingTask != null
-                            ? Icons.check_rounded
-                            : Icons.add_rounded,
+                            ? AppIcons.check
+                            : AppIcons.add,
                         loading: _saving,
                         onPressed: _saving || _loadingReminder ? null : _save,
                       ),
@@ -899,7 +900,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                               confirmLabel: 'Delete',
                               cancelLabel: 'Keep',
                               isDestructive: true,
-                              icon: Icons.delete_outline_rounded,
+                              icon: AppIcons.deleteOutline,
                             );
                             if (confirm == true && mounted) {
                               final taskBackup = widget.existingTask!;
@@ -958,8 +959,8 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                           ),
                           icon: Icon(
                             _protection != null
-                                ? Icons.event_busy_rounded
-                                : Icons.delete_outline_rounded,
+                                ? AppIcons.eventBusy
+                                : AppIcons.deleteOutline,
                             size: 18,
                           ),
                           label: Text(

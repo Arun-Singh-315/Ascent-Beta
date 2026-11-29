@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,10 +20,10 @@ import '../../../shared/widgets/ascent_sheet.dart';
 import '../../../shared/widgets/ascent_switch_row.dart';
 
 enum ReminderRepeatSchedule {
-  none('Never', Icons.timer_off_outlined),
-  daily7('Daily (7 days)', Icons.repeat_rounded),
-  daily30('Daily (30 days)', Icons.calendar_month_rounded),
-  weekdays('Weekdays (Mon-Fri)', Icons.date_range_rounded);
+  none('Never', AppIcons.timerOff),
+  daily7('Daily (7 days)', AppIcons.repeat),
+  daily30('Daily (30 days)', AppIcons.calendarMonth),
+  weekdays('Weekdays (Mon-Fri)', AppIcons.dateRange);
 
   const ReminderRepeatSchedule(this.label, this.icon);
   final String label;
@@ -340,20 +341,20 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
           _Group(
             children: [
               _GroupRow(
-                icon: Icons.calendar_today_outlined,
+                icon: AppIcons.calendarToday,
                 label: 'Date',
                 value: DateFormat('EEE, d MMM').format(_scheduledDate),
                 onTap: _pickDate,
               ),
               _GroupRow(
-                icon: Icons.schedule_outlined,
+                icon: AppIcons.schedule,
                 label: 'Time',
                 value: _scheduledTime.format(context),
                 onTap: _pickTime,
               ),
               if (isNew)
                 _GroupRow(
-                  icon: Icons.repeat_rounded,
+                  icon: AppIcons.repeat,
                   label: 'Repeat',
                   value: repeatValue,
                   onTap: _showRepeatPicker,
@@ -480,7 +481,7 @@ class _GroupRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpace.s4),
-                Icon(Icons.chevron_right_rounded, size: 20, color: g.inkMuted),
+                Icon(AppIcons.chevronRight, size: 20, color: g.inkMuted),
               ],
             ),
           ),

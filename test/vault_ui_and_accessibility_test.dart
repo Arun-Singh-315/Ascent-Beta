@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -146,8 +147,8 @@ void main() {
       await tester.pump();
 
       // Tap backspace
-      expect(find.byIcon(Icons.backspace_outlined), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.backspace_outlined));
+      expect(find.byIcon(AppIcons.backspace), findsOneWidget);
+      await tester.tap(find.byIcon(AppIcons.backspace));
       await tester.pump();
 
       // Enter remaining to reach 4 digits
@@ -225,7 +226,7 @@ void main() {
       expect(find.text('EXP: 12/28'), findsOneWidget);
 
       // Tap reveal eye icon
-      await tester.tap(find.byIcon(Icons.visibility_outlined));
+      await tester.tap(find.byIcon(AppIcons.visibility));
       await tester.pump();
 
       // Now revealed with spaced 4-digit formatting

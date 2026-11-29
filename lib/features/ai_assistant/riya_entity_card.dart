@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../today/add_activity_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -192,7 +193,7 @@ class RiyaEntityCard extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: 3),
                   child: Row(
                     children: [
-                      Icon(Icons.event_outlined, size: 14, color: g.clay),
+                      Icon(AppIcons.event, size: 14, color: g.clay),
                       const SizedBox(width: 5),
                       Text(
                         'Target: $targetDate',
@@ -211,7 +212,7 @@ class RiyaEntityCard extends ConsumerWidget {
                   child: Row(
                     children: [
                       Icon(
-                        Icons.notifications_active_outlined,
+                        AppIcons.notificationsActive,
                         size: 14,
                         color: g.clay,
                       ),
@@ -234,8 +235,8 @@ class RiyaEntityCard extends ConsumerWidget {
                     children: [
                       Icon(
                         type == 'promises'
-                            ? Icons.repeat_rounded
-                            : Icons.check_circle_outline_rounded,
+                            ? AppIcons.repeat
+                            : AppIcons.checkCircleOutline,
                         size: 14,
                         color: g.inkSecondary,
                       ),

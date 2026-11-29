@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,7 +9,7 @@ class HistoryAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: 'History',
-    icon: const Icon(Icons.history_rounded),
+    icon: const Icon(AppIcons.history),
     onPressed: () => context.push(
       Uri(
         path: '/history',

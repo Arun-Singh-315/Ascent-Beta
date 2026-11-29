@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -207,7 +208,7 @@ class _NotificationState extends ConsumerState<PlanNotificationSheet> {
                       IconButton(
                         tooltip: 'Close activity',
                         onPressed: _busy ? null : () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(AppIcons.close),
                       ),
                     ],
                   ),
@@ -257,7 +258,7 @@ class _NotificationState extends ConsumerState<PlanNotificationSheet> {
                       onPressed: _busy
                           ? null
                           : () => timed ? _focus(row) : _answer(false),
-                      icon: Icon(timed ? Icons.play_arrow : Icons.check),
+                      icon: Icon(timed ? AppIcons.playArrow : AppIcons.check),
                       label: Text(timed ? 'Start / resume focus' : 'Mark done'),
                     ),
                     if (widget.reminderId != null)

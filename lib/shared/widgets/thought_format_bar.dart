@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -55,35 +56,35 @@ class ThoughtFormatBar extends StatelessWidget {
               children: [
                 button(
                   'bullet',
-                  Icons.format_list_bulleted_rounded,
+                  AppIcons.formatListBulleted,
                   'Bullet',
                   line == ThoughtFormat.bullet,
                   (v) => ThoughtFormat.toggleLine(v, ThoughtFormat.bullet),
                 ),
                 button(
                   'checklist',
-                  Icons.check_circle_outline_rounded,
+                  AppIcons.checkCircleOutline,
                   'Checklist',
                   line == ThoughtFormat.checklist,
                   (v) => ThoughtFormat.toggleLine(v, ThoughtFormat.checklist),
                 ),
                 button(
                   'highlight',
-                  Icons.border_color_outlined,
+                  AppIcons.borderColor,
                   'Highlight',
                   false,
                   (v) => ThoughtFormat.toggleWrap(v, ThoughtFormat.highlight),
                 ),
                 button(
                   'bold',
-                  Icons.format_bold_rounded,
+                  AppIcons.formatBold,
                   'Bold',
                   false,
                   (v) => ThoughtFormat.toggleWrap(v, ThoughtFormat.bold),
                 ),
                 button(
                   'heading',
-                  Icons.title_rounded,
+                  AppIcons.title,
                   'Heading',
                   line == ThoughtFormat.heading,
                   (v) => ThoughtFormat.toggleLine(v, ThoughtFormat.heading),

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
@@ -129,7 +130,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
         context,
         alignment: Alignment.centerLeft,
         color: context.doneInk,
-        icon: Icons.check_circle_rounded,
+        icon: AppIcons.checkCircle,
         label: 'Complete',
       ),
       secondaryBackground: _swipeBackground(
@@ -138,7 +139,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
         color: context.isDark
             ? SharedControlColors.actionBlueDark
             : SharedControlColors.actionBlue,
-        icon: Icons.more_horiz_rounded,
+        icon: AppIcons.moreHoriz,
         label: _canReschedule ? 'Move or delete' : 'Remove',
       ),
       child: child,
@@ -167,14 +168,14 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
           const AscentAction(
             'tomorrow',
             'Move to tomorrow',
-            Icons.next_plan_outlined,
+            AppIcons.nextPlan,
           ),
-          const AscentAction('pick', 'Pick a day', Icons.event_outlined),
+          const AscentAction('pick', 'Pick a day', AppIcons.event),
         ],
         AscentAction(
           'delete',
           todayOnly ? 'Remove from today' : 'Delete',
-          Icons.delete_outline_rounded,
+          AppIcons.deleteOutline,
           destructive: true,
         ),
       ],
@@ -526,14 +527,14 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                     : activity.isLockedUntilScheduled
                                     ? Center(
                                         child: Icon(
-                                          Icons.schedule_rounded,
+                                          AppIcons.schedule,
                                           size: 13,
                                           color: g.inkMuted,
                                         ),
                                       )
                                     : (isTimed
                                           ? Icon(
-                                              Icons.timer_outlined,
+                                              AppIcons.timer,
                                               size: 13,
                                               color: isRunning
                                                   ? g.clay
@@ -645,7 +646,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                   if (activity.isDailyStanding) ...[
                                     const SizedBox(width: 6),
                                     Icon(
-                                      Icons.repeat_rounded,
+                                      AppIcons.repeat,
                                       size: 12,
                                       color: isDone ? g.inkMuted : g.clay,
                                     ),
@@ -653,7 +654,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                   if (activity.hasReminder) ...[
                                     const SizedBox(width: 6),
                                     Icon(
-                                      Icons.alarm_rounded,
+                                      AppIcons.alarm,
                                       size: 12,
                                       color: isDone ? g.inkMuted : g.clay,
                                     ),
@@ -678,7 +679,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                           child: IconButton(
                             tooltip: 'Edit activity',
                             icon: Icon(
-                              Icons.edit_outlined,
+                              AppIcons.edit,
                               size: 18,
                               color: g.inkMuted,
                             ),
@@ -749,8 +750,8 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                 child: Center(
                                   child: Icon(
                                     isRunning
-                                        ? Icons.pause_rounded
-                                        : Icons.play_arrow_rounded,
+                                        ? AppIcons.pause
+                                        : AppIcons.playArrow,
                                     size: 26,
                                     color: isRunning
                                         ? AppPalette.white
@@ -908,7 +909,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
             AscentSnackBar.show(
               context,
               message: 'Task completed',
-              icon: Icons.check_circle_rounded,
+              icon: AppIcons.checkCircle,
               actionLabel: 'View completed',
               onAction: () => widget.onViewCompleted?.call(),
             );
@@ -966,14 +967,14 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
       Widget content;
       if (timed) {
         content = Icon(
-          running ? Icons.timer_rounded : Icons.timer_outlined,
+          running ? AppIcons.timer : AppIcons.timer,
           size: 20,
           color: running
               ? SharedControlColors.actionBlue
               : (paused ? g.clay : g.inkMuted),
         );
       } else if (activity.isLockedUntilScheduled) {
-        content = Icon(Icons.schedule_rounded, size: 20, color: g.inkMuted);
+        content = Icon(AppIcons.schedule, size: 20, color: g.inkMuted);
       } else {
         content = Semantics(
           button: true,
@@ -1008,7 +1009,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.elasticOut,
                 child: Icon(
-                  Icons.check_rounded,
+                  AppIcons.check,
                   size: 13,
                   color: context.tokens.onAction,
                 ),
@@ -1111,7 +1112,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.schedule_rounded, size: 12, color: g.clay),
+                          Icon(AppIcons.schedule, size: 12, color: g.clay),
                           const SizedBox(width: 4),
                           Text(
                             widget.hubStyle
@@ -1177,8 +1178,8 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                       ),
                       icon: Icon(
                         running
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
+                            ? AppIcons.pause
+                            : AppIcons.playArrow,
                         size: 13,
                       ),
                       label: Text(actionLabel),
@@ -1218,7 +1219,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.schedule_rounded, size: 12, color: g.clay),
+                    Icon(AppIcons.schedule, size: 12, color: g.clay),
                     const SizedBox(width: 4),
                     Text(
                       activity.scheduledTime != null
@@ -1319,10 +1320,10 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                 children: [
                                   Icon(
                                     visualDone
-                                        ? Icons.check_circle_outline_rounded
+                                        ? AppIcons.checkCircleOutline
                                         : (activity.scheduledTime != null
-                                              ? Icons.schedule_rounded
-                                              : Icons.access_time_rounded),
+                                              ? AppIcons.schedule
+                                              : AppIcons.accessTime),
                                     size: 11.5,
                                     color: visualDone
                                         ? context.doneInk
@@ -1371,7 +1372,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                   color: g.tonalBg,
                                 ),
                                 child: Icon(
-                                  Icons.play_arrow_rounded,
+                                  AppIcons.playArrow,
                                   size: 20,
                                   color: g.actionInk,
                                 ),
@@ -1402,7 +1403,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                           fit: BoxFit.scaleDown,
                           child: GlassChip(
                             label: 'Done',
-                            icon: Icons.check_rounded,
+                            icon: AppIcons.check,
                             selected: true,
                             success: true,
                             tooltip: 'Completed',
@@ -1419,7 +1420,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                           width: 32,
                           height: 44,
                           child: Icon(
-                            Icons.more_horiz_rounded,
+                            AppIcons.moreHoriz,
                             size: 18,
                             color: g.inkMuted,
                           ),
@@ -1456,7 +1457,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                   const SizedBox(height: 16),
                   AscentButton.primary(
                     label: 'Mark complete',
-                    icon: Icons.check_rounded,
+                    icon: AppIcons.check,
                     loading: _completing,
                     onPressed: completeTask,
                   ),
@@ -1577,7 +1578,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
         children: [
           Row(
             children: [
-              Icon(Icons.help_outline_rounded, size: 14, color: g.clay),
+              Icon(AppIcons.helpOutline, size: 14, color: g.clay),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -1633,9 +1634,9 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                     context: context,
                     title: 'Ask me again in…',
                     actions: const [
-                      AscentAction(15, '15 minutes', Icons.schedule_rounded),
-                      AscentAction(30, '30 minutes', Icons.schedule_rounded),
-                      AscentAction(60, '1 hour', Icons.schedule_rounded),
+                      AscentAction(15, '15 minutes', AppIcons.schedule),
+                      AscentAction(30, '30 minutes', AppIcons.schedule),
+                      AscentAction(60, '1 hour', AppIcons.schedule),
                     ],
                   );
                   final delay = minutes == null

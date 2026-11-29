@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -219,7 +220,7 @@ class _PlanGeneratorSheetState extends ConsumerState<PlanGeneratorSheet> {
                 AscentButton.secondary(
                   key: const ValueKey('plan_generator_time'),
                   label: _time.format(context),
-                  icon: Icons.schedule_rounded,
+                  icon: AppIcons.schedule,
                   onPressed: _pickTime,
                 ),
               ],

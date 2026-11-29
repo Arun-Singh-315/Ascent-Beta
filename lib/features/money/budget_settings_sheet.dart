@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:flutter/material.dart';
@@ -118,7 +119,7 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
                     .merge(AppTypeRoles.typeRole1),
               ),
               IconButton(
-                icon: const Icon(Icons.close_rounded),
+                icon: const Icon(AppIcons.close),
                 onPressed: () => Navigator.pop(context),
               ),
             ],

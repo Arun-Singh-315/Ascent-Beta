@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'widgets/things_row.dart';
@@ -342,11 +343,11 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       DayPart.medicine => BrandPalette.pillarTint('medicine', dark: g.isDark),
     };
     IconData icon(DayPart p) => switch (p) {
-      DayPart.morning => Icons.wb_twilight_rounded,
-      DayPart.afternoon => Icons.wb_sunny_outlined,
-      DayPart.evening => Icons.nightlight_outlined,
-      DayPart.anytime => Icons.all_inclusive_rounded,
-      DayPart.medicine => Icons.medication_outlined,
+      DayPart.morning => AppIcons.wbTwilight,
+      DayPart.afternoon => AppIcons.wbSunny,
+      DayPart.evening => AppIcons.nightlight,
+      DayPart.anytime => AppIcons.allInclusive,
+      DayPart.medicine => AppIcons.medication,
     };
     // Flat data, widgets built only for rows on screen (thousands of things
     // stay smooth). The list card around the whole screen frames it.
@@ -392,7 +393,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
 
   Widget _noMatches() => _box(
     EmptyState.inline(
-      icon: Icons.search_off_rounded,
+      icon: AppIcons.searchOff,
       title: 'No things match “$_query”',
       actionLabel: 'Clear search',
       onAction: _clearSearch,
@@ -451,7 +452,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       return [
         _fill(
           EmptyState(
-            icon: Icons.check_circle_outline_rounded,
+            icon: AppIcons.checkCircleOutline,
             title: 'Your day is wide open',
             subtitle:
                 'Add one thing you want to get done today. You can add a time or reminder whenever you like.',
@@ -495,7 +496,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       else if (_query.isEmpty && view.overdue.isEmpty)
         _box(
           EmptyState.inline(
-            icon: Icons.done_all_rounded,
+            icon: AppIcons.doneAll,
             title: all.completed.isEmpty
                 ? 'Nothing planned for today yet'
                 : 'All done for today',
@@ -512,7 +513,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: AscentButton.ghost(
                 label: 'Browse all history',
-                icon: Icons.history_rounded,
+                icon: AppIcons.history,
                 compact: true,
                 onPressed: () => context.push('/history'),
               ),
@@ -559,7 +560,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
                       ? Duration.zero
                       : const Duration(milliseconds: 200),
                   child: Icon(
-                    Icons.expand_more_rounded,
+                    AppIcons.expandMore,
                     color: g.inkMuted,
                     size: 22,
                   ),
@@ -586,7 +587,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       return [
         _fill(
           EmptyState(
-            icon: Icons.event_outlined,
+            icon: AppIcons.event,
             title: 'Nothing coming up',
             subtitle:
                 'Things you plan for later days show up here, grouped by day.',
@@ -618,7 +619,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       return [
         _fill(
           EmptyState(
-            icon: Icons.inbox_outlined,
+            icon: AppIcons.inbox,
             title: 'Nothing waiting for anytime',
             subtitle:
                 'Keep things without a date here and pick them up when you have a moment.',
@@ -673,7 +674,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
             const SizedBox(height: 12),
             AscentButton.tonal(
               label: 'Retry',
-              icon: Icons.refresh_rounded,
+              icon: AppIcons.refresh,
               onPressed: () => ref.invalidate(todayActivitiesProvider),
             ),
           ],
@@ -694,7 +695,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
           children: [
             Row(
               children: [
-                Icon(Icons.nightlight_round, size: 16, color: g.actionInk),
+                Icon(AppIcons.nightlightRound, size: 16, color: g.actionInk),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -703,7 +704,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
                   ),
                 ),
                 AscentButton.icon(
-                  icon: Icons.close_rounded,
+                  icon: AppIcons.close,
                   tooltip: 'Dismiss wrap-up',
                   semanticLabel: 'Dismiss wrap-up',
                   onPressed: () => setState(() => _wrapupMode = false),
@@ -722,7 +723,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
               compact: true,
               expanded: true,
               label: 'Move to tomorrow',
-              icon: Icons.next_plan_outlined,
+              icon: AppIcons.nextPlan,
               loading: _moving,
               onPressed: () => _carryOverToTomorrow(view),
             ),
@@ -736,10 +737,10 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
     controller: _searchController,
     autofocus: true,
     hintText: 'Search your things',
-    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+    prefixIcon: const Icon(AppIcons.search, size: 20),
     suffixIcon: _query.isNotEmpty
         ? AscentButton.icon(
-            icon: Icons.clear_rounded,
+            icon: AppIcons.clear,
             tooltip: 'Clear search',
             semanticLabel: 'Clear search',
             onPressed: _clearSearch,
@@ -777,7 +778,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
     }
     return AscentButton.primary(
       label: 'Add a thing',
-      icon: Icons.add_rounded,
+      icon: AppIcons.add,
       onPressed: _openAddScreen,
     );
   }
@@ -809,27 +810,27 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       actions: [
         const CaptureButton.nav(),
         AscentButton.icon(
-          icon: _showSearch ? Icons.search_off_rounded : Icons.search_rounded,
+          icon: _showSearch ? AppIcons.searchOff : AppIcons.search,
           tooltip: _showSearch ? 'Close search' : 'Search things',
           semanticLabel: _showSearch ? 'Close search' : 'Search things',
           onPressed: _toggleSearch,
         ),
         AscentButton.icon(
           key: const ValueKey('things_calendar_button'),
-          icon: Icons.calendar_month_rounded,
+          icon: AppIcons.calendarMonth,
           tooltip: 'Things calendar',
           semanticLabel: 'Things calendar',
           onPressed: () => context.push('/calendar?scope=things'),
         ),
         AscentButton.icon(
           key: const ValueKey('things_reminders_button'),
-          icon: Icons.notifications_none_rounded,
+          icon: AppIcons.notificationsNone,
           tooltip: 'Reminders',
           semanticLabel: 'Reminders',
           onPressed: () => context.push('/reminders'),
         ),
         AscentButton.icon(
-          icon: Icons.history_rounded,
+          icon: AppIcons.history,
           tooltip: 'All history',
           semanticLabel: 'All history',
           onPressed: () => context.push('/history'),

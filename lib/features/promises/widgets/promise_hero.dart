@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -153,7 +154,7 @@ class PromiseHero extends ConsumerWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              Icon(Icons.flag_rounded, size: 18, color: t.commit),
+              Icon(AppIcons.flag, size: 18, color: t.commit),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -187,7 +188,7 @@ class PromiseHero extends ConsumerWidget {
             child: AscentButton.ghost(
               key: ValueKey('promise_see_all_${view.id}'),
               label: 'See every day and edit',
-              icon: Icons.chevron_right_rounded,
+              icon: AppIcons.chevronRight,
               iconAtEnd: true,
               compact: true,
               onPressed: () => showPromiseDetail(context, view.id),
@@ -299,13 +300,13 @@ class _Stats extends StatelessWidget {
     );
     final tiles = [
       stat(
-        Icons.local_fire_department_rounded,
+        AppIcons.localFireDepartment,
         t.warning,
         '${p.streak}',
         'day streak',
       ),
-      stat(Icons.check_circle_rounded, t.success, '${p.kept}', 'kept'),
-      stat(Icons.shield_rounded, t.action, '${p.graceLeft}', 'grace left'),
+      stat(AppIcons.checkCircle, t.success, '${p.kept}', 'kept'),
+      stat(AppIcons.shield, t.action, '${p.graceLeft}', 'grace left'),
     ];
     // Large text: one number per line, so labels never squeeze.
     if (MediaQuery.textScalerOf(context).scale(10) > 13) {
@@ -321,15 +322,15 @@ class _Stats extends StatelessWidget {
     return Row(
       children: [
         stat(
-          Icons.local_fire_department_rounded,
+          AppIcons.localFireDepartment,
           t.warning,
           '${p.streak}',
           p.streak == 1 ? 'day streak' : 'day streak',
         ),
         const SizedBox(width: 8),
-        stat(Icons.check_circle_rounded, t.success, '${p.kept}', 'kept'),
+        stat(AppIcons.checkCircle, t.success, '${p.kept}', 'kept'),
         const SizedBox(width: 8),
-        stat(Icons.shield_rounded, t.action, '${p.graceLeft}', 'grace left'),
+        stat(AppIcons.shield, t.action, '${p.graceLeft}', 'grace left'),
       ],
     );
   }
@@ -384,7 +385,7 @@ class _Actions extends ConsumerWidget {
         child: AscentButton.primary(
           key: const ValueKey('promise_again'),
           label: 'Promise again',
-          icon: Icons.replay_rounded,
+          icon: AppIcons.replay,
           expanded: true,
           onPressed: () => service.renew(view.id),
         ),
@@ -431,7 +432,7 @@ class _Actions extends ConsumerWidget {
       child: Row(
         children: [
           Icon(
-            kept ? Icons.check_circle_rounded : Icons.nights_stay_rounded,
+            kept ? AppIcons.checkCircle : AppIcons.nightsStay,
             color: kept ? t.success : t.labelSecondary,
             size: 26,
           ),
@@ -480,7 +481,7 @@ class _Pair extends StatelessWidget {
     final kept = AscentButton.primary(
       key: keptKey,
       label: keptLabel,
-      icon: Icons.check_rounded,
+      icon: AppIcons.check,
       expanded: true,
       onPressed: onKept,
     );

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -124,7 +125,7 @@ class ThingsRow extends ConsumerWidget {
           height: 44,
           child: Center(
             child: locked && !done
-                ? Icon(Icons.schedule_rounded, size: 20, color: g.inkMuted)
+                ? Icon(AppIcons.schedule, size: 20, color: g.inkMuted)
                 : Container(
                     width: 22,
                     height: 22,
@@ -138,7 +139,7 @@ class ThingsRow extends ConsumerWidget {
                     ),
                     child: done
                         ? Icon(
-                            Icons.check_rounded,
+                            AppIcons.check,
                             size: 15,
                             color: g.primaryButtonFg,
                           )
@@ -200,7 +201,7 @@ class ThingsRow extends ConsumerWidget {
                 )
               else if (starred)
                 Icon(
-                  Icons.star_rounded,
+                  AppIcons.star,
                   size: 18,
                   color: g.amber,
                   semanticLabel: 'Important',
@@ -218,8 +219,8 @@ class ThingsRow extends ConsumerWidget {
                         : 'Start ${item.title}',
                     icon: Icon(
                       running
-                          ? Icons.pause_circle_outline_rounded
-                          : Icons.play_circle_outline_rounded,
+                          ? AppIcons.pauseCircleOutline
+                          : AppIcons.playCircleOutline,
                       color: g.actionInk,
                     ),
                     onPressed: () => _toggleTimer(context, ref),
@@ -254,13 +255,13 @@ class ThingsRow extends ConsumerWidget {
       background: _SwipeHint(
         alignment: Alignment.centerLeft,
         color: g.successInk,
-        icon: Icons.check_circle_outline_rounded,
+        icon: AppIcons.checkCircleOutline,
         label: 'Complete',
       ),
       secondaryBackground: _SwipeHint(
         alignment: Alignment.centerRight,
         color: g.actionInk,
-        icon: Icons.more_horiz_rounded,
+        icon: AppIcons.moreHoriz,
         label: 'More',
       ),
       child: row,

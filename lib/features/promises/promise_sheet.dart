@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -228,7 +229,7 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
                 for (final s in promiseStarters)
                   AppChip(
                     label: s,
-                    icon: Icons.add_rounded,
+                    icon: AppIcons.add,
                     onTap: () => setState(() {
                       _title.text = s;
                       _title.selection = TextSelection.collapsed(
@@ -460,7 +461,7 @@ class PromiseDetailSheet extends ConsumerWidget {
               child: AscentButton.secondary(
                 key: const ValueKey('promise_add_why_detail'),
                 label: 'Add why it matters',
-                icon: Icons.add_rounded,
+                icon: AppIcons.add,
                 compact: true,
                 onPressed: () => showPromiseSheet(context, editing: v),
               ),
@@ -477,8 +478,8 @@ class PromiseDetailSheet extends ConsumerWidget {
                   children: [
                     Icon(
                       c.result == 'kept'
-                          ? Icons.check_circle_rounded
-                          : Icons.remove_circle_outline_rounded,
+                          ? AppIcons.checkCircle
+                          : AppIcons.removeCircleOutline,
                       size: 20,
                       color: c.result == 'kept' ? t.success : t.labelTertiary,
                     ),
@@ -511,7 +512,7 @@ class PromiseDetailSheet extends ConsumerWidget {
               AscentButton.secondary(
                 key: const ValueKey('promise_edit'),
                 label: 'Edit',
-                icon: Icons.edit_outlined,
+                icon: AppIcons.edit,
                 compact: true,
                 onPressed: () => showPromiseSheet(context, editing: v),
               ),
@@ -519,20 +520,20 @@ class PromiseDetailSheet extends ConsumerWidget {
                 AscentButton.secondary(
                   key: const ValueKey('promise_release'),
                   label: 'Release',
-                  icon: Icons.flag_outlined,
+                  icon: AppIcons.flag,
                   compact: true,
                   onPressed: () => _do(context, ref, v, 'release'),
                 )
               else ...[
                 AscentButton.secondary(
                   label: 'Promise again',
-                  icon: Icons.replay_rounded,
+                  icon: AppIcons.replay,
                   compact: true,
                   onPressed: () => _do(context, ref, v, 'renew'),
                 ),
                 AscentButton.secondary(
                   label: 'Continue it',
-                  icon: Icons.play_arrow_rounded,
+                  icon: AppIcons.playArrow,
                   compact: true,
                   onPressed: () => _do(context, ref, v, 'reopen'),
                 ),

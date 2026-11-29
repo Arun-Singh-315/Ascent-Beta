@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/history_action.dart';
 import 'package:drift/drift.dart' show Value;
 import '../../shared/widgets/ascent_star_button.dart';
@@ -123,7 +124,7 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
         const HistoryAction(module: 'tasks'),
         PopupMenuButton<String>(
           icon: Icon(
-            Icons.filter_list_rounded,
+            AppIcons.filterList,
             color: _priorityFilter != 'All' ? g.clay : g.inkMuted,
           ),
           tooltip: 'Filter starred activities',
@@ -137,7 +138,7 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
         ),
       ],
       floatingActionButton: AscentButton.fab(
-        icon: Icons.add_rounded,
+        icon: AppIcons.add,
         onPressed: () => _openAddTaskSheet(context),
       ),
       body: StreamBuilder<List<Task>>(
@@ -229,7 +230,7 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
           // §7: Clean empty state for new users
           if (!hasActiveTasks && completedTasks.isEmpty) {
             return EmptyState(
-              icon: Icons.check_circle_outline_rounded,
+              icon: AppIcons.checkCircleOutline,
               title: 'Your day is wide open',
               subtitle:
                   'Add one thing you want to get done today. You can add a time or reminder whenever you like.',
@@ -546,7 +547,7 @@ class _TaskItemTile extends ConsumerWidget {
           borderRadius: AppGeometry.roundedr16,
         ),
         child: Icon(
-          Icons.check_circle_rounded,
+          AppIcons.checkCircle,
           color: context.accentPrimary,
           size: 28,
         ),
@@ -560,7 +561,7 @@ class _TaskItemTile extends ConsumerWidget {
           borderRadius: AppGeometry.roundedr16,
         ),
         child: Icon(
-          Icons.delete_outline_rounded,
+          AppIcons.deleteOutline,
           color: context.stateDanger,
           size: 28,
         ),
@@ -764,13 +765,13 @@ class _TaskItemTile extends ConsumerWidget {
                       ),
                       child: isDone
                           ? Icon(
-                              Icons.check_rounded,
+                              AppIcons.check,
                               size: 18,
                               color: context.textOnPrimary,
                             )
                           : (isScheduledInFuture
                                 ? Icon(
-                                    Icons.schedule_rounded,
+                                    AppIcons.schedule,
                                     size: 13,
                                     color: context.textMuted,
                                   )
@@ -841,7 +842,7 @@ class _TaskItemTile extends ConsumerWidget {
                           children: [
                             if (task.plannedDate != null) ...[
                               Icon(
-                                Icons.event_outlined,
+                                AppIcons.event,
                                 size: 13,
                                 color: status == TaskComputedStatus.lagging
                                     ? context.stateDanger
@@ -865,7 +866,7 @@ class _TaskItemTile extends ConsumerWidget {
                             if (task.isDailyStanding) ...[
                               const SizedBox(width: 8),
                               Icon(
-                                Icons.repeat_rounded,
+                                AppIcons.repeat,
                                 size: 13,
                                 color: isDone
                                     ? context.textMuted
@@ -875,7 +876,7 @@ class _TaskItemTile extends ConsumerWidget {
                             if (hasReminder) ...[
                               const SizedBox(width: 8),
                               Icon(
-                                Icons.alarm_rounded,
+                                AppIcons.alarm,
                                 size: 13,
                                 color: isDone
                                     ? context.textMuted
@@ -903,7 +904,7 @@ class _TaskItemTile extends ConsumerWidget {
                               if (task.plannedDate != null)
                                 const SizedBox(width: 8),
                               Icon(
-                                Icons.access_time_rounded,
+                                AppIcons.accessTime,
                                 size: 12,
                                 color: context.textMuted,
                               ),
@@ -952,7 +953,7 @@ class _TaskItemTile extends ConsumerWidget {
                           color: context.accentPrimary.withValues(alpha: 0.12),
                         ),
                         child: Icon(
-                          Icons.play_arrow_rounded,
+                          AppIcons.playArrow,
                           color: context.accentPrimary,
                           size: 20,
                         ),
@@ -964,7 +965,7 @@ class _TaskItemTile extends ConsumerWidget {
                     IconButton(
                       tooltip: 'Edit task',
                       icon: Icon(
-                        Icons.edit_outlined,
+                        AppIcons.edit,
                         size: 18,
                         color: context.textMuted,
                       ),
@@ -1035,7 +1036,7 @@ class _TaskItemTile extends ConsumerWidget {
                             ),
                             child: isSubDone
                                 ? const Icon(
-                                    Icons.check_rounded,
+                                    AppIcons.check,
                                     size: 14,
                                     color: AppPalette.white,
                                   )
@@ -1074,7 +1075,7 @@ class _TaskItemTile extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.add_rounded,
+                          AppIcons.add,
                           size: 16,
                           color: context.accentPrimary,
                         ),
@@ -1161,7 +1162,7 @@ class _TaskItemTile extends ConsumerWidget {
                         IconButton(
                           tooltip: 'Edit task',
                           icon: Icon(
-                            Icons.edit_outlined,
+                            AppIcons.edit,
                             size: 20,
                             color: g.inkMuted,
                           ),
@@ -1194,7 +1195,7 @@ class _TaskItemTile extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.lightbulb_outline_rounded,
+                          AppIcons.lightbulbOutline,
                           size: 14,
                           color: g.clay,
                         ),
@@ -1211,7 +1212,7 @@ class _TaskItemTile extends ConsumerWidget {
                     Row(
                       children: [
                         Icon(
-                          Icons.calendar_today_rounded,
+                          AppIcons.calendarToday,
                           size: 14,
                           color: g.inkMuted,
                         ),
@@ -1251,7 +1252,7 @@ class _TaskItemTile extends ConsumerWidget {
                         Row(
                           children: [
                             Icon(
-                              Icons.add_circle_outline_rounded,
+                              AppIcons.addCircleOutline,
                               size: 14,
                               color: g.inkMuted,
                             ),
@@ -1273,7 +1274,7 @@ class _TaskItemTile extends ConsumerWidget {
                           Row(
                             children: [
                               Icon(
-                                Icons.check_circle_outline_rounded,
+                                AppIcons.checkCircleOutline,
                                 size: 14,
                                 color: context.doneInk,
                               ),
@@ -1330,7 +1331,7 @@ class _TaskItemTile extends ConsumerWidget {
                                 );
                             if (context.mounted) context.push('/focus');
                           },
-                          icon: const Icon(Icons.timer_outlined),
+                          icon: const Icon(AppIcons.timer),
                           label: const Text('Open timer'),
                         )
                       else if (!isDone)

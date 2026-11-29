@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'package:flutter/material.dart';
@@ -118,7 +119,7 @@ class _ThoughtMergeSheetState extends State<_ThoughtMergeSheet> {
                                           .join('\n\n');
                                     }
                                   }),
-                            icon: const Icon(Icons.arrow_upward_rounded),
+                            icon: const Icon(AppIcons.arrowUpward),
                           ),
                           IconButton(
                             tooltip: 'Move note ${i + 1} down',
@@ -133,7 +134,7 @@ class _ThoughtMergeSheetState extends State<_ThoughtMergeSheet> {
                                           .join('\n\n');
                                     }
                                   }),
-                            icon: const Icon(Icons.arrow_downward_rounded),
+                            icon: const Icon(AppIcons.arrowDownward),
                           ),
                         ],
                       ),

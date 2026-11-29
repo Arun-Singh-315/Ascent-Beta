@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 
 import '../../../app/theme/calm_blue_palette.dart';
@@ -123,7 +124,7 @@ class _WelcomeBackBannerState extends State<WelcomeBackBanner>
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        Icons.wb_sunny_rounded,
+                        AppIcons.wbSunny,
                         color: context.accentSecondary,
                         size: 18,
                       ),
@@ -165,7 +166,7 @@ class _WelcomeBackBannerState extends State<WelcomeBackBanner>
                     const SizedBox(width: AppSpace.s8),
                     IconButton(
                       icon: Icon(
-                        Icons.close_rounded,
+                        AppIcons.close,
                         size: 16,
                         color: context.textMuted,
                       ),

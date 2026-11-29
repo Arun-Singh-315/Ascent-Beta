@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/widgets/scroll_card.dart';
@@ -122,7 +123,7 @@ class MedicineTodayHero extends StatelessWidget {
                   color: tint.withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(Icons.medication_outlined, size: 18, color: tint),
+                child: Icon(AppIcons.medication, size: 18, color: tint),
               ),
               const SizedBox(width: AppSpace.s8),
               Expanded(
@@ -193,7 +194,7 @@ class MedicineTodayHero extends StatelessWidget {
               take: AscentButton.primary(
                 key: const ValueKey('medicine_hero_take'),
                 label: 'Take',
-                icon: Icons.check_rounded,
+                icon: AppIcons.check,
                 expanded: true,
                 loading: busy,
                 onPressed: busy ? null : () => onTake(next),
@@ -345,11 +346,11 @@ class MedicineDoseList extends StatelessWidget {
     final g = context.glass;
     final now = DateTime.now();
     IconData icon(String p) => switch (p) {
-      'Morning' => Icons.wb_twilight_rounded,
-      'Afternoon' => Icons.wb_sunny_outlined,
-      'Evening' => Icons.nightlight_outlined,
-      'Night' => Icons.bedtime_outlined,
-      _ => Icons.medication_liquid_outlined,
+      'Morning' => AppIcons.wbTwilight,
+      'Afternoon' => AppIcons.wbSunny,
+      'Evening' => AppIcons.nightlight,
+      'Night' => AppIcons.bedtime,
+      _ => AppIcons.medicationLiquid,
     };
     Color tint(String p) => switch (p) {
       'Morning' => g.amber,
@@ -573,7 +574,7 @@ class _DoseRow extends StatelessWidget {
             IconButton(
               key: ValueKey('medicine_dose_more_${log.id}'),
               tooltip: 'Snooze or skip',
-              icon: Icon(Icons.more_horiz_rounded, color: g.inkMuted),
+              icon: Icon(AppIcons.moreHoriz, color: g.inkMuted),
               onPressed: onMore,
             ),
           Semantics(
@@ -593,7 +594,7 @@ class _DoseRow extends StatelessWidget {
                       AscentSnackBar.show(
                         context,
                         message: 'Scheduled for $time. You can take it then.',
-                        icon: Icons.schedule_rounded,
+                        icon: AppIcons.schedule,
                       );
                     }
                   : onToggle,
@@ -614,13 +615,13 @@ class _DoseRow extends StatelessWidget {
                     ),
                     child: state == DoseState.taken
                         ? const Icon(
-                            Icons.check_rounded,
+                            AppIcons.check,
                             size: 18,
                             color: Colors.white,
                           )
                         : state == DoseState.later
                         ? Icon(
-                            Icons.schedule_rounded,
+                            AppIcons.schedule,
                             size: 14,
                             color: g.inkMuted,
                           )

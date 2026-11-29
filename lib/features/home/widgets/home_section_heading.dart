@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../app/theme/color_tokens.dart';
@@ -181,7 +182,7 @@ class HomeSectionArrowButton extends StatelessWidget {
                   : null,
             ),
             child: Icon(
-              diagonal ? Icons.north_east_rounded : Icons.arrow_forward_rounded,
+              diagonal ? AppIcons.northEast : AppIcons.arrowForward,
               size: 20,
               color: arrowColor,
             ),

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'care_design.dart';
 import 'care_forms.dart';
 import '../../core/medicine/medicine_catalog.dart';
@@ -162,7 +163,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
         AscentSnackBar.show(
           context,
           message: 'Dose snoozed for ${duration.inMinutes} minutes',
-          icon: Icons.snooze_rounded,
+          icon: AppIcons.snooze,
         );
       }
     } catch (_) {
@@ -185,7 +186,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
       title: 'Skip ${medicine.name}? Why?',
       actions: [
         for (final r in reasons)
-          AscentAction(r, r, Icons.chevron_right_rounded),
+          AscentAction(r, r, AppIcons.chevronRight),
       ],
     );
 
@@ -202,7 +203,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
         AscentSnackBar.show(
           context,
           message: 'Dose marked skipped ($selectedReason)',
-          icon: Icons.skip_next_rounded,
+          icon: AppIcons.skipNext,
         );
       }
     } catch (_) {
@@ -307,8 +308,8 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
       context: context,
       title: medicine.name,
       actions: const [
-        AscentAction('snooze', 'Snooze 30 minutes', Icons.snooze_rounded),
-        AscentAction('skip', 'Skip this dose', Icons.skip_next_rounded),
+        AscentAction('snooze', 'Snooze 30 minutes', AppIcons.snooze),
+        AscentAction('skip', 'Skip this dose', AppIcons.skipNext),
       ],
     );
     if (!mounted) return;
@@ -351,7 +352,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
           child: AscentButton.ghost(
             key: ValueKey('medicine_track_stock_${medicine.id}'),
             label: 'Track stock',
-            icon: Icons.inventory_2_outlined,
+            icon: AppIcons.inventory2,
             compact: true,
             onPressed: () => setCount(add: false),
           ),
@@ -378,7 +379,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
           Row(
             children: [
               Icon(
-                Icons.inventory_2_outlined,
+                AppIcons.inventory2,
                 size: 16,
                 color: info.low ? g.coral : g.inkSecondary,
               ),
@@ -402,14 +403,14 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
               AscentButton.secondary(
                 key: ValueKey('medicine_restock_${medicine.id}'),
                 label: 'Restock',
-                icon: Icons.add_rounded,
+                icon: AppIcons.add,
                 onPressed: () => setCount(add: true),
               ),
               if (info.low)
                 AscentButton.tonal(
                   key: ValueKey('medicine_refill_${medicine.id}'),
                   label: 'Remind me to refill',
-                  icon: Icons.alarm_add_rounded,
+                  icon: AppIcons.alarmAdd,
                   compact: true,
                   onPressed: () async {
                     try {
@@ -420,7 +421,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                         AscentSnackBar.show(
                           context,
                           message: 'Refill reminder set for ${medicine.name}',
-                          icon: Icons.notifications_active_rounded,
+                          icon: AppIcons.notificationsActive,
                         );
                       }
                     } catch (_) {
@@ -548,7 +549,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                 for (final time in times)
                   _tag(
                     MedicineService.formatTimeSlot(time),
-                    icon: Icons.schedule_rounded,
+                    icon: AppIcons.schedule,
                   ),
               ],
             ),
@@ -589,7 +590,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                     Row(
                       children: [
                         Icon(
-                          Icons.inventory_2_outlined,
+                          AppIcons.inventory2,
                           size: 16,
                           color: g.amber,
                         ),
@@ -611,7 +612,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                     const SizedBox(height: 8),
                     AscentButton.outlined(
                       label: 'Set Refill Reminder',
-                      icon: Icons.alarm_add_rounded,
+                      icon: AppIcons.alarmAdd,
                       compact: true,
                       expanded: false,
                       onPressed: () async {
@@ -624,7 +625,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                               context,
                               message:
                                   'Refill reminder scheduled for ${medicine.name}',
-                              icon: Icons.notifications_active_rounded,
+                              icon: AppIcons.notificationsActive,
                             );
                           }
                         } catch (_) {
@@ -652,7 +653,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                   child: TextButton.icon(
                     onPressed: () =>
                         showMedicineEditor(context, medicine: medicine),
-                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    icon: const Icon(AppIcons.edit, size: 18),
                     label: const Text('Edit schedule'),
                   ),
                 ),
@@ -706,8 +707,8 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                   },
                   icon: Icon(
                     medicine.isActive
-                        ? Icons.archive_outlined
-                        : Icons.unarchive_outlined,
+                        ? AppIcons.archive
+                        : AppIcons.unarchive,
                     color: g.primaryButtonBg,
                   ),
                 ),
@@ -719,12 +720,12 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                       builder: (_) => DoseHistoryScreen(medicine: medicine),
                     ),
                   ),
-                  icon: Icon(Icons.history_rounded, color: g.actionInk),
+                  icon: Icon(AppIcons.history, color: g.actionInk),
                 ),
                 IconButton(
                   tooltip: 'Delete prescription and history permanently',
                   onPressed: () => _delete(medicine),
-                  icon: Icon(Icons.delete_outline_rounded, color: g.errorInk),
+                  icon: Icon(AppIcons.deleteOutline, color: g.errorInk),
                 ),
               ],
             ),
@@ -844,7 +845,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                   turns: open ? 0.25 : 0,
                   duration: const Duration(milliseconds: 200),
                   child: Icon(
-                    Icons.chevron_right_rounded,
+                    AppIcons.chevronRight,
                     color: t.labelTertiary,
                   ),
                 ),
@@ -880,7 +881,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
       const SizedBox(height: 16),
       AscentButton.outlined(
         label: 'Add Medicine',
-        icon: Icons.add_rounded,
+        icon: AppIcons.add,
         expanded: false,
         onPressed: () => showMedicineQuickAdd(context),
       ),
@@ -900,7 +901,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
         IconButton(
           tooltip: 'Add Medicine',
           onPressed: () => showMedicineQuickAdd(context),
-          icon: const Icon(Icons.add_rounded),
+          icon: const Icon(AppIcons.add),
         ),
       ],
       body: medicines.when(

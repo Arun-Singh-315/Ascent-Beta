@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,7 +29,7 @@ Future<void> showPlanProtectionDialog(
         AscentAction(
           'open',
           restriction.isRoutine ? 'Open routine' : 'Open plan',
-          Icons.event_note_rounded,
+          AppIcons.eventNote,
         ),
       ],
     );
@@ -84,7 +85,7 @@ Future<void> showPlanProtectionDialog(
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(
-                    Icons.event_repeat_rounded,
+                    AppIcons.eventRepeat,
                     color: context.glass.actionInk,
                     size: 22,
                   ),

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
 import '../../shared/widgets/ascent_switch.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
@@ -253,7 +254,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     border: Border.all(color: g.coral.withValues(alpha: 0.3)),
                   ),
                   child: Icon(
-                    Icons.warning_amber_rounded,
+                    AppIcons.warningAmber,
                     color: g.coral,
                     size: 28,
                   ),
@@ -344,7 +345,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
               // 1. Notifications & Reminders
               _buildPermissionTile(
-                icon: Icons.notifications_active_outlined,
+                icon: AppIcons.notificationsActive,
                 iconColor: g.clay,
                 iconBg: g.claySoft,
                 title: 'Notifications & Alerts',
@@ -371,7 +372,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
               // 2. Alarms & Exact Timing
               _buildPermissionTile(
-                icon: Icons.alarm_on_outlined,
+                icon: AppIcons.alarmOn,
                 iconColor: g.amber,
                 iconBg: g.amberSoft,
                 title: 'Exact Alarms & Ringing',
@@ -406,7 +407,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               const SizedBox(height: 12),
               AscentButton.outlined(
                 label: 'App Info & Battery',
-                icon: Icons.open_in_new_rounded,
+                icon: AppIcons.openInNew,
                 compact: true,
                 expanded: false,
                 onPressed: _openSystemAppSettings,
@@ -480,8 +481,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         children: [
                           Icon(
                             isGranted
-                                ? Icons.check_circle_rounded
-                                : Icons.info_outline_rounded,
+                                ? AppIcons.checkCircle
+                                : AppIcons.infoOutline,
                             size: 12,
                             color: isGranted ? g.sage : g.coral,
                           ),
@@ -536,7 +537,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         builder: (ctx, setDialogState) {
           final g = ctx.glass;
           return AscentDialog(
-            icon: Icons.lock_outline_rounded,
+            icon: AppIcons.lockOutline,
             title: isChanging ? 'Change Master PIN' : 'Set Master PIN',
             contentWidget: Column(
               mainAxisSize: MainAxisSize.min,
@@ -707,7 +708,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         Row(
                           children: [
                             Icon(
-                              Icons.password_rounded,
+                              AppIcons.password,
                               size: 20,
                               color: g.clay,
                             ),
@@ -721,7 +722,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           ],
                         ),
                         Icon(
-                          Icons.chevron_right_rounded,
+                          AppIcons.chevronRight,
                           size: 20,
                           color: g.inkMuted,
                         ),
@@ -836,7 +837,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             child: TextButton.icon(
               onPressed: _persistAndReturn,
               icon: _savedSuccess
-                  ? Icon(Icons.check_rounded, color: g.clay, size: 18)
+                  ? Icon(AppIcons.check, color: g.clay, size: 18)
                   : const SizedBox.shrink(),
               label: Text(
                 _savedSuccess ? 'Saved' : 'Save',
@@ -892,7 +893,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               onTap: () => context.push('/backup'),
               child: Row(
                 children: [
-                  Icon(Icons.backup_outlined, color: g.actionInk),
+                  Icon(AppIcons.backup, color: g.actionInk),
                   const SizedBox(width: AppSpace.s12),
                   Expanded(
                     child: Column(
@@ -913,7 +914,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       ],
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: g.inkMuted),
+                  Icon(AppIcons.chevronRight, color: g.inkMuted),
                 ],
               ),
             ),
@@ -1003,7 +1004,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       child: Row(
                         children: [
                           Icon(
-                            Icons.cake_outlined,
+                            AppIcons.cake,
                             size: 18,
                             color: _dateOfBirth != null ? g.clay : g.inkMuted,
                           ),
@@ -1026,7 +1027,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                             IconButton(
                               tooltip: 'Clear birth date',
                               icon: Icon(
-                                Icons.close_rounded,
+                                AppIcons.close,
                                 size: 16,
                                 color: g.inkMuted,
                               ),
@@ -1042,7 +1043,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                             )
                           else
                             Icon(
-                              Icons.calendar_today_outlined,
+                              AppIcons.calendarToday,
                               size: 16,
                               color: g.inkMuted,
                             ),
@@ -1114,7 +1115,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   // AI Copilot Identity Sub-section
                   Row(
                     children: [
-                      Icon(Icons.auto_awesome_rounded, size: 16, color: g.clay),
+                      Icon(AppIcons.autoAwesome, size: 16, color: g.clay),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -1158,7 +1159,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
             // ── Collapsible: Data & Storage ────────────────────────────────
             _CollapsibleSettingsCard(
-              icon: Icons.inventory_2_outlined,
+              icon: AppIcons.inventory2,
               iconTint: g.amber,
               title: 'Data & Storage Management',
               subtitle: 'Database reset & fresh start',
@@ -1176,7 +1177,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         borderRadius: AppGeometry.roundedr10,
                       ),
                       child: Icon(
-                        Icons.delete_forever_rounded,
+                        AppIcons.deleteForever,
                         color: g.coral,
                         size: 20,
                       ),
@@ -1202,7 +1203,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
             // ── Collapsible 5: Help & Walkthroughs ───────────────────────────
             _CollapsibleSettingsCard(
-              icon: Icons.help_outline_rounded,
+              icon: AppIcons.helpOutline,
               iconTint: g.clay,
               title: 'Help & Walkthroughs',
               subtitle: 'Replay welcome tutorial and guide tour',
@@ -1221,7 +1222,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         borderRadius: AppGeometry.roundedr10,
                       ),
                       child: Icon(
-                        Icons.school_outlined,
+                        AppIcons.school,
                         color: g.clay,
                         size: 20,
                       ),
@@ -1239,7 +1240,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       ),
                     ),
                     trailing: Icon(
-                      Icons.arrow_forward_ios_rounded,
+                      AppIcons.arrowForwardIos,
                       size: 14,
                       color: g.inkMuted,
                     ),
@@ -1414,8 +1415,8 @@ class _CollapsibleSettingsCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Icon(
                             isExpanded
-                                ? Icons.keyboard_arrow_up_rounded
-                                : Icons.keyboard_arrow_down_rounded,
+                                ? AppIcons.keyboardArrowUp
+                                : AppIcons.keyboardArrowDown,
                             size: 16,
                             color: isExpanded ? g.clay : g.inkMuted,
                           ),
@@ -1488,7 +1489,7 @@ class _AssistantNameEditorState extends ConsumerState<_AssistantNameEditor> {
                 },
                 decoration: InputDecoration(
                   prefixIcon: Icon(
-                    Icons.psychology_outlined,
+                    AppIcons.psychology,
                     size: 20,
                     color: g.clay,
                   ),

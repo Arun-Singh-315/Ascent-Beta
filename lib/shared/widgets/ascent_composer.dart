@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'thought_format_bar.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
@@ -236,7 +237,7 @@ class _AscentComposerState extends State<AscentComposer> {
                         else if (widget.checklist && !widget.formatting)
                           _RoundIcon(
                             key: const ValueKey('composer_checklist'),
-                            icon: Icons.checklist_rounded,
+                            icon: AppIcons.checklist,
                             tooltip: 'Add a checklist item',
                             color: g.inkSecondary,
                             onPressed: widget.busy ? null : _checklist,
@@ -301,8 +302,8 @@ class _AscentComposerState extends State<AscentComposer> {
                           _RoundIcon(
                             key: widget.micKey,
                             icon: widget.listening
-                                ? Icons.stop_rounded
-                                : Icons.mic_none_rounded,
+                                ? AppIcons.stop
+                                : AppIcons.micNone,
                             tooltip: widget.listening
                                 ? 'Stop dictation'
                                 : 'Dictate',
@@ -408,7 +409,7 @@ class _SendButton extends StatelessWidget {
       icon: busy
           ? CupertinoActivityIndicator(radius: 9, color: g.primaryButtonFg)
           : Icon(
-              Icons.arrow_upward_rounded,
+              AppIcons.arrowUpward,
               size: 22,
               color: g.primaryButtonFg,
             ),

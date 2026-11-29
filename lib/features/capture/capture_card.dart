@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,11 +71,11 @@ List<CaptureDraft> cardDrafts(
 
 /// Line icon for each place a capture can land.
 IconData captureTargetIcon(CaptureTarget? t) => switch (t) {
-  null => Icons.auto_awesome_outlined,
-  CaptureTarget.thing => Icons.check_circle_outline_rounded,
-  CaptureTarget.reminder => Icons.notifications_none_rounded,
-  CaptureTarget.thought => Icons.lightbulb_outline_rounded,
-  CaptureTarget.money => Icons.account_balance_wallet_outlined,
+  null => AppIcons.autoAwesome,
+  CaptureTarget.thing => AppIcons.checkCircleOutline,
+  CaptureTarget.reminder => AppIcons.notificationsNone,
+  CaptureTarget.thought => AppIcons.lightbulbOutline,
+  CaptureTarget.money => AppIcons.accountBalanceWallet,
 };
 
 String captureTargetLabel(CaptureTarget? t) => switch (t) {
@@ -366,7 +367,7 @@ class _CaptureCardState extends ConsumerState<CaptureCard> {
           ? null
           : AscentButton.icon(
               key: const ValueKey('capture_card_save'),
-              icon: Icons.arrow_upward_rounded,
+              icon: AppIcons.arrowUpward,
               tooltip: 'Save',
               semanticLabel: 'Save',
               onPressed: _saving ? null : _save,
@@ -396,7 +397,7 @@ class _CaptureCardState extends ConsumerState<CaptureCard> {
               ),
               if (widget.onClose != null)
                 AscentButton.icon(
-                  icon: Icons.close_rounded,
+                  icon: AppIcons.close,
                   tooltip: 'Close capture',
                   semanticLabel: 'Close capture',
                   onPressed: widget.onClose,

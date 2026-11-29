@@ -1,25 +1,26 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import '../../../core/providers/database_provider.dart';
 
 /// The 5 Human Energy & Time Lenses for Dayboard.
 /// Instead of rigid database kinds, human days are organized by cognitive load.
 enum ThingsSmartLens {
-  all(id: 'all', label: 'All', icon: Icons.auto_awesome_mosaic_rounded),
-  quickWins(id: 'quick_wins', label: '⚡ Quick Wins', icon: Icons.bolt_rounded),
+  all(id: 'all', label: 'All', icon: AppIcons.autoAwesomeMosaic),
+  quickWins(id: 'quick_wins', label: '⚡ Quick Wins', icon: AppIcons.bolt),
   deepFocus(
     id: 'deep_focus',
     label: '🎯 Deep Focus',
-    icon: Icons.center_focus_strong_rounded,
+    icon: AppIcons.centerFocusStrong,
   ),
   lifeErrands(
     id: 'life_errands',
     label: '🏃 Life & Errands',
-    icon: Icons.local_mall_outlined,
+    icon: AppIcons.localMall,
   ),
   windDown(
     id: 'wind_down',
     label: '🌙 Wind-down',
-    icon: Icons.nights_stay_rounded,
+    icon: AppIcons.nightsStay,
   );
 
   final String id;
@@ -118,7 +119,7 @@ class ThingsEnrichmentEngine {
         ])) {
       return const ThingsEnrichment(
         categoryLabel: 'Health & Medical',
-        categoryIcon: Icons.medical_services_outlined,
+        categoryIcon: AppIcons.medicalServices,
         categoryColor: Color(0xFF34D399), // Glacial Eucalyptus
         smartLens: ThingsSmartLens.quickWins,
         suggestedMinutes: 5,
@@ -130,12 +131,12 @@ class ThingsEnrichmentEngine {
         actionChips: [
           ThingsActionChipData(
             label: 'Mark Taken',
-            icon: Icons.check_circle_outline_rounded,
+            icon: AppIcons.checkCircleOutline,
             type: ThingsActionType.complete,
           ),
           ThingsActionChipData(
             label: 'Set Dose Alert',
-            icon: Icons.alarm_rounded,
+            icon: AppIcons.alarm,
             type: ThingsActionType.reminder,
           ),
         ],
@@ -166,7 +167,7 @@ class ThingsEnrichmentEngine {
     ])) {
       return const ThingsEnrichment(
         categoryLabel: 'Finance & Bills',
-        categoryIcon: Icons.account_balance_wallet_outlined,
+        categoryIcon: AppIcons.accountBalanceWallet,
         categoryColor: Color(0xFFFACC15), // Matte Brass
         smartLens: ThingsSmartLens.quickWins,
         suggestedMinutes: 3,
@@ -178,12 +179,12 @@ class ThingsEnrichmentEngine {
         actionChips: [
           ThingsActionChipData(
             label: 'Log in Money',
-            icon: Icons.account_balance_wallet_outlined,
+            icon: AppIcons.accountBalanceWallet,
             type: ThingsActionType.moneyLog,
           ),
           ThingsActionChipData(
             label: 'Mark Paid',
-            icon: Icons.done_all_rounded,
+            icon: AppIcons.doneAll,
             type: ThingsActionType.complete,
           ),
         ],
@@ -223,7 +224,7 @@ class ThingsEnrichmentEngine {
           : 45;
       return ThingsEnrichment(
         categoryLabel: 'Deep Focus & Engineering',
-        categoryIcon: Icons.code_rounded,
+        categoryIcon: AppIcons.code,
         categoryColor: const Color(0xFFA78BFA), // Lavender Violet
         smartLens: ThingsSmartLens.deepFocus,
         suggestedMinutes: mins,
@@ -235,12 +236,12 @@ class ThingsEnrichmentEngine {
         actionChips: const [
           ThingsActionChipData(
             label: 'Start Focus Timer',
-            icon: Icons.play_arrow_rounded,
+            icon: AppIcons.playArrow,
             type: ThingsActionType.focusTimer,
           ),
           ThingsActionChipData(
             label: 'Unpack Details',
-            icon: Icons.auto_awesome_rounded,
+            icon: AppIcons.autoAwesome,
             type: ThingsActionType.custom,
           ),
         ],
@@ -272,7 +273,7 @@ class ThingsEnrichmentEngine {
     ])) {
       return const ThingsEnrichment(
         categoryLabel: 'Travel & Logistics',
-        categoryIcon: Icons.flight_takeoff_rounded,
+        categoryIcon: AppIcons.flightTakeoff,
         categoryColor: Color(0xFF38BDF8), // Glacial Sky
         smartLens: ThingsSmartLens.lifeErrands,
         suggestedMinutes: 15,
@@ -284,12 +285,12 @@ class ThingsEnrichmentEngine {
         actionChips: [
           ThingsActionChipData(
             label: 'Set Departure Alert',
-            icon: Icons.alarm_rounded,
+            icon: AppIcons.alarm,
             type: ThingsActionType.reminder,
           ),
           ThingsActionChipData(
             label: 'Mark Done',
-            icon: Icons.check_circle_outline_rounded,
+            icon: AppIcons.checkCircleOutline,
             type: ThingsActionType.complete,
           ),
         ],
@@ -319,7 +320,7 @@ class ThingsEnrichmentEngine {
     ])) {
       return const ThingsEnrichment(
         categoryLabel: 'Errands & Home',
-        categoryIcon: Icons.shopping_basket_outlined,
+        categoryIcon: AppIcons.shoppingBasket,
         categoryColor: Color(0xFFF97316), // Warm Tangerine
         smartLens: ThingsSmartLens.lifeErrands,
         suggestedMinutes: 15,
@@ -331,12 +332,12 @@ class ThingsEnrichmentEngine {
         actionChips: [
           ThingsActionChipData(
             label: 'Log Expense',
-            icon: Icons.account_balance_wallet_outlined,
+            icon: AppIcons.accountBalanceWallet,
             type: ThingsActionType.moneyLog,
           ),
           ThingsActionChipData(
             label: 'Done',
-            icon: Icons.check_circle_outline_rounded,
+            icon: AppIcons.checkCircleOutline,
             type: ThingsActionType.complete,
           ),
         ],
@@ -363,7 +364,7 @@ class ThingsEnrichmentEngine {
     ])) {
       return const ThingsEnrichment(
         categoryLabel: 'People & Comms',
-        categoryIcon: Icons.forum_outlined,
+        categoryIcon: AppIcons.forum,
         categoryColor: Color(0xFFFB7185), // Champagne Rose
         smartLens: ThingsSmartLens.quickWins,
         suggestedMinutes: 10,
@@ -375,12 +376,12 @@ class ThingsEnrichmentEngine {
         actionChips: [
           ThingsActionChipData(
             label: 'Connect Now',
-            icon: Icons.phone_forwarded_rounded,
+            icon: AppIcons.phoneForwarded,
             type: ThingsActionType.custom,
           ),
           ThingsActionChipData(
             label: 'Done',
-            icon: Icons.check_circle_outline_rounded,
+            icon: AppIcons.checkCircleOutline,
             type: ThingsActionType.complete,
           ),
         ],
@@ -406,7 +407,7 @@ class ThingsEnrichmentEngine {
     ])) {
       return const ThingsEnrichment(
         categoryLabel: 'Sanctuary & Unwind',
-        categoryIcon: Icons.spa_outlined,
+        categoryIcon: AppIcons.spa,
         categoryColor: Color(0xFF818CF8), // Twilight Indigo
         smartLens: ThingsSmartLens.windDown,
         suggestedMinutes: 20,
@@ -418,12 +419,12 @@ class ThingsEnrichmentEngine {
         actionChips: [
           ThingsActionChipData(
             label: 'Start Sanctuary Pause',
-            icon: Icons.spa_rounded,
+            icon: AppIcons.spa,
             type: ThingsActionType.focusTimer,
           ),
           ThingsActionChipData(
             label: 'Done for Day',
-            icon: Icons.nightlight_round,
+            icon: AppIcons.nightlightRound,
             type: ThingsActionType.complete,
           ),
         ],
@@ -437,8 +438,8 @@ class ThingsEnrichmentEngine {
     return ThingsEnrichment(
       categoryLabel: isFocus ? 'Focus Task' : 'Quick Action',
       categoryIcon: isFocus
-          ? Icons.timer_outlined
-          : Icons.check_circle_outline_rounded,
+          ? AppIcons.timer
+          : AppIcons.checkCircleOutline,
       categoryColor: isFocus
           ? const Color(0xFFA78BFA)
           : const Color(0xFF94A3B8),
@@ -455,8 +456,8 @@ class ThingsEnrichmentEngine {
         ThingsActionChipData(
           label: isFocus ? 'Start Focus' : 'Mark Done',
           icon: isFocus
-              ? Icons.play_arrow_rounded
-              : Icons.check_circle_outline_rounded,
+              ? AppIcons.playArrow
+              : AppIcons.checkCircleOutline,
           type: isFocus
               ? ThingsActionType.focusTimer
               : ThingsActionType.complete,

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -276,7 +277,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
     if (_error != null) {
       return Row(
         children: [
-          Icon(Icons.warning_amber_rounded, size: 18, color: context.accentPrimary),
+          Icon(AppIcons.warningAmber, size: 18, color: context.accentPrimary),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -306,7 +307,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
               color: context.accentPrimary.withValues(alpha: 0.12),
             ),
             child: Icon(
-              Icons.headphones_rounded,
+              AppIcons.headphones,
               size: 16,
               color: context.accentPrimary,
             ),
@@ -337,7 +338,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
           ),
           TextButton.icon(
             onPressed: _settings,
-            icon: const Icon(Icons.link_rounded, size: 16),
+            icon: const Icon(AppIcons.link, size: 16),
             label: const Text('Connect music'),
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -360,7 +361,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
               color: context.accentPrimary.withValues(alpha: 0.12),
             ),
             child: Icon(
-              Icons.headphones_rounded,
+              AppIcons.headphones,
               size: 16,
               color: context.accentPrimary,
             ),
@@ -392,7 +393,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
           IconButton(
             tooltip: 'Music access settings',
             onPressed: _settings,
-            icon: Icon(Icons.tune_rounded, size: 18, color: context.textMuted),
+            icon: Icon(AppIcons.tune, size: 18, color: context.textMuted),
             visualDensity: VisualDensity.compact,
           ),
         ],
@@ -459,7 +460,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
                   ? () => _control('toggle')
                   : null,
               icon: Icon(
-                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                playing ? AppIcons.pause : AppIcons.playArrow,
                 size: 22,
                 color: context.accentPrimary,
               ),
@@ -471,7 +472,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
                   ? () => _control('next')
                   : null,
               icon: Icon(
-                Icons.skip_next_rounded,
+                AppIcons.skipNext,
                 size: 20,
                 color: _status?['next'] == true ? context.textPrimary : context.divider,
               ),
@@ -480,7 +481,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
             IconButton(
               tooltip: 'Music access settings',
               onPressed: _settings,
-              icon: Icon(Icons.tune_rounded, size: 16, color: context.textMuted),
+              icon: Icon(AppIcons.tune, size: 16, color: context.textMuted),
               visualDensity: VisualDensity.compact,
             ),
           ],

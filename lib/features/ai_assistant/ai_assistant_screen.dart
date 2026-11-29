@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../app/theme/chat_palette.dart';
 import '../../core/services/voice_input.dart';
 import 'assistant_suggestions.dart';
@@ -119,7 +120,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         context,
         message:
             'Voice isn’t available. Allow the microphone, or type instead.',
-        icon: Icons.mic_off_outlined,
+        icon: AppIcons.micOff,
       );
     }
   }
@@ -760,7 +761,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           scrolledUnderElevation: 0,
           leading: IconButton(
             icon: Icon(
-              Icons.arrow_back_ios_new_rounded,
+              AppIcons.arrowBackIosNew,
               color: c.textPrimary,
               size: 19,
             ),
@@ -795,7 +796,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 side: BorderSide(color: c.border, width: 1.0),
               ),
               icon: Icon(
-                Icons.more_vert_rounded,
+                AppIcons.moreVert,
                 color: c.textSecondary,
                 size: 21,
               ),
@@ -1181,7 +1182,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       tagline: 'Tactical & Thoughtful',
                       description:
                           'Sharp, proactive planning with grounded intelligence and calm clarity.',
-                      icon: Icons.auto_awesome_rounded,
+                      icon: AppIcons.autoAwesome,
                       selected:
                           currentName == 'Jarvis' ||
                           currentName.isEmpty ||
@@ -1318,7 +1319,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               ),
               if (selected) ...[
                 const SizedBox(width: 8),
-                Icon(Icons.check_circle_rounded, color: accent, size: 20),
+                Icon(AppIcons.checkCircle, color: accent, size: 20),
               ],
             ],
           ),
@@ -1523,7 +1524,7 @@ class _ConversationMessageBubbleState
             children: [
               IconButton(
                 icon: Icon(
-                  Icons.copy_rounded,
+                  AppIcons.copy,
                   size: 16,
                   color: chat.labelTertiary,
                 ),
@@ -1544,7 +1545,7 @@ class _ConversationMessageBubbleState
               const SizedBox(width: 4),
               IconButton(
                 icon: Icon(
-                  Icons.share_outlined,
+                  AppIcons.share,
                   size: 16,
                   color: c.textTertiary,
                 ),
@@ -1560,8 +1561,8 @@ class _ConversationMessageBubbleState
               IconButton(
                 icon: Icon(
                   _isSaved
-                      ? Icons.bookmark_added_rounded
-                      : Icons.bookmark_add_outlined,
+                      ? AppIcons.bookmarkAdded
+                      : AppIcons.bookmarkAdd,
                   size: 16,
                   color: _isSaved
                       ? (isDark
@@ -1615,7 +1616,7 @@ class _ConversationMessageBubbleState
                 const SizedBox(width: 4),
                 IconButton(
                   icon: Icon(
-                    Icons.refresh_rounded,
+                    AppIcons.refresh,
                     size: 16,
                     color: c.textTertiary,
                   ),
@@ -1777,7 +1778,7 @@ class _ConversationMessageBubbleState
                                 Row(
                                   children: [
                                     Icon(
-                                      Icons.calendar_today_rounded,
+                                      AppIcons.calendarToday,
                                       size: 14,
                                       color: accentColor,
                                     ),
@@ -1805,8 +1806,8 @@ class _ConversationMessageBubbleState
                                     icon: Icon(
                                       msg.actionType?.endsWith('.delete') ==
                                               true
-                                          ? Icons.delete_outline_rounded
-                                          : Icons.check_rounded,
+                                          ? AppIcons.deleteOutline
+                                          : AppIcons.check,
                                       size: 16,
                                     ),
                                     label: Text(
@@ -1822,7 +1823,7 @@ class _ConversationMessageBubbleState
                                     TextButton.icon(
                                       onPressed: busy ? null : onEditDraft,
                                       icon: const Icon(
-                                        Icons.edit_outlined,
+                                        AppIcons.edit,
                                         size: 14,
                                       ),
                                       label: const Text('Change words'),
@@ -1904,7 +1905,7 @@ class _ConversationMessageBubbleState
                           ),
                           TextButton.icon(
                             onPressed: onRecover,
-                            icon: const Icon(Icons.restore_rounded),
+                            icon: const Icon(AppIcons.restore),
                             label: const Text('Recover'),
                           ),
                         ],
@@ -2125,7 +2126,7 @@ class _SoftChatWelcomeState extends State<_SoftChatWelcome> {
                     color: colorScheme.primaryContainer,
                   ),
                   child: Icon(
-                    Icons.auto_awesome_rounded,
+                    AppIcons.autoAwesome,
                     size: 24,
                     color: colorScheme.onPrimaryContainer,
                   ),
@@ -2272,17 +2273,17 @@ class _RiyaRecordCard extends StatelessWidget {
     final g = context.glass;
     final type = '${actionData['entityType'] ?? ''}';
     final (IconData icon, String tintId) = switch (type) {
-      'reminders' => (Icons.notifications_active_outlined, 'things'),
-      'water' || 'hydration' => (Icons.water_drop_outlined, 'hydration'),
+      'reminders' => (AppIcons.notificationsActive, 'things'),
+      'water' || 'hydration' => (AppIcons.waterDrop, 'hydration'),
       'money' ||
-      'transactions' => (Icons.account_balance_wallet_outlined, 'money'),
-      'medicine' => (Icons.medication_outlined, 'medicine'),
-      'thoughts' => (Icons.lightbulb_outline_rounded, 'mind'),
-      'focus' || 'sessions' => (Icons.timer_outlined, 'focus'),
+      'transactions' => (AppIcons.accountBalanceWallet, 'money'),
+      'medicine' => (AppIcons.medication, 'medicine'),
+      'thoughts' => (AppIcons.lightbulbOutline, 'mind'),
+      'focus' || 'sessions' => (AppIcons.timer, 'focus'),
       _ => (
         actionData['write'] == true
-            ? Icons.check_rounded
-            : Icons.info_outline_rounded,
+            ? AppIcons.check
+            : AppIcons.infoOutline,
         'assistant',
       ),
     };

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/glass_surface.dart';
 import '../../shared/widgets/history_action.dart';
@@ -121,7 +122,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       content: 'Complete session for "$taskTitle"?\nTotal duration: $totalTime',
       confirmLabel: 'Complete',
       cancelLabel: 'Keep focusing',
-      icon: Icons.check_circle_outline_rounded,
+      icon: AppIcons.checkCircleOutline,
     );
 
     if (confirm == true && mounted) {
@@ -242,8 +243,8 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                                         : null,
                                     leading: Icon(
                                       isCurrent
-                                          ? Icons.radio_button_checked
-                                          : Icons.radio_button_unchecked,
+                                          ? AppIcons.radioButtonChecked
+                                          : AppIcons.radioButtonUnchecked,
                                       color: isCurrent
                                           ? sheetCtx.accentPrimary
                                           : sheetCtx.textMuted,
@@ -285,7 +286,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                                 borderRadius: AppGeometry.roundedr12,
                               ),
                               leading: Icon(
-                                Icons.add_rounded,
+                                AppIcons.add,
                                 color: sheetCtx.accentPrimary,
                               ),
                               title: Text(
@@ -357,7 +358,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
             setState(() => _showStats = !_showStats);
           },
           icon: Icon(
-            _showStats ? Icons.bar_chart_rounded : Icons.bar_chart_outlined,
+            _showStats ? AppIcons.barChart : AppIcons.barChart,
             color: _showStats ? g.clay : g.inkMuted,
           ),
           tooltip: 'Today\'s stats',
@@ -386,7 +387,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.schedule_rounded, size: 16, color: g.clay),
+                  Icon(AppIcons.schedule, size: 16, color: g.clay),
                   const SizedBox(width: 8),
                   Text(
                     'Today across all tasks:',
@@ -755,7 +756,7 @@ class _BigClockCard extends StatelessWidget {
           if (!hasSession)
             AscentButton.primary(
               label: 'Start Focus Session',
-              icon: Icons.play_arrow_rounded,
+              icon: AppIcons.playArrow,
               compact: true,
               onPressed: () {
                 HapticFeedback.selectionClick();
@@ -767,22 +768,22 @@ class _BigClockCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _RoundControl(
-                  icon: Icons.swap_horiz_rounded,
+                  icon: AppIcons.swapHoriz,
                   tooltip: 'Switch task',
                   onTap: onSwitchTask,
                 ),
                 const SizedBox(width: AppSpace.s24),
                 _RoundControl(
                   icon: isRunning
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
+                      ? AppIcons.pause
+                      : AppIcons.playArrow,
                   tooltip: isRunning ? 'Pause' : 'Resume',
                   primary: true,
                   onTap: isRunning ? onPause : onResume,
                 ),
                 const SizedBox(width: AppSpace.s24),
                 _RoundControl(
-                  icon: Icons.check_rounded,
+                  icon: AppIcons.check,
                   tooltip: 'Complete session',
                   onTap: onComplete,
                 ),
@@ -966,21 +967,21 @@ class _StatsPanel extends ConsumerWidget {
                     label: 'Study',
                     value: formatMinutes(studySeconds),
                     color: g.clay,
-                    icon: Icons.school_rounded,
+                    icon: AppIcons.school,
                   ),
                   const SizedBox(width: 10),
                   _StatChip(
                     label: 'Break',
                     value: formatMinutes(breakSeconds),
                     color: g.amber,
-                    icon: Icons.sports_esports_rounded,
+                    icon: AppIcons.sportsEsports,
                   ),
                   const SizedBox(width: 10),
                   _StatChip(
                     label: 'Sessions',
                     value: '${sessions.length}',
                     color: g.sage,
-                    icon: Icons.repeat_rounded,
+                    icon: AppIcons.repeat,
                   ),
                 ],
               ),
@@ -1128,7 +1129,7 @@ class _TaskRow extends StatelessWidget {
                 ),
                 child: isDone
                     ? Icon(
-                        Icons.check_rounded,
+                        AppIcons.check,
                         size: 14,
                         color: context.accentPrimary,
                       )
@@ -1189,7 +1190,7 @@ class _TaskRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.radio_button_on_rounded,
+                      AppIcons.radioButtonOn,
                       size: 10,
                       color: context.textOnPrimary,
                     ),
@@ -1205,7 +1206,7 @@ class _TaskRow extends StatelessWidget {
               )
             else if (!isDone && !isTodoOnly) ...[
               Icon(
-                Icons.play_circle_outline_rounded,
+                AppIcons.playCircleOutline,
                 size: 22,
                 color: context.textMuted,
               ),
@@ -1236,7 +1237,7 @@ class _AddTaskRow extends StatelessWidget {
             decoration: InputDecoration(
               hintText: 'Add a task for today...',
               prefixIcon: Icon(
-                Icons.add_circle_outline_rounded,
+                AppIcons.addCircleOutline,
                 color: context.accentPrimary,
                 size: 20,
               ),
@@ -1254,7 +1255,7 @@ class _AddTaskRow extends StatelessWidget {
             filled: true,
             icon: true,
           ),
-          icon: const Icon(Icons.add_rounded),
+          icon: const Icon(AppIcons.add),
           onPressed: () => onAdd(controller.text),
         ),
       ],

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
@@ -83,7 +84,7 @@ class _AnimatedWaterCardState extends ConsumerState<AnimatedWaterCard>
                   borderRadius: AppGeometry.roundedr12,
                   border: Border.all(color: g.clay.withValues(alpha: 0.35)),
                 ),
-                child: Icon(Icons.water_drop_rounded, color: g.clay, size: 20),
+                child: Icon(AppIcons.waterDrop, color: g.clay, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -250,10 +251,10 @@ class _AnimatedWaterCardState extends ConsumerState<AnimatedWaterCard>
                 runSpacing: AscentSpacing.sm,
                 children: [
                   for (final preset in const [
-                    (150, 'Cup', Icons.water_drop_outlined),
-                    (250, 'Glass', Icons.local_drink_rounded),
-                    (500, 'Bottle', Icons.water_drop_rounded),
-                    (750, 'Flask', Icons.water_rounded),
+                    (150, 'Cup', AppIcons.waterDrop),
+                    (250, 'Glass', AppIcons.localDrink),
+                    (500, 'Bottle', AppIcons.waterDrop),
+                    (750, 'Flask', AppIcons.water),
                   ])
                     SizedBox(
                       width:
@@ -292,7 +293,7 @@ class _AnimatedWaterCardState extends ConsumerState<AnimatedWaterCard>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.undo_rounded,
+                        AppIcons.undo,
                         size: 13,
                         color: context.textMuted,
                       ),

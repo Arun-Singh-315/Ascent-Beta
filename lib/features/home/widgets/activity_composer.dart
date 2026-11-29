@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_input_bar.dart';
 import '../../../shared/widgets/note_list_button.dart';
@@ -198,11 +199,11 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
       },
       actions: [
         if (canChange)
-          const AscentAction('change', 'Change', Icons.edit_outlined),
+          const AscentAction('change', 'Change', AppIcons.edit),
         const AscentAction(
           'remove',
           'Remove',
-          Icons.close_rounded,
+          AppIcons.close,
           destructive: true,
         ),
       ],
@@ -263,23 +264,23 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
     );
     return [
       if (_date != null || fields.contains(QuickAddField.day))
-        chip(QuickAddField.day, _dayLabel(day), Icons.calendar_today_outlined),
+        chip(QuickAddField.day, _dayLabel(day), AppIcons.calendarToday),
       if (time != null)
-        chip(QuickAddField.time, time.format(context), Icons.schedule_rounded),
+        chip(QuickAddField.time, time.format(context), AppIcons.schedule),
       if (minutes != null)
         chip(
           QuickAddField.duration,
           _minutesLabel(minutes),
-          Icons.timer_outlined,
+          AppIcons.timer,
         ),
       if (reminder != null)
         chip(
           QuickAddField.reminder,
           'Remind ${TimeOfDay.fromDateTime(reminder).format(context)}',
-          Icons.notifications_none_rounded,
+          AppIcons.notificationsNone,
         ),
       if (_effectiveStar(parsed))
-        chip(QuickAddField.star, 'Starred', Icons.star_rounded),
+        chip(QuickAddField.star, 'Starred', AppIcons.star),
     ];
   }
 
@@ -474,9 +475,9 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
               context: ctx,
               title: 'Day',
               actions: const [
-                AscentAction('today', 'Today', Icons.today_outlined),
-                AscentAction('tomorrow', 'Tomorrow', Icons.next_plan_outlined),
-                AscentAction('date', 'Pick a day', Icons.event_outlined),
+                AscentAction('today', 'Today', AppIcons.today),
+                AscentAction('tomorrow', 'Tomorrow', AppIcons.nextPlan),
+                AscentAction('date', 'Pick a day', AppIcons.event),
               ],
             );
             if (choice != null) await _pickDate(choice);
@@ -490,9 +491,9 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
                 AscentAction(
                   'time',
                   'Choose time',
-                  Icons.notifications_none_rounded,
+                  AppIcons.notificationsNone,
                 ),
-                AscentAction('off', 'Off', Icons.notifications_off_outlined),
+                AscentAction('off', 'Off', AppIcons.notificationsOff),
               ],
             );
             if (choice != null) await _pickReminder(choice);
@@ -550,7 +551,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
                 ListTile(
                   key: const ValueKey('activity_option_day'),
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.calendar_today_outlined, size: 20),
+                  leading: const Icon(AppIcons.calendarToday, size: 20),
                   title: const Text('Day'),
                   trailing: Text(
                     _date == null && widget.defaultDay == null
@@ -564,7 +565,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
                   key: const ValueKey('activity_option_reminder'),
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(
-                    Icons.notifications_none_rounded,
+                    AppIcons.notificationsNone,
                     size: 20,
                   ),
                   title: const Text('Reminder'),
@@ -747,7 +748,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
           controller: _text,
           focusNode: _effectiveFocus,
           hint: 'e.g. Gym 7am tomorrow 45m',
-          leadingIcon: Icons.add,
+          leadingIcon: AppIcons.add,
           onLeadingTap: () {
             HapticFeedback.lightImpact();
             NoteListButton.insertNextItem(_text);
@@ -779,7 +780,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
                       minHeight: 44,
                     ),
                     child: Icon(
-                      Icons.repeat_rounded,
+                      AppIcons.repeat,
                       size: 20,
                       color: _isDailyStanding
                           ? context.c.accent
@@ -798,7 +799,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
             child: AscentButton.ghost(
               key: const ValueKey('activity_options'),
               label: summary.isEmpty ? 'Options' : 'Options · $summary',
-              icon: Icons.settings_outlined,
+              icon: AppIcons.settings,
               compact: true,
               onPressed: _saving ? null : _options,
             ),
@@ -852,7 +853,7 @@ class _MinutesDialogState extends State<_MinutesDialog> {
   @override
   Widget build(BuildContext context) => AscentDialog(
     title: 'Timer length',
-    icon: Icons.timer_outlined,
+    icon: AppIcons.timer,
     contentWidget: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -197,7 +198,7 @@ class _TripSheetState extends ConsumerState<TripSheet> {
               label: _dates == null
                   ? 'Pick dates'
                   : tripDates(_dates!.start, _dates!.end)!,
-              icon: Icons.calendar_month_outlined,
+              icon: AppIcons.calendarMonth,
               compact: true,
               onPressed: _pickDates,
             ),
@@ -218,7 +219,7 @@ class _TripSheetState extends ConsumerState<TripSheet> {
                 AppChip(
                   key: ValueKey('trip_person_$p'),
                   label: p,
-                  icon: Icons.close_rounded,
+                  icon: AppIcons.close,
                   onTap: () => setState(() => _people.removeAt(i)),
                 ),
             ],
@@ -233,7 +234,7 @@ class _TripSheetState extends ConsumerState<TripSheet> {
             onSubmitted: (_) => _addPerson(),
             suffixIcon: IconButton(
               tooltip: 'Add person',
-              icon: Icon(Icons.add_rounded, color: t.action),
+              icon: Icon(AppIcons.add, color: t.action),
               onPressed: _addPerson,
             ),
           ),

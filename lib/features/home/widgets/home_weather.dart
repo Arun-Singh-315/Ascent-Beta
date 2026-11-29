@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
@@ -51,15 +52,15 @@ String weatherDescription(int code) => switch (code) {
 };
 
 IconData weatherIconForCode(int code) => switch (code) {
-  0 => Icons.wb_sunny_outlined,
-  1 || 2 => Icons.cloud_outlined,
-  3 => Icons.cloud_outlined,
-  45 || 48 => Icons.foggy,
-  >= 51 && <= 67 => Icons.water_drop_outlined,
-  >= 71 && <= 77 => Icons.ac_unit_outlined,
-  >= 80 && <= 82 => Icons.water_drop_outlined,
-  >= 95 => Icons.thunderstorm_outlined,
-  _ => Icons.wb_sunny_outlined,
+  0 => AppIcons.wbSunny,
+  1 || 2 => AppIcons.cloud,
+  3 => AppIcons.cloud,
+  45 || 48 => AppIcons.foggy,
+  >= 51 && <= 67 => AppIcons.waterDrop,
+  >= 71 && <= 77 => AppIcons.acUnit,
+  >= 80 && <= 82 => AppIcons.waterDrop,
+  >= 95 => AppIcons.thunderstorm,
+  _ => AppIcons.wbSunny,
 };
 
 /// Weather is opt-in (CLAUDE.md §1.3, §7): nothing is fetched until the
@@ -273,7 +274,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
                   ),
                   IconButton(
                     key: const ValueKey('close_weather_sheet'),
-                    icon: const Icon(Icons.close_rounded, size: 20),
+                    icon: const Icon(AppIcons.close, size: 20),
                     color: c.textSecondary,
                     tooltip: 'Close',
                     onPressed: () {
@@ -294,7 +295,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.info_outline, color: c.alert, size: 18),
+                      Icon(AppIcons.info, color: c.alert, size: 18),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -368,7 +369,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
                           current != null
                               ? '${current['apparent_temperature']}°'
                               : '27.1°',
-                          Icons.thermostat_outlined,
+                          AppIcons.thermostat,
                         ),
                         const SizedBox(width: 8),
                         _statTile(
@@ -377,7 +378,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
                           current != null
                               ? '${current['relative_humidity_2m']}%'
                               : '31%',
-                          Icons.water_drop_outlined,
+                          AppIcons.waterDrop,
                         ),
                         const SizedBox(width: 8),
                         _statTile(
@@ -386,7 +387,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
                           current != null
                               ? '${current['wind_speed_10m']} km/h'
                               : '7.0 km/h',
-                          Icons.air_outlined,
+                          AppIcons.air,
                         ),
                       ],
                     ),
@@ -478,7 +479,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
               AppInputBar(
                 controller: query,
                 hint: 'Search city or region…',
-                leadingIcon: Icons.search,
+                leadingIcon: AppIcons.search,
                 onSubmit: search,
               ),
 
@@ -521,7 +522,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
                         child: Row(
                           children: [
                             Icon(
-                              Icons.location_on_outlined,
+                              AppIcons.locationOn,
                               size: 18,
                               color: c.accent,
                             ),
@@ -549,7 +550,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
                               ),
                             ),
                             Icon(
-                              Icons.chevron_right,
+                              AppIcons.chevronRight,
                               size: 18,
                               color: c.textSecondary,
                             ),
@@ -577,7 +578,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
                             color: c.accent,
                           ),
                         )
-                      : Icon(Icons.refresh_rounded, size: 16, color: c.accent),
+                      : Icon(AppIcons.refresh, size: 16, color: c.accent),
                   label: Text(
                     'Refresh forecast data',
                     style: TextStyle(

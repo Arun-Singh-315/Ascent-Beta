@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/note_list_button.dart';
 import '../../../shared/widgets/schedule_picker.dart';
 import 'dart:convert';
@@ -377,7 +378,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(AppIcons.close),
                     onPressed: () => Navigator.of(ctx).pop(current),
                   ),
                 ],
@@ -532,7 +533,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                     },
                   ),
                 TextButton.icon(
-                  icon: const Icon(Icons.event_outlined),
+                  icon: const Icon(AppIcons.event),
                   label: Text(
                     endDate == null
                         ? 'Choose end date'
@@ -716,7 +717,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        Icons.playlist_add_rounded,
+                        AppIcons.playlistAdd,
                         color: g.clay,
                         size: 20,
                       ),
@@ -1006,7 +1007,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                     IconButton(
                       tooltip: 'Close',
                       onPressed: _busy ? null : () => Navigator.pop(context),
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(AppIcons.close),
                     ),
                   ],
                 ),
@@ -1124,7 +1125,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                             ActionChip(
                               label: const Text('Several times a day'),
                               avatar: const Icon(
-                                Icons.repeat_rounded,
+                                AppIcons.repeat,
                                 size: 18,
                               ),
                               onPressed: _busy ? null : _repeatDaily,
@@ -1338,7 +1339,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                                                       removed.dispose();
                                                     });
                                               },
-                                        icon: const Icon(Icons.close, size: 18),
+                                        icon: const Icon(AppIcons.close, size: 18),
                                       ),
                                   ],
                                 ),
@@ -1355,8 +1356,8 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                                       ActionChip(
                                         avatar: Icon(
                                           _items[n].at == null
-                                              ? Icons.add_alarm
-                                              : Icons.schedule,
+                                              ? AppIcons.addAlarm
+                                              : AppIcons.schedule,
                                           size: 18,
                                         ),
                                         label: Text(_timeLabel(_items[n])),
@@ -1389,14 +1390,14 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                                                   _changed();
                                                 },
                                           icon: Icon(
-                                            Icons.close_rounded,
+                                            AppIcons.close,
                                             size: 16,
                                             color: g.inkMuted,
                                           ),
                                         ),
                                       ActionChip(
                                         avatar: Icon(
-                                          Icons.timer_outlined,
+                                          AppIcons.timer,
                                           size: 16,
                                           color:
                                               (_items[n].minutes != null &&
@@ -1446,7 +1447,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                                                   _changed();
                                                 },
                                           icon: Icon(
-                                            Icons.close_rounded,
+                                            AppIcons.close,
                                             size: 16,
                                             color: g.inkMuted,
                                           ),
@@ -1465,7 +1466,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                                                   _changed();
                                                 },
                                           icon: const Icon(
-                                            Icons.arrow_upward,
+                                            AppIcons.arrowUpward,
                                             size: 18,
                                           ),
                                         ),
@@ -1487,7 +1488,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                             onPressed: _busy || _items.length >= 200
                                 ? null
                                 : () => _addItem(),
-                            icon: const Icon(Icons.add_rounded, size: 18),
+                            icon: const Icon(AppIcons.add, size: 18),
                             label: const Text('Add item'),
                             style: OutlinedButton.styleFrom(
                               shape: RoundedRectangleBorder(
@@ -1498,7 +1499,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                           OutlinedButton.icon(
                             onPressed: _busy ? null : _pasteList,
                             icon: const Icon(
-                              Icons.playlist_add_rounded,
+                              AppIcons.playlistAdd,
                               size: 18,
                             ),
                             label: const Text('Paste list'),
@@ -1872,7 +1873,7 @@ class _SettingsState extends State<_ItemSettings> {
                       onPressed: _choosing
                           ? null
                           : () => Navigator.pop(context),
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(AppIcons.close),
                     ),
                   ],
                 ),
@@ -1915,7 +1916,7 @@ class _SettingsState extends State<_ItemSettings> {
                           : (_) => _chooseStart(preset: widget.evening),
                     ),
                     ActionChip(
-                      avatar: const Icon(Icons.schedule, size: 18),
+                      avatar: const Icon(AppIcons.schedule, size: 18),
                       label: Text(
                         _at == null
                             ? 'Pick date & time'
@@ -2164,7 +2165,7 @@ class _DefaultsState extends ConsumerState<_DefaultsSheet> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: ActionChip(
-                    avatar: const Icon(Icons.schedule, size: 18),
+                    avatar: const Icon(AppIcons.schedule, size: 18),
                     label: Text(DateFormat('EEE, d MMM · h:mm a').format(_at)),
                     onPressed: () async {
                       final now = DateTime.now();

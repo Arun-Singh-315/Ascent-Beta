@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/features/feature_registry.dart';
@@ -93,7 +94,7 @@ void main() {
     await flush(t);
     expect(find.text('Kept today'), findsOneWidget);
     expect(find.byKey(const ValueKey('promise_kept')), findsNothing);
-    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+    expect(find.byIcon(AppIcons.checkCircle), findsNothing);
     await t.tap(find.byKey(const ValueKey('promise_undo')));
     await flush(t);
     expect(find.byKey(const ValueKey('promise_kept')), findsOneWidget);

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -477,7 +478,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
               AppChip(
                 key: const ValueKey('medicine_course_add'),
                 label: 'New, e.g. Fever',
-                icon: Icons.add_rounded,
+                icon: AppIcons.add,
                 onTap: _addCourse,
               ),
             ],
@@ -697,7 +698,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
                 AppChip(
                   key: const ValueKey('medicine_person_add'),
                   label: 'Someone else',
-                  icon: Icons.add_rounded,
+                  icon: AppIcons.add,
                   onTap: _addPerson,
                 ),
               ],

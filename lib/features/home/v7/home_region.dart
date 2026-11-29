@@ -120,16 +120,16 @@ class HomeRegionHeader extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 26,
-              height: 26,
+              width: 32,
+              height: 32,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: c.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
+                color: c.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: AscentIcon(glyph, size: 16, color: c),
+              child: AscentIcon(glyph, size: 19, color: c),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             // Title first; the count gives way when space is short.
             Expanded(
               child: Text.rich(
@@ -163,7 +163,7 @@ class HomeRegionHeader extends StatelessWidget {
         // A short tagline, not a sentence: small capitals in the
         // section's colour.
         Padding(
-          padding: const EdgeInsets.only(left: 34, top: 1),
+          padding: const EdgeInsets.only(left: 42, top: 1),
           child: Text(
             subtitle!.toUpperCase(),
             maxLines: 1,

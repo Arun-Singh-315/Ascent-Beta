@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -351,8 +352,8 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
               ),
               child: Icon(
                 _currentStep == 0
-                    ? Icons.close_rounded
-                    : Icons.arrow_back_rounded,
+                    ? AppIcons.close
+                    : AppIcons.arrowBack,
                 size: 20,
                 color: c.textPrimary,
               ),
@@ -447,7 +448,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
       ('3d', '3 days', threeDayStr, null),
       ('7d', 'This week', weekStr, null),
       ('14d', '2 weeks', twoWeeksStr, null),
-      ('repeating', 'Repeating', 'Daily or on days you choose', Icons.repeat_rounded),
+      ('repeating', 'Repeating', 'Daily or on days you choose', AppIcons.repeat),
     ];
 
     return KeyedSubtree(
@@ -500,7 +501,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.shield_outlined, size: 16, color: c.textTertiary),
+              Icon(AppIcons.shield, size: 16, color: c.textTertiary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -621,7 +622,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                   color: colorScheme.primary,
                 ),
                 child: Icon(
-                  Icons.check_rounded,
+                  AppIcons.check,
                   size: 16,
                   color: colorScheme.onPrimary,
                 ),
@@ -678,7 +679,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                   onSubmitted: (val) => _addTask(val),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      Icons.add_circle_rounded,
+                      AppIcons.addCircle,
                       color: colorScheme.primary,
                       size: 26,
                     ),
@@ -808,7 +809,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                         child: Row(
                           children: [
                             Icon(
-                              Icons.drag_indicator_rounded,
+                              AppIcons.dragIndicator,
                               size: 18,
                               color: c.textTertiary,
                             ),
@@ -825,7 +826,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                             ),
                             IconButton(
                               icon: Icon(
-                                Icons.close_rounded,
+                                AppIcons.close,
                                 size: 18,
                                 color: c.textSecondary,
                               ),
@@ -904,7 +905,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                     TextButton.icon(
                       onPressed: _spreadEvenly,
                       icon: Icon(
-                        Icons.auto_fix_high_rounded,
+                        AppIcons.autoFixHigh,
                         size: 16,
                         color: colorScheme.primary,
                       ),

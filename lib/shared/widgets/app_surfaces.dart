@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'ascent_press_feedback.dart';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
@@ -446,7 +447,7 @@ class AppTag extends AppCard {
             if (onDeleted != null)
               IconButton(
                 onPressed: onDeleted,
-                icon: deleteIcon ?? const Icon(Icons.close_rounded),
+                icon: deleteIcon ?? const Icon(AppIcons.close),
               ),
           ],
         ),

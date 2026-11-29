@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -211,7 +212,7 @@ class _BillSheetState extends ConsumerState<BillSheet> {
                   AppChip(
                     key: ValueKey('bill_share_${p.name}'),
                     label: p.name,
-                    icon: shared.contains(p.id) ? Icons.check_rounded : null,
+                    icon: shared.contains(p.id) ? AppIcons.check : null,
                     isSelected: shared.contains(p.id),
                     onTap: () {
                       HapticFeedback.selectionClick();

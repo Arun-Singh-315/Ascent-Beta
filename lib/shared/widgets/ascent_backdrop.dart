@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -64,26 +65,26 @@ class _BackdropPainter extends CustomPainter {
   final BackdropTone tone;
 
   static const _mindGlyphs = [
-    Icons.lightbulb_outline_rounded,
-    Icons.edit_outlined,
-    Icons.favorite_border_rounded,
-    Icons.star_border_rounded,
-    Icons.cloud_outlined,
-    Icons.local_florist_outlined,
-    Icons.bookmark_border_rounded,
-    Icons.music_note_outlined,
-    Icons.push_pin_outlined,
-    Icons.wb_sunny_outlined,
+    AppIcons.lightbulbOutline,
+    AppIcons.edit,
+    AppIcons.favoriteBorder,
+    AppIcons.starBorder,
+    AppIcons.cloud,
+    AppIcons.localFlorist,
+    AppIcons.bookmarkBorder,
+    AppIcons.musicNote,
+    AppIcons.pushPin,
+    AppIcons.wbSunny,
   ];
   static const _riyaGlyphs = [
-    Icons.auto_awesome_outlined,
-    Icons.chat_bubble_outline_rounded,
-    Icons.star_border_rounded,
-    Icons.nightlight_outlined,
-    Icons.favorite_border_rounded,
-    Icons.bolt_outlined,
-    Icons.question_answer_outlined,
-    Icons.emoji_objects_outlined,
+    AppIcons.autoAwesome,
+    AppIcons.chatBubbleOutline,
+    AppIcons.starBorder,
+    AppIcons.nightlight,
+    AppIcons.favoriteBorder,
+    AppIcons.bolt,
+    AppIcons.questionAnswer,
+    AppIcons.emojiObjects,
   ];
 
   @override

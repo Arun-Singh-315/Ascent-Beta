@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,7 +135,7 @@ void main() {
                     onPressed: () {},
                   ),
                   AscentButton.icon(
-                    icon: Icons.add,
+                    icon: AppIcons.add,
                     tooltip: 'Add item',
                     onPressed: () {},
                   ),

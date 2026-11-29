@@ -103,3 +103,23 @@ class PillarTints {
     return c;
   }
 }
+
+/// Colours for kinds of places and bill categories (Travel): each kind has
+/// its own tint so a list is easy to scan. Light / dark pairs; never purple.
+class KindTints {
+  KindTints._();
+
+  static Color of(String? kind, {required bool dark}) => switch (kind) {
+    'food' => dark ? const Color(0xFFF0A35E) : const Color(0xFFC96E1C),
+    'drinks' => dark ? const Color(0xFFE6B85C) : const Color(0xFFA9760C),
+    'stay' => dark ? const Color(0xFF8EA6F0) : const Color(0xFF4363C4),
+    'sight' => dark ? const Color(0xFF5CC0BA) : const Color(0xFF2B807B),
+    'shop' || 'shopping' =>
+      dark ? const Color(0xFFEE8DB3) : const Color(0xFFC04F7B),
+    'transit' || 'transport' =>
+      dark ? const Color(0xFF94AFC9) : const Color(0xFF4F6E8D),
+    'nature' => dark ? const Color(0xFF62C08A) : const Color(0xFF2F8752),
+    'tickets' => dark ? const Color(0xFFE8776D) : const Color(0xFFB8463B),
+    _ => dark ? const Color(0xFF7FB7D9) : const Color(0xFF2E7BA6),
+  };
+}

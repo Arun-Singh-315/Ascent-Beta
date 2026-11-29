@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -375,7 +376,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                 );
                 final close = IconButton(
                   tooltip: 'Close',
-                  icon: const Icon(Icons.close_rounded, size: 20),
+                  icon: const Icon(AppIcons.close, size: 20),
                   onPressed: _saving ? null : () => Navigator.pop(context),
                 );
                 if (MediaQuery.textScalerOf(context).scale(1) >= 1.45) {
@@ -521,7 +522,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                  icon: const Icon(AppIcons.calendarToday, size: 16),
                   label: Text(DateFormat('d MMM yyyy').format(_date)),
                   onPressed: _saving
                       ? null
