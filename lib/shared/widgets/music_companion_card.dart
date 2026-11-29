@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -185,20 +186,12 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
         'action': action,
       });
       if (sent != true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Player is unavailable. Open your music app and try again.',
-            ),
-          ),
-        );
+        AscentSnackBar.show(context, message: 'Player is unavailable. Open your music app and try again.');
       }
       await _refresh();
     } on PlatformException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not control this player.')),
-        );
+        AscentSnackBar.show(context, message: 'Could not control this player.');
       }
     } on MissingPluginException {
       await _refresh();

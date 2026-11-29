@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -67,9 +68,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
       _quickAddController.clear();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error adding item: $e')),
-        );
+        AscentSnackBar.show(context, message: 'Error adding item: $e');
       }
     } finally {
       if (mounted) setState(() => _isAdding = false);

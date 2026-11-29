@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -135,7 +136,7 @@ class _PlanGeneratorSheetState extends ConsumerState<PlanGeneratorSheet> {
   }
 
   Future<void> _pickTime() async {
-    final t = await showTimePicker(context: context, initialTime: _time);
+    final t = await showAscentTimePicker(context: context, initialTime: _time);
     if (t != null && mounted) setState(() => _time = t);
   }
 

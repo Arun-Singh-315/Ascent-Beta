@@ -1,3 +1,5 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -214,9 +216,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     final amtText = _amountController.text.trim();
     final amount = double.tryParse(amtText);
     if (amount == null || !amount.isFinite || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid amount')),
-      );
+      AscentSnackBar.show(context, message: 'Please enter a valid amount');
       return;
     }
 
@@ -225,11 +225,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         : _titleController.text.trim();
 
     if (title.length > 200) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Use a description of 200 characters or fewer.'),
-        ),
-      );
+      AscentSnackBar.show(context, message: 'Use a description of 200 characters or fewer.');
       return;
     }
     setState(() => _saving = true);
@@ -265,12 +261,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           if (Navigator.canPop(context)) {
             Navigator.pop(context);
           }
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Updated ${inr(amount)} for $title'),
-              duration: const Duration(seconds: 2),
-            ),
-          );
+          AscentSnackBar.show(context, message: 'Updated ${inr(amount)} for $title', duration: const Duration(seconds: 2));
         }
         return;
       }
@@ -326,21 +317,12 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       }
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Logged ${inr(amount)} for $title'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+        AscentSnackBar.show(context, message: 'Logged ${inr(amount)} for $title', duration: const Duration(seconds: 2));
       }
     } catch (_) {
       if (mounted) {
         setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not save. Your expense draft is still here.'),
-          ),
-        );
+        AscentSnackBar.show(context, message: 'Could not save. Your expense draft is still here.');
       }
     }
   }
@@ -527,7 +509,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                   onPressed: _saving
                       ? null
                       : () async {
-                          final picked = await showDatePicker(
+                          final picked = await showAscentDatePicker(
                             context: context,
                             initialDate: _date,
                             firstDate: DateTime(2020),

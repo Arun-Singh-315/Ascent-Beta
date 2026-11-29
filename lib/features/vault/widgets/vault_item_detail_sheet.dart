@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -42,13 +43,7 @@ class _VaultItemDetailSheetState extends State<VaultItemDetailSheet> {
   void _copy(BuildContext context, String text, String label) {
     HapticFeedback.lightImpact();
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$label copied to clipboard'),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    AscentSnackBar.show(context, message: '$label copied to clipboard', duration: const Duration(seconds: 2));
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {

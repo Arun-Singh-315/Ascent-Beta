@@ -1,3 +1,5 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/note_list_button.dart';
 import '../../../shared/widgets/schedule_picker.dart';
@@ -428,17 +430,9 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
       }
     });
     _changed();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          mins != null
+    AscentSnackBar.show(context, message: mins != null
               ? 'Set all items to ${mins}m duration'
-              : 'Cleared durations for all items',
-        ),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+              : 'Cleared durations for all items', duration: const Duration(seconds: 2));
   }
 
   /// Gives untimed (or preset-timed) items consecutive times starting at
@@ -520,7 +514,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                     title: Text('Time ${i + 1}'),
                     trailing: Text(times[i]?.format(ctx) ?? 'Choose time'),
                     onTap: () async {
-                      final picked = await showTimePicker(
+                      final picked = await showAscentTimePicker(
                         context: ctx,
                         initialTime: times[i] ?? TimeOfDay.now(),
                       );
@@ -542,7 +536,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                   onPressed: () async {
                     final now = DateTime.now();
                     final first = DateTime(now.year, now.month, now.day + 1);
-                    final picked = await showDatePicker(
+                    final picked = await showAscentDatePicker(
                       context: ctx,
                       initialDate: endDate ?? first,
                       firstDate: first,
@@ -1638,7 +1632,7 @@ class _SettingsState extends State<_ItemSettings> {
     var suggested = _day(initial ?? _at ?? DateTime.now());
     if (suggested.isBefore(lower)) suggested = lower;
     if (suggested.isAfter(upper)) suggested = upper;
-    return showDatePicker(
+    return showAscentDatePicker(
       context: context,
       helpText: help,
       initialDate: suggested,
@@ -2169,14 +2163,14 @@ class _DefaultsState extends ConsumerState<_DefaultsSheet> {
                     label: Text(DateFormat('EEE, d MMM · h:mm a').format(_at)),
                     onPressed: () async {
                       final now = DateTime.now();
-                      final day = await showDatePicker(
+                      final day = await showAscentDatePicker(
                         context: context,
                         initialDate: _at,
                         firstDate: DateTime(now.year, now.month, now.day),
                         lastDate: DateTime(now.year + 3),
                       );
                       if (day == null || !context.mounted) return;
-                      final t = await showTimePicker(
+                      final t = await showAscentTimePicker(
                         context: context,
                         initialTime: TimeOfDay.fromDateTime(_at),
                       );

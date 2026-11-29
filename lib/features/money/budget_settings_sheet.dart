@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
@@ -67,9 +68,7 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
   Future<void> _saveBudget() async {
     final monthly = double.tryParse(_monthlyController.text.trim());
     if (monthly == null || monthly <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid monthly budget')),
-      );
+      AscentSnackBar.show(context, message: 'Please enter a valid monthly budget');
       return;
     }
 
@@ -81,12 +80,7 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
 
     if (mounted) {
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Budget updated to ${inr(monthly)}/month'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      AscentSnackBar.show(context, message: 'Budget updated to ${inr(monthly)}/month', duration: const Duration(seconds: 2));
     }
   }
 

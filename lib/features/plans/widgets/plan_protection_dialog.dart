@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import 'package:flutter/material.dart';
@@ -164,17 +165,11 @@ Future<void> showPlanProtectionDialog(
                   }
 
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          restriction.targetType == 'task'
+                    AscentSnackBar.show(context, message: restriction.targetType == 'task'
                               ? 'Session marked as skipped. Future sessions remain active.'
                               : restriction.targetType == 'start_reminder'
                               ? 'Reminder turned off for this session.'
-                              : 'Check-in stopped for this session.',
-                        ),
-                      ),
-                    );
+                              : 'Check-in stopped for this session.');
                   }
                 },
               ),

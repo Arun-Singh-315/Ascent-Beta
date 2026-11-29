@@ -141,33 +141,18 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                   .focusSecondsRemaining(tracking.activeSession!.id) >
               0) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'The activity target has changed. Keep focusing to complete it.',
-              ),
-            ),
-          );
+          AscentSnackBar.show(context, message: 'The activity target has changed. Keep focusing to complete it.');
         }
         return;
       }
       ref.invalidate(todayFocusTaskProvider);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              linkedTask != null &&
+        AscentSnackBar.show(context, message: linkedTask != null &&
                       linkedTask.estimatedMinutes != null &&
                       linkedTask.estimatedMinutes! > 0 &&
                       !taskCompleted
                   ? 'Session saved ($totalTime). Keep focusing until "$taskTitle" reaches its ${linkedTask.estimatedMinutes}-minute target.'
-                  : 'Session completed for "$taskTitle" ($totalTime)',
-            ),
-            backgroundColor: context.accentPrimary,
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+                  : 'Session completed for "$taskTitle" ($totalTime)', duration: const Duration(seconds: 2));
         if (Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
         }

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -429,7 +430,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                         icon: AppIcons.calendarToday,
                         isSelected: !isToday && !isTomorrow,
                         onTap: () async {
-                          final picked = await showDatePicker(
+                          final picked = await showAscentDatePicker(
                             context: context,
                             initialDate: _selectedDate,
                             firstDate: now.subtract(const Duration(days: 30)),

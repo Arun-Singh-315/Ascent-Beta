@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
@@ -326,7 +327,7 @@ class _CalendarEventSheetState extends ConsumerState<CalendarEventSheet> {
             onPressed: saving
                 ? null
                 : () async {
-                    final result = await showTimePicker(
+                    final result = await showAscentTimePicker(
                       context: context,
                       initialTime: time,
                     );

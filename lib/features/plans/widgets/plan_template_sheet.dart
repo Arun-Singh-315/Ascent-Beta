@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,7 +52,7 @@ class _PlanTemplateSheetState extends ConsumerState<PlanTemplateSheet> {
   }
 
   Future<void> _pickTime(int i) async {
-    final picked = await showTimePicker(
+    final picked = await showAscentTimePicker(
       context: context,
       initialTime: _steps[i].time,
     );

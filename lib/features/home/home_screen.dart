@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/app_navigation.dart';
 import '../../core/theme/app_colors.dart';
@@ -177,9 +178,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       final notice = preferences.getString('ascent_restore_notice_v1');
       if (notice != null) {
         preferences.remove('ascent_restore_notice_v1');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(notice), duration: const Duration(seconds: 8)),
-        );
+        AscentSnackBar.show(context, message: notice, duration: const Duration(seconds: 8));
       }
     });
   }

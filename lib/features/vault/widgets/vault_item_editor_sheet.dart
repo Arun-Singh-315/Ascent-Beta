@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -259,13 +260,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
       }
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Details extracted and auto-filled!'),
-        behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 2),
-      ),
-    );
+    AscentSnackBar.show(context, message: 'Details extracted and auto-filled!', duration: Duration(seconds: 2));
   }
 
   bool _validateInputs() {
@@ -282,9 +277,7 @@ class _VaultItemEditorSheetState extends ConsumerState<VaultItemEditorSheet> {
 
     if (_titleController.text.trim().isEmpty) {
       setState(() => _titleError = 'Title cannot be left empty');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a title'), behavior: SnackBarBehavior.floating),
-      );
+      AscentSnackBar.show(context, message: 'Please enter a title');
       valid = false;
     }
 

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -282,9 +283,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error creating plan: $e')),
-        );
+        AscentSnackBar.show(context, message: 'Error creating plan: $e');
         setState(() => _isCreating = false);
       }
     }
@@ -1039,7 +1038,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                           _buildTimeSlotPill(
                             slot: 'evening',
                             label: 'Evening',
-                            dotColor: const Color(0xFF6B5BD6), // twilight
+                            dotColor: const Color(0xFF3E6DB5), // twilight blue
                             isSelected: placement.timeOfDay == 'evening',
                             onTap: () {
                               HapticFeedback.selectionClick();
@@ -1354,7 +1353,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                           ? const Color(0xFFC99A3C)
                           : timeOfDay == 'afternoon'
                               ? const Color(0xFF3563E9)
-                              : const Color(0xFF6B5BD6),
+                              : const Color(0xFF3E6DB5),
                     ),
                   ),
                   const SizedBox(width: 8),

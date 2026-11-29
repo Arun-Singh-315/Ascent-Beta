@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
@@ -330,7 +331,7 @@ class _ThoughtConversionSheetState extends State<ThoughtConversionSheet> {
                             onPressed: _saving
                                 ? null
                                 : () async {
-                                    final date = await showDatePicker(
+                                    final date = await showAscentDatePicker(
                                       context: context,
                                       initialDate: _day ?? today,
                                       firstDate: today,
@@ -354,7 +355,7 @@ class _ThoughtConversionSheetState extends State<ThoughtConversionSheet> {
                         onPressed: _saving
                             ? null
                             : () async {
-                                final time = await showTimePicker(
+                                final time = await showAscentTimePicker(
                                   context: context,
                                   initialTime: _time ?? TimeOfDay.now(),
                                 );

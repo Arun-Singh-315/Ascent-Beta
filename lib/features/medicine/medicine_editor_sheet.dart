@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
@@ -437,7 +438,7 @@ class _MedicineEditorSheetState extends ConsumerState<MedicineEditorSheet> {
                   onTap: _saving
                       ? null
                       : () async {
-                          final date = await showDatePicker(
+                          final date = await showAscentDatePicker(
                             context: context,
                             initialDate: _start,
                             firstDate: DateTime(1900),

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
@@ -107,7 +108,7 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
 
   Future<void> _pickDate() async {
     HapticFeedback.selectionClick();
-    final picked = await showDatePicker(
+    final picked = await showAscentDatePicker(
       context: context,
       initialDate: _scheduledDate,
       firstDate: DateTime.now().subtract(const Duration(days: 1)),
@@ -128,7 +129,7 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
 
   Future<void> _pickTime() async {
     HapticFeedback.selectionClick();
-    final picked = await showTimePicker(
+    final picked = await showAscentTimePicker(
       context: context,
       initialTime: _scheduledTime,
     );

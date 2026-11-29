@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 
@@ -1431,7 +1432,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             key: const ValueKey('history_pick_date'),
             behavior: HitTestBehavior.opaque,
             onTap: () async {
-              final picked = await showDatePicker(
+              final picked = await showAscentDatePicker(
                 context: context,
                 initialDate: selected,
                 firstDate: DateTime(2020),

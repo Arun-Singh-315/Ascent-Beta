@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
@@ -108,7 +109,7 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
 
   Future<void> _pickNudge() async {
     final current = _nudge ?? 21 * 60;
-    final t = await showTimePicker(
+    final t = await showAscentTimePicker(
       context: context,
       helpText: 'Nudge me at',
       initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),

@@ -1,3 +1,5 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
 import '../../shared/widgets/ascent_switch.dart';
@@ -106,25 +108,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     try {
       final opened = await Geolocator.openAppSettings();
       if (!opened && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Open phone Settings > Apps > Ascent to manage permissions.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AscentSnackBar.show(context, message: 'Open phone Settings > Apps > Ascent to manage permissions.');
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Open phone Settings > Apps > Ascent to manage permissions.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AscentSnackBar.show(context, message: 'Open phone Settings > Apps > Ascent to manage permissions.');
       }
     }
   }
@@ -190,13 +178,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         setState(() {
           _savedSuccess = true;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Settings saved'),
-            duration: Duration(milliseconds: 1500),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AscentSnackBar.show(context, message: 'Settings saved', duration: Duration(milliseconds: 1500));
         await Future.delayed(const Duration(milliseconds: 150));
         if (mounted) {
           if (context.canPop()) {
@@ -208,13 +190,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to save settings: $e'),
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AscentSnackBar.show(context, message: 'Failed to save settings: $e', duration: const Duration(seconds: 2));
       }
     } finally {
       _isSaving = false;
@@ -963,25 +939,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     onTap: () async {
                       HapticFeedback.lightImpact();
                       final now = DateTime.now();
-                      final picked = await showDatePicker(
+                      final picked = await showAscentDatePicker(
                         context: context,
                         initialDate: _dateOfBirth ?? DateTime(2000, 1, 1),
                         firstDate: DateTime(1900),
                         lastDate: now,
-                        builder: (ctx, child) {
-                          return Theme(
-                            data: Theme.of(context).copyWith(
-                              colorScheme: Theme.of(context).colorScheme
-                                  .copyWith(
-                                    primary: g.clay,
-                                    onPrimary: Colors.white,
-                                    surface: g.fill,
-                                    onSurface: g.ink,
-                                  ),
-                            ),
-                            child: child!,
-                          );
-                        },
+                        helpText: 'Date of birth',
+                        quickPicks: false,
                       );
                       if (picked != null) {
                         setState(() => _dateOfBirth = picked);
@@ -1516,13 +1480,7 @@ class _AssistantNameEditorState extends ConsumerState<_AssistantNameEditor> {
                 if (newName.isNotEmpty) {
                   ref.read(assistantNameProvider.notifier).setName(newName);
                   setState(() => _isEditing = false);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Assistant renamed to $newName'),
-                      behavior: SnackBarBehavior.floating,
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
+                  AscentSnackBar.show(context, message: 'Assistant renamed to $newName', duration: const Duration(seconds: 2));
                 }
               },
             ),

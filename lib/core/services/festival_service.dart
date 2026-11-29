@@ -223,7 +223,7 @@ class FestivalService {
       month: 12,
       day: 31,
       emoji: '🥂',
-      accentColor: Color(0xFF8B5CF6),
+      accentColor: Color(0xFF2F8F8A),
     ),
   ];
 

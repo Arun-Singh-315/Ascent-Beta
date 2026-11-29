@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 import 'care_design.dart';
@@ -72,7 +73,7 @@ class _CareFormState extends ConsumerState<CareForm> {
 
   Future<void> _pickDate() async {
     final today = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showAscentDatePicker(
       context: context,
       initialDate: _date ?? today,
       firstDate: DateTime(1900),

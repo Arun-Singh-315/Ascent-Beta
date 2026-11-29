@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_input_bar.dart';
@@ -232,7 +233,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
       case QuickAddField.day:
         await _pickDate('date');
       case QuickAddField.time:
-        final picked = await showTimePicker(
+        final picked = await showAscentTimePicker(
           context: context,
           initialTime: _effectiveTime(_parse()) ?? TimeOfDay.now(),
         );
@@ -317,7 +318,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
       setState(() => _date = DateTime(now.year, now.month, now.day + 1));
       return;
     }
-    final picked = await showDatePicker(
+    final picked = await showAscentDatePicker(
       context: context,
       initialDate: _day.isBefore(DateTime(now.year, now.month, now.day))
           ? now

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
 import '../../../app/theme/ascent_tokens.dart';
@@ -189,7 +190,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
     } else {
       final current = activity.plannedDate;
       final today = DateTime(now.year, now.month, now.day);
-      day = await showDatePicker(
+      day = await showAscentDatePicker(
         context: context,
         initialDate: current != null && !current.isBefore(today)
             ? current

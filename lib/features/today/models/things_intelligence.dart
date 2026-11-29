@@ -225,7 +225,7 @@ class ThingsEnrichmentEngine {
       return ThingsEnrichment(
         categoryLabel: 'Deep Focus & Engineering',
         categoryIcon: AppIcons.code,
-        categoryColor: const Color(0xFFA78BFA), // Lavender Violet
+        categoryColor: const Color(0xFF5B8DB8), // Calm slate blue (no purple)
         smartLens: ThingsSmartLens.deepFocus,
         suggestedMinutes: mins,
         microSteps: const [
@@ -408,7 +408,7 @@ class ThingsEnrichmentEngine {
       return const ThingsEnrichment(
         categoryLabel: 'Sanctuary & Unwind',
         categoryIcon: AppIcons.spa,
-        categoryColor: Color(0xFF818CF8), // Twilight Indigo
+        categoryColor: Color(0xFF4F7CC2), // Twilight blue (no purple)
         smartLens: ThingsSmartLens.windDown,
         suggestedMinutes: 20,
         microSteps: [
@@ -441,7 +441,7 @@ class ThingsEnrichmentEngine {
           ? AppIcons.timer
           : AppIcons.checkCircleOutline,
       categoryColor: isFocus
-          ? const Color(0xFFA78BFA)
+          ? const Color(0xFF5B8DB8)
           : const Color(0xFF94A3B8),
       smartLens: isFocus
           ? ThingsSmartLens.deepFocus
