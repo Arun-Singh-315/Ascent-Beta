@@ -102,7 +102,8 @@ class WeatherForecastSheet extends ConsumerStatefulWidget {
   const WeatherForecastSheet({super.key});
 
   @override
-  ConsumerState<WeatherForecastSheet> createState() => _WeatherForecastSheetState();
+  ConsumerState<WeatherForecastSheet> createState() =>
+      _WeatherForecastSheetState();
 }
 
 class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
@@ -194,8 +195,8 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
     final conditionText = current != null
         ? weatherDescription(code)
         : weatherConfigured(prefs)
-            ? 'Offline'
-            : 'Pick a city below to see the weather';
+        ? 'Offline'
+        : 'Pick a city below to see the weather';
     final tempVal = current != null
         ? '${(current['temperature_2m'] as num).round()}'
         : '–';
@@ -282,288 +283,323 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
                   ),
                 ],
               ),
-            if (weather.hasError) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: c.alertTint,
-                  borderRadius: BorderRadius.circular(Rd.field),
-                  border: AppBorder.all(c.alert.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline, color: c.alert, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Weather could not load. Check your connection and retry.',
-                        style: TextStyle(color: c.alert, fontSize: 13),
+              if (weather.hasError) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: c.alertTint,
+                    borderRadius: BorderRadius.circular(Rd.field),
+                    border: AppBorder.all(c.alert.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, color: c.alert, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Weather could not load. Check your connection and retry.',
+                          style: TextStyle(color: c.alert, fontSize: 13),
+                        ),
                       ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+
+              // 3. Current conditions card
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: c.surfaceAlt,
+                  borderRadius: BorderRadius.circular(Rd.card),
+                  border: AppBorder.all(c.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '$tempVal°C',
+                                style: TextStyle(
+                                  fontSize: 36,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                  height: 1.1,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                conditionText,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: c.surface,
+                            border: AppBorder.all(c.border),
+                          ),
+                          child: Icon(conditionIcon, size: 28, color: c.accent),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 14),
+
+                    // Three stat tiles in a row
+                    Row(
+                      children: [
+                        _statTile(
+                          context,
+                          'Feels',
+                          current != null
+                              ? '${current['apparent_temperature']}°'
+                              : '27.1°',
+                          Icons.thermostat_outlined,
+                        ),
+                        const SizedBox(width: 8),
+                        _statTile(
+                          context,
+                          'Humidity',
+                          current != null
+                              ? '${current['relative_humidity_2m']}%'
+                              : '31%',
+                          Icons.water_drop_outlined,
+                        ),
+                        const SizedBox(width: 8),
+                        _statTile(
+                          context,
+                          'Wind',
+                          current != null
+                              ? '${current['wind_speed_10m']} km/h'
+                              : '7.0 km/h',
+                          Icons.air_outlined,
+                        ),
+                      ],
+                    ),
+
+                    // 1 px divider and 3-day forecast rows
+                    if (data?['daily']?['time'] != null) ...[
+                      const SizedBox(height: 14),
+                      Divider(height: 1, color: c.border),
+                      const SizedBox(height: 10),
+                      for (
+                        var i = 0;
+                        i < (data!['daily']['time'] as List).length;
+                        i++
+                      )
+                        _forecastRow(
+                          context,
+                          dateStr: DateFormat(
+                            'EEE, d MMM',
+                          ).format(DateTime.parse(data['daily']['time'][i])),
+                          minMaxStr:
+                              '${data['daily']['temperature_2m_min'][i]}° – ${data['daily']['temperature_2m_max'][i]}°',
+                          rainProb:
+                              (data['daily']['precipitation_probability_max'][i]
+                                      as num)
+                                  .toInt(),
+                        ),
+                    ] else ...[
+                      const SizedBox(height: 14),
+                      Divider(height: 1, color: c.border),
+                      const SizedBox(height: 10),
+                      _forecastRow(
+                        context,
+                        dateStr: 'Sun, 15 Nov',
+                        minMaxStr: '18.8° – 28.8°',
+                        rainProb: 0,
+                      ),
+                      _forecastRow(
+                        context,
+                        dateStr: 'Mon, 16 Nov',
+                        minMaxStr: '18.4° – 28.8°',
+                        rainProb: 0,
+                      ),
+                      _forecastRow(
+                        context,
+                        dateStr: 'Tue, 17 Nov',
+                        minMaxStr: '18.5° – 28.0°',
+                        rainProb: 0,
+                      ),
+                    ],
                   ],
                 ),
               ),
-            ],
-            const SizedBox(height: 16),
+              const SizedBox(height: 18),
 
-            // 3. Current conditions card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: c.surfaceAlt,
-                borderRadius: BorderRadius.circular(Rd.card),
-                border: AppBorder.all(c.border),
+              // 4. "Choose your city"
+              Text(
+                'Choose your city',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: c.textPrimary,
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  for (final (flag, full, lat, lon) in _quickCities)
+                    AppChip(
+                      label: flag,
+                      isSelected: currentCity == full,
+                      onTap: () => _selectCity(full, lat, lon),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // 5. "Or search location"
+              Text(
+                'Or search location',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: c.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              AppInputBar(
+                controller: query,
+                hint: 'Search city or region…',
+                leadingIcon: Icons.search,
+                onSubmit: search,
+              ),
+
+              if (searching) ...[
+                const SizedBox(height: 8),
+                CupertinoActivityIndicator(color: c.accent),
+              ],
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    error!,
+                    style: TextStyle(color: c.alert, fontSize: 13),
+                  ),
+                ),
+              if (cities.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                for (final city in cities)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(Rd.field),
+                      onTap: () {
+                        final lat = (city['latitude'] as num).toDouble();
+                        final lon = (city['longitude'] as num).toDouble();
+                        final name =
+                            '${city['name']}, ${city['country'] ?? ''}';
+                        _selectCity(name, lat, lon);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.surfaceAlt,
+                          borderRadius: BorderRadius.circular(Rd.field),
+                          border: AppBorder.all(c.border),
+                        ),
+                        child: Row(
                           children: [
-                            Text(
-                              '$tempVal°C',
-                              style: TextStyle(
-                                fontSize: 36,
-                                fontWeight: FontWeight.w600,
-                                color: c.textPrimary,
-                                height: 1.1,
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 18,
+                              color: c.accent,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${city['name']}',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: c.textPrimary,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${city['admin1'] ?? ''}, ${city['country'] ?? ''}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              conditionText,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: c.textSecondary,
-                              ),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 18,
+                              color: c.textSecondary,
                             ),
                           ],
                         ),
                       ),
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: c.surface,
-                          border: AppBorder.all(c.border),
-                        ),
-                        child: Icon(conditionIcon, size: 28, color: c.accent),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Three stat tiles in a row
-                  Row(
-                    children: [
-                      _statTile(
-                        context,
-                        'Feels',
-                        current != null ? '${current['apparent_temperature']}°' : '27.1°',
-                        Icons.thermostat_outlined,
-                      ),
-                      const SizedBox(width: 8),
-                      _statTile(
-                        context,
-                        'Humidity',
-                        current != null ? '${current['relative_humidity_2m']}%' : '31%',
-                        Icons.water_drop_outlined,
-                      ),
-                      const SizedBox(width: 8),
-                      _statTile(
-                        context,
-                        'Wind',
-                        current != null ? '${current['wind_speed_10m']} km/h' : '7.0 km/h',
-                        Icons.air_outlined,
-                      ),
-                    ],
-                  ),
-
-                  // 1 px divider and 3-day forecast rows
-                  if (data?['daily']?['time'] != null) ...[
-                    const SizedBox(height: 14),
-                    Divider(height: 1, color: c.border),
-                    const SizedBox(height: 10),
-                    for (var i = 0; i < (data!['daily']['time'] as List).length; i++)
-                      _forecastRow(
-                        context,
-                        dateStr: DateFormat('EEE, d MMM').format(
-                          DateTime.parse(data['daily']['time'][i]),
-                        ),
-                        minMaxStr:
-                            '${data['daily']['temperature_2m_min'][i]}° – ${data['daily']['temperature_2m_max'][i]}°',
-                        rainProb:
-                            (data['daily']['precipitation_probability_max'][i] as num).toInt(),
-                      ),
-                  ] else ...[
-                    const SizedBox(height: 14),
-                    Divider(height: 1, color: c.border),
-                    const SizedBox(height: 10),
-                    _forecastRow(
-                      context,
-                      dateStr: 'Sun, 15 Nov',
-                      minMaxStr: '18.8° – 28.8°',
-                      rainProb: 0,
                     ),
-                    _forecastRow(
-                      context,
-                      dateStr: 'Mon, 16 Nov',
-                      minMaxStr: '18.4° – 28.8°',
-                      rainProb: 0,
-                    ),
-                    _forecastRow(
-                      context,
-                      dateStr: 'Tue, 17 Nov',
-                      minMaxStr: '18.5° – 28.0°',
-                      rainProb: 0,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // 4. "Choose your city"
-            Text(
-              'Choose your city',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: c.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (flag, full, lat, lon) in _quickCities)
-                  AppChip(
-                    label: flag,
-                    isSelected: currentCity == full,
-                    onTap: () => _selectCity(full, lat, lon),
                   ),
               ],
-            ),
-            const SizedBox(height: 18),
+              const SizedBox(height: 16),
 
-            // 5. "Or search location"
-            Text(
-              'Or search location',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: c.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            AppInputBar(
-              controller: query,
-              hint: 'Search city or region…',
-              leadingIcon: Icons.search,
-              onSubmit: search,
-            ),
-
-            if (searching) ...[
-              const SizedBox(height: 8),
-              CupertinoActivityIndicator(color: c.accent),
-            ],
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  error!,
-                  style: TextStyle(color: c.alert, fontSize: 13),
-                ),
-              ),
-            if (cities.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              for (final city in cities)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(Rd.field),
-                    onTap: () {
-                      final lat = (city['latitude'] as num).toDouble();
-                      final lon = (city['longitude'] as num).toDouble();
-                      final name = '${city['name']}, ${city['country'] ?? ''}';
-                      _selectCity(name, lat, lon);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: c.surfaceAlt,
-                        borderRadius: BorderRadius.circular(Rd.field),
-                        border: AppBorder.all(c.border),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.location_on_outlined, size: 18, color: c.accent),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${city['name']}',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: c.textPrimary,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                Text(
-                                  '${city['admin1'] ?? ''}, ${city['country'] ?? ''}',
-                                  style: TextStyle(fontSize: 12, color: c.textSecondary),
-                                ),
-                              ],
-                            ),
+              // 6. Refresh forecast data
+              Center(
+                child: TextButton.icon(
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    ref.invalidate(homeWeatherProvider);
+                  },
+                  icon: weather.isLoading
+                      ? SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CupertinoActivityIndicator(
+                            radius: 7,
+                            color: c.accent,
                           ),
-                          Icon(Icons.chevron_right, size: 18, color: c.textSecondary),
-                        ],
-                      ),
+                        )
+                      : Icon(Icons.refresh_rounded, size: 16, color: c.accent),
+                  label: Text(
+                    'Refresh forecast data',
+                    style: TextStyle(
+                      color: c.accent,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-            ],
-            const SizedBox(height: 16),
-
-            // 6. Refresh forecast data
-            Center(
-              child: TextButton.icon(
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  ref.invalidate(homeWeatherProvider);
-                },
-                icon: weather.isLoading
-                    ? SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CupertinoActivityIndicator(
-                          radius: 7,
-                          color: c.accent,
-                        ),
-                      )
-                    : Icon(Icons.refresh_rounded, size: 16, color: c.accent),
-                label: Text(
-                  'Refresh forecast data',
-                  style: TextStyle(color: c.accent, fontWeight: FontWeight.w600),
-                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-  Widget _statTile(BuildContext context, String label, String value, IconData icon) {
+  Widget _statTile(
+    BuildContext context,
+    String label,
+    String value,
+    IconData icon,
+  ) {
     final c = context.c;
     return Expanded(
       child: Container(
@@ -585,10 +621,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
                 color: c.textPrimary,
               ),
             ),
-            Text(
-              label,
-              style: TextStyle(fontSize: 11, color: c.textSecondary),
-            ),
+            Text(label, style: TextStyle(fontSize: 11, color: c.textSecondary)),
           ],
         ),
       ),
@@ -607,10 +640,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Text(
-            dateStr,
-            style: TextStyle(fontSize: 13, color: c.textSecondary),
-          ),
+          Text(dateStr, style: TextStyle(fontSize: 13, color: c.textSecondary)),
           const Spacer(),
           Text(
             minMaxStr,

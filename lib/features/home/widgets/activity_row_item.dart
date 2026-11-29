@@ -379,9 +379,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                           ? (context.isDark
                                 ? ((AppPalette.white.withValues(alpha: 0.12)))
                                 : context.tokens.surface)
-                          : (context.isDark
-                                ? g.fill
-                                : context.tokens.surface)),
+                          : (context.isDark ? g.fill : context.tokens.surface)),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: isDone

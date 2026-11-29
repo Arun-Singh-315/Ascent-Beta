@@ -10,14 +10,13 @@ import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
 import 'package:ascent/shared/widgets/ascent_sheet.dart';
 
-Future<void> showHomeCustomization(BuildContext context) =>
-    showAscentSheet(
-      context: context,
-      framed: false,
-      isDismissible: false,
-      enableDrag: false,
-      builder: (_) => const HomeCustomizationSheet(),
-    );
+Future<void> showHomeCustomization(BuildContext context) => showAscentSheet(
+  context: context,
+  framed: false,
+  isDismissible: false,
+  enableDrag: false,
+  builder: (_) => const HomeCustomizationSheet(),
+);
 
 class HomeCustomizationSheet extends ConsumerStatefulWidget {
   const HomeCustomizationSheet({super.key});
@@ -98,143 +97,148 @@ class _HomeCustomizationSheetState
                   child: ListView(
                     controller: _scrollController,
                     children: [
-                    Text(
-                      'Home sections',
-                      style: AscentTextStyles.labelMedium.copyWith(
-                        color: g.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Dayboard leads your day. Supporting cards appear when relevant; hidden tools remain available from More.',
-                      style: AscentTextStyles.interfaceSupporting.copyWith(
-                        color: g.inkMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    for (var i = 0; i < _draft.order.length; i++)
-                      Container(
-                        key: ValueKey('home_editor_${_draft.order[i]}'),
-                        margin: const EdgeInsets.only(bottom: 8),
-                        decoration: BoxDecoration(
-                          color: g.fill,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: g.edge),
+                      Text(
+                        'Home sections',
+                        style: AscentTextStyles.labelMedium.copyWith(
+                          color: g.ink,
                         ),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpace.s6,
-                          horizontal: AppSpace.s6,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Dayboard leads your day. Supporting cards appear when relevant; hidden tools remain available from More.',
+                        style: AscentTextStyles.interfaceSupporting.copyWith(
+                          color: g.inkMuted,
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Checkbox(
-                                  value: _draft.visible.contains(
+                      ),
+                      const SizedBox(height: 12),
+                      for (var i = 0; i < _draft.order.length; i++)
+                        Container(
+                          key: ValueKey('home_editor_${_draft.order[i]}'),
+                          margin: const EdgeInsets.only(bottom: 8),
+                          decoration: BoxDecoration(
+                            color: g.fill,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: g.edge),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpace.s6,
+                            horizontal: AppSpace.s6,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Checkbox(
+                                    value: _draft.visible.contains(
+                                      _draft.order[i],
+                                    ),
+                                    onChanged: _saving
+                                        ? null
+                                        : (_) => _toggle(_draft.order[i]),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      homeSections[_draft.order[i]]!,
+                                      style: AscentTextStyles.interfaceBody
+                                          .copyWith(
+                                            color: g.ink,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (_draft.order[i] == 'mind')
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: AppSpace.s14,
+                                    bottom: AppSpace.s6,
+                                  ),
+                                  child: Text(
+                                    'A writing space with your most recent thought.',
+                                    style: AscentTextStyles.captionMedium
+                                        .copyWith(color: g.inkMuted),
+                                  ),
+                                ),
+                              if (_draft.order[i] == 'today')
+                                AscentSwitchRow(
+                                  title: 'Compact preview',
+                                  value: _draft.compact.contains(
                                     _draft.order[i],
                                   ),
-                                  onChanged: _saving
-                                      ? null
-                                      : (_) => _toggle(_draft.order[i]),
+                                  enabled: !_saving,
+                                  onChanged: (compact) {
+                                    final ids = {..._draft.compact};
+                                    compact
+                                        ? ids.add(_draft.order[i])
+                                        : ids.remove(_draft.order[i]);
+                                    setState(
+                                      () => _draft = _draft.copyWith(
+                                        compact: ids,
+                                      ),
+                                    );
+                                  },
                                 ),
-                                Expanded(
-                                  child: Text(
-                                    homeSections[_draft.order[i]]!,
-                                    style: AscentTextStyles.interfaceBody
-                                        .copyWith(
-                                          color: g.ink,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (_draft.order[i] == 'mind')
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: AppSpace.s14,
-                                  bottom: AppSpace.s6,
-                                ),
-                                child: Text(
-                                  'A writing space with your most recent thought.',
-                                  style: AscentTextStyles.captionMedium
-                                      .copyWith(color: g.inkMuted),
-                                ),
-                              ),
-                            if (_draft.order[i] == 'today')
-                              AscentSwitchRow(
-                                title: 'Compact preview',
-                                value: _draft.compact.contains(_draft.order[i]),
-                                enabled: !_saving,
-                                onChanged: (compact) {
-                                  final ids = {..._draft.compact};
-                                  compact
-                                      ? ids.add(_draft.order[i])
-                                      : ids.remove(_draft.order[i]);
-                                  setState(
-                                    () =>
-                                        _draft = _draft.copyWith(compact: ids),
-                                  );
-                                },
-                              ),
-                          ],
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 18),
+                      Text(
+                        'Daily rhythm tools',
+                        style: AscentTextStyles.labelMedium.copyWith(
+                          color: g.ink,
                         ),
                       ),
-                    const SizedBox(height: 18),
-                    Text(
-                      'Daily rhythm tools',
-                      style: AscentTextStyles.labelMedium.copyWith(
-                        color: g.ink,
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: homeTools.entries
+                            .map(
+                              (tool) => AppPill.filter(
+                                label: Text(tool.value),
+                                selected: _draft.tools.contains(tool.key),
+                                onSelected: _saving
+                                    ? null
+                                    : (selected) {
+                                        final tools = {..._draft.tools};
+                                        selected
+                                            ? tools.add(tool.key)
+                                            : tools.remove(tool.key);
+                                        setState(
+                                          () => _draft = _draft.copyWith(
+                                            tools: tools,
+                                          ),
+                                        );
+                                      },
+                              ),
+                            )
+                            .toList(),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: homeTools.entries
-                          .map(
-                            (tool) => AppPill.filter(
-                              label: Text(tool.value),
-                              selected: _draft.tools.contains(tool.key),
-                              onSelected: _saving
-                                  ? null
-                                  : (selected) {
-                                      final tools = {..._draft.tools};
-                                      selected
-                                          ? tools.add(tool.key)
-                                          : tools.remove(tool.key);
-                                      setState(
-                                        () => _draft = _draft.copyWith(
-                                          tools: tools,
-                                        ),
-                                      );
-                                    },
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    const SizedBox(height: 14),
-                    TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () async {
-                              final reset = await AscentDialog.confirm(
-                                context: context,
-                                title: 'Restore default Home?',
-                                content:
-                                    'Only the layout changes. Your records and preferences stay intact.',
-                              );
-                              if (mounted && reset == true) {
-                                setState(() => _draft = HomeLayout.defaults());
-                              }
-                            },
-                      child: const Text('Restore default layout'),
-                    ),
-                  ],
+                      const SizedBox(height: 14),
+                      TextButton(
+                        onPressed: _saving
+                            ? null
+                            : () async {
+                                final reset = await AscentDialog.confirm(
+                                  context: context,
+                                  title: 'Restore default Home?',
+                                  content:
+                                      'Only the layout changes. Your records and preferences stay intact.',
+                                );
+                                if (mounted && reset == true) {
+                                  setState(
+                                    () => _draft = HomeLayout.defaults(),
+                                  );
+                                }
+                              },
+                        child: const Text('Restore default layout'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
               if (_error != null)
                 Text(
                   _error!,

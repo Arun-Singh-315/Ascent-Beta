@@ -34,8 +34,6 @@ List<int> _ids(String key) => [
     if (s.isNotEmpty) int.parse(s),
 ];
 
-/// The latest thoughts as a chat: yours on the right, Ascent's replies
-/// (what really happened to each one) on the left.
 /// The thoughts Home's chat shows: the latest 20 (it scrolls inside its
 /// section, so more history costs no page height).
 final homeChatThoughtsProvider = StreamProvider.autoDispose<List<Thought>>((
@@ -123,6 +121,7 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
           HomeRegionHeader(
             glyph: AscentGlyph.mind,
             title: 'Thoughts',
+            subtitle: 'Ideas and notes. Any one can become a to-do.',
             tint: t.think,
             count: today == 0 ? null : '$today today',
             trailing: AscentSmallButton.ghost(
@@ -180,73 +179,6 @@ class _DayLabel extends StatelessWidget {
   );
 }
 
-String _time(DateTime at) => DateFormat('h:mm a').format(at);
-
-/// Your thought: right-aligned, navy tint, one squared corner.
-class _Mine extends StatelessWidget {
-  const _Mine({super.key, required this.entry});
-  final ChatEntry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final th = entry.thought;
-    return Align(
-      alignment: Alignment.centerRight,
-      child: FractionallySizedBox(
-        widthFactor: 0.82,
-        alignment: Alignment.centerRight,
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Semantics(
-              button: true,
-              label: 'Your thought: ${entry.text}',
-              excludeSemantics: true,
-              child: Material(
-                color: t.actionTint,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(14),
-                    topRight: Radius.circular(14),
-                    bottomLeft: Radius.circular(14),
-                    bottomRight: Radius.circular(4),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => context.open('/thought-wall?thought=${th.id}'),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(11, 8, 11, 7),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _ThoughtText(entry.text),
-                        const SizedBox(height: 3),
-                        Text(
-                          [
-                            if (th.isPinned) 'Pinned',
-                            _time(th.createdAt),
-                          ].join(' · '),
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.labelTertiary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// Ascent's reply: left-aligned, outlined, the fact in bold and colour.
 class _Reply extends StatelessWidget {
@@ -255,14 +187,10 @@ class _Reply extends StatelessWidget {
     required this.lead,
     required this.rest,
     required this.tone,
-    this.at,
-    this.onTap,
   });
 
   final String lead, rest;
   final ReplyTone? tone;
-  final DateTime? at;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -295,7 +223,7 @@ class _Reply extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: onTap,
+                onTap: null,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(11, 8, 11, 7),
                   child: Column(
@@ -319,16 +247,6 @@ class _Reply extends StatelessWidget {
                           color: t.labelSecondary,
                         ),
                       ),
-                      if (at != null) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          _time(at!),
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.labelTertiary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -423,8 +341,10 @@ class _ThoughtText extends StatelessWidget {
   }
 }
 
-/// The conversation, grouped by day. Short chats just show; longer ones
-/// scroll inside the section and open at the newest message, like a chat.
+/// Your thoughts, grouped by day, newest at the bottom. Each is a card on
+/// the left with your words first; what became of it shows as a small tag
+/// inside. Short lists just show; longer ones scroll inside the section and
+/// open at the newest.
 class _ChatList extends StatelessWidget {
   const _ChatList({required this.chat});
   final List<ChatEntry> chat;
@@ -434,26 +354,7 @@ class _ChatList extends StatelessWidget {
     final items = <Widget>[
       for (final e in chat) ...[
         if (e.dayLabel != null) _DayLabel(e.dayLabel!),
-        _Mine(key: ValueKey('home_thought_${e.thought.id}'), entry: e),
-        if (e.reply case final r?)
-          _Reply(
-            lead: r.lead,
-            rest: r.rest,
-            tone: r.tone,
-            at: e.thought.createdAt,
-            onTap: () => context.open(switch (r.tone) {
-              ReplyTone.todo => '/things',
-              ReplyTone.reminder => '/reminders',
-              _ => '/thought-wall?thought=${e.thought.id}',
-            }),
-          )
-        else
-          // Nothing has happened to it yet: say it is kept, and offer the
-          // next step right here.
-          _ActionReply(
-            key: ValueKey('home_thought_actions_${e.thought.id}'),
-            thought: e.thought,
-          ),
+        _ThoughtCard(key: ValueKey('home_thought_${e.thought.id}'), entry: e),
       ],
     ];
     return ScrollCard(
@@ -461,8 +362,8 @@ class _ChatList extends StatelessWidget {
       bare: true,
       divider: false,
       reverse: true,
-      scrollAfter: 7,
-      maxHeight: 340,
+      scrollAfter: 6,
+      maxHeight: 360,
       fadeColor: HomeRegion.solid(context),
       itemCount: items.length,
       itemBuilder: (context, i) => items[i],
@@ -470,103 +371,145 @@ class _ChatList extends StatelessWidget {
   }
 }
 
-/// Ascent's reply to a thought nothing has happened to yet: it is kept,
-/// and one tap turns it into a to-do or a reminder, or pins it.
-class _ActionReply extends ConsumerWidget {
-  const _ActionReply({super.key, required this.thought});
-  final Thought thought;
+/// How long a new thought offers its next steps under it.
+const _freshFor = Duration(minutes: 15);
+
+/// One thought: your words up front on a soft card, the time and pin
+/// quietly under them, then either what became of it (a coloured tag) or,
+/// for a few minutes after you write it, the next steps.
+class _ThoughtCard extends ConsumerWidget {
+  const _ThoughtCard({super.key, required this.entry});
+  final ChatEntry entry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: FractionallySizedBox(
-        widthFactor: 0.9,
-        alignment: Alignment.centerLeft,
-        child: Align(
-          alignment: Alignment.centerLeft,
+    final th = entry.thought;
+    final reply = entry.reply;
+    final fresh =
+        reply == null && DateTime.now().difference(th.createdAt) < _freshFor;
+    final tagColor = switch (reply?.tone) {
+      ReplyTone.todo || ReplyTone.done => t.success,
+      ReplyTone.reminder => t.warning,
+      _ => t.think,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: t.think.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => context.open('/thought-wall?thought=${th.id}'),
           child: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border.all(color: t.separator),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(14),
-                  topRight: Radius.circular(14),
-                  bottomLeft: Radius.circular(4),
-                  bottomRight: Radius.circular(14),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  label: 'Thought: ${entry.text}',
+                  child: _ThoughtText(entry.text),
                 ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(11, 8, 6, 2),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+                const SizedBox(height: 6),
+                Row(
                   children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: 'Kept',
-                            style: TextStyle(
-                              color: t.think,
-                              fontWeight: FontWeight.w700,
+                    Text(
+                      [
+                        if (th.isPinned) 'Pinned',
+                        DateFormat('h:mm a').format(th.createdAt),
+                      ].join(' · '),
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelTertiary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (reply != null)
+                      Flexible(
+                        flex: 4,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () => context.open(switch (reply.tone) {
+                            ReplyTone.todo => '/things',
+                            ReplyTone.reminder => '/reminders',
+                            _ => '/thought-wall?thought=${th.id}',
+                          }),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: tagColor.withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              reply.text.replaceAll(RegExp(r'\.$'), ''),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: tagColor,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
-                          const TextSpan(text: ' on your wall. Next step?'),
-                        ],
+                        ),
                       ),
-                      style: AscentTextStyles.thought.copyWith(
-                        color: t.labelSecondary,
-                      ),
-                    ),
-                    Wrap(
-                      spacing: 2,
-                      children: [
-                        AscentSmallButton.ghost(
-                          label: 'To-do',
-                          glyph: AscentGlyph.things,
-                          semanticLabel: 'Make this thought a to-do',
-                          onPressed: () =>
-                              convertThoughtWithQuickAdd(context, ref, thought),
-                        ),
-                        AscentSmallButton.ghost(
-                          label: 'Remind me',
-                          glyph: AscentGlyph.focus,
-                          semanticLabel: 'Set a reminder for this thought',
-                          onPressed: () => convertThoughtWithQuickAdd(
-                            context,
-                            ref,
-                            thought,
-                            remind: true,
-                          ),
-                        ),
-                        AscentSmallButton.ghost(
-                          label: 'Pin',
-                          glyph: AscentGlyph.promise,
-                          semanticLabel: 'Pin this thought',
-                          onPressed: () async {
-                            await ref
-                                .read(thoughtDaoProvider)
-                                .togglePin(thought.id);
-                            if (context.mounted) {
-                              AscentSnackBar.show(
-                                context,
-                                message: 'Pinned',
-                                actionLabel: 'Undo',
-                                onAction: () => ref
-                                    .read(thoughtDaoProvider)
-                                    .togglePin(thought.id),
-                              );
-                            }
-                          },
-                        ),
-                      ],
-                    ),
                   ],
                 ),
-              ),
+                if (fresh) ...[
+                  const SizedBox(height: 4),
+                  Wrap(
+                    key: ValueKey('home_thought_actions_${th.id}'),
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4,
+                    children: [
+                      Text(
+                        'Next step?',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelSecondary,
+                        ),
+                      ),
+                      AscentSmallButton.ghost(
+                        label: 'To-do',
+                        glyph: AscentGlyph.things,
+                        semanticLabel: 'Make this thought a to-do',
+                        onPressed: () =>
+                            convertThoughtWithQuickAdd(context, ref, th),
+                      ),
+                      AscentSmallButton.ghost(
+                        label: 'Remind me',
+                        glyph: AscentGlyph.focus,
+                        semanticLabel: 'Set a reminder for this thought',
+                        onPressed: () => convertThoughtWithQuickAdd(
+                          context,
+                          ref,
+                          th,
+                          remind: true,
+                        ),
+                      ),
+                      AscentSmallButton.ghost(
+                        label: 'Pin',
+                        glyph: AscentGlyph.promise,
+                        semanticLabel: 'Pin this thought',
+                        onPressed: () async {
+                          await ref.read(thoughtDaoProvider).togglePin(th.id);
+                          if (context.mounted) {
+                            AscentSnackBar.show(
+                              context,
+                              message: 'Pinned',
+                              actionLabel: 'Undo',
+                              onAction: () =>
+                                  ref.read(thoughtDaoProvider).togglePin(th.id),
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ],
             ),
           ),
         ),

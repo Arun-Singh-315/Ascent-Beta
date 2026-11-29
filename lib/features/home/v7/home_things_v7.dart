@@ -219,6 +219,7 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
           HomeRegionHeader(
             glyph: AscentGlyph.things,
             title: 'Things',
+            subtitle: 'Your to-dos and plans. Tick one when it’s done.',
             count: today.total == 0 ? null : '${today.done} of ${today.total}',
             trailing: AscentSmallButton.ghost(
               key: const ValueKey('home_things_select'),
@@ -304,7 +305,12 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
   Widget _row(TodayActivityItem a, {String? label}) => _ThingRow(
     key: ValueKey('home_thing_${a.id}'),
     item: a,
-    label: label,
+    // Overdue things say which day they were for.
+    label:
+        label ??
+        (a.isOverdue && a.plannedDate != null
+            ? DateFormat('EEE d MMM').format(a.plannedDate!)
+            : null),
     selecting: _selecting,
     picked: _picked.contains(a.id),
     onCheck: () {
@@ -319,7 +325,7 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
 
 typedef _RowBuilder = Widget Function(TodayActivityItem item, {String? label});
 
-class _TodayBody extends StatelessWidget {
+class _TodayBody extends StatefulWidget {
   const _TodayBody({
     required this.today,
     required this.open,
@@ -335,50 +341,55 @@ class _TodayBody extends StatelessWidget {
   final _RowBuilder row;
 
   @override
+  State<_TodayBody> createState() => _TodayBodyState();
+}
+
+/// Today, cleanly: what slipped (red, open), then what is left by part of
+/// the day, then what is done (folded away).
+class _TodayBodyState extends State<_TodayBody> {
+  bool _overdueOpen = true;
+  bool _doneOpen = false;
+
+  Widget _list(String key, List<TodayActivityItem> items) => ScrollCard(
+    key: ValueKey(key),
+    bare: true,
+    divider: false,
+    scrollAfter: 6,
+    maxHeight: _listHeight,
+    fadeColor: HomeRegion.solid(context),
+    itemCount: items.length,
+    itemBuilder: (context, i) => widget.row(items[i]),
+  );
+
+  @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final today = widget.today;
     final n = today.overdue.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (n > 0)
-          Row(
+          _Group(
             key: const ValueKey('home_things_overdue'),
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: t.danger,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  '$n overdue from earlier',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.danger,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              if (today.movableOverdue.isNotEmpty)
-                AscentSmallButton.ghost(
-                  label: 'Move to today',
-                  onPressed: onMoveOverdue,
-                )
-              else
-                AscentSmallButton.ghost(
-                  label: 'Review',
-                  onPressed: () => context.open('/things'),
-                ),
-            ],
+            title: 'Overdue',
+            color: t.danger,
+            summary: '$n',
+            count: n,
+            done: 0,
+            open: _overdueOpen,
+            onToggle: () => setState(() => _overdueOpen = !_overdueOpen),
+            trailing: AscentSmallButton.ghost(
+              label: today.movableOverdue.isNotEmpty
+                  ? 'Move to today'
+                  : 'Review',
+              onPressed: today.movableOverdue.isNotEmpty
+                  ? widget.onMoveOverdue
+                  : () => context.open('/things'),
+            ),
+            children: [_list('home_things_scroll_overdue', today.overdue)],
           ),
-        if (today.parts.isEmpty)
+        if (today.parts.isEmpty && today.doneItems.isEmpty && n == 0)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Text(
@@ -386,29 +397,40 @@ class _TodayBody extends StatelessWidget {
               key: const ValueKey('home_things_empty'),
               style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
             ),
+          )
+        else if (today.parts.isEmpty && n == 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              'Everything for today is done.',
+              style: AscentTextStyles.row.copyWith(
+                color: t.success,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         for (final (part, list) in today.parts)
           _Group(
             key: ValueKey('home_things_group_${part.name}'),
-            title: part == DayPart.anytime ? 'Any time today' : part.label,
+            title: part == DayPart.anytime ? 'No set time' : part.label,
+            summary: '${list.length}',
             count: list.length,
-            done: list
-                .where((a) => a.status == TodayActivityStatus.done)
-                .length,
-            open: open.contains(part),
-            onToggle: () => onToggle(part),
-            children: [
-              ScrollCard(
-                key: ValueKey('home_things_scroll_${part.name}'),
-                bare: true,
-                divider: false,
-                scrollAfter: 6,
-                maxHeight: _listHeight,
-                fadeColor: HomeRegion.solid(context),
-                itemCount: list.length,
-                itemBuilder: (context, i) => row(list[i]),
-              ),
-            ],
+            done: 0,
+            open: widget.open.contains(part),
+            onToggle: () => widget.onToggle(part),
+            children: [_list('home_things_scroll_${part.name}', list)],
+          ),
+        if (today.doneItems.isNotEmpty)
+          _Group(
+            key: const ValueKey('home_things_done'),
+            title: 'Done',
+            color: t.success,
+            summary: '${today.doneItems.length}',
+            count: today.doneItems.length,
+            done: today.doneItems.length,
+            open: _doneOpen,
+            onToggle: () => setState(() => _doneOpen = !_doneOpen),
+            children: [_list('home_things_scroll_done', today.doneItems)],
           ),
       ],
     );
@@ -492,6 +514,9 @@ class _Group extends StatelessWidget {
     required this.open,
     required this.onToggle,
     required this.children,
+    this.color,
+    this.summary,
+    this.trailing,
   });
 
   final String title;
@@ -499,6 +524,15 @@ class _Group extends StatelessWidget {
   final bool open;
   final VoidCallback onToggle;
   final List<Widget> children;
+
+  /// Title colour (red for Overdue); the label colour when null.
+  final Color? color;
+
+  /// Replaces "2 of 5" ("3", "4 done").
+  final String? summary;
+
+  /// An action on the header row ("Move all to today").
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -528,14 +562,17 @@ class _Group extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.label.copyWith(color: t.label),
+                        style: AscentTextStyles.label.copyWith(
+                          color: color ?? t.label,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Flexible(
                       flex: 2,
                       child: Text(
-                        done == count ? 'All done' : '$done of $count',
+                        summary ??
+                            (done == count ? 'All done' : '$done of $count'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AscentTextStyles.meta.copyWith(
@@ -544,6 +581,7 @@ class _Group extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
+                    ?trailing,
                     AnimatedRotation(
                       turns: open ? -0.25 : 0.25,
                       duration: duration,

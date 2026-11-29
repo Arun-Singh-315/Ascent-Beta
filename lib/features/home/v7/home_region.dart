@@ -69,10 +69,14 @@ class HomeRegionHeader extends StatelessWidget {
     this.tint,
     this.count,
     this.trailing,
+    this.subtitle,
   });
 
   final AscentGlyph glyph;
   final String title;
+
+  /// One quiet line saying what the section is for, for new users.
+  final String? subtitle;
 
   /// The feature colour; navy (action) when null.
   final Color? tint;
@@ -83,7 +87,7 @@ class HomeRegionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final c = tint ?? t.action;
-    return Semantics(
+    final row = Semantics(
       header: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 28),
@@ -124,6 +128,20 @@ class HomeRegionHeader extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (subtitle == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.only(left: 34, top: 2),
+          child: Text(
+            subtitle!,
+            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -95,6 +95,7 @@ class HomeLifeSection extends ConsumerWidget {
           child: HomeRegionHeader(
             glyph: AscentGlyph.life,
             title: 'Life',
+            subtitle: 'Water, medicine, focus, money and your promise.',
             tint: t.care,
             count: onTrackLabel(track),
           ),

@@ -10,7 +10,6 @@ import '../../app/theme/surface_tokens.dart';
 import 'package:flutter/rendering.dart'
     show RenderSliverMultiBoxAdaptor, SliverMultiBoxAdaptorParentData;
 import 'package:flutter/material.dart';
-import '../capture/capture_card.dart';
 import 'widgets/home_calendar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +23,7 @@ import 'daily_checkin_card.dart';
 import '../../core/providers/time_tracking_provider.dart';
 import '../../core/streak/study_streak_provider.dart';
 import 'v7/home_header_v7.dart';
+import 'v7/home_capture_v7.dart';
 import 'v7/home_life_v7.dart';
 import 'v7/home_things_v7.dart';
 import 'v7/home_thoughts_v7.dart';
@@ -295,28 +295,11 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                             ),
                           ),
 
-                          // Capture right under Now: write, Enter, done.
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              AppSpace.s16,
-                              0,
-                              AppSpace.s16,
-                              AppSpace.s16,
-                            ),
-                            child: CaptureCard(bar: true),
-                          ),
+                          // Quick capture, explained: one box for anything.
+                          const HomeQuickCapture(),
 
-                          // Hero feed (CLAUDE.md §5.1): Things and Mind are
-                          // live summaries with inline input; Life tiles
-                          // follow. Each feature appears once.
-                          // Promises sit right under Now: one daily answer
-                          // that keeps your word to yourself in view.
-                          // Travel shows only while a trip is on or a recent
-                          // visit is waiting for its bill or photos.
-                          const HomeFeedEntrance(
-                            index: 1,
-                            child: HomeTravelCard(),
-                          ),
+                          // The main features first: Things, then Thoughts,
+                          // then Life. Each appears once.
                           KeyedSubtree(
                             key: _sectionKeys[1],
                             child: const HomeFeedEntrance(
@@ -331,12 +314,6 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                               child: HomeThoughtsSection(),
                             ),
                           ),
-                          // The week at a glance: reminders, to-dos and
-                          // thoughts by day.
-                          const HomeFeedEntrance(
-                            index: 3,
-                            child: HomeCalendar(),
-                          ),
                           KeyedSubtree(
                             key: _sectionKeys[3],
                             child: HomeFeedEntrance(
@@ -348,6 +325,18 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                 ),
                               ),
                             ),
+                          ),
+
+                          // Below the main features: Travel, then the week.
+                          const HomeFeedEntrance(
+                            index: 5,
+                            child: HomeTravelCard(),
+                          ),
+                          // The week at a glance: reminders, to-dos and
+                          // thoughts by day.
+                          const HomeFeedEntrance(
+                            index: 6,
+                            child: HomeCalendar(),
                           ),
 
                           PlanningNotificationHandler(

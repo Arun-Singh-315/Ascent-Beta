@@ -52,12 +52,13 @@ void main() {
   group('buildHomeThingsToday', () {
     test('splits by part of day, keeps done, leaves out medicine', () {
       final t = buildHomeThingsToday(_items);
-      expect(t.parts.map((p) => p.$1), [
-        DayPart.morning,
-        DayPart.afternoon,
-        DayPart.evening,
-      ]);
-      expect(t.parts.first.$2.map((a) => a.title), ['Gym', 'Standup']);
+      // Parts hold only what is left; done things fold into doneItems.
+      expect(t.parts.map((p) => p.$1), [DayPart.morning, DayPart.afternoon]);
+      expect(t.parts.first.$2.map((a) => a.title), ['Gym']);
+      expect(
+        t.doneItems.map((a) => a.title),
+        containsAll(['Standup', 'Call mom']),
+      );
       expect(t.done, 2);
       expect(t.total, 4);
       expect(t.overdue.single.title, 'Invoice');
@@ -113,20 +114,23 @@ void main() {
     await pump(tester, _items);
     expect(find.textContaining('Things'), findsWidgets);
     expect(find.textContaining('2 of 4'), findsOneWidget);
-    expect(find.text('1 overdue from earlier'), findsOneWidget);
+    // Overdue is its own red group with its rows showing.
+    expect(find.text('Overdue'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_thing_Invoice')), findsOneWidget);
     expect(find.text('Move to today'), findsOneWidget);
     expect(find.text('Morning'), findsOneWidget);
-    expect(find.text('Evening'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('a group opens and closes', (tester) async {
     await pump(tester, _items, dark: true);
-    final evening = find.byKey(const ValueKey('home_thing_Call mom'));
-    final wasOpen = evening.evaluate().isNotEmpty;
-    await tester.tap(find.text('Evening'));
+    // Done is folded away until tapped.
+    final done = find.byKey(const ValueKey('home_thing_Call mom'));
+    expect(done, findsNothing);
+    await tester.tap(find.text('Done'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(evening.evaluate().isNotEmpty, !wasOpen);
+    expect(done, findsOneWidget);
   });
 
   testWidgets('select mode shows the bulk bar', (tester) async {

@@ -13,10 +13,16 @@ class HomeThingsToday {
     required this.parts,
     required this.done,
     required this.total,
+    this.doneItems = const [],
   });
 
   final List<TodayActivityItem> overdue;
+
+  /// What is left today, by part of the day.
   final List<(DayPart, List<TodayActivityItem>)> parts;
+
+  /// What is done today, most recent first (folded away on Home).
+  final List<TodayActivityItem> doneItems;
   final int done, total;
 
   /// Overdue tasks that "Move to today" can move.
@@ -50,9 +56,10 @@ HomeThingsToday buildHomeThingsToday(List<TodayActivityItem> items) {
   });
   return HomeThingsToday(
     overdue: view.overdue,
-    parts: groupByDayPart(todays),
+    parts: groupByDayPart(todays.where((a) => !_done(a))),
     done: todays.where(_done).length,
     total: todays.length,
+    doneItems: view.completed.where((a) => !isAnytimeThing(a)).toList(),
   );
 }
 
