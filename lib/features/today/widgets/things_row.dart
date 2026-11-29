@@ -18,7 +18,7 @@ import '../../home/widgets/activity_detail_sheet.dart';
 final _time = DateFormat('h:mm a');
 
 /// A light Things list row (CLAUDE.md §5.2): circle · title · one meta line
-/// · star · play for timed items · more.
+/// · star · play for timed items. More actions: long-press or swipe left.
 ///
 /// Stateless and cheap to build, so lists of thousands scroll smoothly.
 /// Every action reuses the shared ones: complete with Undo, the action menu
@@ -216,11 +216,7 @@ class ThingsRow extends ConsumerWidget {
                   ),
                   onPressed: () => _toggleTimer(context, ref),
                 ),
-              IconButton(
-                tooltip: 'More',
-                icon: Icon(Icons.more_horiz_rounded, color: g.inkMuted),
-                onPressed: () => showActivityActions(context, ref, item),
-              ),
+              const SizedBox(width: AppSpace.s4),
             ],
           ),
         ),

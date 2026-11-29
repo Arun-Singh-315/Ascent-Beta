@@ -90,4 +90,16 @@ class PillarTints {
   static const promiseDark = Color(0xFFE6B85C);
   static const assistant = Color(0xFF5E5CE6);
   static const neutral = Color(0xFF8E8E93);
+
+  /// The same tint, lifted for dark mode so glyphs stay readable on a
+  /// dark surface (navy on graphite disappears).
+  static Color adapt(Color c, {required bool dark}) {
+    if (!dark) return c;
+    if (c == plan) return CalmBluePalette.darkAction;
+    if (c == water) return waterDark;
+    if (c == money) return moneyDark;
+    if (c == promise) return promiseDark;
+    if (c == neutral) return const Color(0xFFAEAEB2);
+    return c;
+  }
 }

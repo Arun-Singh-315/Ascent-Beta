@@ -262,9 +262,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   key: const ValueKey('history_domain_segments'),
                   segments: const [
                     AscentSegment(value: 'all', label: 'All'),
-                    AscentSegment(value: 'focus_tasks', label: 'Focus & Tasks'),
-                    AscentSegment(value: 'health_rhythm', label: 'Habits & Health'),
-                    AscentSegment(value: 'mind_promises', label: 'Mind & Notes'),
+                    AscentSegment(value: 'focus_tasks', label: 'Tasks'),
+                    AscentSegment(value: 'health_rhythm', label: 'Health'),
+                    AscentSegment(value: 'mind_promises', label: 'Mind'),
                   ],
                   selected: _domainCategory,
                   onChanged: (v) => setState(() {
@@ -339,8 +339,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 AscentSegmentedControl<String>(
                   segments: const [
                     AscentSegment(value: 'all', label: 'All'),
-                    AscentSegment(value: 'done', label: 'Finished'),
-                    AscentSegment(value: 'other', label: 'Archived & missed'),
+                    AscentSegment(value: 'done', label: 'Done'),
+                    AscentSegment(value: 'other', label: 'Missed'),
                   ],
                   selected: _outcome,
                   onChanged: (v) => setState(() {

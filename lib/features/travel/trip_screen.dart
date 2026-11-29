@@ -314,70 +314,125 @@ class _Plan extends ConsumerWidget {
         tint: travelTint(context),
       );
     }
+    // Days with places get their own heading and card. Runs of empty days
+    // fold into one quiet line ("Day 4–9 · ahead"), so a long trip never
+    // repeats the same words down the page.
+    final blocks = <(DateTime, DateTime?)>[];
+    for (final day in ordered) {
+      final empty = byDay[day] == null;
+      if (empty && blocks.isNotEmpty) {
+        final (first, last) = blocks.last;
+        final prev = last ?? first;
+        final prevEmpty = byDay[prev] == null;
+        final sameSide = prev.isAfter(now) == day.isAfter(now);
+        if (prevEmpty &&
+            sameSide &&
+            prev != now &&
+            day != now &&
+            day.difference(prev).inDays == 1) {
+          blocks[blocks.length - 1] = (first, day);
+          continue;
+        }
+      }
+      blocks.add((day, null));
+    }
+    String dayNo(DateTime d) => '${d.difference(start!).inDays + 1}';
+    final fmt = DateFormat('EEE d MMM');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final day in ordered) ...[
-          Padding(
-            padding: const EdgeInsets.only(
-              left: AppSpace.s4,
-              bottom: AppSpace.s8,
-            ),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  if (start != null)
-                    TextSpan(
-                      text: 'Day ${day.difference(start).inDays + 1} · ',
-                      style: TextStyle(color: travelTint(context)),
-                    ),
-                  TextSpan(text: DateFormat('EEE d MMM').format(day)),
-                  if (day == now)
-                    TextSpan(
-                      text: '  Today',
-                      style: AscentTextStyles.meta.copyWith(
-                        color: t.labelTertiary,
+        for (final (day, until) in blocks)
+          if (byDay[day] == null && day != now)
+            Padding(
+              padding: const EdgeInsets.only(
+                left: AppSpace.s4,
+                bottom: AppSpace.s16,
+              ),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    if (start != null)
+                      TextSpan(
+                        text: until == null
+                            ? 'Day ${dayNo(day)} · '
+                            : 'Day ${dayNo(day)}–${dayNo(until)} · ',
+                        style: TextStyle(color: travelTint(context)),
                       ),
+                    TextSpan(
+                      text: until == null
+                          ? fmt.format(day)
+                          : '${fmt.format(day)} – ${fmt.format(until)}',
                     ),
-                ],
-              ),
-              style: AscentTextStyles.section.copyWith(
-                color: t.label,
-                fontSize: 17,
-              ),
-            ),
-          ),
-          if (byDay[day] case final list?)
-            GlassCard(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s16,
-                vertical: AppSpace.s4,
-              ),
-              child: Column(
-                children: [
-                  for (final (i, v) in list.indexed) ...[
-                    if (i > 0) Divider(height: 1, color: g.line),
-                    VisitRowTile(
-                      key: ValueKey('trip_visit_${v.id}'),
-                      visit: v,
-                      trailing: billByVisit[v.id] == null
-                          ? null
-                          : rupees(billByVisit[v.id]),
+                    TextSpan(
+                      text: day.isAfter(now) ? '  ahead' : '  nothing saved',
+                      style: TextStyle(color: t.labelTertiary),
                     ),
                   ],
-                ],
+                ),
+                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
               ),
             )
-          else
+          else ...[
             Padding(
-              padding: const EdgeInsets.only(left: AppSpace.s4),
-              child: Text(
-                day.isAfter(now) ? 'Still ahead.' : 'Nothing saved this day.',
-                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+              padding: const EdgeInsets.only(
+                left: AppSpace.s4,
+                bottom: AppSpace.s8,
+              ),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    if (start != null)
+                      TextSpan(
+                        text: 'Day ${day.difference(start).inDays + 1} · ',
+                        style: TextStyle(color: travelTint(context)),
+                      ),
+                    TextSpan(text: DateFormat('EEE d MMM').format(day)),
+                    if (day == now)
+                      TextSpan(
+                        text: '  Today',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelTertiary,
+                        ),
+                      ),
+                  ],
+                ),
+                style: AscentTextStyles.section.copyWith(
+                  color: t.label,
+                  fontSize: 17,
+                ),
               ),
             ),
-          const SizedBox(height: AppSpace.s20),
-        ],
+            if (byDay[day] case final list?)
+              GlassCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.s16,
+                  vertical: AppSpace.s4,
+                ),
+                child: Column(
+                  children: [
+                    for (final (i, v) in list.indexed) ...[
+                      if (i > 0) Divider(height: 1, color: g.line),
+                      VisitRowTile(
+                        key: ValueKey('trip_visit_${v.id}'),
+                        visit: v,
+                        trailing: billByVisit[v.id] == null
+                            ? null
+                            : rupees(billByVisit[v.id]),
+                      ),
+                    ],
+                  ],
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(left: AppSpace.s4),
+                child: Text(
+                  'Nothing saved yet today.',
+                  style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+                ),
+              ),
+            const SizedBox(height: AppSpace.s20),
+          ],
       ],
     );
   }

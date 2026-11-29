@@ -326,15 +326,19 @@ class _IconTile extends StatelessWidget {
   final Color tint;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: _tileSize,
-    height: _tileSize,
-    decoration: BoxDecoration(
-      color: tint.withValues(alpha: .14),
-      borderRadius: AppGeometry.roundedr8,
-    ),
-    child: Icon(icon, size: 18, color: tint),
-  );
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final c = PillarTints.adapt(tint, dark: dark);
+    return Container(
+      width: _tileSize,
+      height: _tileSize,
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: dark ? .18 : .14),
+        borderRadius: AppGeometry.roundedr8,
+      ),
+      child: Icon(icon, size: 18, color: c),
+    );
+  }
 }
 
 class _Initial extends StatelessWidget {
@@ -343,25 +347,25 @@ class _Initial extends StatelessWidget {
   final String name;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: _tileSize,
-    height: _tileSize,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: PillarTints.plan.withValues(alpha: .14),
-      shape: BoxShape.circle,
-    ),
-    child: name.isEmpty
-        ? const Icon(
-            Icons.person_outline_rounded,
-            size: 18,
-            color: PillarTints.plan,
-          )
-        : Text(
-            name[0].toUpperCase(),
-            style: AscentTextStyles.listRowTitle.copyWith(
-              color: PillarTints.plan,
+  Widget build(BuildContext context) {
+    final c = PillarTints.adapt(
+      PillarTints.plan,
+      dark: Theme.of(context).brightness == Brightness.dark,
+    );
+    return Container(
+      width: _tileSize,
+      height: _tileSize,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: .16),
+        shape: BoxShape.circle,
+      ),
+      child: name.isEmpty
+          ? Icon(Icons.person_outline_rounded, size: 18, color: c)
+          : Text(
+              name[0].toUpperCase(),
+              style: AscentTextStyles.listRowTitle.copyWith(color: c),
             ),
-          ),
-  );
+    );
+  }
 }

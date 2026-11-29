@@ -531,23 +531,10 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                     onTap: isDone
                         ? null
                         : (isTodoOnly
-                              ? () async {
-                                  final taskDao = ref.read(taskDaoProvider);
-                                  HapticFeedback.lightImpact();
-                                  await taskDao.markComplete(task.id);
-                                  ref.invalidate(todayFocusTaskProvider);
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Completed "${task.title}"',
-                                        ),
-                                        duration: const Duration(seconds: 2),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  }
-                                }
+                              ? () => AddActivitySheet.show(
+                                  context,
+                                  existingTask: task,
+                                )
                               : () {
                                   ref
                                       .read(timeTrackingProvider.notifier)
@@ -1081,8 +1068,19 @@ class _TaskRow extends StatelessWidget {
     final isTodoOnly =
         task.estimatedMinutes == null || task.estimatedMinutes == 0;
 
+    // One quiet meta line: only what matters (a timer length, high
+    // priority, time spent), never shouty capital tags.
+    final meta = [
+      if (!isTodoOnly)
+        task.estimatedMinutes == -1
+            ? 'Flexible'
+            : '${task.estimatedMinutes} min',
+      if (isTodoOnly && task.priority.toLowerCase() == 'high') 'High priority',
+      if (timeSpent != '0m') timeSpent,
+    ].join(' · ');
     return AppTapArea(
       onTap: onTap,
+      onLongPress: onEdit,
       borderRadius: AppGeometry.roundedr14,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -1159,69 +1157,22 @@ class _TaskRow extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      AppTag(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpace.s5,
-                          vertical: AppSpace.s1,
-                        ),
-                        nightDecoration: BoxDecoration(
-                          color: context.bgBase,
-                          borderRadius: AppGeometry.roundedr5,
-                          border: Border.all(
-                            color: context.divider,
-                            width: AppBorderScale.w0point6,
-                          ),
-                        ),
-                        child: Text(
-                          isTodoOnly
-                              ? (task.priority.toUpperCase())
-                              : (task.estimatedMinutes == -1
-                                    ? 'FLEXIBLE'
-                                    : '${task.estimatedMinutes}M TIMER'),
-                          style: AppTypeRoles.typeRole62.copyWith(
-                            color: context.textMuted,
-                          ),
-                        ),
+                  if (meta.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.caption.copyWith(
+                        color: isActive
+                            ? context.accentPrimary
+                            : context.textMuted,
                       ),
-                      if (timeSpent != '0m') ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          timeSpent,
-                          style:
-                              AppStateTypography.stateType22(
-                                state0: isActive,
-                              ).copyWith(
-                                color: isActive
-                                    ? context.accentPrimary
-                                    : context.textMuted,
-                              ),
-                        ),
-                      ],
-                    ],
-                  ),
+                    ),
+                  ],
                 ],
               ),
             ),
-
-            const SizedBox(width: 6),
-
-            // Edit button
-            if (onEdit != null)
-              IconButton(
-                icon: Icon(
-                  Icons.edit_outlined,
-                  size: 16,
-                  color: context.textMuted,
-                ),
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                tooltip: 'Edit task',
-                onPressed: onEdit,
-              ),
 
             // Active indicator / Finish chip (for To-Do) / Start timer button (for Timed)
             if (isActive)
@@ -1252,48 +1203,12 @@ class _TaskRow extends StatelessWidget {
                   ],
                 ),
               )
-            else if (!isDone) ...[
-              if (isTodoOnly)
-                AppTapArea(
-                  onTap: onToggleDone,
-                  borderRadius: AppGeometry.roundedr8,
-                  child: AppTag(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.s8,
-                      vertical: AppSpace.s4,
-                    ),
-                    nightDecoration: BoxDecoration(
-                      color: context.accentPrimary.withValues(alpha: 0.12),
-                      borderRadius: AppGeometry.roundedr8,
-                      border: Border.all(
-                        color: context.accentPrimary.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.check_rounded,
-                          size: 12,
-                          color: context.accentPrimary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Finish',
-                          style: AppTypeRoles.typeRole33.copyWith(
-                            color: context.accentPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                Icon(
-                  Icons.play_circle_outline_rounded,
-                  size: 22,
-                  color: context.textMuted,
-                ),
+            else if (!isDone && !isTodoOnly) ...[
+              Icon(
+                Icons.play_circle_outline_rounded,
+                size: 22,
+                color: context.textMuted,
+              ),
             ],
           ],
         ),
