@@ -43,7 +43,7 @@ class HomeTravelCard extends ConsumerWidget {
           HomeRegionHeader(
             glyph: AscentGlyph.travel,
             title: 'Travel',
-            subtitle: 'Save the places you go and split trip bills.',
+            subtitle: 'Places & trips',
             tint: tint,
             trailing: AscentSmallButton.ghost(
               label: 'All',
@@ -142,7 +142,7 @@ class HomeTravelCard extends ConsumerWidget {
                               ),
                             ),
                             Text(
-                              'Place, time and weather in one tap',
+                              'One tap',
                               style: AscentTextStyles.meta.copyWith(
                                 color: t.labelSecondary,
                               ),

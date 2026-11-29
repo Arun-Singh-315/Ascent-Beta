@@ -84,16 +84,21 @@ abstract final class CalmBluePalette {
 
   // ── Backdrops (top → bottom), one identity per screen ────────────────
   // Home: soft Apple blue.
+  // Home: white at the top easing into a light sky blue.
   static const backdropLight = [
-    Color(0xFFF1F5FB),
-    Color(0xFFECF1F9),
-    Color(0xFFE5ECF6),
+    Color(0xFFFFFFFF),
+    Color(0xFFF4F8FD),
+    Color(0xFFE9F1FA),
   ];
   static const backdropDark = [
     Color(0xFF0A0F17),
-    Color(0xFF0D131C),
-    Color(0xFF101722),
+    Color(0xFF0C1421),
+    Color(0xFF0E1828),
   ];
+
+  /// Two soft glows that make Home's background a mixture, not a flat fill.
+  static const homeGlowSky = Color(0xFFBCD9F5);
+  static const homeGlowAqua = Color(0xFFCDEDEE);
   static const cloudBlue = Color(0xFF8DB7F5);
   static const cloudLilac = Color(0xFFC7B8F2);
 

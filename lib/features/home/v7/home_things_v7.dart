@@ -219,7 +219,7 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
           HomeRegionHeader(
             glyph: AscentGlyph.things,
             title: 'Things',
-            subtitle: 'Your to-dos and plans. Tick one when it’s done.',
+            subtitle: 'Today’s to-dos',
             count: today.total == 0 ? null : '${today.done} of ${today.total}',
             trailing: AscentSmallButton.ghost(
               key: const ValueKey('home_things_select'),
@@ -393,7 +393,7 @@ class _TodayBodyState extends State<_TodayBody> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Text(
-              'Nothing planned for today yet. Add one thing below.',
+              'Nothing planned yet.',
               key: const ValueKey('home_things_empty'),
               style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
             ),

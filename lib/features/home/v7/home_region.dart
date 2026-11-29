@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/ascent_tokens.dart';
+import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 
@@ -11,52 +12,77 @@ class HomeRegion extends StatelessWidget {
   const HomeRegion({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(18),
-    this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 22),
+    this.padding = const EdgeInsets.all(16),
+    this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 20),
+    this.soft = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry margin;
 
+  /// A whisper of blue inside, for the one thing that should stand out
+  /// (the Now card). Every other section is an outline only.
+  final bool soft;
+
   /// Corner radius of every Home section: round and soft.
   static const radius = 28.0;
 
-  /// The section's colour as seen on the page (its soft fill over the
-  /// canvas), for fades that blend a scrolling list into the section.
-  static Color solid(BuildContext context) {
-    final t = context.tokens;
-    return Color.alphaBlend(t.region, t.canvas);
-  }
+  /// The page colour behind a section (sections have no fill), for fades
+  /// that blend a scrolling list into it.
+  static Color solid(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? CalmBluePalette.backdropDark[1]
+      : CalmBluePalette.backdropLight[1];
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    // A 1.2 pt ocean edge (sky into sea) around the soft fill.
     return Padding(
       padding: margin,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [t.oceanTop, t.oceanBottom],
-          ),
+      child: CustomPaint(
+        painter: _OceanOutline(
+          top: t.oceanTop,
+          bottom: t.oceanBottom,
+          fill: soft ? t.action.withValues(alpha: .045) : null,
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(1.2),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: solid(context),
-              borderRadius: BorderRadius.circular(radius - 1.2),
-            ),
-            child: Padding(padding: padding, child: child),
-          ),
-        ),
+        child: Padding(padding: padding, child: child),
       ),
     );
   }
+}
+
+/// A rounded outline drawn with a sky-to-sea gradient, and an optional
+/// faint fill. No box, no shadow: the page shows through.
+class _OceanOutline extends CustomPainter {
+  _OceanOutline({required this.top, required this.bottom, this.fill});
+  final Color top, bottom;
+  final Color? fill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(.6),
+      const Radius.circular(HomeRegion.radius),
+    );
+    if (fill != null) canvas.drawRRect(rrect, Paint()..color = fill!);
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [top, bottom],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_OceanOutline old) =>
+      old.top != top || old.bottom != bottom || old.fill != fill;
 }
 
 /// A section's header row: tinted glyph tile, title, quiet count and an
@@ -134,11 +160,19 @@ class HomeRegionHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         row,
+        // A short tagline, not a sentence: small capitals in the
+        // section's colour.
         Padding(
-          padding: const EdgeInsets.only(left: 34, top: 2),
+          padding: const EdgeInsets.only(left: 34, top: 1),
           child: Text(
-            subtitle!,
-            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            subtitle!.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AscentTextStyles.eyebrow.copyWith(
+              color: c.withValues(alpha: .85),
+              letterSpacing: 1.1,
+              fontSize: 10.5,
+            ),
           ),
         ),
       ],

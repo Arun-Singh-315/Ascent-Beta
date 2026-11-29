@@ -13,8 +13,10 @@ class HomeQuickCapture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return HomeRegion(
+    // No box: a header and the input, straight on the page.
+    return Padding(
       key: const ValueKey('home_quick_capture'),
+      padding: const EdgeInsets.fromLTRB(20, 0, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -22,11 +24,9 @@ class HomeQuickCapture extends StatelessWidget {
             glyph: AscentGlyph.plus,
             title: 'Quick capture',
             tint: t.action,
-            subtitle:
-                'Type anything: a to-do, a reminder, a thought or an expense. '
-                'Ascent puts it in the right place.',
+            subtitle: 'Anything, filed for you',
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           const CaptureCard(bar: true),
         ],
       ),

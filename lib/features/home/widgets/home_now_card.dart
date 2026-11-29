@@ -63,7 +63,8 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
 
     final now = DateTime.now();
     return HomeRegion(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      soft: true,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

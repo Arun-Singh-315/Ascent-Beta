@@ -88,8 +88,6 @@ class _BackdropPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Home is a calm, plain gradient (Home v7): no clouds, no doodle.
-    if (tone == BackdropTone.home) return;
     void cloud(Color c, Offset center, double r, double a) {
       final rect = Rect.fromCircle(center: center, radius: r);
       canvas.drawCircle(
@@ -107,6 +105,23 @@ class _BackdropPainter extends CustomPainter {
 
     final w = size.width, h = size.height;
     final a = dark ? .10 : .26;
+    // Home: a white-to-sky blend with two soft glows (sky and aqua), no
+    // doodle, nothing loud behind the text.
+    if (tone == BackdropTone.home) {
+      cloud(
+        CalmBluePalette.homeGlowSky,
+        Offset(w * .95, h * .04),
+        w * .95,
+        dark ? .08 : .55,
+      );
+      cloud(
+        CalmBluePalette.homeGlowAqua,
+        Offset(-w * .05, h * .42),
+        w * .85,
+        dark ? .05 : .45,
+      );
+      return;
+    }
     final (cloudA, cloudB) = switch (tone) {
       BackdropTone.home => (
         CalmBluePalette.cloudBlue,

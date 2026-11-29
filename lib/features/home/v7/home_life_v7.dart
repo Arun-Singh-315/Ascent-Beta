@@ -96,7 +96,7 @@ class HomeLifeSection extends ConsumerWidget {
           child: HomeRegionHeader(
             glyph: AscentGlyph.life,
             title: 'Life',
-            subtitle: 'Water, medicine, focus, money and your promise.',
+            subtitle: 'Body · mind · money',
             tint: t.care,
             count: onTrackLabel(track),
           ),
@@ -131,15 +131,16 @@ class _Panel extends StatelessWidget {
       padding: _Unpadded.of(context)
           ? EdgeInsets.zero
           : const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      // An outline in the feature's own colour, nothing filled inside.
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Color.alphaBlend(color.withValues(alpha: .05), t.region),
           borderRadius: BorderRadius.circular(28),
           border: Border.all(
-            color: Color.alphaBlend(color.withValues(alpha: .18), t.separator),
+            color: Color.alphaBlend(color.withValues(alpha: .35), t.separator),
+            width: 1.2,
           ),
         ),
-        child: Padding(padding: const EdgeInsets.all(18), child: child),
+        child: Padding(padding: const EdgeInsets.all(16), child: child),
       ),
     );
   }
@@ -675,7 +676,7 @@ class _MedicinePanel extends ConsumerWidget {
           ),
           if (doses.isEmpty) ...[
             const SizedBox(height: 6),
-            const _Line('Nothing due today. Add a whole prescription at once.'),
+            const _Line('Nothing due today.'),
             const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerLeft,
@@ -1258,10 +1259,7 @@ class _PromisePanel extends ConsumerWidget {
               route: '/promises',
             ),
             const SizedBox(height: 6),
-            const _Line(
-              'One small thing, every day. Mark it kept each evening and '
-              'watch the days fill in.',
-            ),
+            const _Line('One small thing, every day.'),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,

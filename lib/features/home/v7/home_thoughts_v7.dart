@@ -121,7 +121,7 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
           HomeRegionHeader(
             glyph: AscentGlyph.mind,
             title: 'Thoughts',
-            subtitle: 'Ideas and notes. Any one can become a to-do.',
+            subtitle: 'Ideas, kept safe',
             tint: t.think,
             count: today == 0 ? null : '$today today',
             trailing: AscentSmallButton.ghost(
@@ -134,10 +134,8 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
           if (chat.isEmpty)
             const _Reply(
               key: ValueKey('home_mind_empty'),
-              lead: 'Write anything here.',
-              rest:
-                  ' It stays on your wall, and you can turn it into a to-do '
-                  'or a reminder later.',
+              lead: 'Write anything.',
+              rest: ' It’s kept here.',
               tone: null,
             )
           else
