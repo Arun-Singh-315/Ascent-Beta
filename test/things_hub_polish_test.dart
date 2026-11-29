@@ -124,7 +124,7 @@ void main() {
         minutes: 30,
       ),
     ]);
-    final play = find.byKey(const ValueKey('activity_action_task_2'));
+    final play = find.byKey(const ValueKey('activity_play_task_2'));
     expect(play, findsOneWidget);
     expect(find.bySemanticsLabel('Start Morning run'), findsOneWidget);
     // The old pill said "Start" on its own line below the title.

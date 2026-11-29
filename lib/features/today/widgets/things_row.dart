@@ -206,15 +206,24 @@ class ThingsRow extends ConsumerWidget {
                   semanticLabel: 'Important',
                 ),
               if (_timed && !done)
-                IconButton(
-                  tooltip: running ? 'Pause' : 'Start',
-                  icon: Icon(
-                    running
-                        ? Icons.pause_circle_outline_rounded
-                        : Icons.play_circle_outline_rounded,
-                    color: g.actionInk,
+                Semantics(
+                  button: true,
+                  label: '${running ? 'Pause' : 'Start'} ${item.title}',
+                  onTap: () => _toggleTimer(context, ref),
+                  excludeSemantics: true,
+                  child: IconButton(
+                    key: ValueKey('activity_play_${item.id}'),
+                    tooltip: running
+                        ? 'Pause ${item.title}'
+                        : 'Start ${item.title}',
+                    icon: Icon(
+                      running
+                          ? Icons.pause_circle_outline_rounded
+                          : Icons.play_circle_outline_rounded,
+                      color: g.actionInk,
+                    ),
+                    onPressed: () => _toggleTimer(context, ref),
                   ),
-                  onPressed: () => _toggleTimer(context, ref),
                 ),
               const SizedBox(width: AppSpace.s4),
             ],
