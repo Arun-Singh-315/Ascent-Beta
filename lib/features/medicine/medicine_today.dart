@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../shared/widgets/scroll_card.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/brand_palette.dart';
@@ -249,9 +251,18 @@ class _DoseDot extends StatelessWidget {
   }
 }
 
-/// All of today's doses in one card, grouped by part of the day. Each row
-/// has a round check: tap to take (or undo). Late and due doses also get a
-/// small menu for Snooze and Skip.
+/// Doses due now or late in [logs] (what "Take all" takes).
+List<MedicineLog> dueDoses(List<MedicineLog> logs, DateTime now) => [
+  for (final l in logs)
+    if (doseState(l, now) == DoseState.due ||
+        doseState(l, now) == DoseState.late)
+      l,
+];
+
+/// Today's doses grouped the way a prescription reads: each course (a care
+/// plan such as "Fever") together, with "Take all" for what is due, then
+/// anything on its own by part of the day. One card; long days scroll
+/// inside it so the screen stays still.
 class MedicineDoseList extends StatelessWidget {
   const MedicineDoseList({
     super.key,
@@ -261,6 +272,9 @@ class MedicineDoseList extends StatelessWidget {
     required this.onToggle,
     required this.onMore,
     this.careLine,
+    this.courseOf,
+    this.onTakeAll,
+    this.fill = false,
   });
   final List<MedicineLog> logs;
   final Map<int, Medicine> byId;
@@ -268,6 +282,13 @@ class MedicineDoseList extends StatelessWidget {
   final ValueChanged<MedicineLog> onToggle;
   final void Function(MedicineLog, Medicine) onMore;
   final String? Function(Medicine)? careLine;
+
+  /// The course a medicine belongs to ("Fever"), or null.
+  final String? Function(Medicine)? courseOf;
+  final ValueChanged<List<MedicineLog>>? onTakeAll;
+
+  /// Fill the height given (inside an Expanded) and scroll inside.
+  final bool fill;
 
   static const parts = ['Morning', 'Afternoon', 'Evening', 'Night'];
 
@@ -282,22 +303,96 @@ class MedicineDoseList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final now = DateTime.now();
     IconData icon(String p) => switch (p) {
       'Morning' => Icons.wb_twilight_rounded,
       'Afternoon' => Icons.wb_sunny_outlined,
       'Evening' => Icons.nightlight_outlined,
-      _ => Icons.bedtime_outlined,
+      'Night' => Icons.bedtime_outlined,
+      _ => Icons.medication_liquid_outlined,
     };
     Color tint(String p) => switch (p) {
       'Morning' => g.amber,
       'Afternoon' => g.actionInk,
       'Evening' => BrandPalette.pillarTint('mind', dark: g.isDark),
-      _ => BrandPalette.pillarTint('assistant', dark: g.isDark),
+      'Night' => BrandPalette.pillarTint('assistant', dark: g.isDark),
+      _ => medicineTint(context),
     };
-    final groups = [
+    // Courses first, then loose doses by part of the day.
+    final courses = <String, List<MedicineLog>>{};
+    final loose = <String, List<MedicineLog>>{};
+    for (final l in logs) {
+      final m = byId[l.medicineId];
+      if (m == null) continue;
+      final c = courseOf?.call(m);
+      if (c != null) {
+        (courses[c] ??= []).add(l);
+      } else {
+        (loose[partOf(l.timeSlot)] ??= []).add(l);
+      }
+    }
+    final groups = <(String, List<MedicineLog>, bool)>[
+      for (final e in courses.entries) (e.key, e.value, true),
       for (final p in parts)
-        (p, logs.where((l) => partOf(l.timeSlot) == p).toList()),
-    ].where((x) => x.$2.isNotEmpty).toList();
+        if (loose[p] case final l?) (p, l, false),
+    ];
+    final rows = <Widget>[];
+    for (final (gi, (title, items, course)) in groups.indexed) {
+      if (gi > 0) {
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
+            child: Divider(height: 1, color: g.line),
+          ),
+        );
+      }
+      final due = dueDoses(items, now);
+      final taken = items.where((l) => l.isTaken).length;
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(
+            top: AppSpace.s4,
+            bottom: AppSpace.s4,
+            right: AppSpace.s8,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: GroupHeader(
+                  key: ValueKey('dose_group_$title'),
+                  icon: icon(course ? '' : title),
+                  tint: tint(course ? '' : title),
+                  title: course ? '$title · $taken/${items.length}' : title,
+                  count: course ? null : items.length,
+                ),
+              ),
+              if (onTakeAll != null && due.length > 1)
+                AscentButton.primary(
+                  key: ValueKey('dose_take_all_$title'),
+                  label: 'Take all ${due.length}',
+                  compact: true,
+                  onPressed: () => onTakeAll!(due),
+                ),
+            ],
+          ),
+        ),
+      );
+      for (final log in items) {
+        if (byId[log.medicineId] case final m?) {
+          rows.add(
+            _DoseRow(
+              key: ValueKey('medicine_dose_${log.id}'),
+              log: log,
+              medicine: m,
+              busy: updating.contains(log.id),
+              careLine: course ? null : careLine?.call(m),
+              onToggle: () => onToggle(log),
+              onMore: () => onMore(log, m),
+            ),
+          );
+        }
+      }
+    }
     return GlassCard(
       key: const ValueKey('medicine_today_board'),
       padding: const EdgeInsets.fromLTRB(
@@ -306,43 +401,19 @@ class MedicineDoseList extends StatelessWidget {
         AppSpace.s8,
         AppSpace.s8,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (gi, (part, items)) in groups.indexed) ...[
-            if (gi > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-                child: Divider(height: 1, color: g.line),
-              ),
-            Padding(
-              padding: const EdgeInsets.only(
-                top: AppSpace.s4,
-                bottom: AppSpace.s4,
-                right: AppSpace.s8,
-              ),
-              child: GroupHeader(
-                key: ValueKey('dose_group_$part'),
-                icon: icon(part),
-                tint: tint(part),
-                title: part,
-                count: items.length,
-              ),
+      child: fill
+          ? ScrollCard(
+              bare: true,
+              fill: true,
+              divider: false,
+              fadeColor: g.surface,
+              itemCount: rows.length,
+              itemBuilder: (_, i) => rows[i],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rows,
             ),
-            for (final log in items)
-              if (byId[log.medicineId] case final m?)
-                _DoseRow(
-                  key: ValueKey('medicine_dose_${log.id}'),
-                  log: log,
-                  medicine: m,
-                  busy: updating.contains(log.id),
-                  careLine: careLine?.call(m),
-                  onToggle: () => onToggle(log),
-                  onMore: () => onMore(log, m),
-                ),
-          ],
-        ],
-      ),
     );
   }
 }

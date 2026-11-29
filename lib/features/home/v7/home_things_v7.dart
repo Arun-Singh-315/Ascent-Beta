@@ -581,7 +581,15 @@ class _Group extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    ?trailing,
+                    if (trailing != null)
+                      Flexible(
+                        flex: 3,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: trailing,
+                        ),
+                      ),
                     AnimatedRotation(
                       turns: open ? -0.25 : 0.25,
                       duration: duration,
@@ -695,6 +703,7 @@ class _ThingRow extends StatelessWidget {
                 ),
               ),
               Expanded(
+                flex: 3,
                 child: Text(
                   item.title,
                   maxLines: 1,
@@ -708,10 +717,17 @@ class _ThingRow extends StatelessWidget {
               ),
               if (meta.isNotEmpty) ...[
                 const SizedBox(width: 8),
-                Text(
-                  meta,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: item.isOverdue ? t.danger : t.labelTertiary,
+                // The date or time gives way before the title does.
+                Flexible(
+                  flex: 2,
+                  child: Text(
+                    meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: item.isOverdue ? t.danger : t.labelTertiary,
+                    ),
                   ),
                 ),
               ],

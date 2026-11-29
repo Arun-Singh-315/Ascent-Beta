@@ -19,6 +19,7 @@ import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/widgets/scroll_card.dart';
 import '../../hydration/hydration_pace.dart';
 import '../../medicine/care_forms.dart' show carePlansProvider;
+import '../../medicine/medicine_today.dart' show dueDoses;
 import '../../promises/promise_copy.dart';
 import '../../promises/promise_sheet.dart';
 import '../../promises/widgets/promise_hero.dart' show PromiseHero;
@@ -609,6 +610,29 @@ class _MedicinePanel extends ConsumerWidget {
     );
   }
 
+  Future<void> _takeAll(
+    BuildContext context,
+    WidgetRef ref,
+    List<MedicineLog> due,
+  ) async {
+    HapticFeedback.lightImpact();
+    final service = ref.read(medicineServiceProvider);
+    for (final d in due) {
+      await service.toggleDose(d.id, true);
+    }
+    if (!context.mounted) return;
+    AscentSnackBar.show(
+      context,
+      message: '${due.length} doses taken',
+      actionLabel: 'Undo',
+      onAction: () async {
+        for (final d in due) {
+          await service.toggleDose(d.id, false);
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
@@ -745,9 +769,13 @@ class _MedicinePanel extends ConsumerWidget {
               itemBuilder: (context, i) {
                 final (name, list) = groups[i];
                 final done = list.where((d) => d.isTaken).length;
+                final due = dueDoses(list, now);
                 return _CourseLine(
                   key: ValueKey('home_course_$name'),
                   name: name,
+                  onTakeAll: due.length > 1
+                      ? () => _takeAll(context, ref, due)
+                      : null,
                   states: [
                     for (final d in list)
                       d.isTaken
@@ -773,9 +801,13 @@ class _CourseLine extends StatelessWidget {
     required this.name,
     required this.states,
     required this.count,
+    this.onTakeAll,
   });
   final String name, count;
   final List<_DotState> states;
+
+  /// Takes every due dose of this course in one tap (a whole pack).
+  final VoidCallback? onTakeAll;
 
   @override
   Widget build(BuildContext context) {
@@ -804,6 +836,20 @@ class _CourseLine extends StatelessWidget {
               count,
               style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
             ),
+            if (onTakeAll != null) ...[
+              const SizedBox(width: 6),
+              Flexible(
+                flex: 3,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: AscentSmallButton.filled(
+                    key: ValueKey('home_course_take_all_$name'),
+                    label: 'Take all',
+                    onPressed: onTakeAll,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

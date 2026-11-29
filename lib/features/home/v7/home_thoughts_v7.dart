@@ -179,7 +179,6 @@ class _DayLabel extends StatelessWidget {
   );
 }
 
-
 /// Ascent's reply: left-aligned, outlined, the fact in bold and colour.
 class _Reply extends StatelessWidget {
   const _Reply({

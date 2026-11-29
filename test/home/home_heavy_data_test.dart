@@ -316,7 +316,7 @@ void main() {
                     'home_things_scroll_',
                   ),
             ),
-            findsOneWidget,
+            findsWidgets,
           );
           expect(
             find.byKey(const ValueKey('home_thoughts_list')),

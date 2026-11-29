@@ -11,6 +11,11 @@ import '../../shared/widgets/glass_surface.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+
+import '../../app/theme/ascent_tokens.dart';
+
+import '../../shared/widgets/glass_card.dart';
+import '../../shared/widgets/scroll_card.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -110,6 +115,40 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
       }
     } finally {
       if (mounted) setState(() => _updating.remove(log.id));
+    }
+  }
+
+  /// Takes every due or late dose in [logs] at once (a whole course, like
+  /// four medicines for one illness), with one Undo.
+  Future<void> _takeAll(List<MedicineLog> logs) async {
+    final now = DateTime.now();
+    final due = [
+      for (final l in logs)
+        if (doseState(l, now) == DoseState.due ||
+            doseState(l, now) == DoseState.late)
+          l,
+    ];
+    if (due.isEmpty) return;
+    HapticFeedback.lightImpact();
+    final service = ref.read(medicineServiceProvider);
+    try {
+      for (final l in due) {
+        await service.toggleDose(l.id, true);
+      }
+      if (!mounted) return;
+      showUndoSnackbar(
+        context,
+        message: '${due.length} doses taken',
+        onUndo: () async {
+          for (final l in due) {
+            await service.toggleDose(l.id, false);
+          }
+        },
+      );
+    } catch (_) {
+      if (mounted) {
+        AscentSnackBar.error(context, message: 'Could not take these doses.');
+      }
     }
   }
 
@@ -695,6 +734,133 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     );
   }
 
+  final _open = <int>{};
+
+  /// Every medicine as a compact row, grouped by course, in one card that
+  /// scrolls inside itself. Tap a row for its full details and actions.
+  Widget _shelf(List<Medicine> medicines, Map<int, CarePlan> plans) {
+    final t = context.tokens;
+    final groups = <String, List<Medicine>>{};
+    for (final m in medicines) {
+      final key = plans[m.carePlanId]?.title ?? 'On their own';
+      (groups[key] ??= []).add(m);
+    }
+    final ordered = groups.entries.toList()
+      ..sort(
+        (a, b) => a.key == 'On their own'
+            ? 1
+            : b.key == 'On their own'
+            ? -1
+            : 0,
+      );
+    final rows = <Widget>[
+      for (final (gi, e) in ordered.indexed) ...[
+        Padding(
+          padding: EdgeInsets.only(top: gi == 0 ? 4 : 16, bottom: 4),
+          child: Text(
+            '${e.key.toUpperCase()}  ${e.value.length}',
+            style: AscentTextStyles.eyebrow.copyWith(color: t.labelTertiary),
+          ),
+        ),
+        for (final m in e.value)
+          _compactMedicine(m, solo: medicines.length == 1),
+      ],
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: GlassCard(
+        key: const ValueKey('medicine_shelf'),
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+        child: ScrollCard(
+          bare: true,
+          fill: true,
+          divider: false,
+          fadeColor: context.glass.surface,
+          itemCount: rows.length,
+          itemBuilder: (_, i) => rows[i],
+        ),
+      ),
+    );
+  }
+
+  Widget _compactMedicine(Medicine m, {bool solo = false}) {
+    final t = context.tokens;
+    // A single medicine has nothing to fold: show it whole.
+    final open = solo || _open.contains(m.id);
+    List<String> times = [];
+    try {
+      times = (jsonDecode(m.scheduledTimes) as List).cast<String>()..sort();
+    } catch (_) {}
+    final when = times.map(MedicineService.formatTimeSlot).join(', ');
+    final low = m.stockCount != null && m.stockCount! <= 5;
+    return Column(
+      key: ValueKey('medicine_row_${m.id}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () =>
+              setState(() => open ? _open.remove(m.id) : _open.add(m.id)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        m.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.label.copyWith(
+                          color: m.isActive ? t.label : t.labelTertiary,
+                        ),
+                      ),
+                      Text(
+                        [m.dosage, if (when.isNotEmpty) when].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (low)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      '${m.stockCount} left',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.warning,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                AnimatedRotation(
+                  turns: open ? 0.25 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    color: t.labelTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (open)
+          Padding(
+            padding: const EdgeInsets.only(right: 8, bottom: 8),
+            child: _medicine(m),
+          ),
+      ],
+    );
+  }
+
   Widget _emptyMedicines() => Column(
     children: [
       Text(
@@ -747,8 +913,9 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
         ),
         data: (allMedicines) {
           // Whose medicine is it? Medicines without a care plan are "Me".
-          final plans = {
-            for (final p in ref.watch(carePlansProvider).value ?? const [])
+          final plans = <int, CarePlan>{
+            for (final p
+                in ref.watch(carePlansProvider).value ?? const <CarePlan>[])
               p.id: p,
           };
           String personOf(Medicine m) {
@@ -826,31 +993,94 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
               Expanded(
                 child: _view == 2
                     ? const CarePlansView()
-                    : ListView(
-                        key: ValueKey(_showMedicines),
+                    : medicines.isEmpty
+                    ? ListView(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                        children: [
-                          if (!_showMedicines) ...[
-                            if (today.hasError)
-                              AscentButton.ghost(
-                                label: 'Couldn’t load today’s doses. Try again',
-                                onPressed: () => ref.invalidate(
-                                  todayMedicineLogsStreamProvider,
+                        children: [_surface(child: _emptyMedicines())],
+                      )
+                    : !_showMedicines
+                    // One view: the dose to take now stays put, and the
+                    // day's doses scroll inside their own card. On a short
+                    // screen or with large text the page scrolls instead,
+                    // so the list never gets squeezed.
+                    ? LayoutBuilder(
+                        builder: (context, box) {
+                          final roomy =
+                              box.maxHeight >= 560 &&
+                              MediaQuery.textScalerOf(context).scale(1) < 1.3;
+                          if (roomy) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (today.hasError)
+                                  AscentButton.ghost(
+                                    label:
+                                        'Couldn’t load today’s doses. Try again',
+                                    onPressed: () => ref.invalidate(
+                                      todayMedicineLogsStreamProvider,
+                                    ),
+                                  ),
+                                if (today.hasValue)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      16,
+                                      16,
+                                      0,
+                                    ),
+                                    child: MedicineTodayHero(
+                                      logs: logs,
+                                      byId: byId,
+                                      updating: _updating,
+                                      onTake: _toggleDose,
+                                      onSnooze: (log) => _snoozeDose(
+                                        log,
+                                        const Duration(minutes: 30),
+                                      ),
+                                    ),
+                                  ),
+                                if (logs.isNotEmpty)
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        12,
+                                        16,
+                                        16,
+                                      ),
+                                      child: MedicineDoseList(
+                                        fill: true,
+                                        logs: logs,
+                                        byId: byId,
+                                        updating: _updating,
+                                        onToggle: _toggleDose,
+                                        onMore: _doseMenu,
+                                        careLine: _careLine,
+                                        courseOf: (m) =>
+                                            plans[m.carePlanId]?.title,
+                                        onTakeAll: _takeAll,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          }
+                          return ListView(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                            children: [
+                              if (today.hasValue)
+                                MedicineTodayHero(
+                                  logs: logs,
+                                  byId: byId,
+                                  updating: _updating,
+                                  onTake: _toggleDose,
+                                  onSnooze: (log) => _snoozeDose(
+                                    log,
+                                    const Duration(minutes: 30),
+                                  ),
                                 ),
-                              ),
-                            if (medicines.isNotEmpty && today.hasValue) ...[
-                              MedicineTodayHero(
-                                logs: logs,
-                                byId: byId,
-                                updating: _updating,
-                                onTake: _toggleDose,
-                                onSnooze: (log) => _snoozeDose(
-                                  log,
-                                  const Duration(minutes: 30),
-                                ),
-                              ),
                               if (logs.isNotEmpty) ...[
-                                const SizedBox(height: 28),
+                                const SizedBox(height: 16),
                                 MedicineDoseList(
                                   logs: logs,
                                   byId: byId,
@@ -858,29 +1088,15 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                                   onToggle: _toggleDose,
                                   onMore: _doseMenu,
                                   careLine: _careLine,
+                                  courseOf: (m) => plans[m.carePlanId]?.title,
+                                  onTakeAll: _takeAll,
                                 ),
                               ],
                             ],
-                            if (medicines.isEmpty) _emptyMedicines(),
-                          ],
-                          if (_showMedicines) ...[
-                            CareHero(
-                              compact: true,
-                              eyebrow: 'Your medicine shelf',
-                              title: 'A routine,\nwith room for you.',
-                            ),
-                            const CareSectionHeading(
-                              'Your medicines',
-                              icon: Icons.medication_outlined,
-                            ),
-                            if (medicines.isEmpty)
-                              _surface(child: _emptyMedicines())
-                            else
-                              for (final medicine in medicines)
-                                _medicine(medicine),
-                          ],
-                        ],
-                      ),
+                          );
+                        },
+                      )
+                    : _shelf(medicines, plans),
               ),
             ],
           );
