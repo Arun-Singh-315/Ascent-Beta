@@ -544,7 +544,7 @@ class _Money extends ConsumerWidget {
                             runSpacing: AppSpace.s4,
                             children: [
                               Text(
-                                '${_who(trip, s.from)} pay${s.from == trip.me?.id ? '' : 's'} ${trip.nameOf(s.to)} ${rupees(s.amount)}',
+                                '${_who(trip, s.from)} pay${s.from == trip.me?.id ? '' : 's'} ${s.to == trip.me?.id ? 'you' : trip.nameOf(s.to)} ${rupees(s.amount)}',
                                 style: AscentTextStyles.body.copyWith(
                                   color: g.ink,
                                 ),

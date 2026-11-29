@@ -196,7 +196,7 @@ class TripSummary extends ConsumerWidget {
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
                                 '${trip.nameOf(x.from)} pays '
-                                '${trip.nameOf(x.to)} ${rupees(x.amount)}',
+                                '${x.to == trip.me?.id ? 'you' : trip.nameOf(x.to)} ${rupees(x.amount)}',
                                 style: AscentTextStyles.row.copyWith(
                                   color: t.label,
                                 ),

@@ -557,7 +557,7 @@ class _PlaceCard extends ConsumerWidget {
               style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
             ),
           ),
-        if (problemText != null || !visit.named && !locating) ...[
+        if (!visit.named && !locating) ...[
           const SizedBox(height: AppSpace.s12),
           if (problemText != null)
             Text(

@@ -671,23 +671,33 @@ class TravelService {
     Value<String?> kind = const Value.absent(),
     Value<String?> weather = const Value.absent(),
     LocationFix? fix,
-  }) => (db.update(db.visitTable)..where((v) => v.id.equals(id))).write(
-    VisitTableCompanion(
-      weather: weather,
-      lat: fix == null ? const Value.absent() : Value(fix.lat),
-      lon: fix == null ? const Value.absent() : Value(fix.lon),
-      name: name == null
-          ? const Value.absent()
-          : Value(_clean(name, 'Name this place.')),
-      named: name == null ? const Value.absent() : const Value(true),
-      area: area,
-      note: note,
-      rating: rating,
-      tripId: tripId,
-      kind: kind,
-      updatedAt: Value(clock()),
-    ),
-  );
+  }) async {
+    // A new name with no kind yet picks one ("Baga Beach" is nature).
+    if (name != null && !kind.present) {
+      final current = await visit(id);
+      if (current != null && current.kind == null) {
+        final guess = guessPlaceKind(name);
+        if (guess != null) kind = Value(guess);
+      }
+    }
+    await (db.update(db.visitTable)..where((v) => v.id.equals(id))).write(
+      VisitTableCompanion(
+        weather: weather,
+        lat: fix == null ? const Value.absent() : Value(fix.lat),
+        lon: fix == null ? const Value.absent() : Value(fix.lon),
+        name: name == null
+            ? const Value.absent()
+            : Value(_clean(name, 'Name this place.')),
+        named: name == null ? const Value.absent() : const Value(true),
+        area: area,
+        note: note,
+        rating: rating,
+        tripId: tripId,
+        kind: kind,
+        updatedAt: Value(clock()),
+      ),
+    );
+  }
 
   /// Home stops asking about this visit.
   Future<void> settleVisit(String id, {bool settled = true}) =>

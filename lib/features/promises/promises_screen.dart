@@ -421,8 +421,14 @@ class _CompactPromise extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     [
-                      promiseDayLabel(p),
-                      if (p.streak > 1) '${p.streak}-day streak',
+                      if (p.weekly)
+                        '${p.weekDone}/${p.weekTarget} this week'
+                      else
+                        promiseDayLabel(p),
+                      if (p.streak > 1)
+                        p.weekly
+                            ? '${p.streak}-week streak'
+                            : '${p.streak}-day streak',
                     ].join(' · '),
                     style: AscentTextStyles.meta.copyWith(color: t.commit),
                   ),
@@ -453,7 +459,7 @@ class _CompactPromise extends ConsumerWidget {
               const SizedBox.shrink()
             else if (p.answeredToday)
               Text(
-                p.keptToday ? 'Kept' : 'Not today',
+                p.keptToday ? promiseKindCopy(view.kind).kept : 'Not today',
                 style: AscentTextStyles.meta.copyWith(
                   color: p.keptToday ? t.success : t.labelSecondary,
                   fontWeight: FontWeight.w600,
@@ -462,8 +468,12 @@ class _CompactPromise extends ConsumerWidget {
             else
               AscentButton.primary(
                 key: ValueKey('promise_row_kept_${view.id}'),
-                label: 'Kept it',
-                icon: AppIcons.check,
+                label: view.kind == PromiseKind.weekly
+                    ? '+1 today'
+                    : promiseKindCopy(view.kind).kept,
+                icon: view.kind == PromiseKind.weekly
+                    ? AppIcons.add
+                    : AppIcons.check,
                 compact: true,
                 onPressed: () => answerPromise(context, ref, view, 'kept'),
               ),
