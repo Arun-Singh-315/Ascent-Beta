@@ -15,6 +15,12 @@ enum AscentSmallButtonStyle {
 
   /// Text only, in the action colour ("Select", "Move to today").
   ghost,
+
+  /// On a dark navy surface: white fill, navy label (the main action).
+  inverse,
+
+  /// On a dark navy surface: a faint white edge, white label.
+  inverseQuiet,
 }
 
 /// Home v7's small 32 pt button. The drawn shape is small; the tap area is
@@ -86,6 +92,12 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
         Colors.transparent,
         widget.color ?? t.action,
         Colors.transparent,
+      ),
+      AscentSmallButtonStyle.inverse => (t.onAction, t.actionFill, t.onAction),
+      AscentSmallButtonStyle.inverseQuiet => (
+        Colors.transparent,
+        t.onAction,
+        t.onAction.withValues(alpha: .35),
       ),
     };
     final reduce = MediaQuery.disableAnimationsOf(context);

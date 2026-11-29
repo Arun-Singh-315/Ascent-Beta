@@ -93,6 +93,17 @@ String _hint(CaptureTarget? t) => switch (t) {
   CaptureTarget.money => 'e.g. 250 lunch',
 };
 
+/// The capture bar's example, suited to the time of day: plan in the
+/// morning, jot things down in the day, settle up in the evening, park it
+/// at night.
+String captureHintFor(DateTime now) {
+  final h = now.hour;
+  if (h >= 5 && h < 12) return 'Plan your day: gym 7am, call mom at 6';
+  if (h >= 12 && h < 17) return 'A to-do, a thought, or ₹ spent';
+  if (h >= 17 && h < 21) return 'Anything to remember? ₹250 dinner…';
+  return 'Note it now, deal with it tomorrow';
+}
+
 /// "Today 6:00 pm", "Tomorrow", "Fri 12 Dec", or `null` for no date.
 String? captureWhen(CaptureDraft d, DateTime now) {
   final at = d.at;
@@ -331,7 +342,7 @@ class _CaptureCardState extends ConsumerState<CaptureCard> {
       focusNode: _focus,
       autofocus: widget.autofocus,
       hintText: widget.bar && _target == null
-          ? 'Write it down: call mom at 6, ₹250 lunch'
+          ? captureHintFor(DateTime.now())
           : _hint(_target),
       minLines: 1,
       maxLines: 5,

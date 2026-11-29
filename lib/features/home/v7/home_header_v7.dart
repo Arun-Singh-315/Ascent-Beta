@@ -14,6 +14,7 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../model/home_day_provider.dart';
+import '../widgets/home_now_card.dart';
 import '../widgets/home_weather.dart';
 
 /// Home v7 masthead: date and weather, theme toggle, avatar, then the
@@ -226,7 +227,11 @@ class _Avatar extends StatelessWidget {
 /// The navy summary panel: three rings (things, water, focus), the three
 /// values with their change against yesterday, and one insight underneath.
 class HomeSummaryPanel extends ConsumerWidget {
-  const HomeSummaryPanel({super.key});
+  const HomeSummaryPanel({super.key, this.showNow = true});
+
+  /// Shows what to do now inside the card (Home). Off where only the
+  /// numbers are wanted.
+  final bool showNow;
 
   static const _ringColors = [
     CalmBluePalette.ringThings,
@@ -300,7 +305,16 @@ class HomeSummaryPanel extends ConsumerWidget {
                 Expanded(child: lines),
               ],
             ),
-          const SizedBox(height: 12),
+          // What to do now, in the same card: one place for the day.
+          const SizedBox(height: 14),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: CalmBluePalette.summaryDivider,
+          ),
+          const SizedBox(height: 14),
+          if (showNow) const HomeNowCard(onNavy: true),
+          if (showNow) const SizedBox(height: 14),
           const Divider(
             height: 1,
             thickness: 1,

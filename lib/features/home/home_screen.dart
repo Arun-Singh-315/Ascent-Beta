@@ -22,12 +22,11 @@ import 'widgets/home_unlock_next_card.dart';
 import 'daily_checkin_card.dart';
 import '../../core/providers/time_tracking_provider.dart';
 import '../../core/streak/study_streak_provider.dart';
+import '../capture/capture_card.dart';
 import 'v7/home_header_v7.dart';
-import 'v7/home_capture_v7.dart';
 import 'v7/home_life_v7.dart';
 import 'v7/home_things_v7.dart';
 import 'v7/home_thoughts_v7.dart';
-import 'widgets/home_now_card.dart';
 import 'home_customization_sheet.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
 import 'widgets/home_feed_entrance.dart';
@@ -277,7 +276,20 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   HomeMasthead(name: profile?.name ?? ''),
-                                  const HomeSummaryPanel(),
+                                  // Capture first, right under the hello:
+                                  // seen without scrolling.
+                                  const Padding(
+                                    padding: EdgeInsets.only(
+                                      top: AppSpace.s16,
+                                      bottom: AppSpace.s16,
+                                    ),
+                                    child: CaptureCard(bar: true),
+                                  ),
+                                  // The day and what to do now, one card.
+                                  KeyedSubtree(
+                                    key: _sectionKeys[0],
+                                    child: const HomeSummaryPanel(),
+                                  ),
                                 ],
                               ),
                             ),
@@ -285,18 +297,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
 
                           const SizedBox(height: AppSpace.s16),
 
-                          // 2. Now card: the single "what should I do now?"
-                          // answer (CLAUDE.md §5.1).
-                          KeyedSubtree(
-                            key: _sectionKeys[0],
-                            child: const HomeFeedEntrance(
-                              index: 0,
-                              child: HomeNowCard(),
-                            ),
-                          ),
 
-                          // Quick capture, explained: one box for anything.
-                          const HomeQuickCapture(),
 
                           // The main features first: Things, then Thoughts,
                           // then Life. Each appears once.

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../../../app/theme/ascent_tokens.dart';
+import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
@@ -18,7 +19,11 @@ export '../model/now_focus.dart';
 
 /// Home's "what should I do now?" card. One focus, one primary action.
 class HomeNowCard extends ConsumerStatefulWidget {
-  const HomeNowCard({super.key});
+  const HomeNowCard({super.key, this.onNavy = false});
+
+  /// Drawn inside Home's navy summary card (one card for the day and what
+  /// to do now): white text, white buttons, no frame and no rail.
+  final bool onNavy;
 
   @override
   ConsumerState<HomeNowCard> createState() => _HomeNowCardState();
@@ -26,6 +31,24 @@ class HomeNowCard extends ConsumerStatefulWidget {
 
 class _HomeNowCardState extends ConsumerState<HomeNowCard> {
   bool _busy = false;
+
+  Widget _main(String label, VoidCallback? onPressed) => AscentSmallButton(
+    label: label,
+    style: widget.onNavy
+        ? AscentSmallButtonStyle.inverse
+        : AscentSmallButtonStyle.filled,
+    onPressed: onPressed,
+  );
+
+  Widget _quiet(String label, VoidCallback? onPressed, {String? semantic}) =>
+      AscentSmallButton(
+        label: label,
+        semanticLabel: semantic,
+        style: widget.onNavy
+            ? AscentSmallButtonStyle.inverseQuiet
+            : AscentSmallButtonStyle.plain,
+        onPressed: onPressed,
+      );
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -62,66 +85,67 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
     );
 
     final now = DateTime.now();
+    final body = _OnNavy(
+      onNavy: widget.onNavy,
+      child: AnimatedSwitcher(
+        duration: Duration(
+          milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 280,
+        ),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 0.04),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(
+          key: ValueKey(
+            '${focus.kind}-${focus.activity?.id}-${focus.reminder?.id}',
+          ),
+          child: switch (focus.kind) {
+            NowFocusKind.session => _SessionNow(onNavy: widget.onNavy),
+            NowFocusKind.overdueReminder => _reminderNow(context, focus),
+            NowFocusKind.activity => _activityNow(context, focus, now),
+            NowFocusKind.allDone => _NowShell(
+              eyebrow: 'All done',
+              tone: _Tone.success,
+              title: 'Everything for today is done',
+              meta: 'Add something else, or enjoy the time.',
+              primary: _quiet(
+                'Add something',
+                () => AddActivitySheet.show(context),
+              ),
+            ),
+            NowFocusKind.empty => _NowShell(
+              eyebrow: 'Now',
+              tone: _Tone.action,
+              title: 'Your day is wide open',
+              meta: 'Add one thing and it waits here for you.',
+              primary: _main(
+                'Plan your day',
+                () => AddActivitySheet.show(context),
+              ),
+            ),
+          },
+        ),
+      ),
+    );
+    if (widget.onNavy) return body;
     return HomeRegion(
       soft: true,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AnimatedSwitcher(
-            duration: Duration(
-              milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 280,
-            ),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            layoutBuilder: (current, previous) => Stack(
-              alignment: Alignment.topCenter,
-              children: [...previous, ?current],
-            ),
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween(
-                  begin: const Offset(0, 0.04),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
-              ),
-            ),
-            child: KeyedSubtree(
-              key: ValueKey(
-                '${focus.kind}-${focus.activity?.id}-${focus.reminder?.id}',
-              ),
-              child: switch (focus.kind) {
-                NowFocusKind.session => const _SessionNow(),
-                NowFocusKind.overdueReminder => _reminderNow(context, focus),
-                NowFocusKind.activity => _activityNow(context, focus, now),
-                NowFocusKind.allDone => _NowShell(
-                  eyebrow: 'All done',
-                  tone: _Tone.success,
-                  title: 'Everything for today is done',
-                  meta: 'Add something else, or enjoy the time.',
-                  primary: AscentSmallButton(
-                    label: 'Add something',
-                    onPressed: () => AddActivitySheet.show(context),
-                  ),
-                ),
-                NowFocusKind.empty => _NowShell(
-                  eyebrow: 'Now',
-                  tone: _Tone.action,
-                  title: 'Your day is wide open',
-                  meta: 'Add one thing and it waits here for you.',
-                  primary: AscentSmallButton.filled(
-                    label: 'Plan your day',
-                    onPressed: () => AddActivitySheet.show(context),
-                  ),
-                ),
-              },
-            ),
-          ),
-          const SizedBox(height: 10),
-          const _DayRail(),
-        ],
+        children: [body, const SizedBox(height: 10), const _DayRail()],
       ),
     );
   }
@@ -134,10 +158,7 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
       title: r.title,
       meta: 'Reminder',
       next: focus.next,
-      primary: AscentSmallButton.filled(
-        label: 'Review',
-        onPressed: () => context.push('/reminders'),
-      ),
+      primary: _main('Review', () => context.push('/reminders')),
     );
   }
 
@@ -167,14 +188,11 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
     // Lectures come from the retired Learning screens; their old sessions
     // can still appear, so they open their actions instead of a dead route.
     if (lecture || (focus.isLater && !timed)) {
-      primary = AscentSmallButton(
-        label: 'Details',
-        onPressed: () => showActivityActions(context, ref, a),
-      );
+      primary = _quiet('Details', () => showActivityActions(context, ref, a));
     } else if (timed) {
-      primary = AscentSmallButton.filled(
-        label: a.status == TodayActivityStatus.paused ? 'Resume' : 'Start',
-        onPressed: _busy
+      primary = _main(
+        a.status == TodayActivityStatus.paused ? 'Resume' : 'Start',
+        _busy
             ? null
             : () => _run(
                 () => ref
@@ -188,9 +206,9 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
               ),
       );
     } else {
-      primary = AscentSmallButton.filled(
-        label: medicine ? 'Taken' : 'Done',
-        onPressed: _busy
+      primary = _main(
+        medicine ? 'Taken' : 'Done',
+        _busy
             ? null
             : () => _run(() => completeActivityWithUndo(context, ref, a)),
       );
@@ -208,10 +226,10 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
       countdown: at != null && at.isAfter(now) ? _countdown(at, now) : null,
       next: focus.next,
       primary: primary,
-      secondary: AscentSmallButton(
-        label: 'More',
-        semanticLabel: 'More actions for ${a.title}',
-        onPressed: () => showActivityActions(context, ref, a),
+      secondary: _quiet(
+        'More',
+        () => showActivityActions(context, ref, a),
+        semantic: 'More actions for ${a.title}',
       ),
     );
   }
@@ -219,7 +237,8 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
 
 /// Live running/paused session: ticks every second, scoped to this widget.
 class _SessionNow extends ConsumerWidget {
-  const _SessionNow();
+  const _SessionNow({this.onNavy = false});
+  final bool onNavy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -232,8 +251,11 @@ class _SessionNow extends ConsumerWidget {
       title: title,
       meta: 'Notifications stay quiet until it ends',
       countdown: (s.formattedTime, s.isPaused ? 'paused' : 'so far'),
-      primary: AscentSmallButton.filled(
+      primary: AscentSmallButton(
         label: s.isPaused ? 'Resume' : 'Pause',
+        style: onNavy
+            ? AscentSmallButtonStyle.inverse
+            : AscentSmallButtonStyle.filled,
         onPressed: () {
           HapticFeedback.lightImpact();
           s.isPaused ? tracker.resumeSession() : tracker.pauseSession();
@@ -241,6 +263,9 @@ class _SessionNow extends ConsumerWidget {
       ),
       secondary: AscentSmallButton(
         label: 'Open',
+        style: onNavy
+            ? AscentSmallButtonStyle.inverseQuiet
+            : AscentSmallButtonStyle.plain,
         onPressed: () => context.push('/focus'),
       ),
     );
@@ -275,12 +300,22 @@ class _NowShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final accent = switch (tone) {
-      _Tone.action => t.action,
-      _Tone.soon => t.warning,
-      _Tone.danger => t.danger,
-      _Tone.success => t.success,
-    };
+    final navy = _OnNavy.of(context);
+    final accent = navy
+        ? switch (tone) {
+            _Tone.action => CalmBluePalette.summarySoft,
+            _Tone.soon => CalmBluePalette.ringFocus,
+            _Tone.danger => CalmBluePalette.summaryDown,
+            _Tone.success => CalmBluePalette.summaryUp,
+          }
+        : switch (tone) {
+            _Tone.action => t.action,
+            _Tone.soon => t.warning,
+            _Tone.danger => t.danger,
+            _Tone.success => t.success,
+          };
+    final ink = navy ? CalmBluePalette.summaryInk : t.label;
+    final quiet = navy ? CalmBluePalette.summaryMuted : t.labelTertiary;
     return Semantics(
       container: true,
       label: '$eyebrow: $title',
@@ -304,7 +339,7 @@ class _NowShell extends StatelessWidget {
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AscentTextStyles.nowTitle.copyWith(color: t.label),
+                      style: AscentTextStyles.nowTitle.copyWith(color: ink),
                     ),
                     if (meta != null) ...[
                       const SizedBox(height: 2),
@@ -312,9 +347,7 @@ class _NowShell extends StatelessWidget {
                         meta!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.labelTertiary,
-                        ),
+                        style: AscentTextStyles.meta.copyWith(color: quiet),
                       ),
                     ],
                   ],
@@ -332,9 +365,7 @@ class _NowShell extends StatelessWidget {
                     ),
                     Text(
                       unit.toUpperCase(),
-                      style: AscentTextStyles.eyebrow.copyWith(
-                        color: t.labelTertiary,
-                      ),
+                      style: AscentTextStyles.eyebrow.copyWith(color: quiet),
                     ),
                   ],
                 ),
@@ -356,9 +387,7 @@ class _NowShell extends StatelessWidget {
                         maxLines: 1,
                         textAlign: TextAlign.end,
                         overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.labelTertiary,
-                        ),
+                        style: AscentTextStyles.meta.copyWith(color: quiet),
                       ),
               ),
             ],
@@ -535,3 +564,13 @@ String _titleCase(String s) => s
     .where((w) => w.isNotEmpty)
     .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
     .join(' ');
+
+/// Marks Now content that sits on the navy summary card.
+class _OnNavy extends InheritedWidget {
+  const _OnNavy({required this.onNavy, required super.child});
+  final bool onNavy;
+  static bool of(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<_OnNavy>()?.onNavy ?? false;
+  @override
+  bool updateShouldNotify(_OnNavy old) => old.onNavy != onNavy;
+}
