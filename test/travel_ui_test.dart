@@ -175,12 +175,15 @@ void main() {
     await t.pumpWidget(app(opener(showHereSheet)));
     await t.tap(find.text('go'));
     await flush(t);
-    expect(find.text('Where are you?'), findsOneWidget);
+    // Saved at once anyway; the story asks for a name.
+    expect(find.byKey(const ValueKey('place_name_it')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('place_name_it')));
+    await flush(t);
     await t.enterText(
-      find.byKey(const ValueKey('visit_manual_name')),
+      find.byKey(const ValueKey('place_rename_field')),
       'baga beach',
     );
-    await t.tap(find.byKey(const ValueKey('visit_manual_save')));
+    await t.tap(find.byKey(const ValueKey('place_rename_save')));
     await flush(t);
     expect(
       (await t.runAsync(() => travel.visits()))!.single.name,
@@ -202,17 +205,18 @@ void main() {
     await flush(t);
     await t.enterText(find.byKey(const ValueKey('bill_amount')), '1500');
     await t.tap(find.byKey(const ValueKey('bill_payer_Ravi')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('step_flow_next')));
+    await flush(t);
+    // Step 2: leave Neha out; each share shows live.
     await t.tap(find.byKey(const ValueKey('bill_share_Neha')));
     await t.pump();
-    expect(
-      find.text(
-        'Dinner: ₹1,500 paid by Ravi, ₹750 each for 2 people. '
-        'Settle up shows who pays whom.',
-      ),
-      findsOneWidget,
-    );
-    await t.ensureVisible(find.byKey(const ValueKey('bill_save')));
-    await t.tap(find.byKey(const ValueKey('bill_save')));
+    expect(find.text('₹750'), findsNWidgets(2));
+    await t.tap(find.byKey(const ValueKey('step_flow_next')));
+    await flush(t);
+    // Step 3: check, then save.
+    expect(find.text('Save bill'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('step_flow_next')));
     await flush(t);
     expect(find.byType(BillSheet), findsNothing);
     final trip = (await t.runAsync(() => travel.trip(id)))!;
@@ -237,7 +241,7 @@ void main() {
     }))!;
     await t.pumpWidget(app(TripScreen(id: id, tab: TripTab.money)));
     await flush(t);
-    expect(find.text('You pay Ravi'), findsOneWidget);
+    expect(find.text('You pay Ravi ₹2,000'), findsOneWidget);
     expect(find.text('₹2,000'), findsWidgets);
     await t.ensureVisible(find.byKey(const ValueKey('trip_settle')));
     await t.pump();

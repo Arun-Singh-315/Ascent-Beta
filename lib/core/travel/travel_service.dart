@@ -918,6 +918,46 @@ class TravelService {
     );
   }
 
+  /// Records one settle-up payment ([s.from] paid [s.to]). Returns its id
+  /// (for Undo).
+  Future<String> markPaid(String tripId, Settlement s) async {
+    final view = await trip(tripId);
+    final now = clock();
+    final id = newUuid();
+    await db.transaction(() async {
+      await db
+          .into(db.tripExpenseTable)
+          .insert(
+            TripExpenseTableCompanion.insert(
+              id: id,
+              tripId: Value(tripId),
+              title:
+                  '${view?.nameOf(s.from) ?? 'Someone'} paid '
+                  '${view?.nameOf(s.to) ?? 'someone'}',
+              amount: s.amount,
+              paidBy: Value(s.from),
+              kind: const Value('settlement'),
+              at: now,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.tripShareTable)
+          .insert(
+            TripShareTableCompanion.insert(
+              id: newUuid(),
+              expenseId: id,
+              personId: s.to,
+              amount: s.amount,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+    });
+    return id;
+  }
+
   /// Records the settle-up payments so every balance returns to zero.
   /// Returns the ids of the pay-back rows (for Undo).
   Future<List<String>> markSettled(String tripId) async {

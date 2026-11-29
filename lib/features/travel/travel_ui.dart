@@ -13,15 +13,15 @@ import '../../app/theme/text_styles.dart';
 Color travelTint(BuildContext context) =>
     BrandPalette.pillarTint('travel', dark: context.glass.isDark);
 
-/// "₹1,250" (no paise when whole), "–" for nothing.
+/// "₹1,250", whole rupees (shares like ₹3,483.34 read as ₹3,483); "–"
+/// for nothing.
 String rupees(double? v) {
-  if (v == null || v == 0) return '–';
-  final whole = (v - v.roundToDouble()).abs() < 0.005;
+  if (v == null || v.abs() < 0.5) return '–';
   return NumberFormat.currency(
     locale: 'en_IN',
     symbol: '₹',
-    decimalDigits: whole ? 0 : 2,
-  ).format(v);
+    decimalDigits: 0,
+  ).format(v.round());
 }
 
 IconData visitIcon(String? kind) => switch (kind) {
@@ -32,6 +32,17 @@ IconData visitIcon(String? kind) => switch (kind) {
   'shop' => AppIcons.shoppingBag,
   'transit' => AppIcons.directionsTransit,
   _ => AppIcons.place,
+};
+
+/// The icon for a bill category.
+IconData billIcon(String? category) => switch (category) {
+  'food' => AppIcons.restaurant,
+  'drinks' => AppIcons.localDrink,
+  'stay' => AppIcons.hotel,
+  'transport' => AppIcons.directionsTransit,
+  'tickets' => AppIcons.tour,
+  'shopping' => AppIcons.shoppingBag,
+  _ => AppIcons.receiptLong,
 };
 
 /// A tinted tile with the visit's icon, coloured by kind of place.
