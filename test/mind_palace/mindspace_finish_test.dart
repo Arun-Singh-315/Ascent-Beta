@@ -150,7 +150,7 @@ void main() {
     await pump(tester);
 
     await openMore(tester, 'Pay rent');
-    await tester.tap(find.text('Set reminder'));
+    await tester.tap(find.text('Reminder'));
     await settle(tester);
 
     expect(find.text('Remind me'), findsOneWidget);

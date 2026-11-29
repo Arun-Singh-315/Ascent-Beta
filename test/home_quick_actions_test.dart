@@ -103,12 +103,14 @@ void main() {
 
         // Verify quick action sheet options are presented
         expect(find.text('Mark as done'), findsOneWidget);
-        expect(find.text('Move to tomorrow'), findsOneWidget);
-        expect(find.text('Edit activity'), findsOneWidget);
-        expect(find.text('Delete activity'), findsOneWidget);
+        expect(find.text('Tomorrow'), findsOneWidget);
+        expect(find.text('Edit'), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
 
         // Delete is Undo-first: no confirmation dialog, Undo in the snackbar.
-        await tester.tap(find.text('Delete activity'));
+        await tester.ensureVisible(find.text('Delete'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete'));
         await tester.pumpAndSettle();
 
         expect(find.text('Delete activity?'), findsNothing);
@@ -159,7 +161,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Mark as done'), findsOneWidget);
-        expect(find.text('Delete activity'), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
       },
     );
   });

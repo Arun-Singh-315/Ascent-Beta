@@ -5,6 +5,9 @@ import 'package:ascent/core/providers/time_tracking_provider.dart';
 import 'package:ascent/features/home/widgets/activity_detail_sheet.dart';
 import 'package:ascent/features/plans/widgets/plan_protection_dialog.dart';
 import 'package:ascent/features/today/add_activity_sheet.dart';
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
+import 'package:ascent/features/reminders/widgets/ios_reminder_dialog.dart';
+import 'package:ascent/features/promises/promise_sheet.dart';
 import 'package:ascent/shared/widgets/ascent_action_menu.dart';
 import 'package:ascent/shared/widgets/ascent_dialog.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
@@ -86,41 +89,87 @@ Future<void> showActivityActions(
   TodayActivityItem activity,
 ) async {
   final isDone = activity.status == TodayActivityStatus.done;
+  final linked = activity.linkedTaskId != null;
+  final movable = linked && !isDone && !activity.isDailyStanding;
+  final timed = (activity.targetMinutes ?? 0) > 0;
   final action = await showAscentActionMenu<String>(
     context: context,
     title: activity.title,
     actions: [
-      const AscentAction('view', 'View details', AppIcons.openInNew),
-      if (!isDone &&
-          activity.linkedTaskId != null &&
-          activity.kind == ActivityKind.todo &&
-          (activity.targetMinutes ?? 0) <= 0)
+      const AscentAction(
+        'view',
+        'View details',
+        AppIcons.openInNew,
+        group: 'Do',
+      ),
+      if (!isDone && linked && activity.kind == ActivityKind.todo && !timed)
         const AscentAction(
           'done',
           'Mark as done',
           AppIcons.checkCircleOutline,
+          group: 'Do',
         ),
-      if (!isDone && activity.linkedTaskId != null)
+      if (movable) ...const [
+        AscentAction('today', 'Today', AppIcons.today, group: 'When'),
+        AscentAction('tomorrow', 'Tomorrow', AppIcons.nextPlan, group: 'When'),
+        AscentAction('weekend', 'This weekend', AppIcons.event, group: 'When'),
+        AscentAction(
+          'pick',
+          'Pick a date',
+          AppIcons.calendarMonth,
+          group: 'When',
+        ),
+        AscentAction(
+          'anytime',
+          'Anytime (no date)',
+          AppIcons.allInclusive,
+          group: 'When',
+        ),
+      ],
+      if (!isDone && linked)
         AscentAction(
           'star',
           activity.priority == 'high' ? 'Remove star' : 'Mark important',
-          activity.priority == 'high'
-              ? AppIcons.star
-              : AppIcons.starBorder,
+          activity.priority == 'high' ? AppIcons.star : AppIcons.starBorder,
+          group: 'Change',
         ),
-      if (activity.linkedTaskId != null && !isDone)
+      if (linked && !isDone) ...[
+        const AscentAction('edit', 'Edit', AppIcons.edit, group: 'Change'),
+        AscentAction(
+          'timed',
+          timed ? 'Make it a to-do' : 'Make it timed (25 min)',
+          timed ? AppIcons.checkCircleOutline : AppIcons.timer,
+          group: 'Change',
+        ),
+      ],
+      if (linked)
         const AscentAction(
-          'tomorrow',
-          'Move to tomorrow',
-          AppIcons.nextPlan,
+          'duplicate',
+          'Duplicate',
+          AppIcons.copy,
+          group: 'Organise',
         ),
-      if (activity.linkedTaskId != null && !isDone)
-        const AscentAction('edit', 'Edit activity', AppIcons.edit),
+      const AscentAction(
+        'to_reminder',
+        'Reminder',
+        AppIcons.notificationsActive,
+        group: 'Turn into',
+      ),
+      const AscentAction(
+        'to_thought',
+        'Thought',
+        AppIcons.lightbulbOutline,
+        group: 'Turn into',
+      ),
+      const AscentAction(
+        'to_promise',
+        'Promise (every day)',
+        AppIcons.verifiedUser,
+        group: 'Turn into',
+      ),
       AscentAction(
         'delete',
-        removesActivityFromTodayOnly(activity)
-            ? 'Remove from today'
-            : 'Delete activity',
+        removesActivityFromTodayOnly(activity) ? 'Remove from today' : 'Delete',
         AppIcons.deleteOutline,
         destructive: true,
       ),
@@ -133,6 +182,29 @@ Future<void> showActivityActions(
   }
   if (action == 'done') {
     await completeActivityWithUndo(context, ref, activity);
+    return;
+  }
+  if (action == 'to_reminder') {
+    await showIOSReminderDialog(context, initialTitle: activity.title);
+    return;
+  }
+  if (action == 'to_promise') {
+    await showPromiseSheet(context, initial: activity.title);
+    return;
+  }
+  if (action == 'to_thought') {
+    final dao = ref.read(thoughtDaoProvider);
+    final id = await dao.insertThought(
+      ThoughtTableCompanion.insert(content: activity.title),
+    );
+    if (context.mounted) {
+      AscentSnackBar.show(
+        context,
+        message: 'Saved to Mind',
+        actionLabel: 'Undo',
+        onAction: () => dao.deleteThought(id),
+      );
+    }
     return;
   }
   if (action == 'star') {
@@ -173,20 +245,99 @@ Future<void> showActivityActions(
       }
     }
     if (!context.mounted) return;
-    if (action == 'tomorrow') {
+    if (const {'today', 'tomorrow', 'weekend', 'pick'}.contains(action)) {
       final now = DateTime.now();
-      final current = activity.scheduledTime ?? activity.plannedDate;
-      final tomorrow = DateTime(
-        now.year,
-        now.month,
-        now.day + 1,
-        current?.hour ?? 0,
-        current?.minute ?? 0,
+      final today = DateTime(now.year, now.month, now.day);
+      DateTime? day = switch (action) {
+        'today' => today,
+        'tomorrow' => today.add(const Duration(days: 1)),
+        'weekend' => today.add(
+          Duration(days: (DateTime.saturday - today.weekday) % 7),
+        ),
+        _ => null,
+      };
+      day ??= await showAscentDatePicker(
+        context: context,
+        initialDate: activity.plannedDate ?? today,
+        firstDate: today,
+        lastDate: DateTime(now.year + 3, 12, 31),
+        helpText: 'Move to',
       );
-      final moved = await dao.moveToDay(activity.linkedTaskId!, tomorrow);
+      if (day == null) return;
+      final before = (await dao.getTaskById(
+        activity.linkedTaskId!,
+      ))?.plannedDate;
+      final moved = await dao.moveToDay(activity.linkedTaskId!, day);
       if (!moved) throw StateError('This activity could not be moved');
       if (context.mounted) {
-        AscentSnackBar.show(context, message: 'Moved to tomorrow');
+        showUndoSnackbar(
+          context,
+          message: 'Moved to ${DateFormat('EEE d MMM').format(day)}',
+          onUndo: () async {
+            if (before != null) {
+              await dao.moveToDay(activity.linkedTaskId!, before);
+            }
+          },
+        );
+      }
+    } else if (action == 'anytime') {
+      final before = (await dao.getTaskById(
+        activity.linkedTaskId!,
+      ))?.plannedDate;
+      await dao.updateTask(
+        TaskTableCompanion(
+          id: Value(activity.linkedTaskId!),
+          plannedDate: const Value(null),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+      if (context.mounted) {
+        showUndoSnackbar(
+          context,
+          message: 'Moved to Anytime',
+          onUndo: () => dao.updateTask(
+            TaskTableCompanion(
+              id: Value(activity.linkedTaskId!),
+              plannedDate: Value(before),
+              updatedAt: Value(DateTime.now()),
+            ),
+          ),
+        );
+      }
+    } else if (action == 'timed') {
+      final timed = (activity.targetMinutes ?? 0) > 0;
+      await dao.updateTask(
+        TaskTableCompanion(
+          id: Value(activity.linkedTaskId!),
+          estimatedMinutes: Value(timed ? 0 : 25),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+      if (context.mounted) {
+        AscentSnackBar.show(
+          context,
+          message: timed ? 'Now a to-do' : 'Now a 25-minute activity',
+        );
+      }
+    } else if (action == 'duplicate') {
+      final task = await dao.getTaskById(activity.linkedTaskId!);
+      if (task == null) return;
+      final copy = await dao.insertTask(
+        TaskTableCompanion.insert(
+          title: task.title,
+          notes: Value(task.notes),
+          plannedDate: Value(task.plannedDate),
+          priority: Value(task.priority),
+          estimatedMinutes: Value(task.estimatedMinutes),
+          isDailyStanding: Value(task.isDailyStanding),
+        ),
+      );
+      if (context.mounted) {
+        showUndoSnackbar(
+          context,
+          message: 'Duplicated “${task.title}”',
+          onUndo: () => dao.deleteTask(copy, bypassProtection: true),
+        );
       }
     } else if (action == 'edit') {
       final confirmed = await AscentDialog.confirm(

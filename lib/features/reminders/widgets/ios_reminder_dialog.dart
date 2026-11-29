@@ -40,12 +40,14 @@ Future<Reminder?> showIOSReminderDialog(
   BuildContext context, {
   Reminder? existing,
   DateTime? initialDate,
+  String? initialTitle,
 }) {
   return showAscentSheet<Reminder>(
     context: context,
     builder: (ctx) => _IOSReminderDialog(
       existing: existing,
       initialDate: initialDate,
+      initialTitle: initialTitle,
     ),
   );
 }
@@ -54,10 +56,14 @@ class _IOSReminderDialog extends ConsumerStatefulWidget {
   const _IOSReminderDialog({
     this.existing,
     this.initialDate,
+    this.initialTitle,
   });
 
   final Reminder? existing;
   final DateTime? initialDate;
+
+  /// A title to start with (turning a thing into a reminder).
+  final String? initialTitle;
 
   @override
   ConsumerState<_IOSReminderDialog> createState() => _IOSReminderDialogState();
@@ -76,7 +82,9 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(text: widget.existing?.title ?? '');
+    _titleController = TextEditingController(
+      text: widget.existing?.title ?? widget.initialTitle ?? '',
+    );
     final base = widget.existing?.scheduledAt ??
         (widget.initialDate != null
             ? DateTime(

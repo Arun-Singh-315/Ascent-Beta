@@ -147,7 +147,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('select_more')));
     await settle(tester);
-    await tester.tap(find.text('Convert to to-do'));
+    await tester.tap(find.text('To-do'));
     await settle(tester);
 
     expect(find.byKey(const ValueKey('thought_quick_add')), findsOneWidget);
@@ -164,6 +164,30 @@ void main() {
     expect(task, isNotNull);
     expect(task!.title, 'Call the bank');
     expect(task.notes, contains('card fee'));
+    await unmount(tester);
+  });
+
+  testWidgets('split turns each line into its own thought, with Undo', (
+    tester,
+  ) async {
+    await setUpWith(_FakeVoice());
+    await add('Pack list\n- Charger\n- Passport');
+    await pump(tester);
+    await tester.longPress(find.textContaining('Pack list'));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('select_more')));
+    await settle(tester);
+    expect(find.text('ORGANISE'), findsOneWidget);
+    await tester.ensureVisible(find.text('Split into 3 thoughts'));
+    await settle(tester);
+    await tester.tap(find.text('Split into 3 thoughts'));
+    await settle(tester);
+    final all = await db.select(db.thoughtTable).get();
+    expect(all.map((t) => t.content).toSet(), {
+      'Pack list',
+      'Charger',
+      'Passport',
+    });
     await unmount(tester);
   });
 

@@ -11,11 +11,16 @@ class AscentAction<T> {
     this.label,
     this.icon, {
     this.destructive = false,
+    this.group,
   });
   final T value;
   final String label;
   final IconData icon;
   final bool destructive;
+
+  /// A section heading ("When", "Organise"); shown above the first action
+  /// of each group, so long menus read in sets.
+  final String? group;
 }
 
 /// One calm, centered action dialog for three-dots and overflow entry points.
@@ -39,10 +44,7 @@ Future<T?> showAscentActionMenu<T>({
           decoration: BoxDecoration(
             color: g.elevated,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: g.line,
-              width: 1.0,
-            ),
+            border: Border.all(color: g.line, width: 1.0),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: g.isDark ? 0.35 : 0.10),
@@ -81,7 +83,25 @@ Future<T?> showAscentActionMenu<T>({
                   ],
                 ),
                 const SizedBox(height: 10),
-                for (final action in actions)
+                for (final (i, action) in actions.indexed) ...[
+                  if (action.group != null &&
+                      (i == 0 || actions[i - 1].group != action.group))
+                    Padding(
+                      padding: EdgeInsets.only(
+                        top: i == 0 ? 0 : 8,
+                        bottom: 6,
+                        left: 4,
+                      ),
+                      child: Text(
+                        action.group!.toUpperCase(),
+                        style: TextStyle(
+                          color: g.inkMuted,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Builder(
@@ -89,8 +109,8 @@ Future<T?> showAscentActionMenu<T>({
                         final ink = action.destructive
                             ? SharedControlColors.errorInk(g.isDark)
                             : (g.isDark
-                                ? SharedControlColors.actionBlueDark
-                                : SharedControlColors.actionBlue);
+                                  ? SharedControlColors.actionBlueDark
+                                  : SharedControlColors.actionBlue);
                         return Material(
                           color: action.destructive
                               ? SharedControlColors.errorSoftBg(
@@ -135,6 +155,7 @@ Future<T?> showAscentActionMenu<T>({
                       },
                     ),
                   ),
+                ],
               ],
             ),
           ),

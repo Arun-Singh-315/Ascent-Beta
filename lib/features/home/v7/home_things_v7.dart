@@ -1,3 +1,5 @@
+import '../../../core/database/app_database.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -136,6 +138,60 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
     );
   }
 
+  /// Merges the picked things into the first one: the others become its
+  /// steps ("☐ Call mom" lines in its notes) and are removed. Undo puts
+  /// everything back.
+  Future<void> _combinePicked(List<TodayActivityItem> items) async {
+    final dao = ref.read(taskDaoProvider);
+    final tasks = [
+      for (final a in items)
+        if (a.linkedTaskId != null) a.linkedTaskId!,
+    ];
+    if (tasks.length < 2) {
+      AscentSnackBar.show(context, message: 'Pick two or more to combine.');
+      return;
+    }
+    final keep = await dao.getTaskById(tasks.first);
+    if (keep == null) return;
+    final others = <Task>[];
+    for (final id in tasks.skip(1)) {
+      final t = await dao.getTaskById(id);
+      if (t != null) others.add(t);
+    }
+    final before = keep.notes;
+    final steps = [for (final o in others) '☐ ${o.title}'].join('\n');
+    await dao.updateTask(
+      TaskTableCompanion(
+        id: Value(keep.id),
+        notes: Value(
+          (before ?? '').trim().isEmpty ? steps : '${before!.trim()}\n$steps',
+        ),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    for (final o in others) {
+      await dao.deleteTask(o.id, bypassProtection: true);
+    }
+    if (!mounted) return;
+    _finishSelection();
+    showUndoSnackbar(
+      context,
+      message: 'Combined into “${keep.title}”',
+      onUndo: () async {
+        await dao.updateTask(
+          TaskTableCompanion(
+            id: Value(keep.id),
+            notes: Value(before),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+        for (final o in others) {
+          await dao.restoreDeletedTask(o.id);
+        }
+      },
+    );
+  }
+
   void _finishSelection() => setState(() {
     _selecting = false;
     _picked.clear();
@@ -269,6 +325,15 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
                         : () => _completePicked(picked),
                   ),
                   const SizedBox(width: 6),
+                  if (picked.length >= 2) ...[
+                    AscentSmallButton(
+                      key: const ValueKey('home_things_combine'),
+                      label: 'Combine',
+                      semanticLabel: 'Combine into one',
+                      onPressed: () => _combinePicked(picked),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   AscentSmallButton(
                     label: 'Tomorrow',
                     semanticLabel: 'Move to tomorrow',

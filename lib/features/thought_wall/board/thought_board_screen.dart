@@ -1,3 +1,5 @@
+import '../../promises/promise_sheet.dart';
+import '../../../shared/utils/thought_format.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
@@ -601,45 +603,98 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       return;
     }
     final t = picked.first;
+    final lines = single
+        ? parseThoughtLines(displayContent(t.content).trim())
+        : const <ThoughtLine>[];
+    final ticks = lines.where((l) => l.isItem).length;
     final action = await showAscentActionMenu<String>(
       context: context,
-      title: 'More actions',
+      title: single ? 'This thought' : '${picked.length} thoughts',
       actions: [
         if (single)
           AscentAction(
             'pin',
             t.isPinned ? 'Unpin' : 'Pin to top',
             AppIcons.pushPin,
+            group: 'Keep',
           ),
-        const AscentAction('move', 'Move to space', AppIcons.folder),
-        const AscentAction('todo', 'Convert to to-do', AppIcons.addTask),
+        if (single)
+          const AscentAction('copy', 'Copy text', AppIcons.copy, group: 'Keep'),
         const AscentAction(
-          'reminder',
-          'Set reminder',
-          AppIcons.notificationsActive,
+          'move',
+          'Move to space',
+          AppIcons.folder,
+          group: 'Organise',
         ),
         if (picked.length > 1)
-          const AscentAction('merge', 'Merge thoughts', AppIcons.merge),
-        const AscentAction('share', 'Share', AppIcons.share),
+          const AscentAction(
+            'merge',
+            'Combine into one',
+            AppIcons.merge,
+            group: 'Organise',
+          ),
+        if (single && lines.length >= 2)
+          AscentAction(
+            'split',
+            'Split into ${lines.length} thoughts',
+            AppIcons.viewAgenda,
+            group: 'Organise',
+          ),
+        if (single)
+          const AscentAction(
+            'duplicate',
+            'Duplicate',
+            AppIcons.contentPaste,
+            group: 'Organise',
+          ),
+        const AscentAction(
+          'todo',
+          'To-do',
+          AppIcons.addTask,
+          group: 'Turn into',
+        ),
+        const AscentAction(
+          'reminder',
+          'Reminder',
+          AppIcons.notificationsActive,
+          group: 'Turn into',
+        ),
+        if (single)
+          const AscentAction(
+            'promise',
+            'Promise (every day)',
+            AppIcons.verifiedUser,
+            group: 'Turn into',
+          ),
+        if (single && ticks >= 2)
+          AscentAction(
+            'items_todos',
+            'Each item a to-do ($ticks)',
+            AppIcons.playlistAdd,
+            group: 'Turn into',
+          ),
         if (single) ...[
-          const AscentAction('copy', 'Copy text', AppIcons.copy),
           const AscentAction(
             'bullets_todo',
-            'Show every line as a checklist',
+            'Every line as a checklist',
             AppIcons.radioButtonUnchecked,
+            group: 'Look',
           ),
           const AscentAction(
             'bullets_plain',
-            'Show as a plain list',
+            'A plain list',
             AppIcons.formatListBulleted,
+            group: 'Look',
           ),
           if (t.bulletStyle != null)
             const AscentAction(
               'bullets_default',
-              'Show lines as written',
+              'Lines as written',
               AppIcons.restartAlt,
+              group: 'Look',
             ),
         ],
+        const AscentAction('share', 'Share', AppIcons.share, group: 'Share'),
         const AscentAction(
           'delete',
           'Delete',
@@ -657,11 +712,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       case 'copy':
         await Clipboard.setData(ClipboardData(text: displayContent(t.content)));
         if (mounted) {
-          AscentSnackBar.show(
-            context,
-            message: 'Copied',
-            icon: AppIcons.copy,
-          );
+          AscentSnackBar.show(context, message: 'Copied', icon: AppIcons.copy);
         }
       case 'bullets_todo':
         await dao.setBulletStyle(t.id, BulletStyle.todo.storage);
@@ -679,6 +730,34 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         if (removed > 0 && mounted && _selecting) _stopSelecting();
       case 'share':
         await shareMultipleThoughts(picked);
+      case 'split':
+        await _split(t, lines);
+      case 'duplicate':
+        final id = await dao.insertThought(
+          ThoughtTableCompanion.insert(
+            content: t.content,
+            category: drift.Value(t.category),
+            mood: drift.Value(t.mood),
+          ),
+        );
+        if (mounted) {
+          AscentSnackBar.show(
+            context,
+            message: 'Duplicated',
+            actionLabel: 'Undo',
+            onAction: () => dao.deleteThought(id),
+          );
+        }
+      case 'promise':
+        await showPromiseSheet(
+          context,
+          initial: ThoughtFormat.plain(
+            displayContent(t.content),
+          ).trim().split('\n').first,
+        );
+      case 'items_todos':
+        final saved = await applyThoughtAction(context, db, [t], 'todo');
+        if (saved && mounted && _selecting) _stopSelecting();
       case 'todo' || 'reminder' when picked.length == 1:
         final saved = await convertThoughtWithQuickAdd(
           context,
@@ -691,6 +770,37 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         final saved = await applyThoughtAction(context, db, picked, action);
         if (saved && mounted && _selecting) _stopSelecting();
     }
+  }
+
+  /// One thought per line (bullets lose their marker), in the same space;
+  /// the original goes, and Undo brings it back and removes the new ones.
+  Future<void> _split(Thought t, List<ThoughtLine> lines) async {
+    final dao = ref.read(thoughtDaoProvider);
+    final ids = <int>[];
+    for (final l in lines.reversed) {
+      ids.add(
+        await dao.insertThought(
+          ThoughtTableCompanion.insert(
+            content: l.isHighlighted ? '==${l.text}==' : l.text,
+            category: drift.Value(t.category),
+          ),
+        ),
+      );
+    }
+    final gone = await dao.deleteThoughtForUndo(t.id);
+    HapticFeedback.lightImpact();
+    if (!mounted) return;
+    AscentSnackBar.show(
+      context,
+      message: 'Split into ${ids.length} thoughts',
+      actionLabel: 'Undo',
+      onAction: () async {
+        for (final id in ids) {
+          await dao.deleteThought(id);
+        }
+        if (gone != null) await dao.restoreThoughtDeletion(gone);
+      },
+    );
   }
 
   /// The space's own page: bulk paste, poster view, rename and delete.
@@ -708,16 +818,8 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       context: context,
       title: 'Mindspace',
       actions: [
-        const AscentAction(
-          'space',
-          'New space',
-          AppIcons.createNewFolder,
-        ),
-        const AscentAction(
-          'appearance',
-          'Card style',
-          AppIcons.autoAwesome,
-        ),
+        const AscentAction('space', 'New space', AppIcons.createNewFolder),
+        const AscentAction('appearance', 'Card style', AppIcons.autoAwesome),
         if (space != null)
           AscentAction(
             'open_space',
@@ -803,7 +905,9 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
               key: const ValueKey('select_more'),
               icon: AppIcons.moreHoriz,
               label: 'More',
-              onTap: !enabled ? null : () => _more(picked),
+              onTap: !enabled
+                  ? null
+                  : () => _more(picked, single: picked.length == 1),
             ),
           ],
         ),
@@ -1016,11 +1120,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       context: context,
       title: 'Put these together',
       actions: [
-        const AscentAction(
-          'merge',
-          'Merge into one thought',
-          AppIcons.merge,
-        ),
+        const AscentAction('merge', 'Merge into one thought', AppIcons.merge),
         if (!sameSpace)
           AscentAction('space', 'Move to $spaceName', AppIcons.folder),
       ],
@@ -1848,9 +1948,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                     key: const ValueKey('palace_search_toggle'),
                     tooltip: _searching ? 'Close search' : 'Search',
                     icon: Icon(
-                      _searching
-                          ? AppIcons.searchOff
-                          : AppIcons.search,
+                      _searching ? AppIcons.searchOff : AppIcons.search,
                       color: g.ink,
                     ),
                     onPressed: () {
