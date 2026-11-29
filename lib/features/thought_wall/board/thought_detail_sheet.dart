@@ -1,3 +1,5 @@
+import '../../../shared/utils/thought_format.dart';
+import '../../../shared/widgets/thought_rich_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -107,7 +109,9 @@ class ThoughtDetailSheet extends ConsumerWidget {
     Future<void> copy() async {
       HapticFeedback.lightImpact();
       await Clipboard.setData(
-        ClipboardData(text: displayContent(thought.content)),
+        ClipboardData(
+          text: ThoughtFormat.plain(displayContent(thought.content)),
+        ),
       );
       if (context.mounted) {
         AscentSnackBar.success(context, message: 'Copied to clipboard');
@@ -168,11 +172,14 @@ class ThoughtDetailSheet extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: AppSpace.s16),
-              SelectableText(
-                displayContent(thought.content).trim(),
-                style: AppTypography.thoughtContent(
-                  color: g.ink,
-                ).copyWith(fontSize: AscentTextStyles.interfaceBody.fontSize),
+              SelectableText.rich(
+                thoughtSpan(
+                  context,
+                  displayContent(thought.content).trim(),
+                  AppTypography.thoughtContent(
+                    color: g.ink,
+                  ).copyWith(fontSize: AscentTextStyles.interfaceBody.fontSize),
+                ),
               ),
               if (showPrompt) ...[
                 const SizedBox(height: AppSpace.s12),

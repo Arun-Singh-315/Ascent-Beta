@@ -69,6 +69,10 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
 
   /// Sections the compact bar's tabs jump to, in order.
   static const _tabNames = ['Now', 'Things', 'Thoughts', 'Life'];
+
+  /// Home's quick capture bar, hidden until its place is decided.
+  static const _showCapture = false;
+
   final _sectionKeys = List.generate(_tabNames.length, (_) => GlobalKey());
   final _sectionTops = List<double?>.filled(_tabNames.length, null);
   final _tab = ValueNotifier<int>(0);
@@ -276,15 +280,19 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   HomeMasthead(name: profile?.name ?? ''),
-                                  // Capture first, right under the hello:
-                                  // seen without scrolling.
-                                  const Padding(
-                                    padding: EdgeInsets.only(
-                                      top: AppSpace.s16,
-                                      bottom: AppSpace.s16,
-                                    ),
-                                    child: CaptureCard(bar: true),
-                                  ),
+                                  // Quick capture is hidden for now (the
+                                  // user is rethinking it); flip the flag
+                                  // to bring it back under the hello.
+                                  if (_showCapture)
+                                    const Padding(
+                                      padding: EdgeInsets.only(
+                                        top: AppSpace.s16,
+                                        bottom: AppSpace.s16,
+                                      ),
+                                      child: CaptureCard(bar: true),
+                                    )
+                                  else
+                                    const SizedBox(height: AppSpace.s16),
                                   // The day and what to do now, one card.
                                   KeyedSubtree(
                                     key: _sectionKeys[0],
@@ -296,8 +304,6 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                           ),
 
                           const SizedBox(height: AppSpace.s16),
-
-
 
                           // The main features first: Things, then Thoughts,
                           // then Life. Each appears once.

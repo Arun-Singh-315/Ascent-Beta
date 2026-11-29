@@ -41,6 +41,7 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
     required this.lineFaint,
     required this.oceanTop,
     required this.oceanBottom,
+    required this.mark,
     required this.zones,
   });
 
@@ -101,6 +102,9 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
   final Color oceanTop;
   final Color oceanBottom;
 
+  /// A highlighter behind marked words in a thought (==like this==).
+  final Color mark;
+
   /// Background tint for each Home zone, before it is mixed into [canvas].
   final Map<HomeZone, Color> zones;
 
@@ -136,6 +140,7 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
     lineFaint: CalmBluePalette.lineFaint,
     oceanTop: CalmBluePalette.oceanTop,
     oceanBottom: CalmBluePalette.oceanBottom,
+    mark: CalmBluePalette.mark,
     zones: {
       HomeZone.now: CalmBluePalette.zoneNow,
       HomeZone.plan: CalmBluePalette.zonePlan,
@@ -175,6 +180,7 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
     lineFaint: CalmBluePalette.darkLineFaint,
     oceanTop: CalmBluePalette.darkOceanTop,
     oceanBottom: CalmBluePalette.darkOceanBottom,
+    mark: CalmBluePalette.darkMark,
     zones: {
       HomeZone.now: CalmBluePalette.darkZoneNow,
       HomeZone.plan: CalmBluePalette.darkZonePlan,
@@ -216,6 +222,7 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
         lineFaint: lineFaint,
         oceanTop: oceanTop,
         oceanBottom: oceanBottom,
+        mark: mark,
         zones: zones,
       );
 
@@ -253,6 +260,7 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
       lineFaint: c(lineFaint, other.lineFaint),
       oceanTop: c(oceanTop, other.oceanTop),
       oceanBottom: c(oceanBottom, other.oceanBottom),
+      mark: c(mark, other.mark),
       zones: {
         for (final z in HomeZone.values) z: c(zones[z]!, other.zones[z]!),
       },

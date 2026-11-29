@@ -189,6 +189,11 @@ abstract final class CalmBluePalette {
   static const oceanTop = Color(0x8CA9D6F2);
   static const oceanBottom = Color(0x8C3E8CC4);
   static const darkOceanTop = Color(0x8C3D6F94);
+
+  /// Thought highlighter: a soft butter yellow by day, a dim gold at night
+  /// (ink stays at full contrast on both).
+  static const mark = Color(0xFFFFE8A3);
+  static const darkMark = Color(0xFF5A4614);
   static const darkOceanBottom = Color(0x8C1F4D73);
   static const darkLineFaint = Color(0xFF151E2A);
 

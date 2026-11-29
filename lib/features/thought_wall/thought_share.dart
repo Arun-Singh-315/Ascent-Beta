@@ -1,3 +1,4 @@
+import '../../shared/utils/thought_format.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -12,7 +13,7 @@ String formatThoughtForShare(Thought thought) {
           thought.content.trim().toLowerCase()) {
     buffer.writeln('💭 Prompt: ${thought.promptQuestion!.trim()}\n');
   }
-  buffer.writeln('"${thought.content.trim()}"');
+  buffer.writeln('"${ThoughtFormat.plain(thought.content.trim())}"');
   buffer.writeln('\n— Mindspace · Ascent');
   return buffer.toString();
 }

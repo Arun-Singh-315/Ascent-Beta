@@ -1,12 +1,11 @@
+import '../../shared/widgets/thought_format_bar.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
-import '../../shared/widgets/note_list_button.dart';
 import '../../shared/utils/smart_list_input_formatter.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/app_text_field.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -425,36 +424,12 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
 
               const SizedBox(height: 18),
 
-              Wrap(
-                spacing: AppSpace.s8,
-                runSpacing: AppSpace.s8,
-                children: [
-                  AscentButton.tonal(
-                    key: const ValueKey('thought_add_checklist'),
-                    label: 'Checklist item',
-                    icon: Icons.checklist_rounded,
-                    compact: true,
-                    onPressed: _isSaving
-                        ? null
-                        : () {
-                            AscentComposer.insertChecklistItem(
-                              _contentController,
-                            );
-                            _contentFocus.requestFocus();
-                          },
-                  ),
-                  AscentButton.secondary(
-                    key: const ValueKey('thought_add_bullet'),
-                    label: 'Bullet',
-                    icon: Icons.format_list_bulleted_rounded,
-                    onPressed: _isSaving
-                        ? null
-                        : () {
-                            NoteListButton.insertNextItem(_contentController);
-                            _contentFocus.requestFocus();
-                          },
-                  ),
-                ],
+              // Bullet, checklist, highlight, bold and heading, right
+              // under the text.
+              ThoughtFormatBar(
+                controller: _contentController,
+                focusNode: _contentFocus,
+                enabled: !_isSaving,
               ),
               const SizedBox(height: 18),
 

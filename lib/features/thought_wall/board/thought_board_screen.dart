@@ -848,6 +848,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             MessageComposer(
               quiet: true,
               glass: false,
+              formatting: true,
               controller: _input,
               focusNode: _focus,
               hint: 'e.g. Idea for the weekend trip',

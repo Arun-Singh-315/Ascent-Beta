@@ -1,3 +1,5 @@
+import '../../../shared/utils/thought_format.dart';
+import '../../../shared/widgets/thought_rich_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -136,7 +138,7 @@ class _PalaceCardState extends State<PalaceCard> {
   ) {
     if (width <= 0) return false;
     final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
+      text: TextSpan(text: ThoughtFormat.plain(text), style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: maxLines,
@@ -234,7 +236,7 @@ class _PalaceCardState extends State<PalaceCard> {
     if (!isList) {
       final text = lines.map((l) => l.text).join('\n');
       final textWidget = _expanded || !overflow
-          ? Text(text, style: body)
+          ? ThoughtRichText(text, style: body)
           : ShaderMask(
               shaderCallback: (rect) => const LinearGradient(
                 begin: Alignment.topCenter,
@@ -243,7 +245,7 @@ class _PalaceCardState extends State<PalaceCard> {
                 stops: [0.0, 0.72, 1.0],
               ).createShader(rect),
               blendMode: BlendMode.dstIn,
-              child: Text(
+              child: ThoughtRichText(
                 text,
                 maxLines: _collapsedTextLines,
                 overflow: TextOverflow.clip,
@@ -268,19 +270,17 @@ class _PalaceCardState extends State<PalaceCard> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Text(
+                    child: ThoughtRichText(
                       line.text,
+                      highlightAll: line.isHighlighted,
                       maxLines: _expanded ? null : 2,
                       overflow: _expanded ? null : TextOverflow.ellipsis,
                       style: body.copyWith(
-                        fontWeight: line.isHighlighted
-                            ? FontWeight.w600
-                            : null,
+                        fontWeight: line.isHighlighted ? FontWeight.w600 : null,
                         color: style.showsCircle(line) && line.isDone
                             ? g.inkMuted
                             : g.ink,
-                        decoration:
-                            style.showsCircle(line) && line.isDone
+                        decoration: style.showsCircle(line) && line.isDone
                             ? TextDecoration.lineThrough
                             : null,
                       ),
@@ -292,7 +292,7 @@ class _PalaceCardState extends State<PalaceCard> {
           else
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(
+              child: ThoughtRichText(
                 line.text,
                 maxLines: _expanded ? null : 2,
                 overflow: _expanded ? null : TextOverflow.ellipsis,
@@ -336,7 +336,11 @@ class _PalaceCardState extends State<PalaceCard> {
         ],
       ),
       if (origin != null)
-        Text(origin, key: ValueKey('tag_origin_${thought.id}'), style: tagStyle),
+        Text(
+          origin,
+          key: ValueKey('tag_origin_${thought.id}'),
+          style: tagStyle,
+        ),
       if (widget.place == ThoughtPlace.archivedToday)
         Text(
           'Archived',
@@ -344,9 +348,17 @@ class _PalaceCardState extends State<PalaceCard> {
           style: tagStyle.copyWith(color: g.clay, fontWeight: FontWeight.w600),
         ),
       if (progress != null)
-        Text(progress, key: ValueKey('tag_progress_${thought.id}'), style: tagStyle),
+        Text(
+          progress,
+          key: ValueKey('tag_progress_${thought.id}'),
+          style: tagStyle,
+        ),
       if (widget.note != null)
-        Text(widget.note!, key: ValueKey('tag_note_${thought.id}'), style: tagStyle),
+        Text(
+          widget.note!,
+          key: ValueKey('tag_note_${thought.id}'),
+          style: tagStyle,
+        ),
       if (widget.spaceName != null)
         Text('#${widget.spaceName}', style: tagStyle),
     ];
@@ -645,7 +657,7 @@ class _PalaceCardState extends State<PalaceCard> {
       expanded: _expanded,
       label: widget.isLocked
           ? 'Private commitment'
-          : displayContent(thought.content),
+          : ThoughtFormat.plain(displayContent(thought.content)),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _onTap,

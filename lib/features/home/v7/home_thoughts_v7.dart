@@ -1,3 +1,4 @@
+import '../../../shared/widgets/thought_rich_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -147,6 +148,7 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
             focusNode: _focus,
             hint: 'What’s on your mind?',
             maxLines: 4,
+            formatting: true,
             busy: _saving,
             fieldKey: const ValueKey('home_mind_field'),
             sendKey: const ValueKey('home_mind_send'),
@@ -268,7 +270,7 @@ class _ThoughtText extends StatelessWidget {
     final style = AscentTextStyles.thought.copyWith(color: t.label);
     final lines = parseThoughtLines(text);
     if (!lines.any((l) => l.isItem)) {
-      return Text(
+      return ThoughtRichText(
         text,
         maxLines: 4,
         overflow: TextOverflow.ellipsis,
@@ -314,8 +316,9 @@ class _ThoughtText extends StatelessWidget {
                   const SizedBox(width: 6),
                 ],
                 Flexible(
-                  child: Text(
+                  child: ThoughtRichText(
                     l.text,
+                    highlightAll: l.isHighlighted,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: style.copyWith(

@@ -1,3 +1,4 @@
+import 'thought_format_bar.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,12 +49,14 @@ class AscentComposer extends StatefulWidget {
     this.sendTooltip = 'Send',
     this.inputFormatters,
     this.glass = false,
+    this.formatting = false,
   });
 
   final TextEditingController controller;
 
   /// An example, not a label: "e.g. Call mom at 6".
   final String hint;
+
   /// Lines the field shows before typing (a taller, Gemini-like box).
   final int minLines;
 
@@ -84,6 +87,10 @@ class AscentComposer extends StatefulWidget {
 
   /// Docked over scrolling content: render the field as glass chrome.
   final bool glass;
+
+  /// Thought fields: a formatting bar (bullet, checklist, highlight, bold,
+  /// heading) under the field while typing. Replaces the checklist button.
+  final bool formatting;
 
   /// Starts a checklist line ("☐ ") at the caret, or continues the list.
   static void insertChecklistItem(TextEditingController controller) {
@@ -226,7 +233,7 @@ class _AscentComposerState extends State<AscentComposer> {
                       children: [
                         if (widget.leading != null)
                           widget.leading!
-                        else if (widget.checklist)
+                        else if (widget.checklist && !widget.formatting)
                           _RoundIcon(
                             key: const ValueKey('composer_checklist'),
                             icon: Icons.checklist_rounded,
@@ -321,6 +328,16 @@ class _AscentComposerState extends State<AscentComposer> {
                   ),
                 ),
               ),
+              if (widget.formatting &&
+                  (focused || widget.controller.text.isNotEmpty))
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.s4),
+                  child: ThoughtFormatBar(
+                    controller: widget.controller,
+                    focusNode: _focus,
+                    enabled: !widget.busy,
+                  ),
+                ),
             ],
           );
         },
