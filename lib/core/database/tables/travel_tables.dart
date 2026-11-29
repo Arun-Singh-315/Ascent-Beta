@@ -12,6 +12,12 @@ class TripTable extends Table {
   TextColumn get name => text()();
   DateTimeColumn get startDay => dateTime().nullable()();
   DateTimeColumn get endDay => dateTime().nullable()();
+
+  /// Optional budget for the whole trip, in rupees.
+  RealColumn get budget => real().nullable()();
+
+  /// When the trip was ended (its summary was shown); null while it runs.
+  DateTimeColumn get endedAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -28,6 +34,16 @@ class TripPersonTable extends Table {
   TextColumn get tripId => text()();
   TextColumn get name => text()();
   BoolColumn get isMe => boolean().withDefault(const Constant(false))();
+
+  /// Food: veg, nonveg, jain or vegan (null means not asked: eats anything).
+  /// Used to split food bills fairly.
+  TextColumn get diet => text().nullable()();
+
+  /// Shares drinks bills.
+  BoolColumn get drinks => boolean().withDefault(const Constant(false))();
+
+  /// Nights stayed, for splitting stays; null means the whole trip.
+  IntColumn get nights => integer().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -87,6 +103,16 @@ class TripExpenseTable extends Table {
   RealColumn get amount => real()();
   TextColumn get paidBy => text().nullable()();
   TextColumn get kind => text().withDefault(const Constant('expense'))();
+
+  /// food, drinks, stay, transport, tickets, shopping or other.
+  TextColumn get category => text().nullable()();
+
+  /// How it was split: equal, diet, drinks, nights or custom.
+  TextColumn get splitMode => text().nullable()();
+
+  /// For a diet split: the part of the bill that was veg (everyone shares
+  /// it); the rest is shared only by non-veg eaters.
+  RealColumn get vegPart => real().nullable()();
   DateTimeColumn get at => dateTime()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
@@ -122,6 +148,22 @@ class VisitPhotoTable extends Table {
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Who was at a place on a trip (for splitting its bills).
+@DataClassName('VisitPersonRow')
+class VisitPersonTable extends Table {
+  @override
+  String get tableName => 'visit_people';
+  TextColumn get id => text()();
+  TextColumn get visitId => text()();
+  TextColumn get personId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

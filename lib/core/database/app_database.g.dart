@@ -27936,6 +27936,26 @@ class $TripTableTable extends TripTable
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _budgetMeta = const VerificationMeta('budget');
+  @override
+  late final GeneratedColumn<double> budget = GeneratedColumn<double>(
+    'budget',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _endedAtMeta = const VerificationMeta(
+    'endedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> endedAt = GeneratedColumn<DateTime>(
+    'ended_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -27975,6 +27995,8 @@ class $TripTableTable extends TripTable
     name,
     startDay,
     endDay,
+    budget,
+    endedAt,
     createdAt,
     updatedAt,
     deletedAt,
@@ -28014,6 +28036,18 @@ class $TripTableTable extends TripTable
       context.handle(
         _endDayMeta,
         endDay.isAcceptableOrUnknown(data['end_day']!, _endDayMeta),
+      );
+    }
+    if (data.containsKey('budget')) {
+      context.handle(
+        _budgetMeta,
+        budget.isAcceptableOrUnknown(data['budget']!, _budgetMeta),
+      );
+    }
+    if (data.containsKey('ended_at')) {
+      context.handle(
+        _endedAtMeta,
+        endedAt.isAcceptableOrUnknown(data['ended_at']!, _endedAtMeta),
       );
     }
     if (data.containsKey('created_at')) {
@@ -28063,6 +28097,14 @@ class $TripTableTable extends TripTable
         DriftSqlType.dateTime,
         data['${effectivePrefix}end_day'],
       ),
+      budget: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}budget'],
+      ),
+      endedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}ended_at'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -28089,6 +28131,12 @@ class TripRow extends DataClass implements Insertable<TripRow> {
   final String name;
   final DateTime? startDay;
   final DateTime? endDay;
+
+  /// Optional budget for the whole trip, in rupees.
+  final double? budget;
+
+  /// When the trip was ended (its summary was shown); null while it runs.
+  final DateTime? endedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -28097,6 +28145,8 @@ class TripRow extends DataClass implements Insertable<TripRow> {
     required this.name,
     this.startDay,
     this.endDay,
+    this.budget,
+    this.endedAt,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -28111,6 +28161,12 @@ class TripRow extends DataClass implements Insertable<TripRow> {
     }
     if (!nullToAbsent || endDay != null) {
       map['end_day'] = Variable<DateTime>(endDay);
+    }
+    if (!nullToAbsent || budget != null) {
+      map['budget'] = Variable<double>(budget);
+    }
+    if (!nullToAbsent || endedAt != null) {
+      map['ended_at'] = Variable<DateTime>(endedAt);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -28130,6 +28186,12 @@ class TripRow extends DataClass implements Insertable<TripRow> {
       endDay: endDay == null && nullToAbsent
           ? const Value.absent()
           : Value(endDay),
+      budget: budget == null && nullToAbsent
+          ? const Value.absent()
+          : Value(budget),
+      endedAt: endedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endedAt),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -28148,6 +28210,8 @@ class TripRow extends DataClass implements Insertable<TripRow> {
       name: serializer.fromJson<String>(json['name']),
       startDay: serializer.fromJson<DateTime?>(json['startDay']),
       endDay: serializer.fromJson<DateTime?>(json['endDay']),
+      budget: serializer.fromJson<double?>(json['budget']),
+      endedAt: serializer.fromJson<DateTime?>(json['endedAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -28161,6 +28225,8 @@ class TripRow extends DataClass implements Insertable<TripRow> {
       'name': serializer.toJson<String>(name),
       'startDay': serializer.toJson<DateTime?>(startDay),
       'endDay': serializer.toJson<DateTime?>(endDay),
+      'budget': serializer.toJson<double?>(budget),
+      'endedAt': serializer.toJson<DateTime?>(endedAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -28172,6 +28238,8 @@ class TripRow extends DataClass implements Insertable<TripRow> {
     String? name,
     Value<DateTime?> startDay = const Value.absent(),
     Value<DateTime?> endDay = const Value.absent(),
+    Value<double?> budget = const Value.absent(),
+    Value<DateTime?> endedAt = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -28180,6 +28248,8 @@ class TripRow extends DataClass implements Insertable<TripRow> {
     name: name ?? this.name,
     startDay: startDay.present ? startDay.value : this.startDay,
     endDay: endDay.present ? endDay.value : this.endDay,
+    budget: budget.present ? budget.value : this.budget,
+    endedAt: endedAt.present ? endedAt.value : this.endedAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -28190,6 +28260,8 @@ class TripRow extends DataClass implements Insertable<TripRow> {
       name: data.name.present ? data.name.value : this.name,
       startDay: data.startDay.present ? data.startDay.value : this.startDay,
       endDay: data.endDay.present ? data.endDay.value : this.endDay,
+      budget: data.budget.present ? data.budget.value : this.budget,
+      endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -28203,6 +28275,8 @@ class TripRow extends DataClass implements Insertable<TripRow> {
           ..write('name: $name, ')
           ..write('startDay: $startDay, ')
           ..write('endDay: $endDay, ')
+          ..write('budget: $budget, ')
+          ..write('endedAt: $endedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -28211,8 +28285,17 @@ class TripRow extends DataClass implements Insertable<TripRow> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, startDay, endDay, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    startDay,
+    endDay,
+    budget,
+    endedAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -28221,6 +28304,8 @@ class TripRow extends DataClass implements Insertable<TripRow> {
           other.name == this.name &&
           other.startDay == this.startDay &&
           other.endDay == this.endDay &&
+          other.budget == this.budget &&
+          other.endedAt == this.endedAt &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -28231,6 +28316,8 @@ class TripTableCompanion extends UpdateCompanion<TripRow> {
   final Value<String> name;
   final Value<DateTime?> startDay;
   final Value<DateTime?> endDay;
+  final Value<double?> budget;
+  final Value<DateTime?> endedAt;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -28240,6 +28327,8 @@ class TripTableCompanion extends UpdateCompanion<TripRow> {
     this.name = const Value.absent(),
     this.startDay = const Value.absent(),
     this.endDay = const Value.absent(),
+    this.budget = const Value.absent(),
+    this.endedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -28250,6 +28339,8 @@ class TripTableCompanion extends UpdateCompanion<TripRow> {
     required String name,
     this.startDay = const Value.absent(),
     this.endDay = const Value.absent(),
+    this.budget = const Value.absent(),
+    this.endedAt = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -28263,6 +28354,8 @@ class TripTableCompanion extends UpdateCompanion<TripRow> {
     Expression<String>? name,
     Expression<DateTime>? startDay,
     Expression<DateTime>? endDay,
+    Expression<double>? budget,
+    Expression<DateTime>? endedAt,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -28273,6 +28366,8 @@ class TripTableCompanion extends UpdateCompanion<TripRow> {
       if (name != null) 'name': name,
       if (startDay != null) 'start_day': startDay,
       if (endDay != null) 'end_day': endDay,
+      if (budget != null) 'budget': budget,
+      if (endedAt != null) 'ended_at': endedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -28285,6 +28380,8 @@ class TripTableCompanion extends UpdateCompanion<TripRow> {
     Value<String>? name,
     Value<DateTime?>? startDay,
     Value<DateTime?>? endDay,
+    Value<double?>? budget,
+    Value<DateTime?>? endedAt,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -28295,6 +28392,8 @@ class TripTableCompanion extends UpdateCompanion<TripRow> {
       name: name ?? this.name,
       startDay: startDay ?? this.startDay,
       endDay: endDay ?? this.endDay,
+      budget: budget ?? this.budget,
+      endedAt: endedAt ?? this.endedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -28316,6 +28415,12 @@ class TripTableCompanion extends UpdateCompanion<TripRow> {
     }
     if (endDay.present) {
       map['end_day'] = Variable<DateTime>(endDay.value);
+    }
+    if (budget.present) {
+      map['budget'] = Variable<double>(budget.value);
+    }
+    if (endedAt.present) {
+      map['ended_at'] = Variable<DateTime>(endedAt.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -28339,6 +28444,8 @@ class TripTableCompanion extends UpdateCompanion<TripRow> {
           ..write('name: $name, ')
           ..write('startDay: $startDay, ')
           ..write('endDay: $endDay, ')
+          ..write('budget: $budget, ')
+          ..write('endedAt: $endedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -28394,6 +28501,37 @@ class $TripPersonTableTable extends TripPersonTable
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _dietMeta = const VerificationMeta('diet');
+  @override
+  late final GeneratedColumn<String> diet = GeneratedColumn<String>(
+    'diet',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _drinksMeta = const VerificationMeta('drinks');
+  @override
+  late final GeneratedColumn<bool> drinks = GeneratedColumn<bool>(
+    'drinks',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("drinks" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _nightsMeta = const VerificationMeta('nights');
+  @override
+  late final GeneratedColumn<int> nights = GeneratedColumn<int>(
+    'nights',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -28433,6 +28571,9 @@ class $TripPersonTableTable extends TripPersonTable
     tripId,
     name,
     isMe,
+    diet,
+    drinks,
+    nights,
     createdAt,
     updatedAt,
     deletedAt,
@@ -28474,6 +28615,24 @@ class $TripPersonTableTable extends TripPersonTable
       context.handle(
         _isMeMeta,
         isMe.isAcceptableOrUnknown(data['is_me']!, _isMeMeta),
+      );
+    }
+    if (data.containsKey('diet')) {
+      context.handle(
+        _dietMeta,
+        diet.isAcceptableOrUnknown(data['diet']!, _dietMeta),
+      );
+    }
+    if (data.containsKey('drinks')) {
+      context.handle(
+        _drinksMeta,
+        drinks.isAcceptableOrUnknown(data['drinks']!, _drinksMeta),
+      );
+    }
+    if (data.containsKey('nights')) {
+      context.handle(
+        _nightsMeta,
+        nights.isAcceptableOrUnknown(data['nights']!, _nightsMeta),
       );
     }
     if (data.containsKey('created_at')) {
@@ -28523,6 +28682,18 @@ class $TripPersonTableTable extends TripPersonTable
         DriftSqlType.bool,
         data['${effectivePrefix}is_me'],
       )!,
+      diet: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}diet'],
+      ),
+      drinks: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}drinks'],
+      )!,
+      nights: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}nights'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -28549,6 +28720,16 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
   final String tripId;
   final String name;
   final bool isMe;
+
+  /// Food: veg, nonveg, jain or vegan (null means not asked: eats anything).
+  /// Used to split food bills fairly.
+  final String? diet;
+
+  /// Shares drinks bills.
+  final bool drinks;
+
+  /// Nights stayed, for splitting stays; null means the whole trip.
+  final int? nights;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -28557,6 +28738,9 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
     required this.tripId,
     required this.name,
     required this.isMe,
+    this.diet,
+    required this.drinks,
+    this.nights,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -28568,6 +28752,13 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
     map['trip_id'] = Variable<String>(tripId);
     map['name'] = Variable<String>(name);
     map['is_me'] = Variable<bool>(isMe);
+    if (!nullToAbsent || diet != null) {
+      map['diet'] = Variable<String>(diet);
+    }
+    map['drinks'] = Variable<bool>(drinks);
+    if (!nullToAbsent || nights != null) {
+      map['nights'] = Variable<int>(nights);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -28582,6 +28773,11 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
       tripId: Value(tripId),
       name: Value(name),
       isMe: Value(isMe),
+      diet: diet == null && nullToAbsent ? const Value.absent() : Value(diet),
+      drinks: Value(drinks),
+      nights: nights == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nights),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -28600,6 +28796,9 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
       tripId: serializer.fromJson<String>(json['tripId']),
       name: serializer.fromJson<String>(json['name']),
       isMe: serializer.fromJson<bool>(json['isMe']),
+      diet: serializer.fromJson<String?>(json['diet']),
+      drinks: serializer.fromJson<bool>(json['drinks']),
+      nights: serializer.fromJson<int?>(json['nights']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -28613,6 +28812,9 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
       'tripId': serializer.toJson<String>(tripId),
       'name': serializer.toJson<String>(name),
       'isMe': serializer.toJson<bool>(isMe),
+      'diet': serializer.toJson<String?>(diet),
+      'drinks': serializer.toJson<bool>(drinks),
+      'nights': serializer.toJson<int?>(nights),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -28624,6 +28826,9 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
     String? tripId,
     String? name,
     bool? isMe,
+    Value<String?> diet = const Value.absent(),
+    bool? drinks,
+    Value<int?> nights = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -28632,6 +28837,9 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
     tripId: tripId ?? this.tripId,
     name: name ?? this.name,
     isMe: isMe ?? this.isMe,
+    diet: diet.present ? diet.value : this.diet,
+    drinks: drinks ?? this.drinks,
+    nights: nights.present ? nights.value : this.nights,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -28642,6 +28850,9 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
       tripId: data.tripId.present ? data.tripId.value : this.tripId,
       name: data.name.present ? data.name.value : this.name,
       isMe: data.isMe.present ? data.isMe.value : this.isMe,
+      diet: data.diet.present ? data.diet.value : this.diet,
+      drinks: data.drinks.present ? data.drinks.value : this.drinks,
+      nights: data.nights.present ? data.nights.value : this.nights,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -28655,6 +28866,9 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
           ..write('tripId: $tripId, ')
           ..write('name: $name, ')
           ..write('isMe: $isMe, ')
+          ..write('diet: $diet, ')
+          ..write('drinks: $drinks, ')
+          ..write('nights: $nights, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -28663,8 +28877,18 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, tripId, name, isMe, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(
+    id,
+    tripId,
+    name,
+    isMe,
+    diet,
+    drinks,
+    nights,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -28673,6 +28897,9 @@ class TripPersonRow extends DataClass implements Insertable<TripPersonRow> {
           other.tripId == this.tripId &&
           other.name == this.name &&
           other.isMe == this.isMe &&
+          other.diet == this.diet &&
+          other.drinks == this.drinks &&
+          other.nights == this.nights &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -28683,6 +28910,9 @@ class TripPersonTableCompanion extends UpdateCompanion<TripPersonRow> {
   final Value<String> tripId;
   final Value<String> name;
   final Value<bool> isMe;
+  final Value<String?> diet;
+  final Value<bool> drinks;
+  final Value<int?> nights;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -28692,6 +28922,9 @@ class TripPersonTableCompanion extends UpdateCompanion<TripPersonRow> {
     this.tripId = const Value.absent(),
     this.name = const Value.absent(),
     this.isMe = const Value.absent(),
+    this.diet = const Value.absent(),
+    this.drinks = const Value.absent(),
+    this.nights = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -28702,6 +28935,9 @@ class TripPersonTableCompanion extends UpdateCompanion<TripPersonRow> {
     required String tripId,
     required String name,
     this.isMe = const Value.absent(),
+    this.diet = const Value.absent(),
+    this.drinks = const Value.absent(),
+    this.nights = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -28716,6 +28952,9 @@ class TripPersonTableCompanion extends UpdateCompanion<TripPersonRow> {
     Expression<String>? tripId,
     Expression<String>? name,
     Expression<bool>? isMe,
+    Expression<String>? diet,
+    Expression<bool>? drinks,
+    Expression<int>? nights,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -28726,6 +28965,9 @@ class TripPersonTableCompanion extends UpdateCompanion<TripPersonRow> {
       if (tripId != null) 'trip_id': tripId,
       if (name != null) 'name': name,
       if (isMe != null) 'is_me': isMe,
+      if (diet != null) 'diet': diet,
+      if (drinks != null) 'drinks': drinks,
+      if (nights != null) 'nights': nights,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -28738,6 +28980,9 @@ class TripPersonTableCompanion extends UpdateCompanion<TripPersonRow> {
     Value<String>? tripId,
     Value<String>? name,
     Value<bool>? isMe,
+    Value<String?>? diet,
+    Value<bool>? drinks,
+    Value<int?>? nights,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -28748,6 +28993,9 @@ class TripPersonTableCompanion extends UpdateCompanion<TripPersonRow> {
       tripId: tripId ?? this.tripId,
       name: name ?? this.name,
       isMe: isMe ?? this.isMe,
+      diet: diet ?? this.diet,
+      drinks: drinks ?? this.drinks,
+      nights: nights ?? this.nights,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -28769,6 +29017,15 @@ class TripPersonTableCompanion extends UpdateCompanion<TripPersonRow> {
     }
     if (isMe.present) {
       map['is_me'] = Variable<bool>(isMe.value);
+    }
+    if (diet.present) {
+      map['diet'] = Variable<String>(diet.value);
+    }
+    if (drinks.present) {
+      map['drinks'] = Variable<bool>(drinks.value);
+    }
+    if (nights.present) {
+      map['nights'] = Variable<int>(nights.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -28792,6 +29049,9 @@ class TripPersonTableCompanion extends UpdateCompanion<TripPersonRow> {
           ..write('tripId: $tripId, ')
           ..write('name: $name, ')
           ..write('isMe: $isMe, ')
+          ..write('diet: $diet, ')
+          ..write('drinks: $drinks, ')
+          ..write('nights: $nights, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -29761,6 +30021,39 @@ class $TripExpenseTableTable extends TripExpenseTable
     requiredDuringInsert: false,
     defaultValue: const Constant('expense'),
   );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _splitModeMeta = const VerificationMeta(
+    'splitMode',
+  );
+  @override
+  late final GeneratedColumn<String> splitMode = GeneratedColumn<String>(
+    'split_mode',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _vegPartMeta = const VerificationMeta(
+    'vegPart',
+  );
+  @override
+  late final GeneratedColumn<double> vegPart = GeneratedColumn<double>(
+    'veg_part',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _atMeta = const VerificationMeta('at');
   @override
   late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
@@ -29812,6 +30105,9 @@ class $TripExpenseTableTable extends TripExpenseTable
     amount,
     paidBy,
     kind,
+    category,
+    splitMode,
+    vegPart,
     at,
     createdAt,
     updatedAt,
@@ -29872,6 +30168,24 @@ class $TripExpenseTableTable extends TripExpenseTable
       context.handle(
         _kindMeta,
         kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('split_mode')) {
+      context.handle(
+        _splitModeMeta,
+        splitMode.isAcceptableOrUnknown(data['split_mode']!, _splitModeMeta),
+      );
+    }
+    if (data.containsKey('veg_part')) {
+      context.handle(
+        _vegPartMeta,
+        vegPart.isAcceptableOrUnknown(data['veg_part']!, _vegPartMeta),
       );
     }
     if (data.containsKey('at')) {
@@ -29938,6 +30252,18 @@ class $TripExpenseTableTable extends TripExpenseTable
         DriftSqlType.string,
         data['${effectivePrefix}kind'],
       )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      ),
+      splitMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}split_mode'],
+      ),
+      vegPart: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}veg_part'],
+      ),
       at: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}at'],
@@ -29971,6 +30297,16 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
   final double amount;
   final String? paidBy;
   final String kind;
+
+  /// food, drinks, stay, transport, tickets, shopping or other.
+  final String? category;
+
+  /// How it was split: equal, diet, drinks, nights or custom.
+  final String? splitMode;
+
+  /// For a diet split: the part of the bill that was veg (everyone shares
+  /// it); the rest is shared only by non-veg eaters.
+  final double? vegPart;
   final DateTime at;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -29983,6 +30319,9 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
     required this.amount,
     this.paidBy,
     required this.kind,
+    this.category,
+    this.splitMode,
+    this.vegPart,
     required this.at,
     required this.createdAt,
     required this.updatedAt,
@@ -30004,6 +30343,15 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
       map['paid_by'] = Variable<String>(paidBy);
     }
     map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || category != null) {
+      map['category'] = Variable<String>(category);
+    }
+    if (!nullToAbsent || splitMode != null) {
+      map['split_mode'] = Variable<String>(splitMode);
+    }
+    if (!nullToAbsent || vegPart != null) {
+      map['veg_part'] = Variable<double>(vegPart);
+    }
     map['at'] = Variable<DateTime>(at);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -30028,6 +30376,15 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
           ? const Value.absent()
           : Value(paidBy),
       kind: Value(kind),
+      category: category == null && nullToAbsent
+          ? const Value.absent()
+          : Value(category),
+      splitMode: splitMode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(splitMode),
+      vegPart: vegPart == null && nullToAbsent
+          ? const Value.absent()
+          : Value(vegPart),
       at: Value(at),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -30050,6 +30407,9 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
       amount: serializer.fromJson<double>(json['amount']),
       paidBy: serializer.fromJson<String?>(json['paidBy']),
       kind: serializer.fromJson<String>(json['kind']),
+      category: serializer.fromJson<String?>(json['category']),
+      splitMode: serializer.fromJson<String?>(json['splitMode']),
+      vegPart: serializer.fromJson<double?>(json['vegPart']),
       at: serializer.fromJson<DateTime>(json['at']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -30067,6 +30427,9 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
       'amount': serializer.toJson<double>(amount),
       'paidBy': serializer.toJson<String?>(paidBy),
       'kind': serializer.toJson<String>(kind),
+      'category': serializer.toJson<String?>(category),
+      'splitMode': serializer.toJson<String?>(splitMode),
+      'vegPart': serializer.toJson<double?>(vegPart),
       'at': serializer.toJson<DateTime>(at),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -30082,6 +30445,9 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
     double? amount,
     Value<String?> paidBy = const Value.absent(),
     String? kind,
+    Value<String?> category = const Value.absent(),
+    Value<String?> splitMode = const Value.absent(),
+    Value<double?> vegPart = const Value.absent(),
     DateTime? at,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -30094,6 +30460,9 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
     amount: amount ?? this.amount,
     paidBy: paidBy.present ? paidBy.value : this.paidBy,
     kind: kind ?? this.kind,
+    category: category.present ? category.value : this.category,
+    splitMode: splitMode.present ? splitMode.value : this.splitMode,
+    vegPart: vegPart.present ? vegPart.value : this.vegPart,
     at: at ?? this.at,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -30108,6 +30477,9 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
       amount: data.amount.present ? data.amount.value : this.amount,
       paidBy: data.paidBy.present ? data.paidBy.value : this.paidBy,
       kind: data.kind.present ? data.kind.value : this.kind,
+      category: data.category.present ? data.category.value : this.category,
+      splitMode: data.splitMode.present ? data.splitMode.value : this.splitMode,
+      vegPart: data.vegPart.present ? data.vegPart.value : this.vegPart,
       at: data.at.present ? data.at.value : this.at,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -30125,6 +30497,9 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
           ..write('amount: $amount, ')
           ..write('paidBy: $paidBy, ')
           ..write('kind: $kind, ')
+          ..write('category: $category, ')
+          ..write('splitMode: $splitMode, ')
+          ..write('vegPart: $vegPart, ')
           ..write('at: $at, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -30142,6 +30517,9 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
     amount,
     paidBy,
     kind,
+    category,
+    splitMode,
+    vegPart,
     at,
     createdAt,
     updatedAt,
@@ -30158,6 +30536,9 @@ class TripExpenseRow extends DataClass implements Insertable<TripExpenseRow> {
           other.amount == this.amount &&
           other.paidBy == this.paidBy &&
           other.kind == this.kind &&
+          other.category == this.category &&
+          other.splitMode == this.splitMode &&
+          other.vegPart == this.vegPart &&
           other.at == this.at &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -30172,6 +30553,9 @@ class TripExpenseTableCompanion extends UpdateCompanion<TripExpenseRow> {
   final Value<double> amount;
   final Value<String?> paidBy;
   final Value<String> kind;
+  final Value<String?> category;
+  final Value<String?> splitMode;
+  final Value<double?> vegPart;
   final Value<DateTime> at;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -30185,6 +30569,9 @@ class TripExpenseTableCompanion extends UpdateCompanion<TripExpenseRow> {
     this.amount = const Value.absent(),
     this.paidBy = const Value.absent(),
     this.kind = const Value.absent(),
+    this.category = const Value.absent(),
+    this.splitMode = const Value.absent(),
+    this.vegPart = const Value.absent(),
     this.at = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -30199,6 +30586,9 @@ class TripExpenseTableCompanion extends UpdateCompanion<TripExpenseRow> {
     required double amount,
     this.paidBy = const Value.absent(),
     this.kind = const Value.absent(),
+    this.category = const Value.absent(),
+    this.splitMode = const Value.absent(),
+    this.vegPart = const Value.absent(),
     required DateTime at,
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -30218,6 +30608,9 @@ class TripExpenseTableCompanion extends UpdateCompanion<TripExpenseRow> {
     Expression<double>? amount,
     Expression<String>? paidBy,
     Expression<String>? kind,
+    Expression<String>? category,
+    Expression<String>? splitMode,
+    Expression<double>? vegPart,
     Expression<DateTime>? at,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -30232,6 +30625,9 @@ class TripExpenseTableCompanion extends UpdateCompanion<TripExpenseRow> {
       if (amount != null) 'amount': amount,
       if (paidBy != null) 'paid_by': paidBy,
       if (kind != null) 'kind': kind,
+      if (category != null) 'category': category,
+      if (splitMode != null) 'split_mode': splitMode,
+      if (vegPart != null) 'veg_part': vegPart,
       if (at != null) 'at': at,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -30248,6 +30644,9 @@ class TripExpenseTableCompanion extends UpdateCompanion<TripExpenseRow> {
     Value<double>? amount,
     Value<String?>? paidBy,
     Value<String>? kind,
+    Value<String?>? category,
+    Value<String?>? splitMode,
+    Value<double?>? vegPart,
     Value<DateTime>? at,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -30262,6 +30661,9 @@ class TripExpenseTableCompanion extends UpdateCompanion<TripExpenseRow> {
       amount: amount ?? this.amount,
       paidBy: paidBy ?? this.paidBy,
       kind: kind ?? this.kind,
+      category: category ?? this.category,
+      splitMode: splitMode ?? this.splitMode,
+      vegPart: vegPart ?? this.vegPart,
       at: at ?? this.at,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -30294,6 +30696,15 @@ class TripExpenseTableCompanion extends UpdateCompanion<TripExpenseRow> {
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
     }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (splitMode.present) {
+      map['split_mode'] = Variable<String>(splitMode.value);
+    }
+    if (vegPart.present) {
+      map['veg_part'] = Variable<double>(vegPart.value);
+    }
     if (at.present) {
       map['at'] = Variable<DateTime>(at.value);
     }
@@ -30322,6 +30733,9 @@ class TripExpenseTableCompanion extends UpdateCompanion<TripExpenseRow> {
           ..write('amount: $amount, ')
           ..write('paidBy: $paidBy, ')
           ..write('kind: $kind, ')
+          ..write('category: $category, ')
+          ..write('splitMode: $splitMode, ')
+          ..write('vegPart: $vegPart, ')
           ..write('at: $at, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -31204,6 +31618,417 @@ class VisitPhotoTableCompanion extends UpdateCompanion<VisitPhotoRow> {
   }
 }
 
+class $VisitPersonTableTable extends VisitPersonTable
+    with TableInfo<$VisitPersonTableTable, VisitPersonRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VisitPersonTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _visitIdMeta = const VerificationMeta(
+    'visitId',
+  );
+  @override
+  late final GeneratedColumn<String> visitId = GeneratedColumn<String>(
+    'visit_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _personIdMeta = const VerificationMeta(
+    'personId',
+  );
+  @override
+  late final GeneratedColumn<String> personId = GeneratedColumn<String>(
+    'person_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    visitId,
+    personId,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'visit_people';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<VisitPersonRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('visit_id')) {
+      context.handle(
+        _visitIdMeta,
+        visitId.isAcceptableOrUnknown(data['visit_id']!, _visitIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_visitIdMeta);
+    }
+    if (data.containsKey('person_id')) {
+      context.handle(
+        _personIdMeta,
+        personId.isAcceptableOrUnknown(data['person_id']!, _personIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_personIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  VisitPersonRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return VisitPersonRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      visitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visit_id'],
+      )!,
+      personId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $VisitPersonTableTable createAlias(String alias) {
+    return $VisitPersonTableTable(attachedDatabase, alias);
+  }
+}
+
+class VisitPersonRow extends DataClass implements Insertable<VisitPersonRow> {
+  final String id;
+  final String visitId;
+  final String personId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const VisitPersonRow({
+    required this.id,
+    required this.visitId,
+    required this.personId,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['visit_id'] = Variable<String>(visitId);
+    map['person_id'] = Variable<String>(personId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  VisitPersonTableCompanion toCompanion(bool nullToAbsent) {
+    return VisitPersonTableCompanion(
+      id: Value(id),
+      visitId: Value(visitId),
+      personId: Value(personId),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory VisitPersonRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return VisitPersonRow(
+      id: serializer.fromJson<String>(json['id']),
+      visitId: serializer.fromJson<String>(json['visitId']),
+      personId: serializer.fromJson<String>(json['personId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'visitId': serializer.toJson<String>(visitId),
+      'personId': serializer.toJson<String>(personId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  VisitPersonRow copyWith({
+    String? id,
+    String? visitId,
+    String? personId,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => VisitPersonRow(
+    id: id ?? this.id,
+    visitId: visitId ?? this.visitId,
+    personId: personId ?? this.personId,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  VisitPersonRow copyWithCompanion(VisitPersonTableCompanion data) {
+    return VisitPersonRow(
+      id: data.id.present ? data.id.value : this.id,
+      visitId: data.visitId.present ? data.visitId.value : this.visitId,
+      personId: data.personId.present ? data.personId.value : this.personId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VisitPersonRow(')
+          ..write('id: $id, ')
+          ..write('visitId: $visitId, ')
+          ..write('personId: $personId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, visitId, personId, createdAt, updatedAt, deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is VisitPersonRow &&
+          other.id == this.id &&
+          other.visitId == this.visitId &&
+          other.personId == this.personId &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class VisitPersonTableCompanion extends UpdateCompanion<VisitPersonRow> {
+  final Value<String> id;
+  final Value<String> visitId;
+  final Value<String> personId;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const VisitPersonTableCompanion({
+    this.id = const Value.absent(),
+    this.visitId = const Value.absent(),
+    this.personId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  VisitPersonTableCompanion.insert({
+    required String id,
+    required String visitId,
+    required String personId,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       visitId = Value(visitId),
+       personId = Value(personId),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<VisitPersonRow> custom({
+    Expression<String>? id,
+    Expression<String>? visitId,
+    Expression<String>? personId,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (visitId != null) 'visit_id': visitId,
+      if (personId != null) 'person_id': personId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  VisitPersonTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? visitId,
+    Value<String>? personId,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return VisitPersonTableCompanion(
+      id: id ?? this.id,
+      visitId: visitId ?? this.visitId,
+      personId: personId ?? this.personId,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (visitId.present) {
+      map['visit_id'] = Variable<String>(visitId.value);
+    }
+    if (personId.present) {
+      map['person_id'] = Variable<String>(personId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VisitPersonTableCompanion(')
+          ..write('id: $id, ')
+          ..write('visitId: $visitId, ')
+          ..write('personId: $personId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -31311,6 +32136,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $VisitPhotoTableTable visitPhotoTable = $VisitPhotoTableTable(
     this,
   );
+  late final $VisitPersonTableTable visitPersonTable = $VisitPersonTableTable(
+    this,
+  );
   late final UserProfileDao userProfileDao = UserProfileDao(
     this as AppDatabase,
   );
@@ -31410,6 +32238,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     tripExpenseTable,
     tripShareTable,
     visitPhotoTable,
+    visitPersonTable,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -53011,6 +53840,8 @@ typedef $$TripTableTableCreateCompanionBuilder =
       required String name,
       Value<DateTime?> startDay,
       Value<DateTime?> endDay,
+      Value<double?> budget,
+      Value<DateTime?> endedAt,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
@@ -53022,6 +53853,8 @@ typedef $$TripTableTableUpdateCompanionBuilder =
       Value<String> name,
       Value<DateTime?> startDay,
       Value<DateTime?> endDay,
+      Value<double?> budget,
+      Value<DateTime?> endedAt,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -53054,6 +53887,16 @@ class $$TripTableTableFilterComposer
 
   ColumnFilters<DateTime> get endDay => $composableBuilder(
     column: $table.endDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get budget => $composableBuilder(
+    column: $table.budget,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get endedAt => $composableBuilder(
+    column: $table.endedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -53102,6 +53945,16 @@ class $$TripTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get budget => $composableBuilder(
+    column: $table.budget,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -53138,6 +53991,12 @@ class $$TripTableTableAnnotationComposer
 
   GeneratedColumn<DateTime> get endDay =>
       $composableBuilder(column: $table.endDay, builder: (column) => column);
+
+  GeneratedColumn<double> get budget =>
+      $composableBuilder(column: $table.budget, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get endedAt =>
+      $composableBuilder(column: $table.endedAt, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -53181,6 +54040,8 @@ class $$TripTableTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<DateTime?> startDay = const Value.absent(),
                 Value<DateTime?> endDay = const Value.absent(),
+                Value<double?> budget = const Value.absent(),
+                Value<DateTime?> endedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -53190,6 +54051,8 @@ class $$TripTableTableTableManager
                 name: name,
                 startDay: startDay,
                 endDay: endDay,
+                budget: budget,
+                endedAt: endedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -53201,6 +54064,8 @@ class $$TripTableTableTableManager
                 required String name,
                 Value<DateTime?> startDay = const Value.absent(),
                 Value<DateTime?> endDay = const Value.absent(),
+                Value<double?> budget = const Value.absent(),
+                Value<DateTime?> endedAt = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -53210,6 +54075,8 @@ class $$TripTableTableTableManager
                 name: name,
                 startDay: startDay,
                 endDay: endDay,
+                budget: budget,
+                endedAt: endedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -53252,6 +54119,9 @@ typedef $$TripPersonTableTableCreateCompanionBuilder =
       required String tripId,
       required String name,
       Value<bool> isMe,
+      Value<String?> diet,
+      Value<bool> drinks,
+      Value<int?> nights,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
@@ -53263,6 +54133,9 @@ typedef $$TripPersonTableTableUpdateCompanionBuilder =
       Value<String> tripId,
       Value<String> name,
       Value<bool> isMe,
+      Value<String?> diet,
+      Value<bool> drinks,
+      Value<int?> nights,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -53295,6 +54168,21 @@ class $$TripPersonTableTableFilterComposer
 
   ColumnFilters<bool> get isMe => $composableBuilder(
     column: $table.isMe,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get diet => $composableBuilder(
+    column: $table.diet,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get drinks => $composableBuilder(
+    column: $table.drinks,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get nights => $composableBuilder(
+    column: $table.nights,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -53343,6 +54231,21 @@ class $$TripPersonTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get diet => $composableBuilder(
+    column: $table.diet,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get drinks => $composableBuilder(
+    column: $table.drinks,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get nights => $composableBuilder(
+    column: $table.nights,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -53379,6 +54282,15 @@ class $$TripPersonTableTableAnnotationComposer
 
   GeneratedColumn<bool> get isMe =>
       $composableBuilder(column: $table.isMe, builder: (column) => column);
+
+  GeneratedColumn<String> get diet =>
+      $composableBuilder(column: $table.diet, builder: (column) => column);
+
+  GeneratedColumn<bool> get drinks =>
+      $composableBuilder(column: $table.drinks, builder: (column) => column);
+
+  GeneratedColumn<int> get nights =>
+      $composableBuilder(column: $table.nights, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -53427,6 +54339,9 @@ class $$TripPersonTableTableTableManager
                 Value<String> tripId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<bool> isMe = const Value.absent(),
+                Value<String?> diet = const Value.absent(),
+                Value<bool> drinks = const Value.absent(),
+                Value<int?> nights = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -53436,6 +54351,9 @@ class $$TripPersonTableTableTableManager
                 tripId: tripId,
                 name: name,
                 isMe: isMe,
+                diet: diet,
+                drinks: drinks,
+                nights: nights,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -53447,6 +54365,9 @@ class $$TripPersonTableTableTableManager
                 required String tripId,
                 required String name,
                 Value<bool> isMe = const Value.absent(),
+                Value<String?> diet = const Value.absent(),
+                Value<bool> drinks = const Value.absent(),
+                Value<int?> nights = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -53456,6 +54377,9 @@ class $$TripPersonTableTableTableManager
                 tripId: tripId,
                 name: name,
                 isMe: isMe,
+                diet: diet,
+                drinks: drinks,
+                nights: nights,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -53916,6 +54840,9 @@ typedef $$TripExpenseTableTableCreateCompanionBuilder =
       required double amount,
       Value<String?> paidBy,
       Value<String> kind,
+      Value<String?> category,
+      Value<String?> splitMode,
+      Value<double?> vegPart,
       required DateTime at,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -53931,6 +54858,9 @@ typedef $$TripExpenseTableTableUpdateCompanionBuilder =
       Value<double> amount,
       Value<String?> paidBy,
       Value<String> kind,
+      Value<String?> category,
+      Value<String?> splitMode,
+      Value<double?> vegPart,
       Value<DateTime> at,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -53979,6 +54909,21 @@ class $$TripExpenseTableTableFilterComposer
 
   ColumnFilters<String> get kind => $composableBuilder(
     column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get splitMode => $composableBuilder(
+    column: $table.splitMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get vegPart => $composableBuilder(
+    column: $table.vegPart,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -54047,6 +54992,21 @@ class $$TripExpenseTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get splitMode => $composableBuilder(
+    column: $table.splitMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get vegPart => $composableBuilder(
+    column: $table.vegPart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get at => $composableBuilder(
     column: $table.at,
     builder: (column) => ColumnOrderings(column),
@@ -54097,6 +55057,15 @@ class $$TripExpenseTableTableAnnotationComposer
 
   GeneratedColumn<String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get splitMode =>
+      $composableBuilder(column: $table.splitMode, builder: (column) => column);
+
+  GeneratedColumn<double> get vegPart =>
+      $composableBuilder(column: $table.vegPart, builder: (column) => column);
 
   GeneratedColumn<DateTime> get at =>
       $composableBuilder(column: $table.at, builder: (column) => column);
@@ -54155,6 +55124,9 @@ class $$TripExpenseTableTableTableManager
                 Value<double> amount = const Value.absent(),
                 Value<String?> paidBy = const Value.absent(),
                 Value<String> kind = const Value.absent(),
+                Value<String?> category = const Value.absent(),
+                Value<String?> splitMode = const Value.absent(),
+                Value<double?> vegPart = const Value.absent(),
                 Value<DateTime> at = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -54168,6 +55140,9 @@ class $$TripExpenseTableTableTableManager
                 amount: amount,
                 paidBy: paidBy,
                 kind: kind,
+                category: category,
+                splitMode: splitMode,
+                vegPart: vegPart,
                 at: at,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -54183,6 +55158,9 @@ class $$TripExpenseTableTableTableManager
                 required double amount,
                 Value<String?> paidBy = const Value.absent(),
                 Value<String> kind = const Value.absent(),
+                Value<String?> category = const Value.absent(),
+                Value<String?> splitMode = const Value.absent(),
+                Value<double?> vegPart = const Value.absent(),
                 required DateTime at,
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -54196,6 +55174,9 @@ class $$TripExpenseTableTableTableManager
                 amount: amount,
                 paidBy: paidBy,
                 kind: kind,
+                category: category,
+                splitMode: splitMode,
+                vegPart: vegPart,
                 at: at,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -54715,6 +55696,240 @@ typedef $$VisitPhotoTableTableProcessedTableManager =
       VisitPhotoRow,
       PrefetchHooks Function()
     >;
+typedef $$VisitPersonTableTableCreateCompanionBuilder =
+    VisitPersonTableCompanion Function({
+      required String id,
+      required String visitId,
+      required String personId,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$VisitPersonTableTableUpdateCompanionBuilder =
+    VisitPersonTableCompanion Function({
+      Value<String> id,
+      Value<String> visitId,
+      Value<String> personId,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$VisitPersonTableTableFilterComposer
+    extends Composer<_$AppDatabase, $VisitPersonTableTable> {
+  $$VisitPersonTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visitId => $composableBuilder(
+    column: $table.visitId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$VisitPersonTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $VisitPersonTableTable> {
+  $$VisitPersonTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visitId => $composableBuilder(
+    column: $table.visitId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$VisitPersonTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $VisitPersonTableTable> {
+  $$VisitPersonTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get visitId =>
+      $composableBuilder(column: $table.visitId, builder: (column) => column);
+
+  GeneratedColumn<String> get personId =>
+      $composableBuilder(column: $table.personId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$VisitPersonTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $VisitPersonTableTable,
+          VisitPersonRow,
+          $$VisitPersonTableTableFilterComposer,
+          $$VisitPersonTableTableOrderingComposer,
+          $$VisitPersonTableTableAnnotationComposer,
+          $$VisitPersonTableTableCreateCompanionBuilder,
+          $$VisitPersonTableTableUpdateCompanionBuilder,
+          (
+            VisitPersonRow,
+            BaseReferences<
+              _$AppDatabase,
+              $VisitPersonTableTable,
+              VisitPersonRow
+            >,
+          ),
+          VisitPersonRow,
+          PrefetchHooks Function()
+        > {
+  $$VisitPersonTableTableTableManager(
+    _$AppDatabase db,
+    $VisitPersonTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VisitPersonTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$VisitPersonTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$VisitPersonTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> visitId = const Value.absent(),
+                Value<String> personId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VisitPersonTableCompanion(
+                id: id,
+                visitId: visitId,
+                personId: personId,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String visitId,
+                required String personId,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VisitPersonTableCompanion.insert(
+                id: id,
+                visitId: visitId,
+                personId: personId,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$VisitPersonTableTable, VisitPersonRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $VisitPersonTableTable,
+                    VisitPersonRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$VisitPersonTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $VisitPersonTableTable,
+      VisitPersonRow,
+      $$VisitPersonTableTableFilterComposer,
+      $$VisitPersonTableTableOrderingComposer,
+      $$VisitPersonTableTableAnnotationComposer,
+      $$VisitPersonTableTableCreateCompanionBuilder,
+      $$VisitPersonTableTableUpdateCompanionBuilder,
+      (
+        VisitPersonRow,
+        BaseReferences<_$AppDatabase, $VisitPersonTableTable, VisitPersonRow>,
+      ),
+      VisitPersonRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -54866,6 +56081,8 @@ class $AppDatabaseManager {
       $$TripShareTableTableTableManager(_db, _db.tripShareTable);
   $$VisitPhotoTableTableTableManager get visitPhotoTable =>
       $$VisitPhotoTableTableTableManager(_db, _db.visitPhotoTable);
+  $$VisitPersonTableTableTableManager get visitPersonTable =>
+      $$VisitPersonTableTableTableManager(_db, _db.visitPersonTable);
 }
 
 mixin _$UserProfileDaoMixin on DatabaseAccessor<AppDatabase> {

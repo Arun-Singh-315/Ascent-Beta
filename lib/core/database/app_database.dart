@@ -121,6 +121,7 @@ part 'daos/plan_dao.dart';
     TripExpenseTable,
     TripShareTable,
     VisitPhotoTable,
+    VisitPersonTable,
   ],
   daos: [
     UserProfileDao,
@@ -165,7 +166,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 29;
+  int get schemaVersion => 30;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -387,6 +388,22 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(tripExpenseTable);
         await m.createTable(tripShareTable);
         await m.createTable(visitPhotoTable);
+      }
+      if (from < 30) {
+        // Travel revamp: diets and drinks for fair splits, trip budgets,
+        // bill categories and who was at each place. New columns default to
+        // empty, so existing trips read exactly as before.
+        if (from >= 29) {
+          await addColumnSafely(tripTable, tripTable.budget);
+          await addColumnSafely(tripTable, tripTable.endedAt);
+          await addColumnSafely(tripPersonTable, tripPersonTable.diet);
+          await addColumnSafely(tripPersonTable, tripPersonTable.drinks);
+          await addColumnSafely(tripPersonTable, tripPersonTable.nights);
+          await addColumnSafely(tripExpenseTable, tripExpenseTable.category);
+          await addColumnSafely(tripExpenseTable, tripExpenseTable.splitMode);
+          await addColumnSafely(tripExpenseTable, tripExpenseTable.vegPart);
+        }
+        await m.createTable(visitPersonTable);
       }
     },
   );
