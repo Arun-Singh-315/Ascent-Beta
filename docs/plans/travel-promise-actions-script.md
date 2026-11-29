@@ -1,4 +1,4 @@
-# Feature script: Travel, Promises, Things & Thoughts actions, Buttons
+# Feature script: Travel, Promises, Things & Thoughts actions, Buttons, Icons, Home audit
 
 Temporary plan (CLAUDE.md §9): delete this file when the work ships.
 
@@ -170,23 +170,71 @@ On the board, dragging one card onto another offers **Combine**. Dragging a card
 
 ---
 
-## 4. Build order (each step is its own commit, with tests and a phone check)
+## 4. Icons: one family, clearer and friendlier
 
-1. **Buttons foundation:** retire `ghost` for the soft pill, add a shared `StepBar` (Back/Next) and a chevron-circle row affordance, then sweep every screen. *Small, and touches everything, so it goes first.*
-2. **Travel speed:** watched queries, no flashing, instant insert.
-3. **Travel people:** diet, drinks and nights, and the new "Who's coming" step.
-4. **Travel smart split:** bill categories, the split modes and a live preview.
-5. **Place story:** the full-screen cards.
-6. **Trip page:** next step card, tabs, ⋯ menu, end-trip summary, share as text.
-7. **Promise kinds and packs:** the new make flow.
-8. **Promise journey:** cards on Home, Check in all, miss reasons, insights, milestones.
-9. **Things action sheet:** grouped actions, combine, split, multi-select bar.
-10. **Thoughts action sheet:** combine, split, drag to combine, turn into promise.
+**What's wrong today.** Feature code uses about 950 Material icons: 237 different shapes in three styles (605 rounded, 304 outlined, 33 filled). Ascent's own duotone set has 20 icons and is used only 41 times. Side by side they don't match: thin outlines next to filled shapes next to soft duotones. On top of that, the 26 px icon tiles are too small to read at a glance.
 
-Steps 7–8 (Promise) and 9–10 (Things and Thoughts) don't share files with Travel, so after step 1 they can run in their own sessions alongside Travel.
+**Fix.**
+1. **One family: duotone.** A rounded line with a soft tinted fill, like the Home section icons today. Recommended: adopt the **Phosphor** icon set (MIT licence, works offline, 1,500+ icons with a duotone weight that matches ours) instead of hand-drawing 200 more SVGs.
+2. **One semantic list (`AppIcons`).** For example `AppIcons.edit`, `.delete`, `.move`, `.combine`, `.placeFood`, `.billStay`. Features never name an icon pack directly, so changing the look later is a one-file change.
+3. **Sizes.** Glyphs are 20 px in rows and 22 px in buttons. Tiles are 34 px with radius 10 (up from 26 / 8), and 44 px tiles for hero cards.
+4. **Colour carries meaning.** Place kinds and bill categories get their own tinted tiles (food is warm orange, stay is indigo-blue, sight is teal, transit is grey-blue, shopping is pink). Never purple.
+5. **Icon-only controls** (Mind's ⚡, 🔍, sliders) get a label or tooltip and a tinted circle, so they read as buttons.
 
-## 5. Defaults chosen (change any before building)
+---
+
+## 5. Home and whole-app audit (what else to improve)
+
+Found by rendering Home, Things, Mind and Travel in light and dark, and by scanning the code.
+
+### Home
+| # | What I see | Fix |
+|---|---|---|
+| H1 | Every section has the same outline weight, so nothing leads after the navy card. Home is about 2.5 screens tall. | Give the main features (Things, Thoughts) full sections. Life becomes a **2×2 tile grid** (Water, Medicine, Focus, Money), each tile with a ring and one action button, which saves about one screen of scrolling. |
+| H2 | **The numbers disagree.** The summary says "787 ml behind" while the Water card says "750 ml behind pace". Money says "₹250 today" and also "Nothing spent this month". | Use one shared calculation for each number and fix the month total. *These are bugs.* |
+| H3 | The Life heading floats outside any frame while other sections are framed. Life cards each use a different coloured border. | Use the same section frame everywhere, with colour only in the icon tile. |
+| H4 | Tappable text: "Add weather", "Select", "All", "Then Deep work…". "Write anything. It's kept here." looks like a chip but does nothing. | Make these soft pill buttons. Make the hint plain quiet text with no outline. |
+| H5 | Group chevrons float mid-row ("Evening 2 ⌃"). | Put the chevron at the row end, in a small circle button. |
+| H6 | The quick-add placeholder is cut off ("e.g. Gym 7am tomor…"). The repeat icon is unexplained. | Shorter hint ("Add a thing"), and a labelled **Repeat** chip. |
+| H7 | Things tabs sit inside a section inside the page: three nested boxes. | Use a flat segmented control with no extra frame. |
+| H8 | The header is a thin date row with a text link and an icon. | A weather chip (icon and temperature, or a "Weather" button), the theme toggle and an avatar, all 44 px. |
+
+### Whole app
+| # | Finding | Count | Fix |
+|---|---|---|---|
+| A1 | Text-only buttons (`ghost`, `TextButton`) | 62 + 35 | Soft pill buttons (§0) |
+| A2 | Raw Material date and time pickers | 25 | One **Ascent date sheet**: Today · Tomorrow · Weekend · Next week · Pick, then a time row |
+| A3 | Raw `SnackBar` instead of `AscentSnackBar` | 42 | Switch all of them (consistent look and Undo) |
+| A4 | Hard-coded colours / font sizes in feature code | 70 / 41 | Move to tokens (§2 rule 1) |
+| A5 | Legacy fonts still referenced | 5 files | Migrate to DM Sans |
+| A6 | Travel: "Open trip ›" is a text link, and place tiles are all grey | – | A button, and kind-coloured tiles (§4) |
+| A7 | Mind: unlabeled ⚡ / 🔍 / sliders icons, and a busy doodle background behind the cards | – | Labelled icon buttons, and a fainter doodle (about 50% of today) |
+| A8 | After a fresh install, every screen starts empty | – | Check each empty state teaches and has one-tap starters (CLAUDE.md §6.1) |
+
+---
+
+## 6. Build order (each step is its own commit, with tests and a phone check)
+
+1. **Buttons foundation:** retire `ghost` for the soft pill, add a shared `StepBar` (Back/Next) and a chevron-circle row affordance, then sweep every screen (A1, H4, H5).
+2. **Icons:** the `AppIcons` semantic list on Phosphor duotone, bigger tiles, kind colours. Swap every feature (§4, A6, A7).
+3. **Consistency sweep:** the Ascent date sheet (A2), snackbars (A3), tokens (A4), fonts (A5).
+4. **Home polish:** the shared number fixes (H2), Life tile grid (H1), frames (H3), quick-add hint (H6), flat tabs (H7), header (H8).
+5. **Travel speed:** watched queries, no flashing, instant insert.
+6. **Travel people:** diet, drinks and nights, and the new "Who's coming" step.
+7. **Travel smart split:** bill categories, the split modes and a live preview.
+8. **Place story:** the full-screen cards.
+9. **Trip page:** next step card, tabs, ⋯ menu, end-trip summary, share as text.
+10. **Promise kinds and packs:** the new make flow.
+11. **Promise journey:** cards on Home, Check in all, miss reasons, insights, milestones.
+12. **Things action sheet:** grouped actions, combine, split, multi-select bar.
+13. **Thoughts action sheet:** combine, split, drag to combine, turn into promise.
+14. **Empty states after a fresh install** (A8), then a full phone check of every screen.
+
+Steps 1–3 touch every screen, so they go first, one after another. After that, Travel (5–9), Promises (10–11) and Things/Thoughts (12–13) don't share files and can run in parallel sessions.
+
+## 7. Defaults chosen (change any before building)
 - Diet options: Veg, Non-veg, Jain, Vegan. Drinks is a separate yes/no.
 - Food bills by diet: the veg part is shared by everyone; the non-veg part only by non-veg eaters.
 - Promise lengths: 7, 21, 30 and 66 days, or no end. Default 21.
 - Miss reasons: Tired, Busy, Forgot, Social, Other.
+- Icons: Phosphor duotone through `AppIcons` (needs one new package, `phosphor_flutter`).
