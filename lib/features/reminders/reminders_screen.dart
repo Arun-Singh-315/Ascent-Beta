@@ -441,47 +441,48 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             ? 'Reminders & alerts'
             : 'Tasks, activities & reminders',
         showFeatureHelp: false,
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-          children: [
-            AscentSegmentedControl<int>(
-              inline: true,
-              segments: const [
-                AscentSegment(value: 0, label: 'Everything'),
-                AscentSegment(value: 1, label: 'Things'),
-                AscentSegment(value: 2, label: 'Reminders'),
-              ],
-              selected: _calendarScope,
-              onChanged: (value) => setState(() => _calendarScope = value),
-            ),
-            const SizedBox(height: 12),
-            if (sources.any((source) => source.isLoading))
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: CupertinoActivityIndicator(),
+        body: LayoutBuilder(
+          builder: (context, box) {
+            final controls = <Widget>[
+              AscentSegmentedControl<int>(
+                inline: true,
+                segments: const [
+                  AscentSegment(value: 0, label: 'Everything'),
+                  AscentSegment(value: 1, label: 'Things'),
+                  AscentSegment(value: 2, label: 'Reminders'),
+                ],
+                selected: _calendarScope,
+                onChanged: (value) => setState(() => _calendarScope = value),
               ),
-            if (sources.any((source) => source.hasError))
-              TextButton.icon(
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Some items could not load. Retry'),
-                onPressed: () {
-                  ref.invalidate(allRemindersProvider);
-                  ref.invalidate(allTasksStreamProvider);
-                  ref.invalidate(todayActivitiesProvider);
-                },
+              const SizedBox(height: 12),
+              if (sources.any((source) => source.isLoading))
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: CupertinoActivityIndicator(),
+                ),
+              if (sources.any((source) => source.hasError))
+                TextButton.icon(
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Some items could not load. Retry'),
+                  onPressed: () {
+                    ref.invalidate(allRemindersProvider);
+                    ref.invalidate(allTasksStreamProvider);
+                    ref.invalidate(todayActivitiesProvider);
+                  },
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey('calendar_schedule_event'),
+                  icon: const Icon(Icons.event_available_outlined),
+                  label: const Text('Schedule meeting or event'),
+                  onPressed: () =>
+                      showCalendarEventSheet(context, _selectedCalendarDate),
+                ),
               ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const ValueKey('calendar_schedule_event'),
-                icon: const Icon(Icons.event_available_outlined),
-                label: const Text('Schedule meeting or event'),
-                onPressed: () =>
-                    showCalendarEventSheet(context, _selectedCalendarDate),
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildGoogleCalendarView(
+              const SizedBox(height: 16),
+            ];
+            Widget view({required bool fill}) => _buildGoogleCalendarView(
               context,
               g,
               _calendarScope == 1
@@ -495,8 +496,31 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                         .toList(),
               _calendarScope == 2 ? [] : allTasks,
               _calendarScope == 2 ? [] : allActivities,
-            ),
-          ],
+              fill,
+            );
+            // One view: the week stays put and the day's agenda scrolls
+            // inside its card. Short screens and large text scroll the page.
+            final roomy =
+                !_isMonthExpanded &&
+                box.maxHeight >= 560 &&
+                MediaQuery.textScalerOf(context).scale(1) < 1.3;
+            if (roomy) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...controls,
+                    Expanded(child: view(fill: true)),
+                  ],
+                ),
+              );
+            }
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              children: [...controls, view(fill: false)],
+            );
+          },
         ),
       );
     }
@@ -1271,6 +1295,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     List<Reminder> activeReminders,
     List<Task> allTasks, [
     List<TodayActivityItem> allActivities = const [],
+    bool fill = false,
   ]) {
     final now = DateTime.now();
 
@@ -1545,6 +1570,17 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
               ],
             ),
           )
+        else if (fill)
+          Expanded(
+            child: _agenda(
+              dayReminders,
+              dayTasks,
+              dayActivities,
+              dayThoughts,
+              g,
+              fill: true,
+            ),
+          )
         else
           _agendaCard([
             (
@@ -1581,11 +1617,43 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     );
   }
 
+  Widget _agenda(
+    List<Reminder> dayReminders,
+    List<Task> dayTasks,
+    List<TodayActivityItem> dayActivities,
+    List<Thought> dayThoughts,
+    AscentGlass g, {
+    bool fill = false,
+  }) => _agendaCard([
+    (
+      'Reminders',
+      Icons.notifications_none_rounded,
+      [for (final r in dayReminders) () => _buildCalendarReminderTile(r, g)],
+    ),
+    (
+      'Tasks & to-dos',
+      Icons.check_circle_outline_rounded,
+      [for (final t in dayTasks) () => _buildCalendarTaskTile(t, g)],
+    ),
+    (
+      'Things & activities',
+      Icons.timer_outlined,
+      [for (final a in dayActivities) () => _buildCalendarActivityTile(a, g)],
+    ),
+    (
+      'Thoughts',
+      Icons.lightbulb_outline_rounded,
+      [for (final t in dayThoughts) () => _buildCalendarThoughtTile(t, g)],
+    ),
+  ], fill: fill);
+
   /// The selected day's agenda as one card: section labels and flat rows,
   /// built only as they scroll into view (a day can hold 1,000+ items).
+  /// [fill] makes it take the rest of the screen and scroll inside.
   Widget _agendaCard(
-    List<(String, IconData, List<Widget Function()>)> sections,
-  ) {
+    List<(String, IconData, List<Widget Function()>)> sections, {
+    bool fill = false,
+  }) {
     final entries = <Object>[];
     for (final s in sections) {
       if (s.$3.isEmpty) continue;
@@ -1594,6 +1662,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     }
     return ScrollCard(
       key: const ValueKey('calendar_agenda_card'),
+      fill: fill,
       // Tall enough that, once scrolled into view, the agenda scrolls inside
       // its card for the rest of the day's items.
       maxHeight: MediaQuery.sizeOf(context).height * .72,

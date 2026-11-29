@@ -28,6 +28,10 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
   bool _reading = false;
   bool _foreground = true;
   String? _error;
+
+  /// The music bridge is not in this build: hide the card quietly
+  /// (CLAUDE.md: optional features fail quietly, never as an error).
+  bool _unsupported = false;
   String? _cachedTitle;
   String? _cachedArtist;
   String? _cachedSource;
@@ -110,11 +114,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
         });
       }
     } on MissingPluginException {
-      if (mounted) {
-        setState(() {
-          _error = 'Music companion requires the updated Android app.';
-        });
-      }
+      if (mounted) setState(() => _unsupported = true);
     } finally {
       _reading = false;
     }
@@ -151,11 +151,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
         });
       }
     } on MissingPluginException {
-      if (mounted) {
-        setState(() {
-          _error = 'Install the updated Android app to connect music.';
-        });
-      }
+      if (mounted) setState(() => _unsupported = true);
     }
   }
 
@@ -224,7 +220,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
 
   @override
   Widget build(BuildContext context) {
-    if (!_supported) return const SizedBox.shrink();
+    if (!_supported || _unsupported) return const SizedBox.shrink();
 
     final access = _status?['access'] == true;
     final title = (_status?['title'] as String?) ?? _cachedTitle;

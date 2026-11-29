@@ -19,6 +19,7 @@ import 'widgets/promise_hero.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../core/providers/settings_provider.dart';
 import 'widgets/promise_guide.dart';
+import '../../shared/widgets/scroll_card.dart';
 
 /// All promises: active ones as full cards you can answer right here, then
 /// Past (finished and released) as quiet rows you can start again.
@@ -56,6 +57,19 @@ class PromisesScreen extends ConsumerWidget {
           data: (list) {
             if (list.isEmpty) return _Empty(ref: ref);
             final past = list.where((p) => !p.isActive).toList().reversed;
+            // Several promises: one view, a compact row each, scrolling
+            // inside one card. One promise keeps its full card.
+            if (active.length > 1) {
+              return _CompactList(
+                active: active,
+                past: past.toList(),
+                guide: _showGuide(ref, active),
+                onDismissGuide: () => ref
+                    .read(sharedPreferencesProvider)
+                    .setBool(_guideKey, true)
+                    .then((_) => ref.invalidate(promisesProvider)),
+              );
+            }
             return ListView(
               physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(
@@ -284,4 +298,177 @@ bool _showGuide(WidgetRef ref, List<PromiseView> active) {
     (n, p) => n + p.progress.kept + p.progress.missed,
   );
   return answered < 3;
+}
+
+/// Several promises in one view: a compact row each (title, day and
+/// streak, this week as seven squares, and today's answer) in one card that
+/// scrolls inside. Tap a row for the full promise.
+class _CompactList extends ConsumerWidget {
+  const _CompactList({
+    required this.active,
+    required this.past,
+    required this.guide,
+    required this.onDismissGuide,
+  });
+  final List<PromiseView> active;
+  final List<PromiseView> past;
+  final bool guide;
+  final VoidCallback onDismissGuide;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final g = context.glass;
+    final t = context.tokens;
+    final open = active.where((p) => !p.progress.answeredToday).length;
+    final rows = <Widget>[
+      for (final (i, p) in active.indexed) ...[
+        if (i > 0) Divider(height: 1, color: g.line),
+        _CompactPromise(key: ValueKey('promise_row_${p.id}'), view: p),
+      ],
+      if (past.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 18, bottom: 4),
+          child: Text(
+            'PAST  ${past.length}',
+            style: AscentTextStyles.eyebrow.copyWith(color: t.labelTertiary),
+          ),
+        ),
+        for (final p in past) _PastRow(key: ValueKey('past_${p.id}'), view: p),
+      ],
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s8,
+        AppSpace.s16,
+        AppSpace.s16,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (guide) ...[
+            PromiseGuide(onDismiss: onDismissGuide),
+            const SizedBox(height: AppSpace.s12),
+          ],
+          Text(
+            open == 0
+                ? 'All ${active.length} answered today'
+                : '$open of ${active.length} to answer today',
+            style: AscentTextStyles.label.copyWith(
+              color: open == 0 ? t.success : t.commit,
+            ),
+          ),
+          const SizedBox(height: AppSpace.s8),
+          Expanded(
+            child: GlassCard(
+              key: const ValueKey('promises_list_card'),
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+              child: ScrollCard(
+                bare: true,
+                fill: true,
+                divider: false,
+                fadeColor: g.surface,
+                itemCount: rows.length,
+                itemBuilder: (_, i) => rows[i],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactPromise extends ConsumerWidget {
+  const _CompactPromise({super.key, required this.view});
+  final PromiseView view;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final p = view.progress;
+    final week = promiseWeeks(
+      view.promise.startDay,
+      p,
+      DateTime.now(),
+      recentDays: 7,
+    ).expand((w) => w).toList();
+    final last7 = week.length > 7 ? week.sublist(week.length - 7) : week;
+    Color cell(DayMark? m) => switch (m) {
+      DayMark.kept => t.success,
+      DayMark.grace => t.warning.withValues(alpha: .5),
+      DayMark.missed => t.danger.withValues(alpha: .45),
+      DayMark.open => t.action.withValues(alpha: .25),
+      _ => t.lineFaint,
+    };
+    return InkWell(
+      onTap: () => showPromiseDetail(context, view.id),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    view.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.label.copyWith(color: t.label),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      promiseDayLabel(p),
+                      if (p.streak > 1) '${p.streak}-day streak',
+                    ].join(' · '),
+                    style: AscentTextStyles.meta.copyWith(color: t.commit),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      for (final c in last7) ...[
+                        Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: cell(c.mark),
+                            borderRadius: BorderRadius.circular(4),
+                            border: c.isToday
+                                ? Border.all(color: t.label, width: 1.2)
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (!view.isActive)
+              const SizedBox.shrink()
+            else if (p.answeredToday)
+              Text(
+                p.keptToday ? 'Kept' : 'Not today',
+                style: AscentTextStyles.meta.copyWith(
+                  color: p.keptToday ? t.success : t.labelSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            else
+              AscentButton.primary(
+                key: ValueKey('promise_row_kept_${view.id}'),
+                label: 'Kept it',
+                icon: Icons.check_rounded,
+                compact: true,
+                onPressed: () => answerPromise(context, ref, view, 'kept'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

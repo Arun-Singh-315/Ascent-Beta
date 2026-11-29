@@ -21,6 +21,7 @@ import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/glass_card.dart';
+import '../../shared/widgets/scroll_edge_fade.dart';
 import 'bill_sheet.dart';
 import 'travel_screen.dart';
 import 'travel_ui.dart';
@@ -97,18 +98,9 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                       title: 'This trip was deleted',
                       subtitle: 'Its places are still in Travel.',
                     ))
-            : ListView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.s16,
-                  AppSpace.s8,
-                  AppSpace.s16,
-                  AppSpace.s40,
-                ),
-                children: [
-                  _Header(trip: t),
-                  const SizedBox(height: AppSpace.s16),
-                  AscentSegmentedControl<TripTab>(
+            : LayoutBuilder(
+                builder: (context, box) {
+                  final tabs = AscentSegmentedControl<TripTab>(
                     segments: const [
                       AscentSegment(
                         key: ValueKey('tab_plan'),
@@ -129,14 +121,65 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                     selected: _tab,
                     slim: true,
                     onChanged: (v) => setState(() => _tab = v),
-                  ),
-                  const SizedBox(height: AppSpace.s16),
-                  switch (_tab) {
+                  );
+                  final body = switch (_tab) {
                     TripTab.plan => _Plan(trip: t),
                     TripTab.money => _Money(trip: t),
                     TripTab.photos => _Photos(trip: t),
-                  },
-                ],
+                  };
+                  final roomy =
+                      box.maxHeight >= 600 &&
+                      MediaQuery.textScalerOf(context).scale(1) < 1.3;
+                  if (!roomy) {
+                    return ListView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.s16,
+                        AppSpace.s8,
+                        AppSpace.s16,
+                        AppSpace.s40,
+                      ),
+                      children: [
+                        _Header(trip: t),
+                        const SizedBox(height: AppSpace.s16),
+                        tabs,
+                        const SizedBox(height: AppSpace.s16),
+                        body,
+                      ],
+                    );
+                  }
+                  // One view: the trip's header and tabs stay put; the
+                  // tab's content scrolls under them.
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.s16,
+                      AppSpace.s8,
+                      AppSpace.s16,
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _Header(trip: t),
+                        const SizedBox(height: AppSpace.s12),
+                        tabs,
+                        const SizedBox(height: AppSpace.s12),
+                        Expanded(
+                          child: ScrollEdgeFade(
+                            child: ListView(
+                              key: const ValueKey('trip_tab_scroll'),
+                              physics: const BouncingScrollPhysics(),
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpace.s40,
+                              ),
+                              children: [body],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
       ),
     );

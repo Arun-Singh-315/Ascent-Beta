@@ -2,6 +2,7 @@ import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/glass_surface.dart';
 import '../../shared/widgets/history_action.dart';
 import '../../shared/widgets/music_companion_card.dart';
+import '../../shared/widgets/scroll_card.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
@@ -109,7 +110,8 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     if (remaining > 0) {
       AscentSnackBar.show(
         context,
-        message: 'Keep focusing: ${_formatDuration(remaining)} remaining before this activity can be completed.',
+        message:
+            'Keep focusing: ${_formatDuration(remaining)} remaining before this activity can be completed.',
       );
       return;
     }
@@ -197,109 +199,112 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.s20,
-              AppSpace.s20,
-              AppSpace.s20,
-              AppSpace.s20,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Switch Task',
-                  style: AscentTextStyles.displaySmall.copyWith(
-                    color: sheetCtx.textPrimary,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.s20,
+                    AppSpace.s20,
+                    AppSpace.s20,
+                    AppSpace.s20,
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Current session will pause and your new task will start tracking immediately.',
-                  style: AscentTextStyles.bodySmall.copyWith(
-                    color: sheetCtx.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ...tasks.where((t) => t.actualCompletedDate == null).map((
-                        task,
-                      ) {
-                        final isCurrent = task.id == activeTaskId;
-                        return ListTile(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: AppGeometry.roundedr12,
-                          ),
-                          tileColor: isCurrent
-                              ? sheetCtx.accentPrimary.withValues(alpha: 0.1)
-                              : null,
-                          leading: Icon(
-                            isCurrent
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_unchecked,
-                            color: isCurrent
-                                ? sheetCtx.accentPrimary
-                                : sheetCtx.textMuted,
-                          ),
-                          title: Text(
-                            task.title,
-                            style: AscentTextStyles.bodyMedium
-                                .copyWith(color: sheetCtx.textPrimary)
-                                .merge(
-                                  AppStateTypography.stateType6(
-                                    state0: isCurrent,
-                                  ),
-                                ),
-                          ),
-                          trailing: isCurrent
-                              ? Text(
-                                  'Active',
-                                  style: AppTypeRoles.typeRole27.copyWith(
-                                    color: sheetCtx.accentPrimary,
-                                  ),
-                                )
-                              : null,
-                          onTap: () {
-                            Navigator.of(sheetCtx).pop();
-                            if (!isCurrent) {
-                              ref
-                                  .read(timeTrackingProvider.notifier)
-                                  .switchToTask(
-                                    title: task.title,
-                                    taskId: task.id,
+                      Text(
+                        'Switch Task',
+                        style: AscentTextStyles.displaySmall.copyWith(
+                          color: sheetCtx.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Current session will pause and your new task will start tracking immediately.',
+                        style: AscentTextStyles.bodySmall.copyWith(
+                          color: sheetCtx.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Flexible(
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: [
+                            ...tasks
+                                .where((t) => t.actualCompletedDate == null)
+                                .map((task) {
+                                  final isCurrent = task.id == activeTaskId;
+                                  return ListTile(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: AppGeometry.roundedr12,
+                                    ),
+                                    tileColor: isCurrent
+                                        ? sheetCtx.accentPrimary.withValues(
+                                            alpha: 0.1,
+                                          )
+                                        : null,
+                                    leading: Icon(
+                                      isCurrent
+                                          ? Icons.radio_button_checked
+                                          : Icons.radio_button_unchecked,
+                                      color: isCurrent
+                                          ? sheetCtx.accentPrimary
+                                          : sheetCtx.textMuted,
+                                    ),
+                                    title: Text(
+                                      task.title,
+                                      style: AscentTextStyles.bodyMedium
+                                          .copyWith(color: sheetCtx.textPrimary)
+                                          .merge(
+                                            AppStateTypography.stateType6(
+                                              state0: isCurrent,
+                                            ),
+                                          ),
+                                    ),
+                                    trailing: isCurrent
+                                        ? Text(
+                                            'Active',
+                                            style: AppTypeRoles.typeRole27
+                                                .copyWith(
+                                                  color: sheetCtx.accentPrimary,
+                                                ),
+                                          )
+                                        : null,
+                                    onTap: () {
+                                      Navigator.of(sheetCtx).pop();
+                                      if (!isCurrent) {
+                                        ref
+                                            .read(timeTrackingProvider.notifier)
+                                            .switchToTask(
+                                              title: task.title,
+                                              taskId: task.id,
+                                            );
+                                      }
+                                    },
                                   );
-                            }
-                          },
-                        );
-                      }),
-                      ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppGeometry.roundedr12,
+                                }),
+                            ListTile(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: AppGeometry.roundedr12,
+                              ),
+                              leading: Icon(
+                                Icons.add_rounded,
+                                color: sheetCtx.accentPrimary,
+                              ),
+                              title: Text(
+                                'Start untracked or custom activity...',
+                                style: AscentTextStyles.bodyMedium.copyWith(
+                                  color: sheetCtx.accentPrimary,
+                                ),
+                              ),
+                              onTap: () {
+                                Navigator.of(sheetCtx).pop();
+                                showStartSessionSheet(context, ref);
+                              },
+                            ),
+                          ],
                         ),
-                        leading: Icon(
-                          Icons.add_rounded,
-                          color: sheetCtx.accentPrimary,
-                        ),
-                        title: Text(
-                          'Start untracked or custom activity...',
-                          style: AscentTextStyles.bodyMedium.copyWith(
-                            color: sheetCtx.accentPrimary,
-                          ),
-                        ),
-                        onTap: () {
-                          Navigator.of(sheetCtx).pop();
-                          showStartSessionSheet(context, ref);
-                        },
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
               ),
             ),
           ),
@@ -345,7 +350,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       title: 'Focus Timer',
       subtitle: 'One thing at a time',
       actions: [
-        const HistoryAction(module:'focus'),
+        const HistoryAction(module: 'focus'),
         IconButton(
           onPressed: () {
             HapticFeedback.lightImpact();
@@ -358,122 +363,121 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
           tooltip: 'Today\'s stats',
         ),
       ],
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20),
-        children: [
-          // ── Today across all tasks strip ───────────────────────────
-          GlassSurface(
-            radius: 14,
-            fillColor: g.isDark
-                ? g.elevated
-                : g.fill.withValues(alpha: 0.5),
-            customBorder: Border.all(
-              color: g.line.withValues(alpha: 0.25),
-              width: 1.0,
+      body: LayoutBuilder(
+        builder: (context, box) {
+          // One view on a normal phone: the clock stays put and today's
+          // tasks scroll inside their own card. Short screens and large
+          // text scroll the page instead.
+          final fill =
+              box.maxHeight >= 600 &&
+              MediaQuery.textScalerOf(context).scale(1) < 1.3;
+          final top = <Widget>[
+            // ── Today across all tasks strip ───────────────────────────
+            GlassSurface(
+              radius: 14,
+              fillColor: g.isDark ? g.elevated : g.fill.withValues(alpha: 0.5),
+              customBorder: Border.all(
+                color: g.line.withValues(alpha: 0.25),
+                width: 1.0,
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s16,
+                vertical: AppSpace.s12,
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.schedule_rounded, size: 16, color: g.clay),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Today across all tasks:',
+                    style: AscentTextStyles.bodySmall.copyWith(
+                      color: g.inkMuted,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    _formatHoursAndMinutes(totalLoggedTodaySeconds),
+                    style: AppTypography.jetBrainsMonoInheritedRegular72(
+                      textStyle: AscentTextStyles.labelMedium.copyWith(
+                        color: g.clay,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    ' logged',
+                    style: AscentTextStyles.bodySmall.copyWith(
+                      color: g.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.s16,
-              vertical: AppSpace.s12,
+            const SizedBox(height: 14),
+
+            // ── Big Clock ──────────────────────────────────────────────
+            _BigClockCard(
+              trackingState: trackingState,
+              formatDuration: _formatDuration,
+              targetSeconds: _targetSeconds(
+                trackingState.activeSession?.linkedTaskId,
+                todayTasks.value ?? const <Task>[],
+              ),
+              onStart: () => showStartSessionSheet(context, ref),
+              onPause: () =>
+                  ref.read(timeTrackingProvider.notifier).pauseSession(),
+              onResume: () =>
+                  ref.read(timeTrackingProvider.notifier).resumeSession(),
+              onSwitchTask: () {
+                final tasks = todayTasks.value ?? [];
+                _showSwitchTaskSheet(context, tasks);
+              },
+              onComplete: () {
+                final title =
+                    trackingState.activeSession?.label ?? 'Current session';
+                final totalTime = _formatDuration(trackingState.elapsedSeconds);
+                _confirmCompleteSession(title, totalTime);
+              },
             ),
-            child: Row(
+
+            const SizedBox(height: 10),
+
+            // ── Focus Audio Dock / Study Soundtrack ───────────────────
+            const MusicCompanionCard(),
+
+            const SizedBox(height: 16),
+
+            // ── Stats Panel ──────────────────────────────────────────
+            if (_showStats) ...[
+              _StatsPanel(
+                todayTasksAsync: todayTasksAsync,
+                formatMinutes: _formatMinutes,
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // ── Today's Tasks ────────────────────────────────────────
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(
-                  Icons.schedule_rounded,
-                  size: 16,
-                  color: g.clay,
-                ),
-                const SizedBox(width: 8),
                 Text(
-                  'Today across all tasks:',
-                  style: AscentTextStyles.bodySmall.copyWith(
-                    color: g.inkMuted,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  _formatHoursAndMinutes(totalLoggedTodaySeconds),
-                  style: AppTypography.jetBrainsMonoInheritedRegular72(
-                    textStyle: AscentTextStyles.labelMedium
-                        .copyWith(
-                          color: g.clay,
-                          fontWeight: FontWeight.w600,
-                        ),
+                  "Today's Tasks",
+                  style: AscentTextStyles.labelLarge.copyWith(
+                    color: context.textPrimary,
                   ),
                 ),
                 Text(
-                  ' logged',
+                  DateFormat('EEEE, MMM d').format(DateTime.now()),
                   style: AscentTextStyles.bodySmall.copyWith(
-                    color: g.inkMuted,
+                    color: context.textMuted,
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 14),
-
-          // ── Big Clock ──────────────────────────────────────────────
-          _BigClockCard(
-            trackingState: trackingState,
-            formatDuration: _formatDuration,
-            targetSeconds: _targetSeconds(
-              trackingState.activeSession?.linkedTaskId,
-              todayTasks.value ?? const <Task>[],
-            ),
-            onStart: () => showStartSessionSheet(context, ref),
-            onPause: () =>
-                ref.read(timeTrackingProvider.notifier).pauseSession(),
-            onResume: () =>
-                ref.read(timeTrackingProvider.notifier).resumeSession(),
-            onSwitchTask: () {
-              final tasks = todayTasks.value ?? [];
-              _showSwitchTaskSheet(context, tasks);
-            },
-            onComplete: () {
-              final title =
-                  trackingState.activeSession?.label ?? 'Current session';
-              final totalTime = _formatDuration(trackingState.elapsedSeconds);
-              _confirmCompleteSession(title, totalTime);
-            },
-          ),
-
-          const SizedBox(height: 10),
-
-          // ── Focus Audio Dock / Study Soundtrack ───────────────────
-          const MusicCompanionCard(),
-
-          const SizedBox(height: 16),
-
-          // ── Stats Panel ──────────────────────────────────────────
-          if (_showStats) ...[
-            _StatsPanel(
-              todayTasksAsync: todayTasksAsync,
-              formatMinutes: _formatMinutes,
-            ),
-            const SizedBox(height: 16),
-          ],
-
-          // ── Today's Tasks ────────────────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Today's Tasks",
-                style: AscentTextStyles.labelLarge.copyWith(
-                  color: context.textPrimary,
-                ),
-              ),
-              Text(
-                DateFormat('EEEE, MMM d').format(DateTime.now()),
-                style: AscentTextStyles.bodySmall.copyWith(
-                  color: context.textMuted,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
+            const SizedBox(height: 10),
+          ];
           // Task List
-          todayTasks.when(
+          final tasks = todayTasks.when(
             loading: () => const ListSkeleton(),
             error: (_, _) => const SizedBox.shrink(),
             data: (tasks) {
@@ -490,106 +494,133 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                 );
               }
 
-              return Column(
-                children: tasks.map((task) {
-                  final isActive =
-                      trackingState.activeSession?.linkedTaskId == task.id;
-                  final isDone = task.actualCompletedDate != null;
+              final rows = tasks.map((task) {
+                final isActive =
+                    trackingState.activeSession?.linkedTaskId == task.id;
+                final isDone = task.actualCompletedDate != null;
 
-                  // Find time spent on this task today
-                  final taskSeconds =
-                      todayTasksAsync.value
-                          ?.where((s) => s.linkedTaskId == task.id)
-                          .fold<int>(0, (acc, s) {
-                            return acc +
-                                TimeSessionDao.computeActiveDurationSeconds(
-                                  s.startedAt,
-                                  s.endedAt ??
-                                      (s.status == 'running'
-                                          ? DateTime.now()
-                                          : s.startedAt),
-                                  s.pausedIntervals,
-                                );
-                          }) ??
-                      0;
+                // Find time spent on this task today
+                final taskSeconds =
+                    todayTasksAsync.value
+                        ?.where((s) => s.linkedTaskId == task.id)
+                        .fold<int>(0, (acc, s) {
+                          return acc +
+                              TimeSessionDao.computeActiveDurationSeconds(
+                                s.startedAt,
+                                s.endedAt ??
+                                    (s.status == 'running'
+                                        ? DateTime.now()
+                                        : s.startedAt),
+                                s.pausedIntervals,
+                              );
+                        }) ??
+                    0;
 
-                  final isTodoOnly =
-                      task.estimatedMinutes == null ||
-                      task.estimatedMinutes == 0;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                    child: _TaskRow(
-                      task: task,
-                      isActive: isActive,
-                      isDone: isDone,
-                      timeSpent: _formatMinutes(taskSeconds),
-                      onEdit: () {
-                        AddActivitySheet.show(context, existingTask: task);
-                      },
-                      onTap: isDone
-                          ? null
-                          : (isTodoOnly
-                                ? () async {
-                                    final taskDao = ref.read(taskDaoProvider);
-                                    HapticFeedback.lightImpact();
-                                    await taskDao.markComplete(task.id);
-                                    ref.invalidate(todayFocusTaskProvider);
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            'Completed "${task.title}"',
-                                          ),
-                                          duration: const Duration(seconds: 2),
-                                          behavior: SnackBarBehavior.floating,
+                final isTodoOnly =
+                    task.estimatedMinutes == null || task.estimatedMinutes == 0;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                  child: _TaskRow(
+                    task: task,
+                    isActive: isActive,
+                    isDone: isDone,
+                    timeSpent: _formatMinutes(taskSeconds),
+                    onEdit: () {
+                      AddActivitySheet.show(context, existingTask: task);
+                    },
+                    onTap: isDone
+                        ? null
+                        : (isTodoOnly
+                              ? () async {
+                                  final taskDao = ref.read(taskDaoProvider);
+                                  HapticFeedback.lightImpact();
+                                  await taskDao.markComplete(task.id);
+                                  ref.invalidate(todayFocusTaskProvider);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Completed "${task.title}"',
                                         ),
-                                      );
-                                    }
+                                        duration: const Duration(seconds: 2),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
                                   }
-                                : () {
-                                    ref
-                                        .read(timeTrackingProvider.notifier)
-                                        .switchToTask(
-                                          title: task.title,
-                                          taskId: task.id,
-                                        );
-                                  }),
-                      onToggleDone: () async {
-                        final taskDao = ref.read(taskDaoProvider);
-                        if (isDone) {
-                          AscentSnackBar.show(
-                            context,
-                            message: 'Completed tasks cannot be reopened.',
-                          );
-                          return;
-                        }
-                        if (!isTodoOnly) {
-                          AscentSnackBar.show(
-                            context,
-                            message:
-                                'Timed activities complete after their focus target is reached.',
-                          );
-                          return;
-                        }
-                        await taskDao.markComplete(task.id);
-                        ref.invalidate(todayFocusTaskProvider);
-                      },
-                    ),
-                  );
-                }).toList(),
+                                }
+                              : () {
+                                  ref
+                                      .read(timeTrackingProvider.notifier)
+                                      .switchToTask(
+                                        title: task.title,
+                                        taskId: task.id,
+                                      );
+                                }),
+                    onToggleDone: () async {
+                      final taskDao = ref.read(taskDaoProvider);
+                      if (isDone) {
+                        AscentSnackBar.show(
+                          context,
+                          message: 'Completed tasks cannot be reopened.',
+                        );
+                        return;
+                      }
+                      if (!isTodoOnly) {
+                        AscentSnackBar.show(
+                          context,
+                          message:
+                              'Timed activities complete after their focus target is reached.',
+                        );
+                        return;
+                      }
+                      await taskDao.markComplete(task.id);
+                      ref.invalidate(todayFocusTaskProvider);
+                    },
+                  ),
+                );
+              }).toList();
+              if (!fill) return Column(children: rows);
+              return ScrollCard(
+                key: const ValueKey('focus_tasks_list'),
+                bare: true,
+                fill: true,
+                divider: false,
+                fadeColor: g.bg,
+                itemCount: rows.length,
+                itemBuilder: (_, i) => rows[i],
               );
             },
-          ),
-
-          const SizedBox(height: 12),
-
-          // Add Task Input
-          _AddTaskRow(controller: _addTaskController, onAdd: _addTaskForToday),
-
-          const SizedBox(height: 32),
-        ],
+          );
+          final add = _AddTaskRow(
+            controller: _addTaskController,
+            onAdd: _addTaskForToday,
+          );
+          if (!fill) {
+            return ListView(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20),
+              children: [
+                ...top,
+                tasks,
+                const SizedBox(height: 12),
+                add,
+                const SizedBox(height: 32),
+              ],
+            );
+          }
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...top,
+                Expanded(child: tasks),
+                const SizedBox(height: 12),
+                add,
+                const SizedBox(height: 16),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -645,7 +676,10 @@ class _BigClockCard extends StatelessWidget {
     return GlassSurface(
       radius: 28,
       fillColor: g.isDark ? g.elevated : g.fill.withValues(alpha: 0.65),
-      customBorder: Border.all(color: g.line.withValues(alpha: 0.3), width: 1.0),
+      customBorder: Border.all(
+        color: g.line.withValues(alpha: 0.3),
+        width: 1.0,
+      ),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpace.s20,
         vertical: AppSpace.s24,
@@ -655,7 +689,9 @@ class _BigClockCard extends StatelessWidget {
         children: [
           // Task label
           Text(
-            hasSession ? trackingState.activeSession!.label : 'Ready when you are',
+            hasSession
+                ? trackingState.activeSession!.label
+                : 'Ready when you are',
             style: AscentTextStyles.bodyMedium.copyWith(
               color: hasSession ? g.ink : g.inkMuted,
               fontWeight: hasSession ? FontWeight.w600 : FontWeight.w400,
@@ -818,7 +854,10 @@ class _RoundControlState extends State<_RoundControl> {
               color: widget.primary ? g.clay : g.claySoft,
               border: widget.primary
                   ? null
-                  : Border.all(color: g.line.withValues(alpha: 0.5), width: 1.0),
+                  : Border.all(
+                      color: g.line.withValues(alpha: 0.5),
+                      width: 1.0,
+                    ),
             ),
             child: Icon(
               widget.icon,
@@ -865,7 +904,13 @@ class _FocusRingPainter extends CustomPainter {
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
       ..color = color;
-    canvas.drawArc(rect, -1.5707963267948966, 6.283185307179586 * progress, false, arc);
+    canvas.drawArc(
+      rect,
+      -1.5707963267948966,
+      6.283185307179586 * progress,
+      false,
+      arc,
+    );
   }
 
   @override
@@ -911,9 +956,7 @@ class _StatsPanel extends ConsumerWidget {
 
         return GlassSurface(
           radius: 18,
-          fillColor: g.isDark
-              ? g.elevated
-              : g.fill.withValues(alpha: 0.5),
+          fillColor: g.isDark ? g.elevated : g.fill.withValues(alpha: 0.5),
           customBorder: Border.all(
             color: g.line.withValues(alpha: 0.25),
             width: 1.0,
@@ -987,10 +1030,7 @@ class _StatChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: color.withValues(alpha: g.isDark ? 0.12 : 0.08),
           borderRadius: AppGeometry.roundedr12,
-          border: Border.all(
-            color: color.withValues(alpha: 0.25),
-            width: 1.0,
-          ),
+          border: Border.all(color: color.withValues(alpha: 0.25), width: 1.0),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

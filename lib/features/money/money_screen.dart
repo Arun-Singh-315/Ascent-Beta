@@ -38,6 +38,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
+  /// Under the month total: 0 transactions, 1 categories, 2 safe to spend.
+  int _view = 0;
+
   @override
   void initState() {
     super.initState();
@@ -725,412 +728,419 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         controller: _tabController,
         children: [
           // ── Tab 0: Transactions & Trends ─────────────────────────────────
-          ListView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.s20,
-              vertical: AppSpace.s16,
-            ),
-            children: [
-              // Safe to Spend Velocity Card
-              AscentCard(
-                variant: AscentCardVariant.outlined,
-                margin: const EdgeInsets.only(bottom: AppSpace.s16),
-                padding: const EdgeInsets.all(AppSpace.s16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: (isMindfulPace ? g.sage : g.amber)
-                                .withValues(alpha: 0.14),
-                            borderRadius: AppGeometry.roundedr10,
-                          ),
-                          child: Icon(
-                            isMindfulPace
-                                ? Icons.spa_outlined
-                                : Icons.speed_rounded,
-                            color: isMindfulPace ? g.sage : g.amber,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Safe to Spend Today',
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(
-                                      color: g.ink,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
-                              Text(
-                                '$daysRemaining days remaining in ${DateFormat('MMMM').format(now)}',
-                                style: TextStyle(
-                                  color: g.inkMuted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        AppTag(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpace.s8,
-                            vertical: AppSpace.s3,
-                          ),
-                          nightDecoration: BoxDecoration(
-                            color: (isMindfulPace ? g.sage : g.amber)
-                                .withValues(alpha: 0.15),
-                            borderRadius: AppGeometry.roundedr6,
-                          ),
-                          child: Text(
-                            isMindfulPace
-                                ? 'Mindful Pace 🍃'
-                                : 'Adjusting pace',
-                            style: AppTypeRoles.typeRole34.copyWith(
+          LayoutBuilder(
+            builder: (context, box) {
+              // One view on a normal phone: the month total stays put; the
+              // transactions, categories or safe-to-spend show under it,
+              // scrolling inside. Short screens and large text scroll.
+              final fill =
+                  box.maxHeight >= 600 &&
+                  MediaQuery.textScalerOf(context).scale(1) < 1.3;
+              final safe = <Widget>[
+                // Safe to Spend Velocity Card
+                AscentCard(
+                  variant: AscentCardVariant.outlined,
+                  margin: const EdgeInsets.only(bottom: AppSpace.s16),
+                  padding: const EdgeInsets.all(AppSpace.s16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: (isMindfulPace ? g.sage : g.amber)
+                                  .withValues(alpha: 0.14),
+                              borderRadius: AppGeometry.roundedr10,
+                            ),
+                            child: Icon(
+                              isMindfulPace
+                                  ? Icons.spa_outlined
+                                  : Icons.speed_rounded,
                               color: isMindfulPace ? g.sage : g.amber,
-                              fontWeight: FontWeight.w600,
+                              size: 20,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          '₹${safeRemainingToday.toStringAsFixed(0)}',
-                          style: AscentTextStyles.displaySmall
-                              .copyWith(
-                                color: isMindfulPace ? g.sage : g.coral,
-                                fontWeight: FontWeight.w600,
-                              )
-                              .merge(AppTypeRoles.typeRole45),
-                        ),
-                        Text(
-                          'available today (₹${safeDailySpend.toStringAsFixed(0)}/day allowance)',
-                          style: AscentTextStyles.bodySmall.copyWith(
-                            color: context.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      isMindfulPace
-                          ? 'You are pacing mindfully within your monthly budget.'
-                          : 'Spending is ahead of daily pace. Prioritize essentials.',
-                      style: TextStyle(
-                        color: g.inkMuted,
-                        fontSize: 12,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Hero Balance Card
-              AscentCard(
-                variant: AscentCardVariant.outlined,
-                padding: const EdgeInsets.all(AppSpace.s20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          DateFormat('MMMM y').format(now).toUpperCase(),
-                          style: AscentTextStyles.labelSmall
-                              .copyWith(
-                                color: context.textMuted,
-                                letterSpacing: 1.2,
-                              )
-                              .merge(AppTypeRoles.typeRole9),
-                        ),
-                        AppTag(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpace.s8,
-                            vertical: AppSpace.s3,
-                          ),
-                          nightDecoration: BoxDecoration(
-                            color: (monthSpend > monthlyLimit)
-                                ? context.stateDanger.withValues(alpha: 0.15)
-                                : context.accentSecondary.withValues(
-                                    alpha: 0.12,
-                                  ),
-                            borderRadius: AppGeometry.roundedr6,
-                          ),
-                          child: Text(
-                            monthSpend > monthlyLimit
-                                ? 'Over Budget'
-                                : 'On Track',
-                            style: AppTypeRoles.typeRole34.copyWith(
-                              color: (monthSpend > monthlyLimit)
-                                  ? context.stateDanger
-                                  : context.accentSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          '₹${monthSpend.toStringAsFixed(0)}',
-                          style: AscentTextStyles.displaySmall
-                              .copyWith(color: context.textPrimary)
-                              .merge(AppTypeRoles.typeRole45),
-                        ),
-                        Text(
-                          'spent this month',
-                          style: AscentTextStyles.bodyMedium.copyWith(
-                            color: context.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Progress bar
-                    ClipRRect(
-                      borderRadius: AppGeometry.roundedr6,
-                      child: LinearProgressIndicator(
-                        value: budgetProgress,
-                        minHeight: 7,
-                        backgroundColor: context.bgBase,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          monthSpend > monthlyLimit
-                              ? context.stateDanger
-                              : context.accentSecondary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          'Remaining: ₹${remainingBudget.toStringAsFixed(0)}',
-                          style: AscentTextStyles.bodySmall
-                              .copyWith(color: context.textPrimary)
-                              .merge(AppTypeRoles.typeRole8),
-                        ),
-                        Text(
-                          'Income: ₹${monthIncome.toStringAsFixed(0)}',
-                          style: AscentTextStyles.bodySmall
-                              .copyWith(color: g.sage)
-                              .merge(AppTypeRoles.typeRole8),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Divider(height: 1, color: g.line),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 16,
-                      runSpacing: 12,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      alignment: WrapAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Today's spend",
-                              style: TextStyle(color: g.inkMuted),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '₹${todaySpend.toStringAsFixed(0)}',
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(
-                                    color: g.coral,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                          ],
-                        ),
-                        AscentButton.primary(
-                          icon: Icons.add_rounded,
-                          label: 'Add Expense',
-                          expanded: false,
-                          onPressed: () => AddTransactionSheet.show(context),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              // Spending by Category Breakdown
-              StreamBuilder<Map<String, double>>(
-                stream: ref
-                    .watch(financeDaoProvider)
-                    .watchCategorySpending(now.year, now.month),
-                builder: (context, snapshot) {
-                  final catMap = snapshot.data ?? const {};
-                  if (catMap.isEmpty) return const SizedBox.shrink();
-                  final totalCategorySpend = catMap.values.fold<double>(
-                    0.0,
-                    (sum, val) => sum + val,
-                  );
-                  final sorted = catMap.entries.toList()
-                    ..sort((a, b) => b.value.compareTo(a.value));
-                  return AscentCard(
-                    variant: AscentCardVariant.outlined,
-                    margin: const EdgeInsets.only(bottom: AppSpace.s16),
-                    padding: const EdgeInsets.all(AppSpace.s16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: g.clay.withValues(alpha: 0.12),
-                                borderRadius: AppGeometry.roundedr8,
-                              ),
-                              child: Icon(
-                                Icons.pie_chart_outline_rounded,
-                                color: g.clay,
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Spending by Category',
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(
-                                      color: g.ink,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
-                            ),
-                            Text(
-                              '₹${totalCategorySpend.toStringAsFixed(0)}',
-                              style:
-                                  AscentTextStyles.tabular(
-                                    AscentTextStyles.listRowTitle,
-                                  ).copyWith(
-                                    color: g.inkSecondary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        for (final entry in sorted.take(4)) ...[
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
+                          const SizedBox(width: 10),
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      _categoryIcon(entry.key),
-                                      size: 14,
-                                      color: _categoryColor(context, entry.key),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        entry.key,
-                                        style: TextStyle(
-                                          color: g.ink,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      '₹${entry.value.toStringAsFixed(0)} (${totalCategorySpend > 0 ? ((entry.value / totalCategorySpend) * 100).toInt() : 0}%)',
-                                      style: TextStyle(
-                                        color: g.inkMuted,
-                                        fontSize: 12,
+                                Text(
+                                  'Safe to Spend Today',
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(
+                                        color: g.ink,
                                         fontWeight: FontWeight.w600,
                                       ),
-                                    ),
-                                  ],
                                 ),
-                                const SizedBox(height: 4),
-                                ClipRRect(
-                                  borderRadius: AppGeometry.roundedr6,
-                                  child: LinearProgressIndicator(
-                                    value: totalCategorySpend > 0
-                                        ? (entry.value / totalCategorySpend)
-                                              .clamp(0.0, 1.0)
-                                        : 0.0,
-                                    minHeight: 5,
-                                    backgroundColor: context.bgBase,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      _categoryColor(context, entry.key),
-                                    ),
+                                Text(
+                                  '$daysRemaining days remaining in ${DateFormat('MMMM').format(now)}',
+                                  style: TextStyle(
+                                    color: g.inkMuted,
+                                    fontSize: 12,
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                          const SizedBox(width: 6),
+                          AppTag(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.s8,
+                              vertical: AppSpace.s3,
+                            ),
+                            nightDecoration: BoxDecoration(
+                              color: (isMindfulPace ? g.sage : g.amber)
+                                  .withValues(alpha: 0.15),
+                              borderRadius: AppGeometry.roundedr6,
+                            ),
+                            child: Text(
+                              isMindfulPace
+                                  ? 'Mindful Pace 🍃'
+                                  : 'Adjusting pace',
+                              style: AppTypeRoles.typeRole34.copyWith(
+                                color: isMindfulPace ? g.sage : g.amber,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ],
-                      ],
-                    ),
-                  );
-                },
-              ),
-
-              const SizedBox(height: 4),
-
-              // Recent Transactions Header
-              Wrap(
-                spacing: 12,
-                runSpacing: 6,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    'Recent Transactions',
-                    style: AscentTextStyles.headlineMedium
-                        .copyWith(color: context.textPrimary)
-                        .merge(AppTypeRoles.typeRole13),
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            '₹${safeRemainingToday.toStringAsFixed(0)}',
+                            style: AscentTextStyles.displaySmall
+                                .copyWith(
+                                  color: isMindfulPace ? g.sage : g.coral,
+                                  fontWeight: FontWeight.w600,
+                                )
+                                .merge(AppTypeRoles.typeRole45),
+                          ),
+                          Text(
+                            'available today (₹${safeDailySpend.toStringAsFixed(0)}/day allowance)',
+                            style: AscentTextStyles.bodySmall.copyWith(
+                              color: context.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        isMindfulPace
+                            ? 'You are pacing mindfully within your monthly budget.'
+                            : 'Spending is ahead of daily pace. Prioritize essentials.',
+                        style: TextStyle(
+                          color: g.inkMuted,
+                          fontSize: 12,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    'Real-time',
-                    style: AscentTextStyles.labelSmall.copyWith(
-                      color: context.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
+                ),
+              ];
+              final hero = <Widget>[
+                // Hero Balance Card
+                AscentCard(
+                  variant: AscentCardVariant.outlined,
+                  padding: const EdgeInsets.all(AppSpace.s20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            DateFormat('MMMM y').format(now).toUpperCase(),
+                            style: AscentTextStyles.labelSmall
+                                .copyWith(
+                                  color: context.textMuted,
+                                  letterSpacing: 1.2,
+                                )
+                                .merge(AppTypeRoles.typeRole9),
+                          ),
+                          AppTag(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.s8,
+                              vertical: AppSpace.s3,
+                            ),
+                            nightDecoration: BoxDecoration(
+                              color: (monthSpend > monthlyLimit)
+                                  ? context.stateDanger.withValues(alpha: 0.15)
+                                  : context.accentSecondary.withValues(
+                                      alpha: 0.12,
+                                    ),
+                              borderRadius: AppGeometry.roundedr6,
+                            ),
+                            child: Text(
+                              monthSpend > monthlyLimit
+                                  ? 'Over Budget'
+                                  : 'On Track',
+                              style: AppTypeRoles.typeRole34.copyWith(
+                                color: (monthSpend > monthlyLimit)
+                                    ? context.stateDanger
+                                    : context.accentSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            '₹${monthSpend.toStringAsFixed(0)}',
+                            style: AscentTextStyles.displaySmall
+                                .copyWith(color: context.textPrimary)
+                                .merge(AppTypeRoles.typeRole45),
+                          ),
+                          Text(
+                            'spent this month',
+                            style: AscentTextStyles.bodyMedium.copyWith(
+                              color: context.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
 
-              // Transactions Stream
+                      // Progress bar
+                      ClipRRect(
+                        borderRadius: AppGeometry.roundedr6,
+                        child: LinearProgressIndicator(
+                          value: budgetProgress,
+                          minHeight: 7,
+                          backgroundColor: context.bgBase,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            monthSpend > monthlyLimit
+                                ? context.stateDanger
+                                : context.accentSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            'Remaining: ₹${remainingBudget.toStringAsFixed(0)}',
+                            style: AscentTextStyles.bodySmall
+                                .copyWith(color: context.textPrimary)
+                                .merge(AppTypeRoles.typeRole8),
+                          ),
+                          Text(
+                            'Income: ₹${monthIncome.toStringAsFixed(0)}',
+                            style: AscentTextStyles.bodySmall
+                                .copyWith(color: g.sage)
+                                .merge(AppTypeRoles.typeRole8),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Divider(height: 1, color: g.line),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 12,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        alignment: WrapAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Today's spend",
+                                style: TextStyle(color: g.inkMuted),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '₹${todaySpend.toStringAsFixed(0)}',
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      color: g.coral,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
+                          ),
+                          AscentButton.primary(
+                            icon: Icons.add_rounded,
+                            label: 'Add Expense',
+                            expanded: false,
+                            onPressed: () => AddTransactionSheet.show(context),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ];
+              final categories = <Widget>[
+                // Spending by Category Breakdown
+                StreamBuilder<Map<String, double>>(
+                  stream: ref
+                      .watch(financeDaoProvider)
+                      .watchCategorySpending(now.year, now.month),
+                  builder: (context, snapshot) {
+                    final catMap = snapshot.data ?? const {};
+                    if (catMap.isEmpty) return const SizedBox.shrink();
+                    final totalCategorySpend = catMap.values.fold<double>(
+                      0.0,
+                      (sum, val) => sum + val,
+                    );
+                    final sorted = catMap.entries.toList()
+                      ..sort((a, b) => b.value.compareTo(a.value));
+                    return AscentCard(
+                      variant: AscentCardVariant.outlined,
+                      margin: const EdgeInsets.only(bottom: AppSpace.s16),
+                      padding: const EdgeInsets.all(AppSpace.s16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: g.clay.withValues(alpha: 0.12),
+                                  borderRadius: AppGeometry.roundedr8,
+                                ),
+                                child: Icon(
+                                  Icons.pie_chart_outline_rounded,
+                                  color: g.clay,
+                                  size: 18,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Spending by Category',
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(
+                                        color: g.ink,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                              ),
+                              Text(
+                                '₹${totalCategorySpend.toStringAsFixed(0)}',
+                                style:
+                                    AscentTextStyles.tabular(
+                                      AscentTextStyles.listRowTitle,
+                                    ).copyWith(
+                                      color: g.inkSecondary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          for (final entry in sorted.take(4)) ...[
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        _categoryIcon(entry.key),
+                                        size: 14,
+                                        color: _categoryColor(
+                                          context,
+                                          entry.key,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          entry.key,
+                                          style: TextStyle(
+                                            color: g.ink,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '₹${entry.value.toStringAsFixed(0)} (${totalCategorySpend > 0 ? ((entry.value / totalCategorySpend) * 100).toInt() : 0}%)',
+                                        style: TextStyle(
+                                          color: g.inkMuted,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  ClipRRect(
+                                    borderRadius: AppGeometry.roundedr6,
+                                    child: LinearProgressIndicator(
+                                      value: totalCategorySpend > 0
+                                          ? (entry.value / totalCategorySpend)
+                                                .clamp(0.0, 1.0)
+                                          : 0.0,
+                                      minHeight: 5,
+                                      backgroundColor: context.bgBase,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        _categoryColor(context, entry.key),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ];
+              final txHead = <Widget>[
+                // Recent Transactions Header
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Recent Transactions',
+                      style: AscentTextStyles.headlineMedium
+                          .copyWith(color: context.textPrimary)
+                          .merge(AppTypeRoles.typeRole13),
+                    ),
+                    Text(
+                      'Real-time',
+                      style: AscentTextStyles.labelSmall.copyWith(
+                        color: context.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ];
+              final txList = // Transactions Stream
               recentTxAsync.when(
                 data: (transactions) {
                   if (transactions.isEmpty) {
@@ -1284,30 +1294,60 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                         ),
                       // Every transaction in one card: day labels and
                       // flat rows, built lazily, scrolling inside the card.
-                      ScrollCard(
-                        key: const ValueKey('money_transactions_card'),
-                        itemCount: dayRows.length,
-                        dividerIndent: AppSpace.s16,
-                        itemBuilder: (context, i) {
-                          final e = dayRows[i];
-                          if (e is DateTime) {
-                            final count = days[e]!.length;
-                            return ScrollCardSection(
-                              key: ValueKey(
-                                'transactions_${e.toIso8601String()}',
+                      if (fill)
+                        Expanded(
+                          child: ScrollCard(
+                            key: const ValueKey('money_transactions_card'),
+                            fill: fill,
+                            itemCount: dayRows.length,
+                            dividerIndent: AppSpace.s16,
+                            itemBuilder: (context, i) {
+                              final e = dayRows[i];
+                              if (e is DateTime) {
+                                final count = days[e]!.length;
+                                return ScrollCardSection(
+                                  key: ValueKey(
+                                    'transactions_${e.toIso8601String()}',
+                                  ),
+                                  title: DateFormat('EEEE, MMM d').format(e),
+                                  count: count,
+                                );
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpace.s12,
+                                ),
+                                child: _transactionRow(e as FinanceTransaction),
+                              );
+                            },
+                          ),
+                        )
+                      else
+                        ScrollCard(
+                          key: const ValueKey('money_transactions_card'),
+                          fill: fill,
+                          itemCount: dayRows.length,
+                          dividerIndent: AppSpace.s16,
+                          itemBuilder: (context, i) {
+                            final e = dayRows[i];
+                            if (e is DateTime) {
+                              final count = days[e]!.length;
+                              return ScrollCardSection(
+                                key: ValueKey(
+                                  'transactions_${e.toIso8601String()}',
+                                ),
+                                title: DateFormat('EEEE, MMM d').format(e),
+                                count: count,
+                              );
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.s12,
                               ),
-                              title: DateFormat('EEEE, MMM d').format(e),
-                              count: count,
+                              child: _transactionRow(e as FinanceTransaction),
                             );
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpace.s12,
-                            ),
-                            child: _transactionRow(e as FinanceTransaction),
-                          );
-                        },
-                      ),
+                          },
+                        ),
                       const SizedBox(height: AppSpace.s8),
                       Center(
                         child: AscentButton.ghost(
@@ -1325,9 +1365,54 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 loading: () => const ListSkeleton(),
                 error: (e, _) =>
                     Center(child: Text('Error loading transactions: $e')),
-              ),
-              const SizedBox(height: 32),
-            ],
+              );
+              const pad = EdgeInsets.symmetric(
+                horizontal: AppSpace.s20,
+                vertical: AppSpace.s16,
+              );
+              if (!fill) {
+                return ListView(
+                  padding: pad,
+                  children: [
+                    ...safe,
+                    ...hero,
+                    ...categories,
+                    const SizedBox(height: 4),
+                    ...txHead,
+                    txList,
+                    const SizedBox(height: 32),
+                  ],
+                );
+              }
+              return Padding(
+                padding: pad.copyWith(bottom: 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...hero,
+                    AscentSegmentedControl<int>(
+                      key: const ValueKey('money_view'),
+                      slim: true,
+                      selected: _view,
+                      segments: const [
+                        AscentSegment(value: 0, label: 'Transactions'),
+                        AscentSegment(value: 1, label: 'Categories'),
+                        AscentSegment(value: 2, label: 'Safe to spend'),
+                      ],
+                      onChanged: (v) => setState(() => _view = v),
+                    ),
+                    const SizedBox(height: AppSpace.s12),
+                    Expanded(
+                      child: switch (_view) {
+                        0 => txList,
+                        1 => ListView(children: categories),
+                        _ => ListView(children: safe),
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
 
           // ── Tab 1: Budgets & Savings Goals ───────────────────────────────

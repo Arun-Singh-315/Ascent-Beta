@@ -17,6 +17,8 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/glass_card.dart';
+import '../../shared/widgets/ascent_segmented_control.dart';
+import '../../shared/widgets/scroll_card.dart';
 import 'bill_sheet.dart';
 import 'travel_ui.dart';
 import 'trip_sheet.dart';
@@ -33,6 +35,9 @@ class TravelScreen extends ConsumerStatefulWidget {
 }
 
 class _TravelScreenState extends ConsumerState<TravelScreen> {
+  /// 0 = places by day, 1 = trips.
+  int _tab = 0;
+
   @override
   void initState() {
     super.initState();
@@ -46,6 +51,114 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
             .ignore();
       }
     });
+  }
+
+  /// One view: the trip card stays put; Places or Trips fill one card
+  /// that scrolls inside itself.
+  Widget _oneView(
+    BuildContext context,
+    List<TripView> trips,
+    List<VisitRow> visits,
+    TripView? live,
+  ) {
+    final g = context.glass;
+    final t = context.tokens;
+    Widget head(String text) => Padding(
+      padding: const EdgeInsets.only(top: AppSpace.s12, bottom: AppSpace.s4),
+      child: Text(
+        text.toUpperCase(),
+        style: AscentTextStyles.eyebrow.copyWith(color: t.labelTertiary),
+      ),
+    );
+    final rows = <Widget>[];
+    if (_tab == 0) {
+      for (final (day, list) in _byDay(visits)) {
+        rows.add(head(day));
+        for (final (i, v) in list.indexed) {
+          if (i > 0) rows.add(Divider(height: 1, color: g.line));
+          rows.add(VisitRowTile(key: ValueKey('visit_${v.id}'), visit: v));
+        }
+      }
+    } else {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final rest = trips.where((x) => x.id != live?.id).toList();
+      final upcoming = rest
+          .where(
+            (x) => x.trip.startDay != null && x.trip.startDay!.isAfter(today),
+          )
+          .toList();
+      final past = rest.where((x) => !upcoming.contains(x)).toList();
+      for (final (title, list) in [
+        ('Coming up', upcoming),
+        ('Past trips', past),
+      ]) {
+        if (list.isEmpty) continue;
+        rows.add(head(title));
+        for (final (i, x) in list.indexed) {
+          if (i > 0) rows.add(Divider(height: 1, color: g.line));
+          rows.add(_TripRow(key: ValueKey('trip_${x.id}'), trip: x));
+        }
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s8,
+        AppSpace.s16,
+        AppSpace.s16,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HereCard(live: live),
+          const SizedBox(height: AppSpace.s16),
+          AscentSegmentedControl<int>(
+            slim: true,
+            selected: _tab,
+            segments: [
+              AscentSegment(value: 0, label: 'Places ${visits.length}'),
+              AscentSegment(
+                value: 1,
+                label: 'Trips ${trips.where((x) => x.id != live?.id).length}',
+              ),
+            ],
+            onChanged: (v) => setState(() => _tab = v),
+          ),
+          const SizedBox(height: AppSpace.s12),
+          Expanded(
+            child: GlassCard(
+              key: const ValueKey('travel_list_card'),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.s16,
+                AppSpace.s4,
+                AppSpace.s8,
+                AppSpace.s4,
+              ),
+              child: rows.isEmpty
+                  ? Center(
+                      child: Text(
+                        _tab == 0
+                            ? 'Places you save appear here by day.'
+                            : 'Trips you make appear here.',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelTertiary,
+                        ),
+                      ),
+                    )
+                  : ScrollCard(
+                      bare: true,
+                      fill: true,
+                      divider: false,
+                      fadeColor: g.surface,
+                      itemCount: rows.length,
+                      itemBuilder: (_, i) => rows[i],
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -100,54 +213,62 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                   ),
                 ),
               )
-            : ListView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.s16,
-                  AppSpace.s8,
-                  AppSpace.s16,
-                  AppSpace.s40,
-                ),
-                children: [
-                  HereCard(live: live),
-                  const SizedBox(height: AppSpace.s28),
-                  ..._tripSections(context, trips, live),
-                  if (visits.isNotEmpty) ...[
-                    const _Heading('Places you’ve been'),
-                    GlassCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s16,
-                        vertical: AppSpace.s4,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (day, list) in _byDay(visits)) ...[
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppSpace.s12,
-                                bottom: AppSpace.s4,
-                              ),
-                              child: Text(
-                                day.toUpperCase(),
-                                style: AscentTextStyles.eyebrow.copyWith(
-                                  color: context.tokens.labelTertiary,
-                                ),
-                              ),
-                            ),
-                            for (final (i, v) in list.indexed) ...[
-                              if (i > 0) Divider(height: 1, color: g.line),
-                              VisitRowTile(
-                                key: ValueKey('visit_${v.id}'),
-                                visit: v,
-                              ),
-                            ],
-                          ],
-                        ],
-                      ),
+            : LayoutBuilder(
+                builder: (context, box) {
+                  final roomy =
+                      box.maxHeight >= 560 &&
+                      MediaQuery.textScalerOf(context).scale(1) < 1.3;
+                  if (roomy) return _oneView(context, trips, visits, live);
+                  return ListView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.s16,
+                      AppSpace.s8,
+                      AppSpace.s16,
+                      AppSpace.s40,
                     ),
-                  ],
-                ],
+                    children: [
+                      HereCard(live: live),
+                      const SizedBox(height: AppSpace.s28),
+                      ..._tripSections(context, trips, live),
+                      if (visits.isNotEmpty) ...[
+                        const _Heading('Places you’ve been'),
+                        GlassCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.s16,
+                            vertical: AppSpace.s4,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final (day, list) in _byDay(visits)) ...[
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpace.s12,
+                                    bottom: AppSpace.s4,
+                                  ),
+                                  child: Text(
+                                    day.toUpperCase(),
+                                    style: AscentTextStyles.eyebrow.copyWith(
+                                      color: context.tokens.labelTertiary,
+                                    ),
+                                  ),
+                                ),
+                                for (final (i, v) in list.indexed) ...[
+                                  if (i > 0) Divider(height: 1, color: g.line),
+                                  VisitRowTile(
+                                    key: ValueKey('visit_${v.id}'),
+                                    visit: v,
+                                  ),
+                                ],
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
       ),
     );

@@ -1006,7 +1006,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                     ? LayoutBuilder(
                         builder: (context, box) {
                           final roomy =
-                              box.maxHeight >= 560 &&
+                              box.maxHeight >= 400 &&
                               MediaQuery.textScalerOf(context).scale(1) < 1.3;
                           if (roomy) {
                             return Column(
