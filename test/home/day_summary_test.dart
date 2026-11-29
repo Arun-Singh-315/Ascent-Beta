@@ -1,3 +1,4 @@
+import 'package:ascent/features/hydration/hydration_pace.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/features/home/model/day_summary.dart';
 import 'package:ascent/features/home/model/home_day.dart';
@@ -116,6 +117,11 @@ void main() {
       expect(s.insightText, 'Everything planned is done. Water goal reached.');
     });
 
+    test('with things left, never says "add your first thing"', () {
+      final s = buildDaySummary(_day(_at(23), open: 3, water: 2600), null);
+      expect(s.insightText, isNot(contains('first thing')));
+    });
+
     test('a quiet start still says something useful', () {
       final s = buildDaySummary(_day(_at(6, 30)), null);
       expect(s.insightText, isNotEmpty);
@@ -123,9 +129,16 @@ void main() {
     });
   });
 
-  test('expected water follows the waking day', () {
-    expect(expectedWaterBy(_at(6), 2500), 0);
-    expect(expectedWaterBy(_at(14, 30), 2500), 1250);
-    expect(expectedWaterBy(_at(23), 2500), 2500);
+  test('Home and the Water card agree on pace', () {
+    for (final (h, ml) in [(10, 900), (16, 300), (23, 1000)]) {
+      final s = buildDaySummary(_day(_at(h), open: 1, water: ml), null);
+      final card = hydrationBehindMl(now: _at(h), drankMl: ml, goalMl: 2500);
+      expect(
+        s.insightText.contains('ml behind'),
+        card != null,
+        reason: '$h:00, $ml ml',
+      );
+      if (card != null) expect(s.insightText, contains('$card ml behind'));
+    }
   });
 }

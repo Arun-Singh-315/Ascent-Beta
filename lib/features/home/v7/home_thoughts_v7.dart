@@ -133,11 +133,16 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
           ),
           const SizedBox(height: 4),
           if (chat.isEmpty)
-            const _Reply(
-              key: ValueKey('home_mind_empty'),
-              lead: 'Write anything.',
-              rest: ' It’s kept here.',
-              tone: null,
+            // A quiet hint, not a chip (it isn't tappable).
+            Padding(
+              key: const ValueKey('home_mind_empty'),
+              padding: const EdgeInsets.only(left: 42, top: 2),
+              child: Text(
+                'Write anything. It’s kept here.',
+                style: AscentTextStyles.meta.copyWith(
+                  color: context.tokens.labelSecondary,
+                ),
+              ),
             )
           else
             _ChatList(chat: chat),
@@ -177,85 +182,6 @@ class _DayLabel extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Ascent's reply: left-aligned, outlined, the fact in bold and colour.
-class _Reply extends StatelessWidget {
-  const _Reply({
-    super.key,
-    required this.lead,
-    required this.rest,
-    required this.tone,
-  });
-
-  final String lead, rest;
-  final ReplyTone? tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final color = switch (tone) {
-      ReplyTone.todo || ReplyTone.done => t.success,
-      ReplyTone.reminder => t.warning,
-      ReplyTone.kept => t.think,
-      null => t.action,
-    };
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: FractionallySizedBox(
-        widthFactor: 0.82,
-        alignment: Alignment.centerLeft,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Material(
-              color: Colors.transparent,
-              shape: RoundedRectangleBorder(
-                side: BorderSide(color: t.separator),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(14),
-                  topRight: Radius.circular(14),
-                  bottomLeft: Radius.circular(4),
-                  bottomRight: Radius.circular(14),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: null,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 8, 11, 7),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: lead,
-                              style: TextStyle(
-                                color: color,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            TextSpan(text: rest),
-                          ],
-                        ),
-                        style: AscentTextStyles.thought.copyWith(
-                          color: t.labelSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// A thought's words: plain text, or up to three checklist lines with a

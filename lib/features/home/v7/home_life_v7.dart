@@ -114,26 +114,17 @@ class _Panel extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Padding(
-      key: ValueKey('home_life_$id'),
-      padding: _Unpadded.of(context)
+  Widget build(BuildContext context) => KeyedSubtree(
+    key: ValueKey('home_life_$id'),
+    // The same frame as every Home section; the feature colour lives only
+    // in the panel's icon tile, so Home reads as one calm page.
+    child: HomeRegion(
+      margin: _Unpadded.of(context)
           ? EdgeInsets.zero
           : const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      // An outline in the feature's own colour, nothing filled inside.
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(
-            color: Color.alphaBlend(color.withValues(alpha: .35), t.separator),
-            width: 1.2,
-          ),
-        ),
-        child: Padding(padding: const EdgeInsets.all(16), child: child),
-      ),
-    );
-  }
+      child: child,
+    ),
+  );
 }
 
 /// Glyph tile, name and an optional quiet line on the right; the whole row

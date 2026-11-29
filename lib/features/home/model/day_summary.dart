@@ -1,3 +1,4 @@
+import '../../hydration/hydration_pace.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -108,17 +109,6 @@ String _signed(num v, {String unit = '', int decimals = 0}) {
   return '${v > 0 ? '+' : '−'}$text$unit';
 }
 
-/// Water you'd expect by [now] if spread over 7:00–22:00.
-int expectedWaterBy(DateTime now, int goalMl) {
-  final start = DateTime(now.year, now.month, now.day, 7);
-  final end = DateTime(now.year, now.month, now.day, 22);
-  if (!now.isAfter(start)) return 0;
-  if (!now.isBefore(end)) return goalMl;
-  final share =
-      now.difference(start).inMinutes / end.difference(start).inMinutes;
-  return (goalMl * share).round();
-}
-
 /// Builds the header summary. Pure; see `day_summary_test.dart`.
 DaySummary buildDaySummary(HomeDay day, YesterdayStats? y) {
   final t = day.today, v = day.vitals;
@@ -196,9 +186,13 @@ List<InsightPart> buildInsight(HomeDay day, YesterdayStats? y) {
   }
 
   if (v.waterGoalMl > 0 && v.waterMl < v.waterGoalMl) {
-    final expected = expectedWaterBy(now, v.waterGoalMl);
-    final behind = expected - v.waterMl;
-    if (behind >= 250) {
+    // The same pace the Water card uses, so Home never shows two numbers.
+    final behind = hydrationBehindMl(
+      now: now,
+      drankMl: v.waterMl,
+      goalMl: v.waterGoalMl,
+    );
+    if (behind != null) {
       parts.add([
         const InsightPart('Water is '),
         InsightPart('$behind ml behind', bold: true),
@@ -223,9 +217,18 @@ List<InsightPart> buildInsight(HomeDay day, YesterdayStats? y) {
   }
 
   if (parts.isEmpty) {
-    parts.add(const [
-      InsightPart('A calm start. Add your first thing for today above.'),
-    ]);
+    final left = t.total - t.done;
+    parts.add(
+      t.total == 0
+          ? const [InsightPart('A calm start. Add your first thing for today.')]
+          : [
+              InsightPart(
+                '$left ${left == 1 ? 'thing' : 'things'} left',
+                bold: true,
+              ),
+              const InsightPart(' today. One at a time.'),
+            ],
+    );
   }
   final out = <InsightPart>[];
   for (final (i, p) in parts.take(2).indexed) {

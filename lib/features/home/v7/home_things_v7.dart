@@ -556,48 +556,67 @@ class _Group extends StatelessWidget {
                 child: Row(
                   children: [
                     // The part's name keeps priority; the count gives way.
-                    Flexible(
-                      flex: 3,
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.label.copyWith(
-                          color: color ?? t.label,
-                        ),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            flex: 3,
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.label.copyWith(
+                                color: color ?? t.label,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            flex: 2,
+                            child: Text(
+                              summary ??
+                                  (done == count
+                                      ? 'All done'
+                                      : '$done of $count'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: done == count
+                                    ? t.success
+                                    : t.labelTertiary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      flex: 2,
-                      child: Text(
-                        summary ??
-                            (done == count ? 'All done' : '$done of $count'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.meta.copyWith(
-                          color: done == count ? t.success : t.labelTertiary,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
                     if (trailing != null)
                       Flexible(
-                        flex: 3,
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerRight,
                           child: trailing,
                         ),
                       ),
-                    AnimatedRotation(
-                      turns: open ? -0.25 : 0.25,
-                      duration: duration,
-                      curve: Curves.easeOutCubic,
-                      child: AscentIcon(
-                        AscentGlyph.chevron,
-                        size: 14,
-                        color: t.labelTertiary,
+                    const SizedBox(width: 8),
+                    // Open / close, at the row's end in a small circle.
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: t.actionTint,
+                        shape: BoxShape.circle,
+                      ),
+                      child: AnimatedRotation(
+                        turns: open ? -0.25 : 0.25,
+                        duration: duration,
+                        curve: Curves.easeOutCubic,
+                        child: AscentIcon(
+                          AscentGlyph.chevron,
+                          size: 14,
+                          color: t.action,
+                        ),
                       ),
                     ),
                   ],

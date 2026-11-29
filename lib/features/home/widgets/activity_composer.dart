@@ -1,6 +1,6 @@
+import '../../../app/theme/ascent_tokens.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_input_bar.dart';
 import '../../../shared/widgets/note_list_button.dart';
 import '../../../core/services/note_draft_binding.dart';
@@ -199,8 +199,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
         QuickAddField.star => 'Star',
       },
       actions: [
-        if (canChange)
-          const AscentAction('change', 'Change', AppIcons.edit),
+        if (canChange) const AscentAction('change', 'Change', AppIcons.edit),
         const AscentAction(
           'remove',
           'Remove',
@@ -269,11 +268,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
       if (time != null)
         chip(QuickAddField.time, time.format(context), AppIcons.schedule),
       if (minutes != null)
-        chip(
-          QuickAddField.duration,
-          _minutesLabel(minutes),
-          AppIcons.timer,
-        ),
+        chip(QuickAddField.duration, _minutesLabel(minutes), AppIcons.timer),
       if (reminder != null)
         chip(
           QuickAddField.reminder,
@@ -489,11 +484,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
               context: ctx,
               title: 'Reminder',
               actions: const [
-                AscentAction(
-                  'time',
-                  'Choose time',
-                  AppIcons.notificationsNone,
-                ),
+                AscentAction('time', 'Choose time', AppIcons.notificationsNone),
                 AscentAction('off', 'Off', AppIcons.notificationsOff),
               ],
             );
@@ -565,10 +556,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
                 ListTile(
                   key: const ValueKey('activity_option_reminder'),
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    AppIcons.notificationsNone,
-                    size: 20,
-                  ),
+                  leading: const Icon(AppIcons.notificationsNone, size: 20),
                   title: const Text('Reminder'),
                   trailing: Text(
                     _reminder?.format(ctx) ?? 'Off',
@@ -748,7 +736,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
           submitTooltip: 'Add activity',
           controller: _text,
           focusNode: _effectiveFocus,
-          hint: 'e.g. Gym 7am tomorrow 45m',
+          hint: 'Add a thing',
           leadingIcon: AppIcons.add,
           onLeadingTap: () {
             HapticFeedback.lightImpact();
@@ -775,17 +763,51 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
                           HapticFeedback.selectionClick();
                           setState(() => _isDailyStanding = !_isDailyStanding);
                         },
+                  // A labelled chip, not a bare icon: "Daily" says what
+                  // it does and lights up when on.
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
-                    ),
-                    child: Icon(
-                      AppIcons.repeat,
-                      size: 20,
-                      color: _isDailyStanding
-                          ? context.c.accent
-                          : context.c.textSecondary,
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _isDailyStanding
+                              ? context.tokens.actionTint
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: _isDailyStanding
+                                ? context.tokens.actionTint
+                                : context.tokens.separator,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              AppIcons.repeat,
+                              size: 15,
+                              color: _isDailyStanding
+                                  ? context.tokens.action
+                                  : context.tokens.labelSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Daily',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: _isDailyStanding
+                                    ? context.tokens.action
+                                    : context.tokens.labelSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
