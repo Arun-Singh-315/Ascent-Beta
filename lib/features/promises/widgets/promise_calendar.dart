@@ -112,6 +112,7 @@ class _Cell extends StatelessWidget {
       DayMark.missed => (t.danger.withValues(alpha: .12), null, t.danger),
       DayMark.open => (Colors.transparent, t.action, t.action),
       DayMark.future => (t.lineFaint, null, t.labelTertiary),
+      DayMark.rest => (Colors.transparent, null, t.labelTertiary),
     };
     return Container(
       width: size,

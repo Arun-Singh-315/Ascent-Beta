@@ -78,26 +78,52 @@ void main() {
     expect(find.byKey(const ValueKey('promise_make')), findsOneWidget);
   });
 
-  testWidgets('a promise is one light row: Kept it turns into a line', (
+  testWidgets('each promise is a journey card; Kept turns calm with Undo', (
     t,
   ) async {
-    await t.runAsync(() => service.create(title: 'Walk 20 minutes'));
+    final id = (await t.runAsync(
+      () => service.create(title: 'Walk 20 minutes'),
+    ))!;
     await pump(t);
     await flush(t);
-    expect(find.text('Walk 20 minutes'), findsOneWidget);
-    expect(find.text('Day 1 of 21'), findsOneWidget);
+    expect(find.byKey(ValueKey('promise_card_$id')), findsOneWidget);
+    expect(find.byKey(const ValueKey('promise_new_card')), findsOneWidget);
     expect(
-      find.textContaining('1 to answer', findRichText: true),
+      find.textContaining('0 of 1 answered', findRichText: true),
       findsOneWidget,
     );
-    await t.tap(find.byKey(const ValueKey('promise_kept')));
+    await t.tap(find.byKey(ValueKey('promise_kept_$id')));
     await flush(t);
-    expect(find.text('Kept today'), findsOneWidget);
-    expect(find.byKey(const ValueKey('promise_kept')), findsNothing);
-    expect(find.byIcon(AppIcons.checkCircle), findsNothing);
-    await t.tap(find.byKey(const ValueKey('promise_undo')));
+    expect(find.byKey(ValueKey('promise_answered_$id')), findsOneWidget);
+    await t.tap(find.byKey(ValueKey('promise_undo_$id')));
     await flush(t);
-    expect(find.byKey(const ValueKey('promise_kept')), findsOneWidget);
+    expect(find.byKey(ValueKey('promise_kept_$id')), findsOneWidget);
+  });
+
+  testWidgets('a miss asks why (optional) and keeps the reason', (t) async {
+    final id = (await t.runAsync(
+      () => service.create(title: 'No sugar', kind: PromiseKind.avoid),
+    ))!;
+    await pump(t);
+    await flush(t);
+    expect(find.text('Stayed clean'), findsOneWidget);
+    await t.tap(find.byKey(ValueKey('promise_missed_$id')));
+    await flush(t);
+    await t.tap(find.byKey(const ValueKey('miss_reason_Busy')));
+    await flush(t);
+    final v = (await t.runAsync(() => service.get(id)))!;
+    expect(v.checkIns.single.reason, 'Busy');
+  });
+
+  testWidgets('ten promises: a scrolling row and Check in all', (t) async {
+    for (var i = 0; i < 10; i++) {
+      await t.runAsync(() => service.create(title: 'Promise $i'));
+    }
+    await pump(t);
+    await flush(t);
+    expect(find.byKey(const ValueKey('home_promise_cards')), findsOneWidget);
+    expect(find.byKey(const ValueKey('promise_check_all')), findsOneWidget);
+    expect(find.text('Check in all 10'), findsOneWidget);
   });
 
   for (final dark in [false, true]) {
@@ -107,9 +133,11 @@ void main() {
       for (var i = 0; i < 5; i++) {
         await t.runAsync(() => service.create(title: 'Promise number $i'));
       }
+      await t.runAsync(
+        () => service.create(title: 'Gym', kind: PromiseKind.weekly, target: 3),
+      );
       await pump(t, dark: dark, scale: 2);
       await flush(t);
-      expect(find.text('2 more'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

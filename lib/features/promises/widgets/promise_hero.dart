@@ -14,6 +14,7 @@ import '../promise_sheet.dart';
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import 'promise_calendar.dart';
+import '../promise_check_in.dart' show answerPromiseWithReason;
 
 /// Answers today (or yesterday) for a promise, with haptics, Undo and a
 /// small celebration at milestones.
@@ -150,6 +151,37 @@ class PromiseHero extends ConsumerWidget {
             view: view,
           ),
         ),
+        if (promiseInsight(view) case final insight?) ...[
+          const SizedBox(height: 12),
+          Row(
+            key: const ValueKey('promise_insight'),
+            children: [
+              Icon(AppIcons.insights, size: 18, color: t.action),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  insight,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if ((view.promise.why ?? '').trim().isNotEmpty && !p.answeredToday) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Why: ${view.promise.why!.trim()}',
+            key: const ValueKey('promise_why_line'),
+            style: AscentTextStyles.meta.copyWith(
+              color: t.commit,
+              fontSize: 14,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ],
         if (milestone != null) ...[
           const SizedBox(height: 12),
           Row(
@@ -303,10 +335,17 @@ class _Stats extends StatelessWidget {
         AppIcons.localFireDepartment,
         t.warning,
         '${p.streak}',
-        'day streak',
+        p.weekly ? 'week streak' : 'day streak',
       ),
       stat(AppIcons.checkCircle, t.success, '${p.kept}', 'kept'),
-      stat(AppIcons.shield, t.action, '${p.graceLeft}', 'grace left'),
+      p.weekly
+          ? stat(
+              AppIcons.calendarMonth,
+              t.action,
+              '${p.weekDone}/${p.weekTarget}',
+              'this week',
+            )
+          : stat(AppIcons.shield, t.action, '${p.graceLeft}', 'grace left'),
     ];
     // Large text: one number per line, so labels never squeeze.
     if (MediaQuery.textScalerOf(context).scale(10) > 13) {
@@ -325,12 +364,19 @@ class _Stats extends StatelessWidget {
           AppIcons.localFireDepartment,
           t.warning,
           '${p.streak}',
-          p.streak == 1 ? 'day streak' : 'day streak',
+          p.weekly ? 'week streak' : 'day streak',
         ),
         const SizedBox(width: 8),
         stat(AppIcons.checkCircle, t.success, '${p.kept}', 'kept'),
         const SizedBox(width: 8),
-        stat(AppIcons.shield, t.action, '${p.graceLeft}', 'grace left'),
+        p.weekly
+            ? stat(
+                AppIcons.calendarMonth,
+                t.action,
+                '${p.weekDone}/${p.weekTarget}',
+                'this week',
+              )
+            : stat(AppIcons.shield, t.action, '${p.graceLeft}', 'grace left'),
       ],
     );
   }
@@ -408,17 +454,31 @@ class _Actions extends ConsumerWidget {
         ),
       );
     }
+    final copy = promiseKindCopy(view.kind);
+    if (!p.answeredToday && view.kind == PromiseKind.weekly) {
+      return block(
+        question: copy.question,
+        hint: '${p.weekDone} of ${p.weekTarget} done this week.',
+        child: AscentButton.primary(
+          key: const ValueKey('promise_kept'),
+          label: '+1 today',
+          icon: AppIcons.add,
+          expanded: true,
+          onPressed: () => answerPromise(context, ref, view, 'kept'),
+        ),
+      );
+    }
     if (!p.answeredToday) {
       return block(
-        question: 'Did you keep it today?',
+        question: copy.question,
         hint: 'Answer once each evening. You can undo it.',
         child: _Pair(
           keptKey: const ValueKey('promise_kept'),
           missedKey: const ValueKey('promise_missed'),
-          keptLabel: 'Kept it',
-          missedLabel: 'Not today',
+          keptLabel: copy.kept,
+          missedLabel: copy.missed,
           onKept: () => answerPromise(context, ref, view, 'kept'),
-          onMissed: () => answerPromise(context, ref, view, 'missed'),
+          onMissed: () => answerPromiseWithReason(context, ref, view, 'missed'),
         ),
       );
     }

@@ -18,6 +18,8 @@ import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
 import '../../shared/widgets/form_step.dart';
+import '../../shared/widgets/icon_tile.dart';
+import '../../shared/widgets/step_flow.dart';
 import 'promise_copy.dart';
 import 'widgets/promise_hero.dart';
 import '../../app/theme/ascent_tokens.dart';
@@ -28,10 +30,11 @@ Future<void> showPromiseSheet(
   BuildContext context, {
   PromiseView? editing,
   String initial = '',
-}) => showAscentSheet<void>(
-  context: context,
-  fullScreen: true,
-  builder: (_) => PromiseSheet(editing: editing, initial: initial),
+}) => Navigator.of(context, rootNavigator: true).push<void>(
+  MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => PromiseSheet(editing: editing, initial: initial),
+  ),
 );
 
 /// Opens one promise's detail: its days, numbers and actions.
@@ -46,7 +49,9 @@ String _timeLabel(BuildContext context, int minute) => MaterialLocalizations.of(
   context,
 ).formatTimeOfDay(TimeOfDay(hour: minute ~/ 60, minute: minute % 60));
 
-/// "I promise to ___ for 21 days." One field; everything else has a default.
+/// Making a promise, one question at a time: what kind, what (and why),
+/// how long with how much grace, a nudge, then a check. Only the "what" is
+/// needed; every other step has a default. Editing skips the kind.
 class PromiseSheet extends ConsumerStatefulWidget {
   const PromiseSheet({super.key, this.editing, this.initial = ''});
   final PromiseView? editing;
@@ -59,7 +64,10 @@ class PromiseSheet extends ConsumerStatefulWidget {
 class _PromiseSheetState extends ConsumerState<PromiseSheet> {
   late final TextEditingController _title;
   late final TextEditingController _why;
+  PromiseKind _kind = PromiseKind.daily;
+  int _target = 3;
   int? _length = 21;
+  int? _grace;
   int? _nudge;
   bool _saving = false;
   String? _error;
@@ -75,6 +83,9 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
     if (p != null) {
       _length = p.lengthDays;
       _nudge = p.nudgeMinute;
+      _kind = PromiseKind.from(p.kind);
+      _target = p.target ?? 3;
+      _grace = p.gracePerWeek;
     }
   }
 
@@ -145,6 +156,9 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
         lengthDays: _length,
         nudgeMinute: _nudge,
         why: _why.text,
+        kind: _kind,
+        target: _kind == PromiseKind.weekly ? _target : null,
+        gracePerWeek: _grace,
       );
       HapticFeedback.lightImpact();
       if (!mounted) return;
@@ -176,158 +190,461 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final grace = (_length ?? 7) ~/ 7;
-    final graceDays = grace < 1 ? 1 : grace;
-    final title = _title.text.trim();
-    Widget step(int n, String text) =>
-        FormStep(number: n, title: text, color: t.commit);
-    return SingleChildScrollView(
-      primary: true,
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.s16,
-        AppSpace.s4,
-        AppSpace.s16,
-        AppSpace.s20,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    final copy = promiseKindCopy(_kind);
+    final graceLabel = switch (_grace) {
+      0 => 'No grace days',
+      2 => '2 grace days a week',
+      _ => '1 grace day a week',
+    };
+    final steps = <FlowStep>[
+      if (!_isEdit)
+        FlowStep(
+          title: 'What kind of promise?',
+          hint: 'Pick one, or start with a ready-made pack.',
+          builder: (_) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AscentButton.ghost(
-                key: const ValueKey('promise_cancel'),
-                label: 'Cancel',
-                compact: true,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              Expanded(
-                child: Text(
-                  _isEdit ? 'Edit promise' : 'New promise',
-                  textAlign: TextAlign.center,
-                  style: AscentTextStyles.section.copyWith(color: t.label),
+              for (final k in PromiseKind.values)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _KindCard(
+                    kind: k,
+                    selected: _kind == k,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _kind = k);
+                    },
+                  ),
                 ),
+              const SizedBox(height: AppSpace.s8),
+              AscentButton.tonal(
+                key: const ValueKey('promise_packs'),
+                label: 'Start with a pack',
+                icon: AppIcons.autoAwesomeMosaic,
+                expanded: true,
+                onPressed: () async {
+                  final added = await showPromisePacks(context);
+                  if (added && context.mounted) Navigator.of(context).pop();
+                },
               ),
-              const SizedBox(width: 72),
             ],
           ),
-          step(1, 'What will you do every day?'),
-          AppTextField(
-            key: const ValueKey('promise_title'),
-            controller: _title,
-            autofocus: !_isEdit,
-            hintText: 'e.g. Walk 20 minutes',
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            onChanged: (_) => setState(() => _error = null),
-          ),
-          if (!_isEdit && title.isEmpty) ...[
-            const SizedBox(height: AppSpace.s8),
+        ),
+      FlowStep(
+        title: switch (_kind) {
+          PromiseKind.avoid => 'What will you stay away from?',
+          PromiseKind.weekly => 'What, and how often?',
+          PromiseKind.byTime => 'What, and by when?',
+          PromiseKind.daily => 'What will you do every day?',
+        },
+        hint: 'Small and clear works best.',
+        canContinue: _title.text.trim().isNotEmpty,
+        builder: (_) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppTextField(
+              key: const ValueKey('promise_title'),
+              controller: _title,
+              autofocus: true,
+              hintText: copy.hint,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => setState(() => _error = null),
+            ),
+            if (!_isEdit) ...[
+              const SizedBox(height: AppSpace.s12),
+              Wrap(
+                spacing: AppSpace.s8,
+                runSpacing: AppSpace.s8,
+                children: [
+                  for (final s in promiseStarters)
+                    AppChip(
+                      key: ValueKey('promise_example_$s'),
+                      label: s,
+                      onTap: () => setState(() => _title.text = s),
+                    ),
+                ],
+              ),
+            ],
+            if (_kind == PromiseKind.weekly) ...[
+              const SizedBox(height: AppSpace.s20),
+              Text(
+                'Times a week',
+                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+              ),
+              const SizedBox(height: AppSpace.s8),
+              Wrap(
+                spacing: AppSpace.s8,
+                runSpacing: AppSpace.s8,
+                children: [
+                  for (var n = 1; n <= 6; n++)
+                    AppChip(
+                      key: ValueKey('promise_target_$n'),
+                      label: '$n×',
+                      isSelected: _target == n,
+                      onTap: () => setState(() => _target = n),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpace.s20),
+            AppTextField(
+              key: const ValueKey('promise_why'),
+              controller: _why,
+              hintText: 'Why it matters (optional), e.g. for my health',
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Shown on hard days.',
+              style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+            ),
+          ],
+        ),
+      ),
+      FlowStep(
+        title: 'For how long?',
+        builder: (_) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Wrap(
               spacing: AppSpace.s8,
               runSpacing: AppSpace.s8,
               children: [
-                for (final s in promiseStarters)
+                for (final l in promiseLengths)
                   AppChip(
-                    label: s,
-                    icon: AppIcons.add,
-                    onTap: () => setState(() {
-                      _title.text = s;
-                      _title.selection = TextSelection.collapsed(
-                        offset: s.length,
-                      );
-                    }),
+                    key: ValueKey('promise_length_${l ?? 'ongoing'}'),
+                    label: promiseLengthLabel(l),
+                    isSelected: _length == l,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _length = l);
+                    },
                   ),
               ],
             ),
-          ],
-          if (_error != null) ...[
             const SizedBox(height: AppSpace.s8),
             Text(
-              _error!,
-              style: AscentTextStyles.meta.copyWith(color: t.danger),
+              _lengthHint(_length),
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
             ),
+            if (_kind != PromiseKind.weekly && !_isEdit) ...[
+              const SizedBox(height: AppSpace.s20),
+              Text(
+                'Grace days',
+                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+              ),
+              const SizedBox(height: AppSpace.s8),
+              Wrap(
+                spacing: AppSpace.s8,
+                runSpacing: AppSpace.s8,
+                children: [
+                  for (final (g, label) in [
+                    (0, 'None'),
+                    (null, '1 a week'),
+                    (2, '2 a week'),
+                  ])
+                    AppChip(
+                      key: ValueKey('promise_grace_${g ?? 1}'),
+                      label: label,
+                      isSelected: _grace == g,
+                      onTap: () => setState(() => _grace = g),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'A missed day uses a grace day, so your streak carries on.',
+                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+              ),
+            ],
           ],
-          step(2, 'For how long?'),
-          Wrap(
-            spacing: AppSpace.s8,
-            runSpacing: AppSpace.s8,
-            children: [
-              for (final l in promiseLengths)
-                AppChip(
-                  key: ValueKey('promise_length_${l ?? 0}'),
-                  label: promiseLengthLabel(l),
-                  isSelected: _length == l,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _length = l);
-                  },
+        ),
+      ),
+      FlowStep(
+        title: 'A daily nudge?',
+        hint: 'Optional. One quiet reminder to check in.',
+        builder: (_) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AscentSwitchRow(
+              key: const ValueKey('promise_nudge_switch'),
+              title: 'Nudge me',
+              value: _nudge != null,
+              onChanged: _toggleNudge,
+            ),
+            if (_nudge != null) ...[
+              const SizedBox(height: AppSpace.s8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AscentButton.tonal(
+                  key: const ValueKey('promise_nudge_time'),
+                  label: 'At ${_timeLabel(context, _nudge!)}',
+                  icon: AppIcons.schedule,
+                  compact: true,
+                  onPressed: _pickNudge,
                 ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      FlowStep(
+        title: _isEdit ? 'Looks right?' : 'Ready to promise?',
+        builder: (_) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FormSummary(
+              key: const ValueKey('promise_summary'),
+              color: t.commit,
+              text: [
+                'I promise: ${_title.text.trim()}',
+                if (_kind == PromiseKind.weekly) '$_target× a week',
+                _length == null ? 'No end date' : 'for $_length days',
+                if (_kind != PromiseKind.weekly) graceLabel,
+                if (_nudge != null) 'nudge at ${_timeLabel(context, _nudge!)}',
+              ].join(' · '),
+            ),
+            if (_why.text.trim().isNotEmpty) ...[
+              const SizedBox(height: AppSpace.s8),
+              Text(
+                'Why: ${_why.text.trim()}',
+                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: AppSpace.s8),
+              Text(
+                _error!,
+                style: AscentTextStyles.meta.copyWith(color: t.danger),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ];
+    return Scaffold(
+      backgroundColor: t.canvas,
+      resizeToAvoidBottomInset: true,
+      body: SafeArea(
+        child: StepFlow(
+          title: _isEdit ? 'Edit promise' : 'Make a promise',
+          color: t.commit,
+          busy: _saving,
+          finishLabel: _isEdit ? 'Save changes' : 'Make promise',
+          onFinish: _save,
+          steps: steps,
+        ),
+      ),
+    );
+  }
+}
+
+/// One kind of promise as a big tappable card.
+class _KindCard extends StatelessWidget {
+  const _KindCard({
+    required this.kind,
+    required this.selected,
+    required this.onTap,
+  });
+  final PromiseKind kind;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final copy = promiseKindCopy(kind);
+    final icon = switch (kind) {
+      PromiseKind.daily => AppIcons.repeat,
+      PromiseKind.avoid => AppIcons.block,
+      PromiseKind.weekly => AppIcons.calendarMonth,
+      PromiseKind.byTime => AppIcons.alarm,
+    };
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        key: ValueKey('promise_kind_${kind.name}'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: selected ? t.commit.withValues(alpha: .1) : t.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? t.commit : t.separator,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              IconTile(icon: icon, tint: t.commit),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      copy.title,
+                      style: AscentTextStyles.label.copyWith(color: t.label),
+                    ),
+                    Text(
+                      copy.hint,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected) Icon(AppIcons.checkCircle, color: t.commit),
             ],
           ),
-          const SizedBox(height: AppSpace.s8),
-          Text(
-            _lengthHint(_length),
-            style: AscentTextStyles.meta.copyWith(
-              color: t.labelSecondary,
-              fontSize: 14,
-            ),
-          ),
-          step(3, 'Why does it matter to you? (optional)'),
-          AppTextField(
-            key: const ValueKey('promise_why'),
-            controller: _why,
-            hintText: 'e.g. I want calmer evenings',
-            maxLines: 3,
-            minLines: 1,
-            textCapitalization: TextCapitalization.sentences,
-          ),
-          const SizedBox(height: AppSpace.s4),
-          Text(
-            'You will see this on hard days.',
-            style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
-          ),
-          step(4, 'Remind me to check in'),
-          AscentSwitchRow(
-            key: const ValueKey('promise_nudge'),
-            title: 'Evening nudge',
-            helper: _nudge == null
-                ? 'Off. You can check in from Home any time.'
-                : 'Every day at ${_timeLabel(context, _nudge!)}',
-            value: _nudge != null,
-            onChanged: _toggleNudge,
-          ),
-          if (_nudge != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AscentButton.ghost(
-                key: const ValueKey('promise_nudge_time'),
-                label: 'Change time',
-                compact: true,
-                onPressed: _pickNudge,
+        ),
+      ),
+    );
+  }
+}
+
+/// Ready-made packs: tick a few promises and add them all at once.
+/// Returns true when something was added.
+Future<bool> showPromisePacks(BuildContext context) async =>
+    await Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => const _Packs()),
+    ) ??
+    false;
+
+class _Packs extends ConsumerStatefulWidget {
+  const _Packs();
+
+  @override
+  ConsumerState<_Packs> createState() => _PacksState();
+}
+
+class _PacksState extends ConsumerState<_Packs> {
+  final _picked = <PromiseTemplate>{};
+  bool _saving = false;
+
+  Future<void> _add() async {
+    if (_picked.isEmpty || _saving) return;
+    setState(() => _saving = true);
+    final service = ref.read(promiseServiceProvider);
+    final ids = <String>[];
+    for (final p in _picked) {
+      ids.add(
+        await service.create(title: p.title, kind: p.kind, target: p.target),
+      );
+    }
+    HapticFeedback.lightImpact();
+    if (!mounted) return;
+    final root = Navigator.of(context, rootNavigator: true).context;
+    Navigator.of(context).pop(true);
+    if (root.mounted) {
+      AscentSnackBar.undo(
+        root,
+        message: ids.length == 1
+            ? '1 promise made'
+            : '${ids.length} promises made',
+        onUndo: () async {
+          for (final id in ids) {
+            await service.delete(id);
+          }
+        },
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final n = _picked.length;
+    return Scaffold(
+      backgroundColor: t.canvas,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 16, 0),
+              child: Row(
+                children: [
+                  AscentButton.icon(
+                    icon: AppIcons.close,
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(false),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Promise packs',
+                    style: AscentTextStyles.label.copyWith(color: t.label),
+                  ),
+                ],
               ),
             ),
-          const SizedBox(height: AppSpace.s16),
-          // What saving means, in one sentence.
-          FormSummary(
-            key: const ValueKey('promise_summary'),
-            color: t.commit,
-            text: title.isEmpty
-                ? 'Write your promise above to see how it will work.'
-                : 'Every evening${_length == null ? '' : ' for $_length days'}, '
-                      'you will mark “$title” as kept or not. '
-                      '$graceDays grace ${graceDays == 1 ? 'day covers' : 'days cover'} '
-                      'off days, so one slip never breaks your streak.',
-          ),
-          const SizedBox(height: AppSpace.s16),
-          AscentButton.primary(
-            key: const ValueKey('promise_save'),
-            label: _isEdit ? 'Save changes' : 'Make this promise',
-            expanded: true,
-            loading: _saving,
-            onPressed: _save,
-          ),
-        ],
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  Text(
+                    'Tick the ones you want',
+                    style: AscentTextStyles.greeting.copyWith(
+                      color: t.label,
+                      fontSize: 24,
+                    ),
+                  ),
+                  for (final e in promisePacks.entries) ...[
+                    const SizedBox(height: AppSpace.s20),
+                    Text(
+                      e.key.toUpperCase(),
+                      style: AscentTextStyles.eyebrow.copyWith(color: t.commit),
+                    ),
+                    const SizedBox(height: AppSpace.s8),
+                    Wrap(
+                      spacing: AppSpace.s8,
+                      runSpacing: AppSpace.s8,
+                      children: [
+                        for (final p in e.value)
+                          AppChip(
+                            key: ValueKey('pack_${p.title}'),
+                            label: p.kind == PromiseKind.weekly
+                                ? '${p.title} ${p.target}× a week'
+                                : p.title,
+                            icon: _picked.contains(p) ? AppIcons.check : null,
+                            isSelected: _picked.contains(p),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(
+                                () => _picked.contains(p)
+                                    ? _picked.remove(p)
+                                    : _picked.add(p),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: AscentButton.primary(
+                key: const ValueKey('pack_add'),
+                label: n == 0
+                    ? 'Tick a few to add'
+                    : n == 1
+                    ? 'Add 1 promise'
+                    : 'Add $n promises',
+                icon: AppIcons.add,
+                expanded: true,
+                loading: _saving,
+                onPressed: n == 0 ? null : _add,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

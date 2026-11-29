@@ -1818,4 +1818,11 @@ abstract final class AppIcons {
     fontFamily: _reg,
     fontPackage: _pkg,
   );
+
+  /// Phosphor regular `prohibit`.
+  static const IconData block = IconData(
+    0xe3de,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
 }

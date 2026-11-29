@@ -166,7 +166,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 30;
+  int get schemaVersion => 31;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -404,6 +404,16 @@ class AppDatabase extends _$AppDatabase {
           await addColumnSafely(tripExpenseTable, tripExpenseTable.vegPart);
         }
         await m.createTable(visitPersonTable);
+      }
+      if (from < 31) {
+        // Promises: kinds (avoid, weekly, by a time), weekly targets, grace
+        // per week and miss reasons. Existing promises stay daily.
+        if (from >= 28) {
+          await addColumnSafely(promiseTable, promiseTable.kind);
+          await addColumnSafely(promiseTable, promiseTable.target);
+          await addColumnSafely(promiseTable, promiseTable.gracePerWeek);
+          await addColumnSafely(promiseCheckInTable, promiseCheckInTable.reason);
+        }
       }
     },
   );

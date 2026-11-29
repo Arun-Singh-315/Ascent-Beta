@@ -26837,6 +26837,35 @@ class $PromiseTableTable extends PromiseTable
     requiredDuringInsert: false,
     defaultValue: const Constant('active'),
   );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _targetMeta = const VerificationMeta('target');
+  @override
+  late final GeneratedColumn<int> target = GeneratedColumn<int>(
+    'target',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _gracePerWeekMeta = const VerificationMeta(
+    'gracePerWeek',
+  );
+  @override
+  late final GeneratedColumn<int> gracePerWeek = GeneratedColumn<int>(
+    'grace_per_week',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _endedAtMeta = const VerificationMeta(
     'endedAt',
   );
@@ -26890,6 +26919,9 @@ class $PromiseTableTable extends PromiseTable
     lengthDays,
     nudgeMinute,
     status,
+    kind,
+    target,
+    gracePerWeek,
     endedAt,
     createdAt,
     updatedAt,
@@ -26953,6 +26985,27 @@ class $PromiseTableTable extends PromiseTable
       context.handle(
         _statusMeta,
         status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('target')) {
+      context.handle(
+        _targetMeta,
+        target.isAcceptableOrUnknown(data['target']!, _targetMeta),
+      );
+    }
+    if (data.containsKey('grace_per_week')) {
+      context.handle(
+        _gracePerWeekMeta,
+        gracePerWeek.isAcceptableOrUnknown(
+          data['grace_per_week']!,
+          _gracePerWeekMeta,
+        ),
       );
     }
     if (data.containsKey('ended_at')) {
@@ -27020,6 +27073,18 @@ class $PromiseTableTable extends PromiseTable
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      ),
+      target: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}target'],
+      ),
+      gracePerWeek: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}grace_per_week'],
+      ),
       endedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}ended_at'],
@@ -27063,6 +27128,16 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
 
   /// 'active', 'done' (ran its full length) or 'released' (ended early).
   final String status;
+
+  /// daily (do it every day), avoid (stay clean of it), weekly (X times a
+  /// week) or byTime (by a time each day). Null reads as daily.
+  final String? kind;
+
+  /// Times a week, for a weekly promise.
+  final int? target;
+
+  /// Forgiven days per week (0–2); null keeps the default of one a week.
+  final int? gracePerWeek;
   final DateTime? endedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -27075,6 +27150,9 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
     this.lengthDays,
     this.nudgeMinute,
     required this.status,
+    this.kind,
+    this.target,
+    this.gracePerWeek,
     this.endedAt,
     required this.createdAt,
     required this.updatedAt,
@@ -27096,6 +27174,15 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
       map['nudge_minute'] = Variable<int>(nudgeMinute);
     }
     map['status'] = Variable<String>(status);
+    if (!nullToAbsent || kind != null) {
+      map['kind'] = Variable<String>(kind);
+    }
+    if (!nullToAbsent || target != null) {
+      map['target'] = Variable<int>(target);
+    }
+    if (!nullToAbsent || gracePerWeek != null) {
+      map['grace_per_week'] = Variable<int>(gracePerWeek);
+    }
     if (!nullToAbsent || endedAt != null) {
       map['ended_at'] = Variable<DateTime>(endedAt);
     }
@@ -27120,6 +27207,13 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
           ? const Value.absent()
           : Value(nudgeMinute),
       status: Value(status),
+      kind: kind == null && nullToAbsent ? const Value.absent() : Value(kind),
+      target: target == null && nullToAbsent
+          ? const Value.absent()
+          : Value(target),
+      gracePerWeek: gracePerWeek == null && nullToAbsent
+          ? const Value.absent()
+          : Value(gracePerWeek),
       endedAt: endedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(endedAt),
@@ -27144,6 +27238,9 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
       lengthDays: serializer.fromJson<int?>(json['lengthDays']),
       nudgeMinute: serializer.fromJson<int?>(json['nudgeMinute']),
       status: serializer.fromJson<String>(json['status']),
+      kind: serializer.fromJson<String?>(json['kind']),
+      target: serializer.fromJson<int?>(json['target']),
+      gracePerWeek: serializer.fromJson<int?>(json['gracePerWeek']),
       endedAt: serializer.fromJson<DateTime?>(json['endedAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -27161,6 +27258,9 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
       'lengthDays': serializer.toJson<int?>(lengthDays),
       'nudgeMinute': serializer.toJson<int?>(nudgeMinute),
       'status': serializer.toJson<String>(status),
+      'kind': serializer.toJson<String?>(kind),
+      'target': serializer.toJson<int?>(target),
+      'gracePerWeek': serializer.toJson<int?>(gracePerWeek),
       'endedAt': serializer.toJson<DateTime?>(endedAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -27176,6 +27276,9 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
     Value<int?> lengthDays = const Value.absent(),
     Value<int?> nudgeMinute = const Value.absent(),
     String? status,
+    Value<String?> kind = const Value.absent(),
+    Value<int?> target = const Value.absent(),
+    Value<int?> gracePerWeek = const Value.absent(),
     Value<DateTime?> endedAt = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -27188,6 +27291,9 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
     lengthDays: lengthDays.present ? lengthDays.value : this.lengthDays,
     nudgeMinute: nudgeMinute.present ? nudgeMinute.value : this.nudgeMinute,
     status: status ?? this.status,
+    kind: kind.present ? kind.value : this.kind,
+    target: target.present ? target.value : this.target,
+    gracePerWeek: gracePerWeek.present ? gracePerWeek.value : this.gracePerWeek,
     endedAt: endedAt.present ? endedAt.value : this.endedAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -27206,6 +27312,11 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
           ? data.nudgeMinute.value
           : this.nudgeMinute,
       status: data.status.present ? data.status.value : this.status,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      target: data.target.present ? data.target.value : this.target,
+      gracePerWeek: data.gracePerWeek.present
+          ? data.gracePerWeek.value
+          : this.gracePerWeek,
       endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -27223,6 +27334,9 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
           ..write('lengthDays: $lengthDays, ')
           ..write('nudgeMinute: $nudgeMinute, ')
           ..write('status: $status, ')
+          ..write('kind: $kind, ')
+          ..write('target: $target, ')
+          ..write('gracePerWeek: $gracePerWeek, ')
           ..write('endedAt: $endedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -27240,6 +27354,9 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
     lengthDays,
     nudgeMinute,
     status,
+    kind,
+    target,
+    gracePerWeek,
     endedAt,
     createdAt,
     updatedAt,
@@ -27256,6 +27373,9 @@ class PromiseRow extends DataClass implements Insertable<PromiseRow> {
           other.lengthDays == this.lengthDays &&
           other.nudgeMinute == this.nudgeMinute &&
           other.status == this.status &&
+          other.kind == this.kind &&
+          other.target == this.target &&
+          other.gracePerWeek == this.gracePerWeek &&
           other.endedAt == this.endedAt &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -27270,6 +27390,9 @@ class PromiseTableCompanion extends UpdateCompanion<PromiseRow> {
   final Value<int?> lengthDays;
   final Value<int?> nudgeMinute;
   final Value<String> status;
+  final Value<String?> kind;
+  final Value<int?> target;
+  final Value<int?> gracePerWeek;
   final Value<DateTime?> endedAt;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -27283,6 +27406,9 @@ class PromiseTableCompanion extends UpdateCompanion<PromiseRow> {
     this.lengthDays = const Value.absent(),
     this.nudgeMinute = const Value.absent(),
     this.status = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.target = const Value.absent(),
+    this.gracePerWeek = const Value.absent(),
     this.endedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -27297,6 +27423,9 @@ class PromiseTableCompanion extends UpdateCompanion<PromiseRow> {
     this.lengthDays = const Value.absent(),
     this.nudgeMinute = const Value.absent(),
     this.status = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.target = const Value.absent(),
+    this.gracePerWeek = const Value.absent(),
     this.endedAt = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -27315,6 +27444,9 @@ class PromiseTableCompanion extends UpdateCompanion<PromiseRow> {
     Expression<int>? lengthDays,
     Expression<int>? nudgeMinute,
     Expression<String>? status,
+    Expression<String>? kind,
+    Expression<int>? target,
+    Expression<int>? gracePerWeek,
     Expression<DateTime>? endedAt,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -27329,6 +27461,9 @@ class PromiseTableCompanion extends UpdateCompanion<PromiseRow> {
       if (lengthDays != null) 'length_days': lengthDays,
       if (nudgeMinute != null) 'nudge_minute': nudgeMinute,
       if (status != null) 'status': status,
+      if (kind != null) 'kind': kind,
+      if (target != null) 'target': target,
+      if (gracePerWeek != null) 'grace_per_week': gracePerWeek,
       if (endedAt != null) 'ended_at': endedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -27345,6 +27480,9 @@ class PromiseTableCompanion extends UpdateCompanion<PromiseRow> {
     Value<int?>? lengthDays,
     Value<int?>? nudgeMinute,
     Value<String>? status,
+    Value<String?>? kind,
+    Value<int?>? target,
+    Value<int?>? gracePerWeek,
     Value<DateTime?>? endedAt,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -27359,6 +27497,9 @@ class PromiseTableCompanion extends UpdateCompanion<PromiseRow> {
       lengthDays: lengthDays ?? this.lengthDays,
       nudgeMinute: nudgeMinute ?? this.nudgeMinute,
       status: status ?? this.status,
+      kind: kind ?? this.kind,
+      target: target ?? this.target,
+      gracePerWeek: gracePerWeek ?? this.gracePerWeek,
       endedAt: endedAt ?? this.endedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -27391,6 +27532,15 @@ class PromiseTableCompanion extends UpdateCompanion<PromiseRow> {
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (target.present) {
+      map['target'] = Variable<int>(target.value);
+    }
+    if (gracePerWeek.present) {
+      map['grace_per_week'] = Variable<int>(gracePerWeek.value);
+    }
     if (endedAt.present) {
       map['ended_at'] = Variable<DateTime>(endedAt.value);
     }
@@ -27419,6 +27569,9 @@ class PromiseTableCompanion extends UpdateCompanion<PromiseRow> {
           ..write('lengthDays: $lengthDays, ')
           ..write('nudgeMinute: $nudgeMinute, ')
           ..write('status: $status, ')
+          ..write('kind: $kind, ')
+          ..write('target: $target, ')
+          ..write('gracePerWeek: $gracePerWeek, ')
           ..write('endedAt: $endedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -27473,6 +27626,15 @@ class $PromiseCheckInTableTable extends PromiseCheckInTable
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -27512,6 +27674,7 @@ class $PromiseCheckInTableTable extends PromiseCheckInTable
     promiseId,
     day,
     result,
+    reason,
     createdAt,
     updatedAt,
     deletedAt,
@@ -27556,6 +27719,12 @@ class $PromiseCheckInTableTable extends PromiseCheckInTable
       );
     } else if (isInserting) {
       context.missing(_resultMeta);
+    }
+    if (data.containsKey('reason')) {
+      context.handle(
+        _reasonMeta,
+        reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
+      );
     }
     if (data.containsKey('created_at')) {
       context.handle(
@@ -27608,6 +27777,10 @@ class $PromiseCheckInTableTable extends PromiseCheckInTable
         DriftSqlType.string,
         data['${effectivePrefix}result'],
       )!,
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -27639,6 +27812,9 @@ class PromiseCheckInRow extends DataClass
 
   /// 'kept' or 'missed'.
   final String result;
+
+  /// Why a day was missed (tired, busy, forgot, social, other), if given.
+  final String? reason;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -27647,6 +27823,7 @@ class PromiseCheckInRow extends DataClass
     required this.promiseId,
     required this.day,
     required this.result,
+    this.reason,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -27658,6 +27835,9 @@ class PromiseCheckInRow extends DataClass
     map['promise_id'] = Variable<String>(promiseId);
     map['day'] = Variable<DateTime>(day);
     map['result'] = Variable<String>(result);
+    if (!nullToAbsent || reason != null) {
+      map['reason'] = Variable<String>(reason);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -27672,6 +27852,9 @@ class PromiseCheckInRow extends DataClass
       promiseId: Value(promiseId),
       day: Value(day),
       result: Value(result),
+      reason: reason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reason),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -27690,6 +27873,7 @@ class PromiseCheckInRow extends DataClass
       promiseId: serializer.fromJson<String>(json['promiseId']),
       day: serializer.fromJson<DateTime>(json['day']),
       result: serializer.fromJson<String>(json['result']),
+      reason: serializer.fromJson<String?>(json['reason']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -27703,6 +27887,7 @@ class PromiseCheckInRow extends DataClass
       'promiseId': serializer.toJson<String>(promiseId),
       'day': serializer.toJson<DateTime>(day),
       'result': serializer.toJson<String>(result),
+      'reason': serializer.toJson<String?>(reason),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -27714,6 +27899,7 @@ class PromiseCheckInRow extends DataClass
     String? promiseId,
     DateTime? day,
     String? result,
+    Value<String?> reason = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -27722,6 +27908,7 @@ class PromiseCheckInRow extends DataClass
     promiseId: promiseId ?? this.promiseId,
     day: day ?? this.day,
     result: result ?? this.result,
+    reason: reason.present ? reason.value : this.reason,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -27732,6 +27919,7 @@ class PromiseCheckInRow extends DataClass
       promiseId: data.promiseId.present ? data.promiseId.value : this.promiseId,
       day: data.day.present ? data.day.value : this.day,
       result: data.result.present ? data.result.value : this.result,
+      reason: data.reason.present ? data.reason.value : this.reason,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -27745,6 +27933,7 @@ class PromiseCheckInRow extends DataClass
           ..write('promiseId: $promiseId, ')
           ..write('day: $day, ')
           ..write('result: $result, ')
+          ..write('reason: $reason, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -27753,8 +27942,16 @@ class PromiseCheckInRow extends DataClass
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, promiseId, day, result, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(
+    id,
+    promiseId,
+    day,
+    result,
+    reason,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -27763,6 +27960,7 @@ class PromiseCheckInRow extends DataClass
           other.promiseId == this.promiseId &&
           other.day == this.day &&
           other.result == this.result &&
+          other.reason == this.reason &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -27773,6 +27971,7 @@ class PromiseCheckInTableCompanion extends UpdateCompanion<PromiseCheckInRow> {
   final Value<String> promiseId;
   final Value<DateTime> day;
   final Value<String> result;
+  final Value<String?> reason;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -27782,6 +27981,7 @@ class PromiseCheckInTableCompanion extends UpdateCompanion<PromiseCheckInRow> {
     this.promiseId = const Value.absent(),
     this.day = const Value.absent(),
     this.result = const Value.absent(),
+    this.reason = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -27792,6 +27992,7 @@ class PromiseCheckInTableCompanion extends UpdateCompanion<PromiseCheckInRow> {
     required String promiseId,
     required DateTime day,
     required String result,
+    this.reason = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -27807,6 +28008,7 @@ class PromiseCheckInTableCompanion extends UpdateCompanion<PromiseCheckInRow> {
     Expression<String>? promiseId,
     Expression<DateTime>? day,
     Expression<String>? result,
+    Expression<String>? reason,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -27817,6 +28019,7 @@ class PromiseCheckInTableCompanion extends UpdateCompanion<PromiseCheckInRow> {
       if (promiseId != null) 'promise_id': promiseId,
       if (day != null) 'day': day,
       if (result != null) 'result': result,
+      if (reason != null) 'reason': reason,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -27829,6 +28032,7 @@ class PromiseCheckInTableCompanion extends UpdateCompanion<PromiseCheckInRow> {
     Value<String>? promiseId,
     Value<DateTime>? day,
     Value<String>? result,
+    Value<String?>? reason,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -27839,6 +28043,7 @@ class PromiseCheckInTableCompanion extends UpdateCompanion<PromiseCheckInRow> {
       promiseId: promiseId ?? this.promiseId,
       day: day ?? this.day,
       result: result ?? this.result,
+      reason: reason ?? this.reason,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -27860,6 +28065,9 @@ class PromiseCheckInTableCompanion extends UpdateCompanion<PromiseCheckInRow> {
     }
     if (result.present) {
       map['result'] = Variable<String>(result.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -27883,6 +28091,7 @@ class PromiseCheckInTableCompanion extends UpdateCompanion<PromiseCheckInRow> {
           ..write('promiseId: $promiseId, ')
           ..write('day: $day, ')
           ..write('result: $result, ')
+          ..write('reason: $reason, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -53251,6 +53460,9 @@ typedef $$PromiseTableTableCreateCompanionBuilder =
       Value<int?> lengthDays,
       Value<int?> nudgeMinute,
       Value<String> status,
+      Value<String?> kind,
+      Value<int?> target,
+      Value<int?> gracePerWeek,
       Value<DateTime?> endedAt,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -53266,6 +53478,9 @@ typedef $$PromiseTableTableUpdateCompanionBuilder =
       Value<int?> lengthDays,
       Value<int?> nudgeMinute,
       Value<String> status,
+      Value<String?> kind,
+      Value<int?> target,
+      Value<int?> gracePerWeek,
       Value<DateTime?> endedAt,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -53314,6 +53529,21 @@ class $$PromiseTableTableFilterComposer
 
   ColumnFilters<String> get status => $composableBuilder(
     column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get target => $composableBuilder(
+    column: $table.target,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get gracePerWeek => $composableBuilder(
+    column: $table.gracePerWeek,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -53382,6 +53612,21 @@ class $$PromiseTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get target => $composableBuilder(
+    column: $table.target,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get gracePerWeek => $composableBuilder(
+    column: $table.gracePerWeek,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get endedAt => $composableBuilder(
     column: $table.endedAt,
     builder: (column) => ColumnOrderings(column),
@@ -53437,6 +53682,17 @@ class $$PromiseTableTableAnnotationComposer
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
 
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get target =>
+      $composableBuilder(column: $table.target, builder: (column) => column);
+
+  GeneratedColumn<int> get gracePerWeek => $composableBuilder(
+    column: $table.gracePerWeek,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get endedAt =>
       $composableBuilder(column: $table.endedAt, builder: (column) => column);
 
@@ -53488,6 +53744,9 @@ class $$PromiseTableTableTableManager
                 Value<int?> lengthDays = const Value.absent(),
                 Value<int?> nudgeMinute = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<String?> kind = const Value.absent(),
+                Value<int?> target = const Value.absent(),
+                Value<int?> gracePerWeek = const Value.absent(),
                 Value<DateTime?> endedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -53501,6 +53760,9 @@ class $$PromiseTableTableTableManager
                 lengthDays: lengthDays,
                 nudgeMinute: nudgeMinute,
                 status: status,
+                kind: kind,
+                target: target,
+                gracePerWeek: gracePerWeek,
                 endedAt: endedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -53516,6 +53778,9 @@ class $$PromiseTableTableTableManager
                 Value<int?> lengthDays = const Value.absent(),
                 Value<int?> nudgeMinute = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<String?> kind = const Value.absent(),
+                Value<int?> target = const Value.absent(),
+                Value<int?> gracePerWeek = const Value.absent(),
                 Value<DateTime?> endedAt = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -53529,6 +53794,9 @@ class $$PromiseTableTableTableManager
                 lengthDays: lengthDays,
                 nudgeMinute: nudgeMinute,
                 status: status,
+                kind: kind,
+                target: target,
+                gracePerWeek: gracePerWeek,
                 endedAt: endedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -53575,6 +53843,7 @@ typedef $$PromiseCheckInTableTableCreateCompanionBuilder =
       required String promiseId,
       required DateTime day,
       required String result,
+      Value<String?> reason,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
@@ -53586,6 +53855,7 @@ typedef $$PromiseCheckInTableTableUpdateCompanionBuilder =
       Value<String> promiseId,
       Value<DateTime> day,
       Value<String> result,
+      Value<String?> reason,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -53618,6 +53888,11 @@ class $$PromiseCheckInTableTableFilterComposer
 
   ColumnFilters<String> get result => $composableBuilder(
     column: $table.result,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reason => $composableBuilder(
+    column: $table.reason,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -53666,6 +53941,11 @@ class $$PromiseCheckInTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -53702,6 +53982,9 @@ class $$PromiseCheckInTableTableAnnotationComposer
 
   GeneratedColumn<String> get result =>
       $composableBuilder(column: $table.result, builder: (column) => column);
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -53760,6 +54043,7 @@ class $$PromiseCheckInTableTableTableManager
                 Value<String> promiseId = const Value.absent(),
                 Value<DateTime> day = const Value.absent(),
                 Value<String> result = const Value.absent(),
+                Value<String?> reason = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -53769,6 +54053,7 @@ class $$PromiseCheckInTableTableTableManager
                 promiseId: promiseId,
                 day: day,
                 result: result,
+                reason: reason,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -53780,6 +54065,7 @@ class $$PromiseCheckInTableTableTableManager
                 required String promiseId,
                 required DateTime day,
                 required String result,
+                Value<String?> reason = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -53789,6 +54075,7 @@ class $$PromiseCheckInTableTableTableManager
                 promiseId: promiseId,
                 day: day,
                 result: result,
+                reason: reason,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,

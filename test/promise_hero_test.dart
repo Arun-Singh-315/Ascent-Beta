@@ -142,14 +142,23 @@ void main() {
     await flush(t);
     await t.tap(find.byKey(const ValueKey('promise_make')));
     await flush(t);
+    // Step 1: kind (daily is picked) → Next.
+    await t.tap(find.byKey(const ValueKey('step_flow_next')));
+    await flush(t);
     await t.enterText(
       find.byKey(const ValueKey('promise_title')),
       'I promise to stretch',
     );
-    await t.tap(find.byKey(const ValueKey('promise_length_7')));
-    await t.ensureVisible(find.byKey(const ValueKey('promise_save')));
-    await t.tap(find.byKey(const ValueKey('promise_save')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('step_flow_next')));
     await flush(t);
+    await t.tap(find.byKey(const ValueKey('promise_length_7')));
+    await t.pump();
+    // Length → nudge → ready → Make promise.
+    for (var i = 0; i < 3; i++) {
+      await t.tap(find.byKey(const ValueKey('step_flow_next')));
+      await flush(t);
+    }
     expect(find.byType(PromiseSheet), findsNothing);
     final view = (await t.runAsync(() => service.loadAll()))!.single;
     expect(view.title, 'Stretch');
