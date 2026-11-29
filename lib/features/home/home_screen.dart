@@ -25,6 +25,7 @@ import '../../core/streak/study_streak_provider.dart';
 import '../capture/capture_card.dart';
 import 'v7/home_header_v7.dart';
 import 'v7/home_life_v7.dart';
+import 'v7/home_promise_v7.dart';
 import 'v7/home_things_v7.dart';
 import 'v7/home_thoughts_v7.dart';
 import 'home_customization_sheet.dart';
@@ -323,16 +324,17 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                           ),
                           KeyedSubtree(
                             key: _sectionKeys[3],
-                            child: HomeFeedEntrance(
+                            child: const HomeFeedEntrance(
                               index: 4,
-                              // Your promise lives in Life now.
-                              child: HomeLifeSection(
-                                showPromise: layout.visible.contains(
-                                  'promises',
-                                ),
-                              ),
+                              child: HomeLifeSection(),
                             ),
                           ),
+                          // Your promise, on its own and light.
+                          if (layout.visible.contains('promises'))
+                            const HomeFeedEntrance(
+                              index: 5,
+                              child: HomePromiseSection(),
+                            ),
 
                           // Below the main features: Travel, then the week.
                           const HomeFeedEntrance(

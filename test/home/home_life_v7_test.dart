@@ -108,7 +108,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    for (final id in ['water', 'medicine', 'focus', 'money', 'promise']) {
+    for (final id in ['water', 'medicine', 'focus', 'money']) {
       expect(find.byKey(ValueKey('home_life_$id')), findsOneWidget, reason: id);
     }
     expect(find.textContaining('Life'), findsOneWidget);
@@ -142,9 +142,12 @@ void main() {
     );
   });
 
-  testWidgets('no promise yet invites one', (tester) async {
+  testWidgets('Life holds no promise; that has its own section', (
+    tester,
+  ) async {
     await pump(tester);
-    expect(find.byKey(const ValueKey('promise_make')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_life_promise')), findsNothing);
+    expect(find.byKey(const ValueKey('promise_make')), findsNothing);
   });
 
   testWidgets('no overflow at 320 px and text scale 2', (tester) async {

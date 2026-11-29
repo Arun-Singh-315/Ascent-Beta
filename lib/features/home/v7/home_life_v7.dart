@@ -10,7 +10,6 @@ import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/features/feature_registry.dart';
-import '../../../core/promises/promise_providers.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/streak/study_streak_provider.dart';
 import '../../../shared/widgets/ascent_icon.dart';
@@ -20,9 +19,6 @@ import '../../../shared/widgets/scroll_card.dart';
 import '../../hydration/hydration_pace.dart';
 import '../../medicine/care_forms.dart' show carePlansProvider;
 import '../../medicine/medicine_today.dart' show dueDoses;
-import '../../promises/promise_copy.dart';
-import '../../promises/promise_sheet.dart';
-import '../../promises/widgets/promise_hero.dart' show PromiseHero;
 import '../model/life_rows.dart';
 import 'home_region.dart';
 
@@ -47,14 +43,10 @@ String _slot(String slot) {
 
 /// Home v7 Life: every feature gets its own roomy panel, always open, with
 /// its number large, a picture of the day (a glass that fills, a focus
-/// ring, dose dots per course, spending by category, promise days) and its
-/// one-tap action right there. Water, medicine and your promise take the
-/// full width; focus and money sit side by side when there is room.
+/// ring, dose dots per course, spending by category) and its one-tap
+/// action right there. Water and medicine take the full width; focus and money sit side by side when there is room.
 class HomeLifeSection extends ConsumerWidget {
-  const HomeLifeSection({super.key, this.showPromise = true});
-
-  /// Promise panel (hidden when the user turned promises off on Home).
-  final bool showPromise;
+  const HomeLifeSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -63,8 +55,7 @@ class HomeLifeSection extends ConsumerWidget {
     final care = on.contains(AscentFeature.care);
     final focus = on.contains(AscentFeature.focus);
     final money = on.contains(AscentFeature.money);
-    final promise = showPromise && on.contains(AscentFeature.things);
-    if (!care && !focus && !money && !promise) return const SizedBox.shrink();
+    if (!care && !focus && !money) return const SizedBox.shrink();
 
     // What needs a look, for the header.
     final track = <bool>[];
@@ -107,7 +98,6 @@ class HomeLifeSection extends ConsumerWidget {
             left: focus ? const _FocusPanel() : null,
             right: money ? const _MoneyPanel() : null,
           ),
-        if (promise) const _PromisePanel(),
       ],
     );
   }
@@ -1221,74 +1211,4 @@ List<(String, double, List<FinanceTransaction>)> _byCategory(
   final groups = [for (final e in spend.entries) (e.key, sum(e.value), e.value)]
     ..sort((a, b) => b.$2.compareTo(a.$2));
   return [...groups, if (income.isNotEmpty) ('Income', sum(income), income)];
-}
-
-// Promise ----------------------------------------------------------------------
-
-class _PromisePanel extends ConsumerWidget {
-  const _PromisePanel();
-
-  Future<void> _start(BuildContext context, WidgetRef ref, String title) async {
-    HapticFeedback.lightImpact();
-    final service = ref.read(promiseServiceProvider);
-    final id = await service.create(title: title);
-    if (!context.mounted) return;
-    AscentSnackBar.undo(
-      context,
-      message: 'Promise made: $title, 21 days',
-      onUndo: () => service.delete(id),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.tokens;
-    final promises = ref.watch(homePromisesProvider).value;
-    if (promises == null) return const SizedBox.shrink();
-    if (promises.isEmpty) {
-      return _Panel(
-        id: 'promise',
-        color: t.commit,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _PanelTitle(
-              glyph: AscentGlyph.promise,
-              color: t.commit,
-              title: 'Promise',
-              route: '/promises',
-            ),
-            const SizedBox(height: 6),
-            const _Line('One small thing, every day.'),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final s in promiseStarters.take(2))
-                  AscentSmallButton(
-                    key: ValueKey('promise_starter_$s'),
-                    label: s,
-                    glyph: AscentGlyph.plus,
-                    onPressed: () => _start(context, ref, s),
-                  ),
-                AscentSmallButton.filled(
-                  key: const ValueKey('promise_make'),
-                  label: 'Make a promise',
-                  onPressed: () => showPromiseSheet(context),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
-    // The same promise card as the Promises screen: progress, numbers,
-    // today's question with a filled Kept it, and the last week.
-    return _Panel(
-      id: 'promise',
-      color: t.commit,
-      child: PromiseHero(view: promises.first, calendarDays: 7),
-    );
-  }
 }
