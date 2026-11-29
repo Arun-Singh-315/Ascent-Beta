@@ -336,11 +336,19 @@ class ScrollCardMoreRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
           alignment: Alignment.centerLeft,
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.caption.copyWith(color: g.actionInk),
+          // A soft pill, so it reads as a button.
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: g.actionInk.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.caption.copyWith(color: g.actionInk),
+            ),
           ),
         ),
       ),

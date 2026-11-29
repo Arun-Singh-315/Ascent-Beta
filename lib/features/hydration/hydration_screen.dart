@@ -483,15 +483,12 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                GestureDetector(
-                  onTap: _showCustomIntakeDialog,
-                  child: Text(
-                    '+ Custom mL',
-                    style: AscentTextStyles.captionMedium.copyWith(
-                      color: g.clay,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                AscentButton.ghost(
+                  key: const ValueKey('hydration_custom'),
+                  label: 'Custom amount',
+                  icon: Icons.add_rounded,
+                  compact: true,
+                  onPressed: _showCustomIntakeDialog,
                 ),
               ],
             ),
@@ -712,39 +709,22 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                           height: 1,
                           color: g.line.withValues(alpha: 0.4),
                         ),
-                        InkWell(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _showAllLogs = !_showAllLogs);
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    _showAllLogs
-                                        ? 'Show Less'
-                                        : 'Show All ${logs.length} Entries',
-                                    style: AscentTextStyles.captionMedium
-                                        .copyWith(
-                                          color: g.clay,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  _showAllLogs
-                                      ? Icons.keyboard_arrow_up_rounded
-                                      : Icons.keyboard_arrow_down_rounded,
-                                  size: 16,
-                                  color: g.clay,
-                                ),
-                              ],
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Center(
+                            child: AscentButton.ghost(
+                              label: _showAllLogs
+                                  ? 'Show less'
+                                  : 'Show all ${logs.length}',
+                              icon: _showAllLogs
+                                  ? Icons.keyboard_arrow_up_rounded
+                                  : Icons.keyboard_arrow_down_rounded,
+                              iconAtEnd: true,
+                              compact: true,
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _showAllLogs = !_showAllLogs);
+                              },
                             ),
                           ),
                         ),
@@ -752,32 +732,15 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
 
                       Divider(height: 1, color: g.line.withValues(alpha: 0.4)),
                       // Direct Link to Full History Module
-                      InkWell(
-                        onTap: () => context.push('/history?module=hydration'),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.history_rounded,
-                                size: 15,
-                                color: context.textMuted,
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  'View Full Hydration History',
-                                  style: AscentTextStyles.captionMedium
-                                      .copyWith(
-                                        color: context.textMuted,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            ],
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Center(
+                          child: AscentButton.ghost(
+                            label: 'Full history',
+                            icon: Icons.history_rounded,
+                            compact: true,
+                            onPressed: () =>
+                                context.push('/history?module=hydration'),
                           ),
                         ),
                       ),

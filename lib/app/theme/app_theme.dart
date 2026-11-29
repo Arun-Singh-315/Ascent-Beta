@@ -247,9 +247,18 @@ class AscentTheme {
           ),
         ),
       ),
+      // Text buttons are soft pills (action tint), never bare words, so
+      // users always see what is tappable.
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
-          foregroundColor: WidgetStatePropertyAll(action),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled) ? glass.disabledFg : action,
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled)
+                ? glass.disabledBg
+                : (isDark ? AscentTokens.dark : AscentTokens.light).actionTint,
+          ),
           overlayColor: WidgetStatePropertyAll(action.withValues(alpha: .08)),
           textStyle: WidgetStatePropertyAll(AscentTextStyles.labelMedium),
           shape: buttonShape,

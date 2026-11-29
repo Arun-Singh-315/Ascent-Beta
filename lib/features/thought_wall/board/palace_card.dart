@@ -1,3 +1,5 @@
+import '../../../shared/widgets/ascent_icon.dart';
+import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/utils/thought_format.dart';
 import '../../../shared/widgets/thought_rich_text.dart';
 import 'package:flutter/material.dart';
@@ -612,21 +614,11 @@ class _PalaceCardState extends State<PalaceCard> {
                 if (offerDone)
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: GestureDetector(
+                    child: AscentSmallButton(
                       key: ValueKey('card_all_done_${thought.id}'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: widget.onDone,
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'All done. Mark thought done?',
-                          style: AscentTextStyles.labelLarge.copyWith(
-                            color: g.clay,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                      label: 'All done · Mark thought done',
+                      glyph: AscentGlyph.check,
+                      onPressed: widget.onDone,
                     ),
                   ),
                 if (showStrip) _actionStrip(g),

@@ -1,3 +1,4 @@
+import '../../shared/widgets/row_chevron.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -207,6 +208,7 @@ class _Prompt extends ConsumerWidget {
                     style: AscentTextStyles.listRowTitle.copyWith(color: g.ink),
                   ),
                 ),
+                const RowChevron(),
               ],
             ),
           ),

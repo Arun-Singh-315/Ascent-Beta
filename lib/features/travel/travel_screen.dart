@@ -1,3 +1,4 @@
+import '../../shared/widgets/row_chevron.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -537,7 +538,8 @@ class _TripRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: g.inkMuted),
+            const SizedBox(width: AppSpace.s8),
+            const RowChevron(),
           ],
         ),
       ),
@@ -594,6 +596,8 @@ class VisitRowTile extends StatelessWidget {
                   AscentTextStyles.caption,
                 ).copyWith(color: g.ink),
               ),
+            const SizedBox(width: AppSpace.s8),
+            const RowChevron(),
           ],
         ),
       ),

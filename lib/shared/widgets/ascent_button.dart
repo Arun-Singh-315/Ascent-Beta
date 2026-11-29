@@ -281,9 +281,7 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
     Border? border;
 
     if (!_isEnabled) {
-      bg = isGhost || isIcon || isNavigation
-          ? Colors.transparent
-          : g.disabledBg;
+      bg = isNavigation ? Colors.transparent : g.disabledBg;
       fg = g.disabledFg;
       border = isOutlined
           ? Border.all(
@@ -327,13 +325,17 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
         width: AscentDimensions.controlOutlineWidth,
       );
     } else if (isGhost) {
-      bg = _pressed ? g.ink.withValues(alpha: 0.06) : Colors.transparent;
-      // Link ink, not the button fill: the fill blue is too dark to read as
-      // text on dark surfaces (3.2:1). CLAUDE.md §6.3.
+      // Soft: a light action-tint pill, so a tappable word always looks like
+      // a button (never bare text). Link ink keeps dark-mode contrast.
+      final base = context.tokens.actionTint;
+      bg = _pressed
+          ? Color.alphaBlend(g.ink.withValues(alpha: 0.06), base)
+          : base;
       fg = g.actionInk;
     } else {
-      // isIcon
-      bg = _pressed ? g.ink.withValues(alpha: 0.06) : Colors.transparent;
+      // isIcon: a faint circle behind the glyph so it reads as a button.
+      final base = g.ink.withValues(alpha: 0.06);
+      bg = _pressed ? g.ink.withValues(alpha: 0.12) : base;
       fg = g.actionInk;
     }
 
@@ -361,10 +363,7 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
       buttonContent = Container(
         width: AscentDimensions.minTouchTarget,
         height: AscentDimensions.minTouchTarget,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(AscentDimensions.radiusMd),
-        ),
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
         alignment: Alignment.center,
         child: Icon(widget.icon, size: 20, color: fg),
       );
