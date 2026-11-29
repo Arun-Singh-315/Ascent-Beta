@@ -334,6 +334,8 @@ class _Detail extends ConsumerWidget {
     final photos = ref.watch(visitPhotosProvider(visit.id)).value ?? const [];
     final bills = ref.watch(visitBillsProvider(visit.id)).value ?? const [];
     final others = guesses.where((x) => x.name != visit.name).toList();
+    final t = context.tokens;
+    final billTotal = bills.fold<double>(0, (s, b) => s + b.amount);
     final when = humanWhen(visit.at);
     final facts = [
       when.isEmpty ? when : when[0].toUpperCase() + when.substring(1),
@@ -430,53 +432,18 @@ class _Detail extends ConsumerWidget {
             ],
           ),
         ],
-        const SizedBox(height: AppSpace.s16),
-        Text(
-          'WHAT NEXT?',
-          style: AscentTextStyles.eyebrow.copyWith(
-            color: context.tokens.labelTertiary,
-          ),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        _Action(
-          key: const ValueKey('visit_add_bill'),
-          icon: Icons.receipt_long_outlined,
-          label: bills.isEmpty ? 'Add the bill' : 'Bill',
-          detail: bills.isEmpty
-              ? 'Split it with the trip, or keep it as yours'
-              : '${rupees(bills.fold<double>(0, (s, b) => s + b.amount))} added · tap to add another',
-          done: bills.isNotEmpty,
-          onTap: () => showBillSheet(
-            context,
-            tripId: visit.tripId,
-            visitId: visit.id,
-            title: visit.name,
-          ),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        _Action(
-          key: const ValueKey('visit_add_photos'),
-          icon: Icons.photo_camera_outlined,
-          label: photos.isEmpty ? 'Add photos' : 'Photos',
-          detail: photos.isEmpty
-              ? 'Pick from your gallery'
-              : '${photos.length} photo${photos.length == 1 ? '' : 's'} · tap to add more',
-          done: photos.isNotEmpty,
-          onTap: () => addVisitPhotos(context, ref, visit.id),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        _Action(
-          key: const ValueKey('visit_add_note'),
-          icon: Icons.edit_note_rounded,
-          label: (visit.note ?? '').isEmpty ? 'Add a note' : 'Note',
-          detail: (visit.note ?? '').isEmpty
-              ? 'What to remember about this place'
-              : 'Tap to edit',
-          done: (visit.note ?? '').isNotEmpty,
-          onTap: onEditNote,
+        // What you saved, shown plainly: note, bills with the split, photos.
+        _Section(
+          title: 'Note',
+          action: editingNote
+              ? null
+              : (visit.note ?? '').isEmpty
+              ? 'Add note'
+              : 'Edit',
+          actionKey: const ValueKey('visit_add_note'),
+          onAction: onEditNote,
         ),
         if (editingNote) ...[
-          const SizedBox(height: AppSpace.s12),
           AppTextField(
             key: const ValueKey('visit_note'),
             controller: note,
@@ -494,40 +461,120 @@ class _Detail extends ConsumerWidget {
             expanded: true,
             onPressed: onSaveNote,
           ),
-        ] else if ((visit.note ?? '').isNotEmpty) ...[
-          const SizedBox(height: AppSpace.s12),
-          Text(
-            visit.note!,
-            style: AscentTextStyles.body.copyWith(color: g.inkSecondary),
+        ] else if ((visit.note ?? '').isNotEmpty)
+          _Box(
+            child: Text(
+              visit.note!,
+              key: const ValueKey('visit_note_text'),
+              style: AscentTextStyles.row.copyWith(color: t.label),
+            ),
+          )
+        else
+          const _Quiet('Nothing written yet. What do you want to remember?'),
+        _Section(
+          title: 'Bills',
+          trailing: bills.isEmpty ? null : rupees(billTotal),
+          action: 'Add bill',
+          actionKey: const ValueKey('visit_add_bill'),
+          onAction: () => showBillSheet(
+            context,
+            tripId: visit.tripId,
+            visitId: visit.id,
+            title: visit.name,
           ),
-        ],
-        if (photos.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.s16),
-          SizedBox(
-            height: 88,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: photos.length,
-              separatorBuilder: (_, _) => const SizedBox(width: AppSpace.s8),
-              itemBuilder: (_, i) => ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.file(
-                  File(photos[i].path),
-                  width: 88,
-                  height: 88,
-                  fit: BoxFit.cover,
-                  cacheWidth: 264,
-                  errorBuilder: (_, _, _) => Container(
-                    width: 88,
-                    color: g.recessed,
-                    child: Icon(Icons.image_outlined, color: g.inkMuted),
+        ),
+        if (bills.isEmpty)
+          Text(
+            trip == null
+                ? 'No bills yet.'
+                : 'No bills yet. Add one and Ascent splits it with the trip.',
+            style: AscentTextStyles.meta.copyWith(
+              color: t.labelTertiary,
+              fontSize: 14,
+            ),
+          )
+        else
+          _Box(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: Column(
+              children: [
+                for (final (i, b) in bills.indexed)
+                  Container(
+                    key: ValueKey('visit_bill_${b.id}'),
+                    constraints: const BoxConstraints(minHeight: 56),
+                    decoration: BoxDecoration(
+                      border: i == 0
+                          ? null
+                          : Border(top: BorderSide(color: t.lineFaint)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                b.title,
+                                style: AscentTextStyles.row.copyWith(
+                                  color: t.label,
+                                ),
+                              ),
+                              Text(
+                                _splitLine(b, trip),
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: t.labelSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          rupees(b.amount),
+                          style: AscentTextStyles.value.copyWith(
+                            color: t.label,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
+              ],
             ),
           ),
-        ],
+        _Section(
+          title: 'Photos',
+          trailing: photos.isEmpty ? null : '${photos.length}',
+          action: 'Add photos',
+          actionKey: const ValueKey('visit_add_photos'),
+          onAction: () => addVisitPhotos(context, ref, visit.id),
+        ),
+        if (photos.isEmpty)
+          const _Quiet('No photos yet.')
+        else
+          Wrap(
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.s8,
+            children: [
+              for (final ph in photos)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.file(
+                    File(ph.path),
+                    width: 100,
+                    height: 100,
+                    fit: BoxFit.cover,
+                    cacheWidth: 300,
+                    errorBuilder: (_, _, _) => Container(
+                      width: 100,
+                      height: 100,
+                      color: t.recessed,
+                      child: Icon(Icons.image_outlined, color: t.labelTertiary),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         const SizedBox(height: AppSpace.s24),
         Align(
           alignment: Alignment.center,
@@ -543,76 +590,96 @@ class _Detail extends ConsumerWidget {
   }
 }
 
-/// One next step for a visit: a full-width row with an icon, what it does
-/// and what is already there, so it reads as something to tap.
-class _Action extends StatelessWidget {
-  const _Action({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.detail,
-    required this.onTap,
-    this.done = false,
+/// "Paid by Ravi · ₹1,600 each, split 2 ways", from the trip's shares.
+String _splitLine(TripExpenseRow b, TripView? trip) {
+  if (trip == null) return 'Your expense';
+  final payer = b.paidBy == null ? 'you' : trip.nameOf(b.paidBy);
+  final shares = trip.shares.where((x) => x.expenseId == b.id).toList();
+  final paid = 'Paid by ${payer == 'You' ? 'you' : payer}';
+  if (shares.length <= 1) return paid;
+  final each = shares.first.amount;
+  final even = shares.every((x) => (x.amount - each).abs() < 0.01);
+  return even
+      ? '$paid · ${rupees(each)} each, split ${shares.length} ways'
+      : '$paid · split ${shares.length} ways';
+}
+
+/// A section heading in the place view with its one action on the right.
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.title,
+    this.trailing,
+    this.action,
+    this.actionKey,
+    this.onAction,
   });
-  final IconData icon;
-  final String label, detail;
-  final VoidCallback onTap;
-  final bool done;
+  final String title;
+  final String? trailing, action;
+  final Key? actionKey;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final color = done ? t.success : t.action;
-    return Material(
-      color: color.withValues(alpha: .07),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: .14),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    done ? Icons.check_rounded : icon,
-                    color: color,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: AscentTextStyles.label.copyWith(color: t.label),
-                      ),
-                      Text(
-                        detail,
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.labelSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: t.labelTertiary),
-              ],
-            ),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.s20, bottom: AppSpace.s8),
+      child: Row(
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: AscentTextStyles.eyebrow.copyWith(color: t.labelTertiary),
           ),
-        ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            Text(
+              trailing!,
+              style: AscentTextStyles.meta.copyWith(
+                color: t.label,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          const Spacer(),
+          if (action != null)
+            AscentButton.secondary(
+              key: actionKey,
+              label: action!,
+              compact: true,
+              onPressed: onAction,
+            ),
+        ],
       ),
     );
   }
+}
+
+class _Box extends StatelessWidget {
+  const _Box({required this.child, this.padding = const EdgeInsets.all(14)});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: padding,
+    decoration: BoxDecoration(
+      color: context.tokens.region,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: context.tokens.separator),
+    ),
+    child: child,
+  );
+}
+
+class _Quiet extends StatelessWidget {
+  const _Quiet(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: AscentTextStyles.meta.copyWith(
+      color: context.tokens.labelTertiary,
+      fontSize: 14,
+    ),
+  );
 }
