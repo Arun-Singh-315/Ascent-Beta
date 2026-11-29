@@ -1,3 +1,4 @@
+import '../../../shared/icons/app_icons.dart';
 import '../../../core/database/app_database.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
@@ -706,7 +707,7 @@ class _Group extends StatelessWidget {
   }
 }
 
-class _ThingRow extends StatelessWidget {
+class _ThingRow extends ConsumerWidget {
   const _ThingRow({
     super.key,
     required this.item,
@@ -724,14 +725,43 @@ class _ThingRow extends StatelessWidget {
   /// A day label shown before the time (Upcoming).
   final String? label;
 
+  Future<void> _toggleTimer(BuildContext context, WidgetRef ref) async {
+    HapticFeedback.selectionClick();
+    try {
+      final tracker = ref.read(timeTrackingProvider.notifier);
+      if (item.status == TodayActivityStatus.inProgress) {
+        await tracker.pauseSession();
+      } else {
+        await tracker.switchToTask(
+          title: item.title,
+          taskId: item.linkedTaskId,
+          sourceType: item.sourceType,
+          autoStart: true,
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        AscentSnackBar.error(context, message: 'Could not start the timer.');
+      }
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final done = item.status == TodayActivityStatus.done;
     final at = item.scheduledTime;
+    final minutes = item.targetMinutes ?? 0;
+    final timed = item.kind != ActivityKind.todo || minutes > 0;
+    final steps = RegExp(
+      r'^\s*[☐☑]',
+      multiLine: true,
+    ).allMatches(item.notes ?? '').length;
     final meta = [
       ?label,
       if (at != null) DateFormat('h:mm a').format(at),
+      if (minutes > 0) '$minutes min',
+      if (steps > 0) '$steps ${steps == 1 ? 'step' : 'steps'}',
     ].join(' · ');
     final filled = selecting ? picked : done;
     final fill = selecting ? t.actionFill : t.success;
@@ -815,6 +845,21 @@ class _ThingRow extends StatelessWidget {
                   ),
                 ),
               ],
+              // Timed activities get a play button (to-dos never do).
+              if (timed && !done && !selecting && item.linkedTaskId != null)
+                IconButton(
+                  key: ValueKey('home_thing_play_${item.id}'),
+                  tooltip: item.status == TodayActivityStatus.inProgress
+                      ? 'Pause ${item.title}'
+                      : 'Start ${item.title}',
+                  icon: Icon(
+                    item.status == TodayActivityStatus.inProgress
+                        ? AppIcons.pauseCircleOutline
+                        : AppIcons.playCircleOutline,
+                    color: t.action,
+                  ),
+                  onPressed: () => _toggleTimer(context, ref),
+                ),
             ],
           ),
         ),

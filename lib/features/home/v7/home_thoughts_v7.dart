@@ -215,7 +215,14 @@ class _ThoughtText extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (l.isItem) ...[
+                if (l.isItem && !l.isCheckbox) ...[
+                  // A plain bullet stays a bullet; only tick boxes get a box.
+                  Text(
+                    l.glyph ?? '•',
+                    style: style.copyWith(color: t.labelTertiary),
+                  ),
+                  const SizedBox(width: 6),
+                ] else if (l.isItem) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
                     child: Container(

@@ -36,6 +36,7 @@ class AscentSmallButton extends StatefulWidget {
     this.color,
     this.semanticLabel,
     this.expanded = false,
+    this.wide = false,
   });
 
   const AscentSmallButton.filled({
@@ -46,6 +47,7 @@ class AscentSmallButton extends StatefulWidget {
     this.color,
     this.semanticLabel,
     this.expanded = false,
+    this.wide = false,
   }) : style = AscentSmallButtonStyle.filled;
 
   const AscentSmallButton.ghost({
@@ -56,6 +58,7 @@ class AscentSmallButton extends StatefulWidget {
     this.color,
     this.semanticLabel,
     this.expanded = false,
+    this.wide = false,
   }) : style = AscentSmallButtonStyle.ghost;
 
   final String label;
@@ -70,6 +73,9 @@ class AscentSmallButton extends StatefulWidget {
   /// Full width and 48 pt tall: the one main action at the bottom of a
   /// screen (onboarding). Same look, just bigger.
   final bool expanded;
+
+  /// Full width at the normal small height (card actions).
+  final bool wide;
 
   @override
   State<AscentSmallButton> createState() => _AscentSmallButtonState();
@@ -121,7 +127,7 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
           child: Center(
-            widthFactor: widget.expanded ? null : 1,
+            widthFactor: widget.expanded || widget.wide ? null : 1,
             heightFactor: 1,
             child: AnimatedScale(
               scale: _down && !reduce ? 0.97 : 1,
@@ -130,8 +136,12 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
               child: Opacity(
                 opacity: enabled ? 1 : 0.4,
                 child: Container(
-                  width: widget.expanded ? double.infinity : null,
-                  alignment: widget.expanded ? Alignment.center : null,
+                  width: widget.expanded || widget.wide
+                      ? double.infinity
+                      : null,
+                  alignment: widget.expanded || widget.wide
+                      ? Alignment.center
+                      : null,
                   constraints: BoxConstraints(
                     minHeight: widget.expanded ? 50 : 34,
                   ),

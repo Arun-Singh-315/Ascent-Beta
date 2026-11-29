@@ -1,3 +1,4 @@
+import 'package:ascent/shared/utils/thought_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,7 +38,7 @@ Future<bool> convertThoughtWithQuickAdd(
       remind ? 'reminder' : 'todo',
     );
   }
-  final text = displayContent(thought.content);
+  final text = ThoughtFormat.plain(displayContent(thought.content));
   final title = ThoughtActions.extractTitle(text);
   final notes = ThoughtActions.extractNotes(title, text);
   final saved = await showAscentSheet<bool>(

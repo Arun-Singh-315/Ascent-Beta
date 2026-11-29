@@ -370,22 +370,46 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
     final parsed = _parse();
     final day = _effectiveDay(parsed);
     final time = _effectiveTime(parsed);
-    final minutes = _effectiveMinutes(parsed);
-    final reminderAt = _effectiveReminder(parsed);
-    final titles = parsed == null ? entries : [parsed.title];
+    // Several lines: each is read on its own ("Call mom at 6pm", "Gym 45m"),
+    // so every to-do keeps its own time and length.
+    // A bulleted list ("- eggs tomorrow") is kept exactly as written, like
+    // a shopping list; plain separate lines are each read for time/length.
+    final bulleted = RegExp(
+      r'^\s*([-*•☐☑]|\d{1,3}[.)])\s',
+      multiLine: true,
+    ).hasMatch(_text.text);
+    final lines = parsed != null
+        ? [parsed]
+        : [
+            for (final e in entries)
+              bulleted
+                  ? QuickAddResult(title: e)
+                  : parseQuickAdd(e, DateTime.now(), ignore: _ignored),
+          ];
+    final titles = [for (final l in lines) l.title];
     try {
-      final results = await ActivityEntryService(db).saveMany(
-        titles: titles,
-        date: time == null
-            ? day
-            : DateTime(day.year, day.month, day.day, time.hour, time.minute),
-        priority: _effectiveStar(parsed) ? 'high' : 'low',
-        isDailyStanding: _isDailyStanding,
-        estimatedMinutes: _kind == ActivityKind.flexible ? -1 : minutes,
-        reminderAt: reminderAt,
-        notes: widget.notes,
-        linkedThoughtId: widget.linkedThoughtId,
-      );
+      final service = ActivityEntryService(db);
+      final results = <ActivityEntryResult>[];
+      for (final l in lines) {
+        final d = _effectiveDay(l);
+        final tm = _effectiveTime(l);
+        results.addAll(
+          await service.saveMany(
+            titles: [l.title],
+            date: tm == null
+                ? d
+                : DateTime(d.year, d.month, d.day, tm.hour, tm.minute),
+            priority: _effectiveStar(l) ? 'high' : 'low',
+            isDailyStanding: _isDailyStanding,
+            estimatedMinutes: _kind == ActivityKind.flexible
+                ? -1
+                : _effectiveMinutes(l),
+            reminderAt: _effectiveReminder(l),
+            notes: widget.notes,
+            linkedThoughtId: widget.linkedThoughtId,
+          ),
+        );
+      }
       final reminderIds = results.expand((r) => r.reminderIds).toList();
       // Persistence succeeded. Never repeat creation because device alerts fail.
       if (!mounted) return;

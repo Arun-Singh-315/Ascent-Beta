@@ -290,7 +290,10 @@ class TravelService {
   /// Re-emits whenever any travel table changes.
   Stream<void> changes() => db
       .customSelect(
-        'SELECT 1',
+        // A unique statement: drift shares streams by SQL text alone, so a
+        // plain 'SELECT 1' here would merge with other features' change
+        // streams and miss this feature's writes.
+        'SELECT 1 AS travel_changes',
         readsFrom: {
           db.tripTable,
           db.tripPersonTable,

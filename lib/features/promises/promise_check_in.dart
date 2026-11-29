@@ -23,16 +23,19 @@ Future<void> answerPromiseWithReason(
   PromiseView view,
   String result,
 ) async {
+  // The card that was tapped re-orders (answered cards move to the end) and
+  // may be gone by the time the answer is saved, so the reason panel opens
+  // from the app's root navigator instead.
+  final host = Navigator.of(context, rootNavigator: true).context;
+  final service = ref.read(promiseServiceProvider);
   await answerPromise(context, ref, view, result);
-  if (result != 'missed' || !context.mounted) return;
+  if (result != 'missed' || !host.mounted) return;
   final reason = await showAscentSheet<String>(
-    context: context,
+    context: host,
     builder: (ctx) => _ReasonPanel(title: view.title),
   );
   if (reason == null) return;
-  await ref
-      .read(promiseServiceProvider)
-      .setMissReason(view.id, DateTime.now(), reason);
+  await service.setMissReason(view.id, DateTime.now(), reason);
 }
 
 class _ReasonPanel extends StatelessWidget {
@@ -227,7 +230,7 @@ class _Answer extends ConsumerWidget {
       return AscentSmallButton.filled(
         key: ValueKey('check_all_plus_${view.id}'),
         label: '+1 today',
-        expanded: true,
+        wide: true,
         onPressed: () => answerPromiseWithReason(context, ref, view, 'kept'),
       );
     }

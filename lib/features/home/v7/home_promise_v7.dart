@@ -291,7 +291,7 @@ class PromiseAnswer extends ConsumerWidget {
       return AscentSmallButton.filled(
         key: ValueKey('promise_plus_${view.id}'),
         label: '+1 today',
-        expanded: true,
+        wide: true,
         onPressed: () => answerPromiseWithReason(context, ref, view, 'kept'),
       );
     }
@@ -302,13 +302,13 @@ class PromiseAnswer extends ConsumerWidget {
         AscentSmallButton.filled(
           key: ValueKey('promise_kept_${view.id}'),
           label: copy.kept,
-          expanded: true,
+          wide: true,
           onPressed: () => answerPromiseWithReason(context, ref, view, 'kept'),
         ),
         AscentSmallButton(
           key: ValueKey('promise_missed_${view.id}'),
           label: copy.missed,
-          expanded: true,
+          wide: true,
           onPressed: () =>
               answerPromiseWithReason(context, ref, view, 'missed'),
         ),

@@ -179,6 +179,24 @@ void main() {
     await tearDownAll(t);
   });
 
+  testWidgets('a renamed place shows its new name at once', (t) async {
+    await setUpWith();
+    here.result = const HereResult(problem: HereProblem.permissionDenied);
+    await t.pumpWidget(app(opener(showHereSheet)));
+    await t.tap(find.text('go'));
+    await flush(t);
+    await t.tap(find.byKey(const ValueKey('place_name_it')));
+    await flush(t);
+    await t.enterText(
+      find.byKey(const ValueKey('place_rename_field')),
+      'Cafe Mondegar',
+    );
+    await t.tap(find.byKey(const ValueKey('place_rename_save')));
+    await flush(t);
+    expect(find.text('Cafe Mondegar'), findsOneWidget);
+    await tearDownAll(t);
+  });
+
   testWidgets('a place opens as a story: Back / Next through its cards', (
     t,
   ) async {

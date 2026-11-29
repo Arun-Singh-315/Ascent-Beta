@@ -293,7 +293,10 @@ class PromiseService {
   /// promise or a check-in changes.
   Stream<List<PromiseView>> watchAll() => db
       .customSelect(
-        'SELECT 1',
+        // A unique statement: drift shares streams by SQL text alone, so a
+        // plain 'SELECT 1' here would merge with other features' change
+        // streams and miss this feature's writes.
+        'SELECT 1 AS promise_changes',
         readsFrom: {db.promiseTable, db.promiseCheckInTable},
       )
       .watch()

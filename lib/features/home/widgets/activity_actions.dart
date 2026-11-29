@@ -92,6 +92,13 @@ Future<void> showActivityActions(
   final linked = activity.linkedTaskId != null;
   final movable = linked && !isDone && !activity.isDailyStanding;
   final timed = (activity.targetMinutes ?? 0) > 0;
+  final now = DateTime.now();
+  final planned = activity.plannedDate;
+  final plannedToday =
+      planned != null &&
+      planned.year == now.year &&
+      planned.month == now.month &&
+      planned.day == now.day;
   final action = await showAscentActionMenu<String>(
     context: context,
     title: activity.title,
@@ -109,8 +116,9 @@ Future<void> showActivityActions(
           AppIcons.checkCircleOutline,
           group: 'Do',
         ),
+      if (movable && !plannedToday)
+        const AscentAction('today', 'Today', AppIcons.today, group: 'When'),
       if (movable) ...const [
-        AscentAction('today', 'Today', AppIcons.today, group: 'When'),
         AscentAction('tomorrow', 'Tomorrow', AppIcons.nextPlan, group: 'When'),
         AscentAction('weekend', 'This weekend', AppIcons.event, group: 'When'),
         AscentAction(

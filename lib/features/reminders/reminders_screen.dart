@@ -1,3 +1,4 @@
+import 'package:ascent/shared/utils/thought_format.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/app_navigation.dart';
 import '../../shared/widgets/ascent_dialog.dart';
@@ -2099,7 +2100,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   }
 
   Widget _buildCalendarThoughtTile(Thought thought, AscentGlass g) {
-    final line = thought.content.trim().split('\n').first;
+    final line = ThoughtFormat.plain(thought.content).trim().split('\n').first;
     return Material(
       type: MaterialType.transparency,
       child: InkWell(

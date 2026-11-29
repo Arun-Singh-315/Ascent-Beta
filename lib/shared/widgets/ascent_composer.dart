@@ -204,6 +204,17 @@ class _AscentComposerState extends State<AscentComposer> {
                 widget.accessory!,
                 const SizedBox(height: AppSpace.s8),
               ],
+              // Above the field, so the keyboard never hides it.
+              if (widget.formatting &&
+                  (focused || widget.controller.text.isNotEmpty))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.s4),
+                  child: ThoughtFormatBar(
+                    controller: widget.controller,
+                    focusNode: _focus,
+                    enabled: !widget.busy,
+                  ),
+                ),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
@@ -271,6 +282,9 @@ class _AscentComposerState extends State<AscentComposer> {
                                   widget.inputFormatters ??
                                   const [SmartListInputFormatter()],
                               onChanged: widget.onChanged,
+                              // Tapping anywhere else closes the keyboard, so
+                              // it doesn't pop back after another screen.
+                              onTapOutside: (_) => _focus.unfocus(),
                               onSubmitted: widget.submitOnEnter
                                   ? (_) => _send()
                                   : null,
@@ -329,16 +343,6 @@ class _AscentComposerState extends State<AscentComposer> {
                   ),
                 ),
               ),
-              if (widget.formatting &&
-                  (focused || widget.controller.text.isNotEmpty))
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.s4),
-                  child: ThoughtFormatBar(
-                    controller: widget.controller,
-                    focusNode: _focus,
-                    enabled: !widget.busy,
-                  ),
-                ),
             ],
           );
         },
@@ -408,11 +412,7 @@ class _SendButton extends StatelessWidget {
       ),
       icon: busy
           ? CupertinoActivityIndicator(radius: 9, color: g.primaryButtonFg)
-          : Icon(
-              AppIcons.arrowUpward,
-              size: 22,
-              color: g.primaryButtonFg,
-            ),
+          : Icon(AppIcons.arrowUpward, size: 22, color: g.primaryButtonFg),
     );
     return SizedBox(
       width: 48,

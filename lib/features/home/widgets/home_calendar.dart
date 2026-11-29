@@ -1,3 +1,4 @@
+import 'package:ascent/shared/utils/thought_format.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
@@ -58,7 +59,7 @@ List<HomeAgendaEntry> homeAgendaFor(
       if (same(calendarDayOf(t)))
         HomeAgendaEntry(
           AppIcons.lightbulbOutline,
-          t.content.trim().split('\n').first,
+          ThoughtFormat.plain(t.content).trim().split('\n').first,
           null,
           '/thought-wall?thought=${t.id}',
         ),

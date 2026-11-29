@@ -1,4 +1,5 @@
 import 'package:ascent/core/database/app_database.dart';
+import 'package:ascent/core/promises/promise_service.dart';
 import 'package:ascent/core/travel/travel_service.dart';
 import 'package:ascent/core/travel/travel_split.dart';
 import 'package:drift/drift.dart' show Value;
@@ -113,4 +114,27 @@ void main() {
     expect(all.every((t) => t.people.length == 3), isTrue);
     expect(all.every((t) => t.shares.length == 3), isTrue);
   });
+
+  test(
+    'Travel changes fire even when Promises and Water watch first',
+    () async {
+      // Drift shares streams by SQL text; identical change queries used to
+      // merge, so Travel missed its own writes once Promises was on screen.
+      final promises = PromiseService(
+        db,
+        clock: () => now,
+      ).watchAll().listen((_) {});
+      final water = db.waterDao.watchPast7DaysHistory().listen((_) {});
+      var ticks = 0;
+      final sub = travel.changes().listen((_) => ticks++);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final before = ticks;
+      await travel.addVisit(name: 'Cafe Mondegar');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(ticks, greaterThan(before));
+      await sub.cancel();
+      await promises.cancel();
+      await water.cancel();
+    },
+  );
 }
