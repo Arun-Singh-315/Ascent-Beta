@@ -160,6 +160,28 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('one screen on a phone: nothing scrolls, all on screen', (
+    tester,
+  ) async {
+    await pump(tester, size: const Size(390, 760));
+    expect(find.byType(Scrollable), findsNothing);
+    final height = tester.view.physicalSize.height;
+    for (final key in ['focus_start', 'focus_week', 'focus_mode_deep']) {
+      final r = tester.getRect(find.byKey(ValueKey(key)));
+      expect(r.bottom, lessThanOrEqualTo(height), reason: key);
+    }
+    expect(find.byKey(const ValueKey('focus_music')), findsOneWidget);
+    await unmount(tester);
+  });
+
+  for (final (w, h, sc) in [(360.0, 640.0, 1.0), (390.0, 844.0, 1.3)]) {
+    testWidgets('fits ${w.round()}x${h.round()} at ${sc}x', (tester) async {
+      await pump(tester, size: Size(w, h), scale: sc);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+  }
+
   for (final dark in [false, true]) {
     testWidgets('Focus fits 320 px at 2x (dark $dark)', (tester) async {
       await pump(tester, size: const Size(320, 700), scale: 2, dark: dark);

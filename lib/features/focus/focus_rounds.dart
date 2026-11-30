@@ -4,7 +4,6 @@ import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
@@ -432,96 +431,66 @@ class FocusWeekCard extends ConsumerWidget {
       }
       return n;
     }();
-    final today = DateTime.now();
     return Material(
       color: t.surface,
       shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: t.separator),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: const ValueKey('focus_week'),
         onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'This week · ${_fmt(total)}',
-                      style: AscentTextStyles.label.copyWith(color: t.label),
-                    ),
-                  ),
-                  if (streak > 1)
-                    Text(
-                      '$streak-day streak',
-                      style: AscentTextStyles.meta.copyWith(color: t.warning),
-                    ),
-                  Icon(AppIcons.chevronRight, color: t.labelTertiary),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 64,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (var i = 0; i < 7; i++)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Flexible(
-                                child: TweenAnimationBuilder<double>(
-                                  tween: Tween(end: week[i] / most),
-                                  duration: Duration(
-                                    milliseconds:
-                                        MediaQuery.disableAnimationsOf(context)
-                                        ? 0
-                                        : 500 + 40 * i,
-                                  ),
-                                  curve: Curves.easeOutCubic,
-                                  builder: (context, v, _) =>
-                                      FractionallySizedBox(
-                                        heightFactor: math.max(v, .06),
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: i == 6
-                                                ? t.action
-                                                : t.action.withValues(
-                                                    alpha: .3,
-                                                  ),
-                                            borderRadius: BorderRadius.circular(
-                                              6,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                DateFormat(
-                                  'EEEEE',
-                                ).format(today.subtract(Duration(days: 6 - i))),
-                                style: AscentTextStyles.caption.copyWith(
-                                  color: i == 6 ? t.action : t.labelTertiary,
-                                ),
-                              ),
-                            ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            child: Row(
+              children: [
+                // A tiny week: one bar per day, today in full colour.
+                SizedBox(
+                  height: 26,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (var i = 0; i < 7; i++)
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(end: week[i] / most),
+                          duration: Duration(
+                            milliseconds:
+                                MediaQuery.disableAnimationsOf(context)
+                                ? 0
+                                : 400 + 40 * i,
+                          ),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, v, _) => Container(
+                            width: 6,
+                            height: 4 + 22 * v,
+                            margin: const EdgeInsets.only(right: 3),
+                            decoration: BoxDecoration(
+                              color: i == 6
+                                  ? t.action
+                                  : t.action.withValues(alpha: .3),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'This week · ${_fmt(total)}'
+                    '${streak > 1 ? ' · $streak-day streak' : ''}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.label.copyWith(color: t.label),
+                  ),
+                ),
+                Icon(AppIcons.chevronRight, color: t.labelTertiary),
+              ],
+            ),
           ),
         ),
       ),
