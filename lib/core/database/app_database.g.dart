@@ -32238,6 +32238,972 @@ class VisitPersonTableCompanion extends UpdateCompanion<VisitPersonRow> {
   }
 }
 
+class $LibraryItemTableTable extends LibraryItemTable
+    with TableInfo<$LibraryItemTableTable, LibraryItemRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LibraryItemTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _shelfMeta = const VerificationMeta('shelf');
+  @override
+  late final GeneratedColumn<String> shelf = GeneratedColumn<String>(
+    'shelf',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _filePathMeta = const VerificationMeta(
+    'filePath',
+  );
+  @override
+  late final GeneratedColumn<String> filePath = GeneratedColumn<String>(
+    'file_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pageCountMeta = const VerificationMeta(
+    'pageCount',
+  );
+  @override
+  late final GeneratedColumn<int> pageCount = GeneratedColumn<int>(
+    'page_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pageMeta = const VerificationMeta('page');
+  @override
+  late final GeneratedColumn<int> page = GeneratedColumn<int>(
+    'page',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<double> position = GeneratedColumn<double>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('toRead'),
+  );
+  static const VerificationMeta _minutesReadMeta = const VerificationMeta(
+    'minutesRead',
+  );
+  @override
+  late final GeneratedColumn<int> minutesRead = GeneratedColumn<int>(
+    'minutes_read',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastOpenedAtMeta = const VerificationMeta(
+    'lastOpenedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastOpenedAt = GeneratedColumn<DateTime>(
+    'last_opened_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _finishedAtMeta = const VerificationMeta(
+    'finishedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> finishedAt = GeneratedColumn<DateTime>(
+    'finished_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _linkedTaskIdMeta = const VerificationMeta(
+    'linkedTaskId',
+  );
+  @override
+  late final GeneratedColumn<int> linkedTaskId = GeneratedColumn<int>(
+    'linked_task_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    kind,
+    shelf,
+    filePath,
+    body,
+    pageCount,
+    page,
+    position,
+    status,
+    minutesRead,
+    lastOpenedAt,
+    finishedAt,
+    linkedTaskId,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'library_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LibraryItemRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('shelf')) {
+      context.handle(
+        _shelfMeta,
+        shelf.isAcceptableOrUnknown(data['shelf']!, _shelfMeta),
+      );
+    }
+    if (data.containsKey('file_path')) {
+      context.handle(
+        _filePathMeta,
+        filePath.isAcceptableOrUnknown(data['file_path']!, _filePathMeta),
+      );
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    }
+    if (data.containsKey('page_count')) {
+      context.handle(
+        _pageCountMeta,
+        pageCount.isAcceptableOrUnknown(data['page_count']!, _pageCountMeta),
+      );
+    }
+    if (data.containsKey('page')) {
+      context.handle(
+        _pageMeta,
+        page.isAcceptableOrUnknown(data['page']!, _pageMeta),
+      );
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('minutes_read')) {
+      context.handle(
+        _minutesReadMeta,
+        minutesRead.isAcceptableOrUnknown(
+          data['minutes_read']!,
+          _minutesReadMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_opened_at')) {
+      context.handle(
+        _lastOpenedAtMeta,
+        lastOpenedAt.isAcceptableOrUnknown(
+          data['last_opened_at']!,
+          _lastOpenedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('finished_at')) {
+      context.handle(
+        _finishedAtMeta,
+        finishedAt.isAcceptableOrUnknown(data['finished_at']!, _finishedAtMeta),
+      );
+    }
+    if (data.containsKey('linked_task_id')) {
+      context.handle(
+        _linkedTaskIdMeta,
+        linkedTaskId.isAcceptableOrUnknown(
+          data['linked_task_id']!,
+          _linkedTaskIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LibraryItemRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LibraryItemRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      shelf: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shelf'],
+      ),
+      filePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_path'],
+      ),
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      ),
+      pageCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}page_count'],
+      ),
+      page: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}page'],
+      ),
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}position'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      minutesRead: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minutes_read'],
+      )!,
+      lastOpenedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_opened_at'],
+      ),
+      finishedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}finished_at'],
+      ),
+      linkedTaskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}linked_task_id'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $LibraryItemTableTable createAlias(String alias) {
+    return $LibraryItemTableTable(attachedDatabase, alias);
+  }
+}
+
+class LibraryItemRow extends DataClass implements Insertable<LibraryItemRow> {
+  final String id;
+  final String title;
+
+  /// note, pdf, docx or txt.
+  final String kind;
+
+  /// The shelf it sits on ("Study", "Work"); null means none.
+  final String? shelf;
+
+  /// A private copy of an imported file (never the original).
+  final String? filePath;
+
+  /// A note's text, or the text read out of a Word or text file.
+  final String? body;
+
+  /// Pages in a PDF.
+  final int? pageCount;
+
+  /// Where you are: a PDF page (0-based) …
+  final int? page;
+
+  /// … or how far through the text (0–1).
+  final double position;
+
+  /// toRead, reading or done.
+  final String status;
+  final int minutesRead;
+  final DateTime? lastOpenedAt;
+  final DateTime? finishedAt;
+
+  /// A Things to-do made from it ("Read: …").
+  final int? linkedTaskId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const LibraryItemRow({
+    required this.id,
+    required this.title,
+    required this.kind,
+    this.shelf,
+    this.filePath,
+    this.body,
+    this.pageCount,
+    this.page,
+    required this.position,
+    required this.status,
+    required this.minutesRead,
+    this.lastOpenedAt,
+    this.finishedAt,
+    this.linkedTaskId,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || shelf != null) {
+      map['shelf'] = Variable<String>(shelf);
+    }
+    if (!nullToAbsent || filePath != null) {
+      map['file_path'] = Variable<String>(filePath);
+    }
+    if (!nullToAbsent || body != null) {
+      map['body'] = Variable<String>(body);
+    }
+    if (!nullToAbsent || pageCount != null) {
+      map['page_count'] = Variable<int>(pageCount);
+    }
+    if (!nullToAbsent || page != null) {
+      map['page'] = Variable<int>(page);
+    }
+    map['position'] = Variable<double>(position);
+    map['status'] = Variable<String>(status);
+    map['minutes_read'] = Variable<int>(minutesRead);
+    if (!nullToAbsent || lastOpenedAt != null) {
+      map['last_opened_at'] = Variable<DateTime>(lastOpenedAt);
+    }
+    if (!nullToAbsent || finishedAt != null) {
+      map['finished_at'] = Variable<DateTime>(finishedAt);
+    }
+    if (!nullToAbsent || linkedTaskId != null) {
+      map['linked_task_id'] = Variable<int>(linkedTaskId);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  LibraryItemTableCompanion toCompanion(bool nullToAbsent) {
+    return LibraryItemTableCompanion(
+      id: Value(id),
+      title: Value(title),
+      kind: Value(kind),
+      shelf: shelf == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shelf),
+      filePath: filePath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(filePath),
+      body: body == null && nullToAbsent ? const Value.absent() : Value(body),
+      pageCount: pageCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pageCount),
+      page: page == null && nullToAbsent ? const Value.absent() : Value(page),
+      position: Value(position),
+      status: Value(status),
+      minutesRead: Value(minutesRead),
+      lastOpenedAt: lastOpenedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastOpenedAt),
+      finishedAt: finishedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(finishedAt),
+      linkedTaskId: linkedTaskId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(linkedTaskId),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory LibraryItemRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LibraryItemRow(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      kind: serializer.fromJson<String>(json['kind']),
+      shelf: serializer.fromJson<String?>(json['shelf']),
+      filePath: serializer.fromJson<String?>(json['filePath']),
+      body: serializer.fromJson<String?>(json['body']),
+      pageCount: serializer.fromJson<int?>(json['pageCount']),
+      page: serializer.fromJson<int?>(json['page']),
+      position: serializer.fromJson<double>(json['position']),
+      status: serializer.fromJson<String>(json['status']),
+      minutesRead: serializer.fromJson<int>(json['minutesRead']),
+      lastOpenedAt: serializer.fromJson<DateTime?>(json['lastOpenedAt']),
+      finishedAt: serializer.fromJson<DateTime?>(json['finishedAt']),
+      linkedTaskId: serializer.fromJson<int?>(json['linkedTaskId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'kind': serializer.toJson<String>(kind),
+      'shelf': serializer.toJson<String?>(shelf),
+      'filePath': serializer.toJson<String?>(filePath),
+      'body': serializer.toJson<String?>(body),
+      'pageCount': serializer.toJson<int?>(pageCount),
+      'page': serializer.toJson<int?>(page),
+      'position': serializer.toJson<double>(position),
+      'status': serializer.toJson<String>(status),
+      'minutesRead': serializer.toJson<int>(minutesRead),
+      'lastOpenedAt': serializer.toJson<DateTime?>(lastOpenedAt),
+      'finishedAt': serializer.toJson<DateTime?>(finishedAt),
+      'linkedTaskId': serializer.toJson<int?>(linkedTaskId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  LibraryItemRow copyWith({
+    String? id,
+    String? title,
+    String? kind,
+    Value<String?> shelf = const Value.absent(),
+    Value<String?> filePath = const Value.absent(),
+    Value<String?> body = const Value.absent(),
+    Value<int?> pageCount = const Value.absent(),
+    Value<int?> page = const Value.absent(),
+    double? position,
+    String? status,
+    int? minutesRead,
+    Value<DateTime?> lastOpenedAt = const Value.absent(),
+    Value<DateTime?> finishedAt = const Value.absent(),
+    Value<int?> linkedTaskId = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => LibraryItemRow(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    kind: kind ?? this.kind,
+    shelf: shelf.present ? shelf.value : this.shelf,
+    filePath: filePath.present ? filePath.value : this.filePath,
+    body: body.present ? body.value : this.body,
+    pageCount: pageCount.present ? pageCount.value : this.pageCount,
+    page: page.present ? page.value : this.page,
+    position: position ?? this.position,
+    status: status ?? this.status,
+    minutesRead: minutesRead ?? this.minutesRead,
+    lastOpenedAt: lastOpenedAt.present ? lastOpenedAt.value : this.lastOpenedAt,
+    finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
+    linkedTaskId: linkedTaskId.present ? linkedTaskId.value : this.linkedTaskId,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  LibraryItemRow copyWithCompanion(LibraryItemTableCompanion data) {
+    return LibraryItemRow(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      shelf: data.shelf.present ? data.shelf.value : this.shelf,
+      filePath: data.filePath.present ? data.filePath.value : this.filePath,
+      body: data.body.present ? data.body.value : this.body,
+      pageCount: data.pageCount.present ? data.pageCount.value : this.pageCount,
+      page: data.page.present ? data.page.value : this.page,
+      position: data.position.present ? data.position.value : this.position,
+      status: data.status.present ? data.status.value : this.status,
+      minutesRead: data.minutesRead.present
+          ? data.minutesRead.value
+          : this.minutesRead,
+      lastOpenedAt: data.lastOpenedAt.present
+          ? data.lastOpenedAt.value
+          : this.lastOpenedAt,
+      finishedAt: data.finishedAt.present
+          ? data.finishedAt.value
+          : this.finishedAt,
+      linkedTaskId: data.linkedTaskId.present
+          ? data.linkedTaskId.value
+          : this.linkedTaskId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LibraryItemRow(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('kind: $kind, ')
+          ..write('shelf: $shelf, ')
+          ..write('filePath: $filePath, ')
+          ..write('body: $body, ')
+          ..write('pageCount: $pageCount, ')
+          ..write('page: $page, ')
+          ..write('position: $position, ')
+          ..write('status: $status, ')
+          ..write('minutesRead: $minutesRead, ')
+          ..write('lastOpenedAt: $lastOpenedAt, ')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('linkedTaskId: $linkedTaskId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    kind,
+    shelf,
+    filePath,
+    body,
+    pageCount,
+    page,
+    position,
+    status,
+    minutesRead,
+    lastOpenedAt,
+    finishedAt,
+    linkedTaskId,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LibraryItemRow &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.kind == this.kind &&
+          other.shelf == this.shelf &&
+          other.filePath == this.filePath &&
+          other.body == this.body &&
+          other.pageCount == this.pageCount &&
+          other.page == this.page &&
+          other.position == this.position &&
+          other.status == this.status &&
+          other.minutesRead == this.minutesRead &&
+          other.lastOpenedAt == this.lastOpenedAt &&
+          other.finishedAt == this.finishedAt &&
+          other.linkedTaskId == this.linkedTaskId &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class LibraryItemTableCompanion extends UpdateCompanion<LibraryItemRow> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<String> kind;
+  final Value<String?> shelf;
+  final Value<String?> filePath;
+  final Value<String?> body;
+  final Value<int?> pageCount;
+  final Value<int?> page;
+  final Value<double> position;
+  final Value<String> status;
+  final Value<int> minutesRead;
+  final Value<DateTime?> lastOpenedAt;
+  final Value<DateTime?> finishedAt;
+  final Value<int?> linkedTaskId;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const LibraryItemTableCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.shelf = const Value.absent(),
+    this.filePath = const Value.absent(),
+    this.body = const Value.absent(),
+    this.pageCount = const Value.absent(),
+    this.page = const Value.absent(),
+    this.position = const Value.absent(),
+    this.status = const Value.absent(),
+    this.minutesRead = const Value.absent(),
+    this.lastOpenedAt = const Value.absent(),
+    this.finishedAt = const Value.absent(),
+    this.linkedTaskId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LibraryItemTableCompanion.insert({
+    required String id,
+    required String title,
+    required String kind,
+    this.shelf = const Value.absent(),
+    this.filePath = const Value.absent(),
+    this.body = const Value.absent(),
+    this.pageCount = const Value.absent(),
+    this.page = const Value.absent(),
+    this.position = const Value.absent(),
+    this.status = const Value.absent(),
+    this.minutesRead = const Value.absent(),
+    this.lastOpenedAt = const Value.absent(),
+    this.finishedAt = const Value.absent(),
+    this.linkedTaskId = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       kind = Value(kind),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<LibraryItemRow> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<String>? kind,
+    Expression<String>? shelf,
+    Expression<String>? filePath,
+    Expression<String>? body,
+    Expression<int>? pageCount,
+    Expression<int>? page,
+    Expression<double>? position,
+    Expression<String>? status,
+    Expression<int>? minutesRead,
+    Expression<DateTime>? lastOpenedAt,
+    Expression<DateTime>? finishedAt,
+    Expression<int>? linkedTaskId,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (kind != null) 'kind': kind,
+      if (shelf != null) 'shelf': shelf,
+      if (filePath != null) 'file_path': filePath,
+      if (body != null) 'body': body,
+      if (pageCount != null) 'page_count': pageCount,
+      if (page != null) 'page': page,
+      if (position != null) 'position': position,
+      if (status != null) 'status': status,
+      if (minutesRead != null) 'minutes_read': minutesRead,
+      if (lastOpenedAt != null) 'last_opened_at': lastOpenedAt,
+      if (finishedAt != null) 'finished_at': finishedAt,
+      if (linkedTaskId != null) 'linked_task_id': linkedTaskId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LibraryItemTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<String>? kind,
+    Value<String?>? shelf,
+    Value<String?>? filePath,
+    Value<String?>? body,
+    Value<int?>? pageCount,
+    Value<int?>? page,
+    Value<double>? position,
+    Value<String>? status,
+    Value<int>? minutesRead,
+    Value<DateTime?>? lastOpenedAt,
+    Value<DateTime?>? finishedAt,
+    Value<int?>? linkedTaskId,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return LibraryItemTableCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      kind: kind ?? this.kind,
+      shelf: shelf ?? this.shelf,
+      filePath: filePath ?? this.filePath,
+      body: body ?? this.body,
+      pageCount: pageCount ?? this.pageCount,
+      page: page ?? this.page,
+      position: position ?? this.position,
+      status: status ?? this.status,
+      minutesRead: minutesRead ?? this.minutesRead,
+      lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
+      finishedAt: finishedAt ?? this.finishedAt,
+      linkedTaskId: linkedTaskId ?? this.linkedTaskId,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (shelf.present) {
+      map['shelf'] = Variable<String>(shelf.value);
+    }
+    if (filePath.present) {
+      map['file_path'] = Variable<String>(filePath.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (pageCount.present) {
+      map['page_count'] = Variable<int>(pageCount.value);
+    }
+    if (page.present) {
+      map['page'] = Variable<int>(page.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<double>(position.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (minutesRead.present) {
+      map['minutes_read'] = Variable<int>(minutesRead.value);
+    }
+    if (lastOpenedAt.present) {
+      map['last_opened_at'] = Variable<DateTime>(lastOpenedAt.value);
+    }
+    if (finishedAt.present) {
+      map['finished_at'] = Variable<DateTime>(finishedAt.value);
+    }
+    if (linkedTaskId.present) {
+      map['linked_task_id'] = Variable<int>(linkedTaskId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LibraryItemTableCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('kind: $kind, ')
+          ..write('shelf: $shelf, ')
+          ..write('filePath: $filePath, ')
+          ..write('body: $body, ')
+          ..write('pageCount: $pageCount, ')
+          ..write('page: $page, ')
+          ..write('position: $position, ')
+          ..write('status: $status, ')
+          ..write('minutesRead: $minutesRead, ')
+          ..write('lastOpenedAt: $lastOpenedAt, ')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('linkedTaskId: $linkedTaskId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -32348,6 +33314,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $VisitPersonTableTable visitPersonTable = $VisitPersonTableTable(
     this,
   );
+  late final $LibraryItemTableTable libraryItemTable = $LibraryItemTableTable(
+    this,
+  );
   late final UserProfileDao userProfileDao = UserProfileDao(
     this as AppDatabase,
   );
@@ -32448,6 +33417,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     tripShareTable,
     visitPhotoTable,
     visitPersonTable,
+    libraryItemTable,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -56217,6 +57187,457 @@ typedef $$VisitPersonTableTableProcessedTableManager =
       VisitPersonRow,
       PrefetchHooks Function()
     >;
+typedef $$LibraryItemTableTableCreateCompanionBuilder =
+    LibraryItemTableCompanion Function({
+      required String id,
+      required String title,
+      required String kind,
+      Value<String?> shelf,
+      Value<String?> filePath,
+      Value<String?> body,
+      Value<int?> pageCount,
+      Value<int?> page,
+      Value<double> position,
+      Value<String> status,
+      Value<int> minutesRead,
+      Value<DateTime?> lastOpenedAt,
+      Value<DateTime?> finishedAt,
+      Value<int?> linkedTaskId,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$LibraryItemTableTableUpdateCompanionBuilder =
+    LibraryItemTableCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<String> kind,
+      Value<String?> shelf,
+      Value<String?> filePath,
+      Value<String?> body,
+      Value<int?> pageCount,
+      Value<int?> page,
+      Value<double> position,
+      Value<String> status,
+      Value<int> minutesRead,
+      Value<DateTime?> lastOpenedAt,
+      Value<DateTime?> finishedAt,
+      Value<int?> linkedTaskId,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$LibraryItemTableTableFilterComposer
+    extends Composer<_$AppDatabase, $LibraryItemTableTable> {
+  $$LibraryItemTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shelf => $composableBuilder(
+    column: $table.shelf,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pageCount => $composableBuilder(
+    column: $table.pageCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get page => $composableBuilder(
+    column: $table.page,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minutesRead => $composableBuilder(
+    column: $table.minutesRead,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastOpenedAt => $composableBuilder(
+    column: $table.lastOpenedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get finishedAt => $composableBuilder(
+    column: $table.finishedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get linkedTaskId => $composableBuilder(
+    column: $table.linkedTaskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LibraryItemTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $LibraryItemTableTable> {
+  $$LibraryItemTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shelf => $composableBuilder(
+    column: $table.shelf,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pageCount => $composableBuilder(
+    column: $table.pageCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get page => $composableBuilder(
+    column: $table.page,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minutesRead => $composableBuilder(
+    column: $table.minutesRead,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastOpenedAt => $composableBuilder(
+    column: $table.lastOpenedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get finishedAt => $composableBuilder(
+    column: $table.finishedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get linkedTaskId => $composableBuilder(
+    column: $table.linkedTaskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LibraryItemTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LibraryItemTableTable> {
+  $$LibraryItemTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get shelf =>
+      $composableBuilder(column: $table.shelf, builder: (column) => column);
+
+  GeneratedColumn<String> get filePath =>
+      $composableBuilder(column: $table.filePath, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<int> get pageCount =>
+      $composableBuilder(column: $table.pageCount, builder: (column) => column);
+
+  GeneratedColumn<int> get page =>
+      $composableBuilder(column: $table.page, builder: (column) => column);
+
+  GeneratedColumn<double> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get minutesRead => $composableBuilder(
+    column: $table.minutesRead,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastOpenedAt => $composableBuilder(
+    column: $table.lastOpenedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get finishedAt => $composableBuilder(
+    column: $table.finishedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get linkedTaskId => $composableBuilder(
+    column: $table.linkedTaskId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$LibraryItemTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LibraryItemTableTable,
+          LibraryItemRow,
+          $$LibraryItemTableTableFilterComposer,
+          $$LibraryItemTableTableOrderingComposer,
+          $$LibraryItemTableTableAnnotationComposer,
+          $$LibraryItemTableTableCreateCompanionBuilder,
+          $$LibraryItemTableTableUpdateCompanionBuilder,
+          (
+            LibraryItemRow,
+            BaseReferences<
+              _$AppDatabase,
+              $LibraryItemTableTable,
+              LibraryItemRow
+            >,
+          ),
+          LibraryItemRow,
+          PrefetchHooks Function()
+        > {
+  $$LibraryItemTableTableTableManager(
+    _$AppDatabase db,
+    $LibraryItemTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LibraryItemTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LibraryItemTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LibraryItemTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String?> shelf = const Value.absent(),
+                Value<String?> filePath = const Value.absent(),
+                Value<String?> body = const Value.absent(),
+                Value<int?> pageCount = const Value.absent(),
+                Value<int?> page = const Value.absent(),
+                Value<double> position = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> minutesRead = const Value.absent(),
+                Value<DateTime?> lastOpenedAt = const Value.absent(),
+                Value<DateTime?> finishedAt = const Value.absent(),
+                Value<int?> linkedTaskId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LibraryItemTableCompanion(
+                id: id,
+                title: title,
+                kind: kind,
+                shelf: shelf,
+                filePath: filePath,
+                body: body,
+                pageCount: pageCount,
+                page: page,
+                position: position,
+                status: status,
+                minutesRead: minutesRead,
+                lastOpenedAt: lastOpenedAt,
+                finishedAt: finishedAt,
+                linkedTaskId: linkedTaskId,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                required String kind,
+                Value<String?> shelf = const Value.absent(),
+                Value<String?> filePath = const Value.absent(),
+                Value<String?> body = const Value.absent(),
+                Value<int?> pageCount = const Value.absent(),
+                Value<int?> page = const Value.absent(),
+                Value<double> position = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> minutesRead = const Value.absent(),
+                Value<DateTime?> lastOpenedAt = const Value.absent(),
+                Value<DateTime?> finishedAt = const Value.absent(),
+                Value<int?> linkedTaskId = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LibraryItemTableCompanion.insert(
+                id: id,
+                title: title,
+                kind: kind,
+                shelf: shelf,
+                filePath: filePath,
+                body: body,
+                pageCount: pageCount,
+                page: page,
+                position: position,
+                status: status,
+                minutesRead: minutesRead,
+                lastOpenedAt: lastOpenedAt,
+                finishedAt: finishedAt,
+                linkedTaskId: linkedTaskId,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LibraryItemTableTable, LibraryItemRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LibraryItemTableTable,
+                    LibraryItemRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LibraryItemTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LibraryItemTableTable,
+      LibraryItemRow,
+      $$LibraryItemTableTableFilterComposer,
+      $$LibraryItemTableTableOrderingComposer,
+      $$LibraryItemTableTableAnnotationComposer,
+      $$LibraryItemTableTableCreateCompanionBuilder,
+      $$LibraryItemTableTableUpdateCompanionBuilder,
+      (
+        LibraryItemRow,
+        BaseReferences<_$AppDatabase, $LibraryItemTableTable, LibraryItemRow>,
+      ),
+      LibraryItemRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -56370,6 +57791,8 @@ class $AppDatabaseManager {
       $$VisitPhotoTableTableTableManager(_db, _db.visitPhotoTable);
   $$VisitPersonTableTableTableManager get visitPersonTable =>
       $$VisitPersonTableTableTableManager(_db, _db.visitPersonTable);
+  $$LibraryItemTableTableTableManager get libraryItemTable =>
+      $$LibraryItemTableTableTableManager(_db, _db.libraryItemTable);
 }
 
 mixin _$UserProfileDaoMixin on DatabaseAccessor<AppDatabase> {

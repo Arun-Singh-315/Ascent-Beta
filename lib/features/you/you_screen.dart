@@ -85,6 +85,13 @@ const youGroups = [
       route: '/travel',
     ),
     YouEntry(
+      icon: AppIcons.menuBook,
+      tint: PillarTints.grow,
+      title: 'Library',
+      subtitle: 'Notes, PDFs and Word files, with progress',
+      route: '/library',
+    ),
+    YouEntry(
       icon: AppIcons.notificationsNone,
       tint: PillarTints.plan,
       title: 'Reminders',

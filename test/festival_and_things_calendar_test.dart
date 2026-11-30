@@ -109,10 +109,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const ValueKey('things_calendar_button')),
-        findsOneWidget,
-      );
+      // Calendar is one tap away in the More menu.
+      await tester.tap(find.byKey(const ValueKey('things_more_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Calendar'), findsOneWidget);
     });
 
     testWidgets(

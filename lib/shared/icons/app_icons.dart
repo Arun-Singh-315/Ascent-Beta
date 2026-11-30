@@ -1825,4 +1825,18 @@ abstract final class AppIcons {
     fontFamily: _reg,
     fontPackage: _pkg,
   );
+
+  /// Phosphor regular `minus`.
+  static const IconData remove = IconData(
+    0xe32a,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `textAa`.
+  static const IconData formatSize = IconData(
+    0xe6ee,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
 }

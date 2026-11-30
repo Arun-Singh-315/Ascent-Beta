@@ -35,6 +35,7 @@ import 'tables/medicine_tables.dart';
 import 'tables/plan_tables.dart';
 import 'tables/promise_tables.dart';
 import 'tables/travel_tables.dart';
+import 'tables/library_tables.dart';
 import '../services/plan_child_protection.dart';
 import '../services/home_capture_service.dart';
 
@@ -122,6 +123,7 @@ part 'daos/plan_dao.dart';
     TripShareTable,
     VisitPhotoTable,
     VisitPersonTable,
+    LibraryItemTable,
   ],
   daos: [
     UserProfileDao,
@@ -166,7 +168,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 31;
+  int get schemaVersion => 32;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -414,6 +416,10 @@ class AppDatabase extends _$AppDatabase {
           await addColumnSafely(promiseTable, promiseTable.gracePerWeek);
           await addColumnSafely(promiseCheckInTable, promiseCheckInTable.reason);
         }
+      }
+      if (from < 32) {
+        // Library: notes, PDFs and documents with reading progress.
+        await m.createTable(libraryItemTable);
       }
     },
   );
