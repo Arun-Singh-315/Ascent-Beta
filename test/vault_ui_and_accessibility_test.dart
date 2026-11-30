@@ -10,7 +10,7 @@ import 'package:ascent/features/vault/providers/vault_providers.dart';
 import 'package:ascent/features/vault/widgets/vault_home_preview.dart';
 import 'package:ascent/features/vault/widgets/vault_lock_view.dart';
 import 'package:ascent/features/vault/widgets/vault_item_card.dart';
-import 'package:ascent/features/vault/widgets/vault_item_editor_sheet.dart';
+import 'package:ascent/features/vault/widgets/vault_item_editor.dart';
 import 'package:ascent/features/vault/vault_screen.dart';
 import 'package:ascent/shared/widgets/glass_surface.dart';
 
@@ -282,37 +282,24 @@ void main() {
       },
     );
 
-    testWidgets(
-      'VaultItemEditorSheet validates inputs and rejects empty fields',
-      (tester) async {
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-            child: MaterialApp(
-              theme: AscentTheme.light(),
-              home: const Scaffold(
-                body: SingleChildScrollView(
-                  child: VaultItemEditorSheet(
-                    initialCategory: VaultCategory.card,
-                  ),
-                ),
-              ),
-            ),
+    testWidgets('Vault editor asks for the card number, not a title', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: MaterialApp(
+            theme: AscentTheme.light(),
+            home: const VaultItemEditor(initialCategory: VaultCategory.card),
           ),
-        );
-        await tester.pumpAndSettle();
-
-        // Tap Secure & Save to Vault with empty form
-        final saveBtn = find.text('Secure & Save to Vault');
-        expect(saveBtn, findsOneWidget);
-        await tester.ensureVisible(saveBtn);
-        await tester.tap(saveBtn);
-        await tester.pumpAndSettle();
-
-        // Both title and card number errors should trigger
-        expect(find.text('Title cannot be left empty'), findsOneWidget);
-        expect(find.text('Card number cannot be left empty'), findsOneWidget);
-      },
-    );
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('vault_save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter the card number'), findsOneWidget);
+      // The name is optional: it is made from what you type.
+      expect(find.textContaining('cannot be left empty'), findsNothing);
+    });
   });
 }

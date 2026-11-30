@@ -11,7 +11,7 @@ import 'models/vault_item_model.dart';
 import 'providers/vault_providers.dart';
 import 'widgets/vault_item_card.dart';
 import 'widgets/vault_item_detail_sheet.dart';
-import 'widgets/vault_item_editor_sheet.dart';
+import 'widgets/vault_item_editor.dart';
 import 'widgets/vault_lock_view.dart';
 
 class VaultScreen extends ConsumerStatefulWidget {
@@ -114,7 +114,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingOb
           ? FloatingActionButton.extended(
               backgroundColor: g.clay,
               foregroundColor: Colors.white,
-              onPressed: () => VaultItemEditorSheet.show(context),
+              onPressed: () => VaultItemEditor.show(context),
               icon: const Icon(AppIcons.add, size: 20),
               label: const Text('Add to Vault', style: TextStyle(fontWeight: FontWeight.w600)),
             )
@@ -257,7 +257,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingOb
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
-              onPressed: () => VaultItemEditorSheet.show(context, category: category ?? VaultCategory.card),
+              onPressed: () => VaultItemEditor.show(context, category: category ?? VaultCategory.card),
               icon: const Icon(AppIcons.add, size: 18),
               label: const Text('Add First Item', style: TextStyle(fontWeight: FontWeight.w600)),
             ),

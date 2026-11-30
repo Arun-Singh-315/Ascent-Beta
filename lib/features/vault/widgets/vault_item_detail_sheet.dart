@@ -12,7 +12,7 @@ import '../../../app/theme/text_styles.dart';
 import '../../../shared/widgets/glass_surface.dart';
 import '../models/vault_item_model.dart';
 import '../providers/vault_providers.dart';
-import 'vault_item_editor_sheet.dart';
+import 'vault_item_editor.dart';
 import 'cred_card_visual.dart';
 import 'package:ascent/shared/widgets/ascent_dialog.dart';
 import 'package:ascent/shared/widgets/ascent_sheet.dart';
@@ -149,7 +149,7 @@ class _VaultItemDetailSheetState extends State<VaultItemDetailSheet> {
                           icon: Icon(AppIcons.edit, color: g.inkMuted, size: 20),
                           onPressed: () {
                             Navigator.of(context).pop();
-                            VaultItemEditorSheet.show(context, item: item);
+                            VaultItemEditor.show(context, item: item);
                           },
                           tooltip: 'Edit item',
                         ),
