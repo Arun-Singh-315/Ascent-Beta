@@ -99,20 +99,32 @@ class HomePromiseSection extends ConsumerWidget {
               ],
             ),
           ] else ...[
-            SingleChildScrollView(
-              key: const ValueKey('home_promise_cards'),
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              clipBehavior: Clip.none,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final v in ordered) ...[
-                    PromiseJourneyCard(view: v),
-                    const SizedBox(width: 10),
-                  ],
-                  _NewCard(onTap: () => showPromiseSheet(context)),
-                ],
+            // The row scrolls inside the section's border (never over it);
+            // a soft fade at the right edge hints there are more cards.
+            ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (rect) => const LinearGradient(
+                colors: [Colors.black, Colors.black, Colors.transparent],
+                stops: [0, .9, 1],
+              ).createShader(rect),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: SingleChildScrollView(
+                  key: const ValueKey('home_promise_cards'),
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.only(right: 24),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final v in ordered) ...[
+                        PromiseJourneyCard(view: v),
+                        const SizedBox(width: 10),
+                      ],
+                      _NewCard(onTap: () => showPromiseSheet(context)),
+                    ],
+                  ),
+                ),
               ),
             ),
             if (open >= 2) ...[
