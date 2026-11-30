@@ -5,6 +5,8 @@ import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import 'package:flutter/material.dart';
 import 'widgets/things_row.dart';
+import 'widgets/things_today_view.dart';
+import '../../core/providers/settings_provider.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +68,12 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
 
   /// Day parts opened past their fold (medicine starts folded).
   final _openParts = <DayPart>{};
+
+  /// Today's filter chip (null: everything) and List or Timeline view.
+  ThingsFilter? _filter;
+  late bool _timeline =
+      ref.read(sharedPreferencesProvider).getBool(_timelineKey) ?? false;
+  static const _timelineKey = 'things_today_timeline';
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _anytimeController = TextEditingController();
   bool _savingAnytime = false;
@@ -540,14 +548,34 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
   // Segments
   // ---------------------------------------------------------------------------
 
+  void _setTimeline(bool on) {
+    HapticFeedback.selectionClick();
+    setState(() => _timeline = on);
+    ref.read(sharedPreferencesProvider).setBool(_timelineKey, on);
+  }
+
   List<Widget> _todaySlivers(List<TodayActivityItem> items) {
     final all = groupToday(items);
+    bool keep(TodayActivityItem a) =>
+        matchesThingsQuery(a, _query) && (_filter?.matches(a) ?? true);
+    // Up next leads only when there is a list to lead (3+ open things),
+    // never a medicine dose (doses keep their own fold), and its row moves
+    // up into the card instead of showing twice.
+    final pending = [
+      ...all.overdue,
+      ...all.today,
+    ].where((a) => a.sourceType != 'medicine').toList();
+    final upNext = _query.isEmpty && _filter == null && pending.length >= 3
+        ? pickUpNext(pending)
+        : null;
+    final then = upNext == null
+        ? null
+        : pickUpNext(pending.where((a) => a.id != upNext.id).toList());
+    bool keepRow(TodayActivityItem a) => keep(a) && a.id != upNext?.id;
     final view = ThingsTodayView(
-      overdue: all.overdue.where((a) => matchesThingsQuery(a, _query)).toList(),
-      today: all.today.where((a) => matchesThingsQuery(a, _query)).toList(),
-      completed: all.completed
-          .where((a) => matchesThingsQuery(a, _query))
-          .toList(),
+      overdue: all.overdue.where(keepRow).toList(),
+      today: all.today.where(keepRow).toList(),
+      completed: all.completed.where(keep).toList(),
     );
     final hasPending = all.overdue.isNotEmpty || all.today.isNotEmpty;
 
@@ -575,7 +603,48 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       // Progress counts only what belongs to today, not Anytime things.
       if (_query.isEmpty)
         SliverToBoxAdapter(
-          child: _summary([...all.overdue, ...all.today, ...all.completed]),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: _summary([
+                  ...all.overdue,
+                  ...all.today,
+                  ...all.completed,
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: AscentButton.icon(
+                  key: const ValueKey('things_view_toggle'),
+                  icon: _timeline ? AppIcons.viewAgenda : AppIcons.timeline,
+                  tooltip: _timeline ? 'Show as list' : 'Show as timeline',
+                  onPressed: () => _setTimeline(!_timeline),
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (upNext != null)
+        SliverToBoxAdapter(
+          child: ThingsUpNextCard(item: upNext, then: then),
+        ),
+      if (_query.isEmpty)
+        SliverToBoxAdapter(
+          child: ThingsFilterChips(
+            items: [...all.overdue, ...all.today, ...all.completed],
+            selected: _filter,
+            onChanged: (f) => setState(() => _filter = f),
+          ),
+        ),
+      if (_filter != null && view.isEmpty)
+        _box(
+          EmptyState.inline(
+            icon: _filter!.icon,
+            title: 'Nothing ${_filter!.label.toLowerCase()} today',
+            actionLabel: 'Show all',
+            onAction: () => setState(() => _filter = null),
+          ),
         ),
       if (_wrapupMode && hasPending)
         SliverToBoxAdapter(child: _buildWrapup(all)),
@@ -595,8 +664,10 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
               ),
       ),
       if (view.today.isNotEmpty)
-        _dayBoard(view.today)
-      else if (_query.isEmpty && view.overdue.isEmpty)
+        _timeline
+            ? SliverToBoxAdapter(child: ThingsTimeline(items: view.today))
+            : _dayBoard(view.today)
+      else if (_query.isEmpty && _filter == null && view.overdue.isEmpty)
         _box(
           EmptyState.inline(
             icon: AppIcons.doneAll,

@@ -423,10 +423,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                       Row(
                         children: [
                           TextButton.icon(
-                            icon: const Icon(
-                              AppIcons.eventRepeat,
-                              size: 16,
-                            ),
+                            icon: const Icon(AppIcons.eventRepeat, size: 16),
                             label: const Text('Make repeating routine'),
                             onPressed: () async {
                               Navigator.of(context).pop();

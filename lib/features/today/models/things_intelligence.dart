@@ -17,11 +17,7 @@ enum ThingsSmartLens {
     label: '🏃 Life & Errands',
     icon: AppIcons.localMall,
   ),
-  windDown(
-    id: 'wind_down',
-    label: '🌙 Wind-down',
-    icon: AppIcons.nightsStay,
-  );
+  windDown(id: 'wind_down', label: '🌙 Wind-down', icon: AppIcons.nightsStay);
 
   final String id;
   final String label;
@@ -437,9 +433,7 @@ class ThingsEnrichmentEngine {
     final isFocus = targetMinutes != null && targetMinutes >= 20;
     return ThingsEnrichment(
       categoryLabel: isFocus ? 'Focus Task' : 'Quick Action',
-      categoryIcon: isFocus
-          ? AppIcons.timer
-          : AppIcons.checkCircleOutline,
+      categoryIcon: isFocus ? AppIcons.timer : AppIcons.checkCircleOutline,
       categoryColor: isFocus
           ? const Color(0xFF5B8DB8)
           : const Color(0xFF94A3B8),
@@ -455,9 +449,7 @@ class ThingsEnrichmentEngine {
       actionChips: [
         ThingsActionChipData(
           label: isFocus ? 'Start Focus' : 'Mark Done',
-          icon: isFocus
-              ? AppIcons.playArrow
-              : AppIcons.checkCircleOutline,
+          icon: isFocus ? AppIcons.playArrow : AppIcons.checkCircleOutline,
           type: isFocus
               ? ThingsActionType.focusTimer
               : ThingsActionType.complete,

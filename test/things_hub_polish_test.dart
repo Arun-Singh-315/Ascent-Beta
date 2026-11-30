@@ -83,8 +83,9 @@ void main() {
     WidgetTester tester,
     List<TodayActivityItem> rows, {
     String? tab,
+    double height = 844,
   }) async {
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = Size(390, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -151,10 +152,12 @@ void main() {
     await pump(tester, [
       for (var i = 0; i < 9; i++) _row(1 + i, 'Errand $i', planned: _day(0)),
       for (var i = 0; i < 6; i++) dose(i),
-    ]);
+    ], height: 1400);
     expect(find.text('Dose 0'), findsNothing);
     expect(find.textContaining('0/6'), findsOneWidget);
-    expect(find.textContaining('Show 4 more'), findsOneWidget);
+    // 9 errands: one leads as Up next, 8 left, 5 shown and 3 more.
+    expect(find.byKey(const ValueKey('things_up_next')), findsOneWidget);
+    expect(find.textContaining('Show 3 more'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('things_medicine_fold')));
     await tester.pumpAndSettle();
     expect(find.text('Dose 0'), findsOneWidget);

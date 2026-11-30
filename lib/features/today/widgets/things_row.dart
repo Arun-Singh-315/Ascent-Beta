@@ -26,8 +26,11 @@ final _time = DateFormat('h:mm a');
 /// (reschedule, edit, delete) and the details sheet. Swipe right completes,
 /// swipe left opens the action menu.
 class ThingsRow extends ConsumerWidget {
-  const ThingsRow({super.key, required this.item});
+  const ThingsRow({super.key, required this.item, this.showTime = true});
   final TodayActivityItem item;
+
+  /// False on the timeline, where the rail already shows the time.
+  final bool showTime;
 
   bool get _timed =>
       item.kind != ActivityKind.todo || (item.targetMinutes ?? 0) > 0;
@@ -44,7 +47,7 @@ class ThingsRow extends ConsumerWidget {
       if (running) 'Running',
       if (paused) 'Paused',
       if (item.sourceType == 'medicine') 'Medicine',
-      if (at != null) _time.format(at).toLowerCase(),
+      if (at != null && showTime) _time.format(at).toLowerCase(),
       if ((item.targetMinutes ?? 0) > 0) '${item.targetMinutes} min',
     ].join(' · ');
   }

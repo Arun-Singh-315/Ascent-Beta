@@ -573,15 +573,24 @@ class _TaskItemTile extends ConsumerWidget {
           if (isScheduledInFuture) {
             final timeStr = DateFormat('h:mm a').format(scheduledTime!);
             if (context.mounted) {
-              AscentSnackBar.show(context, message: 'Scheduled for $timeStr. You can complete it once that time arrives.', duration: const Duration(seconds: 2));
+              AscentSnackBar.show(
+                context,
+                message:
+                    'Scheduled for $timeStr. You can complete it once that time arrives.',
+                duration: const Duration(seconds: 2),
+              );
             }
             return false;
           }
           final completed = await taskDao.markComplete(task.id);
           if (context.mounted) {
-            AscentSnackBar.show(context, message: completed
-                      ? 'Task marked complete!'
-                      : 'Timed activities complete after their focus target is reached.', duration: Duration(seconds: 2));
+            AscentSnackBar.show(
+              context,
+              message: completed
+                  ? 'Task marked complete!'
+                  : 'Timed activities complete after their focus target is reached.',
+              duration: Duration(seconds: 2),
+            );
           }
           return false;
         } else {
@@ -648,16 +657,23 @@ class _TaskItemTile extends ConsumerWidget {
                   restored = await taskDao.restoreDeletedTask(task.id);
                   if (!restored) {
                     if (context.mounted) {
-                      AscentSnackBar.show(context, message: 'This undo is no longer available. Newer records were kept.');
+                      AscentSnackBar.show(
+                        context,
+                        message:
+                            'This undo is no longer available. Newer records were kept.',
+                      );
                     }
                     return;
                   }
                   await visibility.unDismissActivityId('task_${task.id}');
                 } catch (_) {
                   if (context.mounted) {
-                    AscentSnackBar.show(context, message: restored
-                              ? 'Task restored. Its visibility could not be refreshed.'
-                              : 'Could not restore the task.');
+                    AscentSnackBar.show(
+                      context,
+                      message: restored
+                          ? 'Task restored. Its visibility could not be refreshed.'
+                          : 'Could not restore the task.',
+                    );
                   }
                 }
               },
@@ -691,7 +707,11 @@ class _TaskItemTile extends ConsumerWidget {
                         return;
                       }
                       if (isTimeBound) {
-                        AscentSnackBar.show(context, message: 'Timed activities complete after their focus target is reached.');
+                        AscentSnackBar.show(
+                          context,
+                          message:
+                              'Timed activities complete after their focus target is reached.',
+                        );
                         return;
                       }
                       if (isScheduledInFuture) {
@@ -699,7 +719,12 @@ class _TaskItemTile extends ConsumerWidget {
                         final timeStr = DateFormat(
                           'h:mm a',
                         ).format(scheduledTime!);
-                        AscentSnackBar.show(context, message: 'Scheduled for $timeStr. You can complete it once that time arrives.', duration: const Duration(seconds: 2));
+                        AscentSnackBar.show(
+                          context,
+                          message:
+                              'Scheduled for $timeStr. You can complete it once that time arrives.',
+                          duration: const Duration(seconds: 2),
+                        );
                         return;
                       }
                       final taskDao = ref.read(taskDaoProvider);
@@ -958,11 +983,18 @@ class _TaskItemTile extends ConsumerWidget {
                           onTap: () async {
                             final dao = ref.read(taskDaoProvider);
                             if (isSubDone) {
-                              AscentSnackBar.show(context, message: 'Completed tasks stay sealed.');
+                              AscentSnackBar.show(
+                                context,
+                                message: 'Completed tasks stay sealed.',
+                              );
                             } else {
                               final completed = await dao.markComplete(sub.id);
                               if (!completed && context.mounted) {
-                                AscentSnackBar.show(context, message: 'Timed activities complete after their focus target is reached.');
+                                AscentSnackBar.show(
+                                  context,
+                                  message:
+                                      'Timed activities complete after their focus target is reached.',
+                                );
                               }
                             }
                           },
@@ -1292,7 +1324,11 @@ class _TaskItemTile extends ConsumerWidget {
                             if (completed) {
                               if (ctx.mounted) Navigator.of(ctx).pop();
                             } else if (ctx.mounted) {
-                              AscentSnackBar.show(context, message: 'Timed activities complete after their focus target is reached.');
+                              AscentSnackBar.show(
+                                context,
+                                message:
+                                    'Timed activities complete after their focus target is reached.',
+                              );
                             }
                           },
                           style: context.surfaces.buttonStyle(
