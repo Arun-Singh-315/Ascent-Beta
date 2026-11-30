@@ -230,4 +230,10 @@ abstract final class CalmBluePalette {
   static const ringWater = Color(0xFF6EC6F2);
   static const ringFocus = Color(0xFFF2BF66);
   static const summaryShadow = Color(0x990E2442);
+
+  // The "Rising steps" logo: three bars climbing on midnight blue.
+  static const logoBg = Color(0xFF12243A);
+  static const logoBarLow = Color(0xFF8EB1EC);
+  static const logoBarMid = Color(0xFFB8CFF3);
+  static const logoBarHigh = Color(0xFFFFFFFF);
 }
