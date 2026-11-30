@@ -1,4 +1,5 @@
 import '../features/library/library_screen.dart';
+import '../features/briefing/briefing_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/today/things_hub_screen.dart';
 import 'theme/app_theme.dart';
@@ -58,6 +59,7 @@ class AscentRoutes {
   static const promises = '/promises';
   static const travel = '/travel';
   static const library = '/library';
+  static const briefing = '/briefing';
   static const trip = '/travel/trip';
   static const focus = '/focus';
   static const reminders = '/reminders';
@@ -293,6 +295,22 @@ final ascentRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.library,
       builder: (context, state) => const LibraryScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.briefing,
+      pageBuilder: (context, state) => CustomTransitionPage(
+        child: const BriefingScreen(),
+        transitionsBuilder: (context, animation, _, child) => FadeTransition(
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          child: ScaleTransition(
+            scale: Tween(begin: .96, end: 1.0).animate(
+              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+            ),
+            child: child,
+          ),
+        ),
+      ),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

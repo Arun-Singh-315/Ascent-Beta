@@ -1147,6 +1147,27 @@ abstract final class AppIcons {
     fontPackage: _pkg,
   );
 
+  /// Phosphor regular `microphone`.
+  static const IconData mic = IconData(
+    0xe326,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `speakerHigh`.
+  static const IconData volumeUp = IconData(
+    0xe44a,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `speakerSlash`.
+  static const IconData volumeOff = IconData(
+    0xe45a,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
   /// Phosphor regular `microphoneSlash`.
   static const IconData micOff = IconData(
     0xe328,

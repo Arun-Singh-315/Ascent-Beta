@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:go_router/go_router.dart';
+import '../../shared/widgets/ascent_button.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -787,6 +788,17 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             ),
           ),
           actions: [
+            // The full-screen voice briefing: your day, out loud.
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: AscentButton.tonal(
+                key: const ValueKey('ai_assistant_briefing'),
+                label: 'Brief me',
+                icon: AppIcons.volumeUp,
+                compact: true,
+                onPressed: () => context.push('/briefing'),
+              ),
+            ),
             PopupMenuButton<String>(
               key: const ValueKey('ai_assistant_menu_button'),
               color: ChatPalette.of(context).elevated,
@@ -2143,7 +2155,15 @@ class _SoftChatWelcomeState extends State<_SoftChatWelcome> {
                     letterSpacing: -0.3,
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 14),
+                AscentButton.secondary(
+                  key: const ValueKey('assistant_hear_day'),
+                  label: 'Hear my day',
+                  icon: AppIcons.volumeUp,
+                  compact: true,
+                  onPressed: () => context.push('/briefing'),
+                ),
+                const SizedBox(height: 20),
 
                 // Four suggestion tiles in a 2x2 grid (CLAUDE.md §5.4); one
                 // column only when text is very large.

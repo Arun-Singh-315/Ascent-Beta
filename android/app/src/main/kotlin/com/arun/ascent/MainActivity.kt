@@ -55,6 +55,17 @@ class MainActivity : FlutterFragmentActivity() {
             } catch (e: Exception) { result.error("group_unavailable", e.message, null) }
         }
         NotificationGroups.refresh(this)
+        val speech = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/speech")
+        Speech.bridge = speech
+        speech.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "speak" -> Speech.speak(this, call.argument<String>("text")!!, call.argument<String>("id")!!, result)
+                    "stop" -> { Speech.stop(); result.success(null) }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) { result.error("speech_unavailable", e.message, null) }
+        }
         liveChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/live-sessions")
         LiveSessions.bridge = liveChannel
         liveChannel!!.setMethodCallHandler { call, result ->
