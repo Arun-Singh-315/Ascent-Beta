@@ -169,13 +169,19 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('filter chips narrow the list and tap again to clear', (
+  Future<void> menu(WidgetTester tester, String label) async {
+    await tester.tap(find.byKey(const ValueKey('things_view_menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining(label).last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('no chip row; the View menu filters, one chip clears it', (
     tester,
   ) async {
     await pump(tester, day());
-    expect(find.byKey(const ValueKey('things_filter_overdue')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('things_filter_reminder')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('things_filters')), findsNothing);
+    await menu(tester, 'Only reminder');
     expect(find.text('Call mom'), findsOneWidget);
     expect(find.text('Buy milk'), findsNothing);
     // A filter hides Up next so the list is only what you asked for.
@@ -183,6 +189,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('things_filter_reminder')));
     await tester.pumpAndSettle();
     expect(find.text('Buy milk'), findsOneWidget);
+    expect(find.byKey(const ValueKey('things_filters')), findsNothing);
     await unmount(tester);
   });
 
@@ -190,14 +197,12 @@ void main() {
     tester,
   ) async {
     await pump(tester, day());
-    await tester.tap(find.byKey(const ValueKey('things_view_toggle')));
-    await tester.pumpAndSettle();
+    await menu(tester, 'As a timeline');
     expect(find.byKey(const ValueKey('things_timeline')), findsOneWidget);
     expect(find.byKey(const ValueKey('things_timeline_now')), findsOneWidget);
     expect(find.textContaining('Any time today'), findsOneWidget);
     expect(prefs.getBool('things_today_timeline'), isTrue);
-    await tester.tap(find.byKey(const ValueKey('things_view_toggle')));
-    await tester.pumpAndSettle();
+    await menu(tester, 'As a list');
     expect(find.byKey(const ValueKey('things_timeline')), findsNothing);
     await unmount(tester);
   });

@@ -548,6 +548,43 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
   // Segments
   // ---------------------------------------------------------------------------
 
+  Future<void> _viewMenu(List<TodayActivityItem> items) async {
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Show Today',
+      actions: [
+        AscentAction(
+          'view',
+          _timeline ? 'As a list' : 'As a timeline',
+          _timeline ? AppIcons.viewAgenda : AppIcons.timeline,
+        ),
+        for (final f in ThingsFilter.values)
+          if (items.any(f.matches) && f != _filter)
+            AscentAction(
+              f.name,
+              'Only ${f.label.toLowerCase()} · ${items.where(f.matches).length}',
+              f.icon,
+              group: 'Filter',
+            ),
+        if (_filter != null)
+          const AscentAction(
+            'all',
+            'Show everything',
+            AppIcons.doneAll,
+            group: 'Filter',
+          ),
+      ],
+    );
+    if (!mounted || pick == null) return;
+    if (pick == 'view') return _setTimeline(!_timeline);
+    HapticFeedback.selectionClick();
+    setState(
+      () => _filter = pick == 'all'
+          ? null
+          : ThingsFilter.values.firstWhere((f) => f.name == pick),
+    );
+  }
+
   void _setTimeline(bool on) {
     HapticFeedback.selectionClick();
     setState(() => _timeline = on);
@@ -613,13 +650,19 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
                   ...all.completed,
                 ]),
               ),
+              // One quiet button for how Today looks: list or timeline,
+              // and an optional filter. Keeps the page calm.
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: AscentButton.icon(
-                  key: const ValueKey('things_view_toggle'),
-                  icon: _timeline ? AppIcons.viewAgenda : AppIcons.timeline,
-                  tooltip: _timeline ? 'Show as list' : 'Show as timeline',
-                  onPressed: () => _setTimeline(!_timeline),
+                  key: const ValueKey('things_view_menu'),
+                  icon: AppIcons.tune,
+                  tooltip: 'View and filter',
+                  onPressed: () => _viewMenu([
+                    ...all.overdue,
+                    ...all.today,
+                    ...all.completed,
+                  ]),
                 ),
               ),
             ],
@@ -629,7 +672,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
         SliverToBoxAdapter(
           child: ThingsUpNextCard(item: upNext, then: then),
         ),
-      if (_query.isEmpty)
+      if (_query.isEmpty && _filter != null)
         SliverToBoxAdapter(
           child: ThingsFilterChips(
             items: [...all.overdue, ...all.today, ...all.completed],

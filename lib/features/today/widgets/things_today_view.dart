@@ -47,8 +47,8 @@ enum ThingsFilter {
   };
 }
 
-/// Chips under the summary; tap one to show only those things, tap again
-/// to show everything. A chip only appears when something matches it.
+/// The one filter that is on, as a chip; tap it to show everything again.
+/// Filters are picked from the View menu, so no row of chips crowds Today.
 class ThingsFilterChips extends StatelessWidget {
   const ThingsFilterChips({
     super.key,
@@ -63,32 +63,28 @@ class ThingsFilterChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shown = [
-      for (final f in ThingsFilter.values)
-        if (f == selected || items.any(f.matches)) f,
-    ];
-    if (shown.isEmpty) return const SizedBox.shrink();
-    return SingleChildScrollView(
+    final f = selected;
+    if (f == null) return const SizedBox.shrink();
+    return Padding(
       key: const ValueKey('things_filters'),
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      child: Row(
-        children: [
-          for (final f in shown) ...[
-            AppChip(
-              key: ValueKey('things_filter_${f.name}'),
-              label: '${f.label} ${items.where(f.matches).length}',
-              icon: f.icon,
-              isSelected: f == selected,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onChanged(f == selected ? null : f);
-              },
-            ),
-            const SizedBox(width: 8),
-          ],
-        ],
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Semantics(
+          button: true,
+          label: 'Showing only ${f.label.toLowerCase()}. Tap to show all.',
+          excludeSemantics: true,
+          child: AppChip(
+            key: ValueKey('things_filter_${f.name}'),
+            label: '${f.label} ${items.where(f.matches).length}  ×',
+            icon: f.icon,
+            isSelected: true,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onChanged(null);
+            },
+          ),
+        ),
       ),
     );
   }
