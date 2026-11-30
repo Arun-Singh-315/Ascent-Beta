@@ -193,7 +193,9 @@ class ThingsRow extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (!done && item.linkedTaskId != null)
+              // Only starred things show a star; Mark important lives in
+              // the long-press menu, so rows stay quiet.
+              if (starred && !done && item.linkedTaskId != null)
                 AscentStarButton(
                   key: ValueKey('activity_priority_${item.id}'),
                   selected: starred,

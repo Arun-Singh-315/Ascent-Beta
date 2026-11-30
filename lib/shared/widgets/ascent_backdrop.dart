@@ -7,7 +7,7 @@ import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/glass_theme.dart';
 
 /// Which screen a backdrop belongs to. Each has its own colours and doodle.
-enum BackdropTone { home, mind, riya }
+enum BackdropTone { home, mind, riya, things }
 
 /// A soft gradient backdrop with two faint colour clouds and, for Mindspace
 /// and Riya, a chat-wallpaper doodle of small faint glyphs. Still (no
@@ -37,6 +37,8 @@ class AscentBackdrop extends StatelessWidget {
       dark ? CalmBluePalette.mindDark : CalmBluePalette.mindLight,
     BackdropTone.riya =>
       dark ? CalmBluePalette.riyaDark : CalmBluePalette.riyaLight,
+    BackdropTone.things =>
+      dark ? CalmBluePalette.thingsDark : CalmBluePalette.thingsLight,
   };
 
   @override
@@ -75,6 +77,16 @@ class _BackdropPainter extends CustomPainter {
     AppIcons.musicNote,
     AppIcons.pushPin,
     AppIcons.wbSunny,
+  ];
+  static const _thingsGlyphs = [
+    AppIcons.checkCircleOutline,
+    AppIcons.calendarToday,
+    AppIcons.schedule,
+    AppIcons.starBorder,
+    AppIcons.flag,
+    AppIcons.timer,
+    AppIcons.checklist,
+    AppIcons.event,
   ];
   static const _riyaGlyphs = [
     AppIcons.autoAwesome,
@@ -136,6 +148,10 @@ class _BackdropPainter extends CustomPainter {
         CalmBluePalette.riyaCloudA,
         CalmBluePalette.riyaCloudB,
       ),
+      BackdropTone.things => (
+        CalmBluePalette.thingsCloudA,
+        CalmBluePalette.thingsCloudB,
+      ),
     };
     cloud(cloudA, Offset(w * .9, h * .1), w * .8, a);
     cloud(cloudB, Offset(w * .05, h * .6), w * .7, a * .8);
@@ -144,10 +160,18 @@ class _BackdropPainter extends CustomPainter {
     final ink = switch (tone) {
       BackdropTone.mind =>
         dark ? CalmBluePalette.mindDoodleDark : CalmBluePalette.mindDoodleLight,
+      BackdropTone.things =>
+        dark
+            ? CalmBluePalette.thingsDoodleDark
+            : CalmBluePalette.thingsDoodleLight,
       _ =>
         dark ? CalmBluePalette.riyaDoodleDark : CalmBluePalette.riyaDoodleLight,
     };
-    final glyphs = tone == BackdropTone.mind ? _mindGlyphs : _riyaGlyphs;
+    final glyphs = switch (tone) {
+      BackdropTone.mind => _mindGlyphs,
+      BackdropTone.things => _thingsGlyphs,
+      _ => _riyaGlyphs,
+    };
     const cell = 64.0;
     var i = 0;
     for (var y = 18.0; y < h; y += cell) {

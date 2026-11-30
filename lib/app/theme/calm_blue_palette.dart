@@ -118,6 +118,22 @@ abstract final class CalmBluePalette {
   static const mindDoodleLight = Color(0x1A2F8F8A);
   static const mindDoodleDark = Color(0x1A6CCBC3);
 
+  // Things: clear morning-sky blue by day, deep navy night (the plan pillar).
+  static const thingsLight = [
+    Color(0xFFE6EFFA),
+    Color(0xFFF0F5FC),
+    Color(0xFFF8FAFD),
+  ];
+  static const thingsDark = [
+    Color(0xFF0D1626),
+    Color(0xFF0B121E),
+    Color(0xFF080C13),
+  ];
+  static const thingsCloudA = Color(0xFF9CC3EE);
+  static const thingsCloudB = Color(0xFFB9E0E6);
+  static const thingsDoodleLight = Color(0x122F68C8);
+  static const thingsDoodleDark = Color(0x148EB1EC);
+
   // Riya: indigo to rose by day, indigo night after dark.
   static const riyaLight = [
     Color(0xFFE9EBFC),

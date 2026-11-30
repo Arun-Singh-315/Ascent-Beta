@@ -1,10 +1,11 @@
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
+import 'dart:ui' show ImageFilter;
+import '../../shared/widgets/ascent_backdrop.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
 import 'package:flutter/material.dart';
 import 'widgets/things_row.dart';
-import '../../app/theme/surface_tokens.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
-import '../../app/theme/home_design.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -349,38 +350,37 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       DayPart.anytime => AppIcons.allInclusive,
       DayPart.medicine => AppIcons.medication,
     };
-    // Flat data, widgets built only for rows on screen (thousands of things
-    // stay smooth). The list card around the whole screen frames it.
-    final entries = <Object>[];
-    for (var i = 0; i < parts.length; i++) {
-      entries.add(parts[i]);
-      entries.addAll(parts[i].$2);
-    }
-    return SliverPadding(
+    // One group per part of the day; its header sticks to the top while
+    // its rows scroll, so with a long list you always know where you are.
+    // Rows are still built lazily (thousands stay smooth).
+    return SliverMainAxisGroup(
       key: const ValueKey('things_day_board'),
-      padding: const EdgeInsets.only(top: 4, bottom: 8),
-      sliver: SliverList.builder(
-        itemCount: entries.length,
-        itemBuilder: (context, i) {
-          final e = entries[i];
-          if (e is (DayPart, List<TodayActivityItem>)) {
-            return Padding(
-              key: ValueKey('things_part_${e.$1.name}'),
-              padding: EdgeInsets.fromLTRB(16, i == 0 ? 8 : 16, 12, 4),
-              child: GroupHeader(
-                icon: icon(e.$1),
-                tint: tint(e.$1),
-                title: e.$1.label,
-                count: e.$2.length,
+      slivers: [
+        for (final (part, rows) in parts)
+          SliverMainAxisGroup(
+            key: ValueKey('things_part_${part.name}'),
+            slivers: [
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _StickyHeader(
+                  child: GroupHeader(
+                    icon: icon(part),
+                    tint: tint(part),
+                    title: part.label,
+                    count: rows.length,
+                  ),
+                ),
               ),
-            );
-          }
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: _row(e as TodayActivityItem),
-          );
-        },
-      ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                sliver: SliverList.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (_, i) => _row(rows[i]),
+                ),
+              ),
+            ],
+          ),
+      ],
     );
   }
 
@@ -412,11 +412,23 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            left == 0
-                ? 'All done · ${done.length} completed'
-                : '$left left · ${done.length} done',
-            style: AscentTextStyles.supportingText.copyWith(color: g.inkMuted),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: left == 0 ? 'All done' : '$left left',
+                  style: AscentTextStyles.homeTitle.copyWith(color: g.ink),
+                ),
+                TextSpan(
+                  text: left == 0
+                      ? '  ·  ${done.length} completed'
+                      : '  ·  ${done.length} done today',
+                  style: AscentTextStyles.supportingText.copyWith(
+                    color: g.inkMuted,
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           ClipRRect(
@@ -559,11 +571,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : const Duration(milliseconds: 200),
-                  child: Icon(
-                    AppIcons.expandMore,
-                    color: g.inkMuted,
-                    size: 22,
-                  ),
+                  child: Icon(AppIcons.expandMore, color: g.inkMuted, size: 22),
                 ),
               ],
             ),
@@ -801,127 +809,147 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       };
     }
 
-    return AscentScaffold(
-      title: 'Things',
-      largeTitle: true,
-      showBackButton: false,
-      // Grouped canvas behind white cards, like Home (CLAUDE.md §3.1).
-      backgroundColor: HomeDesign.of(context).canvas,
-      actions: [
-        const CaptureButton.nav(),
-        AscentButton.icon(
-          icon: _showSearch ? AppIcons.searchOff : AppIcons.search,
-          tooltip: _showSearch ? 'Close search' : 'Search things',
-          semanticLabel: _showSearch ? 'Close search' : 'Search things',
-          onPressed: _toggleSearch,
-        ),
-        AscentButton.icon(
-          key: const ValueKey('things_calendar_button'),
-          icon: AppIcons.calendarMonth,
-          tooltip: 'Things calendar',
-          semanticLabel: 'Things calendar',
-          onPressed: () => context.push('/calendar?scope=things'),
-        ),
-        AscentButton.icon(
-          key: const ValueKey('things_reminders_button'),
-          icon: AppIcons.notificationsNone,
-          tooltip: 'Reminders',
-          semanticLabel: 'Reminders',
-          onPressed: () => context.push('/reminders'),
-        ),
-        AscentButton.icon(
-          icon: AppIcons.history,
-          tooltip: 'All history',
-          semanticLabel: 'All history',
-          onPressed: () => context.push('/history'),
-        ),
-      ],
-      body: Column(
-        children: [
-          // Fixed: segments and search stay put; only the list card scrolls.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: AscentSegmentedControl<ThingsSegment>(
-              key: const ValueKey('things_segments'),
-              segments: [
-                for (final s in ThingsSegment.values)
-                  AscentSegment(
-                    key: ValueKey('things_segment_${s.name}'),
-                    value: s,
-                    label: s.label,
-                  ),
-              ],
-              selected: _segment,
-              onChanged: _selectSegment,
-            ),
+    return AscentBackdrop(
+      tone: BackdropTone.things,
+      child: AscentScaffold(
+        title: 'Things',
+        largeTitle: true,
+        showBackButton: false,
+        // Its own calm sky backdrop with a faint doodle, like Mind and Riya;
+        // the list sits straight on it.
+        backgroundColor: Colors.transparent,
+        actions: [
+          const CaptureButton.nav(),
+          AscentButton.icon(
+            icon: _showSearch ? AppIcons.searchOff : AppIcons.search,
+            tooltip: _showSearch ? 'Close search' : 'Search things',
+            semanticLabel: _showSearch ? 'Close search' : 'Search things',
+            onPressed: _toggleSearch,
           ),
-          if (_showSearch)
+          // Calendar, reminders and history in one labelled menu, so the
+          // bar never shows a row of puzzling icons.
+          AscentButton.icon(
+            key: const ValueKey('things_more_button'),
+            icon: AppIcons.moreHoriz,
+            tooltip: 'Calendar, reminders, history',
+            semanticLabel: 'More: calendar, reminders and history',
+            onPressed: _moreMenu,
+          ),
+        ],
+        body: Column(
+          children: [
+            // Fixed: segments and search stay put; only the list card scrolls.
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: _buildSearch(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: AscentSegmentedControl<ThingsSegment>(
+                key: const ValueKey('things_segments'),
+                segments: [
+                  for (final s in ThingsSegment.values)
+                    AscentSegment(
+                      key: ValueKey('things_segment_${s.name}'),
+                      value: s,
+                      label: s.label,
+                    ),
+                ],
+                selected: _segment,
+                onChanged: _selectSegment,
+              ),
             ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _ListCard(
-                child: CustomScrollView(
-                  key: ValueKey('things_list_${_segment.name}'),
-                  physics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
+            if (_showSearch)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: _buildSearch(),
+              ),
+            // The list lies on the backdrop (no box) and fades out under the
+            // quick add instead of ending in a hard edge.
+            Expanded(
+              child: ScrollEdgeFade(
+                extent: 20,
+                child: Scrollbar(
+                  thickness: 3,
+                  radius: const Radius.circular(999),
+                  child: CustomScrollView(
+                    key: ValueKey('things_list_${_segment.name}'),
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+                    slivers: [
+                      ...content,
+                      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                    ],
                   ),
-                  slivers: [
-                    ...content,
-                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
-                  ],
                 ),
               ),
             ),
-          ),
-          // Quick add on every list segment; Routines has its own plan
-          // controls.
-          if (_segment != ThingsSegment.routines)
-            SafeArea(
-              top: false,
-              // No strip of its own: the field sits straight on the page,
-              // like Mindspace's composer.
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                child: _buildComposer(context),
+            // Quick add on every list segment; Routines has its own plan
+            // controls.
+            if (_segment != ThingsSegment.routines)
+              SafeArea(
+                top: false,
+                // No strip of its own: the field sits straight on the page,
+                // like Mindspace's composer.
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                  child: _buildComposer(context),
+                ),
               ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The one card a list lives in: it fills the space it is given and the
-/// list scrolls inside it (thin rounded scrollbar, soft fade at the bottom),
-/// so the screen around it stays still.
-class _ListCard extends StatelessWidget {
-  const _ListCard({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = context.glass;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: g.surface,
-        borderRadius: AppGeometry.roundedr20,
-        border: Border.all(color: g.line),
-      ),
-      child: ClipRRect(
-        borderRadius: AppGeometry.roundedr20,
-        child: ScrollEdgeFade(
-          extent: 20,
-          child: Scrollbar(
-            thickness: 3,
-            radius: const Radius.circular(999),
-            child: child,
-          ),
+          ],
         ),
       ),
     );
   }
+
+  Future<void> _moreMenu() async {
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Things',
+      actions: const [
+        AscentAction('calendar', 'Calendar', AppIcons.calendarMonth),
+        AscentAction('reminders', 'Reminders', AppIcons.notificationsNone),
+        AscentAction('history', 'History', AppIcons.history),
+      ],
+    );
+    if (!mounted || pick == null) return;
+    context.push(switch (pick) {
+      'calendar' => '/calendar?scope=things',
+      'reminders' => '/reminders',
+      _ => '/history',
+    });
+  }
+}
+
+/// A day-part heading that sticks to the top of the list while its rows
+/// scroll; a soft frosted strip keeps it readable over the rows.
+class _StickyHeader extends SliverPersistentHeaderDelegate {
+  _StickyHeader({required this.child});
+  final Widget child;
+
+  static const _height = 52.0;
+
+  @override
+  double get minExtent => _height;
+  @override
+  double get maxExtent => _height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    final bg = AscentBackdrop.bottomOf(context, BackdropTone.things);
+    final header = Container(
+      color: overlaps ? bg.withValues(alpha: .88) : null,
+      padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
+      alignment: Alignment.centerLeft,
+      child: child,
+    );
+    // Frosted only while it sits over rows; at rest it is just the heading.
+    if (!overlaps) return header;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: header,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(_StickyHeader old) => old.child != child;
 }

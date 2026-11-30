@@ -72,11 +72,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Find calendar button
-        final calButton = find.byKey(const ValueKey('things_calendar_button'));
-        expect(calButton, findsOneWidget);
-
-        await tester.tap(calButton);
+        // Calendar lives in the More menu.
+        await tester.tap(find.byKey(const ValueKey('things_more_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Calendar'));
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);

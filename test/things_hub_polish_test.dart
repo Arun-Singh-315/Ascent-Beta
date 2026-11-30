@@ -135,6 +135,19 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('rows stay quiet: no star unless starred; one More menu', (
+    tester,
+  ) async {
+    await pump(tester, [_row(1, 'Buy groceries', planned: _day(0))]);
+    expect(
+      find.byKey(const ValueKey('activity_priority_task_1')),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('things_more_button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('things_calendar_button')), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('Today progress ignores undated Anytime things', (tester) async {
     await pump(tester, [
       _row(1, 'Buy groceries', planned: _day(0)),
@@ -146,7 +159,11 @@ void main() {
       ),
       _row(3, 'Renew passport'),
     ]);
-    expect(find.text('1 left · 1 done'), findsOneWidget);
+    expect(find.textContaining('1 left', findRichText: true), findsOneWidget);
+    expect(
+      find.textContaining('1 done today', findRichText: true),
+      findsOneWidget,
+    );
     await unmount(tester);
   });
 
