@@ -63,6 +63,9 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
   bool _showSearch = false;
   bool _moving = false;
   final FocusNode _composerFocusNode = FocusNode();
+
+  /// Day parts opened past their fold (medicine starts folded).
+  final _openParts = <DayPart>{};
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _anytimeController = TextEditingController();
   bool _savingAnytime = false;
@@ -352,34 +355,122 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
     };
     // One group per part of the day; its header sticks to the top while
     // its rows scroll, so with a long list you always know where you are.
-    // Rows are still built lazily (thousands stay smooth).
+    // Medicine folds into its heading (taken, next dose); any other part
+    // with many things shows the first few and "Show N more".
+    const fold = 6, preview = 5;
+    String timeOf(TodayActivityItem a) {
+      final at = a.scheduledTime ?? a.plannedDate;
+      return at == null
+          ? ''
+          : MaterialLocalizations.of(
+              context,
+            ).formatTimeOfDay(TimeOfDay.fromDateTime(at));
+    }
+
     return SliverMainAxisGroup(
       key: const ValueKey('things_day_board'),
       slivers: [
         for (final (part, rows) in parts)
-          SliverMainAxisGroup(
-            key: ValueKey('things_part_${part.name}'),
-            slivers: [
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _StickyHeader(
-                  child: GroupHeader(
-                    icon: icon(part),
-                    tint: tint(part),
-                    title: part.label,
-                    count: rows.length,
+          () {
+            final medicine = part == DayPart.medicine;
+            final open = _openParts.contains(part);
+            final folded = medicine
+                ? !open && rows.length > 2
+                : !open && rows.length > fold;
+            final shown = !folded
+                ? rows
+                : medicine
+                ? const <TodayActivityItem>[]
+                : rows.take(preview).toList();
+            final taken = rows
+                .where((a) => a.status == TodayActivityStatus.done)
+                .length;
+            final next = rows
+                .where((a) => a.status != TodayActivityStatus.done)
+                .firstOrNull;
+            void toggle() {
+              HapticFeedback.selectionClick();
+              setState(
+                () => open ? _openParts.remove(part) : _openParts.add(part),
+              );
+            }
+
+            return SliverMainAxisGroup(
+              key: ValueKey('things_part_${part.name}'),
+              slivers: [
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _StickyHeader(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: medicine && rows.length > 2 ? toggle : null,
+                      child: GroupHeader(
+                        icon: icon(part),
+                        tint: tint(part),
+                        title: part.label,
+                        count: medicine ? null : rows.length,
+                        trailing: !medicine
+                            ? null
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      [
+                                        '$taken/${rows.length}',
+                                        if (next != null && folded)
+                                          'next ${timeOf(next)}',
+                                      ].join(' · '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AscentTextStyles.caption.copyWith(
+                                        color: context.glass.inkMuted,
+                                      ),
+                                    ),
+                                  ),
+                                  AscentButton.icon(
+                                    key: const ValueKey('things_medicine_fold'),
+                                    icon: folded
+                                        ? AppIcons.keyboardArrowDown
+                                        : AppIcons.keyboardArrowUp,
+                                    tooltip: folded
+                                        ? 'Show doses'
+                                        : 'Fold doses',
+                                    onPressed: rows.length > 2 ? toggle : null,
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                sliver: SliverList.builder(
-                  itemCount: rows.length,
-                  itemBuilder: (_, i) => _row(rows[i]),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  sliver: SliverList.builder(
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) => _row(shown[i]),
+                  ),
                 ),
-              ),
-            ],
-          ),
+                if (folded && !medicine)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(52, 2, 16, 6),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: AscentButton.ghost(
+                          key: ValueKey('things_more_${part.name}'),
+                          label: 'Show ${rows.length - preview} more',
+                          icon: AppIcons.keyboardArrowDown,
+                          iconAtEnd: true,
+                          compact: true,
+                          onPressed: toggle,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          }(),
       ],
     );
   }

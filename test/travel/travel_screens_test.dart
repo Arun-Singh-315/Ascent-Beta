@@ -197,7 +197,7 @@ void main() {
     await tearDownAll(t);
   });
 
-  testWidgets('a place opens as a story: Back / Next through its cards', (
+  testWidgets('a place is one page; Add note jumps to the note', (
     t,
   ) async {
     await setUpWith();
@@ -208,9 +208,9 @@ void main() {
     await t.tap(find.text('go'));
     await flush(t);
     expect(find.text('Fort Aguada'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('place_next')));
+    expect(find.byKey(const ValueKey('place_next')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('visit_add_note')));
     await flush(t);
-    expect(find.byKey(const ValueKey('visit_write_note')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('visit_write_note')));
     await flush(t);
     await t.enterText(
@@ -223,9 +223,7 @@ void main() {
       (await t.runAsync(() => travel.visit(id)))!.note,
       'Sunset from the walls',
     );
-    await t.tap(find.byKey(const ValueKey('place_back')));
-    await flush(t);
-    expect(find.byKey(const ValueKey('visit_add_bill')), findsOneWidget);
+    expect(find.text('Sunset from the walls'), findsOneWidget);
     await tearDownAll(t);
   });
 

@@ -89,8 +89,8 @@ const _kinds = <(String?, String)>[
   (null, 'Other'),
 ];
 
-/// A place, told as a story: one card at a time (the place, your note,
-/// photos, the money spent there, who was there) with Back / Next.
+/// A place on one scrolling page: the place, your note, photos, the money
+/// spent there and who was there.
 class PlaceStory extends ConsumerStatefulWidget {
   const PlaceStory({
     super.key,
@@ -123,8 +123,9 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
   bool _locating = false;
   HereProblem? _problem;
   List<PlaceGuess> _guesses = const [];
-  final _page = PageController();
-  int _index = 0;
+
+  /// One key per section, so the next-step buttons scroll straight to it.
+  final _sections = {for (final c in _Card.values) c: GlobalKey()};
   final _manual = TextEditingController();
   final _note = TextEditingController();
   final _noteFocus = FocusNode();
@@ -139,7 +140,6 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
 
   @override
   void dispose() {
-    _page.dispose();
     _manual.dispose();
     _note.dispose();
     _noteFocus.dispose();
@@ -194,24 +194,20 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
     if (trip != null) _Card.people,
   ];
 
-  void _go(int i, int count) {
-    if (i < 0) return;
-    if (i >= count) {
-      Navigator.of(context).maybePop();
-      return;
-    }
+  /// Scrolls to a section (the page is one long scroll, no paging).
+  void _jump(_Card c) {
     HapticFeedback.selectionClick();
     FocusScope.of(context).unfocus();
-    _page.animateToPage(
-      i,
+    final ctx = _sections[c]?.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : const Duration(milliseconds: 280),
+          : const Duration(milliseconds: 320),
       curve: Curves.easeOutCubic,
     );
   }
-
-  void _jump(_Card c, List<_Card> cards) => _go(cards.indexOf(c), cards.length);
 
   Future<void> _more(VisitRow v) async {
     final pick = await showAscentActionMenu<String>(
@@ -304,8 +300,6 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
     final photos = ref.watch(visitPhotosProvider(visit.id)).value ?? const [];
     final bills = ref.watch(visitBillsProvider(visit.id)).value ?? const [];
     final cards = _cards(trip);
-    final last = _index == cards.length - 1;
-    final kindTint = KindTints.of(visit.kind, dark: context.glass.isDark);
 
     Widget card(_Card c) => switch (c) {
       _Card.place => _PlaceCard(
@@ -318,7 +312,7 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
         photos: photos.length,
         bills: bills.length,
         onRename: () => _rename(visit),
-        onNext: (to) => _jump(to, cards),
+        onNext: _jump,
       ),
       _Card.note => _NoteCard(
         visit: visit,
@@ -343,94 +337,62 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
       _Card.people => _PeopleCard(visit: visit, trip: trip!),
     };
 
+    // One scrolling page: the place first, then its note, photos, money
+    // and people. One way back (top left), one menu (top right); no paging
+    // and no Back / Next to hunt for.
     return Scaffold(
       backgroundColor: t.canvas,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Close, story bars and More.
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
               child: Row(
                 children: [
                   AscentButton.icon(
                     key: const ValueKey('place_close'),
-                    icon: AppIcons.close,
-                    tooltip: 'Close',
+                    icon: AppIcons.arrowBack,
+                    tooltip: 'Back',
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        for (var k = 0; k < cards.length; k++) ...[
-                          if (k > 0) const SizedBox(width: 4),
-                          Expanded(
-                            child: Container(
-                              height: 4,
-                              decoration: BoxDecoration(
-                                color: k <= _index ? kindTint : t.lineFaint,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                  const Spacer(),
                   AscentButton.icon(
                     key: const ValueKey('place_more'),
                     icon: AppIcons.moreHoriz,
-                    tooltip: 'More',
+                    tooltip: 'Rename, change kind, delete',
                     onPressed: () => _more(visit),
                   ),
                 ],
               ),
             ),
             Expanded(
-              child: PageView(
-                controller: _page,
-                onPageChanged: (i) => setState(() => _index = i),
+              child: ListView(
+                key: const ValueKey('place_page'),
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  16,
+                  32 + MediaQuery.paddingOf(context).bottom,
+                ),
                 children: [
-                  for (final c in cards)
-                    ListView(
-                      key: ValueKey('place_card_${c.name}'),
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                      children: [card(c)],
+                  for (final (i, c) in cards.indexed) ...[
+                    if (i > 0) ...[
+                      const SizedBox(height: 28),
+                      Divider(height: 1, color: t.lineFaint),
+                      const SizedBox(height: 20),
+                    ],
+                    KeyedSubtree(
+                      key: _sections[c],
+                      child: KeyedSubtree(
+                        key: ValueKey('place_card_${c.name}'),
+                        child: card(c),
+                      ),
                     ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: AscentButton.outlined(
-                      key: const ValueKey('place_back'),
-                      label: 'Back',
-                      icon: AppIcons.arrowBack,
-                      expanded: true,
-                      onPressed: _index == 0
-                          ? null
-                          : () => _go(_index - 1, cards.length),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 3,
-                    child: AscentButton.primary(
-                      key: const ValueKey('place_next'),
-                      label: last ? 'Done' : 'Next',
-                      icon: last ? AppIcons.check : AppIcons.arrowForward,
-                      iconAtEnd: !last,
-                      expanded: true,
-                      onPressed: () => _go(_index + 1, cards.length),
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),

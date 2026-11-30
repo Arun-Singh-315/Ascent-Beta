@@ -135,6 +135,32 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('medicine folds into one row; big parts show N more', (
+    tester,
+  ) async {
+    TodayActivityItem dose(int i) => TodayActivityItem(
+      id: 'task_${100 + i}',
+      title: 'Dose $i',
+      sourceType: 'medicine',
+      status: TodayActivityStatus.notStarted,
+      elapsedSecondsToday: 0,
+      categoryTag: 'Medicine',
+      linkedTaskId: 100 + i,
+      plannedDate: _day(0),
+    );
+    await pump(tester, [
+      for (var i = 0; i < 9; i++) _row(1 + i, 'Errand $i', planned: _day(0)),
+      for (var i = 0; i < 6; i++) dose(i),
+    ]);
+    expect(find.text('Dose 0'), findsNothing);
+    expect(find.textContaining('0/6'), findsOneWidget);
+    expect(find.textContaining('Show 4 more'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('things_medicine_fold')));
+    await tester.pumpAndSettle();
+    expect(find.text('Dose 0'), findsOneWidget);
+    await unmount(tester);
+  });
+
   testWidgets('rows stay quiet: no star unless starred; one More menu', (
     tester,
   ) async {

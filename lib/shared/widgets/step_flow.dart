@@ -28,8 +28,8 @@ class FlowStep {
 
 /// A guided, full-screen flow: one question per page, a progress bar with
 /// "Step 2 of 4", and a fixed bottom bar with **Back** and **Next**. The last
-/// page's button says what it does ("Start trip"). Back on the first page
-/// (and the top-left close) leaves the flow.
+/// page's button says what it does ("Start trip"). Cancel on the first page
+/// (or the phone's back) leaves the flow.
 ///
 /// The parent owns the answers and rebuilds the flow when they change, so
 /// [FlowStep.canContinue] stays current.
@@ -101,18 +101,12 @@ class _StepFlowState extends State<StepFlow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top: close, the flow's name and where you are.
+          // Top: the flow's name and where you are. Leaving is the bottom
+          // Cancel / Back (or the phone's back), so there is no second X.
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Row(
               children: [
-                AscentButton.icon(
-                  key: const ValueKey('step_flow_close'),
-                  icon: AppIcons.close,
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     widget.title,

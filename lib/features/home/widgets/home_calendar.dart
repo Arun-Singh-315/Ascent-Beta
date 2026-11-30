@@ -33,9 +33,21 @@ List<HomeAgendaEntry> homeAgendaFor(
   required List<Reminder> reminders,
   required List<Task> tasks,
   required List<Thought> thoughts,
+  Set<int> medicineTaskIds = const {},
 }) {
   bool same(DateTime a) =>
       a.year == day.year && a.month == day.month && a.day == day.day;
+  // Medicine doses fold into one line, so a long list of pills never
+  // pushes the rest of the day out of view.
+  final doses = tasks
+      .where(
+        (t) =>
+            medicineTaskIds.contains(t.id) &&
+            t.plannedDate != null &&
+            same(t.plannedDate!),
+      )
+      .toList();
+  final left = doses.where((t) => t.actualCompletedDate == null).length;
   final out = <HomeAgendaEntry>[
     for (final r in reminders)
       if (r.isActive && same(r.scheduledAt))
@@ -45,8 +57,18 @@ List<HomeAgendaEntry> homeAgendaFor(
           r.scheduledAt,
           '/reminders?reminder=${r.id}',
         ),
+    if (doses.isNotEmpty)
+      HomeAgendaEntry(
+        AppIcons.medication,
+        left == 0
+            ? 'Medicine · all ${doses.length} taken'
+            : 'Medicine · $left of ${doses.length} doses left',
+        null,
+        '/medicine',
+      ),
     for (final t in tasks)
-      if (t.actualCompletedDate == null &&
+      if (!medicineTaskIds.contains(t.id) &&
+          t.actualCompletedDate == null &&
           t.plannedDate != null &&
           same(t.plannedDate!))
         HomeAgendaEntry(
@@ -102,11 +124,18 @@ class _HomeCalendarState extends ConsumerState<HomeCalendar> {
     final reminders = ref.watch(allRemindersProvider).value ?? const [];
     final tasks = ref.watch(allTasksStreamProvider).value ?? const [];
     final thoughts = ref.watch(calendarThoughtsProvider).value ?? const [];
+    final medicineTaskIds = <int>{
+      for (final l
+          in ref.watch(todayMedicineLogsStreamProvider).value ??
+              const <MedicineLog>[])
+        ?l.linkedTaskId,
+    };
     List<HomeAgendaEntry> on(DateTime d) => homeAgendaFor(
       d,
       reminders: reminders,
       tasks: tasks,
       thoughts: thoughts,
+      medicineTaskIds: medicineTaskIds,
     );
     final agenda = on(selected);
     final dateKey = DateFormat('yyyy-MM-dd').format(selected);
