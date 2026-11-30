@@ -1,9 +1,7 @@
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_dialog.dart';
-import '../../shared/widgets/glass_surface.dart';
 import '../../shared/widgets/history_action.dart';
 import '../../shared/widgets/music_companion_card.dart';
-import '../../shared/widgets/scroll_card.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
@@ -25,6 +23,9 @@ import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/live_session_bar.dart';
 import '../today/add_activity_sheet.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
+import 'package:go_router/go_router.dart';
+import '../../app/theme/ascent_tokens.dart';
+import 'focus_rounds.dart';
 
 class FocusScreen extends ConsumerStatefulWidget {
   const FocusScreen({super.key});
@@ -34,13 +35,78 @@ class FocusScreen extends ConsumerStatefulWidget {
 }
 
 class _FocusScreenState extends ConsumerState<FocusScreen> {
-  bool _showStats = false;
   final _addTaskController = TextEditingController();
+
+  // Rounds: the session's elapsed seconds when this round began, which
+  // round it is, and the break between rounds.
+  int? _sessionId;
+  int _roundBase = 0;
+  int _round = 1;
+  DateTime? _breakEnds;
+  Timer? _breakTick;
+  bool _ending = false;
 
   @override
   void dispose() {
     _addTaskController.dispose();
+    _breakTick?.cancel();
     super.dispose();
+  }
+
+  /// A new session starts at round 1; a different one resets the rounds.
+  void _trackSession(TimeTrackingState s) {
+    final id = s.activeSession?.id;
+    if (id == _sessionId) return;
+    _sessionId = id;
+    _roundBase = s.elapsedSeconds;
+    _round = 1;
+    _endBreak();
+  }
+
+  /// The round's length is up: pause, cheer, and start the breather.
+  Future<void> _roundDone(FocusMode mode) async {
+    if (_ending) return;
+    _ending = true;
+    HapticFeedback.heavyImpact();
+    await ref.read(timeTrackingProvider.notifier).pauseSession();
+    if (!mounted) return;
+    setState(() {
+      _ending = false;
+      _breakEnds = DateTime.now().add(Duration(minutes: mode.breakMinutes));
+    });
+    _breakTick?.cancel();
+    _breakTick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_breakLeft <= 0) {
+        HapticFeedback.mediumImpact();
+        _breakTick?.cancel();
+      }
+      setState(() {});
+    });
+    AscentSnackBar.applaud(
+      context,
+      message: 'Round $_round done. Breathe for ${mode.breakMinutes} min.',
+    );
+  }
+
+  int get _breakLeft => _breakEnds == null
+      ? 0
+      : _breakEnds!.difference(DateTime.now()).inSeconds.clamp(0, 1 << 20);
+
+  void _endBreak() {
+    _breakTick?.cancel();
+    _breakEnds = null;
+  }
+
+  Future<void> _nextRound() async {
+    HapticFeedback.lightImpact();
+    final elapsed = ref.read(timeTrackingProvider).elapsedSeconds;
+    setState(() {
+      _endBreak();
+      _round++;
+      _roundBase = elapsed;
+    });
+    await ref.read(timeTrackingProvider.notifier).resumeSession();
   }
 
   String _formatDuration(int seconds) {
@@ -141,18 +207,27 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                   .focusSecondsRemaining(tracking.activeSession!.id) >
               0) {
         if (mounted) {
-          AscentSnackBar.show(context, message: 'The activity target has changed. Keep focusing to complete it.');
+          AscentSnackBar.show(
+            context,
+            message:
+                'The activity target has changed. Keep focusing to complete it.',
+          );
         }
         return;
       }
       ref.invalidate(todayFocusTaskProvider);
       if (mounted) {
-        AscentSnackBar.show(context, message: linkedTask != null &&
-                      linkedTask.estimatedMinutes != null &&
-                      linkedTask.estimatedMinutes! > 0 &&
-                      !taskCompleted
-                  ? 'Session saved ($totalTime). Keep focusing until "$taskTitle" reaches its ${linkedTask.estimatedMinutes}-minute target.'
-                  : 'Session completed for "$taskTitle" ($totalTime)', duration: const Duration(seconds: 2));
+        AscentSnackBar.show(
+          context,
+          message:
+              linkedTask != null &&
+                  linkedTask.estimatedMinutes != null &&
+                  linkedTask.estimatedMinutes! > 0 &&
+                  !taskCompleted
+              ? 'Session saved ($totalTime). Keep focusing until "$taskTitle" reaches its ${linkedTask.estimatedMinutes}-minute target.'
+              : 'Session completed for "$taskTitle" ($totalTime)',
+          duration: const Duration(seconds: 2),
+        );
         if (Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
         }
@@ -330,90 +405,57 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       totalLoggedTodaySeconds += trackingState.elapsedSeconds;
     }
 
-    final g = context.glass;
+    _trackSession(trackingState);
+    final mode = ref.watch(focusModeProvider);
+    final taskTarget = _targetSeconds(
+      trackingState.activeSession?.linkedTaskId,
+      todayTasks.value ?? const <Task>[],
+    );
+    // A task with its own length keeps that target; otherwise the mode's
+    // rounds pace the session.
+    final roundTarget = taskTarget == null && mode.rounds
+        ? _roundBase + mode.minutes * 60
+        : null;
+    if (roundTarget != null &&
+        trackingState.isRunning &&
+        _breakEnds == null &&
+        trackingState.elapsedSeconds >= roundTarget) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _roundDone(mode));
+    }
+    final upNext = (todayTasks.value ?? const <Task>[])
+        .where(
+          (t) =>
+              t.actualCompletedDate == null &&
+              (t.estimatedMinutes ?? 0) > 0 &&
+              t.id != trackingState.activeSession?.linkedTaskId,
+        )
+        .take(3)
+        .toList();
 
     return AscentScaffold(
-      title: 'Focus Timer',
-      subtitle: 'One thing at a time',
-      actions: [
-        const HistoryAction(module: 'focus'),
-        IconButton(
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            setState(() => _showStats = !_showStats);
-          },
-          icon: Icon(
-            _showStats ? AppIcons.barChart : AppIcons.barChart,
-            color: _showStats ? g.clay : g.inkMuted,
-          ),
-          tooltip: 'Today\'s stats',
-        ),
-      ],
+      title: 'Focus',
+      actions: const [HistoryAction(module: 'focus')],
       body: LayoutBuilder(
         builder: (context, box) {
           // One view on a normal phone: the clock stays put and today's
           // tasks scroll inside their own card. Short screens and large
           // text scroll the page instead.
-          final fill =
-              box.maxHeight >= 600 &&
-              MediaQuery.textScalerOf(context).scale(1) < 1.3;
           final top = <Widget>[
-            // ── Today across all tasks strip ───────────────────────────
-            GlassSurface(
-              radius: 14,
-              fillColor: g.isDark ? g.elevated : g.fill.withValues(alpha: 0.5),
-              customBorder: Border.all(
-                color: g.line.withValues(alpha: 0.25),
-                width: 1.0,
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s16,
-                vertical: AppSpace.s12,
-              ),
-              child: Row(
-                children: [
-                  Icon(AppIcons.schedule, size: 16, color: g.clay),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Today across all tasks:',
-                    style: AscentTextStyles.bodySmall.copyWith(
-                      color: g.inkMuted,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    _formatHoursAndMinutes(totalLoggedTodaySeconds),
-                    style: AppTypography.jetBrainsMonoInheritedRegular72(
-                      textStyle: AscentTextStyles.labelMedium.copyWith(
-                        color: g.clay,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    ' logged',
-                    style: AscentTextStyles.bodySmall.copyWith(
-                      color: g.inkMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // ── Big Clock ──────────────────────────────────────────────
-            _BigClockCard(
+            _FocusHero(
               trackingState: trackingState,
               formatDuration: _formatDuration,
-              targetSeconds: _targetSeconds(
-                trackingState.activeSession?.linkedTaskId,
-                todayTasks.value ?? const <Task>[],
-              ),
+              taskTarget: taskTarget,
+              roundBase: _roundBase,
+              round: _round,
+              mode: mode,
+              breakLeft: _breakEnds == null ? null : _breakLeft,
+              todayTotal: _formatHoursAndMinutes(totalLoggedTodaySeconds),
               onStart: () => showStartSessionSheet(context, ref),
               onPause: () =>
                   ref.read(timeTrackingProvider.notifier).pauseSession(),
               onResume: () =>
                   ref.read(timeTrackingProvider.notifier).resumeSession(),
+              onNextRound: _nextRound,
               onSwitchTask: () {
                 final tasks = todayTasks.value ?? [];
                 _showSwitchTaskSheet(context, tasks);
@@ -422,25 +464,25 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                 final title =
                     trackingState.activeSession?.label ?? 'Current session';
                 final totalTime = _formatDuration(trackingState.elapsedSeconds);
+                setState(_endBreak);
                 _confirmCompleteSession(title, totalTime);
               },
             ),
-
-            const SizedBox(height: 10),
-
-            // ── Focus Audio Dock / Study Soundtrack ───────────────────
-            const MusicCompanionCard(),
-
-            const SizedBox(height: 16),
-
-            // ── Stats Panel ──────────────────────────────────────────
-            if (_showStats) ...[
-              _StatsPanel(
-                todayTasksAsync: todayTasksAsync,
-                formatMinutes: _formatMinutes,
+            const SizedBox(height: 12),
+            // Things with a length, one tap to focus on them.
+            if (upNext.isNotEmpty) ...[
+              _UpNextStrip(
+                tasks: upNext,
+                onStart: (task) => ref
+                    .read(timeTrackingProvider.notifier)
+                    .switchToTask(title: task.title, taskId: task.id),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
             ],
+            FocusWeekCard(onOpen: () => context.push('/history?module=focus')),
+            const SizedBox(height: 12),
+            const MusicCompanionCard(),
+            const SizedBox(height: 16),
 
             // ── Today's Tasks ────────────────────────────────────────
             Row(
@@ -552,46 +594,22 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                   ),
                 );
               }).toList();
-              if (!fill) return Column(children: rows);
-              return ScrollCard(
-                key: const ValueKey('focus_tasks_list'),
-                bare: true,
-                fill: true,
-                divider: false,
-                fadeColor: g.bg,
-                itemCount: rows.length,
-                itemBuilder: (_, i) => rows[i],
-              );
+              return Column(children: rows);
             },
           );
           final add = _AddTaskRow(
             controller: _addTaskController,
             onAdd: _addTaskForToday,
           );
-          if (!fill) {
-            return ListView(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20),
-              children: [
-                ...top,
-                tasks,
-                const SizedBox(height: 12),
-                add,
-                const SizedBox(height: 32),
-              ],
-            );
-          }
-          return Padding(
+          return ListView(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ...top,
-                Expanded(child: tasks),
-                const SizedBox(height: 12),
-                add,
-                const SizedBox(height: 16),
-              ],
-            ),
+            children: [
+              ...top,
+              tasks,
+              const SizedBox(height: 12),
+              add,
+              const SizedBox(height: 32),
+            ],
           );
         },
       ),
@@ -611,142 +629,172 @@ final _todayTasksProvider = StreamProvider.family<List<Task>, DateTime>((
 
 // ── Big Clock Card ─────────────────────────────────────────────────────────────
 
-class _BigClockCard extends StatelessWidget {
-  final TimeTrackingState trackingState;
-  final String Function(int) formatDuration;
-  final int? targetSeconds;
-  final VoidCallback onStart;
-  final VoidCallback onPause;
-  final VoidCallback onResume;
-  final VoidCallback onSwitchTask;
-  final VoidCallback onComplete;
-
-  const _BigClockCard({
+class _FocusHero extends StatelessWidget {
+  const _FocusHero({
     required this.trackingState,
     required this.formatDuration,
+    required this.taskTarget,
+    required this.roundBase,
+    required this.round,
+    required this.mode,
+    required this.breakLeft,
+    required this.todayTotal,
     required this.onStart,
     required this.onPause,
     required this.onResume,
+    required this.onNextRound,
     required this.onSwitchTask,
     required this.onComplete,
-    this.targetSeconds,
   });
+
+  final TimeTrackingState trackingState;
+  final String Function(int) formatDuration;
+  final int? taskTarget;
+  final int roundBase, round;
+  final FocusMode mode;
+  final int? breakLeft;
+  final String todayTotal;
+  final VoidCallback onStart,
+      onPause,
+      onResume,
+      onNextRound,
+      onSwitchTask,
+      onComplete;
 
   @override
   Widget build(BuildContext context) {
-    final isRunning = trackingState.isRunning;
-    final isPaused = trackingState.isPaused;
-    final hasSession = trackingState.activeSession != null;
+    final t = context.tokens;
+    final session = trackingState.activeSession;
+    final running = trackingState.isRunning;
+    final paused = trackingState.isPaused;
     final elapsed = trackingState.elapsedSeconds;
-    final g = context.glass;
-    final target = targetSeconds;
-    final hasTarget = hasSession && target != null && target > 0;
-    final progress = hasTarget
-        ? (elapsed / target).clamp(0.0, 1.0)
-        : (hasSession ? (elapsed % 60) / 60.0 : 0.0);
-    final remaining = hasTarget ? (target - elapsed).clamp(0, target) : 0;
+    final onBreak = breakLeft != null;
+    final rounds = session != null && taskTarget == null && mode.rounds;
+    // What the ring measures: the task's target, this round, or a minute.
+    final (int? goal, int done) = taskTarget != null
+        ? (taskTarget, elapsed)
+        : rounds
+        ? (mode.minutes * 60, elapsed - roundBase)
+        : (null, elapsed);
+    final progress = session == null
+        ? 0.0
+        : goal != null
+        ? done / goal
+        : (elapsed % 60) / 60;
+    final left = goal == null ? 0 : (goal - done).clamp(0, goal);
+    final big = session == null
+        ? (mode.rounds ? formatDuration(mode.minutes * 60) : '00:00')
+        : goal != null
+        ? formatDuration(left)
+        : formatDuration(elapsed);
+    final caption = session == null
+        ? 'Today $todayTotal'
+        : paused && !onBreak
+        ? 'Paused'
+        : goal != null
+        ? (left > 0 ? 'left · ${formatDuration(elapsed)} total' : 'Done')
+        : 'Focusing';
 
-    return GlassSurface(
-      radius: 28,
-      fillColor: g.isDark ? g.elevated : g.fill.withValues(alpha: 0.65),
-      customBorder: Border.all(
-        color: g.line.withValues(alpha: 0.3),
-        width: 1.0,
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.s20,
-        vertical: AppSpace.s24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Task label
-          Text(
-            hasSession
-                ? trackingState.activeSession!.label
-                : 'Ready when you are',
-            style: AscentTextStyles.bodyMedium.copyWith(
-              color: hasSession ? g.ink : g.inkMuted,
-              fontWeight: hasSession ? FontWeight.w600 : FontWeight.w400,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppSpace.s20),
-
-          // Progress ring with the clock inside
-          SizedBox(
-            width: 240,
-            height: 240,
-            child: Stack(
-              alignment: Alignment.center,
+    final Widget centre = onBreak
+        ? BreathingBreak(secondsLeft: breakLeft!)
+        : FocusRing(
+            progress: progress,
+            color: paused ? t.warning : t.action,
+            breathing: running,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween<double>(end: progress),
-                  duration: const Duration(milliseconds: 350),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, value, _) => CustomPaint(
-                    size: const Size.square(240),
-                    painter: _FocusRingPainter(
-                      progress: value,
-                      track: g.line.withValues(alpha: 0.35),
-                      color: isPaused ? g.amber : g.clay,
-                      active: hasSession,
+                Semantics(
+                  label: goal != null ? 'Time left' : 'Focus time',
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      big,
+                      key: const ValueKey('focus_clock'),
+                      style: AscentTextStyles.focusTimer.copyWith(
+                        color: paused ? t.labelSecondary : t.label,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 36),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Semantics(
-                        label: 'Focus time',
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            hasSession ? formatDuration(elapsed) : '00:00',
-                            style: AscentTextStyles.focusTimer.copyWith(
-                              color: isPaused
-                                  ? g.inkMuted
-                                  : (hasSession ? g.ink : g.inkSecondary),
-                              letterSpacing: 1.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        isPaused
-                            ? 'Paused'
-                            : hasTarget
-                            ? (remaining > 0
-                                  ? '${formatDuration(remaining)} left'
-                                  : 'Target reached')
-                            : (isRunning ? 'Focusing' : 'No session'),
-                        style: AscentTextStyles.bodySmall.copyWith(
-                          color: isPaused ? g.amber : g.inkMuted,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 4),
+                Text(
+                  caption,
+                  textAlign: TextAlign.center,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: paused ? t.warning : t.labelSecondary,
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpace.s24),
+          );
 
-          // Controls
-          if (!hasSession)
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: t.separator),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            session?.label ?? 'What will you focus on?',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: AscentTextStyles.label.copyWith(
+              color: session == null ? t.labelSecondary : t.label,
+            ),
+          ),
+          if (rounds) ...[
+            const SizedBox(height: 8),
+            FocusRoundDots(round: round),
+          ],
+          const SizedBox(height: 14),
+          AnimatedSwitcher(
+            duration: Duration(
+              milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 350,
+            ),
+            child: KeyedSubtree(key: ValueKey(onBreak), child: centre),
+          ),
+          const SizedBox(height: 18),
+          if (session == null) ...[
+            const FocusModePicker(),
+            const SizedBox(height: 16),
             AscentButton.primary(
-              label: 'Start Focus Session',
+              key: const ValueKey('focus_start'),
+              label: 'Start focus',
               icon: AppIcons.playArrow,
-              compact: true,
+              expanded: true,
               onPressed: () {
                 HapticFeedback.selectionClick();
                 onStart();
               },
+            ),
+          ] else if (onBreak)
+            Row(
+              children: [
+                Expanded(
+                  child: AscentButton.secondary(
+                    key: const ValueKey('focus_finish'),
+                    label: 'Finish',
+                    icon: AppIcons.check,
+                    onPressed: onComplete,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AscentButton.primary(
+                    key: const ValueKey('focus_next_round'),
+                    label: breakLeft! > 0 ? 'Skip break' : 'Next round',
+                    icon: AppIcons.playArrow,
+                    onPressed: onNextRound,
+                  ),
+                ),
+              ],
             )
           else
             Row(
@@ -759,23 +807,92 @@ class _BigClockCard extends StatelessWidget {
                 ),
                 const SizedBox(width: AppSpace.s24),
                 _RoundControl(
-                  icon: isRunning
-                      ? AppIcons.pause
-                      : AppIcons.playArrow,
-                  tooltip: isRunning ? 'Pause' : 'Resume',
+                  icon: running ? AppIcons.pause : AppIcons.playArrow,
+                  tooltip: running ? 'Pause' : 'Resume',
                   primary: true,
-                  onTap: isRunning ? onPause : onResume,
+                  onTap: running ? onPause : onResume,
                 ),
                 const SizedBox(width: AppSpace.s24),
                 _RoundControl(
                   icon: AppIcons.check,
-                  tooltip: 'Complete session',
+                  tooltip: 'Finish session',
                   onTap: onComplete,
                 ),
               ],
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Today's things that have a length: tap one to start focusing on it.
+class _UpNextStrip extends StatelessWidget {
+  const _UpNextStrip({required this.tasks, required this.onStart});
+  final List<Task> tasks;
+  final ValueChanged<Task> onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            'Focus on next',
+            style: AscentTextStyles.label.copyWith(color: t.label),
+          ),
+        ),
+        for (final task in tasks)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: t.surface,
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: t.separator),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: ValueKey('focus_next_${task.id}'),
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  onStart(task);
+                },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      children: [
+                        Icon(AppIcons.playCircleOutline, color: t.action),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            task.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AscentTextStyles.row.copyWith(
+                              color: t.label,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${task.estimatedMinutes} min',
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -824,7 +941,9 @@ class _RoundControlState extends State<_RoundControl> {
             height: size,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: widget.primary ? g.clay : g.claySoft,
+              color: widget.primary
+                  ? context.tokens.actionFill
+                  : context.tokens.actionTint,
               border: widget.primary
                   ? null
                   : Border.all(
@@ -835,193 +954,11 @@ class _RoundControlState extends State<_RoundControl> {
             child: Icon(
               widget.icon,
               size: widget.primary ? 34 : 24,
-              color: widget.primary ? g.bg : g.ink,
+              color: widget.primary
+                  ? context.tokens.onAction
+                  : context.tokens.action,
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FocusRingPainter extends CustomPainter {
-  final double progress;
-  final Color track;
-  final Color color;
-  final bool active;
-
-  const _FocusRingPainter({
-    required this.progress,
-    required this.track,
-    required this.color,
-    required this.active,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 8.0;
-    final rect = Rect.fromLTWH(
-      stroke / 2,
-      stroke / 2,
-      size.width - stroke,
-      size.height - stroke,
-    );
-    final base = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..color = track;
-    canvas.drawArc(rect, 0, 6.283185307179586, false, base);
-    if (!active || progress <= 0) return;
-    final arc = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    canvas.drawArc(
-      rect,
-      -1.5707963267948966,
-      6.283185307179586 * progress,
-      false,
-      arc,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_FocusRingPainter old) =>
-      old.progress != progress ||
-      old.track != track ||
-      old.color != color ||
-      old.active != active;
-}
-
-// ── Stats Panel ────────────────────────────────────────────────────────────────
-
-class _StatsPanel extends ConsumerWidget {
-  final AsyncValue<List<TimeSession>> todayTasksAsync;
-  final String Function(int) formatMinutes;
-
-  const _StatsPanel({
-    required this.todayTasksAsync,
-    required this.formatMinutes,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final g = context.glass;
-    return todayTasksAsync.when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
-      data: (sessions) {
-        int studySeconds = 0;
-        int breakSeconds = 0;
-        for (final s in sessions) {
-          final dur = TimeSessionDao.computeActiveDurationSeconds(
-            s.startedAt,
-            s.endedAt ?? (s.status == 'running' ? DateTime.now() : s.startedAt),
-            s.pausedIntervals,
-          );
-          if (s.activityType.toLowerCase() == 'entertainment') {
-            breakSeconds += dur;
-          } else {
-            studySeconds += dur;
-          }
-        }
-
-        return GlassSurface(
-          radius: 18,
-          fillColor: g.isDark ? g.elevated : g.fill.withValues(alpha: 0.5),
-          customBorder: Border.all(
-            color: g.line.withValues(alpha: 0.25),
-            width: 1.0,
-          ),
-          padding: const EdgeInsets.all(AppSpace.s16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Today's Stats",
-                style: AscentTextStyles.labelMedium.copyWith(
-                  color: g.ink,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  _StatChip(
-                    label: 'Study',
-                    value: formatMinutes(studySeconds),
-                    color: g.clay,
-                    icon: AppIcons.school,
-                  ),
-                  const SizedBox(width: 10),
-                  _StatChip(
-                    label: 'Break',
-                    value: formatMinutes(breakSeconds),
-                    color: g.amber,
-                    icon: AppIcons.sportsEsports,
-                  ),
-                  const SizedBox(width: 10),
-                  _StatChip(
-                    label: 'Sessions',
-                    value: '${sessions.length}',
-                    color: g.sage,
-                    icon: AppIcons.repeat,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  final IconData icon;
-
-  const _StatChip({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final g = context.glass;
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s10,
-          vertical: AppSpace.s10,
-        ),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: g.isDark ? 0.12 : 0.08),
-          borderRadius: AppGeometry.roundedr12,
-          border: Border.all(color: color.withValues(alpha: 0.25), width: 1.0),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: AscentTextStyles.statMedium.copyWith(
-                color: g.ink,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            Text(
-              label,
-              style: AppTypeRoles.typeRole18.copyWith(color: g.inkMuted),
-            ),
-          ],
         ),
       ),
     );
