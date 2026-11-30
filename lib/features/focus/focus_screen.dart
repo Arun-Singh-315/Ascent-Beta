@@ -489,7 +489,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  "Today's Tasks",
+                  "Today's tasks",
                   style: AscentTextStyles.labelLarge.copyWith(
                     color: context.textPrimary,
                   ),
@@ -688,7 +688,7 @@ class _FocusHero extends StatelessWidget {
         ? formatDuration(left)
         : formatDuration(elapsed);
     final caption = session == null
-        ? 'Today $todayTotal'
+        ? (todayTotal == '0m' ? 'Ready when you are' : 'Today $todayTotal')
         : paused && !onBreak
         ? 'Paused'
         : goal != null
