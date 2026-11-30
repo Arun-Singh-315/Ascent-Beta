@@ -28,7 +28,7 @@ Modules in *Live* and *Grow* can be switched on or off by the user. Career tools
 The user must never think *"I'll fill this in later."* Every rule below serves this one.
 
 1. **Value in 10 seconds.** Every create flow can be finished with **one field** (usually a title) and one tap. Everything else is optional, has a smart default, and is shown progressively ("Add time", "Add reminder", "More options").
-2. **No required setup.** Onboarding has at most 3 screens and every screen is skippable. It asks only for a first name (optional) and theme. Never block entry behind profile, goals, permissions or data import.
+2. **Minimal required setup.** Onboarding has 5 short swipeable screens (welcome, name, birthday, look and starting features, done). **Name and birthday are required** (the user's call); everything else has a default. Never block entry behind goals, permissions or data import, and ask for permissions only as an optional button.
 3. **Ask at the moment of need.** Request permissions (notifications, location, health, biometrics) only when the user turns on the feature that needs them, with a one-line reason. If they refuse, the feature still works in a reduced form.
 4. **Smart defaults everywhere.** Time = next free 30-min slot, date = today, reminder = 10 min before, category = inferred from text, water goal = 2,000 ml, etc. Defaults are visible and editable in place.
 5. **Capture from anywhere.** One global capture entry (Home + / long-press / share sheet / Assistant) that accepts natural language ("call mom at 6", "idea: …", "spent 250 on lunch") and routes it to the right pillar, with Undo.
