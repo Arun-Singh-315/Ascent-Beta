@@ -12,7 +12,6 @@ import '../../app/theme/surface_tokens.dart';
 import 'package:flutter/rendering.dart'
     show RenderSliverMultiBoxAdaptor, SliverMultiBoxAdaptorParentData;
 import 'package:flutter/material.dart';
-import 'widgets/home_calendar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -178,7 +177,11 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       final notice = preferences.getString('ascent_restore_notice_v1');
       if (notice != null) {
         preferences.remove('ascent_restore_notice_v1');
-        AscentSnackBar.show(context, message: notice, duration: const Duration(seconds: 8));
+        AscentSnackBar.show(
+          context,
+          message: notice,
+          duration: const Duration(seconds: 8),
+        );
       }
     });
   }
@@ -336,16 +339,11 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                               child: HomePromiseSection(),
                             ),
 
-                          // Below the main features: Travel, then the week.
+                          // Below the main features: Travel. The week lives
+                          // behind the date chip at the top (Your days).
                           const HomeFeedEntrance(
                             index: 5,
                             child: HomeTravelCard(),
-                          ),
-                          // The week at a glance: reminders, to-dos and
-                          // thoughts by day.
-                          const HomeFeedEntrance(
-                            index: 6,
-                            child: HomeCalendar(),
                           ),
 
                           PlanningNotificationHandler(

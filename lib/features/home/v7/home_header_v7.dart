@@ -1,3 +1,5 @@
+import '../../calendar/your_days.dart';
+import '../../../shared/icons/app_icons.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -65,17 +67,16 @@ class HomeMasthead extends ConsumerWidget {
         children: [
           Row(
             children: [
+              // The date is the way into the calendar: tap for Your days.
               Expanded(
-                child: Text(
-                  DateFormat('EEEE, d MMMM').format(DateTime.now()),
-                  key: const ValueKey('home_date'),
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.labelSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
+                flex: 3,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _DateChip(total: total),
                 ),
               ),
-              const _WeatherWord(),
+              // Shrinks before the date chip does on a narrow phone.
+              const Flexible(child: _WeatherWord()),
               const _ThemeToggle(),
               const SizedBox(width: 6),
               _Avatar(initial: first.isEmpty ? null : first[0].toUpperCase()),
@@ -129,7 +130,12 @@ class _WeatherWord extends ConsumerWidget {
         minimumSize: const Size(44, 44),
         padding: const EdgeInsets.symmetric(horizontal: 8),
       ),
-      child: Text(label, style: AscentTextStyles.meta),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AscentTextStyles.meta,
+      ),
     );
   }
 }
@@ -768,6 +774,70 @@ class _Pill extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Mon 30 Nov · 6 things" with a calendar mark: opens Your days.
+class _DateChip extends StatelessWidget {
+  const _DateChip({required this.total});
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final label = [
+      DateFormat('EEE d MMM').format(DateTime.now()),
+      if (total > 0) '$total ${total == 1 ? 'thing' : 'things'}',
+    ].join(' · ');
+    return Semantics(
+      button: true,
+      label: 'Open your calendar, $label',
+      excludeSemantics: true,
+      child: InkWell(
+        key: const ValueKey('home_date'),
+        borderRadius: BorderRadius.circular(999),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          showYourDays(context);
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: t.actionTint,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(AppIcons.calendarMonth, size: 16, color: t.action),
+                    // Very tight (narrow phone, huge text): the icon alone.
+                    if (box.maxWidth >= 72) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.action,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
