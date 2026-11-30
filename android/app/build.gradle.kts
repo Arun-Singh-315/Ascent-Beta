@@ -46,6 +46,13 @@ android {
             applicationIdSuffix = if (providers.gradleProperty("ascentDeviceQa").orNull == "true") ".qa" else ".debug"
             versionNameSuffix = "-debug"
         }
+        // Profile: compiled ahead of time (smooth like release) but still
+        // debuggable, with the same package and key as debug, so it
+        // replaces the phone's install in place and keeps its data.
+        maybeCreate("profile").apply {
+            applicationIdSuffix = if (providers.gradleProperty("ascentDeviceQa").orNull == "true") ".qa" else ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     // Ensure 64-bit support (Flutter default already produces this; explicitly state it)

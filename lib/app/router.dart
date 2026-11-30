@@ -1,5 +1,6 @@
 import '../features/library/library_screen.dart';
 import '../features/briefing/briefing_screen.dart';
+import '../features/calendar/your_days.dart';
 import '../features/history/history_screen.dart';
 import '../features/today/things_hub_screen.dart';
 import 'theme/app_theme.dart';
@@ -98,13 +99,9 @@ final ascentRouter = GoRouter(
 
     GoRoute(
       path: AscentRoutes.calendar,
-      builder: (context, state) => RemindersScreen(
-        calendarOnly: true,
-        openCalendar: true,
-        thingsOnly: state.uri.queryParameters['scope'] == 'things',
-        initialCalendarDate: DateTime.tryParse(
-          state.uri.queryParameters['date'] ?? '',
-        ),
+      // One calendar everywhere (Home's date, You, Things, Riya).
+      builder: (context, state) => YourDaysScreen(
+        initial: DateTime.tryParse(state.uri.queryParameters['date'] ?? ''),
       ),
     ),
 

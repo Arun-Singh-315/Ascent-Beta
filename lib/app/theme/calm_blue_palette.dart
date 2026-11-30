@@ -236,4 +236,9 @@ abstract final class CalmBluePalette {
   static const logoBarLow = Color(0xFF8EB1EC);
   static const logoBarMid = Color(0xFFB8CFF3);
   static const logoBarHigh = Color(0xFFFFFFFF);
+
+  // The first-run tour: the veil, the spotlight rim and the card shadow.
+  static const tourScrim = Color(0xB3000000);
+  static const tourRim = Color(0xCCFFFFFF);
+  static const tourShadow = Color(0x33000000);
 }

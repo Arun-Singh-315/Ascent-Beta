@@ -44,22 +44,32 @@ void main() {
     }
   }
 
-  Future<void> pump(WidgetTester t, {bool dark = false, double scale = 1}) =>
-      t.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            theme: dark ? AscentTheme.dark() : AscentTheme.light(),
-            builder: (c, w) => MediaQuery(
-              data: MediaQuery.of(
-                c,
-              ).copyWith(textScaler: TextScaler.linear(scale)),
-              child: w!,
-            ),
-            home: const YourDaysScreen(),
+  Future<void> pump(
+    WidgetTester t, {
+    bool dark = false,
+    double scale = 1,
+  }) async {
+    if (t.view.physicalSize.width > 700) {
+      t.view.physicalSize = const Size(390, 1000);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+    }
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: dark ? AscentTheme.dark() : AscentTheme.light(),
+          builder: (c, w) => MediaQuery(
+            data: MediaQuery.of(
+              c,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: w!,
           ),
+          home: const YourDaysScreen(),
         ),
-      );
+      ),
+    );
+  }
 
   testWidgets('a day shows its summary and everything on it', (t) async {
     await t.runAsync(() async {
@@ -95,6 +105,79 @@ void main() {
     );
     await flush(t);
     expect(find.text('Nothing on this day yet.'), findsOneWidget);
+  });
+
+  testWidgets('arrows page the month; Week shows one row', (t) async {
+    await pump(t);
+    await flush(t);
+    final title = find.byKey(const ValueKey('days_month_title'));
+    final now = DateFormat('MMMM y').format(d0);
+    expect(t.widget<Text>(title).data, now);
+    await t.tap(find.byKey(const ValueKey('days_next')));
+    await t.pumpAndSettle();
+    expect(
+      t.widget<Text>(title).data,
+      DateFormat('MMMM y').format(DateTime(d0.year, d0.month + 1)),
+    );
+    expect(find.byKey(const ValueKey('days_today')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('days_today')));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(title).data, now);
+
+    await t.tap(find.text('Week'));
+    await t.pumpAndSettle();
+    final monday = d0.subtract(Duration(days: d0.weekday - 1));
+    final sunday = monday.add(const Duration(days: 6));
+    expect(
+      find.byKey(
+        ValueKey('days_cell_${DateFormat('yyyy-MM-dd').format(monday)}'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(
+        ValueKey(
+          'days_cell_${DateFormat('yyyy-MM-dd').format(sunday.add(const Duration(days: 1)))}',
+        ),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('Select days picks several and offers Add to-do', (t) async {
+    await pump(t);
+    await flush(t);
+    await t.tap(find.byKey(const ValueKey('days_select')));
+    await t.pump();
+    expect(find.text('1 day selected'), findsOneWidget);
+    final other = d0.weekday == DateTime.sunday
+        ? d0.subtract(const Duration(days: 1))
+        : d0.add(const Duration(days: 1));
+    await t.tap(
+      find.byKey(
+        ValueKey('days_cell_${DateFormat('yyyy-MM-dd').format(other)}'),
+      ),
+    );
+    await t.pump();
+    expect(find.text('2 days selected'), findsOneWidget);
+    expect(find.byKey(const ValueKey('days_add_to_days')), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await t.pump();
+    expect(find.byKey(const ValueKey('days_multi_bar')), findsNothing);
+  });
+
+  testWidgets('a day with things shows a dot under its date', (t) async {
+    await t.runAsync(
+      () => db.taskDao.insertTask(
+        TaskTableCompanion.insert(title: 'Gym', plannedDate: Value(d0)),
+      ),
+    );
+    await pump(t);
+    await flush(t);
+    final cell = find.byKey(
+      ValueKey('days_cell_${DateFormat('yyyy-MM-dd').format(d0)}'),
+    );
+    expect(t.getSemantics(cell).label, contains('1 thing'));
   });
 
   for (final dark in [false, true]) {

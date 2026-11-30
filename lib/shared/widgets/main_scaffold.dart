@@ -1,5 +1,6 @@
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
+import '../../features/tour/feature_tour.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -152,12 +153,15 @@ class _AscentTabBar extends StatelessWidget {
         children: [
           for (var i = 0; i < tabs.length; i++)
             Expanded(
-              child: _TabButton(
-                key: ValueKey('tab_${tabs[i].id}'),
-                item: tabs[i],
-                active: i == currentIndex,
-                centre: i == MainScaffold.assistantIndex,
-                onTap: () => onTap(i),
+              child: TourTarget(
+                id: 'tab_${tabs[i].id}',
+                child: _TabButton(
+                  key: ValueKey('tab_${tabs[i].id}'),
+                  item: tabs[i],
+                  active: i == currentIndex,
+                  centre: i == MainScaffold.assistantIndex,
+                  onTap: () => onTap(i),
+                ),
               ),
             ),
         ],
@@ -184,7 +188,11 @@ class _TabButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = context.glass;
     final fg = active ? g.actionInk : g.inkMuted;
-    final icon = Icon(active ? item.activeIcon : item.icon, size: 24, color: fg);
+    final icon = Icon(
+      active ? item.activeIcon : item.icon,
+      size: 24,
+      color: fg,
+    );
     return Semantics(
       button: true,
       selected: active,
@@ -211,7 +219,9 @@ class _TabButton extends StatelessWidget {
                     // The assistant sits in the centre on a tinted tile.
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: g.actionInk.withValues(alpha: active ? .16 : .08),
+                        color: g.actionInk.withValues(
+                          alpha: active ? .16 : .08,
+                        ),
                         borderRadius: AppGeometry.roundedr12,
                       ),
                       child: Padding(

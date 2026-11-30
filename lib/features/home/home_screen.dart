@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/app_navigation.dart';
@@ -12,6 +13,7 @@ import '../../app/theme/surface_tokens.dart';
 import 'package:flutter/rendering.dart'
     show RenderSliverMultiBoxAdaptor, SliverMultiBoxAdaptorParentData;
 import 'package:flutter/material.dart';
+import '../tour/feature_tour.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -170,7 +172,8 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Home never opens pop-ups on entry (CLAUDE.md §1): no daily welcome,
-      // tutorial, catch-up or celebration dialogs. Only a restore notice.
+      // catch-up or celebration dialogs. Only a restore notice, and once,
+      // right after onboarding, the guided tour of what is where.
       await Future.delayed(const Duration(milliseconds: 350));
       if (!mounted) return;
       final preferences = ref.read(sharedPreferencesProvider);
@@ -183,11 +186,25 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
           duration: const Duration(seconds: 8),
         );
       }
+      if (preferences.getBool('ascent_quick_start_v1') == true &&
+          preferences.getBool(featureTourSeenKey) != true) {
+        _tourTimer = Timer(const Duration(milliseconds: 700), () {
+          if (!mounted) return;
+          startFeatureTour(
+            context,
+            steps: ascentTourSteps(ref.read(assistantNameProvider)),
+            prefs: preferences,
+          );
+        });
+      }
     });
   }
 
+  Timer? _tourTimer;
+
   @override
   void dispose() {
+    _tourTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _homeScroll.removeListener(_updateCompactHeader);
     _homeScroll.dispose();
@@ -300,7 +317,10 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                   // The day and what to do now, one card.
                                   KeyedSubtree(
                                     key: _sectionKeys[0],
-                                    child: const HomeSummaryPanel(),
+                                    child: const TourTarget(
+                                      id: 'home_summary',
+                                      child: HomeSummaryPanel(),
+                                    ),
                                   ),
                                 ],
                               ),

@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ascent/features/tour/feature_tour.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,7 +40,8 @@ GoRouter _router({String initial = '/home', Widget? you}) {
               routes: [
                 GoRoute(
                   path: path,
-                  builder: (context, state) => path == AscentTabs.you && you != null
+                  builder: (context, state) =>
+                      path == AscentTabs.you && you != null
                       ? you
                       : Scaffold(
                           body: Center(
@@ -140,8 +142,9 @@ void main() {
   GoogleFonts.config.allowRuntimeFetching = false;
 
   test('the app shell has Home, Things, Assistant, Mind and You', () {
-    final shell =
-        ascentRouter.configuration.routes.whereType<StatefulShellRoute>().single;
+    final shell = ascentRouter.configuration.routes
+        .whereType<StatefulShellRoute>()
+        .single;
     final paths = [
       for (final branch in shell.branches)
         (branch.routes.single as GoRoute).path,
@@ -187,7 +190,13 @@ void main() {
     collect(ascentRouter.configuration.routes, '');
     for (final group in youGroups) {
       for (final entry in group.entries) {
-        expect(known, contains(Uri.parse(entry.route).path), reason: entry.title);
+        // "Show me around" starts the tour in place; it is not a page.
+        if (entry.route == youTourRoute) continue;
+        expect(
+          known,
+          contains(Uri.parse(entry.route).path),
+          reason: entry.title,
+        );
       }
     }
   });
@@ -252,7 +261,11 @@ void main() {
 
   for (final (link, tab, page) in [
     ('/things?tab=upcoming', 'things', 'page /things?tab=upcoming'),
-    ('/ai-assistant?prompt=plan', 'assistant', 'page /ai-assistant?prompt=plan'),
+    (
+      '/ai-assistant?prompt=plan',
+      'assistant',
+      'page /ai-assistant?prompt=plan',
+    ),
     ('/thought-wall?thought=4', 'mind', 'page /thought-wall?thought=4'),
     ('/more', 'you', 'page /you'),
     ('/home', 'home', 'page /home'),
@@ -329,7 +342,11 @@ void main() {
   });
 
   testWidgets('a You row opens its module over the shell', (tester) async {
-    final (_, db) = await _pump(tester, initial: '/you', you: const YouScreen());
+    final (_, db) = await _pump(
+      tester,
+      initial: '/you',
+      you: const YouScreen(),
+    );
     expect(find.byKey(const ValueKey('large_title')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('you_row_/hydration')));
     await tester.pumpAndSettle();
@@ -340,7 +357,11 @@ void main() {
   testWidgets('the You large title collapses into the nav bar on scroll', (
     tester,
   ) async {
-    final (_, db) = await _pump(tester, initial: '/you', you: const YouScreen());
+    final (_, db) = await _pump(
+      tester,
+      initial: '/you',
+      you: const YouScreen(),
+    );
     double opacity() => tester
         .widget<Opacity>(
           find
@@ -374,7 +395,12 @@ void main() {
         you: const YouScreen(),
       );
       expect(tester.takeException(), isNull);
-      for (final id in ['tab_home', 'tab_things', 'tab_assistant', 'tab_mind']) {
+      for (final id in [
+        'tab_home',
+        'tab_things',
+        'tab_assistant',
+        'tab_mind',
+      ]) {
         expect(
           tester.getSize(find.byKey(ValueKey(id))).height,
           greaterThanOrEqualTo(44),

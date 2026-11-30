@@ -1,5 +1,9 @@
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
+import '../../app/router.dart' show rootNavigatorKey;
+import '../tour/feature_tour.dart';
+import '../../core/providers/settings_provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -133,6 +137,13 @@ const youGroups = [
       title: 'Backup & restore',
       subtitle: 'Keep a copy of everything safe',
       route: '/backup',
+    ),
+    YouEntry(
+      icon: AppIcons.autoAwesome,
+      tint: PillarTints.plan,
+      title: 'Show me around',
+      subtitle: 'A quick tour of what is where',
+      route: youTourRoute,
     ),
     YouEntry(
       icon: AppIcons.settings,
@@ -278,6 +289,21 @@ class _Row extends StatelessWidget {
         key: ValueKey('you_row_${entry.route}'),
         onTap: () {
           HapticFeedback.selectionClick();
+          if (entry.route == youTourRoute) {
+            // Back to Home, then the tour over it.
+            context.go('/home');
+            Future<void>.delayed(const Duration(milliseconds: 500), () {
+              final root = rootNavigatorKey.currentContext;
+              if (root == null || !root.mounted) return;
+              startFeatureTour(
+                root,
+                steps: ascentTourSteps(
+                  ProviderScope.containerOf(root).read(assistantNameProvider),
+                ),
+              );
+            });
+            return;
+          }
           context.open(entry.route);
         },
         child: ConstrainedBox(

@@ -1,4 +1,5 @@
 import '../../calendar/your_days.dart';
+import '../../tour/feature_tour.dart';
 import '../../../shared/icons/app_icons.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
@@ -72,7 +73,10 @@ class HomeMasthead extends ConsumerWidget {
                 flex: 3,
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: _DateChip(total: total),
+                  child: TourTarget(
+                    id: 'home_date',
+                    child: _DateChip(total: total),
+                  ),
                 ),
               ),
               // Shrinks before the date chip does on a narrow phone.
