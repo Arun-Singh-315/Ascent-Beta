@@ -2156,12 +2156,26 @@ class _SoftChatWelcomeState extends State<_SoftChatWelcome> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                AscentButton.secondary(
-                  key: const ValueKey('assistant_hear_day'),
-                  label: 'Hear my day',
-                  icon: AppIcons.volumeUp,
-                  compact: true,
-                  onPressed: () => context.push('/briefing'),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    AscentButton.primary(
+                      key: const ValueKey('assistant_buddy'),
+                      label: 'Plan with Buddy',
+                      icon: AppIcons.psychology,
+                      compact: true,
+                      onPressed: () => context.push('/buddy'),
+                    ),
+                    AscentButton.secondary(
+                      key: const ValueKey('assistant_hear_day'),
+                      label: 'Hear my day',
+                      icon: AppIcons.volumeUp,
+                      compact: true,
+                      onPressed: () => context.push('/briefing'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 20),
 

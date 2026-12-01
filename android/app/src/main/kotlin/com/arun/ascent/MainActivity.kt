@@ -55,6 +55,15 @@ class MainActivity : FlutterFragmentActivity() {
             } catch (e: Exception) { result.error("group_unavailable", e.message, null) }
         }
         NotificationGroups.refresh(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/secure").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "seal" -> result.success(SecureBox.seal(call.argument<String>("text")!!))
+                    "open" -> result.success(SecureBox.open(call.argument<String>("text")!!))
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) { result.error("secure_unavailable", "Secure storage unavailable", null) }
+        }
         val speech = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/speech")
         Speech.bridge = speech
         speech.setMethodCallHandler { call, result ->
