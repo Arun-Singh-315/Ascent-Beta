@@ -1,10 +1,12 @@
+import 'dart:convert';
+
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/providers/time_tracking_provider.dart';
-import 'package:ascent/features/focus/focus_rounds.dart';
 import 'package:ascent/features/focus/focus_screen.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,11 +14,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A timer we drive by hand: no database, no ticking.
+/// A timer we drive by hand: no ticking, records what the screen asks.
 class _FakeTimer extends TimeTrackingNotifier {
   _FakeTimer(this.initial);
   final TimeTrackingState initial;
-  int pauses = 0;
+  String? startedTitle;
+  int? startedTask;
+  bool? finishedMarkDone;
+  bool abandoned = false;
 
   @override
   TimeTrackingState build() => initial;
@@ -24,24 +29,50 @@ class _FakeTimer extends TimeTrackingNotifier {
   void setElapsed(int s) => state = state.copyWith(elapsedSeconds: s);
 
   @override
-  Future<void> pauseSession() async {
-    pauses++;
-    state = state.copyWith(isRunning: false, isPaused: true);
+  Future<void> switchToTask({
+    required String title,
+    int? taskId,
+    String sourceType = 'task',
+    int? categoryId,
+    bool autoStart = true,
+  }) async {
+    startedTitle = title;
+    startedTask = taskId;
+    state = TimeTrackingState(
+      activeSession: _session(title, taskId),
+      isRunning: true,
+    );
   }
 
   @override
-  Future<void> resumeSession() async {
-    state = state.copyWith(isRunning: true, isPaused: false);
+  Future<void> pauseSession() async =>
+      state = state.copyWith(isRunning: false, isPaused: true);
+
+  @override
+  Future<void> resumeSession() async =>
+      state = state.copyWith(isRunning: true, isPaused: false);
+
+  @override
+  Future<void> finishSession({bool markDone = false}) async {
+    finishedMarkDone = markDone;
+    state = const TimeTrackingState();
+  }
+
+  @override
+  Future<void> abandonSession() async {
+    abandoned = true;
+    state = const TimeTrackingState();
   }
 }
 
-TimeSession _session() {
+TimeSession _session(String label, int? taskId) {
   final now = DateTime.now();
   return TimeSession(
-    id: 1,
-    label: 'Write the report',
+    id: 7,
+    label: label,
     activityType: 'study',
     categoryId: 1,
+    linkedTaskId: taskId,
     startedAt: now,
     pausedIntervals: '[]',
     status: 'running',
@@ -64,6 +95,15 @@ void main() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
   });
   tearDown(() => db.close());
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
 
   Future<_FakeTimer> pump(
     WidgetTester tester, {
@@ -95,12 +135,7 @@ void main() {
         ),
       ),
     );
-    for (var i = 0; i < 4; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await settle(tester);
     return timer;
   }
 
@@ -109,90 +144,114 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  testWidgets('pick a pace: the clock shows the round and it is kept', (
+  testWidgets('say what, or tap a thing from today, then Start', (
     tester,
   ) async {
-    await pump(tester);
-    expect(find.text('25:00'), findsOneWidget);
-    expect(find.byKey(const ValueKey('focus_week')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('focus_mode_deep')));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('50:00'), findsOneWidget);
-    expect(find.text('50 min · 10 min break'), findsOneWidget);
-    expect(prefs.getString('focus_mode_v1'), 'deep');
+    final now = DateTime.now();
+    final id = await db.taskDao.insertTask(
+      TaskTableCompanion.insert(
+        title: 'Write the report',
+        plannedDate: Value(DateTime(now.year, now.month, now.day)),
+      ),
+    );
+    final timer = await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('focus_start')));
+    await tester.pump();
+    expect(find.textContaining('Say what you’ll focus on'), findsOneWidget);
+
+    await tester.tap(find.byKey(ValueKey('focus_pick_$id')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('focus_start')));
+    await settle(tester);
+    expect(timer.startedTitle, 'Write the report');
+    expect(timer.startedTask, id);
+    expect(find.byKey(const ValueKey('focus_running')), findsOneWidget);
     await unmount(tester);
   });
 
-  testWidgets('a round counts down, then pauses into a breathing break', (
+  testWidgets('Done: write what you did, mark it done, save to the log', (
     tester,
   ) async {
     final timer = await pump(
       tester,
       state: TimeTrackingState(
-        activeSession: _session(),
+        activeSession: _session('Write the report', 3),
         isRunning: true,
-        elapsedSeconds: 60,
+        elapsedSeconds: 42 * 60,
       ),
     );
-    expect(find.byKey(const ValueKey('focus_round_dots')), findsOneWidget);
-    expect(find.text('25:00'), findsOneWidget);
+    expect(find.text('42:00'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('focus_done')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('focus_finish')), findsOneWidget);
+    expect(find.text('42 min on Write the report'), findsOneWidget);
+    expect(timer.state.isPaused, isTrue, reason: 'time stops while deciding');
 
-    timer.setElapsed(60 + 10 * 60);
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('15:00'), findsOneWidget);
-
-    timer.setElapsed(60 + 25 * 60);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(timer.pauses, 1);
-    expect(find.byKey(const ValueKey('focus_break')), findsOneWidget);
-    expect(find.text('Skip break'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('focus_next_round')));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 100));
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 200));
-    }
-    expect(find.byKey(const ValueKey('focus_break')), findsNothing);
-    expect(timer.state.isRunning, isTrue);
-    expect(find.text('25:00'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('focus_note')),
+        matching: find.byType(EditableText),
+      ),
+      'Finished the intro and charts',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('focus_save')));
+    await tester.tap(find.byKey(const ValueKey('focus_save')));
+    await settle(tester);
+    expect(timer.finishedMarkDone, isTrue);
+    final notes =
+        jsonDecode(prefs.getString('focus_notes_v1')!) as Map<String, dynamic>;
+    expect(notes['7'], 'Finished the intro and charts');
+    expect(find.byKey(const ValueKey('focus_idle')), findsOneWidget);
     await unmount(tester);
   });
 
-  testWidgets('one screen on a phone: nothing scrolls, all on screen', (
+  testWidgets('a set length ends in Time’s up; Keep going resumes', (
     tester,
   ) async {
-    await pump(tester, size: const Size(390, 760));
-    expect(find.byType(Scrollable), findsNothing);
-    final height = tester.view.physicalSize.height;
-    for (final key in ['focus_start', 'focus_week', 'focus_mode_deep']) {
-      final r = tester.getRect(find.byKey(ValueKey(key)));
-      expect(r.bottom, lessThanOrEqualTo(height), reason: key);
-    }
-    expect(find.byKey(const ValueKey('focus_music')), findsOneWidget);
+    await prefs.setInt('focus_length_v1', 25);
+    final timer = await pump(
+      tester,
+      state: TimeTrackingState(
+        activeSession: _session('Read', null),
+        isRunning: true,
+        elapsedSeconds: 10 * 60,
+      ),
+    );
+    expect(find.text('15:00'), findsOneWidget, reason: 'counts down');
+    timer.setElapsed(25 * 60);
+    await settle(tester);
+    expect(find.textContaining('Time’s up'), findsOneWidget);
+    expect(find.byKey(const ValueKey('focus_mark_done')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('focus_keep_going')));
+    await settle(tester);
+    expect(timer.state.isRunning, isTrue);
+    expect(find.byKey(const ValueKey('focus_running')), findsOneWidget);
+    // Past the limit it now counts up instead of stopping again.
+    expect(find.text('25:00'), findsOneWidget);
+    expect(find.text('so far'), findsOneWidget);
     await unmount(tester);
   });
 
-  for (final (w, h, sc) in [(360.0, 640.0, 1.0), (390.0, 844.0, 1.3)]) {
-    testWidgets('fits ${w.round()}x${h.round()} at ${sc}x', (tester) async {
-      await pump(tester, size: Size(w, h), scale: sc);
-      expect(tester.takeException(), isNull);
-      await unmount(tester);
-    });
-  }
-
   for (final dark in [false, true]) {
-    testWidgets('Focus fits 320 px at 2x (dark $dark)', (tester) async {
+    testWidgets('fits 320 px at 2x (dark $dark)', (tester) async {
       await pump(tester, size: const Size(320, 700), scale: 2, dark: dark);
       expect(tester.takeException(), isNull);
       await unmount(tester);
     });
   }
 
-  test('modes: Open has no rounds; others have a break', () {
-    expect(FocusMode.open.rounds, isFalse);
-    expect(FocusMode.pomodoro.minutes, 25);
-    expect(FocusMode.pomodoro.breakMinutes, 5);
+  testWidgets('running fits a small phone', (tester) async {
+    await pump(
+      tester,
+      size: const Size(360, 640),
+      state: TimeTrackingState(
+        activeSession: _session('A long title for a focus session here', 1),
+        isRunning: true,
+        elapsedSeconds: 3725,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('1:02:05'), findsOneWidget);
+    await unmount(tester);
   });
 }
