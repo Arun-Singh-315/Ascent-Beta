@@ -267,9 +267,54 @@ const transactions = <Sample>[
       currency: 'USD',
     ),
   ),
+  // Payment app alerts (notification title and text).
+  Sample(
+    'Google Pay',
+    '₹250 paid to Swiggy',
+    expect: Expect(
+      25000,
+      'debit',
+      'purchase',
+      merchant: 'Swiggy',
+      bank: 'Google Pay',
+    ),
+  ),
+  Sample(
+    'Google Pay',
+    '₹500 received. Rahul Sharma paid you',
+    expect: Expect(
+      50000,
+      'credit',
+      'income',
+      merchant: 'Rahul Sharma',
+      bank: 'Google Pay',
+    ),
+  ),
+  Sample(
+    'PhonePe',
+    'Received ₹1,200 from Priya Nair. Credited to your account',
+    expect: Expect(120000, 'credit', 'income', bank: 'PhonePe'),
+  ),
+  Sample(
+    'PhonePe',
+    'Paid ₹180 to Rapido. Payment successful',
+    expect: Expect(
+      18000,
+      'debit',
+      'purchase',
+      merchant: 'Rapido',
+      bank: 'PhonePe',
+    ),
+  ),
 ];
 
 const notTransactions = <Sample>[
+  Sample(
+    'PhonePe',
+    'Payment of ₹250 to Swiggy is pending. We will update you shortly.',
+  ),
+  Sample('Google Pay', 'Get ₹50 cashback on your next bill payment'),
+  Sample('Paytm', 'Pay ₹1,499 for your Airtel bill due tomorrow'),
   Sample(
     'VM-HDFCBK',
     '123456 is your OTP for txn of Rs.2,450.00 at FLIPKART on HDFC Bank Card 5678. Do not share it with anyone.',

@@ -7,6 +7,7 @@ import '../providers/database_provider.dart';
 import '../providers/settings_provider.dart';
 import 'fin_cipher.dart';
 import 'fin_engine.dart';
+import 'fin_notification_sync.dart';
 import 'fin_sms_sync.dart';
 import 'fin_types.dart';
 
@@ -42,6 +43,28 @@ final finSmsSyncProvider = FutureProvider<FinSmsSync>(
     ref.watch(sharedPreferencesProvider),
   ),
 );
+
+/// The payment-app notification listener (a fake in tests).
+final alertGatewayProvider = Provider<AlertGateway>(
+  (ref) => DeviceAlertGateway(),
+);
+
+final finAlertSyncProvider = FutureProvider<FinNotificationSync>(
+  (ref) async => FinNotificationSync(
+    ref.watch(databaseProvider),
+    await ref.watch(finEngineProvider.future),
+    ref.watch(alertGatewayProvider),
+    ref.watch(sharedPreferencesProvider),
+  ),
+);
+
+/// Payment-app alerts on/off and last result.
+final finAlertStateProvider = StreamProvider<FinSourceState?>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.finSourceTable)
+        ..where((s) => s.source.equals(FinSource.notification.name)))
+      .watchSingleOrNull();
+});
 
 /// SMS on/off, checkpoint and last result.
 final finSmsStateProvider = StreamProvider<FinSourceState?>((ref) {

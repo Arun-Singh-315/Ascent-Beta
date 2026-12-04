@@ -10,7 +10,7 @@ import 'fin_types.dart';
 class FinParser {
   const FinParser();
 
-  static const version = 1;
+  static const version = 2;
 
   FinParsed? parse({
     required String body,
@@ -70,6 +70,7 @@ class FinParser {
     r'\botp\b|one[- ]time password|verification code|do not share'
     r'|\bhas requested\b|\brequested (?:rs|inr|₹)|collect request|approve the request'
     r'|\bis due\b|\bdue (?:on|by|date)\b|minimum amount due|\btotal amount due'
+    r'|\bpending\b|\bprocessing\b|\breminder\b|\bget (?:₹|rs|inr)|\bexpires?\b'
     r'|will be debited|will be deducted|to be debited|mandate|autopay (?:set|registered|request)|e-?mandate'
     r'|pre-?approved|\boffer\b|\bloan of up to\b|\bcashback of up to\b|\bwin\b|\bapply now\b|\bkyc\b'
     r'|available balance is|avl bal(?:ance)? (?:in|for|of) (?:your )?a/?c',
@@ -85,7 +86,7 @@ class FinParser {
       r'\botp\b|one[- ]time password|verification code|has requested|requested (?:rs|inr|₹)'
       r'|collect request|approve the request|will be debited|will be deducted|to be debited'
       r'|is due\b|due (?:on|by|date)|minimum amount due|total amount due|mandate|pre-?approved'
-      r'|\boffer\b|apply now|\bwin\b',
+      r'|\boffer\b|apply now|\bwin\b|\bpending\b|\bprocessing\b|\breminder\b|\bget (?:₹|rs|inr)',
     ).hasMatch(lower);
     return hardNoise || !moved;
   }
@@ -179,6 +180,12 @@ class FinParser {
     }
     if (RegExp(
       r'payment (?:of .{0,30})?received (?:towards|on|for) your (?:\w+ )*credit card',
+    ).hasMatch(lower)) {
+      return FinDirection.credit;
+    }
+    // Payment apps: "Rahul paid you ₹500", "You received ₹500".
+    if (RegExp(
+      r"\b(paid you|sent you|you received|you've received|you have received)\b",
     ).hasMatch(lower)) {
       return FinDirection.credit;
     }
@@ -310,6 +317,9 @@ class FinParser {
           caseSensitive: false,
         ),
       ] else ...[
+        RegExp(
+          r'(?:^|\.\s)([A-Za-z][A-Za-z .]+?)\s+(?:has\s+)?(?:paid|sent)\s+you',
+        ),
         RegExp(r'\bfrom\s+vpa\s+(\S+)', caseSensitive: false),
         RegExp(
           r'\bby\s+(?:neft|imps|rtgs)[-\s/]*(.+?)(?:\.\s|\s+avl|\s+on\b|$)',
@@ -361,13 +371,21 @@ class FinParser {
     'federal': 'Federal Bank',
     'paytm': 'Paytm',
     'amazon pay': 'Amazon Pay',
+    'google pay': 'Google Pay',
+    'gpay': 'Google Pay',
+    'phonepe': 'PhonePe',
+    'bhim': 'BHIM',
+    'mobikwik': 'MobiKwik',
+    'freecharge': 'Freecharge',
+    'payzapp': 'HDFC PayZapp',
+    'jupiter': 'Jupiter',
     'onecard': 'OneCard',
     'au bank': 'AU Bank',
     'aubank': 'AU Bank',
   };
 
   static String? _bank(String sender, String lower) {
-    final s = sender.toLowerCase();
+    final s = sender.toLowerCase().replaceAll(' ', '');
     for (final e in _banks.entries) {
       if (s.contains(e.key.replaceAll(' ', ''))) return e.value;
     }

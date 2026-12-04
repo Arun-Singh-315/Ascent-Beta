@@ -107,7 +107,41 @@ void main() {
       final b = await engine.ingest(sms(swiggySms, at(3, 13, 6)));
       expect(b.outcome, FinOutcome.created);
       expect(await txns(), hasLength(1));
+      // The waiting alert joined the SMS payment: nothing left to check.
+      expect(await engine.openReviews(), isEmpty);
     });
+
+    test('a payment app alert first, then the bank SMS', () async {
+      final a = await engine.ingest(
+        note('₹250 paid to Swiggy', at(3, 13, 5), app: 'Google Pay'),
+      );
+      expect(a.outcome, FinOutcome.created);
+      final b = await engine.ingest(sms(swiggySms, at(3, 13, 6)));
+      expect(b.outcome, FinOutcome.linked);
+      expect(await txns(), hasLength(1));
+    });
+
+    test(
+      'money from a friend: the alert names them, the SMS has their UPI id',
+      () async {
+        await engine.ingest(
+          note(
+            '₹500 received. Rahul Sharma paid you',
+            at(3, 18),
+            app: 'Google Pay',
+          ),
+        );
+        await engine.ingest(
+          sms(
+            'Credit Alert!\nRs.500.00 credited to HDFC Bank A/c XX1234 on 03-12-26 from VPA rahul.s@okaxis (UPI 433790001111)',
+            at(3, 18, 1),
+          ),
+        );
+        final all = await txns();
+        expect(all, hasLength(1));
+        expect(all.single.kind, 'income');
+      },
+    );
 
     test('a repeated SMS delivery', () async {
       await engine.ingest(sms(swiggySms, at(3, 13, 5)));

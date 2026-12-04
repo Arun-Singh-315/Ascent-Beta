@@ -467,6 +467,7 @@ class FinEngine {
           ),
         );
     await _linkExtraction(extId, id, 'new', 1);
+    await _absorbUnsure(id, e);
     await _audit(
       'transaction',
       id,
@@ -474,6 +475,45 @@ class FinEngine {
       '${kind.name} ${p.amountMinor} ${p.currency}',
     );
     return id;
+  }
+
+  /// Items waiting as "not sure" that are clearly this payment seen by
+  /// another source (a bare app alert, then the bank SMS) join it, so the
+  /// user is not asked about a payment that is already recorded.
+  Future<void> _absorbUnsure(int txnId, FinEvidence e) async {
+    final r = db.finReviewTable, x = db.finExtractionTable;
+    final rows = await (db.select(r).join([
+      innerJoin(x, x.id.equalsExp(r.extractionId)),
+    ])..where(r.state.equals('open') & r.reason.equals('lowConfidence'))).get();
+    for (final row in rows) {
+      final f = row.readTable(x);
+      if (f.source == e.source.name ||
+          f.direction != e.direction.name ||
+          f.amountMinor != e.amountMinor ||
+          f.currency != e.currency) {
+        continue;
+      }
+      final window = FinMatcher.window(
+        FinSource.values.byName(f.source),
+        e.source,
+      );
+      if (f.occurredAt.difference(e.at).abs() > window) continue;
+      if (f.refId != null && e.refId != null && f.refId != e.refId) continue;
+      if (f.accountLast4 != null &&
+          e.account != null &&
+          f.accountLast4 != e.account) {
+        continue;
+      }
+      if (f.merchantKey != null &&
+          e.merchantKey != null &&
+          !FinMatcher.sameMerchant(f.merchantKey!, e.merchantKey!)) {
+        continue;
+      }
+      final review = row.readTable(r);
+      await _linkExtraction(f.id, txnId, 'fingerprint', .8);
+      await _closeReview(review.id, 'merged');
+      await _audit('transaction', txnId, 'absorbed', 'review ${review.id}');
+    }
   }
 
   Future<void> _markTransfer(int txnId) async {

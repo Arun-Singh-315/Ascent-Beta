@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/finance/fin_providers.dart';
+import '../core/finance/fin_notification_sync.dart';
 import '../core/finance/fin_sms_sync.dart';
 import '../core/providers/local_day_provider.dart';
 import '../core/providers/settings_provider.dart';
@@ -29,19 +30,28 @@ class _WorkspaceLifecycleState extends ConsumerState<WorkspaceLifecycle>
 
   DateTime? _lastMoneySync;
 
-  /// Reads new bank SMS into Money when the user turned that on. Quiet:
+  /// Reads new payment-app alerts and bank SMS into Money when the user
+  /// turned them on. Quiet:
   /// it never shows an error here (the Money sources screen does).
   Future<void> _syncMoney() async {
     if (!mounted) return;
-    if (!FinSmsSync.isOn(ref.read(sharedPreferencesProvider))) return;
+    final prefs = ref.read(sharedPreferencesProvider);
+    final sms = FinSmsSync.isOn(prefs),
+        alerts = FinNotificationSync.isOn(prefs);
+    if (!sms && !alerts) return;
     final now = DateTime.now();
     if (_lastMoneySync != null &&
         now.difference(_lastMoneySync!) < const Duration(minutes: 2)) {
       return;
     }
     _lastMoneySync = now;
+    // App alerts first: when the bank SMS for the same payment follows,
+    // it joins the payment instead of adding another.
     try {
-      await (await ref.read(finSmsSyncProvider.future)).sync();
+      if (alerts) await (await ref.read(finAlertSyncProvider.future)).sync();
+    } catch (_) {}
+    try {
+      if (sms) await (await ref.read(finSmsSyncProvider.future)).sync();
     } catch (_) {}
   }
 

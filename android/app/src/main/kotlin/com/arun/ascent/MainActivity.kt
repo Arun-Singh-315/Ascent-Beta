@@ -94,6 +94,19 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             } catch (e: Exception) { result.error("secure_unavailable", "Secure storage unavailable", null) }
         }
+        // Money: payment-app alerts captured by the notification listener.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/money-notifications").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "access" -> result.success(MoneyNotifications.access(this))
+                    "settings" -> { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); result.success(null) }
+                    "setEnabled" -> { MoneyNotifications.setEnabled(this, call.argument<Boolean>("on") == true); result.success(null) }
+                    "installed" -> result.success(MoneyNotifications.installed(this))
+                    "drain" -> result.success(MoneyNotifications.drain(this))
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) { result.error("notifications_unavailable", e.message, null) }
+        }
         // Money: bank SMS, read on the user's say-so, filtered here.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/sms").setMethodCallHandler { call, result ->
             when (call.method) {

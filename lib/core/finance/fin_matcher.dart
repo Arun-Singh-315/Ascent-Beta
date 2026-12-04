@@ -87,6 +87,18 @@ class FinMatcher {
 
   final double autoLink, askAbove;
 
+  /// Whether two merchant keys name the same payee. Sources spell people
+  /// and brands differently ("rahuls" from rahul.s@okaxis, "rahulsharma"
+  /// from a notification; "amazon" and "amazonpay"), so a shared start of
+  /// five letters counts as the same.
+  static bool sameMerchant(String a, String b) {
+    if (a == b) return true;
+    final n = a.length < b.length ? a.length : b.length;
+    if (n < 4) return false;
+    final p = n < 5 ? n : 5;
+    return a.substring(0, p) == b.substring(0, p);
+  }
+
   /// How far apart two records of one payment may arrive.
   static Duration window(FinSource a, FinSource b) {
     // Things typed by hand carry a rough time.
@@ -148,7 +160,7 @@ class FinMatcher {
       var score = .55;
       if (c.account != null && c.account == e.account) score += .2;
       if (c.merchantKey != null && e.merchantKey != null) {
-        score += c.merchantKey == e.merchantKey ? .15 : -.15;
+        score += sameMerchant(c.merchantKey!, e.merchantKey!) ? .15 : -.15;
       }
       if (gap <= const Duration(minutes: 10)) score += .1;
       // Something the user typed is never merged without asking.

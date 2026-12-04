@@ -1,4 +1,3 @@
-
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/finance/fin_cipher.dart';
@@ -269,12 +268,15 @@ void main() {
         ),
       ]);
       await pump(tester);
-      expect(find.text('Off'), findsOneWidget);
+      String smsStatus() => tester
+          .widget<Text>(find.byKey(const ValueKey('money_sms_status')))
+          .data!;
+      expect(smsStatus(), 'Off');
       expect(find.byKey(const ValueKey('money_review_empty')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('money_sms_turn_on')));
       await settle(tester);
       expect(sms.requests, 1);
-      expect(find.textContaining('On · checked'), findsOneWidget);
+      expect(smsStatus(), startsWith('On · checked'));
       expect(find.byKey(const ValueKey('money_sms_check')), findsOneWidget);
       expect(find.text('To check · 1'), findsOneWidget);
       final ignore = find.byWidgetPredicate(
