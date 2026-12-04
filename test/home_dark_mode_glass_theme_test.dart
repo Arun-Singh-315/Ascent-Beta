@@ -35,8 +35,6 @@ void main() {
   });
 
   group('Dark Night Mode Glass Theme & Exception Handling Tests', () {
-
-
     testWidgets(
       'Requirement 4 (Exception): Docked ActivityComposer has distinct dock container in dark mode',
       (tester) async {
@@ -106,21 +104,23 @@ void main() {
 
         expect(find.text('Delete Activity?'), findsOneWidget);
 
-        final fill = find.descendant(
-          of: find.byType(AscentDialog),
-          matching: find.byWidgetPredicate(
-            (w) =>
-                w is Container &&
-                w.decoration is BoxDecoration &&
-                (w.decoration as BoxDecoration).color != null,
-          ),
-        );
-        expect(fill, findsWidgets);
-        final panel = tester.widget<Container>(fill.first);
-        expect(
-          (panel.decoration as BoxDecoration).color!.a,
-          greaterThanOrEqualTo(.90),
-        );
+        // The dialog panel is the 30 px rounded Material inside AscentDialog
+        // (buttons inside it have their own, transparent Materials).
+        final panel = tester
+            .widgetList<Material>(
+              find.descendant(
+                of: find.byType(AscentDialog),
+                matching: find.byType(Material),
+              ),
+            )
+            .firstWhere(
+              (m) =>
+                  m.shape is RoundedRectangleBorder &&
+                  (m.shape as RoundedRectangleBorder).borderRadius ==
+                      BorderRadius.circular(30),
+            );
+        expect(panel.color, isNotNull);
+        expect(panel.color!.a, greaterThanOrEqualTo(.90));
       },
     );
   });

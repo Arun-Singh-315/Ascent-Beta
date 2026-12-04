@@ -32,7 +32,7 @@ void main() {
 
   group('Things Hub Navigation & Symmetry Tests', () {
     testWidgets(
-      'Tapping calendar button navigates cleanly to /calendar?scope=things without red screen',
+      'Tapping calendar button navigates cleanly to /calendar without red screen',
       (tester) async {
         String navigatedUri = '';
         final router = GoRouter(
@@ -79,8 +79,11 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(navigatedUri, '/calendar?scope=things');
+        expect(navigatedUri, '/calendar');
         expect(find.text('Things Calendar Destination'), findsOneWidget);
+        // Close the screen so its live queries end before the database does.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(milliseconds: 300));
       },
     );
 
@@ -128,6 +131,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
+        // Close the screen so its live queries end before the database does.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(milliseconds: 300));
       },
     );
   });

@@ -284,6 +284,15 @@ Future<void> showActivityActions(
           onUndo: () async {
             if (before != null) {
               await dao.moveToDay(activity.linkedTaskId!, before);
+            } else {
+              // It had no date (Someday): put it back undated.
+              await dao.updateTask(
+                TaskTableCompanion(
+                  id: Value(activity.linkedTaskId!),
+                  plannedDate: const Value(null),
+                  updatedAt: Value(DateTime.now()),
+                ),
+              );
             }
           },
         );

@@ -54,6 +54,7 @@ The user must never think *"I'll fill this in later."* Every rule below serves t
 11. **Classification integrity.** A plain to-do has no timer/play control. Timed activities have countdown/stopwatch and focus sessions.
 12. **No dead code.** When a feature is removed or replaced, purge its screens, routes, providers, DAOs, seeds, assets and tests in the same change (keep DB tables and migrations if user data or backups depend on them).
 13. **Tests.** New behavior ships with widget/unit tests, including empty, 1-item and 100+ item states, light and dark, and text scale 2.0.
+14. **Tests follow the code, always.** In the same change that updates or removes a feature, update or delete its tests: no test may assert behavior that no longer exists. Keep the suite small and sharp: one clear test per behavior, no duplicates, no tests of removed UI. A failing test is never left red: fix the code, update the test, or delete it if it checks something obsolete. Before committing, grep the tests for the keys, texts and routes you changed or removed.
 
 ---
 
@@ -160,11 +161,13 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 
 ### 5.2 Things Hub — the planning hero
 
-- Segments: **Today · Upcoming · Anytime · Routines** (shared segmented control) plus a calendar toggle in the nav bar.
+- **Simple first.** A strip of days (swipe for other weeks) and **one list** for the chosen day: everything with a time (to-dos, timed activities, medicine, reminders) in time order, a red **Now** line on today, "any time" things after it, and a quiet trip line when one is on or coming up. A kind dot marks each row (action = thing, care = medicine, warning = reminder). No tabs, no extra cards.
+- Above the list: one progress line ("4 left · 2 done" with a thin bar) and a **Someday** button for undated to-dos. Routines and plans, Calendar, Reminders and History live in the ⋯ menu.
+- Medicine due at the same time folds into one row ("Medicine · 2 doses, 1/2 taken") that opens to the doses.
 - **Quick add** at the bottom (floating `AppComposer`): type naturally ("gym 7am tomorrow 45m") → parsed live into chips (date, time, duration, reminder, category) the user can tap to adjust before saving. Enter saves with only a title.
 - Rows: checkbox (circle, draws on complete) · title · one meta line (time · duration · category tint dot) · star for importance. Swipe right = complete, swipe left = reschedule / delete (themed action containers, no white gaps). Long-press = context menu.
 - Timed rows show a play control; starting one shows the shared `LiveSessionBar`.
-- Completed items collapse into "Completed (n)" with Undo.
+- Done items stay in place, faded and struck through, so the list reads as the day's story; completing offers Undo.
 - Overdue items are grouped at the top with a single "Move all to today" action.
 
 ### 5.3 Thought Wall / Mind Space — the thinking hero

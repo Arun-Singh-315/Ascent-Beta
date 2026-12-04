@@ -136,9 +136,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('medicine folds into one row; big parts show N more', (
-    tester,
-  ) async {
+  testWidgets('medicine at one time folds into one row', (tester) async {
     TodayActivityItem dose(int i) => TodayActivityItem(
       id: 'task_${100 + i}',
       title: 'Dose $i',
@@ -153,12 +151,12 @@ void main() {
       for (var i = 0; i < 9; i++) _row(1 + i, 'Errand $i', planned: _day(0)),
       for (var i = 0; i < 6; i++) dose(i),
     ], height: 1400);
+    // Six doses with no time fold into one row; the errands all show.
     expect(find.text('Dose 0'), findsNothing);
-    expect(find.textContaining('0/6'), findsOneWidget);
-    // 9 errands: one leads as Up next, 8 left, 5 shown and 3 more.
-    expect(find.byKey(const ValueKey('things_up_next')), findsOneWidget);
-    expect(find.textContaining('Show 3 more'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('things_medicine_fold')));
+    expect(find.text('Medicine · 6 doses'), findsOneWidget);
+    expect(find.textContaining('0/6 taken'), findsOneWidget);
+    expect(find.text('Errand 8'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('things_medicine_any')));
     await tester.pumpAndSettle();
     expect(find.text('Dose 0'), findsOneWidget);
     await unmount(tester);
@@ -189,10 +187,7 @@ void main() {
       _row(3, 'Renew passport'),
     ]);
     expect(find.textContaining('1 left', findRichText: true), findsOneWidget);
-    expect(
-      find.textContaining('1 done today', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.textContaining('1 done', findRichText: true), findsOneWidget);
     await unmount(tester);
   });
 
