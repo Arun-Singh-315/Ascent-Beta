@@ -313,7 +313,9 @@ class FinEngine {
           await _openReview(
             extId,
             'lowConfidence',
-            'Not sure this was read right',
+            source == FinSource.notification
+                ? 'Seen only in a payment app alert so far'
+                : 'Not sure this was read right',
           );
           return FinIngestResult(FinOutcome.review, rawEventId: rawId);
         }
@@ -714,7 +716,7 @@ class FinEngine {
       e,
       await _evidenceAround(p.occurredAt, p.refId),
     );
-    await _closeReview(reviewId, 'confirmed');
+    await _closeReview(reviewId, 'confirmed:$id');
     return id;
   });
 
@@ -730,6 +732,41 @@ class FinEngine {
       });
 
   /// "Not a transaction": nothing is recorded.
+  /// Undoes a review decision: removes what "Add" created, unlinks what
+  /// "Same payment" joined, and puts the item back in the list.
+  Future<void> reopenReview(int reviewId) => db.transaction(() async {
+    final r = await _review(reviewId);
+    final res = r.resolution ?? '';
+    if (res.startsWith('confirmed:')) {
+      final id = int.tryParse(res.substring('confirmed:'.length));
+      if (id != null) {
+        await (db.delete(
+          db.financeTransactionTable,
+        )..where((t) => t.id.equals(id))).go();
+        await (db.update(
+          db.finExtractionTable,
+        )..where((x) => x.transactionId.equals(id))).write(
+          const FinExtractionTableCompanion(
+            transactionId: Value(null),
+            matchHow: Value(null),
+          ),
+        );
+      }
+    } else {
+      await _linkExtraction(r.extractionId, null, 'review', null);
+    }
+    await (db.update(
+      db.finReviewTable,
+    )..where((x) => x.id.equals(reviewId))).write(
+      FinReviewTableCompanion(
+        state: const Value('open'),
+        resolution: const Value(null),
+        updatedAt: Value(_clock()),
+      ),
+    );
+    await _audit('review', reviewId, 'reopened', res);
+  });
+
   Future<void> ignoreReview(int reviewId) => db.transaction(() async {
     final r = await _review(reviewId);
     await _linkExtraction(r.extractionId, null, 'ignored', null);

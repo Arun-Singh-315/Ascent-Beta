@@ -1,0 +1,561 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/text_styles.dart';
+import '../../core/finance/fin_merchants.dart';
+import '../../core/finance/fin_providers.dart';
+import '../../shared/icons/app_icons.dart';
+import '../../shared/widgets/ascent_button.dart';
+import '../../shared/widgets/ascent_card.dart';
+import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_segmented_control.dart';
+import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/empty_state.dart';
+import 'money_activity.dart';
+
+/// What the user decided about one found payment.
+enum ReviewChoice { add, same, ignore }
+
+/// The suggested choice: "Same payment" when it looks like one already
+/// recorded, else "Add".
+ReviewChoice suggested(FinReviewItem i) =>
+    i.candidate != null ? ReviewChoice.same : ReviewChoice.add;
+
+/// Saves a decision, with Undo.
+Future<void> decideReview(
+  BuildContext context,
+  WidgetRef ref,
+  FinReviewItem item,
+  ReviewChoice choice,
+) async {
+  HapticFeedback.lightImpact();
+  final id = item.review.id;
+  try {
+    final e = await ref.read(finEngineProvider.future);
+    switch (choice) {
+      case ReviewChoice.add:
+        await e.confirmReview(id);
+      case ReviewChoice.same:
+        await e.mergeReview(id);
+      case ReviewChoice.ignore:
+        await e.ignoreReview(id);
+    }
+    if (!context.mounted) return;
+    AscentSnackBar.undo(
+      context,
+      message: switch (choice) {
+        ReviewChoice.add => 'Added ${_title(item)}',
+        ReviewChoice.same => 'Counted once',
+        ReviewChoice.ignore => 'Ignored',
+      },
+      onUndo: () => e.reopenReview(id),
+    );
+  } catch (_) {
+    if (context.mounted) {
+      AscentSnackBar.error(context, message: 'Could not save. Try again.');
+    }
+  }
+}
+
+String _title(FinReviewItem i) {
+  final f = i.found;
+  return f.merchantRaw == null
+      ? (f.direction == 'credit' ? 'Money received' : 'Payment')
+      : merchantName(f.merchantRaw!);
+}
+
+String _amount(FinReviewItem i) =>
+    '${i.found.direction == 'credit' ? '+' : ''}${money(i.found.amountMinor, i.found.currency)}';
+
+String _where(FinReviewItem i) {
+  final f = i.found;
+  return [
+    DateFormat('d MMM, h:mm a').format(f.occurredAt),
+    if (f.bank != null) f.bank!,
+    if (f.accountLast4 != null && f.accountLast4 != 'WLT')
+      '••${f.accountLast4}',
+    switch (f.source) {
+      'sms' => 'SMS',
+      'notification' => 'app alert',
+      final s => s,
+    },
+  ].join(' · ');
+}
+
+String _why(FinReviewItem i) {
+  final c = i.candidate;
+  if (c == null) return i.review.note;
+  return '${i.review.note}: “${c.title}”, ${money(c.amountMinor ?? (c.amount * 100).round())} on ${DateFormat('d MMM').format(c.date)}';
+}
+
+/// One found payment as a card with its three choices.
+class ReviewItemCard extends ConsumerWidget {
+  const ReviewItemCard({super.key, required this.item});
+  final FinReviewItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final id = item.review.id;
+    final c = item.candidate;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: AscentCard.solid(
+        key: ValueKey('money_review_$id'),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _title(item),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.label.copyWith(color: t.label),
+                  ),
+                ),
+                Text(
+                  _amount(item),
+                  style: AscentTextStyles.tabular(AscentTextStyles.value)
+                      .copyWith(
+                        color: item.found.direction == 'credit'
+                            ? t.success
+                            : t.label,
+                        fontSize: 17,
+                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              _where(item),
+              style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _why(item),
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (c != null)
+                  AscentButton.tonal(
+                    key: ValueKey('money_review_${id}_same'),
+                    label: 'Same payment',
+                    compact: true,
+                    onPressed: () =>
+                        decideReview(context, ref, item, ReviewChoice.same),
+                  ),
+                AscentButton.tonal(
+                  key: ValueKey('money_review_${id}_add'),
+                  label: c != null ? 'Add as new' : 'Add',
+                  compact: true,
+                  onPressed: () =>
+                      decideReview(context, ref, item, ReviewChoice.add),
+                ),
+                AscentButton.ghost(
+                  key: ValueKey('money_review_${id}_ignore'),
+                  label: 'Ignore',
+                  compact: true,
+                  onPressed: () =>
+                      decideReview(context, ref, item, ReviewChoice.ignore),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> openMoneyReview(BuildContext context) => Navigator.of(
+  context,
+).push(MaterialPageRoute(builder: (_) => const MoneyReviewScreen()));
+
+/// Found payments to check: one card at a time (swipe right for the
+/// suggestion, left to skip), or the whole list.
+class MoneyReviewScreen extends ConsumerStatefulWidget {
+  const MoneyReviewScreen({super.key});
+
+  @override
+  ConsumerState<MoneyReviewScreen> createState() => _MoneyReviewScreenState();
+}
+
+class _MoneyReviewScreenState extends ConsumerState<MoneyReviewScreen> {
+  bool _cards = true;
+
+  /// Skipped items go to the back of the pile (this visit only).
+  final _skipped = <int>[];
+
+  List<FinReviewItem> _ordered(List<FinReviewItem> items) {
+    final rank = {for (final (i, id) in _skipped.indexed) id: i + 1};
+    final out = [...items];
+    out.sort(
+      (a, b) => (rank[a.review.id] ?? 0).compareTo(rank[b.review.id] ?? 0),
+    );
+    return out;
+  }
+
+  void _skip(FinReviewItem i) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _skipped
+        ..remove(i.review.id)
+        ..add(i.review.id);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final items = _ordered(ref.watch(finReviewItemsProvider).value ?? const []);
+    var spent = 0;
+    for (final i in items) {
+      if (i.found.direction == 'debit' && i.found.currency == 'INR') {
+        spent += i.found.amountMinor;
+      }
+    }
+    return AscentScaffold(
+      title: 'To check',
+      body: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+        children: [
+          if (items.isNotEmpty) ...[
+            Text(
+              '${items.length} ${items.length == 1 ? 'payment' : 'payments'} found'
+              '${spent > 0 ? ' · ${money(spent)} spent' : ''}',
+              key: const ValueKey('money_review_summary'),
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+            const SizedBox(height: 12),
+            AscentSegmentedControl<bool>(
+              key: const ValueKey('money_review_mode'),
+              segments: const [
+                AscentSegment(value: true, label: 'One by one'),
+                AscentSegment(value: false, label: 'List'),
+              ],
+              selected: _cards,
+              onChanged: (v) => setState(() => _cards = v),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (items.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 40),
+              child: EmptyState(
+                key: ValueKey('money_review_done'),
+                icon: AppIcons.checkCircle,
+                title: 'All checked',
+                subtitle: 'New payments Ascent is unsure about will wait here.',
+              ),
+            )
+          else if (_cards)
+            _Deck(
+              key: ValueKey('deck_${items.first.review.id}'),
+              item: items.first,
+              behind: items.length - 1,
+              onSkip: () => _skip(items.first),
+            )
+          else
+            for (final i in items) ReviewItemCard(item: i),
+        ],
+      ),
+    );
+  }
+}
+
+/// The top card: drag sideways (vertical scrolling is left alone),
+/// release past a third of the width or with a flick to decide; it tilts
+/// a little and springs back otherwise. Buttons do the same for anyone
+/// who prefers not to swipe.
+class _Deck extends ConsumerStatefulWidget {
+  const _Deck({
+    super.key,
+    required this.item,
+    required this.behind,
+    required this.onSkip,
+  });
+  final FinReviewItem item;
+  final int behind;
+  final VoidCallback onSkip;
+
+  @override
+  ConsumerState<_Deck> createState() => _DeckState();
+}
+
+class _DeckState extends ConsumerState<_Deck>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController.unbounded(
+    vsync: this,
+  )..addListener(() => setState(() => _dx = _anim.value));
+  double _dx = 0;
+  bool _done = false;
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  void _onUpdate(DragUpdateDetails d) {
+    if (_done) return;
+    _anim.stop();
+    setState(() => _dx += d.delta.dx);
+  }
+
+  Future<void> _onEnd(DragEndDetails d, double width) async {
+    if (_done) return;
+    final v = d.primaryVelocity ?? 0;
+    final goRight = _dx > width * .3 || v > 800;
+    final goLeft = _dx < -width * .3 || v < -800;
+    if (goRight) {
+      return _fly(
+        width,
+        () => decideReview(context, ref, widget.item, suggested(widget.item)),
+      );
+    }
+    if (goLeft) return _fly(-width, widget.onSkip);
+    _anim.value = _dx;
+    await _anim.animateWith(
+      SpringSimulation(
+        const SpringDescription(mass: 1, stiffness: 300, damping: 30),
+        _dx,
+        0,
+        v,
+      ),
+    );
+  }
+
+  Future<void> _fly(double to, VoidCallback then) async {
+    _done = true;
+    HapticFeedback.lightImpact();
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (!still) {
+      _anim.value = _dx;
+      await _anim.animateTo(
+        to * 1.4,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    }
+    then();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final item = widget.item;
+    final choice = suggested(item);
+    final go = choice == ReviewChoice.same ? 'Same payment' : 'Add';
+    return LayoutBuilder(
+      builder: (context, box) {
+        final w = box.maxWidth;
+        final p = (_dx / (w * .3)).clamp(-1.0, 1.0);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // The pile behind: one or two edges peeking out.
+                for (var i = math.min(widget.behind, 2); i >= 1; i--)
+                  Positioned.fill(
+                    child: Transform.translate(
+                      offset: Offset(0, 8.0 * i),
+                      child: Transform.scale(
+                        scale: 1 - .04 * i,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: t.surface.withValues(alpha: 1 - .3 * i),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: t.separator),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                GestureDetector(
+                  key: const ValueKey('money_review_card'),
+                  onHorizontalDragUpdate: _onUpdate,
+                  onHorizontalDragEnd: (d) => _onEnd(d, w),
+                  onTap: () {},
+                  child: Transform.translate(
+                    offset: Offset(_dx, 0),
+                    child: Transform.rotate(
+                      angle: still ? 0 : p * .08,
+                      child: Transform.scale(
+                        scale: _dx == 0 ? 1 : .98,
+                        child: _CardFace(item: item, hint: p, go: go),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            Text(
+              'Swipe right: $go · left: later',
+              textAlign: TextAlign.center,
+              style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+            ),
+            const SizedBox(height: 14),
+            // Wraps onto two lines when space is tight (narrow phones,
+            // large text) instead of overflowing.
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                AscentButton.ghost(
+                  key: const ValueKey('money_review_ignore'),
+                  label: 'Ignore',
+                  onPressed: () => _fly(
+                    -w,
+                    () => decideReview(context, ref, item, ReviewChoice.ignore),
+                  ),
+                ),
+                AscentButton.secondary(
+                  key: const ValueKey('money_review_skip'),
+                  label: 'Later',
+                  onPressed: () => _fly(-w, widget.onSkip),
+                ),
+                AscentButton.primary(
+                  key: const ValueKey('money_review_go'),
+                  label: go,
+                  onPressed: () =>
+                      _fly(w, () => decideReview(context, ref, item, choice)),
+                ),
+              ],
+            ),
+            if (choice == ReviewChoice.same) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerRight,
+                child: AscentButton.ghost(
+                  key: const ValueKey('money_review_add_new'),
+                  label: 'It’s a new payment',
+                  compact: true,
+                  onPressed: () => _fly(
+                    w,
+                    () => decideReview(context, ref, item, ReviewChoice.add),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CardFace extends StatelessWidget {
+  const _CardFace({required this.item, required this.hint, required this.go});
+  final FinReviewItem item;
+
+  /// −1 (skip) … 1 (go), how far the card is dragged.
+  final double hint;
+  final String go;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final credit = item.found.direction == 'credit';
+    final edge = hint > 0 ? t.success : t.labelTertiary;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: hint.abs() < .05
+              ? t.separator
+              : Color.lerp(t.separator, edge, hint.abs())!,
+          width: 1,
+        ),
+        boxShadow: Theme.of(context).brightness == Brightness.dark
+            ? null
+            : [
+                BoxShadow(
+                  color: t.label.withValues(alpha: .08),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _title(item),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.section.copyWith(color: t.label),
+                ),
+              ),
+              const SizedBox(width: 8),
+              AnimatedOpacity(
+                opacity: hint.abs() > .15 ? 1 : 0,
+                duration: const Duration(milliseconds: 120),
+                child: Text(
+                  hint > 0 ? go : 'Later',
+                  style: AscentTextStyles.label.copyWith(color: edge),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _amount(item),
+              key: const ValueKey('money_review_amount'),
+              style: AscentTextStyles.tabular(
+                AscentTextStyles.heroNumber,
+              ).copyWith(color: credit ? t.success : t.label),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _where(item),
+            style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: t.recessed,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              _why(item),
+              style: AscentTextStyles.meta.copyWith(
+                color: t.labelSecondary,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -13,14 +13,6 @@ class FinanceDao extends DatabaseAccessor<AppDatabase> with _$FinanceDaoMixin {
     )..orderBy([(t) => OrderingTerm.desc(t.date)])).watch();
   }
 
-  /// How many transactions exist (for honest "View all N" labels).
-  Stream<int> watchTransactionCount() {
-    final count = financeTransactionTable.id.count();
-    return (selectOnly(
-      financeTransactionTable,
-    )..addColumns([count])).map((row) => row.read(count) ?? 0).watchSingle();
-  }
-
   /// Watch recent transactions with limit.
   Stream<List<FinanceTransaction>> watchRecentTransactions({int limit = 15}) {
     return (select(financeTransactionTable)
@@ -34,9 +26,7 @@ class FinanceDao extends DatabaseAccessor<AppDatabase> with _$FinanceDaoMixin {
   /// investments are not spending.
   Stream<double> _watchSpent(DateTime from, DateTime to) {
     final t = financeTransactionTable;
-    final signed = t.amount.sum(
-      filter: t.type.equals('expense'),
-    );
+    final signed = t.amount.sum(filter: t.type.equals('expense'));
     final back = t.amount.sum(filter: t.type.equals('refund'));
     final query = selectOnly(t)
       ..addColumns([signed, back])
@@ -146,10 +136,26 @@ class FinanceDao extends DatabaseAccessor<AppDatabase> with _$FinanceDaoMixin {
   /// marked as edited so the engine never overwrites it.
   Future<bool> updateTransaction(FinanceTransactionTableCompanion entry) async {
     final id = entry.id.value;
-    final n = await (update(financeTransactionTable)
-          ..where((t) => t.id.equals(id)))
-        .write(withEngineFields(entry.copyWith(id: const Value.absent()), edited: true));
+    final n =
+        await (update(
+          financeTransactionTable,
+        )..where((t) => t.id.equals(id))).write(
+          withEngineFields(
+            entry.copyWith(id: const Value.absent()),
+            edited: true,
+          ),
+        );
     return n > 0;
+  }
+
+  /// Puts a deleted transaction back exactly as it was (Undo), with its
+  /// links to the messages it was found from.
+  Future<void> restoreTransaction(FinanceTransaction tx) async {
+    await into(financeTransactionTable).insert(tx.toCompanion(true));
+    await customStatement(
+      "UPDATE fin_extractions SET match_how = 'restored' WHERE transaction_id = ? AND match_how = 'deleted'",
+      [tx.id],
+    );
   }
 
   /// Delete transaction. What the engine found it from stays on record, so

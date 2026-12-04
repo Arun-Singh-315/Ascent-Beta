@@ -139,9 +139,10 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pump();
-      expect(find.text('Add Expense'), findsOneWidget);
+      // One Add button; the empty state offers the same, once.
+      expect(find.byKey(const ValueKey('money_add')), findsOneWidget);
+      expect(find.text('Add an expense'), findsOneWidget);
       expect(find.byTooltip('Record Expense'), findsNothing);
-      expect(find.text('Record First Expense'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 20));
     },

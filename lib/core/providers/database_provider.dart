@@ -301,12 +301,6 @@ final currentMonthSpendingStreamProvider = StreamProvider<double>((ref) {
   return dao.watchMonthSpending(now.year, now.month);
 });
 
-final currentMonthIncomeStreamProvider = StreamProvider<double>((ref) {
-  final dao = ref.watch(financeDaoProvider);
-  final now = DateTime.now();
-  return dao.watchMonthIncome(now.year, now.month);
-});
-
 final overallBudgetStreamProvider = StreamProvider<FinanceBudget?>((ref) {
   final dao = ref.watch(financeDaoProvider);
   return dao.watchOverallBudget();
@@ -318,11 +312,6 @@ final recentTransactionsStreamProvider =
       // Lists render lazily, so a generous window costs little.
       return dao.watchRecentTransactions(limit: 200);
     });
-
-/// Total number of transactions (not just the loaded window).
-final transactionCountProvider = StreamProvider<int>(
-  (ref) => ref.watch(financeDaoProvider).watchTransactionCount(),
-);
 
 final savingsGoalsStreamProvider = StreamProvider<List<SavingsGoal>>((ref) {
   final dao = ref.watch(financeDaoProvider);

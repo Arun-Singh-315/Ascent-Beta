@@ -181,9 +181,14 @@ String merchantName(String raw) {
   var s = raw.trim();
   final at = s.indexOf('@');
   if (at > 0) s = s.substring(0, at).replaceAll(RegExp(r'[._]'), ' ');
+  // Company suffixes say nothing: "ACME TECH PVT LTD" is Acme Tech.
+  final noise = RegExp(
+    r'^(pvt|ltd|private|limited|llp|inc|co)\.?$',
+    caseSensitive: false,
+  );
   return s
       .split(RegExp(r'\s+'))
-      .where((w) => w.isNotEmpty)
+      .where((w) => w.isNotEmpty && !noise.hasMatch(w))
       .map(
         (w) => w.length <= 3 && w.toUpperCase() == w
             ? w

@@ -255,7 +255,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Money & Budgets'), findsOneWidget);
+        expect(find.byKey(const ValueKey('money_spent')), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());

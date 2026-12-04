@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
-import '../../core/finance/fin_merchants.dart';
 import '../../core/finance/fin_notification_sync.dart';
 import '../../core/finance/fin_providers.dart';
 import '../../core/finance/fin_sms_sync.dart';
@@ -18,7 +17,7 @@ import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
-import 'money_format.dart';
+import 'money_review.dart';
 
 Future<void> openMoneySources(BuildContext context) => Navigator.of(
   context,
@@ -560,120 +559,8 @@ class _ReviewSection extends ConsumerWidget {
             title: 'Nothing to check',
           )
         else
-          for (final i in items) _ReviewRow(item: i),
+          for (final i in items) ReviewItemCard(item: i),
       ],
-    );
-  }
-}
-
-class _ReviewRow extends ConsumerWidget {
-  const _ReviewRow({required this.item});
-  final FinReviewItem item;
-
-  Future<void> _do(BuildContext context, WidgetRef ref, String what) async {
-    HapticFeedback.lightImpact();
-    try {
-      final e = await ref.read(finEngineProvider.future);
-      switch (what) {
-        case 'add':
-          await e.confirmReview(item.review.id);
-        case 'same':
-          await e.mergeReview(item.review.id);
-        case 'ignore':
-          await e.ignoreReview(item.review.id);
-      }
-    } catch (_) {
-      if (context.mounted) {
-        AscentSnackBar.error(context, message: 'Could not save. Try again.');
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.tokens;
-    final f = item.found;
-    final credit = f.direction == 'credit';
-    final title = f.merchantRaw == null
-        ? (credit ? 'Money received' : 'Payment')
-        : merchantName(f.merchantRaw!);
-    final amount =
-        '${credit ? '+' : ''}${f.currency == 'INR' ? inr(f.amountMinor / 100) : '${f.currency} ${(f.amountMinor / 100).toStringAsFixed(2)}'}';
-    final c = item.candidate;
-    final id = item.review.id;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: AscentCard.solid(
-        key: ValueKey('money_review_$id'),
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.label.copyWith(color: t.label),
-                  ),
-                ),
-                Text(
-                  amount,
-                  style: AscentTextStyles.value.copyWith(
-                    color: credit ? t.success : t.label,
-                    fontSize: 17,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              [
-                DateFormat('d MMM, h:mm a').format(f.occurredAt),
-                if (f.bank != null) f.bank!,
-                if (f.accountLast4 != null) '••${f.accountLast4}',
-                'from ${f.source == 'sms' ? 'SMS' : f.source}',
-              ].join(' · '),
-              style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              c != null
-                  ? '${item.review.note}: “${c.title}”, ${inr(c.amount)} on ${DateFormat('d MMM').format(c.date)}'
-                  : item.review.note,
-              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (c != null)
-                  AscentButton.tonal(
-                    key: ValueKey('money_review_${id}_same'),
-                    label: 'Same payment',
-                    compact: true,
-                    onPressed: () => _do(context, ref, 'same'),
-                  ),
-                AscentButton.tonal(
-                  key: ValueKey('money_review_${id}_add'),
-                  label: c != null ? 'Add as new' : 'Add',
-                  compact: true,
-                  onPressed: () => _do(context, ref, 'add'),
-                ),
-                AscentButton.ghost(
-                  key: ValueKey('money_review_${id}_ignore'),
-                  label: 'Ignore',
-                  compact: true,
-                  onPressed: () => _do(context, ref, 'ignore'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
