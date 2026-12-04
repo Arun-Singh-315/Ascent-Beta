@@ -1,8 +1,9 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/app/theme/glass_theme.dart';
-import 'package:ascent/app/theme/shared_control_tokens.dart';
 import 'package:ascent/shared/widgets/ascent_button.dart';
 import 'package:ascent/shared/widgets/glass_chip.dart';
+import 'package:ascent/app/theme/ascent_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,7 +38,7 @@ void main() {
 
   group('AscentButton Refinements & C01 Specification Tests', () {
     testWidgets(
-      'Destructive button uses filled destructive pair (#B42318 and white text)',
+      'Destructive button is a quiet danger label, not a filled red slab',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -58,10 +59,7 @@ void main() {
         expect(btnFinder, findsOneWidget);
 
         final text = tester.widget<Text>(find.text('Delete Item'));
-        expect(
-          text.style?.color,
-          equals(SharedControlColors.filledDestructiveFg),
-        );
+        expect(text.style?.color, equals(AscentTokens.light.danger));
 
         final size = tester.getSize(btnFinder);
         expect(size.height, greaterThanOrEqualTo(48.0));
@@ -69,7 +67,7 @@ void main() {
     );
 
     testWidgets(
-      'Destructive button in dark mode maintains filled destructive pair',
+      'Destructive button in dark mode keeps the danger label',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -90,10 +88,7 @@ void main() {
         expect(btnFinder, findsOneWidget);
 
         final text = tester.widget<Text>(find.text('Discard'));
-        expect(
-          text.style?.color,
-          equals(SharedControlColors.filledDestructiveFg),
-        );
+        expect(text.style?.color, equals(AscentTokens.dark.danger));
       },
     );
 
@@ -233,13 +228,13 @@ void main() {
             body: Column(
               children: [
                 AscentButton.icon(
-                  icon: Icons.close,
+                  icon: AppIcons.close,
                   tooltip: 'Close',
                   compact: true,
                   onPressed: () {},
                 ),
                 AscentButton.icon(
-                  icon: Icons.edit,
+                  icon: AppIcons.edit,
                   tooltip: 'Edit',
                   compact: false,
                   onPressed: () {},
@@ -251,10 +246,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.close), findsOneWidget);
-      expect(find.byIcon(Icons.edit), findsOneWidget);
+      expect(find.byIcon(AppIcons.close), findsOneWidget);
+      expect(find.byIcon(AppIcons.edit), findsOneWidget);
 
-      final closeSize = tester.getSize(find.byIcon(Icons.close));
+      final closeSize = tester.getSize(find.byIcon(AppIcons.close));
       expect(closeSize.width, greaterThanOrEqualTo(20.0));
     });
 

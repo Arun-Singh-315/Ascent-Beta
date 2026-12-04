@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_theme.dart';
@@ -26,7 +27,20 @@ class ScrollCard extends StatefulWidget {
     this.dividerIndent = AppSpace.s16,
     this.empty,
     this.fill = false,
+    this.bare = false,
+    this.fadeColor,
+    this.reverse = false,
   });
+
+  /// No card of its own (no fill, edge or header): just the list that
+  /// scrolls inside the section it sits in (Home v7 soft sections).
+  final bool bare;
+
+  /// Colour the edge fade blends into; defaults to the card surface.
+  final Color? fadeColor;
+
+  /// Start at the end (newest last), like a chat; the fade sits on top.
+  final bool reverse;
 
   /// Fill the height the parent gives (inside an `Expanded`) and always
   /// scroll inside, so the screen around the card stays still.
@@ -76,8 +90,7 @@ class _ScrollCardState extends State<ScrollCard> {
   void _onScroll() {
     if (!_controller.hasClients) return;
     final end =
-        _controller.position.pixels >=
-        _controller.position.maxScrollExtent - 4;
+        _controller.position.pixels >= _controller.position.maxScrollExtent - 4;
     if (end != _atEnd) setState(() => _atEnd = end);
   }
 
@@ -91,6 +104,7 @@ class _ScrollCardState extends State<ScrollCard> {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final fade = widget.fadeColor ?? g.surface;
     final n = widget.itemCount;
     Widget body;
     if (n == 0) {
@@ -117,11 +131,15 @@ class _ScrollCardState extends State<ScrollCard> {
         child: ListView.separated(
           controller: _controller,
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.only(right: AppSpace.s4),
+          reverse: widget.reverse,
+          padding: const EdgeInsets.only(right: AppSpace.s8),
           itemCount: n,
           separatorBuilder: (c, _) =>
               widget.divider ? _separator(c) : const SizedBox.shrink(),
-          itemBuilder: widget.itemBuilder,
+          // Reversed lists still read top to bottom: build from the end.
+          itemBuilder: widget.reverse
+              ? (c, i) => widget.itemBuilder(c, n - 1 - i)
+              : widget.itemBuilder,
         ),
       );
       body = SizedBox(
@@ -133,7 +151,8 @@ class _ScrollCardState extends State<ScrollCard> {
             Positioned(
               left: 0,
               right: 0,
-              bottom: 0,
+              top: widget.reverse ? 0 : null,
+              bottom: widget.reverse ? null : 0,
               height: 28,
               child: IgnorePointer(
                 child: AnimatedOpacity(
@@ -142,9 +161,13 @@ class _ScrollCardState extends State<ScrollCard> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [g.surface.withValues(alpha: 0), g.surface],
+                        begin: widget.reverse
+                            ? Alignment.bottomCenter
+                            : Alignment.topCenter,
+                        end: widget.reverse
+                            ? Alignment.topCenter
+                            : Alignment.bottomCenter,
+                        colors: [fade.withValues(alpha: 0), fade],
                       ),
                     ),
                   ),
@@ -155,6 +178,7 @@ class _ScrollCardState extends State<ScrollCard> {
         ),
       );
     }
+    if (widget.bare) return body;
     final header = widget.title == null
         ? null
         : Padding(
@@ -175,9 +199,7 @@ class _ScrollCardState extends State<ScrollCard> {
                     widget.title!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.listRowTitle.copyWith(
-                      color: g.ink,
-                    ),
+                    style: AscentTextStyles.listRowTitle.copyWith(color: g.ink),
                   ),
                 ),
                 if (widget.count != null) ...[
@@ -280,12 +302,54 @@ class ScrollCardSection extends StatelessWidget {
               if (collapsed != null)
                 Icon(
                   collapsed!
-                      ? Icons.keyboard_arrow_down_rounded
-                      : Icons.keyboard_arrow_up_rounded,
+                      ? AppIcons.keyboardArrowDown
+                      : AppIcons.keyboardArrowUp,
                   size: 18,
                   color: g.inkMuted,
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A quiet "Show 28 more" row at the end of a capped group in a
+/// [ScrollCard] list.
+class ScrollCardMoreRow extends StatelessWidget {
+  const ScrollCardMoreRow({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+          alignment: Alignment.centerLeft,
+          // A soft pill, so it reads as a button.
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: g.actionInk.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.caption.copyWith(color: g.actionInk),
+            ),
           ),
         ),
       ),

@@ -1,7 +1,10 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'money_format.dart';
 
 import '../../app/theme/color_tokens.dart';
 import '../../core/database/app_database.dart';
@@ -65,9 +68,7 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
   Future<void> _saveBudget() async {
     final monthly = double.tryParse(_monthlyController.text.trim());
     if (monthly == null || monthly <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid monthly budget')),
-      );
+      AscentSnackBar.show(context, message: 'Please enter a valid monthly budget');
       return;
     }
 
@@ -79,14 +80,7 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
 
     if (mounted) {
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Budget updated to ₹${monthly.toStringAsFixed(0)}/month',
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      AscentSnackBar.show(context, message: 'Budget updated to ${inr(monthly)}/month', duration: const Duration(seconds: 2));
     }
   }
 
@@ -119,7 +113,7 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
                     .merge(AppTypeRoles.typeRole1),
               ),
               IconButton(
-                icon: const Icon(Icons.close_rounded),
+                icon: const Icon(AppIcons.close),
                 onPressed: () => Navigator.pop(context),
               ),
             ],

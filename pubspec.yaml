@@ -64,6 +64,10 @@ dependencies:
   supabase_flutter: ^2.18.3
   animations: ^3.0.0
   flutter_animate: ^4.5.2
+  flutter_svg: ^2.5.1
+  phosphor_flutter: ^2.1.0
+  archive: ^4.3.0
+  xml: ^7.0.1
 
 dev_dependencies:
   integration_test:
@@ -91,6 +95,16 @@ flutter:
   uses-material-design: true
 
   fonts:
+    # The Library's book reader (CLAUDE.md §3.2: serif only in the reader).
+    - family: SourceSerif4
+      fonts:
+        - asset: assets/fonts/SourceSerif4-Regular.ttf
+        - asset: assets/fonts/SourceSerif4-Italic.ttf
+          style: italic
+        - asset: assets/fonts/SourceSerif4-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/SourceSerif4-Bold.ttf
+          weight: 700
     - family: AscentZodiacSymbols
       fonts:
         - asset: assets/fonts/AscentZodiacSymbols.ttf

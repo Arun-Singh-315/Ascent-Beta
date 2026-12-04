@@ -7,7 +7,7 @@ android {
     namespace = "com.arun.ascent"
 
     // API 36 required for new Play Store submissions from August 31, 2026 onward.
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -45,6 +45,13 @@ android {
             // Device QA must never replace the user's debug installation.
             applicationIdSuffix = if (providers.gradleProperty("ascentDeviceQa").orNull == "true") ".qa" else ".debug"
             versionNameSuffix = "-debug"
+        }
+        // Profile: compiled ahead of time (smooth like release) but still
+        // debuggable, with the same package and key as debug, so it
+        // replaces the phone's install in place and keeps its data.
+        maybeCreate("profile").apply {
+            applicationIdSuffix = if (providers.gradleProperty("ascentDeviceQa").orNull == "true") ".qa" else ".debug"
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

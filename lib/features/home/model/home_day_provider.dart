@@ -8,8 +8,10 @@ import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/local_day_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
 import '../../../core/streak/study_streak_provider.dart';
+import 'day_summary.dart';
 import 'home_day.dart';
 
+export 'day_summary.dart';
 export 'home_day.dart';
 
 /// The wall clock, refreshed on each new minute while Home is listening, so
@@ -137,3 +139,8 @@ class _Items {
   @override
   int get hashCode => Object.hashAll(items);
 }
+
+/// The day in numbers for Home's ring cards.
+final homeSummaryProvider = Provider<DaySummary>(
+  (ref) => buildDaySummary(ref.watch(homeDayProvider)),
+);

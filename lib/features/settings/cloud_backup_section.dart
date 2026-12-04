@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -120,12 +121,12 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
         AscentAction(
           'restore',
           'Restore this backup',
-          Icons.settings_backup_restore_rounded,
+          AppIcons.settingsBackupRestore,
         ),
         AscentAction(
           'delete',
           'Delete from the cloud',
-          Icons.delete_outline_rounded,
+          AppIcons.deleteOutline,
           destructive: true,
         ),
       ],
@@ -164,7 +165,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
     final children = <Widget>[
       Row(
         children: [
-          Icon(Icons.cloud_outlined, size: 20, color: g.inkSecondary),
+          Icon(AppIcons.cloud, size: 20, color: g.inkSecondary),
           const SizedBox(width: AppSpace.s8),
           Expanded(
             child: Text(
@@ -206,7 +207,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
         AscentButton.tonal(
           key: const ValueKey('cloud_send_code'),
           label: 'Email me a sign-in code',
-          icon: Icons.mail_outline_rounded,
+          icon: AppIcons.mailOutline,
           expanded: true,
           loading: _busy,
           onPressed: _busy ? null : _sendCode,
@@ -260,7 +261,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
         AscentButton.tonal(
           key: const ValueKey('cloud_upload'),
           label: 'Back up to the cloud',
-          icon: Icons.cloud_upload_outlined,
+          icon: AppIcons.cloudUpload,
           expanded: true,
           loading: _busy,
           onPressed: _busy ? null : _upload,
@@ -332,7 +333,7 @@ class _CloudList extends ConsumerWidget {
               child: Row(
                 children: [
                   Icon(
-                    Icons.lock_outline_rounded,
+                    AppIcons.lockOutline,
                     size: 18,
                     color: g.inkSecondary,
                   ),
@@ -354,7 +355,7 @@ class _CloudList extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpace.s4),
-                  Icon(Icons.more_horiz_rounded, size: 20, color: g.inkMuted),
+                  Icon(AppIcons.moreHoriz, size: 20, color: g.inkMuted),
                 ],
               ),
             ),

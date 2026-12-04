@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -90,7 +91,7 @@ class _ThoughtWallAppearanceSheetState
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Icon(Icons.tune_rounded, size: 20, color: g.clay),
+                    Icon(AppIcons.tune, size: 20, color: g.clay),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
@@ -115,7 +116,7 @@ class _ThoughtWallAppearanceSheetState
                     IconButton(
                       tooltip: 'Close appearance',
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded, size: 20),
+                      icon: const Icon(AppIcons.close, size: 20),
                     ),
                   ],
                 ),
@@ -136,8 +137,8 @@ class _ThoughtWallAppearanceSheetState
                     ChoiceChip(
                       avatar: Icon(
                         appearance.bubbleFilled
-                            ? Icons.check_circle_rounded
-                            : Icons.circle_outlined,
+                            ? AppIcons.checkCircle
+                            : AppIcons.circle,
                         size: 16,
                         color: appearance.bubbleFilled
                             ? g.clay
@@ -160,8 +161,8 @@ class _ThoughtWallAppearanceSheetState
                     ChoiceChip(
                       avatar: Icon(
                         !appearance.bubbleFilled
-                            ? Icons.check_circle_rounded
-                            : Icons.circle_outlined,
+                            ? AppIcons.checkCircle
+                            : AppIcons.circle,
                         size: 16,
                         color: !appearance.bubbleFilled
                             ? g.clay
@@ -198,9 +199,9 @@ class _ThoughtWallAppearanceSheetState
                   runSpacing: 8,
                   children: [
                     for (final (label, icon, style) in [
-                      ('As written', Icons.checklist_rounded, BulletStyle.asWritten),
-                      ('All checklist', Icons.radio_button_unchecked_rounded, BulletStyle.todo),
-                      ('All plain', Icons.circle, BulletStyle.bullet),
+                      ('As written', AppIcons.checklist, BulletStyle.asWritten),
+                      ('All checklist', AppIcons.radioButtonUnchecked, BulletStyle.todo),
+                      ('All plain', AppIcons.circle, BulletStyle.bullet),
                     ])
                       ChoiceChip(
                         key: ValueKey('default_bullets_${style.name}'),

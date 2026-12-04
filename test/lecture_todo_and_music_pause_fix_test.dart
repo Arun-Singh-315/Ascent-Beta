@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/features/home/widgets/activity_row_item.dart';
@@ -44,7 +45,7 @@ void main() {
         expect(find.text('Done'), findsOneWidget);
         expect(find.textContaining('/ 15m'), findsNothing);
         expect(find.textContaining('tracked'), findsNothing);
-        expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+        expect(find.byIcon(AppIcons.playArrow), findsNothing);
       },
     );
   });

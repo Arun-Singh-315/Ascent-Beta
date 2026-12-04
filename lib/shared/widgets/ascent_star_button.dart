@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,7 +49,7 @@ class _AscentStarButtonState extends State<AscentStarButton> {
             ? SharedControlColors.actionBlue
             : const Color(0xFF8E8E93),
         icon: Icon(
-          widget.selected ? Icons.star_rounded : Icons.star_outline_rounded,
+          widget.selected ? AppIcons.star : AppIcons.starOutline,
           size: 18,
         ),
       ),

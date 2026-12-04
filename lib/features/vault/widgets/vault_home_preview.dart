@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,7 +44,7 @@ class VaultHomePreview extends ConsumerWidget {
                 context.push('/vault');
               },
               icon: Icon(
-                isUnlocked ? Icons.lock_open_rounded : Icons.shield_outlined,
+                isUnlocked ? AppIcons.lockOpen : AppIcons.shield,
                 size: 16,
                 color: g.clay,
               ),
@@ -85,7 +86,7 @@ class VaultHomePreview extends ConsumerWidget {
             color: g.clay.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(Icons.shield_rounded, color: g.clay, size: 24),
+          child: Icon(AppIcons.shield, color: g.clay, size: 24),
         ),
         const SizedBox(width: AppSpace.s14),
         Expanded(
@@ -120,7 +121,7 @@ class VaultHomePreview extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.fingerprint_rounded, size: 16, color: g.clay),
+              Icon(AppIcons.fingerprint, size: 16, color: g.clay),
               const SizedBox(width: 4),
               Text(
                 'Unlock',
@@ -166,7 +167,7 @@ class VaultHomePreview extends ConsumerWidget {
                 color: g.sage.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.lock_open_rounded, color: g.sage, size: 22),
+              child: Icon(AppIcons.lockOpen, color: g.sage, size: 22),
             ),
             const SizedBox(width: AppSpace.s12),
             Expanded(
@@ -198,13 +199,12 @@ class VaultHomePreview extends ConsumerWidget {
             runSpacing: 6,
             children: [
               if (cardCount > 0)
-                _buildBadge(g, Icons.credit_card, '$cardCount Cards'),
-              if (idCount > 0)
-                _buildBadge(g, Icons.badge_outlined, '$idCount IDs'),
+                _buildBadge(g, AppIcons.creditCard, '$cardCount Cards'),
+              if (idCount > 0) _buildBadge(g, AppIcons.badge, '$idCount IDs'),
               if (loginCount > 0)
-                _buildBadge(g, Icons.key_outlined, '$loginCount Logins'),
+                _buildBadge(g, AppIcons.key, '$loginCount Logins'),
               if (otherCount > 0)
-                _buildBadge(g, Icons.folder_outlined, '$otherCount Files'),
+                _buildBadge(g, AppIcons.folder, '$otherCount Files'),
             ],
           ),
         ],

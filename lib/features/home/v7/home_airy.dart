@@ -1,0 +1,539 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/app_navigation.dart';
+import '../../../app/theme/ascent_tokens.dart';
+import '../../../app/theme/calm_blue_palette.dart';
+import '../../../app/theme/text_styles.dart';
+import '../../../core/features/feature_registry.dart';
+import '../../../core/providers/settings_provider.dart';
+import '../../../shared/icons/app_icons.dart';
+import '../../../shared/widgets/ascent_card.dart';
+import '../../../shared/widgets/ascent_icon.dart';
+import '../../../shared/widgets/ascent_press_feedback.dart';
+import '../../capture/capture_sheet.dart';
+import '../model/home_day_provider.dart';
+import '../widgets/home_now_card.dart';
+
+/// One floating pill: tap to add anything (quick capture), or the sparkle
+/// to ask the assistant.
+class HomeAskPill extends ConsumerWidget {
+  const HomeAskPill({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final name = ref.watch(assistantNameProvider);
+    return Semantics(
+      button: true,
+      label: 'Add anything',
+      child: AscentPressFeedback(
+        child: Material(
+          color: t.surface,
+          elevation: 0,
+          shape: StadiumBorder(side: BorderSide(color: t.separator)),
+          child: InkWell(
+            key: const ValueKey('home_ask'),
+            customBorder: const StadiumBorder(),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              showCaptureSheet(context);
+            },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
+              child: Row(
+                children: [
+                  Icon(AppIcons.add, size: 20, color: t.action),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Add anything, or ask $name',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.row.copyWith(
+                        color: t.labelTertiary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('home_ask_assistant'),
+                    tooltip: 'Ask $name',
+                    onPressed: () => context.open(AscentTabs.assistant),
+                    icon: Icon(AppIcons.sparkleFill, color: t.action),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+bool _dark(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
+
+/// Mind's colour on Home: teal (the pillar token is indigo).
+Color homeMindTint(BuildContext context) =>
+    _dark(context) ? CalmBluePalette.darkTileMind : CalmBluePalette.tileMind;
+
+/// Focus's colour on Home: amber, so it never matches Mind or Things.
+Color homeFocusTint(BuildContext context) =>
+    _dark(context) ? CalmBluePalette.darkTileFocus : CalmBluePalette.tileFocus;
+
+/// A shortcut on Home's icon row.
+class HomeAppShortcut {
+  const HomeAppShortcut(this.id, this.label, this.icon, this.color, this.route);
+  final String id, label, route;
+  final IconData icon;
+  final Color color;
+}
+
+/// The shortcuts for the features this person has on, in pillar order.
+List<HomeAppShortcut> homeAppShortcuts(
+  AscentTokens t,
+  Set<AscentFeature> on, {
+  bool dark = false,
+}) => [
+  if (on.contains(AscentFeature.things))
+    HomeAppShortcut(
+      'things',
+      'Things',
+      AppIcons.checklistFill,
+      t.action,
+      AscentTabs.things,
+    ),
+  if (on.contains(AscentFeature.care)) ...[
+    HomeAppShortcut(
+      'medicine',
+      'Medicine',
+      AppIcons.medicationFill,
+      t.care,
+      '/medicine',
+    ),
+    HomeAppShortcut(
+      'water',
+      'Water',
+      AppIcons.waterDropFill,
+      t.water,
+      '/hydration',
+    ),
+  ],
+  if (on.contains(AscentFeature.focus))
+    HomeAppShortcut(
+      'focus',
+      'Focus',
+      AppIcons.timerFill,
+      dark ? CalmBluePalette.darkTileFocus : CalmBluePalette.tileFocus,
+      '/focus',
+    ),
+  if (on.contains(AscentFeature.mind))
+    HomeAppShortcut(
+      'mind',
+      'Mind',
+      AppIcons.lightbulb,
+      dark ? CalmBluePalette.darkTileMind : CalmBluePalette.tileMind,
+      '/thought-wall',
+    ),
+  if (on.contains(AscentFeature.money))
+    HomeAppShortcut('money', 'Money', AppIcons.walletFill, t.money, '/money'),
+  if (on.contains(AscentFeature.travel))
+    HomeAppShortcut(
+      'travel',
+      'Travel',
+      AppIcons.luggageFill,
+      t.warning,
+      '/travel',
+    ),
+  if (on.contains(AscentFeature.vault))
+    HomeAppShortcut(
+      'vault',
+      'Vault',
+      AppIcons.lockFill,
+      t.labelSecondary,
+      '/vault',
+    ),
+];
+
+/// A row of soft 3D app icons, one per feature you use. Spread evenly when
+/// they fit; scrolls sideways when there are more.
+class HomeAppRow extends ConsumerWidget {
+  const HomeAppRow({super.key});
+
+  static const _minItem = 68.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final items = homeAppShortcuts(
+      t,
+      ref.watch(unlockedFeaturesProvider),
+      dark: Theme.of(context).brightness == Brightness.dark,
+    );
+    if (items.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, box) {
+        final fits = items.length * _minItem <= box.maxWidth;
+        final width = fits ? box.maxWidth / items.length : _minItem;
+        final row = Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final s in items)
+              SizedBox(
+                width: width,
+                child: _AppIcon(shortcut: s),
+              ),
+          ],
+        );
+        return KeyedSubtree(
+          key: const ValueKey('home_apps'),
+          child: fits
+              ? row
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  clipBehavior: Clip.none,
+                  child: row,
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _AppIcon extends StatelessWidget {
+  const _AppIcon({required this.shortcut});
+  final HomeAppShortcut shortcut;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      button: true,
+      label: shortcut.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: ValueKey('home_app_${shortcut.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          context.open(shortcut.route);
+        },
+        child: AscentPressFeedback(
+          child: Column(
+            children: [
+              AppIcon3D(icon: shortcut.icon, color: shortcut.color),
+              const SizedBox(height: 7),
+              Text(
+                shortcut.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AscentTextStyles.meta.copyWith(
+                  color: t.labelSecondary,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A soft, toy-like 3D tile: a lit top, a shaded base, a coloured shadow
+/// under it and a white glyph with a little depth.
+class AppIcon3D extends StatelessWidget {
+  const AppIcon3D({
+    super.key,
+    this.icon,
+    this.glyph,
+    required this.color,
+    this.size = 52,
+  }) : assert(icon != null || glyph != null);
+  final IconData? icon;
+
+  /// Ascent's own drawn glyph, used instead of [icon] when set.
+  final AscentGlyph? glyph;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // Dark mode's feature colours are already light, so lift them less and
+    // shade them more, or the tiles turn pastel.
+    final light = Color.lerp(color, t.onAction, dark ? .08 : .30)!;
+    final deep = Color.lerp(
+      color,
+      CalmBluePalette.summaryBottom,
+      dark ? .5 : .22,
+    )!;
+    final radius = BorderRadius.circular(size * .32);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [light, color, deep],
+          stops: const [0, .55, 1],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: dark ? .25 : .38),
+            blurRadius: 14,
+            spreadRadius: -4,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          // The lit top: a soft sheen over the upper half.
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.center,
+                  colors: [
+                    t.onAction.withValues(alpha: .28),
+                    t.onAction.withValues(alpha: 0),
+                  ],
+                ),
+                border: Border(
+                  bottom: BorderSide(
+                    color: deep.withValues(alpha: .55),
+                    width: 2.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: glyph != null
+                ? AscentIcon(glyph!, size: size * .5, color: t.onAction)
+                : Icon(
+                    icon,
+                    size: size * .46,
+                    color: t.onAction,
+                    shadows: [
+                      Shadow(
+                        color: deep.withValues(alpha: .6),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What to do now, on its own deep-blue card with one main button.
+class HomeNowPanel extends StatelessWidget {
+  const HomeNowPanel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      key: const ValueKey('home_now_panel'),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? const [
+                  CalmBluePalette.darkSummaryTop,
+                  CalmBluePalette.darkSummaryBottom,
+                ]
+              : const [
+                  CalmBluePalette.summaryTop,
+                  CalmBluePalette.summaryBottom,
+                ],
+        ),
+        border: dark ? Border.all(color: CalmBluePalette.summaryEdge) : null,
+        boxShadow: dark
+            ? null
+            : const [
+                BoxShadow(
+                  color: CalmBluePalette.summaryShadow,
+                  blurRadius: 26,
+                  spreadRadius: -14,
+                  offset: Offset(0, 12),
+                ),
+              ],
+      ),
+      child: const HomeNowCard(onNavy: true),
+    );
+  }
+}
+
+/// Three small cards with a ring each: things done, water, focus. Each
+/// opens its feature.
+class HomeRingCards extends ConsumerWidget {
+  const HomeRingCards({super.key});
+
+  static const _routes = [AscentTabs.things, '/hydration', '/focus'];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final lines = ref.watch(homeSummaryProvider.select((s) => s.lines));
+    final colors = [t.action, t.water, t.focus];
+    final narrow = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final cards = [
+      for (final (i, l) in lines.take(3).indexed)
+        _RingCard(
+          key: ValueKey('home_ring_$i'),
+          label: l.label,
+          value: l.value,
+          unit: l.unit,
+          progress: l.progress,
+          color: colors[i],
+          onTap: () => context.open(_routes[i]),
+        ),
+    ];
+    if (narrow) {
+      return Column(
+        children: [
+          for (final c in cards)
+            Padding(padding: const EdgeInsets.only(bottom: 10), child: c),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        for (final (i, c) in cards.indexed) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Expanded(child: c),
+        ],
+      ],
+    );
+  }
+}
+
+class _RingCard extends StatelessWidget {
+  const _RingCard({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.unit,
+    required this.progress,
+    required this.color,
+    required this.onTap,
+  });
+  final String label, value, unit;
+  final double progress;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      label: '$label: $value$unit',
+      excludeSemantics: true,
+      child: AscentCard.solid(
+        onTap: onTap,
+        radius: 20,
+        hasBorder: false,
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        child: Column(
+          children: [
+            SizedBox(
+              width: 46,
+              height: 46,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: progress.clamp(0.0, 1.0)),
+                duration: Duration(milliseconds: still ? 0 : 600),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) =>
+                    CustomPaint(painter: _RingPainter(v, color)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: value),
+                  TextSpan(
+                    text: unit,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelTertiary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.value.copyWith(
+                color: t.label,
+                fontSize: 17,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.meta.copyWith(
+                color: t.labelTertiary,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.value, this.color);
+  final double value;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 6.0;
+    final center = size.center(Offset.zero);
+    final r = size.width / 2 - stroke / 2;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(center, r, paint..color = color.withValues(alpha: .16));
+    if (value > 0) {
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: r),
+        -math.pi / 2,
+        2 * math.pi * value,
+        false,
+        paint..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.value != value || old.color != color;
+}

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/shared/widgets/ascent_action_menu.dart';
 import 'package:ascent/shared/widgets/ascent_dialog.dart';
@@ -38,27 +39,27 @@ void main() {
                       AscentAction(
                         'view',
                         'View details',
-                        Icons.open_in_new_rounded,
+                        AppIcons.openInNew,
                       ),
                       AscentAction(
                         'edit',
                         'Edit activity',
-                        Icons.edit_outlined,
+                        AppIcons.edit,
                       ),
                       AscentAction(
                         'star',
                         'Mark important',
-                        Icons.star_border_rounded,
+                        AppIcons.starBorder,
                       ),
                       AscentAction(
                         'tomorrow',
                         'Move to tomorrow',
-                        Icons.next_plan_outlined,
+                        AppIcons.nextPlan,
                       ),
                       AscentAction(
                         'delete',
                         'Delete from Today',
-                        Icons.delete_outline_rounded,
+                        AppIcons.deleteOutline,
                         destructive: true,
                       ),
                     ],

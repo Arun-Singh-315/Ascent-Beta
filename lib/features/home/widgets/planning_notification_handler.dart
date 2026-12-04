@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import '../../plans/widgets/plan_notification_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,12 +65,9 @@ class _HandlerState extends ConsumerState<PlanningNotificationHandler> {
                         answer,
                       );
             if (!accepted && mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'This check-in changed or was already handled.',
-                  ),
-                ),
+              AscentSnackBar.show(
+                context,
+                message: 'This check-in changed or was already handled.',
               );
             }
             await ReminderAlertSync.device(db).sync(onlyPending: true);
@@ -79,12 +77,10 @@ class _HandlerState extends ConsumerState<PlanningNotificationHandler> {
           final occ = await db.planDao.getOccurrenceById(occurrence);
           if (occ == null) {
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
+              AscentSnackBar.show(
+                context,
+                message:
                     'This activity was removed or rescheduled. Open Plans in Dayboard for the latest version.',
-                  ),
-                ),
               );
             }
             return;
@@ -122,12 +118,10 @@ class _HandlerState extends ConsumerState<PlanningNotificationHandler> {
         }
       } catch (_) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
+          AscentSnackBar.show(
+            context,
+            message:
                 'Could not open this plan. Open Plans in Dayboard to retry.',
-              ),
-            ),
           );
         }
       }

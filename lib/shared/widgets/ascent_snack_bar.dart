@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -111,7 +112,7 @@ class AscentSnackBar {
   }) => show(
     context,
     message: message,
-    icon: Icons.check_circle_rounded,
+    icon: AppIcons.checkCircle,
     duration: duration,
   );
 
@@ -122,7 +123,7 @@ class AscentSnackBar {
   }) => show(
     context,
     message: message,
-    icon: Icons.error_outline_rounded,
+    icon: AppIcons.errorOutline,
     duration: duration,
     isError: true,
   );
@@ -135,7 +136,7 @@ class AscentSnackBar {
   }) => show(
     context,
     message: message,
-    icon: Icons.undo_rounded,
+    icon: AppIcons.undo,
     duration: duration,
     actionLabel: 'Undo',
     onAction: onUndo,

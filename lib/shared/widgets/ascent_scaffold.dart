@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
@@ -98,13 +99,13 @@ class AscentScaffold extends StatelessWidget {
                 if (title == 'Settings')
                   IconButton(
                     tooltip: 'Replay guided tour',
-                    icon: const Icon(Icons.tour_outlined),
+                    icon: const Icon(AppIcons.tour),
                     onPressed: () => showAscentTour(context),
                   ),
                 if (showFeatureHelp && guideFor(title) != null)
                   IconButton(
                     tooltip: 'How this works',
-                    icon: const Icon(Icons.help_outline_rounded),
+                    icon: const Icon(AppIcons.helpOutline),
                     onPressed: () => showFeatureGuide(context, title!),
                   ),
               ],
@@ -363,7 +364,7 @@ class _LiquidBackButton extends StatelessWidget {
               }
             },
             child: Center(
-              child: Icon(Icons.arrow_back_rounded, size: 18, color: g.ink),
+              child: Icon(AppIcons.arrowBack, size: 18, color: g.ink),
             ),
           ),
         ),

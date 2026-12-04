@@ -4,26 +4,6 @@ import '../../../core/database/app_database.dart';
 import '../../../core/providers/database_provider.dart';
 
 /// The four Things Hub segments (CLAUDE.md §5.2).
-enum ThingsSegment { today, upcoming, anytime, routines }
-
-extension ThingsSegmentLabel on ThingsSegment {
-  String get label => switch (this) {
-    ThingsSegment.today => 'Today',
-    ThingsSegment.upcoming => 'Upcoming',
-    ThingsSegment.anytime => 'Anytime',
-    ThingsSegment.routines => 'Routines',
-  };
-}
-
-/// Maps a `?tab=` deep link to a segment. Legacy values keep working:
-/// `now` and `done` open Today, `plans` opens Routines.
-ThingsSegment thingsSegmentForTab(String? tab) => switch (tab) {
-  'upcoming' => ThingsSegment.upcoming,
-  'anytime' => ThingsSegment.anytime,
-  'routines' || 'plans' => ThingsSegment.routines,
-  _ => ThingsSegment.today,
-};
-
 /// A to-do with no date or time that isn't a daily routine.
 bool isAnytimeThing(TodayActivityItem a) =>
     a.linkedTaskId != null &&

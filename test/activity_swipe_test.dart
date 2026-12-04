@@ -9,6 +9,7 @@ import 'package:ascent/features/today/things_providers.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -142,9 +143,9 @@ void main() {
     await pump(tester, [_row(id, 'Call bank', planned: nineToday)]);
 
     await swipe(tester, 'task_$id', -300);
-    expect(find.text('Move to tomorrow'), findsOneWidget);
-    expect(find.text('Pick a day'), findsOneWidget);
-    await tester.tap(find.text('Move to tomorrow'));
+    expect(find.text('Tomorrow'), findsOneWidget);
+    expect(find.text('Pick a date'), findsOneWidget);
+    await tester.tap(find.text('Tomorrow'));
     await settle(tester);
 
     expect(
@@ -152,7 +153,10 @@ void main() {
       _day(1).add(const Duration(hours: 9)),
       reason: 'keeps its time of day',
     );
-    expect(find.text('Moved “Call bank” to tomorrow'), findsOneWidget);
+    expect(
+      find.text('Moved to ${DateFormat('EEE d MMM').format(_day(1))}'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Undo'));
     await settle(tester);
@@ -165,11 +169,11 @@ void main() {
   ) async {
     final id = await insert('Sort photos');
     await pump(tester, [_row(id, 'Sort photos')]);
-    await tester.tap(find.byKey(const ValueKey('things_segment_anytime')));
+    await tester.tap(find.byKey(const ValueKey('things_someday')));
     await settle(tester);
 
     await swipe(tester, 'task_$id', -300);
-    await tester.tap(find.text('Move to tomorrow'));
+    await tester.tap(find.text('Tomorrow'));
     await settle(tester);
     expect(
       DateUtils.isSameDay(
@@ -191,6 +195,8 @@ void main() {
     await pump(tester, [_row(id, 'Old errand', planned: _day(0))]);
 
     await swipe(tester, 'task_$id', -300);
+    await tester.ensureVisible(find.text('Delete'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await settle(tester);
 
@@ -225,7 +231,7 @@ void main() {
     expect(find.text('Focus session'), findsOneWidget, reason: 'no complete');
 
     await swipe(tester, 'session_7', -300);
-    expect(find.text('Move to tomorrow'), findsNothing);
+    expect(find.text('Tomorrow'), findsNothing);
     expect(find.text('Remove from today'), findsOneWidget);
     await tester.tap(find.text('Remove from today'));
     await settle(tester);

@@ -30,18 +30,6 @@ TodayActivityItem _item(
 );
 
 void main() {
-  group('thingsSegmentForTab', () {
-    test('maps current and legacy deep links', () {
-      expect(thingsSegmentForTab(null), ThingsSegment.today);
-      expect(thingsSegmentForTab('now'), ThingsSegment.today);
-      expect(thingsSegmentForTab('done'), ThingsSegment.today);
-      expect(thingsSegmentForTab('upcoming'), ThingsSegment.upcoming);
-      expect(thingsSegmentForTab('anytime'), ThingsSegment.anytime);
-      expect(thingsSegmentForTab('plans'), ThingsSegment.routines);
-      expect(thingsSegmentForTab('routines'), ThingsSegment.routines);
-    });
-  });
-
   group('groupToday', () {
     test('handles an empty day', () {
       final view = groupToday(const []);

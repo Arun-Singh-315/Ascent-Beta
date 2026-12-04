@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -169,7 +170,7 @@ class _VaultLockViewState extends ConsumerState<VaultLockView> {
                   border: Border.all(color: g.clay.withValues(alpha: 0.35), width: 1.5),
                 ),
                 child: Icon(
-                  Icons.shield_outlined,
+                  AppIcons.shield,
                   size: 38,
                   color: g.clay,
                 ),
@@ -235,7 +236,7 @@ class _VaultLockViewState extends ConsumerState<VaultLockView> {
               if (_hasPin)
                 TextButton.icon(
                   onPressed: _triggerBiometrics,
-                  icon: const Icon(Icons.fingerprint_rounded, size: 22),
+                  icon: const Icon(AppIcons.fingerprint, size: 22),
                   label: const Text('Unlock with Fingerprint / Face ID'),
                   style: TextButton.styleFrom(
                     foregroundColor: g.clay,
@@ -273,7 +274,7 @@ class _VaultLockViewState extends ConsumerState<VaultLockView> {
               width: 76,
               height: 56,
               child: IconButton(
-                icon: Icon(Icons.backspace_outlined, color: g.inkMuted, size: 22),
+                icon: Icon(AppIcons.backspace, color: g.inkMuted, size: 22),
                 onPressed: _onBackspace,
                 tooltip: 'Backspace',
               ),

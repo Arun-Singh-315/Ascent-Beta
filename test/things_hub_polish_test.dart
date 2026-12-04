@@ -83,8 +83,9 @@ void main() {
     WidgetTester tester,
     List<TodayActivityItem> rows, {
     String? tab,
+    double height = 844,
   }) async {
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = Size(390, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -124,7 +125,7 @@ void main() {
         minutes: 30,
       ),
     ]);
-    final play = find.byKey(const ValueKey('activity_action_task_2'));
+    final play = find.byKey(const ValueKey('activity_play_task_2'));
     expect(play, findsOneWidget);
     expect(find.bySemanticsLabel('Start Morning run'), findsOneWidget);
     // The old pill said "Start" on its own line below the title.
@@ -132,6 +133,45 @@ void main() {
     // Inline: the play button sits on the same row as the title.
     final titleY = tester.getCenter(find.text('Morning run')).dy;
     expect((tester.getCenter(play).dy - titleY).abs(), lessThan(24));
+    await unmount(tester);
+  });
+
+  testWidgets('medicine at one time folds into one row', (tester) async {
+    TodayActivityItem dose(int i) => TodayActivityItem(
+      id: 'task_${100 + i}',
+      title: 'Dose $i',
+      sourceType: 'medicine',
+      status: TodayActivityStatus.notStarted,
+      elapsedSecondsToday: 0,
+      categoryTag: 'Medicine',
+      linkedTaskId: 100 + i,
+      plannedDate: _day(0),
+    );
+    await pump(tester, [
+      for (var i = 0; i < 9; i++) _row(1 + i, 'Errand $i', planned: _day(0)),
+      for (var i = 0; i < 6; i++) dose(i),
+    ], height: 1400);
+    // Six doses with no time fold into one row; the errands all show.
+    expect(find.text('Dose 0'), findsNothing);
+    expect(find.text('Medicine · 6 doses'), findsOneWidget);
+    expect(find.textContaining('0/6 taken'), findsOneWidget);
+    expect(find.text('Errand 8'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('things_medicine_any')));
+    await tester.pumpAndSettle();
+    expect(find.text('Dose 0'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('rows stay quiet: no star unless starred; one More menu', (
+    tester,
+  ) async {
+    await pump(tester, [_row(1, 'Buy groceries', planned: _day(0))]);
+    expect(
+      find.byKey(const ValueKey('activity_priority_task_1')),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('things_more_button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('things_calendar_button')), findsNothing);
     await unmount(tester);
   });
 
@@ -146,7 +186,8 @@ void main() {
       ),
       _row(3, 'Renew passport'),
     ]);
-    expect(find.text('1 left · 1 done'), findsOneWidget);
+    expect(find.textContaining('1 left', findRichText: true), findsOneWidget);
+    expect(find.textContaining('1 done', findRichText: true), findsOneWidget);
     await unmount(tester);
   });
 

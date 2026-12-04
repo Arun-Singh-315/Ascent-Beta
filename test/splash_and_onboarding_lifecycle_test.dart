@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -117,7 +118,17 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('onboarding_next')));
       await settle();
 
-      // Step 2: Theme / Look
+      // Step 2: Birthday (required)
+      tester
+          .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+          .onDateTimeChanged(DateTime(1998, 11, 5));
+      await settle();
+      await tester.tap(find.byKey(const ValueKey('onboarding_next')));
+      await settle();
+
+      // Step 3: Make it yours, then step 4: You're set
+      await tester.tap(find.byKey(const ValueKey('onboarding_next')));
+      await settle();
       await tester.tap(find.byKey(const ValueKey('onboarding_next')));
       await settle();
 

@@ -22,6 +22,7 @@ class MessageComposer extends StatelessWidget {
     this.accessory,
     this.checklist = true,
     this.glass = true,
+    this.formatting = false,
   });
   final TextEditingController controller;
   final String hint;
@@ -45,6 +46,9 @@ class MessageComposer extends StatelessWidget {
   /// Message composers dock over scrolling content, so they are glass.
   final bool glass;
 
+  /// See [AscentComposer.formatting].
+  final bool formatting;
+
   @override
   Widget build(BuildContext context) => AscentComposer(
     controller: controller,
@@ -57,6 +61,7 @@ class MessageComposer extends StatelessWidget {
     minLines: minLines,
     minHeight: minHeight ?? 56,
     checklist: checklist,
+    formatting: formatting,
     onMic: onMic,
     listening: listening,
     accessory: accessory,

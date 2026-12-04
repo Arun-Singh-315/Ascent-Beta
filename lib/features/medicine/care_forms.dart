@@ -1,3 +1,5 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 import 'care_design.dart';
 import 'package:file_picker/file_picker.dart';
@@ -71,7 +73,7 @@ class _CareFormState extends ConsumerState<CareForm> {
 
   Future<void> _pickDate() async {
     final today = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showAscentDatePicker(
       context: context,
       initialDate: _date ?? today,
       firstDate: DateTime(1900),
@@ -210,7 +212,7 @@ class _CareFormState extends ConsumerState<CareForm> {
                 IconButton(
                   tooltip: 'Close',
                   onPressed: _saving ? null : () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const Icon(AppIcons.close),
                 ),
               ],
             ),
@@ -255,7 +257,7 @@ class _CareFormState extends ConsumerState<CareForm> {
             const SizedBox(height: 12),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.event_outlined),
+              leading: const Icon(AppIcons.event),
               title: Text(_record ? 'Record date' : 'Next visit (optional)'),
               subtitle: Text(
                 _date == null
@@ -269,7 +271,7 @@ class _CareFormState extends ConsumerState<CareForm> {
                       onPressed: _saving
                           ? null
                           : () => setState(() => _date = null),
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(AppIcons.close),
                     )
                   : null,
             ),
@@ -281,7 +283,7 @@ class _CareFormState extends ConsumerState<CareForm> {
                 ),
               OutlinedButton.icon(
                 onPressed: _saving ? null : _attach,
-                icon: const Icon(Icons.attach_file_rounded),
+                icon: const Icon(AppIcons.attachFile),
                 label: Text(_file?.name ?? 'Attach report · PDF or image'),
               ),
               if (_file != null)

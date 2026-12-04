@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,15 +19,18 @@ import '../../home/widgets/activity_detail_sheet.dart';
 final _time = DateFormat('h:mm a');
 
 /// A light Things list row (CLAUDE.md §5.2): circle · title · one meta line
-/// · star · play for timed items · more.
+/// · star · play for timed items. More actions: long-press or swipe left.
 ///
 /// Stateless and cheap to build, so lists of thousands scroll smoothly.
 /// Every action reuses the shared ones: complete with Undo, the action menu
 /// (reschedule, edit, delete) and the details sheet. Swipe right completes,
 /// swipe left opens the action menu.
 class ThingsRow extends ConsumerWidget {
-  const ThingsRow({super.key, required this.item});
+  const ThingsRow({super.key, required this.item, this.showTime = true});
   final TodayActivityItem item;
+
+  /// False on the timeline, where the rail already shows the time.
+  final bool showTime;
 
   bool get _timed =>
       item.kind != ActivityKind.todo || (item.targetMinutes ?? 0) > 0;
@@ -43,7 +47,7 @@ class ThingsRow extends ConsumerWidget {
       if (running) 'Running',
       if (paused) 'Paused',
       if (item.sourceType == 'medicine') 'Medicine',
-      if (at != null) _time.format(at).toLowerCase(),
+      if (at != null && showTime) _time.format(at).toLowerCase(),
       if ((item.targetMinutes ?? 0) > 0) '${item.targetMinutes} min',
     ].join(' · ');
   }
@@ -124,7 +128,7 @@ class ThingsRow extends ConsumerWidget {
           height: 44,
           child: Center(
             child: locked && !done
-                ? Icon(Icons.schedule_rounded, size: 20, color: g.inkMuted)
+                ? Icon(AppIcons.schedule, size: 20, color: g.inkMuted)
                 : Container(
                     width: 22,
                     height: 22,
@@ -138,7 +142,7 @@ class ThingsRow extends ConsumerWidget {
                     ),
                     child: done
                         ? Icon(
-                            Icons.check_rounded,
+                            AppIcons.check,
                             size: 15,
                             color: g.primaryButtonFg,
                           )
@@ -192,7 +196,9 @@ class ThingsRow extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (!done && item.linkedTaskId != null)
+              // Only starred things show a star; Mark important lives in
+              // the long-press menu, so rows stay quiet.
+              if (starred && !done && item.linkedTaskId != null)
                 AscentStarButton(
                   key: ValueKey('activity_priority_${item.id}'),
                   selected: starred,
@@ -200,27 +206,32 @@ class ThingsRow extends ConsumerWidget {
                 )
               else if (starred)
                 Icon(
-                  Icons.star_rounded,
+                  AppIcons.star,
                   size: 18,
                   color: g.amber,
                   semanticLabel: 'Important',
                 ),
               if (_timed && !done)
-                IconButton(
-                  tooltip: running ? 'Pause' : 'Start',
-                  icon: Icon(
-                    running
-                        ? Icons.pause_circle_outline_rounded
-                        : Icons.play_circle_outline_rounded,
-                    color: g.actionInk,
+                Semantics(
+                  button: true,
+                  label: '${running ? 'Pause' : 'Start'} ${item.title}',
+                  onTap: () => _toggleTimer(context, ref),
+                  excludeSemantics: true,
+                  child: IconButton(
+                    key: ValueKey('activity_play_${item.id}'),
+                    tooltip: running
+                        ? 'Pause ${item.title}'
+                        : 'Start ${item.title}',
+                    icon: Icon(
+                      running
+                          ? AppIcons.pauseCircleOutline
+                          : AppIcons.playCircleOutline,
+                      color: g.actionInk,
+                    ),
+                    onPressed: () => _toggleTimer(context, ref),
                   ),
-                  onPressed: () => _toggleTimer(context, ref),
                 ),
-              IconButton(
-                tooltip: 'More',
-                icon: Icon(Icons.more_horiz_rounded, color: g.inkMuted),
-                onPressed: () => showActivityActions(context, ref, item),
-              ),
+              const SizedBox(width: AppSpace.s4),
             ],
           ),
         ),
@@ -249,13 +260,13 @@ class ThingsRow extends ConsumerWidget {
       background: _SwipeHint(
         alignment: Alignment.centerLeft,
         color: g.successInk,
-        icon: Icons.check_circle_outline_rounded,
+        icon: AppIcons.checkCircleOutline,
         label: 'Complete',
       ),
       secondaryBackground: _SwipeHint(
         alignment: Alignment.centerRight,
         color: g.actionInk,
-        icon: Icons.more_horiz_rounded,
+        icon: AppIcons.moreHoriz,
         label: 'More',
       ),
       child: row,

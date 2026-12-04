@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -142,7 +143,7 @@ class FeatureEmptyStateHint extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.lightbulb_outline_rounded, size: 18),
+              const Icon(AppIcons.lightbulbOutline, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

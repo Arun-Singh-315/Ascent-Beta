@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/glass_theme.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
@@ -74,7 +75,7 @@ void showActivityDetailDialog(
                   activity.linkedTaskId != null)
                 IconButton(
                   tooltip: 'Edit activity',
-                  icon: Icon(Icons.edit_outlined, size: 20, color: g.inkMuted),
+                  icon: Icon(AppIcons.edit, size: 20, color: g.inkMuted),
                   visualDensity: VisualDensity.compact,
                   onPressed: () async {
                     Navigator.of(ctx).pop();
@@ -108,7 +109,7 @@ void showActivityDetailDialog(
           const SizedBox(height: 12),
           Row(
             children: [
-              Icon(Icons.info_outline_rounded, size: 14, color: g.inkMuted),
+              Icon(AppIcons.infoOutline, size: 14, color: g.inkMuted),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -141,7 +142,7 @@ void showActivityDetailDialog(
                     Row(
                       children: [
                         Icon(
-                          Icons.add_circle_outline_rounded,
+                          AppIcons.addCircleOutline,
                           size: 14,
                           color: g.inkMuted,
                         ),
@@ -163,7 +164,7 @@ void showActivityDetailDialog(
                     Row(
                       children: [
                         Icon(
-                          Icons.check_circle_outline_rounded,
+                          AppIcons.checkCircleOutline,
                           size: 14,
                           color: context.doneInk,
                         ),
@@ -193,7 +194,7 @@ void showActivityDetailDialog(
               children: [
                 if (activity.kind == ActivityKind.todo)
                   TextButton.icon(
-                    icon: Icon(Icons.timer_outlined, size: 16, color: g.clay),
+                    icon: Icon(AppIcons.timer, size: 16, color: g.clay),
                     label: Text(
                       'Switch to 25m Focus Timer',
                       style: TextStyle(
@@ -224,7 +225,7 @@ void showActivityDetailDialog(
                 else if (activity.kind == ActivityKind.duration)
                   TextButton.icon(
                     icon: Icon(
-                      Icons.check_circle_outline_rounded,
+                      AppIcons.checkCircleOutline,
                       size: 16,
                       color: g.clay,
                     ),
@@ -259,7 +260,7 @@ void showActivityDetailDialog(
             ),
           ],
           TextButton.icon(
-            icon: const Icon(Icons.history_rounded, size: 18),
+            icon: const Icon(AppIcons.history, size: 18),
             label: const Text('History'),
             onPressed: () {
               Navigator.of(ctx).pop();
@@ -314,7 +315,7 @@ void showActivityDetailDialog(
                                 'Scheduled for $timeStr. You can complete it once that time arrives.',
                           );
                         },
-                        icon: const Icon(Icons.schedule_rounded, size: 14),
+                        icon: const Icon(AppIcons.schedule, size: 14),
                         label: Text(
                           'Scheduled · ${activity.scheduledTime != null ? DateFormat('h:mm a').format(activity.scheduledTime!) : ''}',
                         ),

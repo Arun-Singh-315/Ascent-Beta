@@ -1,3 +1,4 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:flutter/material.dart';
 
 /// Collect both required fields before callers enable any scheduling option.
@@ -13,7 +14,7 @@ Future<DateTime?> pickFutureSchedule(
   final suggested = initial ?? now.add(const Duration(minutes: 30));
   final today = DateTime(now.year, now.month, now.day);
   final initialDay = DateTime(suggested.year, suggested.month, suggested.day);
-  final day = await showDatePicker(
+  final day = await showAscentDatePicker(
     context: context,
     helpText: '$purpose date',
     initialDate: initialDay.isBefore(today) ? today : initialDay,
@@ -23,7 +24,7 @@ Future<DateTime?> pickFutureSchedule(
         : DateTime(now.year + 3, 12, 31),
   );
   if (day == null || !context.mounted) return null;
-  final time = await showTimePicker(
+  final time = await showAscentTimePicker(
     context: context,
     helpText: '$purpose time',
     initialTime: TimeOfDay.fromDateTime(suggested),

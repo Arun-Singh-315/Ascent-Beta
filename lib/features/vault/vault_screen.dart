@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,7 @@ import 'models/vault_item_model.dart';
 import 'providers/vault_providers.dart';
 import 'widgets/vault_item_card.dart';
 import 'widgets/vault_item_detail_sheet.dart';
-import 'widgets/vault_item_editor_sheet.dart';
+import 'widgets/vault_item_editor.dart';
 import 'widgets/vault_lock_view.dart';
 
 class VaultScreen extends ConsumerStatefulWidget {
@@ -65,7 +66,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingOb
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: g.ink, size: 20),
+          icon: Icon(AppIcons.arrowBackIosNew, color: g.ink, size: 20),
           onPressed: () => context.pop(),
         ),
         title: Text(
@@ -79,7 +80,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingOb
         actions: [
           if (isUnlocked) ...[
             IconButton(
-              icon: Icon(_searchOpen ? Icons.close_rounded : Icons.search_rounded, color: g.ink),
+              icon: Icon(_searchOpen ? AppIcons.close : AppIcons.search, color: g.ink),
               onPressed: () {
                 setState(() {
                   _searchOpen = !_searchOpen;
@@ -92,7 +93,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingOb
               tooltip: 'Search vault',
             ),
             IconButton(
-              icon: Icon(Icons.lock_outline_rounded, color: g.clay),
+              icon: Icon(AppIcons.lockOutline, color: g.clay),
               onPressed: () {
                 HapticFeedback.mediumImpact();
                 ref.read(vaultSessionUnlockedProvider.notifier).lock();
@@ -113,8 +114,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingOb
           ? FloatingActionButton.extended(
               backgroundColor: g.clay,
               foregroundColor: Colors.white,
-              onPressed: () => VaultItemEditorSheet.show(context),
-              icon: const Icon(Icons.add_rounded, size: 20),
+              onPressed: () => VaultItemEditor.show(context),
+              icon: const Icon(AppIcons.add, size: 20),
               label: const Text('Add to Vault', style: TextStyle(fontWeight: FontWeight.w600)),
             )
           : null,
@@ -139,7 +140,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingOb
               decoration: InputDecoration(
                 hintText: 'Search cards, IDs, usernames...',
                 hintStyle: TextStyle(color: g.inkMuted, fontSize: 13),
-                prefixIcon: Icon(Icons.search_rounded, color: g.inkMuted, size: 20),
+                prefixIcon: Icon(AppIcons.search, color: g.inkMuted, size: 20),
                 filled: true,
                 fillColor: g.fill.withValues(alpha: 0.25),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -235,7 +236,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingOb
                 color: g.clay.withValues(alpha: 0.1),
                 border: Border.all(color: g.clay.withValues(alpha: 0.25)),
               ),
-              child: Icon(Icons.enhanced_encryption_outlined, color: g.clay, size: 38),
+              child: Icon(AppIcons.enhancedEncryption, color: g.clay, size: 38),
             ),
             const SizedBox(height: AppSpace.s16),
             Text(
@@ -256,8 +257,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingOb
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
-              onPressed: () => VaultItemEditorSheet.show(context, category: category ?? VaultCategory.card),
-              icon: const Icon(Icons.add_rounded, size: 18),
+              onPressed: () => VaultItemEditor.show(context, category: category ?? VaultCategory.card),
+              icon: const Icon(AppIcons.add, size: 18),
               label: const Text('Add First Item', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
           ],

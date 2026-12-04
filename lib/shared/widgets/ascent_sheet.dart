@@ -1,6 +1,14 @@
 import 'package:flutter/material.dart';
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/glass_theme.dart';
 
+/// Shows a create/edit/pick panel as a card in the middle of the screen
+/// (never a half-height sheet from the bottom). It fades and scales in,
+/// stays above the keyboard so typing is easy, and scrolls inside when its
+/// content is tall. Tap outside or Cancel to close.
+///
+/// The name is kept from when these were bottom sheets, so every caller
+/// moved over at once.
 Future<T?> showAscentSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -8,52 +16,152 @@ Future<T?> showAscentSheet<T>({
   bool framed = true,
   bool isDismissible = true,
   bool enableDrag = true,
-}) => showModalBottomSheet<T>(
-  context: context,
-  useRootNavigator: useRootNavigator,
-  isDismissible: isDismissible,
-  enableDrag: enableDrag,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: false,
-  backgroundColor: Colors.transparent,
-  barrierColor: Colors.black.withValues(alpha: .4),
-  constraints: BoxConstraints(
-    maxWidth: 600,
-    maxHeight: MediaQuery.sizeOf(context).height * .90,
-  ),
-  sheetAnimationStyle: AnimationStyle(
-    duration: Duration(
-      milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 280,
+  bool fullScreen = false,
+  bool closeButton = false,
+}) {
+  if (fullScreen) {
+    // Forms where you type details get the whole screen.
+    return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
+      MaterialPageRoute<T>(
+        fullscreenDialog: true,
+        builder: (ctx) => AscentFormPage(
+          closeButton: closeButton,
+          child: Builder(builder: builder),
+        ),
+      ),
+    );
+  }
+  final reduce = MediaQuery.disableAnimationsOf(context);
+  return showGeneralDialog<T>(
+    context: context,
+    useRootNavigator: useRootNavigator,
+    barrierDismissible: isDismissible,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.black.withValues(alpha: .4),
+    transitionDuration: Duration(milliseconds: reduce ? 0 : 260),
+    pageBuilder: (ctx, _, _) => AscentCenteredPanel(
+      framed: framed,
+      child: Builder(builder: builder),
     ),
-    reverseDuration: Duration(
-      milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 220,
-    ),
-  ),
-  builder: (ctx) => framed
-      ? Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-          child: AscentSheetSurface(
-            child: SafeArea(
-              top: false,
-              bottom: true,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const AscentSheetHandle(),
-                  Flexible(
-                    child: Scrollbar(
-                      thumbVisibility: true,
-                      child: builder(ctx),
-                    ),
-                  ),
-                ],
+    transitionBuilder: (ctx, animation, _, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween(begin: .96, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+/// The centred card a [showAscentSheet] panel lives in: up to 560 wide,
+/// as tall as the space above the keyboard allows, rounded 24.
+class AscentCenteredPanel extends StatelessWidget {
+  const AscentCenteredPanel({
+    super.key,
+    required this.child,
+    this.framed = true,
+  });
+  final Widget child;
+
+  /// Draw the opaque surface; off when the content brings its own.
+  final bool framed;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + keyboard),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Material(
+              type: MaterialType.transparency,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: framed
+                    ? AscentSheetSurface(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8, bottom: 8),
+                          child: Scrollbar(child: child),
+                        ),
+                      )
+                    : child,
               ),
             ),
           ),
-        )
-      : builder(ctx),
-);
+        ),
+      ),
+    );
+  }
+}
+
+/// A full-screen page for entering details (new promise, new trip, a bill):
+/// the page colour behind, the form's own Cancel / title row on top, room
+/// to type, and the keyboard never covering the field.
+class AscentFormPage extends StatelessWidget {
+  const AscentFormPage({
+    super.key,
+    required this.child,
+    this.closeButton = false,
+  });
+  final Widget child;
+
+  /// Adds a Close button for content without its own Cancel row.
+  final bool closeButton;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Scaffold(
+      backgroundColor: t.canvas,
+      resizeToAvoidBottomInset: true,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (closeButton)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                      child: TextButton(
+                        key: const ValueKey('form_page_close'),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        child: Text(
+                          'Close',
+                          style: TextStyle(
+                            color: t.action,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  const SizedBox(height: 8),
+                Expanded(child: child),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class AscentSheetSurface extends StatelessWidget {
   const AscentSheetSurface({super.key, required this.child});
@@ -61,26 +169,8 @@ class AscentSheetSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: context.glass.elevated,
-    borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+    borderRadius: BorderRadius.circular(24),
     clipBehavior: Clip.antiAlias,
     child: child,
-  );
-}
-
-class AscentSheetHandle extends StatelessWidget {
-  const AscentSheetHandle({super.key});
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Center(
-      child: Container(
-        margin: const EdgeInsets.only(top: 10, bottom: 10),
-        width: 36,
-        height: 4,
-        decoration: BoxDecoration(
-          color: context.glass.ink.withValues(alpha: .2),
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
-    ),
   );
 }

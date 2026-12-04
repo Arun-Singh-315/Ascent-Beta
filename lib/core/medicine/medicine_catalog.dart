@@ -8,36 +8,36 @@
 /// the prescription, and every value stays editable.
 library;
 
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/material.dart' show Icons;
 
 /// The system of medicine. Each has its own forms, usual amount and a
 /// one-line tip, so the add sheet only shows what makes sense.
 enum MedicineSystem {
   allopathy(
     'Medicine',
-    Icons.medication_outlined,
+    AppIcons.medication,
     ['tablet', 'capsule', 'syrup', 'drops', 'injection', 'inhaler', 'cream'],
     FoodTiming.after,
     'Follow your doctor’s prescription.',
   ),
   homeopathy(
     'Homeopathic',
-    Icons.grain_rounded,
+    AppIcons.grain,
     ['globules', 'dilution', 'mother tincture', 'biochemic', 'tablet'],
     FoodTiming.apart,
     'Take 15 min away from food. Avoid coffee and mint near a dose.',
   ),
   ayurveda(
     'Ayurvedic',
-    Icons.spa_outlined,
+    AppIcons.spa,
     ['tablet', 'churna', 'syrup', 'kadha', 'capsule', 'oil'],
     FoodTiming.after,
     'Usually with warm water after meals, or as your vaidya advises.',
   ),
   supplement(
     'Supplement',
-    Icons.eco_outlined,
+    AppIcons.eco,
     ['capsule', 'tablet', 'powder', 'gummy', 'sachet', 'drops'],
     FoodTiming.withFood,
     'Most supplements absorb best with a meal.',

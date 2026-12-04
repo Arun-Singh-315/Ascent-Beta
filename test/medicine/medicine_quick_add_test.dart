@@ -97,6 +97,50 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets(
+    'a name and a few taps: chips fill the line, a new time replaces the old',
+    (tester) async {
+      final db = await pump(tester);
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('medicine_quick_text')),
+          matching: find.byType(EditableText),
+        ),
+        'Cetirizine',
+      );
+      await tester.pump();
+      for (final w in ['Morning & night', 'After food', '7 days', 'Night']) {
+        final chip = find.byKey(ValueKey('medicine_word_$w'));
+        await tester.ensureVisible(chip);
+        await tester.tap(chip);
+        await tester.pump();
+      }
+      final field = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byKey(const ValueKey('medicine_quick_text')),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(
+        field.controller.text,
+        'Cetirizine after food for 7 days at night',
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('medicine_quick_save')),
+      );
+      await tester.tap(find.byKey(const ValueKey('medicine_quick_save')));
+      await settle(tester);
+      final m = (await tester.runAsync(
+        () => db.select(db.medicineTable).get(),
+      ))!.single;
+      expect(jsonDecode(m.scheduledTimes), ['22:00']);
+      expect(m.durationDays, 7);
+      expect(m.instructions, 'After food');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
   testWidgets('pick a suggestion: its usual schedule is filled in', (
     tester,
   ) async {

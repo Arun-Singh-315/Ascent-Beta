@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:flutter/material.dart';
@@ -136,7 +137,7 @@ class EmptyState extends StatelessWidget {
                 const SizedBox(height: AppSpace.s20),
                 AscentButton.primary(
                   label: actionLabel!,
-                  icon: Icons.add_rounded,
+                  icon: AppIcons.add,
                   onPressed: onAction,
                 ),
               ],
@@ -224,11 +225,7 @@ class _StarterChip extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    starter.icon ?? Icons.add_rounded,
-                    size: 16,
-                    color: accent,
-                  ),
+                  Icon(starter.icon ?? AppIcons.add, size: 16, color: accent),
                   const SizedBox(width: AppSpace.s6),
                   Flexible(
                     child: Text(

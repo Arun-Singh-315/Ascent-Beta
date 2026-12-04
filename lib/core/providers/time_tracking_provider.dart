@@ -404,6 +404,22 @@ class TimeTrackingNotifier extends Notifier<TimeTrackingState> {
     }
   }
 
+  /// Ends the running session now, whatever its target (the user said
+  /// they are done). Marks the linked thing done only when [markDone].
+  Future<void> finishSession({bool markDone = false}) async {
+    final session = state.activeSession;
+    if (session == null) return;
+    await ref.read(timeSessionDaoProvider).completeSession(session.id);
+    _heartbeatTimer?.cancel();
+    if (markDone && session.linkedTaskId != null) {
+      try {
+        await ref.read(taskDaoProvider).markComplete(session.linkedTaskId!);
+      } catch (_) {}
+    }
+    ref.invalidate(todayFocusTaskProvider);
+    ref.invalidate(homeQuickStatsProvider);
+  }
+
   Future<bool> completeSession() async {
     final session = state.activeSession;
     if (session == null) return false;

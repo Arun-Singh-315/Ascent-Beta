@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,7 +7,7 @@ import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/glass_theme.dart';
 
 /// Which screen a backdrop belongs to. Each has its own colours and doodle.
-enum BackdropTone { home, mind, riya }
+enum BackdropTone { home, mind, riya, things }
 
 /// A soft gradient backdrop with two faint colour clouds and, for Mindspace
 /// and Riya, a chat-wallpaper doodle of small faint glyphs. Still (no
@@ -36,6 +37,8 @@ class AscentBackdrop extends StatelessWidget {
       dark ? CalmBluePalette.mindDark : CalmBluePalette.mindLight,
     BackdropTone.riya =>
       dark ? CalmBluePalette.riyaDark : CalmBluePalette.riyaLight,
+    BackdropTone.things =>
+      dark ? CalmBluePalette.thingsDark : CalmBluePalette.thingsLight,
   };
 
   @override
@@ -64,26 +67,36 @@ class _BackdropPainter extends CustomPainter {
   final BackdropTone tone;
 
   static const _mindGlyphs = [
-    Icons.lightbulb_outline_rounded,
-    Icons.edit_outlined,
-    Icons.favorite_border_rounded,
-    Icons.star_border_rounded,
-    Icons.cloud_outlined,
-    Icons.local_florist_outlined,
-    Icons.bookmark_border_rounded,
-    Icons.music_note_outlined,
-    Icons.push_pin_outlined,
-    Icons.wb_sunny_outlined,
+    AppIcons.lightbulbOutline,
+    AppIcons.edit,
+    AppIcons.favoriteBorder,
+    AppIcons.starBorder,
+    AppIcons.cloud,
+    AppIcons.localFlorist,
+    AppIcons.bookmarkBorder,
+    AppIcons.musicNote,
+    AppIcons.pushPin,
+    AppIcons.wbSunny,
+  ];
+  static const _thingsGlyphs = [
+    AppIcons.checkCircleOutline,
+    AppIcons.calendarToday,
+    AppIcons.schedule,
+    AppIcons.starBorder,
+    AppIcons.flag,
+    AppIcons.timer,
+    AppIcons.checklist,
+    AppIcons.event,
   ];
   static const _riyaGlyphs = [
-    Icons.auto_awesome_outlined,
-    Icons.chat_bubble_outline_rounded,
-    Icons.star_border_rounded,
-    Icons.nightlight_outlined,
-    Icons.favorite_border_rounded,
-    Icons.bolt_outlined,
-    Icons.question_answer_outlined,
-    Icons.emoji_objects_outlined,
+    AppIcons.autoAwesome,
+    AppIcons.chatBubbleOutline,
+    AppIcons.starBorder,
+    AppIcons.nightlight,
+    AppIcons.favoriteBorder,
+    AppIcons.bolt,
+    AppIcons.questionAnswer,
+    AppIcons.emojiObjects,
   ];
 
   @override
@@ -105,6 +118,23 @@ class _BackdropPainter extends CustomPainter {
 
     final w = size.width, h = size.height;
     final a = dark ? .10 : .26;
+    // Home: a white-to-sky blend with two soft glows (sky and aqua), no
+    // doodle, nothing loud behind the text.
+    if (tone == BackdropTone.home) {
+      cloud(
+        CalmBluePalette.homeGlowSky,
+        Offset(w * .95, h * .04),
+        w * .95,
+        dark ? .08 : .55,
+      );
+      cloud(
+        CalmBluePalette.homeGlowAqua,
+        Offset(-w * .05, h * .42),
+        w * .85,
+        dark ? .05 : .45,
+      );
+      return;
+    }
     final (cloudA, cloudB) = switch (tone) {
       BackdropTone.home => (
         CalmBluePalette.cloudBlue,
@@ -118,6 +148,10 @@ class _BackdropPainter extends CustomPainter {
         CalmBluePalette.riyaCloudA,
         CalmBluePalette.riyaCloudB,
       ),
+      BackdropTone.things => (
+        CalmBluePalette.thingsCloudA,
+        CalmBluePalette.thingsCloudB,
+      ),
     };
     cloud(cloudA, Offset(w * .9, h * .1), w * .8, a);
     cloud(cloudB, Offset(w * .05, h * .6), w * .7, a * .8);
@@ -126,10 +160,18 @@ class _BackdropPainter extends CustomPainter {
     final ink = switch (tone) {
       BackdropTone.mind =>
         dark ? CalmBluePalette.mindDoodleDark : CalmBluePalette.mindDoodleLight,
+      BackdropTone.things =>
+        dark
+            ? CalmBluePalette.thingsDoodleDark
+            : CalmBluePalette.thingsDoodleLight,
       _ =>
         dark ? CalmBluePalette.riyaDoodleDark : CalmBluePalette.riyaDoodleLight,
     };
-    final glyphs = tone == BackdropTone.mind ? _mindGlyphs : _riyaGlyphs;
+    final glyphs = switch (tone) {
+      BackdropTone.mind => _mindGlyphs,
+      BackdropTone.things => _thingsGlyphs,
+      _ => _riyaGlyphs,
+    };
     const cell = 64.0;
     var i = 0;
     for (var y = 18.0; y < h; y += cell) {

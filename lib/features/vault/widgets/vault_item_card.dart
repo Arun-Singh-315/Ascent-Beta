@@ -1,3 +1,5 @@
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../app/theme/color_tokens.dart';
@@ -30,13 +32,7 @@ class _VaultItemCardState extends State<VaultItemCard> {
   void _copyToClipboard(BuildContext context, String text, String label) {
     HapticFeedback.lightImpact();
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$label copied to clipboard'),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    AscentSnackBar.show(context, message: '$label copied to clipboard', duration: const Duration(seconds: 2));
   }
 
   @override
@@ -119,7 +115,7 @@ class _VaultItemCardState extends State<VaultItemCard> {
                 color: g.clay.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.badge_outlined, color: g.clay, size: 22),
+              child: Icon(AppIcons.badge, color: g.clay, size: 22),
             ),
             const SizedBox(width: AppSpace.s12),
             Expanded(
@@ -183,7 +179,7 @@ class _VaultItemCardState extends State<VaultItemCard> {
             ),
             if (docNumber.isNotEmpty)
               IconButton(
-                icon: Icon(Icons.copy_rounded, size: 18, color: g.clay),
+                icon: Icon(AppIcons.copy, size: 18, color: g.clay),
                 onPressed: () => _copyToClipboard(context, docNumber, '$docType number'),
                 tooltip: 'Copy document number',
               ),
@@ -215,7 +211,7 @@ class _VaultItemCardState extends State<VaultItemCard> {
                 color: g.clay.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.key_outlined, color: g.clay, size: 22),
+              child: Icon(AppIcons.key, color: g.clay, size: 22),
             ),
             const SizedBox(width: AppSpace.s12),
             Expanded(
@@ -243,7 +239,7 @@ class _VaultItemCardState extends State<VaultItemCard> {
             ),
             if (password.isNotEmpty)
               IconButton(
-                icon: Icon(Icons.copy_rounded, size: 18, color: g.clay),
+                icon: Icon(AppIcons.copy, size: 18, color: g.clay),
                 onPressed: () => _copyToClipboard(context, password, 'Password'),
                 tooltip: 'Copy password',
               ),
@@ -272,7 +268,7 @@ class _VaultItemCardState extends State<VaultItemCard> {
                 color: g.clay.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.folder_special_outlined, color: g.clay, size: 22),
+              child: Icon(AppIcons.folderSpecial, color: g.clay, size: 22),
             ),
             const SizedBox(width: AppSpace.s12),
             Expanded(
@@ -296,7 +292,7 @@ class _VaultItemCardState extends State<VaultItemCard> {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, size: 20),
+            const Icon(AppIcons.chevronRight, size: 20),
           ],
         ),
       ),
@@ -321,7 +317,7 @@ class _VaultItemCardState extends State<VaultItemCard> {
                 color: g.clay.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.lock_outline_rounded, color: g.clay, size: 22),
+              child: Icon(AppIcons.lockOutline, color: g.clay, size: 22),
             ),
             const SizedBox(width: AppSpace.s12),
             Expanded(
@@ -345,7 +341,7 @@ class _VaultItemCardState extends State<VaultItemCard> {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, size: 20),
+            const Icon(AppIcons.chevronRight, size: 20),
           ],
         ),
       ),

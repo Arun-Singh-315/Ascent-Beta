@@ -21,6 +21,28 @@ enum DayMark {
 
   /// Still ahead.
   future,
+
+  /// A weekly promise's day off: not done, and that's fine.
+  rest,
+}
+
+/// What kind of promise it is.
+enum PromiseKind {
+  /// Do something every day.
+  daily,
+
+  /// Stay away from something ("No sugar after 8 pm").
+  avoid,
+
+  /// A number of times a week ("Gym 3× a week").
+  weekly,
+
+  /// By a time each day ("Sleep by 11 pm").
+  byTime;
+
+  static PromiseKind from(String? v) =>
+      PromiseKind.values.where((k) => k.name == v).firstOrNull ??
+      PromiseKind.daily;
 }
 
 /// Everything the UI needs about one promise, computed on the device.
@@ -38,6 +60,8 @@ class PromiseProgress {
     required this.yesterdayOpen,
     required this.finished,
     required this.days,
+    this.weekDone = 0,
+    this.weekTarget,
   });
 
   /// Today's day number, 1-based, never past [length].
@@ -58,6 +82,12 @@ class PromiseProgress {
 
   /// One mark per day from day 1 to the end (or to today when ongoing).
   final List<DayMark> days;
+
+  /// Weekly promises: days done this week and the week's target. For these
+  /// [streak] and [best] count weeks that met the target.
+  final int weekDone;
+  final int? weekTarget;
+  bool get weekly => weekTarget != null;
 
   int get graceLeft => max(0, graceAllowance - graceUsed);
   int? get daysLeft => length == null ? null : max(0, length! - dayNumber);
@@ -94,7 +124,16 @@ PromiseProgress promiseProgress(
   };
   final todayIndex = max(0, _daysBetween(start, today));
   final lastIndex = length == null ? todayIndex : length - 1;
-  final graceAllowance = max(1, (length ?? (todayIndex + 1)) ~/ 7);
+  final perWeek = promise.gracePerWeek;
+  final span = length ?? (todayIndex + 1);
+  final graceAllowance = perWeek == null
+      ? max(1, span ~/ 7)
+      : perWeek <= 0
+      ? 0
+      : max(perWeek, span ~/ 7 * perWeek);
+  if (PromiseKind.from(promise.kind) == PromiseKind.weekly) {
+    return _weeklyProgress(promise, answers, todayIndex, lastIndex, length);
+  }
 
   var kept = 0, missed = 0, graceUsed = 0, streak = 0, best = 0;
   final days = <DayMark>[];
@@ -151,6 +190,64 @@ PromiseProgress promiseProgress(
   );
 }
 
+/// A weekly promise: each 7-day block from the start is a week; a week
+/// counts when its done days reach the target. Days not done are rest, never
+/// missed, so nothing is forgiven or lost day to day.
+PromiseProgress _weeklyProgress(
+  PromiseRow promise,
+  Map<int, String> answers,
+  int todayIndex,
+  int lastIndex,
+  int? length,
+) {
+  final target = max(1, min(7, promise.target ?? 3));
+  final days = <DayMark>[];
+  var kept = 0;
+  for (var i = 0; i <= lastIndex; i++) {
+    if (i > todayIndex) {
+      days.add(DayMark.future);
+    } else if (answers[i] == 'kept') {
+      kept++;
+      days.add(DayMark.kept);
+    } else {
+      days.add(i == todayIndex ? DayMark.open : DayMark.rest);
+    }
+  }
+  final week = todayIndex ~/ 7;
+  int doneIn(int w) => [
+    for (var i = w * 7; i < w * 7 + 7 && i <= todayIndex; i++)
+      if (answers[i] == 'kept') i,
+  ].length;
+  var streak = 0, best = 0, run = 0;
+  for (var w = 0; w < week; w++) {
+    run = doneIn(w) >= target ? run + 1 : 0;
+    best = max(best, run);
+  }
+  streak = run;
+  final weekDone = doneIn(week);
+  if (weekDone >= target) {
+    streak++;
+    best = max(best, streak);
+  }
+  final inRun = length == null || todayIndex < length;
+  return PromiseProgress(
+    dayNumber: length == null ? todayIndex + 1 : min(todayIndex + 1, length),
+    length: length,
+    kept: kept,
+    missed: 0,
+    graceAllowance: 0,
+    graceUsed: 0,
+    streak: streak,
+    best: best,
+    today: inRun ? answers[todayIndex] : null,
+    yesterdayOpen: false,
+    finished: length != null && todayIndex >= length,
+    days: days,
+    weekDone: weekDone,
+    weekTarget: target,
+  );
+}
+
 /// A promise with its check-ins and computed progress.
 class PromiseView {
   const PromiseView(this.promise, this.checkIns, this.progress);
@@ -160,6 +257,7 @@ class PromiseView {
   String get id => promise.id;
   String get title => promise.title;
   bool get isActive => promise.status == 'active';
+  PromiseKind get kind => PromiseKind.from(promise.kind);
 }
 
 /// Where daily nudges go. The app uses device notifications; tests pass a
@@ -195,7 +293,10 @@ class PromiseService {
   /// promise or a check-in changes.
   Stream<List<PromiseView>> watchAll() => db
       .customSelect(
-        'SELECT 1',
+        // A unique statement: drift shares streams by SQL text alone, so a
+        // plain 'SELECT 1' here would merge with other features' change
+        // streams and miss this feature's writes.
+        'SELECT 1 AS promise_changes',
         readsFrom: {db.promiseTable, db.promiseCheckInTable},
       )
       .watch()
@@ -239,8 +340,15 @@ class PromiseService {
     int? lengthDays = 21,
     int? nudgeMinute,
     String? why,
+    PromiseKind kind = PromiseKind.daily,
+    int? target,
+    int? gracePerWeek,
   }) async {
     final t = _cleanTitle(title);
+    if (kind == PromiseKind.weekly &&
+        (target == null || target < 1 || target > 7)) {
+      throw ArgumentError('Choose 1 to 7 times a week.');
+    }
     _checkLength(lengthDays);
     _checkNudge(nudgeMinute);
     final now = clock();
@@ -255,6 +363,9 @@ class PromiseService {
             startDay: dayOf(now),
             lengthDays: Value(lengthDays),
             nudgeMinute: Value(nudgeMinute),
+            kind: Value(kind == PromiseKind.daily ? null : kind.name),
+            target: Value(kind == PromiseKind.weekly ? target : null),
+            gracePerWeek: Value(gracePerWeek?.clamp(0, 2)),
             createdAt: now,
             updatedAt: now,
           ),
@@ -286,7 +397,12 @@ class PromiseService {
 
   /// Answers [day] (today by default) with 'kept' or 'missed'. Answering
   /// again replaces the answer. Only today and yesterday can be answered.
-  Future<void> checkIn(String id, String result, {DateTime? day}) async {
+  Future<void> checkIn(
+    String id,
+    String result, {
+    DateTime? day,
+    String? reason,
+  }) async {
     if (result != 'kept' && result != 'missed') {
       throw ArgumentError('Answer kept or missed.');
     }
@@ -319,6 +435,7 @@ class PromiseService {
                 promiseId: id,
                 day: d,
                 result: result,
+                reason: Value(result == 'missed' ? reason : null),
                 createdAt: now,
                 updatedAt: now,
               ),
@@ -329,6 +446,7 @@ class PromiseService {
         )..where((c) => c.id.equals(existing.id))).write(
           PromiseCheckInTableCompanion(
             result: Value(result),
+            reason: Value(result == 'missed' ? reason : null),
             updatedAt: Value(now),
             deletedAt: const Value(null),
           ),
@@ -338,6 +456,21 @@ class PromiseService {
     await _finishIfDone(id);
     await syncNudge(id);
   }
+
+  /// Adds why a day was missed, after the fact.
+  Future<void> setMissReason(String id, DateTime day, String reason) =>
+      (db.update(db.promiseCheckInTable)..where(
+            (c) =>
+                c.promiseId.equals(id) &
+                c.day.equals(dayOf(day)) &
+                c.result.equals('missed'),
+          ))
+          .write(
+            PromiseCheckInTableCompanion(
+              reason: Value(reason),
+              updatedAt: Value(clock()),
+            ),
+          );
 
   /// Takes back an answer (Undo).
   Future<void> clearCheckIn(String id, DateTime day) async {
@@ -383,6 +516,9 @@ class PromiseService {
       lengthDays: old.promise.lengthDays,
       nudgeMinute: old.promise.nudgeMinute,
       why: old.promise.why,
+      kind: old.kind,
+      target: old.promise.target,
+      gracePerWeek: old.promise.gracePerWeek,
     );
   }
 
@@ -451,12 +587,12 @@ class PromiseService {
     if (length != null && _daysBetween(view.promise.startDay, next) >= length) {
       return;
     }
-    await n.schedule(
-      nudgeId(id),
-      view.promise.title,
-      'Did you keep your promise today?',
-      next,
-    );
+    await n.schedule(nudgeId(id), view.promise.title, switch (view.kind) {
+      PromiseKind.avoid => 'Did you stay clean today?',
+      PromiseKind.weekly => 'Fit one in today?',
+      PromiseKind.byTime => 'Time for it. On time today?',
+      PromiseKind.daily => 'Did you keep your promise today?',
+    }, next);
   }
 
   /// Re-schedules every active promise's nudge (app start).

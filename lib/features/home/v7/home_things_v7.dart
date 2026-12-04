@@ -1,0 +1,549 @@
+import '../../../shared/icons/app_icons.dart';
+import '../../../core/database/app_database.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show DateFormat;
+
+import '../../../app/app_navigation.dart';
+import '../../../app/theme/ascent_tokens.dart';
+import '../../../app/theme/text_styles.dart';
+import '../../../core/features/feature_registry.dart';
+import '../../../core/providers/database_provider.dart';
+import '../../../core/providers/time_tracking_provider.dart';
+import '../../../shared/widgets/ascent_icon.dart';
+import '../../../shared/widgets/ascent_small_button.dart';
+import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../../../shared/widgets/undo_snackbar.dart';
+import '../model/home_things.dart';
+import '../widgets/activity_actions.dart';
+import '../widgets/activity_composer.dart';
+import 'home_region.dart';
+
+/// Home's Things: today in at most four rows (overdue first, in red), a
+/// "See all" into Things, and a quick add. Long-press a row to select
+/// several and finish, move, combine or delete them together.
+class HomeThingsSection extends ConsumerStatefulWidget {
+  const HomeThingsSection({super.key});
+
+  @override
+  ConsumerState<HomeThingsSection> createState() => _HomeThingsSectionState();
+}
+
+class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
+  bool _selecting = false;
+  final _picked = <String>{};
+
+  /// Long-press starts selecting with that row picked.
+  void _startSelect(TodayActivityItem a) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selecting = true;
+      _picked
+        ..clear()
+        ..add(a.id);
+    });
+  }
+
+  void _pick(TodayActivityItem a) {
+    HapticFeedback.selectionClick();
+    setState(
+      () => _picked.contains(a.id) ? _picked.remove(a.id) : _picked.add(a.id),
+    );
+  }
+
+  List<TodayActivityItem> _pickedItems(List<TodayActivityItem> all) => [
+    for (final a in all)
+      if (_picked.contains(a.id)) a,
+  ];
+
+  Future<void> _completePicked(List<TodayActivityItem> items) async {
+    final dao = ref.read(taskDaoProvider);
+    final undos = [];
+    for (final a in items) {
+      if (a.linkedTaskId == null ||
+          a.isLockedUntilScheduled ||
+          a.status == TodayActivityStatus.done) {
+        continue;
+      }
+      final u = await dao.completeWithUndo(a.linkedTaskId!);
+      if (u != null) undos.add(u);
+    }
+    if (!mounted) return;
+    _finishSelection();
+    if (undos.isEmpty) {
+      AscentSnackBar.show(context, message: 'Nothing could be completed.');
+      return;
+    }
+    showUndoSnackbar(
+      context,
+      message: '${undos.length} ${undos.length == 1 ? 'thing' : 'things'} done',
+      onUndo: () async {
+        for (final u in undos.reversed) {
+          await dao.undoCompletion(u);
+        }
+      },
+    );
+  }
+
+  Future<void> _movePicked(List<TodayActivityItem> items) async {
+    final dao = ref.read(taskDaoProvider);
+    final now = DateTime.now();
+    final moved = await dao.moveManyToDay([
+      for (final a in items)
+        if (a.linkedTaskId != null && !a.isDailyStanding) a.linkedTaskId!,
+    ], DateTime(now.year, now.month, now.day + 1));
+    if (!mounted) return;
+    _finishSelection();
+    if (moved.isEmpty) {
+      AscentSnackBar.show(context, message: 'Nothing could be moved.');
+      return;
+    }
+    showUndoSnackbar(
+      context,
+      message:
+          'Moved ${moved.length} ${moved.length == 1 ? 'thing' : 'things'} to tomorrow',
+      onUndo: () => dao.restorePlannedDays(moved),
+    );
+  }
+
+  Future<void> _deletePicked(List<TodayActivityItem> items) async {
+    HapticFeedback.mediumImpact();
+    final container = ProviderScope.containerOf(context, listen: false);
+    final dao = ref.read(taskDaoProvider);
+    for (final a in items) {
+      await deleteTodayActivity(container, a);
+    }
+    if (!mounted) return;
+    _finishSelection();
+    showUndoSnackbar(
+      context,
+      message:
+          'Deleted ${items.length} ${items.length == 1 ? 'thing' : 'things'}',
+      onUndo: () async {
+        for (final a in items) {
+          if (a.linkedTaskId != null) {
+            await dao.restoreDeletedTask(a.linkedTaskId!);
+          }
+          await container
+              .read(dismissedTodayActivityIdsProvider.notifier)
+              .unDismissActivityId(a.id);
+        }
+      },
+    );
+  }
+
+  /// Merges the picked things into the first one: the others become its
+  /// steps ("☐ Call mom" lines in its notes) and are removed. Undo puts
+  /// everything back.
+  Future<void> _combinePicked(List<TodayActivityItem> items) async {
+    final dao = ref.read(taskDaoProvider);
+    final tasks = [
+      for (final a in items)
+        if (a.linkedTaskId != null) a.linkedTaskId!,
+    ];
+    if (tasks.length < 2) {
+      AscentSnackBar.show(context, message: 'Pick two or more to combine.');
+      return;
+    }
+    final keep = await dao.getTaskById(tasks.first);
+    if (keep == null) return;
+    final others = <Task>[];
+    for (final id in tasks.skip(1)) {
+      final t = await dao.getTaskById(id);
+      if (t != null) others.add(t);
+    }
+    final before = keep.notes;
+    final steps = [for (final o in others) '☐ ${o.title}'].join('\n');
+    await dao.updateTask(
+      TaskTableCompanion(
+        id: Value(keep.id),
+        notes: Value(
+          (before ?? '').trim().isEmpty ? steps : '${before!.trim()}\n$steps',
+        ),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    for (final o in others) {
+      await dao.deleteTask(o.id, bypassProtection: true);
+    }
+    if (!mounted) return;
+    _finishSelection();
+    showUndoSnackbar(
+      context,
+      message: 'Combined into “${keep.title}”',
+      onUndo: () async {
+        await dao.updateTask(
+          TaskTableCompanion(
+            id: Value(keep.id),
+            notes: Value(before),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+        for (final o in others) {
+          await dao.restoreDeletedTask(o.id);
+        }
+      },
+    );
+  }
+
+  void _finishSelection() => setState(() {
+    _selecting = false;
+    _picked.clear();
+  });
+
+  Future<void> _moveOverdue(HomeThingsToday t) async {
+    final dao = ref.read(taskDaoProvider);
+    final now = DateTime.now();
+    final moved = await dao.moveManyToDay(
+      t.movableOverdue,
+      DateTime(now.year, now.month, now.day),
+    );
+    if (!mounted || moved.isEmpty) return;
+    showUndoSnackbar(
+      context,
+      message:
+          'Moved ${moved.length} ${moved.length == 1 ? 'thing' : 'things'} to today',
+      onUndo: () => dao.restorePlannedDays(moved),
+    );
+  }
+
+  /// How many rows Home shows before "See all".
+  static const _cap = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ref.watch(unlockedFeaturesProvider).contains(AscentFeature.things)) {
+      return const SizedBox.shrink();
+    }
+    final tk = context.tokens;
+    final items = ref.watch(todayActivitiesProvider).value ?? const [];
+    final today = buildHomeThingsToday(items);
+    final left = [...today.overdue, ...today.left];
+    final shown = left.take(_cap).toList();
+    final more = left.length - shown.length;
+    final picked = _pickedItems(shown);
+
+    final Widget body;
+    if (left.isEmpty) {
+      final allDone = today.total > 0;
+      body = Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          allDone ? 'Everything for today is done.' : 'Nothing planned yet.',
+          key: ValueKey(allDone ? 'home_things_all_done' : 'home_things_empty'),
+          style: AscentTextStyles.row.copyWith(
+            color: allDone ? tk.success : tk.labelSecondary,
+            fontWeight: allDone ? FontWeight.w600 : null,
+          ),
+        ),
+      );
+    } else {
+      body = Column(
+        key: const ValueKey('home_things_list'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final a in shown) _row(a),
+          if (more > 0)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AscentSmallButton.ghost(
+                key: const ValueKey('home_things_more'),
+                label: '$more more',
+                onPressed: () => context.open('/things'),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return HomeRegion(
+      key: const ValueKey('home_things_card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HomeRegionHeader(
+            glyph: AscentGlyph.things,
+            title: 'Today',
+            count: today.total == 0 ? null : '${today.done} of ${today.total}',
+            trailing: _selecting
+                ? AscentSmallButton.ghost(
+                    key: const ValueKey('home_things_select_cancel'),
+                    label: 'Cancel',
+                    onPressed: _finishSelection,
+                  )
+                : AscentSmallButton.ghost(
+                    key: const ValueKey('home_things_see_all'),
+                    label: 'See all',
+                    onPressed: () => context.open('/things'),
+                  ),
+          ),
+          if (today.movableOverdue.isNotEmpty && !_selecting)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${today.overdue.length} from earlier',
+                      key: const ValueKey('home_things_overdue'),
+                      style: AscentTextStyles.meta.copyWith(
+                        color: tk.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  AscentSmallButton.ghost(
+                    key: const ValueKey('home_things_move_overdue'),
+                    label: 'Move to today',
+                    onPressed: () => _moveOverdue(today),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 6),
+          body,
+          if (_selecting)
+            Container(
+              key: const ValueKey('home_things_select_bar'),
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                border: Border.all(color: tk.separator),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${picked.length} selected',
+                      style: AscentTextStyles.label.copyWith(
+                        color: tk.labelSecondary,
+                      ),
+                    ),
+                  ),
+                  AscentSmallButton.filled(
+                    label: 'Done',
+                    onPressed: picked.isEmpty
+                        ? null
+                        : () => _completePicked(picked),
+                  ),
+                  const SizedBox(width: 6),
+                  if (picked.length >= 2) ...[
+                    AscentSmallButton(
+                      key: const ValueKey('home_things_combine'),
+                      label: 'Combine',
+                      semanticLabel: 'Combine into one',
+                      onPressed: () => _combinePicked(picked),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  AscentSmallButton(
+                    label: 'Tomorrow',
+                    semanticLabel: 'Move to tomorrow',
+                    onPressed: picked.isEmpty
+                        ? null
+                        : () => _movePicked(picked),
+                  ),
+                  const SizedBox(width: 6),
+                  AscentSmallButton(
+                    label: 'Delete',
+                    color: tk.danger,
+                    onPressed: picked.isEmpty
+                        ? null
+                        : () => _deletePicked(picked),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 12),
+          const ActivityComposer(),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(TodayActivityItem a) => _ThingRow(
+    key: ValueKey('home_thing_${a.id}'),
+    item: a,
+    // Overdue things say which day they were for.
+    label: a.isOverdue && a.plannedDate != null
+        ? DateFormat('EEE d MMM').format(a.plannedDate!)
+        : null,
+    selecting: _selecting,
+    picked: _picked.contains(a.id),
+    onCheck: () {
+      if (_selecting) return _pick(a);
+      if (a.status == TodayActivityStatus.done) return;
+      HapticFeedback.lightImpact();
+      completeActivityWithUndo(context, ref, a);
+    },
+    onTap: () => _selecting ? _pick(a) : showActivityActions(context, ref, a),
+    onLongPress: _selecting ? null : () => _startSelect(a),
+  );
+}
+
+class _ThingRow extends ConsumerWidget {
+  const _ThingRow({
+    super.key,
+    required this.item,
+    required this.selecting,
+    required this.picked,
+    required this.onCheck,
+    required this.onTap,
+    this.onLongPress,
+    this.label,
+  });
+
+  final TodayActivityItem item;
+  final bool selecting, picked;
+  final VoidCallback onCheck, onTap;
+  final VoidCallback? onLongPress;
+
+  /// A day label shown before the time (Upcoming).
+  final String? label;
+
+  Future<void> _toggleTimer(BuildContext context, WidgetRef ref) async {
+    HapticFeedback.selectionClick();
+    try {
+      final tracker = ref.read(timeTrackingProvider.notifier);
+      if (item.status == TodayActivityStatus.inProgress) {
+        await tracker.pauseSession();
+      } else {
+        await tracker.switchToTask(
+          title: item.title,
+          taskId: item.linkedTaskId,
+          sourceType: item.sourceType,
+          autoStart: true,
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        AscentSnackBar.error(context, message: 'Could not start the timer.');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final done = item.status == TodayActivityStatus.done;
+    final at = item.scheduledTime;
+    final minutes = item.targetMinutes ?? 0;
+    final timed = item.kind != ActivityKind.todo || minutes > 0;
+    final steps = RegExp(
+      r'^\s*[☐☑]',
+      multiLine: true,
+    ).allMatches(item.notes ?? '').length;
+    final meta = [
+      ?label,
+      if (at != null) DateFormat('h:mm a').format(at),
+      if (minutes > 0) '$minutes min',
+      if (steps > 0) '$steps ${steps == 1 ? 'step' : 'steps'}',
+    ].join(' · ');
+    final filled = selecting ? picked : done;
+    final fill = selecting ? t.actionFill : t.success;
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: t.lineFaint)),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              Semantics(
+                button: true,
+                checked: filled,
+                label: selecting
+                    ? 'Select ${item.title}'
+                    : done
+                    ? '${item.title}, done'
+                    : 'Complete ${item.title}',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onCheck,
+                  child: SizedBox(
+                    width: 32,
+                    height: 44,
+                    child: Center(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 19,
+                        height: 19,
+                        decoration: BoxDecoration(
+                          color: filled ? fill : Colors.transparent,
+                          borderRadius: BorderRadius.circular(
+                            selecting ? 5 : 10,
+                          ),
+                          border: Border.all(
+                            color: filled ? fill : t.labelTertiary,
+                            width: 2,
+                          ),
+                        ),
+                        child: filled
+                            ? AscentIcon(
+                                AscentGlyph.check,
+                                size: 11,
+                                color: t.onAction,
+                              )
+                            : null,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.row.copyWith(
+                    color: done ? t.labelTertiary : t.label,
+                    decoration: done ? TextDecoration.lineThrough : null,
+                    decorationColor: t.labelTertiary,
+                  ),
+                ),
+              ),
+              if (meta.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                // The date or time gives way before the title does.
+                Flexible(
+                  flex: 2,
+                  child: Text(
+                    meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: item.isOverdue ? t.danger : t.labelTertiary,
+                    ),
+                  ),
+                ),
+              ],
+              // Timed activities get a play button (to-dos never do).
+              if (timed && !done && !selecting && item.linkedTaskId != null)
+                IconButton(
+                  key: ValueKey('home_thing_play_${item.id}'),
+                  tooltip: item.status == TodayActivityStatus.inProgress
+                      ? 'Pause ${item.title}'
+                      : 'Start ${item.title}',
+                  icon: Icon(
+                    item.status == TodayActivityStatus.inProgress
+                        ? AppIcons.pauseCircleOutline
+                        : AppIcons.playCircleOutline,
+                    color: t.action,
+                  ),
+                  onPressed: () => _toggleTimer(context, ref),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

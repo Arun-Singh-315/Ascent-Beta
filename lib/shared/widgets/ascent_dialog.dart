@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:ascent/app/theme/text_styles.dart';
@@ -173,7 +174,7 @@ class AscentDialog extends StatelessWidget {
           title: title,
           content: content,
           contentWidget: contentWidget,
-          icon: icon ?? (isDestructive ? Icons.warning_amber_rounded : null),
+          icon: icon ?? (isDestructive ? AppIcons.warningAmber : null),
           iconColor: isDestructive ? ctx.stateDanger : ctx.accentPrimary,
           actions: [
             if (isLargeText) ...[

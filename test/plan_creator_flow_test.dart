@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,7 +76,7 @@ void main() {
 
     // Type a custom task and tap the add button
     await tester.enterText(find.byType(TextField).first, 'Build rocket engine');
-    await tester.tap(find.byIcon(Icons.add_circle_rounded));
+    await tester.tap(find.byIcon(AppIcons.addCircle));
     await tester.pumpAndSettle();
 
     expect(find.text('Build rocket engine'), findsOneWidget);

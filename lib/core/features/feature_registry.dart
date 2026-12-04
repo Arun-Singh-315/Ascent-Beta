@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -54,7 +55,7 @@ const featureSpecs = <FeatureSpec>[
     title: 'Things',
     pick: 'Plan my day',
     pitch: 'To-dos, timed activities and reminders in one list.',
-    icon: Icons.checklist_rounded,
+    icon: AppIcons.checklist,
     route: '/things',
     tintId: 'things',
     routes: {
@@ -71,7 +72,7 @@ const featureSpecs = <FeatureSpec>[
     title: 'Mind',
     pick: 'Capture thoughts',
     pitch: 'A calm wall for ideas, notes and checklists.',
-    icon: Icons.bubble_chart_outlined,
+    icon: AppIcons.bubbleChart,
     route: '/thought-wall',
     tintId: 'mind',
     routes: {'/thought-wall'},
@@ -81,7 +82,7 @@ const featureSpecs = <FeatureSpec>[
     title: 'Care',
     pick: 'Take care of myself',
     pitch: 'Water and medicine, logged in one tap.',
-    icon: Icons.favorite_outline_rounded,
+    icon: AppIcons.favoriteOutline,
     route: '/hydration',
     tintId: 'health',
     routes: {'/hydration', '/medicine'},
@@ -91,7 +92,7 @@ const featureSpecs = <FeatureSpec>[
     title: 'Money',
     pick: 'Track money',
     pitch: 'See where today’s money went.',
-    icon: Icons.account_balance_wallet_outlined,
+    icon: AppIcons.accountBalanceWallet,
     route: '/money',
     tintId: 'money',
     routes: {'/money'},
@@ -101,7 +102,7 @@ const featureSpecs = <FeatureSpec>[
     title: 'Focus',
     pick: 'Focus better',
     pitch: 'Timed focus sessions that build a gentle streak.',
-    icon: Icons.timer_outlined,
+    icon: AppIcons.timer,
     route: '/focus',
     tintId: 'focus',
     routes: {'/focus'},
@@ -112,7 +113,7 @@ const featureSpecs = <FeatureSpec>[
     title: 'Vault',
     pick: 'Keep things safe',
     pitch: 'Cards, IDs and notes, locked on this device.',
-    icon: Icons.lock_outline_rounded,
+    icon: AppIcons.lockOutline,
     route: '/vault',
     tintId: 'assistant',
     routes: {'/vault'},
@@ -123,7 +124,7 @@ const featureSpecs = <FeatureSpec>[
     title: 'Travel',
     pick: 'Remember my trips',
     pitch: 'Tap I’m here anywhere; split bills and keep photos by place.',
-    icon: Icons.luggage_outlined,
+    icon: AppIcons.luggage,
     route: '/travel',
     tintId: 'travel',
     routes: {'/travel'},

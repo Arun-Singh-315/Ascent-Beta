@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -161,11 +162,11 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
       context: context,
       title: name,
       actions: const [
-        AscentAction('rename', 'Rename', Icons.edit_outlined),
+        AscentAction('rename', 'Rename', AppIcons.edit),
         AscentAction(
           'delete',
           'Delete space',
-          Icons.delete_outline_rounded,
+          AppIcons.deleteOutline,
           destructive: true,
         ),
       ],
@@ -218,7 +219,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
         title: 'Space',
         showFeatureHelp: false,
         body: EmptyState(
-          icon: Icons.cloud_off_outlined,
+          icon: AppIcons.cloudOff,
           title: 'Could not load these entries',
           subtitle: 'Your records have not been changed.',
           actionLabel: 'Retry',
@@ -242,7 +243,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
         : (categories[widget.spaceKey] ?? 'Space');
     final style = _isArchive
         ? const SpaceStyle(
-            icon: Icons.archive_outlined,
+            icon: AppIcons.archive,
             noun: 'entry',
             doneLabel: 'Done',
             openLabel: 'Open',
@@ -270,7 +271,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
         title: 'Space',
         showFeatureHelp: false,
         body: const EmptyState(
-          icon: Icons.folder_off_outlined,
+          icon: AppIcons.folderOff,
           title: 'This space is gone',
           subtitle: 'Its entries are safe on the wall.',
         ),
@@ -309,7 +310,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
           IconButton(
             key: const ValueKey('space_menu'),
             tooltip: 'Space options',
-            icon: const Icon(Icons.more_horiz_rounded),
+            icon: const Icon(AppIcons.moreHoriz),
             onPressed: () => _menu(name, widget.spaceKey.startsWith('custom_')),
           ),
       ],
@@ -410,7 +411,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
                           key: const ValueKey('space_paste_button'),
                           tooltip: 'Add several at once',
                           onPressed: () => _pasteList(style),
-                          icon: Icon(Icons.add_rounded, color: g.inkSecondary),
+                          icon: Icon(AppIcons.add, color: g.inkSecondary),
                         ),
                         Expanded(
                           child: TextField(
@@ -445,10 +446,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
                                   radius: 9,
                                   color: g.bg,
                                 )
-                              : const Icon(
-                                  Icons.arrow_upward_rounded,
-                                  size: 22,
-                                ),
+                              : const Icon(AppIcons.arrowUpward, size: 22),
                         ),
                       ],
                     ),
@@ -533,7 +531,7 @@ class _SpaceEntry extends StatelessWidget {
                       ),
                     ),
                     child: done
-                        ? Icon(Icons.check_rounded, size: 18, color: g.bg)
+                        ? Icon(AppIcons.check, size: 18, color: g.bg)
                         : null,
                   ),
                 ),
@@ -595,7 +593,7 @@ class _SpaceEntry extends StatelessWidget {
                         Icon(style.icon, size: 20, color: accent),
                         const Spacer(),
                         if (thought.isPinned)
-                          Icon(Icons.push_pin_rounded, size: 14, color: accent),
+                          Icon(AppIcons.pushPin, size: 14, color: accent),
                         ?check,
                       ],
                     ),
@@ -618,7 +616,7 @@ class _SpaceEntry extends StatelessWidget {
                       ),
                     ),
                     if (thought.isPinned)
-                      Icon(Icons.push_pin_rounded, size: 14, color: accent),
+                      Icon(AppIcons.pushPin, size: 14, color: accent),
                   ],
                 ),
         ),

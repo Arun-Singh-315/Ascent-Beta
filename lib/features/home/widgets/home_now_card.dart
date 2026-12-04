@@ -2,23 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
+import '../../../app/theme/ascent_tokens.dart';
+import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../shared/widgets/ascent_button.dart';
+import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../model/home_day_provider.dart';
+import '../v7/home_region.dart';
 import '../../today/add_activity_sheet.dart';
 import 'activity_row_item.dart';
 export '../model/now_focus.dart';
-import '../model/now_focus.dart';
-
 
 /// Home's "what should I do now?" card. One focus, one primary action.
 class HomeNowCard extends ConsumerStatefulWidget {
-  const HomeNowCard({super.key});
+  const HomeNowCard({super.key, this.onNavy = false});
+
+  /// Drawn inside Home's navy summary card (one card for the day and what
+  /// to do now): white text, white buttons, no frame and no rail.
+  final bool onNavy;
 
   @override
   ConsumerState<HomeNowCard> createState() => _HomeNowCardState();
@@ -26,6 +31,24 @@ class HomeNowCard extends ConsumerStatefulWidget {
 
 class _HomeNowCardState extends ConsumerState<HomeNowCard> {
   bool _busy = false;
+
+  Widget _main(String label, VoidCallback? onPressed) => AscentSmallButton(
+    label: label,
+    style: widget.onNavy
+        ? AscentSmallButtonStyle.inverse
+        : AscentSmallButtonStyle.filled,
+    onPressed: onPressed,
+  );
+
+  Widget _quiet(String label, VoidCallback? onPressed, {String? semantic}) =>
+      AscentSmallButton(
+        label: label,
+        semanticLabel: semantic,
+        style: widget.onNavy
+            ? AscentSmallButtonStyle.inverseQuiet
+            : AscentSmallButtonStyle.plain,
+        onPressed: onPressed,
+      );
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -61,14 +84,19 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
       now: DateTime.now(),
     );
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+    final now = DateTime.now();
+    final body = _OnNavy(
+      onNavy: widget.onNavy,
       child: AnimatedSwitcher(
         duration: Duration(
           milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 280,
         ),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
         transitionBuilder: (child, animation) => FadeTransition(
           opacity: animation,
           child: SlideTransition(
@@ -84,37 +112,40 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
             '${focus.kind}-${focus.activity?.id}-${focus.reminder?.id}',
           ),
           child: switch (focus.kind) {
-            NowFocusKind.session => const _SessionNow(),
+            NowFocusKind.session => _SessionNow(onNavy: widget.onNavy),
             NowFocusKind.overdueReminder => _reminderNow(context, focus),
-            NowFocusKind.activity => _activityNow(context, focus),
+            NowFocusKind.activity => _activityNow(context, focus, now),
             NowFocusKind.allDone => _NowShell(
-              eyebrow: 'Today',
-              icon: Icons.verified_rounded,
+              eyebrow: 'All done',
               tone: _Tone.success,
-              title: 'All done for today',
-              meta: 'Nice work. Add something else or enjoy the time.',
-              primary: AscentButton.tonal(
-                label: 'Add something',
-                icon: Icons.add_rounded,
-                compact: true,
-                onPressed: () => AddActivitySheet.show(context),
+              title: 'Everything for today is done',
+              meta: 'Add something else, or enjoy the time.',
+              primary: _quiet(
+                'Add something',
+                () => AddActivitySheet.show(context),
               ),
             ),
             NowFocusKind.empty => _NowShell(
               eyebrow: 'Now',
-              icon: Icons.wb_twilight_rounded,
               tone: _Tone.action,
               title: 'Your day is wide open',
-              meta: 'Add one thing and Ascent will keep it here for you.',
-              primary: AscentButton.primary(
-                label: 'Plan your day',
-                icon: Icons.add_rounded,
-                compact: true,
-                onPressed: () => AddActivitySheet.show(context),
+              meta: 'Add one thing and it waits here for you.',
+              primary: _main(
+                'Plan your day',
+                () => AddActivitySheet.show(context),
               ),
             ),
           },
         ),
+      ),
+    );
+    if (widget.onNavy) return body;
+    return HomeRegion(
+      soft: true,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [body, const SizedBox(height: 10), const _DayRail()],
       ),
     );
   }
@@ -122,98 +153,92 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
   Widget _reminderNow(BuildContext context, NowFocus focus) {
     final r = focus.reminder!;
     return _NowShell(
-      eyebrow: 'Overdue',
-      icon: Icons.notifications_active_outlined,
+      eyebrow: 'Overdue · ${_time(r.scheduledAt)}',
       tone: _Tone.danger,
       title: r.title,
-      meta: 'Was due ${_time(r.scheduledAt)}',
+      meta: 'Reminder',
       next: focus.next,
-      primary: AscentButton.primary(
-        label: 'Review',
-        compact: true,
-        onPressed: () => context.push('/reminders'),
-      ),
+      primary: _main('Review', () => context.push('/reminders')),
     );
   }
 
-  Widget _activityNow(BuildContext context, NowFocus focus) {
+  Widget _activityNow(BuildContext context, NowFocus focus, DateTime now) {
     final a = focus.activity!;
     final lecture = a.sourceType == 'lecture';
     final medicine = a.sourceType == 'medicine';
     final timed =
         !lecture && (a.kind != ActivityKind.todo || (a.targetMinutes ?? 0) > 0);
+    final at = a.scheduledTime;
 
-    final eyebrow = a.isOverdue
+    final head = a.isOverdue
         ? 'Overdue'
         : focus.isLater
         ? 'Up next'
         : 'Now';
     final metaParts = <String>[
-      if (a.scheduledTime != null) _time(a.scheduledTime!),
       if (a.targetMinutes != null && a.targetMinutes! > 0)
         _duration(a.targetMinutes!),
       if (medicine) 'Medicine',
       if (lecture) 'Lecture',
+      if (!medicine && !lecture && a.categoryTag.isNotEmpty)
+        _titleCase(a.categoryTag),
     ];
 
     final Widget primary;
     // Lectures come from the retired Learning screens; their old sessions
     // can still appear, so they open their actions instead of a dead route.
     if (lecture || (focus.isLater && !timed)) {
-      primary = AscentButton.tonal(
-        label: 'Details',
-        compact: true,
-        onPressed: () => showActivityActions(context, ref, a),
-      );
+      primary = _quiet('Details', () => showActivityActions(context, ref, a));
     } else if (timed) {
-      primary = AscentButton.primary(
-        label: a.status == TodayActivityStatus.paused ? 'Resume' : 'Start',
-        icon: Icons.play_arrow_rounded,
-        compact: true,
-        loading: _busy,
-        onPressed: () => _run(
-          () => ref
-              .read(timeTrackingProvider.notifier)
-              .switchToTask(
-                title: a.title,
-                taskId: a.linkedTaskId,
-                sourceType: a.sourceType,
-                autoStart: true,
+      primary = _main(
+        a.status == TodayActivityStatus.paused ? 'Resume' : 'Start',
+        _busy
+            ? null
+            : () => _run(
+                () => ref
+                    .read(timeTrackingProvider.notifier)
+                    .switchToTask(
+                      title: a.title,
+                      taskId: a.linkedTaskId,
+                      sourceType: a.sourceType,
+                      autoStart: true,
+                    ),
               ),
-        ),
       );
     } else {
-      primary = AscentButton.primary(
-        label: medicine ? 'Taken' : 'Done',
-        icon: Icons.check_rounded,
-        compact: true,
-        loading: _busy,
-        onPressed: () => _run(() => completeActivityWithUndo(context, ref, a)),
+      primary = _main(
+        medicine ? 'Taken' : 'Done',
+        _busy
+            ? null
+            : () => _run(() => completeActivityWithUndo(context, ref, a)),
       );
     }
 
     return _NowShell(
-      eyebrow: eyebrow,
-      icon: medicine
-          ? Icons.medication_outlined
-          : lecture
-          ? Icons.school_outlined
-          : timed
-          ? Icons.timer_outlined
-          : Icons.radio_button_unchecked_rounded,
-      tone: a.isOverdue ? _Tone.danger : _Tone.action,
+      eyebrow: at == null ? head : '$head · ${_time(at)}',
+      tone: a.isOverdue
+          ? _Tone.danger
+          : focus.isLater
+          ? _Tone.soon
+          : _Tone.action,
       title: a.title,
       meta: metaParts.isEmpty ? null : metaParts.join(' · '),
+      countdown: at != null && at.isAfter(now) ? _countdown(at, now) : null,
       next: focus.next,
       primary: primary,
-      onMore: () => showActivityActions(context, ref, a),
+      secondary: _quiet(
+        'More',
+        () => showActivityActions(context, ref, a),
+        semantic: 'More actions for ${a.title}',
+      ),
     );
   }
 }
 
 /// Live running/paused session: ticks every second, scoped to this widget.
 class _SessionNow extends ConsumerWidget {
-  const _SessionNow();
+  const _SessionNow({this.onNavy = false});
+  final bool onNavy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -221,165 +246,301 @@ class _SessionNow extends ConsumerWidget {
     final tracker = ref.read(timeTrackingProvider.notifier);
     final title = s.activeSession?.label ?? 'Focus session';
     return _NowShell(
-      eyebrow: s.isPaused ? 'Paused' : 'In progress',
-      icon: s.isPaused
-          ? Icons.pause_circle_outline_rounded
-          : Icons.timelapse_rounded,
+      eyebrow: s.isPaused ? 'Paused' : 'Focusing',
       tone: _Tone.action,
       title: title,
-      meta: s.formattedTime,
-      metaTabular: true,
-      primary: AscentButton.primary(
+      meta: 'Notifications stay quiet until it ends',
+      countdown: (s.formattedTime, s.isPaused ? 'paused' : 'so far'),
+      primary: AscentSmallButton(
         label: s.isPaused ? 'Resume' : 'Pause',
-        icon: s.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-        compact: true,
+        style: onNavy
+            ? AscentSmallButtonStyle.inverse
+            : AscentSmallButtonStyle.filled,
         onPressed: () {
           HapticFeedback.lightImpact();
           s.isPaused ? tracker.resumeSession() : tracker.pauseSession();
         },
       ),
+      secondary: AscentSmallButton(
+        label: 'Open',
+        style: onNavy
+            ? AscentSmallButtonStyle.inverseQuiet
+            : AscentSmallButtonStyle.plain,
+        onPressed: () => context.push('/focus'),
+      ),
     );
   }
 }
 
-enum _Tone { action, danger, success }
+enum _Tone { action, soon, danger, success }
 
+/// The hero's content: eyebrow, title, meta, an optional big countdown on
+/// the right, then small actions and a quiet "Then …" line.
 class _NowShell extends StatelessWidget {
   const _NowShell({
     required this.eyebrow,
-    required this.icon,
     required this.tone,
     required this.title,
     required this.primary,
+    this.secondary,
     this.meta,
-    this.metaTabular = false,
+    this.countdown,
     this.next,
-    this.onMore,
   });
 
   final String eyebrow;
-  final IconData icon;
   final _Tone tone;
   final String title;
   final String? meta;
-  final bool metaTabular;
+  final (String, String)? countdown;
   final TodayActivityItem? next;
   final Widget primary;
-  final VoidCallback? onMore;
+  final Widget? secondary;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
-    final accent = switch (tone) {
-      _Tone.action => c.primary,
-      _Tone.danger => c.alert,
-      _Tone.success => c.ok,
-    };
-    final metaStyle = AscentTextStyles.supportingText.copyWith(
-      color: c.textSecondary,
-    );
+    final t = context.tokens;
+    final navy = _OnNavy.of(context);
+    final accent = navy
+        ? switch (tone) {
+            _Tone.action => CalmBluePalette.summarySoft,
+            _Tone.soon => CalmBluePalette.ringFocus,
+            _Tone.danger => CalmBluePalette.summaryDown,
+            _Tone.success => CalmBluePalette.summaryUp,
+          }
+        : switch (tone) {
+            _Tone.action => t.action,
+            _Tone.soon => t.warning,
+            _Tone.danger => t.danger,
+            _Tone.success => t.success,
+          };
+    final ink = navy ? CalmBluePalette.summaryInk : t.label;
+    final quiet = navy ? CalmBluePalette.summaryMuted : t.labelTertiary;
     return Semantics(
       container: true,
       label: '$eyebrow: $title',
-      child: Container(
+      child: Column(
         key: const ValueKey('home_now_card'),
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-        decoration: ShapeDecoration(
-          color: c.surface,
-          shape: ContinuousRectangleBorder(
-            borderRadius: BorderRadius.circular(40),
-            side: BorderSide(color: c.border.withValues(alpha: 0.7)),
-          ),
-          shadows: [
-            BoxShadow(
-              color: c.warmShadow,
-              blurRadius: 12,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: ShapeDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    shape: ContinuousRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      eyebrow.toUpperCase(),
+                      style: AscentTextStyles.eyebrow.copyWith(color: accent),
                     ),
-                  ),
-                  child: Icon(icon, color: accent, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        eyebrow.toUpperCase(),
-                        style: AscentTextStyles.caption.copyWith(
-                          color: accent,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
+                    const SizedBox(height: 3),
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.nowTitle.copyWith(color: ink),
+                    ),
+                    if (meta != null) ...[
                       const SizedBox(height: 2),
                       Text(
-                        title,
-                        maxLines: 2,
+                        meta!,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.cardTitle.copyWith(
-                          color: c.textPrimary,
-                        ),
+                        style: AscentTextStyles.meta.copyWith(color: quiet),
                       ),
-                      if (meta != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          meta!,
-                          style: metaTabular
-                              ? AscentTextStyles.tabular(metaStyle)
-                              : metaStyle,
-                        ),
-                      ],
                     ],
-                  ),
+                  ],
                 ),
-                if (onMore != null)
-                  AscentButton.icon(
-                    icon: Icons.more_horiz_rounded,
-                    tooltip: 'More actions',
-                    semanticLabel: 'More actions',
-                    onPressed: onMore,
-                  ),
+              ),
+              if (countdown case (final value, final unit)) ...[
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      value,
+                      key: const ValueKey('home_now_countdown'),
+                      style: AscentTextStyles.bigNumber.copyWith(color: accent),
+                    ),
+                    Text(
+                      unit.toUpperCase(),
+                      style: AscentTextStyles.eyebrow.copyWith(color: quiet),
+                    ),
+                  ],
+                ),
               ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              primary,
+              if (secondary != null) ...[const SizedBox(width: 6), secondary!],
+              const SizedBox(width: 8),
+              Expanded(
+                child: next == null
+                    ? const SizedBox.shrink()
+                    : Text(
+                        'Then ${next!.title}'
+                        '${next!.scheduledTime != null ? ', ${_time(next!.scheduledTime!)}' : ''}',
+                        maxLines: 1,
+                        textAlign: TextAlign.end,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.meta.copyWith(color: quiet),
+                      ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Today from 6:00 to midnight: a line filled up to now, a dot for every
+/// timed thing (green done, red overdue, amber the next one) and four hour
+/// marks.
+class _DayRail extends ConsumerWidget {
+  const _DayRail();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rail = ref.watch(homeRailProvider);
+    final t = context.tokens;
+    final nextIndex = rail.marks.indexWhere(
+      (m) => !m.done && !m.overdue && m.at >= rail.now,
+    );
+    return Semantics(
+      label: 'Day timeline',
+      excludeSemantics: true,
+      child: SizedBox(
+        height: 26,
+        child: CustomPaint(
+          painter: _RailPainter(
+            rail: rail,
+            nextIndex: nextIndex,
+            track: t.lineFaint,
+            fill: t.actionFill,
+            done: t.success,
+            overdue: t.danger,
+            soon: t.warning,
+            open: t.line,
+            hole: t.canvas,
+            labelStyle: AscentTextStyles.meta.copyWith(
+              color: t.labelTertiary,
+              fontSize: 11,
             ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                primary,
-                if (next != null)
-                  Text(
-                    'Then: ${next!.title}'
-                    '${next!.scheduledTime != null ? ' · ${_time(next!.scheduledTime!)}' : ''}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.caption.copyWith(color: c.textHint),
-                  ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _RailPainter extends CustomPainter {
+  _RailPainter({
+    required this.rail,
+    required this.nextIndex,
+    required this.track,
+    required this.fill,
+    required this.done,
+    required this.overdue,
+    required this.soon,
+    required this.open,
+    required this.hole,
+    required this.labelStyle,
+  });
+
+  final DayRail rail;
+  final int nextIndex;
+  final Color track, fill, done, overdue, soon, open, hole;
+  final TextStyle labelStyle;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const y = 7.5, r = 4.0;
+    final w = size.width;
+    final line = Paint()
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(const Offset(0, y), Offset(w, y), line..color = track);
+    if (rail.now > 0) {
+      canvas.drawLine(
+        const Offset(0, y),
+        Offset(w * rail.now, y),
+        line..color = fill,
+      );
+    }
+    // With many things the dots would pile up: keep one per slot, the most
+    // telling one (overdue, then next, then open, then done).
+    int rank(int i, RailMark m) => m.overdue
+        ? 0
+        : i == nextIndex
+        ? 1
+        : m.done
+        ? 3
+        : 2;
+    final slots = <int, (int, RailMark)>{};
+    const slotWidth = r * 2 + 3;
+    for (final (i, m) in rail.marks.indexed) {
+      final slot = ((w * m.at) / slotWidth).floor();
+      final had = slots[slot];
+      if (had == null || rank(i, m) < rank(had.$1, had.$2)) {
+        slots[slot] = (i, m);
+      }
+    }
+    for (final (i, m) in slots.values) {
+      final c = Offset((w * m.at).clamp(r, w - r), y);
+      final color = m.done
+          ? done
+          : m.overdue
+          ? overdue
+          : i == nextIndex
+          ? soon
+          : null;
+      if (i == nextIndex) {
+        canvas.drawCircle(
+          c,
+          r + 3,
+          Paint()..color = soon.withValues(alpha: .22),
+        );
+      }
+      if (color != null) {
+        canvas.drawCircle(c, r, Paint()..color = color);
+      } else {
+        canvas.drawCircle(c, r, Paint()..color = hole);
+        canvas.drawCircle(
+          c,
+          r - 1,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = open,
+        );
+      }
+    }
+    for (final (h, at) in const [
+      (6, 0.0),
+      (12, 1 / 3),
+      (18, 2 / 3),
+      (24, 1.0),
+    ]) {
+      final tp = TextPainter(
+        text: TextSpan(text: '$h', style: labelStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final x = (w * at - tp.width / 2).clamp(0.0, w - tp.width);
+      tp.paint(canvas, Offset(x, 14));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RailPainter old) =>
+      old.rail != rail ||
+      old.nextIndex != nextIndex ||
+      old.fill != fill ||
+      old.track != track;
 }
 
 String _time(DateTime t) => DateFormat('h:mm a').format(t);
@@ -388,4 +549,28 @@ String _duration(int minutes) {
   if (minutes < 60) return '$minutes min';
   final h = minutes ~/ 60, m = minutes % 60;
   return m == 0 ? '$h h' : '$h h $m min';
+}
+
+/// "42m" or "1h 20m" to go, with its unit line.
+(String, String) _countdown(DateTime at, DateTime now) {
+  final mins = at.difference(now).inMinutes.clamp(1, 1 << 20);
+  if (mins < 60) return ('${mins}m', 'to go');
+  final h = mins ~/ 60, m = mins % 60;
+  return (m == 0 ? '${h}h' : '${h}h ${m}m', 'to go');
+}
+
+String _titleCase(String s) => s
+    .split(RegExp(r'\s+'))
+    .where((w) => w.isNotEmpty)
+    .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+    .join(' ');
+
+/// Marks Now content that sits on the navy summary card.
+class _OnNavy extends InheritedWidget {
+  const _OnNavy({required this.onNavy, required super.child});
+  final bool onNavy;
+  static bool of(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<_OnNavy>()?.onNavy ?? false;
+  @override
+  bool updateShouldNotify(_OnNavy old) => old.onNavy != onNavy;
 }

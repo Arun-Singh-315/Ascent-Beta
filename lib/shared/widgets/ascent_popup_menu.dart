@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -103,7 +104,7 @@ PopupMenuItem<T> ascentChoiceItem<T>({
                 ),
               ),
               if (selected)
-                Icon(Icons.check_rounded, size: 18, color: g.clay),
+                Icon(AppIcons.check, size: 18, color: g.clay),
             ],
           ),
         );
@@ -290,7 +291,7 @@ class AscentSelectField<T> extends StatelessWidget {
           labelText: label,
           enabled: enabled,
           suffixIcon: Icon(
-            Icons.unfold_more_rounded,
+            AppIcons.unfoldMore,
             size: 20,
             color: enabled ? g.inkSecondary : g.disabledFg,
           ),

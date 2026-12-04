@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_dialog.dart';
 import 'package:flutter/services.dart';
@@ -81,7 +82,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
         confirmLabel: 'Delete',
         cancelLabel: 'Keep',
         isDestructive: true,
-        icon: Icons.delete_outline_rounded,
+        icon: AppIcons.deleteOutline,
       ) ==
       true;
 
@@ -92,7 +93,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
               content: 'Your changes will only be applied when you save.',
               confirmLabel: 'Continue editing',
               cancelLabel: 'Keep as is',
-              icon: Icons.edit_outlined,
+              icon: AppIcons.edit,
             ) !=
             true ||
         !mounted) {
@@ -134,7 +135,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        Icons.edit_note_rounded,
+                        AppIcons.editNote,
                         color: g.clay,
                         size: 20,
                       ),
@@ -272,7 +273,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                   IconButton(
                     tooltip: 'Close history',
                     onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(AppIcons.close),
                   ),
                 ],
               ),
@@ -322,8 +323,8 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                           ),
                           leading: Icon(
                             o.outcome == 'done'
-                                ? Icons.task_alt_rounded
-                                : Icons.schedule_rounded,
+                                ? AppIcons.taskAlt
+                                : AppIcons.schedule,
                             color: o.outcome == 'done' ? g.clay : g.inkMuted,
                           ),
                         ),
@@ -460,7 +461,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                     child: Row(
                       children: [
                         Icon(
-                          c.routines > 0 ? Icons.event_repeat : Icons.checklist,
+                          c.routines > 0 ? AppIcons.eventRepeat : AppIcons.checklist,
                           color: g.clay,
                         ),
                         const SizedBox(width: AppSpace.s12),
@@ -470,7 +471,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                             style: Theme.of(ctx).textTheme.titleSmall,
                           ),
                         ),
-                        const Icon(Icons.chevron_right),
+                        const Icon(AppIcons.chevronRight),
                       ],
                     ),
                   ),
@@ -673,7 +674,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                   if (plan != null)
                     PopupMenuButton<String>(
                       tooltip: 'Plan actions',
-                      icon: Icon(Icons.more_horiz_rounded, color: g.ink),
+                      icon: Icon(AppIcons.moreHoriz, color: g.ink),
                       enabled: !_busy,
                       shape: RoundedRectangleBorder(
                         borderRadius: AppGeometry.roundedr16,
@@ -708,7 +709,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                   IconButton(
                     tooltip: 'Close',
                     onPressed: () => Navigator.pop(context),
-                    icon: Icon(Icons.close_rounded, color: g.ink),
+                    icon: Icon(AppIcons.close, color: g.ink),
                   ),
                 ],
               ),
@@ -801,7 +802,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                                       children: [
                                         if (plan.overdue > 0)
                                           _buildMetricBadge(
-                                            icon: Icons.warning_amber_rounded,
+                                            icon: AppIcons.warningAmber,
                                             label: '${plan.overdue} overdue',
                                             color: context.stateDanger,
                                             background: context.stateDanger
@@ -809,7 +810,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                                           ),
                                         if (plan.skipped > 0)
                                           _buildMetricBadge(
-                                            icon: Icons.skip_next_rounded,
+                                            icon: AppIcons.skipNext,
                                             label: '${plan.skipped} skipped',
                                             color: g.inkMuted,
                                             background: g.fill,
@@ -848,7 +849,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                                       Row(
                                         children: [
                                           Icon(
-                                            Icons.notes_rounded,
+                                            AppIcons.notes,
                                             size: 16,
                                             color: g.clay,
                                           ),
@@ -986,7 +987,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                                                   .toList(),
                                             ),
                                       icon: const Icon(
-                                        Icons.schedule_rounded,
+                                        AppIcons.schedule,
                                         size: 16,
                                       ),
                                       label: const Text('Schedule remaining'),
@@ -1010,7 +1011,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                                           ? null
                                           : () => _planAction(plan, 'retry'),
                                       icon: const Icon(
-                                        Icons.sync_problem_rounded,
+                                        AppIcons.syncProblem,
                                         size: 16,
                                       ),
                                       label: const Text('Retry alerts'),
@@ -1045,7 +1046,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                                 child: Row(
                                   children: [
                                     Icon(
-                                      Icons.pause_circle_outline_rounded,
+                                      AppIcons.pauseCircleOutline,
                                       size: 16,
                                       color: context.stateWarning,
                                     ),
@@ -1304,7 +1305,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                                       ),
                                       PopupMenuButton<String>(
                                         icon: Icon(
-                                          Icons.more_vert_rounded,
+                                          AppIcons.moreVert,
                                           color: g.inkMuted,
                                           size: 20,
                                         ),
@@ -1403,7 +1404,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                                 collectionId: plan.id,
                               );
                             },
-                      icon: const Icon(Icons.add_rounded, size: 20),
+                      icon: const Icon(AppIcons.add, size: 20),
                       label: const Text(
                         'Add items',
                         style: TextStyle(
@@ -1431,12 +1432,12 @@ Future<void> showPlanActionMenu(
     context: context,
     title: plan.title,
     actions: const [
-      AscentAction('view', 'View plan', Icons.open_in_new_rounded),
-      AscentAction('edit', 'Edit plan', Icons.edit_outlined),
+      AscentAction('view', 'View plan', AppIcons.openInNew),
+      AscentAction('edit', 'Edit plan', AppIcons.edit),
       AscentAction(
         'delete',
         'Delete plan',
-        Icons.delete_outline_rounded,
+        AppIcons.deleteOutline,
         destructive: true,
       ),
     ],

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/services/plan_collection_service.dart';
@@ -77,7 +78,7 @@ const planTemplates = <PlanTemplate>[
     id: 'study',
     title: 'Study routine',
     blurb: 'A daily session and an evening revision.',
-    icon: Icons.school_outlined,
+    icon: AppIcons.school,
     steps: [
       PlanStep(
         title: 'Study session',
@@ -96,7 +97,7 @@ const planTemplates = <PlanTemplate>[
     id: 'meals',
     title: 'Meal routine',
     blurb: 'Regular meals and a little prep the night before.',
-    icon: Icons.restaurant_outlined,
+    icon: AppIcons.restaurant,
     steps: [
       PlanStep(title: 'Breakfast', time: TimeOfDay(hour: 8, minute: 0)),
       PlanStep(title: 'Lunch', time: TimeOfDay(hour: 13, minute: 0)),
@@ -113,7 +114,7 @@ const planTemplates = <PlanTemplate>[
     id: 'fitness',
     title: 'Fitness',
     blurb: 'Workouts on weekdays, a walk and a stretch every day.',
-    icon: Icons.fitness_center_outlined,
+    icon: AppIcons.fitnessCenter,
     steps: [
       PlanStep(
         title: 'Workout',
@@ -137,7 +138,7 @@ const planTemplates = <PlanTemplate>[
     id: 'morning',
     title: 'Morning routine',
     blurb: 'Water, a quiet minute and a plan for the day.',
-    icon: Icons.wb_twilight_outlined,
+    icon: AppIcons.wbTwilight,
     weeks: 2,
     steps: [
       PlanStep(title: 'Glass of water', time: TimeOfDay(hour: 6, minute: 30)),
@@ -280,7 +281,7 @@ PlanTemplate planFromSentence(String text, DateTime now) {
     id: 'custom',
     title: name,
     blurb: '',
-    icon: Icons.event_repeat_rounded,
+    icon: AppIcons.eventRepeat,
     weeks: weeks,
     steps: [
       PlanStep(

@@ -169,7 +169,13 @@ void main() {
         );
 
         expect(find.byType(AscentLogo), findsOneWidget);
-        expect(find.byType(Image), findsOneWidget);
+        // The Rising steps mark is painted in code, not loaded as an image.
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is AscentMarkPainter,
+          ),
+          findsOneWidget,
+        );
       },
     );
   });

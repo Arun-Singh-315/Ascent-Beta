@@ -1,3 +1,5 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'package:flutter/material.dart';
@@ -123,7 +125,7 @@ class _ThoughtConversionSheetState extends State<ThoughtConversionSheet> {
       AscentSnackBar.show(
         context,
         message: message,
-        icon: Icons.check_circle_outline_rounded,
+        icon: AppIcons.checkCircleOutline,
         duration: const Duration(seconds: 5),
       );
       Navigator.pop(context, true);
@@ -277,7 +279,7 @@ class _ThoughtConversionSheetState extends State<ThoughtConversionSheet> {
                     if (_mode != ThoughtConversionMode.todo) ...[
                       if (widget.thoughts.length == 1)
                         TextButton.icon(
-                          icon: const Icon(Icons.repeat_rounded),
+                          icon: const Icon(AppIcons.repeat),
                           label: const Text('Repeat · several times a day'),
                           onPressed: _saving
                               ? null
@@ -329,7 +331,7 @@ class _ThoughtConversionSheetState extends State<ThoughtConversionSheet> {
                             onPressed: _saving
                                 ? null
                                 : () async {
-                                    final date = await showDatePicker(
+                                    final date = await showAscentDatePicker(
                                       context: context,
                                       initialDate: _day ?? today,
                                       firstDate: today,
@@ -353,7 +355,7 @@ class _ThoughtConversionSheetState extends State<ThoughtConversionSheet> {
                         onPressed: _saving
                             ? null
                             : () async {
-                                final time = await showTimePicker(
+                                final time = await showAscentTimePicker(
                                   context: context,
                                   initialTime: _time ?? TimeOfDay.now(),
                                 );
@@ -361,7 +363,7 @@ class _ThoughtConversionSheetState extends State<ThoughtConversionSheet> {
                                   setState(() => _time = time);
                                 }
                               },
-                        icon: const Icon(Icons.schedule_rounded),
+                        icon: const Icon(AppIcons.schedule),
                         label: Text(
                           _time == null
                               ? 'Choose time'

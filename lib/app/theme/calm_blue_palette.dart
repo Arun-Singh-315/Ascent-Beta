@@ -1,6 +1,8 @@
 import 'package:flutter/painting.dart';
 
-/// Calm Blue: Ascent's one colour palette (CLAUDE.md §3.1).
+/// Calm Blue, Harbor edition: Ascent's one colour palette (CLAUDE.md §3.1).
+/// A light blue-tinted page with a navy theme; red, green and amber are used
+/// only where they mean something (overdue, done, due soon).
 ///
 /// Soft, low-glare blues and a white/graphite base. Light and dark mirror
 /// each other role for role. Every colour role in the app resolves here;
@@ -15,49 +17,52 @@ import 'package:flutter/painting.dart';
 ///   labels stay readable.
 abstract final class CalmBluePalette {
   // ── Light ──────────────────────────────────────────────────────────────────
-  static const canvas = Color(0xFFF2F5F9);
+  static const canvas = Color(0xFFF1F5FB);
   static const surface = Color(0xFFFFFFFF);
   static const elevated = Color(0xFFFFFFFF);
-  static const recessed = Color(0xFFE8EDF3);
-  static const separator = Color(0xFFD6DEE8);
-  static const label = Color(0xFF1A2332);
-  static const labelSecondary = Color(0xFF4A5668);
-  static const labelTertiary = Color(0xFF5B677C);
-  static const action = Color(0xFF2F68C8);
-  static const actionPressed = Color(0xFF2756A8);
-  static const actionTint = Color(0xFFE6EEF9);
-  static const actionTintInk = Color(0xFF24559F);
+  static const recessed = Color(0xFFE5ECF6);
+  static const separator = Color(0xFFDCE4F0);
+  static const label = Color(0xFF0F1D30);
+  static const labelSecondary = Color(0xFF45556B);
+  static const labelTertiary = Color(0xFF56657C);
+  static const action = Color(0xFF13325C);
+  static const actionPressed = Color(0xFF0E2747);
+  static const actionTint = Color(0xFFDDE6F3);
+  static const actionTintInk = Color(0xFF13325C);
   static const onAction = Color(0xFFFFFFFF);
-  static const success = Color(0xFF2E8B57);
-  static const successTint = Color(0xFFE5F2EA);
-  static const warning = Color(0xFFB7731F);
-  static const warningTint = Color(0xFFF8EEDD);
-  static const danger = Color(0xFFC0392F);
-  static const dangerTint = Color(0xFFF8E6E4);
+  static const success = Color(0xFF24744B);
+  static const successTint = Color(0xFFE2F2E9);
+  static const warning = Color(0xFF94590F);
+  static const warningTint = Color(0xFFF8ECD8);
+  static const danger = Color(0xFFB23A32);
+  static const dangerTint = Color(0xFFFBE8E6);
   static const star = Color(0xFFD9A514);
   static const track = Color(0x1A1A2332);
   static const shadow = Color(0x0D1A2332);
 
+  /// Home section cards: a soft, wide lift (navy ink at 8%).
+  static const cardShadow = Color(0x141A2332);
+
   // ── Dark: charcoal, designed on its own (not inverted navy) ──────────────────────────────────────────────────────────
-  static const darkCanvas = Color(0xFF111317);
-  static const darkSurface = Color(0xFF191C22);
-  static const darkElevated = Color(0xFF20242B);
-  static const darkRecessed = Color(0xFF20242B);
-  static const darkSeparator = Color(0xFF2B3038);
-  static const darkLabel = Color(0xFFE8EBEF);
-  static const darkLabelSecondary = Color(0xFFAAB2BD);
-  static const darkLabelTertiary = Color(0xFF8D96A3);
-  static const darkAction = Color(0xFF8EB1EC);
-  static const darkActionFill = Color(0xFF3A66B8);
-  static const darkActionPressed = Color(0xFF30579E);
-  static const darkActionTint = Color(0xFF1B2A42);
-  static const darkActionTintInk = Color(0xFFA9C4F2);
-  static const darkSuccess = Color(0xFF5DBB84);
-  static const darkSuccessTint = Color(0xFF16291F);
-  static const darkWarning = Color(0xFFE0A458);
-  static const darkWarningTint = Color(0xFF2D2416);
-  static const darkDanger = Color(0xFFE8776D);
-  static const darkDangerTint = Color(0xFF34191A);
+  static const darkCanvas = Color(0xFF0A0F17);
+  static const darkSurface = Color(0xFF131A24);
+  static const darkElevated = Color(0xFF1A2230);
+  static const darkRecessed = Color(0xFF1A2230);
+  static const darkSeparator = Color(0xFF232D3C);
+  static const darkLabel = Color(0xFFE6ECF5);
+  static const darkLabelSecondary = Color(0xFFA6B3C6);
+  static const darkLabelTertiary = Color(0xFF8796AD);
+  static const darkAction = Color(0xFFA9C3E8);
+  static const darkActionFill = Color(0xFF3C5F96);
+  static const darkActionPressed = Color(0xFF334F7E);
+  static const darkActionTint = Color(0xFF14213A);
+  static const darkActionTintInk = Color(0xFFA9C3E8);
+  static const darkSuccess = Color(0xFF6CCB98);
+  static const darkSuccessTint = Color(0xFF14291E);
+  static const darkWarning = Color(0xFFE8AE5C);
+  static const darkWarningTint = Color(0xFF2E2314);
+  static const darkDanger = Color(0xFFF08A80);
+  static const darkDangerTint = Color(0xFF3A1D1C);
   static const darkStar = Color(0xFFE6C35A);
   static const darkTrack = Color(0x1FE4E9F0);
   static const darkShadow = Color(0x80000000);
@@ -82,16 +87,21 @@ abstract final class CalmBluePalette {
 
   // ── Backdrops (top → bottom), one identity per screen ────────────────
   // Home: soft Apple blue.
+  // Home: white at the top easing into a light sky blue.
   static const backdropLight = [
-    Color(0xFFDDE9FB),
-    Color(0xFFEDF3FD),
-    Color(0xFFF7F9FD),
+    Color(0xFFFFFFFF),
+    Color(0xFFF4F8FD),
+    Color(0xFFE9F1FA),
   ];
   static const backdropDark = [
-    Color(0xFF161B23),
-    Color(0xFF13161B),
-    Color(0xFF111317),
+    Color(0xFF0A0F17),
+    Color(0xFF0C1421),
+    Color(0xFF0E1828),
   ];
+
+  /// Two soft glows that make Home's background a mixture, not a flat fill.
+  static const homeGlowSky = Color(0xFFBCD9F5);
+  static const homeGlowAqua = Color(0xFFCDEDEE);
   static const cloudBlue = Color(0xFF8DB7F5);
   static const cloudLilac = Color(0xFFC7B8F2);
 
@@ -110,6 +120,22 @@ abstract final class CalmBluePalette {
   static const mindCloudB = Color(0xFF9CC3EE);
   static const mindDoodleLight = Color(0x1A2F8F8A);
   static const mindDoodleDark = Color(0x1A6CCBC3);
+
+  // Things: clear morning-sky blue by day, deep navy night (the plan pillar).
+  static const thingsLight = [
+    Color(0xFFE6EFFA),
+    Color(0xFFF0F5FC),
+    Color(0xFFF8FAFD),
+  ];
+  static const thingsDark = [
+    Color(0xFF0D1626),
+    Color(0xFF0B121E),
+    Color(0xFF080C13),
+  ];
+  static const thingsCloudA = Color(0xFF9CC3EE);
+  static const thingsCloudB = Color(0xFFB9E0E6);
+  static const thingsDoodleLight = Color(0x122F68C8);
+  static const thingsDoodleDark = Color(0x148EB1EC);
 
   // Riya: indigo to rose by day, indigo night after dark.
   static const riyaLight = [
@@ -139,16 +165,16 @@ abstract final class CalmBluePalette {
   static const glassShadow = Color(0x142F4F86);
 
   // ── Pillar kinds (text and icons on canvas or surface, ≥ 4.5:1) ─────────
-  static const think = Color(0xFF1F7A75);
-  static const darkThink = Color(0xFF6CCBC3);
-  static const commit = Color(0xFF9A5B12);
-  static const darkCommit = Color(0xFFE0A458);
-  static const care = Color(0xFFBE2F50);
-  static const darkCare = Color(0xFFF08BA1);
-  static const water = Color(0xFF1F6F99);
-  static const darkWater = Color(0xFF7CC3E6);
-  static const money = Color(0xFF2B7D4E);
-  static const darkMoney = Color(0xFF6CC795);
+  static const think = Color(0xFF3F5BC4);
+  static const darkThink = Color(0xFF94A8F2);
+  static const commit = Color(0xFF94590F);
+  static const darkCommit = Color(0xFFE8AE5C);
+  static const care = Color(0xFFA93A5D);
+  static const darkCare = Color(0xFFEE93B1);
+  static const water = Color(0xFF16698F);
+  static const darkWater = Color(0xFF6EC0EA);
+  static const money = Color(0xFF24744B);
+  static const darkMoney = Color(0xFF6CCB98);
 
   // ── Home colour zones (background tints, mixed into the canvas) ─────────
   static const zoneNow = Color(0xFFD6E6F8);
@@ -165,4 +191,64 @@ abstract final class CalmBluePalette {
   static const darkZoneCare = Color(0xFF2E1A23);
   static const darkZoneMoney = Color(0xFF12291E);
   static const darkZoneMore = Color(0xFF1B1F26);
+
+  // Focus (indigo-blue), used for focus sessions and their charts.
+  static const focus = Color(0xFF3F5BC4);
+  static const darkFocus = Color(0xFF94A8F2);
+
+  // Home's 3D app tiles: Mind teal and Focus amber, so no two tiles share
+  // a colour (the pillar tokens above give both indigo).
+  static const tileMind = Color(0xFF2F8F8A);
+  static const darkTileMind = Color(0xFF5FB5AF);
+  static const tileFocus = Color(0xFFD98F2B);
+  static const darkTileFocus = Color(0xFFE0A458);
+
+  // Home v7 soft sections: a barely-there fill and two lighter edges for
+  // lines inside a section (rows, groups).
+  static const region = Color(0x6BFFFFFF);
+  static const darkRegion = Color(0x09FFFFFF);
+  static const line = Color(0xFFE2E9F3);
+  static const darkLine = Color(0xFF18212E);
+  static const lineFaint = Color(0xFFE7EDF5);
+
+  // Ocean edge for Home sections: sky at the top into a deeper sea blue.
+  static const oceanTop = Color(0x8CA9D6F2);
+  static const oceanBottom = Color(0x8C3E8CC4);
+  static const darkOceanTop = Color(0x8C3D6F94);
+
+  /// Thought highlighter: a soft butter yellow by day, a dim gold at night
+  /// (ink stays at full contrast on both).
+  static const mark = Color(0xFFFFE8A3);
+  static const darkMark = Color(0xFF5A4614);
+  static const darkOceanBottom = Color(0x8C1F4D73);
+  static const darkLineFaint = Color(0xFF151E2A);
+
+  // ── Home summary panel (deep navy, same in both themes' spirit) ──────────
+  static const summaryTop = Color(0xFF1B3D6B);
+  static const summaryBottom = Color(0xFF0E2442);
+  static const darkSummaryTop = Color(0xFF18304F);
+  static const darkSummaryBottom = Color(0xFF0E1A2E);
+  static const summaryEdge = Color(0xFF22324A);
+  static const summaryInk = Color(0xFFFFFFFF);
+  static const summaryMuted = Color(0xFFB9C7DC);
+  static const summarySoft = Color(0xFFD6E1F0);
+  static const summaryTrack = Color(0x21FFFFFF);
+  static const summaryDivider = Color(0x24FFFFFF);
+  static const summaryUp = Color(0xFF8FE0B4);
+  static const summaryDown = Color(0xFFF4A39B);
+  static const ringThings = Color(0xFFFFFFFF);
+  static const ringWater = Color(0xFF6EC6F2);
+  static const ringFocus = Color(0xFFF2BF66);
+  static const summaryShadow = Color(0x990E2442);
+
+  // The "Rising steps" logo: three bars climbing on midnight blue.
+  static const logoBg = Color(0xFF12243A);
+  static const logoBarLow = Color(0xFF8EB1EC);
+  static const logoBarMid = Color(0xFFB8CFF3);
+  static const logoBarHigh = Color(0xFFFFFFFF);
+
+  // The first-run tour: the veil, the spotlight rim and the card shadow.
+  static const tourScrim = Color(0xB3000000);
+  static const tourRim = Color(0xCCFFFFFF);
+  static const tourShadow = Color(0x33000000);
 }

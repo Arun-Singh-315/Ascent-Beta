@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -87,8 +88,8 @@ class DoseHistoryScreen extends ConsumerWidget {
                               children: [
                                 CareIcon(
                                   log.isTaken
-                                      ? Icons.check_rounded
-                                      : Icons.schedule_rounded,
+                                      ? AppIcons.check
+                                      : AppIcons.schedule,
                                   size: 38,
                                   muted: !log.isTaken,
                                 ),

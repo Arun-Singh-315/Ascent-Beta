@@ -28,7 +28,7 @@ Modules in *Live* and *Grow* can be switched on or off by the user. Career tools
 The user must never think *"I'll fill this in later."* Every rule below serves this one.
 
 1. **Value in 10 seconds.** Every create flow can be finished with **one field** (usually a title) and one tap. Everything else is optional, has a smart default, and is shown progressively ("Add time", "Add reminder", "More options").
-2. **No required setup.** Onboarding has at most 3 screens and every screen is skippable. It asks only for a first name (optional) and theme. Never block entry behind profile, goals, permissions or data import.
+2. **Minimal required setup.** Onboarding has 5 short swipeable screens (welcome, name, birthday, look and starting features, done). **Name and birthday are required** (the user's call); everything else has a default. Never block entry behind goals, permissions or data import, and ask for permissions only as an optional button.
 3. **Ask at the moment of need.** Request permissions (notifications, location, health, biometrics) only when the user turns on the feature that needs them, with a one-line reason. If they refuse, the feature still works in a reduced form.
 4. **Smart defaults everywhere.** Time = next free 30-min slot, date = today, reminder = 10 min before, category = inferred from text, water goal = 2,000 ml, etc. Defaults are visible and editable in place.
 5. **Capture from anywhere.** One global capture entry (Home + / long-press / share sheet / Assistant) that accepts natural language ("call mom at 6", "idea: …", "spent 250 on lunch") and routes it to the right pillar, with Undo.
@@ -54,6 +54,7 @@ The user must never think *"I'll fill this in later."* Every rule below serves t
 11. **Classification integrity.** A plain to-do has no timer/play control. Timed activities have countdown/stopwatch and focus sessions.
 12. **No dead code.** When a feature is removed or replaced, purge its screens, routes, providers, DAOs, seeds, assets and tests in the same change (keep DB tables and migrations if user data or backups depend on them).
 13. **Tests.** New behavior ships with widget/unit tests, including empty, 1-item and 100+ item states, light and dark, and text scale 2.0.
+14. **Tests follow the code, always.** In the same change that updates or removes a feature, update or delete its tests: no test may assert behavior that no longer exists. Keep the suite small and sharp: one clear test per behavior, no duplicates, no tests of removed UI. A failing test is never left red: fix the code, update the test, or delete it if it checks something obsolete. Before committing, grep the tests for the keys, texts and routes you changed or removed.
 
 ---
 
@@ -96,13 +97,13 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 ### 3.2 Typography
 
 - Families, bundled in `assets/fonts` so they work offline: **Inter** for all UI, to-dos and numbers; **Newsreader** for thought text only (`AscentTextStyles.thought`); JetBrains Mono only for timers/code; Source Serif 4 only inside the book reader. DM Sans, Plus Jakarta Sans, Bricolage Grotesque and Merriweather are retired. Numbers in timers/stats use tabular figures.
-- New code uses the Day Page roles in `AscentTextStyles`: `greeting` 31/700, `dayLine` 17/400 (facts `dayLineFact` 17/600), `section` 20/700, `nowTitle` 21/600, `timer` 46/600, `value` 20/600, `thought` Newsreader 16.5/400 (1.5), `row` 15/400, `meta` 12.5/400, `eyebrow` 13/600, `button` 15/600, `caption` 12/500, `pageBarTitle` 17/600, `screenTitle` 34/700. Older styles render in Inter and move to these roles screen by screen.
+- New code uses the Home v7 roles in `AscentTextStyles` (Inter Tight for headings and numbers, Inter for text): `hello` 17/500, `greeting` 26/600, `section` 19/600, `nowTitle` 21/600, `bigNumber` 26/600, `value` 19/600, `row` 16/400, `thought` 15/400 (1.4), `label` 15/600, `meta` 13/400, `eyebrow` 11.5/700, `button` 14/600 (32 pt small buttons). Older styles move to these roles screen by screen.
 - iOS scale (size/weight, letter-spacing): Large Title 34/700 (-0.4) · Title 1 28/700 · Title 2 22/700 · Title 3 20/600 · Headline 17/600 · Body 17/400 · Callout 16/400 · Subhead 15/400 · Footnote 13/400 · Caption 12/500.
 - Home section headings all use one token (`AscentTextStyles.homeTitle`, Title 3). Never invent sizes.
 
 ### 3.3 Shape, space and depth
 
-- Continuous (squircle) corners: cards 20, grouped list 12, controls/inputs 12, sheets 28 (top), floating composer 24, chips/pills 999, icon tiles 8 (30 px) / 12 (44 px).
+- Continuous (squircle) corners: cards 20, grouped list 12, controls/inputs 12, panels 24, floating composer 24, chips/pills 999, icon tiles 8 (30 px) / 12 (44 px).
 - Spacing scale: 4 · 8 · 12 · 16 · 20 · 24 · 32 · 40. Screen gutter 16 (20 on ≥ 400 px). Section gap 28.
 - Depth: light cards use a soft shadow (`y 2, blur 12, black @ 5%`) and no border; dark cards use no shadow, a fill only, and an optional 1 px `separator`.
 - Inset grouped lists: rounded group, hairline separators inset 16 from leading (after the icon tile), chevron trailing, 30 px rounded-square tinted icon tile.
@@ -116,7 +117,7 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 
 - Springs over curves: default `SpringDescription(mass: 1, stiffness: 300, damping: 30)`; fallback `Curves.easeOutCubic` 250–350 ms. Exits 200 ms.
 - Press: scale 0.97 with spring back (`AscentPressFeedback`). Lists: staggered fade+rise 8 px, 30 ms apart, first 6 items only.
-- Card → detail uses a shared-element (`Hero`) transition. Sheets slide up with spring.
+- Card → detail uses a shared-element (`Hero`) transition. Panels fade and scale in (0.96 → 1); full-screen pages slide in.
 - Completion moments: check draws itself (250 ms) + `HapticFeedback.lightImpact`; streak milestones get one tasteful celebration (no confetti storms).
 - Haptics: `selectionClick` for toggles/chips/segments, `lightImpact` for send/complete, `mediumImpact` for destructive confirm.
 - Reduce-motion: replace movement with fades; stop ambient loops.
@@ -160,11 +161,13 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 
 ### 5.2 Things Hub — the planning hero
 
-- Segments: **Today · Upcoming · Anytime · Routines** (shared segmented control) plus a calendar toggle in the nav bar.
+- **Simple first.** A strip of days (swipe for other weeks) and **one list** for the chosen day: everything with a time (to-dos, timed activities, medicine, reminders) in time order, a red **Now** line on today, "any time" things after it, and a quiet trip line when one is on or coming up. A kind dot marks each row (action = thing, care = medicine, warning = reminder). No tabs, no extra cards.
+- Above the list: one progress line ("4 left · 2 done" with a thin bar) and a **Someday** button for undated to-dos. Routines and plans, Calendar, Reminders and History live in the ⋯ menu.
+- Medicine due at the same time folds into one row ("Medicine · 2 doses, 1/2 taken") that opens to the doses.
 - **Quick add** at the bottom (floating `AppComposer`): type naturally ("gym 7am tomorrow 45m") → parsed live into chips (date, time, duration, reminder, category) the user can tap to adjust before saving. Enter saves with only a title.
 - Rows: checkbox (circle, draws on complete) · title · one meta line (time · duration · category tint dot) · star for importance. Swipe right = complete, swipe left = reschedule / delete (themed action containers, no white gaps). Long-press = context menu.
 - Timed rows show a play control; starting one shows the shared `LiveSessionBar`.
-- Completed items collapse into "Completed (n)" with Undo.
+- Done items stay in place, faded and struck through, so the list reads as the day's story; completing offers Undo.
 - Overdue items are grouped at the top with a single "Move all to today" action.
 
 ### 5.3 Thought Wall / Mind Space — the thinking hero
@@ -228,9 +231,9 @@ All buttons: press scale 0.97 with spring, haptic, disabled = 40% opacity, a loa
 
 `AppTextField` (single-line and multi-line forms) and `AppComposer` (chat/capture). Input bars on a page (quick add, capture, chat) use the **same `surface` as the cards** with a 1 px `separator` border, so they read as one more card on the screen. Form fields inside a card or sheet have **no fill of their own** and take that surface's colour. Never put an input on a strip or slab of its own colour: docks are transparent, and a list that scrolls under a bar fades out (`ScrollEdgeFade`) instead of ending in a hard cut. Focus is a 1 px `action` border; radius 12 (composer 24); a clear button when there is text; an error line in Footnote `danger` below.
 
-### 6.6 Sheets and dialogs
+### 6.6 Panels and dialogs
 
-Sheets: `AscentSheet`, grabber, title row with "Cancel" (left) and the primary action (right) as in iOS, detents medium/large, keyboard-safe. Dialogs: `AscentDialog`, centred title + message, stacked or side-by-side actions, destructive in `danger`.
+**No half-height bottom sheets, ever** (the user has asked for this many times). Create, edit and pick flows open either as a full-screen page or as a centred panel: `showAscentSheet` (one card in the middle of the screen, max width 560, rounded 24, scrolls inside, always above the keyboard). Title row with "Cancel" (left) and the primary action (right). Never call `showModalBottomSheet` in feature code. Dialogs: `AscentDialog`, centred title + message, stacked or side-by-side actions, destructive in `danger`.
 
 ---
 

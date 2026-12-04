@@ -150,6 +150,24 @@ void main() {
     expect(titles, containsAll(['eggs tomorrow', 'bread']));
   });
 
+  testWidgets('plain lines are each read for time and length', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.enterText(
+      find.byKey(_input),
+      'Call mom at 6pm\nBuy groceries\nGym 45m',
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Add activity'));
+    await _settle(tester);
+    final all = await tasks(tester);
+    final call = all.singleWhere((t) => t.title == 'Call mom');
+    expect(call.plannedDate?.hour, 18);
+    expect(all.singleWhere((t) => t.title == 'Gym').estimatedMinutes, 45);
+    expect(all.any((t) => t.title == 'Buy groceries'), isTrue);
+  });
+
   for (final dark in [false, true]) {
     testWidgets('chips fit 320 px at 2.0x text (${dark ? 'dark' : 'light'})', (
       tester,

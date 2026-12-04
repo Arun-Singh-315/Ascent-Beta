@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -96,13 +97,13 @@ class _DateRangeCalendarState extends State<DateRangeCalendar> {
                 IconButton(
                   tooltip: 'Previous month',
                   onPressed: () => _move(-1),
-                  icon: const Icon(Icons.chevron_left),
+                  icon: const Icon(AppIcons.chevronLeft),
                 ),
               if (_month.isBefore(lastMonth))
                 IconButton(
                   tooltip: 'Next month',
                   onPressed: () => _move(1),
-                  icon: const Icon(Icons.chevron_right),
+                  icon: const Icon(AppIcons.chevronRight),
                 ),
             ],
           ),

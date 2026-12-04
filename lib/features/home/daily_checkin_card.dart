@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'widgets/home_section_heading.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:flutter/material.dart';
@@ -227,7 +228,7 @@ class _DailyCheckInCardState extends ConsumerState<DailyCheckInCard> {
                         if (mounted) setState(() => _busy = false);
                       }
                     },
-              icon: const Icon(Icons.payments_outlined),
+              icon: const Icon(AppIcons.payments),
               label: const Text('Log spending'),
             ),
           if (settings.water &&

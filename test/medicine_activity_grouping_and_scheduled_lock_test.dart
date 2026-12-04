@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
@@ -167,10 +168,10 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify clock icon is visible in circular target
-        expect(find.byIcon(Icons.schedule_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.schedule), findsOneWidget);
 
         // Tap circular target
-        await tester.tap(find.byIcon(Icons.schedule_rounded));
+        await tester.tap(find.byIcon(AppIcons.schedule));
         await tester.pump();
 
         // Explanatory snackbar is shown

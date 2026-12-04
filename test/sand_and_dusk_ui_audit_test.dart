@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ascent/shared/widgets/app_text_field.dart';
@@ -19,7 +20,7 @@ void main() {
             home: Scaffold(
               body: AppTextField(
                 hintText: 'What should we call you?',
-                prefixIcon: const Icon(Icons.person_outline_rounded),
+                prefixIcon: const Icon(AppIcons.personOutline),
               ),
             ),
           ),
@@ -57,7 +58,7 @@ void main() {
           home: Scaffold(
             body: SectionCard(
               title: 'Mindspace',
-              icon: Icons.lightbulb_outline_rounded,
+              icon: AppIcons.lightbulbOutline,
               onOpen: () {},
               child: const Text('Mindspace content'),
             ),
@@ -66,8 +67,8 @@ void main() {
       );
 
       expect(find.text('Mindspace'), findsOneWidget);
-      expect(find.byIcon(Icons.lightbulb_outline_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.lightbulbOutline), findsOneWidget);
+      expect(find.byIcon(AppIcons.chevronRight), findsOneWidget);
     });
   });
 

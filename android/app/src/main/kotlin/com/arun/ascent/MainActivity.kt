@@ -55,6 +55,46 @@ class MainActivity : FlutterFragmentActivity() {
             } catch (e: Exception) { result.error("group_unavailable", e.message, null) }
         }
         NotificationGroups.refresh(this)
+        // Share text straight into WhatsApp (or WhatsApp Business); false
+        // when neither is installed, so Dart falls back to the share sheet.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/whatsapp").setMethodCallHandler { call, result ->
+            if (call.method != "send") { result.notImplemented(); return@setMethodCallHandler }
+            val text = call.argument<String>("text") ?: ""
+            var sent = false
+            for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+                try {
+                    startActivity(Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        setPackage(pkg)
+                        putExtra(Intent.EXTRA_TEXT, text)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                    sent = true
+                    break
+                } catch (e: Exception) { }
+            }
+            result.success(sent)
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/secure").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "seal" -> result.success(SecureBox.seal(call.argument<String>("text")!!))
+                    "open" -> result.success(SecureBox.open(call.argument<String>("text")!!))
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) { result.error("secure_unavailable", "Secure storage unavailable", null) }
+        }
+        val speech = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/speech")
+        Speech.bridge = speech
+        speech.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "speak" -> Speech.speak(this, call.argument<String>("text")!!, call.argument<String>("id")!!, result)
+                    "stop" -> { Speech.stop(); result.success(null) }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) { result.error("speech_unavailable", e.message, null) }
+        }
         liveChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/live-sessions")
         LiveSessions.bridge = liveChannel
         liveChannel!!.setMethodCallHandler { call, result ->

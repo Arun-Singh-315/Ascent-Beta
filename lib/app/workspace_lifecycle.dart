@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,7 +65,7 @@ class _WorkspaceLifecycleState extends ConsumerState<WorkspaceLifecycle>
       if (_obscured)
         ColoredBox(
           color: Theme.of(context).scaffoldBackgroundColor,
-          child: const Center(child: Icon(Icons.lock_outline_rounded)),
+          child: const Center(child: Icon(AppIcons.lockOutline)),
         ),
     ],
   );

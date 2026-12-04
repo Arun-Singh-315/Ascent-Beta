@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -208,7 +209,7 @@ class _CredCardVisualState extends State<CredCardVisual> {
         SnackBar(
           content: const Row(
             children: [
-              Icon(Icons.check_circle_outline_rounded, color: Colors.greenAccent, size: 20),
+              Icon(AppIcons.checkCircleOutline, color: Colors.greenAccent, size: 20),
               SizedBox(width: 10),
               Text('CRED-style card image ready!'),
             ],
@@ -354,7 +355,7 @@ class _CredCardVisualState extends State<CredCardVisual> {
                               ),
                               const SizedBox(width: AppSpace.s12),
                               Icon(
-                                Icons.contactless_rounded,
+                                AppIcons.contactless,
                                 color: skin.metallicAccent.withValues(alpha: 0.85),
                                 size: 24,
                               ),
@@ -496,7 +497,7 @@ class _CredCardVisualState extends State<CredCardVisual> {
                     setState(() => _revealed = !_revealed);
                   },
                   icon: Icon(
-                    _revealed ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    _revealed ? AppIcons.visibilityOff : AppIcons.visibility,
                     size: 16,
                     color: g.inkMuted,
                   ),
@@ -511,7 +512,7 @@ class _CredCardVisualState extends State<CredCardVisual> {
                   children: [
                     // Copy card number
                     IconButton(
-                      icon: Icon(Icons.copy_rounded, size: 18, color: g.clay),
+                      icon: Icon(AppIcons.copy, size: 18, color: g.clay),
                       tooltip: 'Copy card number',
                       onPressed: () {
                         HapticFeedback.lightImpact();
@@ -534,7 +535,7 @@ class _CredCardVisualState extends State<CredCardVisual> {
                               height: 16,
                               child: CupertinoActivityIndicator(radius: 8),
                             )
-                          : Icon(Icons.download_rounded, size: 18, color: g.clay),
+                          : Icon(AppIcons.download, size: 18, color: g.clay),
                       tooltip: 'Save card image (CRED style)',
                       onPressed: _saveAndShareCardImage,
                     ),
@@ -693,7 +694,7 @@ class _CardBrandBadge extends StatelessWidget {
               ),
             ),
             SizedBox(width: 2),
-            Icon(Icons.play_arrow_rounded, color: Color(0xFFF37021), size: 10),
+            Icon(AppIcons.playArrow, color: Color(0xFFF37021), size: 10),
           ],
         ),
       );

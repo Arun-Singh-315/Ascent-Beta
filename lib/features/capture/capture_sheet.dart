@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,14 +51,14 @@ Set<CaptureKind> allowedCaptureKinds(Set<AscentFeature> unlocked) => {
 };
 
 IconData captureIcon(CaptureKind kind) => switch (kind) {
-  CaptureKind.todo => Icons.check_circle_outline_rounded,
-  CaptureKind.reminder => Icons.notifications_none_rounded,
-  CaptureKind.timer => Icons.timer_outlined,
-  CaptureKind.thought => Icons.lightbulb_outline_rounded,
-  CaptureKind.routine => Icons.repeat_rounded,
-  CaptureKind.expense => Icons.payments_outlined,
-  CaptureKind.income => Icons.savings_outlined,
-  CaptureKind.water => Icons.water_drop_outlined,
+  CaptureKind.todo => AppIcons.checkCircleOutline,
+  CaptureKind.reminder => AppIcons.notificationsNone,
+  CaptureKind.timer => AppIcons.timer,
+  CaptureKind.thought => AppIcons.lightbulbOutline,
+  CaptureKind.routine => AppIcons.repeat,
+  CaptureKind.expense => AppIcons.payments,
+  CaptureKind.income => AppIcons.savings,
+  CaptureKind.water => AppIcons.waterDrop,
 };
 
 String _pillar(CaptureKind kind) => switch (kind) {
@@ -248,7 +249,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
     AscentSnackBar.show(
       context,
       message: message,
-      icon: Icons.check_circle_rounded,
+      icon: AppIcons.checkCircle,
       duration: const Duration(seconds: 6),
       actionLabel: 'Undo',
       onAction: () async {
@@ -458,7 +459,7 @@ class _PreviewRow extends StatelessWidget {
                           '${captureDestination(draft.kind)}',
                       color: tint,
                       onTap: onKind,
-                      trailing: Icons.expand_more_rounded,
+                      trailing: AppIcons.expandMore,
                     ),
                     if (meta != null)
                       _Pill(

@@ -1,3 +1,5 @@
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,10 +21,10 @@ import '../../../shared/widgets/ascent_sheet.dart';
 import '../../../shared/widgets/ascent_switch_row.dart';
 
 enum ReminderRepeatSchedule {
-  none('Never', Icons.timer_off_outlined),
-  daily7('Daily (7 days)', Icons.repeat_rounded),
-  daily30('Daily (30 days)', Icons.calendar_month_rounded),
-  weekdays('Weekdays (Mon-Fri)', Icons.date_range_rounded);
+  none('Never', AppIcons.timerOff),
+  daily7('Daily (7 days)', AppIcons.repeat),
+  daily30('Daily (30 days)', AppIcons.calendarMonth),
+  weekdays('Weekdays (Mon-Fri)', AppIcons.dateRange);
 
   const ReminderRepeatSchedule(this.label, this.icon);
   final String label;
@@ -38,12 +40,14 @@ Future<Reminder?> showIOSReminderDialog(
   BuildContext context, {
   Reminder? existing,
   DateTime? initialDate,
+  String? initialTitle,
 }) {
   return showAscentSheet<Reminder>(
     context: context,
     builder: (ctx) => _IOSReminderDialog(
       existing: existing,
       initialDate: initialDate,
+      initialTitle: initialTitle,
     ),
   );
 }
@@ -52,10 +56,14 @@ class _IOSReminderDialog extends ConsumerStatefulWidget {
   const _IOSReminderDialog({
     this.existing,
     this.initialDate,
+    this.initialTitle,
   });
 
   final Reminder? existing;
   final DateTime? initialDate;
+
+  /// A title to start with (turning a thing into a reminder).
+  final String? initialTitle;
 
   @override
   ConsumerState<_IOSReminderDialog> createState() => _IOSReminderDialogState();
@@ -74,7 +82,9 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(text: widget.existing?.title ?? '');
+    _titleController = TextEditingController(
+      text: widget.existing?.title ?? widget.initialTitle ?? '',
+    );
     final base = widget.existing?.scheduledAt ??
         (widget.initialDate != null
             ? DateTime(
@@ -106,7 +116,7 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
 
   Future<void> _pickDate() async {
     HapticFeedback.selectionClick();
-    final picked = await showDatePicker(
+    final picked = await showAscentDatePicker(
       context: context,
       initialDate: _scheduledDate,
       firstDate: DateTime.now().subtract(const Duration(days: 1)),
@@ -127,7 +137,7 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
 
   Future<void> _pickTime() async {
     HapticFeedback.selectionClick();
-    final picked = await showTimePicker(
+    final picked = await showAscentTimePicker(
       context: context,
       initialTime: _scheduledTime,
     );
@@ -340,20 +350,20 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
           _Group(
             children: [
               _GroupRow(
-                icon: Icons.calendar_today_outlined,
+                icon: AppIcons.calendarToday,
                 label: 'Date',
                 value: DateFormat('EEE, d MMM').format(_scheduledDate),
                 onTap: _pickDate,
               ),
               _GroupRow(
-                icon: Icons.schedule_outlined,
+                icon: AppIcons.schedule,
                 label: 'Time',
                 value: _scheduledTime.format(context),
                 onTap: _pickTime,
               ),
               if (isNew)
                 _GroupRow(
-                  icon: Icons.repeat_rounded,
+                  icon: AppIcons.repeat,
                   label: 'Repeat',
                   value: repeatValue,
                   onTap: _showRepeatPicker,
@@ -480,7 +490,7 @@ class _GroupRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpace.s4),
-                Icon(Icons.chevron_right_rounded, size: 20, color: g.inkMuted),
+                Icon(AppIcons.chevronRight, size: 20, color: g.inkMuted),
               ],
             ),
           ),

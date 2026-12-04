@@ -1,3 +1,5 @@
+import 'package:ascent/shared/icons/app_icons.dart';
+import 'thought_format_bar.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,12 +50,14 @@ class AscentComposer extends StatefulWidget {
     this.sendTooltip = 'Send',
     this.inputFormatters,
     this.glass = false,
+    this.formatting = false,
   });
 
   final TextEditingController controller;
 
   /// An example, not a label: "e.g. Call mom at 6".
   final String hint;
+
   /// Lines the field shows before typing (a taller, Gemini-like box).
   final int minLines;
 
@@ -84,6 +88,10 @@ class AscentComposer extends StatefulWidget {
 
   /// Docked over scrolling content: render the field as glass chrome.
   final bool glass;
+
+  /// Thought fields: a formatting bar (bullet, checklist, highlight, bold,
+  /// heading) under the field while typing. Replaces the checklist button.
+  final bool formatting;
 
   /// Starts a checklist line ("☐ ") at the caret, or continues the list.
   static void insertChecklistItem(TextEditingController controller) {
@@ -196,6 +204,17 @@ class _AscentComposerState extends State<AscentComposer> {
                 widget.accessory!,
                 const SizedBox(height: AppSpace.s8),
               ],
+              // Above the field, so the keyboard never hides it.
+              if (widget.formatting &&
+                  (focused || widget.controller.text.isNotEmpty))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.s4),
+                  child: ThoughtFormatBar(
+                    controller: widget.controller,
+                    focusNode: _focus,
+                    enabled: !widget.busy,
+                  ),
+                ),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
@@ -226,10 +245,10 @@ class _AscentComposerState extends State<AscentComposer> {
                       children: [
                         if (widget.leading != null)
                           widget.leading!
-                        else if (widget.checklist)
+                        else if (widget.checklist && !widget.formatting)
                           _RoundIcon(
                             key: const ValueKey('composer_checklist'),
-                            icon: Icons.checklist_rounded,
+                            icon: AppIcons.checklist,
                             tooltip: 'Add a checklist item',
                             color: g.inkSecondary,
                             onPressed: widget.busy ? null : _checklist,
@@ -263,6 +282,9 @@ class _AscentComposerState extends State<AscentComposer> {
                                   widget.inputFormatters ??
                                   const [SmartListInputFormatter()],
                               onChanged: widget.onChanged,
+                              // Tapping anywhere else closes the keyboard, so
+                              // it doesn't pop back after another screen.
+                              onTapOutside: (_) => _focus.unfocus(),
                               onSubmitted: widget.submitOnEnter
                                   ? (_) => _send()
                                   : null,
@@ -294,8 +316,8 @@ class _AscentComposerState extends State<AscentComposer> {
                           _RoundIcon(
                             key: widget.micKey,
                             icon: widget.listening
-                                ? Icons.stop_rounded
-                                : Icons.mic_none_rounded,
+                                ? AppIcons.stop
+                                : AppIcons.micNone,
                             tooltip: widget.listening
                                 ? 'Stop dictation'
                                 : 'Dictate',
@@ -390,11 +412,7 @@ class _SendButton extends StatelessWidget {
       ),
       icon: busy
           ? CupertinoActivityIndicator(radius: 9, color: g.primaryButtonFg)
-          : Icon(
-              Icons.arrow_upward_rounded,
-              size: 22,
-              color: g.primaryButtonFg,
-            ),
+          : Icon(AppIcons.arrowUpward, size: 22, color: g.primaryButtonFg),
     );
     return SizedBox(
       width: 48,
