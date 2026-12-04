@@ -746,32 +746,69 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
 
   /// Every medicine as a compact row, grouped by course, in one card that
   /// scrolls inside itself. Tap a row for its full details and actions.
+  /// Courses folded by hand (Ended starts folded; courses start open).
+  final Map<String, bool> _courseOpen = {};
+
   Widget _shelf(List<Medicine> medicines, Map<int, CarePlan> plans) {
     final t = context.tokens;
+    const loose = 'Your medicines', ended = 'Ended';
     final groups = <String, List<Medicine>>{};
     for (final m in medicines) {
-      final key = plans[m.carePlanId]?.title ?? 'On their own';
+      final key = !m.isActive
+          ? ended
+          : plans[m.carePlanId]?.title ?? loose;
       (groups[key] ??= []).add(m);
     }
+    int rank(String k) => k == ended ? 2 : (k == loose ? 1 : 0);
     final ordered = groups.entries.toList()
-      ..sort(
-        (a, b) => a.key == 'On their own'
-            ? 1
-            : b.key == 'On their own'
-            ? -1
-            : 0,
-      );
+      ..sort((a, b) => rank(a.key).compareTo(rank(b.key)));
+    final foldable = ordered.length > 1;
     final rows = <Widget>[
       for (final (gi, e) in ordered.indexed) ...[
-        Padding(
-          padding: EdgeInsets.only(top: gi == 0 ? 4 : 16, bottom: 4),
-          child: Text(
-            '${e.key.toUpperCase()}  ${e.value.length}',
-            style: AscentTextStyles.eyebrow.copyWith(color: t.labelTertiary),
-          ),
-        ),
-        for (final m in e.value)
-          _compactMedicine(m, solo: medicines.length == 1),
+        () {
+          final open = !foldable || (_courseOpen[e.key] ?? e.key != ended);
+          final n = e.value.length;
+          final label = '${e.key} · $n ${n == 1 ? 'medicine' : 'medicines'}';
+          final heading = Text(
+            label,
+            style: AscentTextStyles.label.copyWith(
+              color: e.key == ended ? t.labelTertiary : t.labelSecondary,
+            ),
+          );
+          return Padding(
+            key: ValueKey('medicine_course_${e.key}'),
+            padding: EdgeInsets.only(top: gi == 0 ? 0 : 8),
+            child: !foldable
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: heading,
+                  )
+                : InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _courseOpen[e.key] = !open);
+                    },
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Row(
+                        children: [
+                          Expanded(child: heading),
+                          Icon(
+                            open
+                                ? AppIcons.keyboardArrowUp
+                                : AppIcons.keyboardArrowDown,
+                            color: t.labelTertiary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+          );
+        }(),
+        if (!foldable || (_courseOpen[e.key] ?? e.key != ended))
+          for (final m in e.value)
+            _compactMedicine(m, solo: medicines.length == 1),
       ],
     ];
     return Padding(

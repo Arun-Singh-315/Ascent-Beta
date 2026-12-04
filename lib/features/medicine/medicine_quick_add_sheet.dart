@@ -83,6 +83,41 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
     _text.addListener(_onType);
   }
 
+  /// The one-tap words: label, the phrase the parser reads, and its group
+  /// (a new time replaces the line's old time; same for food and length).
+  static const _quickWords = [
+    ('Morning', 'in the morning', 'time'),
+    ('Night', 'at night', 'time'),
+    ('Morning & night', 'twice a day', 'time'),
+    ('3 times', '3 times a day', 'time'),
+    ('Weekly', 'once a week', 'time'),
+    ('After food', 'after food', 'food'),
+    ('Before food', 'before food', 'food'),
+    ('Empty stomach', 'empty stomach', 'food'),
+    ('5 days', 'for 5 days', 'days'),
+    ('7 days', 'for 7 days', 'days'),
+    ('30 days', 'for 30 days', 'days'),
+  ];
+
+  /// Adds the phrase for [label] to the line being written (the last
+  /// line), replacing that line's earlier choice from the same group.
+  void _addWord(String label) {
+    HapticFeedback.selectionClick();
+    final (_, phrase, group) = _quickWords.firstWhere((w) => w.$1 == label);
+    final lines = _text.text.split('\n');
+    var line = lines.last;
+    for (final (_, p, g) in _quickWords) {
+      if (g == group) line = line.replaceAll(' $p', '');
+    }
+    line = line.trimRight();
+    lines[lines.length - 1] = line.isEmpty ? phrase : '$line $phrase';
+    final next = lines.join('\n');
+    _text.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+  }
+
   @override
   void dispose() {
     _text.dispose();
@@ -462,6 +497,24 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
               keyboardType: TextInputType.multiline,
               textCapitalization: TextCapitalization.sentences,
             ),
+          // One tap adds the usual words to the line you're on, so a whole
+          // prescription is a name and a few taps.
+          if (!_picked) ...[
+            const SizedBox(height: AppSpace.s8),
+            Wrap(
+              key: const ValueKey('medicine_quick_words'),
+              spacing: AppSpace.s6,
+              runSpacing: AppSpace.s6,
+              children: [
+                for (final (label, _, _) in _quickWords)
+                  AppChip(
+                    key: ValueKey('medicine_word_$label'),
+                    label: label,
+                    onTap: () => _addWord(label),
+                  ),
+              ],
+            ),
+          ],
           label('What is it for? (optional)'),
           Wrap(
             spacing: AppSpace.s8,
