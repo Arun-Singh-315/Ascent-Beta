@@ -537,9 +537,7 @@ class CarePlanScreen extends ConsumerWidget {
                                     padding: const EdgeInsets.only(top: 12),
                                     child: OutlinedButton.icon(
                                       onPressed: () => _open(context, record),
-                                      icon: const Icon(
-                                        AppIcons.description,
-                                      ),
+                                      icon: const Icon(AppIcons.description),
                                       label: Text(
                                         record.fileName ?? 'Open report',
                                       ),
@@ -561,9 +559,7 @@ class CarePlanScreen extends ConsumerWidget {
                                     ),
                                     IconButton(
                                       tooltip: 'Remove care record',
-                                      icon: const Icon(
-                                        AppIcons.deleteOutline,
-                                      ),
+                                      icon: const Icon(AppIcons.deleteOutline),
                                       onPressed: () async {
                                         final repo = ref.read(
                                           careRepositoryProvider,
@@ -613,9 +609,7 @@ class CarePlanScreen extends ConsumerWidget {
                 const SizedBox(height: 20),
                 TextButton.icon(
                   icon: Icon(
-                    plan.isArchived
-                        ? AppIcons.unarchive
-                        : AppIcons.archive,
+                    plan.isArchived ? AppIcons.unarchive : AppIcons.archive,
                   ),
                   label: Text(
                     plan.isArchived ? 'Restore care plan' : 'Archive care plan',
