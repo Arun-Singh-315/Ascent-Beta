@@ -1,7 +1,6 @@
 import '../../calendar/your_days.dart';
 import '../../tour/feature_tour.dart';
 import '../../../shared/icons/app_icons.dart';
-import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -11,17 +10,15 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../../../app/theme/ascent_tokens.dart';
-import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../model/home_day_provider.dart';
-import '../widgets/home_now_card.dart';
 import '../widgets/home_weather.dart';
 
-/// Home v7 masthead: date and weather, theme toggle, avatar, then the
-/// headline ("Good morning, Arun." / "62% of today is done.").
+/// Home masthead: date and weather, theme toggle, avatar, then a quiet
+/// hello over your name.
 class HomeMasthead extends ConsumerWidget {
   const HomeMasthead({super.key, required this.name});
   final String name;
@@ -30,31 +27,11 @@ class HomeMasthead extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final period = ref.watch(homePeriodProvider);
-    final mood = ref.watch(homeMoodProvider);
-    final percent = ref.watch(homeSummaryProvider.select((s) => s.percent));
     final total = ref.watch(homeTodayListProvider.select((l) => l.total));
     final first = name.trim().split(RegExp(r'\s+')).first;
-    final hello = first.isEmpty
-        ? '${greetingFor(period)}.'
-        : '${greetingFor(period)}, ${first[0].toUpperCase()}${first.substring(1)}.';
-    final head = AscentTextStyles.greeting.copyWith(color: t.action);
-    final accent = head.copyWith(color: t.water, fontWeight: FontWeight.w700);
-    final InlineSpan second = switch (mood) {
-      DayMood.open ||
-      DayMood.quiet => TextSpan(text: 'Your day is open.', style: head),
-      DayMood.allDone => TextSpan(
-        children: [
-          TextSpan(text: 'All $total', style: accent),
-          TextSpan(text: ' done.', style: head),
-        ],
-      ),
-      _ => TextSpan(
-        children: [
-          TextSpan(text: '${percent ?? 0}%', style: accent),
-          TextSpan(text: ' of today is done.', style: head),
-        ],
-      ),
-    };
+    final big = first.isEmpty
+        ? 'Your day'
+        : '${first[0].toUpperCase()}${first.substring(1)}';
     return Padding(
       padding: EdgeInsets.fromLTRB(
         4,
@@ -89,18 +66,22 @@ class HomeMasthead extends ConsumerWidget {
           const SizedBox(height: 12),
           Semantics(
             header: true,
-            // A quiet hello, then the day itself, larger: two voices.
+            // A quiet hello, then your name, large. Nothing else.
             child: Text.rich(
               TextSpan(
                 children: [
                   TextSpan(
-                    text: '$hello\n',
+                    text: '${greetingFor(period)}\n',
                     style: AscentTextStyles.hello.copyWith(
                       color: t.labelSecondary,
-                      height: 1.6,
+                      fontSize: 15,
+                      height: 1.5,
                     ),
                   ),
-                  second,
+                  TextSpan(
+                    text: big,
+                    style: AscentTextStyles.greeting.copyWith(color: t.label),
+                  ),
                 ],
               ),
               key: const ValueKey('home_headline'),
@@ -232,285 +213,6 @@ class _Avatar extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The navy summary panel: three rings (things, water, focus), the three
-/// values with their change against yesterday, and one insight underneath.
-class HomeSummaryPanel extends ConsumerWidget {
-  const HomeSummaryPanel({super.key, this.showNow = true});
-
-  /// Shows what to do now inside the card (Home). Off where only the
-  /// numbers are wanted.
-  final bool showNow;
-
-  static const _ringColors = [
-    CalmBluePalette.ringThings,
-    CalmBluePalette.ringWater,
-    CalmBluePalette.ringFocus,
-  ];
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(homeSummaryProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final narrow = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final rings = _SummaryRings(
-      values: [for (final l in s.lines) l.progress],
-      colors: _ringColors,
-    );
-    final lines = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (i, l) in s.lines.indexed)
-          Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
-            child: _SummaryLineRow(line: l, color: _ringColors[i]),
-          ),
-      ],
-    );
-    return Container(
-      key: const ValueKey('home_summary'),
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? const [
-                  CalmBluePalette.darkSummaryTop,
-                  CalmBluePalette.darkSummaryBottom,
-                ]
-              : const [
-                  CalmBluePalette.summaryTop,
-                  CalmBluePalette.summaryBottom,
-                ],
-        ),
-        border: dark ? Border.all(color: CalmBluePalette.summaryEdge) : null,
-        boxShadow: dark
-            ? null
-            : const [
-                BoxShadow(
-                  color: CalmBluePalette.summaryShadow,
-                  blurRadius: 26,
-                  spreadRadius: -14,
-                  offset: Offset(0, 10),
-                ),
-              ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (narrow)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [rings, const SizedBox(height: 12), lines],
-            )
-          else
-            Row(
-              children: [
-                rings,
-                const SizedBox(width: 16),
-                Expanded(child: lines),
-              ],
-            ),
-          // What to do now, in the same card: one place for the day.
-          const SizedBox(height: 14),
-          const Divider(
-            height: 1,
-            thickness: 1,
-            color: CalmBluePalette.summaryDivider,
-          ),
-          const SizedBox(height: 14),
-          if (showNow) const HomeNowCard(onNavy: true),
-          if (showNow) const SizedBox(height: 14),
-          const Divider(
-            height: 1,
-            thickness: 1,
-            color: CalmBluePalette.summaryDivider,
-          ),
-          const SizedBox(height: 11),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: AscentIcon(
-                  AscentGlyph.riya,
-                  size: 14,
-                  color: CalmBluePalette.ringFocus,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      for (final p in s.insight)
-                        TextSpan(
-                          text: p.text,
-                          style: p.bold
-                              ? const TextStyle(
-                                  color: CalmBluePalette.summaryInk,
-                                  fontWeight: FontWeight.w600,
-                                )
-                              : null,
-                        ),
-                    ],
-                  ),
-                  key: const ValueKey('home_insight'),
-                  style: AscentTextStyles.meta.copyWith(
-                    fontSize: 14,
-                    height: 1.45,
-                    color: CalmBluePalette.summarySoft,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryLineRow extends StatelessWidget {
-  const _SummaryLineRow({required this.line, required this.color});
-  final SummaryLine line;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label:
-        '${line.label}: ${line.value}${line.unit}'
-        '${line.delta == null ? '' : ', ${line.delta} versus yesterday'}',
-    excludeSemantics: true,
-    child: Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 7),
-        Expanded(
-          child: Text(
-            line.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.meta.copyWith(
-              fontSize: 14,
-              color: CalmBluePalette.summaryMuted,
-            ),
-          ),
-        ),
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: line.value,
-                style: AscentTextStyles.value.copyWith(
-                  fontSize: 17,
-                  color: CalmBluePalette.summaryInk,
-                ),
-              ),
-              TextSpan(
-                text: line.unit,
-                style: AscentTextStyles.meta.copyWith(
-                  fontSize: 12,
-                  color: CalmBluePalette.summaryMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(
-          width: 38,
-          child: Text(
-            line.delta ?? '',
-            textAlign: TextAlign.end,
-            style: AscentTextStyles.meta.copyWith(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: line.deltaUp
-                  ? CalmBluePalette.summaryUp
-                  : CalmBluePalette.summaryDown,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Three nested rings; they grow to new values in 600 ms (instant under
-/// reduce motion).
-class _SummaryRings extends StatelessWidget {
-  const _SummaryRings({required this.values, required this.colors});
-  final List<double> values;
-  final List<Color> colors;
-
-  @override
-  Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
-    return SizedBox(
-      width: 84,
-      height: 84,
-      child: TweenAnimationBuilder<List<double>>(
-        tween: _ListTween(end: values),
-        duration: Duration(milliseconds: still ? 0 : 600),
-        curve: Curves.easeOutCubic,
-        builder: (context, v, _) =>
-            CustomPaint(painter: _RingsPainter(v, colors)),
-      ),
-    );
-  }
-}
-
-class _ListTween extends Tween<List<double>> {
-  _ListTween({required super.end}) : super(begin: [0, 0, 0]);
-  @override
-  List<double> lerp(double t) => [
-    for (var i = 0; i < end!.length; i++)
-      (begin!.length > i ? begin![i] : 0) +
-          (end![i] - (begin!.length > i ? begin![i] : 0)) * t,
-  ];
-}
-
-class _RingsPainter extends CustomPainter {
-  _RingsPainter(this.values, this.colors);
-  final List<double> values;
-  final List<Color> colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 7.0, gap = 3.0;
-    final center = size.center(Offset.zero);
-    for (var i = 0; i < values.length; i++) {
-      final r = size.width / 2 - stroke / 2 - i * (stroke + gap);
-      final rect = Rect.fromCircle(center: center, radius: r);
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.round;
-      canvas.drawCircle(center, r, paint..color = CalmBluePalette.summaryTrack);
-      final v = values[i].clamp(0.0, 1.0);
-      if (v > 0) {
-        canvas.drawArc(
-          rect,
-          -math.pi / 2,
-          2 * math.pi * v,
-          false,
-          paint..color = colors[i],
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingsPainter old) =>
-      old.values.toString() != values.toString();
 }
 
 /// The slim glass bar that replaces the masthead once you scroll past it:

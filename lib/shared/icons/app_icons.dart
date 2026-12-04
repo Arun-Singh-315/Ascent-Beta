@@ -1874,4 +1874,46 @@ abstract final class AppIcons {
     fontFamily: _reg,
     fontPackage: _pkg,
   );
+
+  // Filled glyphs for Home's app icons (same codepoints, Fill weight).
+  static const IconData checklistFill = IconData(
+    0xeadc,
+    fontFamily: _fill,
+    fontPackage: _pkg,
+  );
+  static const IconData medicationFill = IconData(
+    0xe700,
+    fontFamily: _fill,
+    fontPackage: _pkg,
+  );
+  static const IconData waterDropFill = IconData(
+    0xe210,
+    fontFamily: _fill,
+    fontPackage: _pkg,
+  );
+  static const IconData timerFill = IconData(
+    0xe492,
+    fontFamily: _fill,
+    fontPackage: _pkg,
+  );
+  static const IconData walletFill = IconData(
+    0xe68a,
+    fontFamily: _fill,
+    fontPackage: _pkg,
+  );
+  static const IconData luggageFill = IconData(
+    0xe9b0,
+    fontFamily: _fill,
+    fontPackage: _pkg,
+  );
+  static const IconData lockFill = IconData(
+    0xe2fa,
+    fontFamily: _fill,
+    fontPackage: _pkg,
+  );
+  static const IconData sparkleFill = IconData(
+    0xe6a2,
+    fontFamily: _fill,
+    fontPackage: _pkg,
+  );
 }

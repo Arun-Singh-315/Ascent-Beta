@@ -26,6 +26,7 @@ import 'daily_checkin_card.dart';
 import '../../core/providers/time_tracking_provider.dart';
 import '../../core/streak/study_streak_provider.dart';
 import '../capture/capture_card.dart';
+import 'v7/home_airy.dart';
 import 'v7/home_header_v7.dart';
 import 'v7/home_life_v7.dart';
 import 'v7/home_promise_v7.dart';
@@ -290,7 +291,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                         ),
                         padding: EdgeInsets.zero,
                         children: [
-                          // Masthead and the navy summary panel.
+                          // Hello, the add pill, your apps, now and rings.
                           KeyedSubtree(
                             key: _headerKey,
                             child: Padding(
@@ -301,25 +302,30 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   HomeMasthead(name: profile?.name ?? ''),
-                                  // Quick capture is hidden for now (the
-                                  // user is rethinking it); flip the flag
-                                  // to bring it back under the hello.
+                                  const SizedBox(height: AppSpace.s16),
+                                  // One pill to add anything or ask.
                                   if (_showCapture)
-                                    const Padding(
-                                      padding: EdgeInsets.only(
-                                        top: AppSpace.s16,
-                                        bottom: AppSpace.s16,
-                                      ),
-                                      child: CaptureCard(bar: true),
-                                    )
+                                    const CaptureCard(bar: true)
                                   else
-                                    const SizedBox(height: AppSpace.s16),
-                                  // The day and what to do now, one card.
+                                    const HomeAskPill(),
+                                  const SizedBox(height: AppSpace.s24),
+                                  // Your features as soft 3D icons.
+                                  const HomeAppRow(),
+                                  const SizedBox(height: AppSpace.s24),
+                                  // What to do now, then the day in rings.
                                   KeyedSubtree(
                                     key: _sectionKeys[0],
                                     child: const TourTarget(
                                       id: 'home_summary',
-                                      child: HomeSummaryPanel(),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          HomeNowPanel(),
+                                          SizedBox(height: AppSpace.s12),
+                                          HomeRingCards(),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ],

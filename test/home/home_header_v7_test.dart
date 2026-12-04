@@ -3,6 +3,8 @@ import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/providers/time_tracking_provider.dart';
 import 'package:ascent/features/home/model/home_day_provider.dart';
+import 'package:ascent/core/features/feature_registry.dart';
+import 'package:ascent/features/home/v7/home_airy.dart';
 import 'package:ascent/features/home/v7/home_header_v7.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,13 +60,6 @@ Future<void> _pump(
         sharedPreferencesProvider.overrideWithValue(prefs),
         homeDayProvider.overrideWithValue(day),
         homeMinuteProvider.overrideWith((ref) => Stream.value(_now)),
-        homeYesterdayProvider.overrideWith(
-          (ref) async => const YesterdayStats(
-            thingsDone: 1,
-            waterMl: 500,
-            focusMinutes: 0,
-          ),
-        ),
         timeTrackingProvider.overrideWith(_IdleTracking.new),
       ],
       child: MaterialApp(
@@ -77,7 +72,7 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('masthead greets by name and states the share done', (
+  testWidgets('masthead: a quiet hello over the name, nothing more', (
     tester,
   ) async {
     await _pump(
@@ -89,33 +84,83 @@ void main() {
         .widgetList<RichText>(find.byType(RichText))
         .map((r) => r.text.toPlainText())
         .join('\n');
-    expect(text, contains('Good morning, Arun.'));
-    expect(text, contains('60% of today is done.'));
+    expect(text, contains('Good morning\nArun'));
+    expect(text, isNot(contains('%')));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('summary panel shows three lines, deltas and the insight', (
+  testWidgets('ring cards: three values, dashes when empty, open features', (
     tester,
   ) async {
     await _pump(
       tester,
-      const HomeSummaryPanel(),
+      const HomeRingCards(),
       day: _day(done: 3, open: 2, water: 900),
       dark: true,
     );
-    expect(find.text('Things done'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_ring_0')), findsOneWidget);
+    expect(find.text('Things'), findsOneWidget);
     expect(find.text('Water'), findsOneWidget);
     expect(find.text('Focus'), findsOneWidget);
-    expect(find.text('+2'), findsOneWidget);
     final texts = tester
         .widgetList<RichText>(find.byType(RichText))
         .map((r) => r.text.toPlainText())
         .toList();
+    expect(texts, contains('3/5'));
+    expect(texts, contains('0.9 L'));
     // Empty focus shows a dash, never 0.
-    expect(texts.any((t) => t.startsWith('–')), isTrue);
+    expect(texts, contains('–'));
     expect(texts.any((t) => t.startsWith('0 min')), isFalse);
-    final insight = texts.firstWhere((t) => t.contains('ahead'));
-    expect(insight, contains('2 tasks ahead'));
+  });
+
+  testWidgets('app row shows only the features you have on', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      unlockedFeaturesKey: ['things', 'mind', 'care'],
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: MaterialApp(
+          theme: AscentTheme.light(),
+          home: const Scaffold(body: HomeAppRow()),
+        ),
+      ),
+    );
+    for (final id in ['things', 'medicine', 'water', 'mind']) {
+      expect(find.byKey(ValueKey('home_app_$id')), findsOneWidget);
+    }
+    expect(find.byKey(const ValueKey('home_app_money')), findsNothing);
+    expect(find.byKey(const ValueKey('home_app_focus')), findsNothing);
+  });
+
+  testWidgets('every app fits or scrolls at 320 px, text scale 2', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: MaterialApp(
+          theme: AscentTheme.light(),
+          home: const MediaQuery(
+            data: MediaQueryData(
+              size: Size(320, 800),
+              textScaler: TextScaler.linear(2),
+            ),
+            child: Scaffold(
+              body: Column(children: [HomeAskPill(), HomeAppRow()]),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('home_app_vault')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('compact bar shows progress and switches tabs', (tester) async {
@@ -170,7 +215,7 @@ void main() {
         child: const Column(
           children: [
             HomeMasthead(name: 'Arun'),
-            HomeSummaryPanel(),
+            HomeRingCards(),
           ],
         ),
       ),

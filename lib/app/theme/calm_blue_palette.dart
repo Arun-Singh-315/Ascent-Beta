@@ -193,6 +193,13 @@ abstract final class CalmBluePalette {
   static const focus = Color(0xFF3F5BC4);
   static const darkFocus = Color(0xFF94A8F2);
 
+  // Home's 3D app tiles: Mind teal and Focus amber, so no two tiles share
+  // a colour (the pillar tokens above give both indigo).
+  static const tileMind = Color(0xFF2F8F8A);
+  static const darkTileMind = Color(0xFF5FB5AF);
+  static const tileFocus = Color(0xFFD98F2B);
+  static const darkTileFocus = Color(0xFFE0A458);
+
   // Home v7 soft sections: a barely-there fill and two lighter edges for
   // lines inside a section (rows, groups).
   static const region = Color(0x6BFFFFFF);
