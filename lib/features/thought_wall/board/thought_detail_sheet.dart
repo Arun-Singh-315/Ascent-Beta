@@ -17,10 +17,11 @@ import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../home/widgets/home_schedule_sheet.dart';
 import '../drop_thought_sheet.dart';
 import '../thought_action_ui.dart';
-import '../thought_share.dart' show shareThought;
+import '../thought_share.dart' show formatThoughtForShare;
 import 'board_actions.dart';
 import 'board_logic.dart';
 import 'space_style.dart';
+import '../../../shared/share/share_out.dart';
 
 final boardThoughtRecordProvider = StreamProvider.autoDispose
     .family<Thought?, int>((ref, id) {
@@ -288,7 +289,11 @@ class ThoughtDetailSheet extends ConsumerWidget {
                         key: const ValueKey('detail_share'),
                         icon: AppIcons.iosShare,
                         label: 'Share',
-                        onTap: () => shareThought(thought),
+                        onTap: () => showShareMenu(
+                          context,
+                          formatThoughtForShare(thought),
+                          title: 'Share thought',
+                        ),
                       ),
                       _DetailAction(
                         key: const ValueKey('detail_copy'),

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/glass_theme.dart';
@@ -16,6 +15,7 @@ import '../../core/travel/travel_story.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/icon_tile.dart';
 import 'travel_ui.dart';
+import '../../shared/share/share_out.dart';
 
 /// The end-of-trip story: how long, how many places, what it cost (in all
 /// and per person), where the money went, a few photos and whether
@@ -230,8 +230,10 @@ class TripSummary extends ConsumerWidget {
                       label: 'Share',
                       icon: AppIcons.iosShare,
                       expanded: true,
-                      onPressed: () => SharePlus.instance.share(
-                        ShareParams(text: tripSummaryText(trip)),
+                      onPressed: () => showShareMenu(
+                        context,
+                        tripSummaryText(trip),
+                        title: 'Share trip',
                       ),
                     ),
                   ),

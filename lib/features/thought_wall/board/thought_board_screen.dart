@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import '../writer/thought_writer_screen.dart';
+import '../../../shared/share/share_out.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -42,7 +43,7 @@ import '../thought_category_action.dart';
 import '../thought_wall_appearance_sheet.dart';
 import '../thought_wall_preferences.dart';
 import '../thought_quick_add.dart';
-import '../thought_share.dart' show shareMultipleThoughts;
+import '../thought_share.dart' show formatMultipleThoughtsForShare;
 import '../utils/thought_checklist_helper.dart';
 import 'board_actions.dart';
 import 'board_background.dart';
@@ -745,7 +746,11 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         final removed = await deleteThoughtsWithUndo(context, ref, picked);
         if (removed > 0 && mounted && _selecting) _stopSelecting();
       case 'share':
-        await shareMultipleThoughts(picked);
+        await showShareMenu(
+          context,
+          formatMultipleThoughtsForShare(picked),
+          title: picked.length == 1 ? 'Share thought' : 'Share thoughts',
+        );
       case 'split':
         await _split(t, lines);
       case 'duplicate':

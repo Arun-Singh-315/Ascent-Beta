@@ -25,6 +25,7 @@ import '../../shared/widgets/ascent_switch_row.dart';
 import '../../shared/widgets/history_action.dart';
 import '../../shared/widgets/music_companion_card.dart';
 import 'focus_rounds.dart';
+import '../../shared/share/share_out.dart';
 
 const _lengthKey = 'focus_length_v1';
 const _notesKey = 'focus_notes_v1';
@@ -598,9 +599,29 @@ class _TodayLog extends ConsumerWidget {
       key: const ValueKey('focus_log'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Today · ${_duration(total)}',
-          style: AscentTextStyles.label.copyWith(color: t.label),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Today · ${_duration(total)}',
+                style: AscentTextStyles.label.copyWith(color: t.label),
+              ),
+            ),
+            ShareAction(
+              key: const ValueKey('focus_share'),
+              title: 'Share today’s focus',
+              tooltip: 'Share today’s focus',
+              text: () => [
+                '🎯 Focus today · ${_duration(total)}',
+                '',
+                for (final s in sessions)
+                  '• ${s.label} · ${_duration(secs(s))}'
+                      '${notes['${s.id}'] is String ? ': ${notes['${s.id}']}' : ''}',
+                '',
+                '— shared from Ascent',
+              ].join('\n'),
+            ),
+          ],
         ),
         const SizedBox(height: 6),
         for (final s in shown)

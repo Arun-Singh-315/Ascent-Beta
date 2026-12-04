@@ -37,6 +37,8 @@ import '../../shared/widgets/ascent_scaffold.dart';
 import 'medicine_editor_sheet.dart';
 import 'medicine_quick_add_sheet.dart';
 import 'medicine_dose_cards.dart';
+import 'medicine_share.dart';
+import '../../shared/share/share_out.dart';
 import 'medicine_today.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 
@@ -754,9 +756,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     const loose = 'Your medicines', ended = 'Ended';
     final groups = <String, List<Medicine>>{};
     for (final m in medicines) {
-      final key = !m.isActive
-          ? ended
-          : plans[m.carePlanId]?.title ?? loose;
+      final key = !m.isActive ? ended : plans[m.carePlanId]?.title ?? loose;
       (groups[key] ??= []).add(m);
     }
     int rank(String k) => k == ended ? 2 : (k == loose ? 1 : 0);
@@ -938,6 +938,15 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
       subtitle: 'Medicines, plans & your health story',
       showFeatureHelp: false,
       actions: [
+        ShareAction(
+          key: const ValueKey('medicine_share'),
+          title: 'Share medicines',
+          tooltip: 'Share medicine list',
+          text: () => medicineShareText(
+            medicines: ref.read(allMedicinesStreamProvider).value ?? const [],
+            today: ref.read(todayMedicineLogsStreamProvider).value ?? const [],
+          ),
+        ),
         const HistoryAction(module: 'medicines'),
         IconButton(
           tooltip: 'Add Medicine',

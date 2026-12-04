@@ -34,6 +34,7 @@ import 'models/things_sections.dart';
 import 'screens/add_activity_screen.dart';
 import 'things_providers.dart';
 import 'widgets/things_row.dart';
+import '../../shared/share/share_out.dart';
 
 DateTime _d0(DateTime t) => DateTime(t.year, t.month, t.day);
 bool _same(DateTime a, DateTime b) =>
@@ -74,6 +75,9 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
   bool _moving = false;
   final _composerFocusNode = FocusNode();
   final _searchController = TextEditingController();
+
+  /// The list as last built, for "Share this day".
+  ThingsDay? _lastView;
 
   /// Medicine times opened to show each dose.
   final _openMedicine = <String>{};
@@ -255,6 +259,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       context: context,
       title: 'Things',
       actions: const [
+        AscentAction('share', 'Share this day', AppIcons.share),
         AscentAction('routines', 'Routines and plans', AppIcons.repeat),
         AscentAction('calendar', 'Calendar', AppIcons.calendarMonth),
         AscentAction('reminders', 'Reminders', AppIcons.notificationsNone),
@@ -263,6 +268,17 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
     );
     if (!mounted || pick == null) return;
     if (pick == 'routines') return _openRoutines();
+    if (pick == 'share') {
+      final view = _lastView;
+      if (view != null) {
+        await showShareMenu(
+          context,
+          thingsDayShareText(_day, view),
+          title: 'Share this day',
+        );
+      }
+      return;
+    }
     context.push(switch (pick) {
       'calendar' => '/calendar',
       'reminders' => '/reminders',
@@ -310,7 +326,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
     final items = _itemsFor(_day);
     final reminders =
         ref.watch(allRemindersProvider).value ?? const <Reminder>[];
-    final view = items == null
+    final view = _lastView = items == null
         ? null
         : buildThingsDay(
             day: _day,
@@ -1178,4 +1194,34 @@ class RoutinesScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A day as a short message: ticks, times, then any-time things.
+String thingsDayShareText(DateTime day, ThingsDay view) {
+  String time(DateTime? at) =>
+      at == null ? '' : '${_time.format(at).toLowerCase()} ';
+  String line(DayEntry e) => switch (e) {
+    ThingEntry(:final item) =>
+      '${item.status == TodayActivityStatus.done ? '✓' : '○'} '
+          '${time(e.at)}${item.title}'
+          '${(item.targetMinutes ?? 0) > 0 ? ' · ${item.targetMinutes} min' : ''}',
+    MedicineEntry() =>
+      '💊 ${time(e.at)}${e.doses.map((d) => d.title).join(', ')} '
+          '(${e.taken}/${e.doses.length})',
+    ReminderEntry(:final reminder) => '🔔 ${time(e.at)}${reminder.title}',
+    NowEntry() => '',
+  };
+  final b = StringBuffer(
+    '📋 ${DateFormat('EEE d MMM').format(day)} · '
+    '${view.left} left, ${view.done} done\n\n',
+  );
+  for (final a in view.overdue) {
+    b.writeln('⚠ ${a.title} (overdue)');
+  }
+  for (final e in [...view.timed, ...view.anytime]) {
+    final l = line(e);
+    if (l.isNotEmpty) b.writeln(l);
+  }
+  b.write('\n— shared from Ascent');
+  return b.toString();
 }

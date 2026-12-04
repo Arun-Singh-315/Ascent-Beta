@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
-import 'package:share_plus/share_plus.dart';
 import '../../core/travel/travel_story.dart';
 import '../../core/travel/travel_split.dart';
 import '../../shared/widgets/icon_tile.dart';
@@ -34,6 +33,7 @@ import 'travel_screen.dart';
 import 'travel_ui.dart';
 import 'trip_sheet.dart';
 import 'visit_sheet.dart';
+import '../../shared/share/share_out.dart';
 
 enum TripTab { plan, money, people, photos }
 
@@ -60,7 +60,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
         const AscentAction('edit', 'Edit trip and people', AppIcons.edit),
         if (!t.ended) const AscentAction('end', 'End trip', AppIcons.flag),
         const AscentAction('summary', 'Trip summary', AppIcons.autoAwesome),
-        const AscentAction('share', 'Share as text', AppIcons.iosShare),
+        const AscentAction('share', 'Share', AppIcons.iosShare),
         const AscentAction(
           'delete',
           'Delete trip',
@@ -86,7 +86,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
       return;
     }
     if (action == 'share') {
-      await SharePlus.instance.share(ShareParams(text: tripSummaryText(t)));
+      await showShareMenu(context, tripSummaryText(t), title: 'Share trip');
       return;
     }
     HapticFeedback.mediumImpact();
@@ -581,11 +581,13 @@ class _Money extends ConsumerWidget {
                       const SizedBox(height: AppSpace.s12),
                       AscentButton.outlined(
                         key: const ValueKey('trip_share_text'),
-                        label: 'Share as text',
+                        label: 'Share',
                         icon: AppIcons.iosShare,
                         expanded: true,
-                        onPressed: () => SharePlus.instance.share(
-                          ShareParams(text: tripSummaryText(trip)),
+                        onPressed: () => showShareMenu(
+                          context,
+                          tripSummaryText(trip),
+                          title: 'Share trip',
                         ),
                       ),
                       const SizedBox(height: AppSpace.s8),

@@ -1140,6 +1140,13 @@ abstract final class AppIcons {
     fontPackage: _pkg,
   );
 
+  /// Phosphor regular `whatsappLogo`.
+  static const IconData whatsapp = IconData(
+    0xe5d0,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
   /// Phosphor regular `cornersOut`.
   static const IconData openInFull = IconData(
     0xe1d0,

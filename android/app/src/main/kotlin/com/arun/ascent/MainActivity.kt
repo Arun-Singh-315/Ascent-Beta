@@ -55,6 +55,26 @@ class MainActivity : FlutterFragmentActivity() {
             } catch (e: Exception) { result.error("group_unavailable", e.message, null) }
         }
         NotificationGroups.refresh(this)
+        // Share text straight into WhatsApp (or WhatsApp Business); false
+        // when neither is installed, so Dart falls back to the share sheet.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/whatsapp").setMethodCallHandler { call, result ->
+            if (call.method != "send") { result.notImplemented(); return@setMethodCallHandler }
+            val text = call.argument<String>("text") ?: ""
+            var sent = false
+            for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+                try {
+                    startActivity(Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        setPackage(pkg)
+                        putExtra(Intent.EXTRA_TEXT, text)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                    sent = true
+                    break
+                } catch (e: Exception) { }
+            }
+            result.success(sent)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/secure").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
