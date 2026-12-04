@@ -149,3 +149,30 @@ class FinAuditTable extends Table {
   TextColumn get action => text()();
   TextColumn get detail => text().withDefault(const Constant(''))();
 }
+
+/// One connected source (SMS, notifications, Gmail...): whether it is on,
+/// how far it has read, and how the last sync went.
+@DataClassName('FinSourceState')
+class FinSourceTable extends Table {
+  @override
+  String get tableName => 'fin_sources';
+
+  /// A FinSource name.
+  TextColumn get source => text()();
+  BoolColumn get enabled => boolean().withDefault(const Constant(false))();
+
+  /// The oldest message the user chose to import.
+  DateTimeColumn get historyFrom => dateTime().nullable()();
+
+  /// The newest message already read; the next sync starts here.
+  DateTimeColumn get checkpoint => dateTime().nullable()();
+  DateTimeColumn get lastSyncAt => dateTime().nullable()();
+  TextColumn get lastError => text().nullable()();
+
+  /// How many transactions the last sync recorded or joined.
+  IntColumn get lastFound => integer().withDefault(const Constant(0))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {source};
+}

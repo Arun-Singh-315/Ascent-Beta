@@ -37842,6 +37842,543 @@ class FinAuditTableCompanion extends UpdateCompanion<FinAudit> {
   }
 }
 
+class $FinSourceTableTable extends FinSourceTable
+    with TableInfo<$FinSourceTableTable, FinSourceState> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FinSourceTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _enabledMeta = const VerificationMeta(
+    'enabled',
+  );
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+    'enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _historyFromMeta = const VerificationMeta(
+    'historyFrom',
+  );
+  @override
+  late final GeneratedColumn<DateTime> historyFrom = GeneratedColumn<DateTime>(
+    'history_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _checkpointMeta = const VerificationMeta(
+    'checkpoint',
+  );
+  @override
+  late final GeneratedColumn<DateTime> checkpoint = GeneratedColumn<DateTime>(
+    'checkpoint',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSyncAtMeta = const VerificationMeta(
+    'lastSyncAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastSyncAt = GeneratedColumn<DateTime>(
+    'last_sync_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastFoundMeta = const VerificationMeta(
+    'lastFound',
+  );
+  @override
+  late final GeneratedColumn<int> lastFound = GeneratedColumn<int>(
+    'last_found',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    source,
+    enabled,
+    historyFrom,
+    checkpoint,
+    lastSyncAt,
+    lastError,
+    lastFound,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'fin_sources';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FinSourceState> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(
+        _enabledMeta,
+        enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
+      );
+    }
+    if (data.containsKey('history_from')) {
+      context.handle(
+        _historyFromMeta,
+        historyFrom.isAcceptableOrUnknown(
+          data['history_from']!,
+          _historyFromMeta,
+        ),
+      );
+    }
+    if (data.containsKey('checkpoint')) {
+      context.handle(
+        _checkpointMeta,
+        checkpoint.isAcceptableOrUnknown(data['checkpoint']!, _checkpointMeta),
+      );
+    }
+    if (data.containsKey('last_sync_at')) {
+      context.handle(
+        _lastSyncAtMeta,
+        lastSyncAt.isAcceptableOrUnknown(
+          data['last_sync_at']!,
+          _lastSyncAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
+    if (data.containsKey('last_found')) {
+      context.handle(
+        _lastFoundMeta,
+        lastFound.isAcceptableOrUnknown(data['last_found']!, _lastFoundMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {source};
+  @override
+  FinSourceState map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FinSourceState(
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      enabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}enabled'],
+      )!,
+      historyFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}history_from'],
+      ),
+      checkpoint: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}checkpoint'],
+      ),
+      lastSyncAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_sync_at'],
+      ),
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
+      lastFound: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_found'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $FinSourceTableTable createAlias(String alias) {
+    return $FinSourceTableTable(attachedDatabase, alias);
+  }
+}
+
+class FinSourceState extends DataClass implements Insertable<FinSourceState> {
+  /// A FinSource name.
+  final String source;
+  final bool enabled;
+
+  /// The oldest message the user chose to import.
+  final DateTime? historyFrom;
+
+  /// The newest message already read; the next sync starts here.
+  final DateTime? checkpoint;
+  final DateTime? lastSyncAt;
+  final String? lastError;
+
+  /// How many transactions the last sync recorded or joined.
+  final int lastFound;
+  final DateTime updatedAt;
+  const FinSourceState({
+    required this.source,
+    required this.enabled,
+    this.historyFrom,
+    this.checkpoint,
+    this.lastSyncAt,
+    this.lastError,
+    required this.lastFound,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['source'] = Variable<String>(source);
+    map['enabled'] = Variable<bool>(enabled);
+    if (!nullToAbsent || historyFrom != null) {
+      map['history_from'] = Variable<DateTime>(historyFrom);
+    }
+    if (!nullToAbsent || checkpoint != null) {
+      map['checkpoint'] = Variable<DateTime>(checkpoint);
+    }
+    if (!nullToAbsent || lastSyncAt != null) {
+      map['last_sync_at'] = Variable<DateTime>(lastSyncAt);
+    }
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    map['last_found'] = Variable<int>(lastFound);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  FinSourceTableCompanion toCompanion(bool nullToAbsent) {
+    return FinSourceTableCompanion(
+      source: Value(source),
+      enabled: Value(enabled),
+      historyFrom: historyFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(historyFrom),
+      checkpoint: checkpoint == null && nullToAbsent
+          ? const Value.absent()
+          : Value(checkpoint),
+      lastSyncAt: lastSyncAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncAt),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+      lastFound: Value(lastFound),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory FinSourceState.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FinSourceState(
+      source: serializer.fromJson<String>(json['source']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      historyFrom: serializer.fromJson<DateTime?>(json['historyFrom']),
+      checkpoint: serializer.fromJson<DateTime?>(json['checkpoint']),
+      lastSyncAt: serializer.fromJson<DateTime?>(json['lastSyncAt']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+      lastFound: serializer.fromJson<int>(json['lastFound']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'source': serializer.toJson<String>(source),
+      'enabled': serializer.toJson<bool>(enabled),
+      'historyFrom': serializer.toJson<DateTime?>(historyFrom),
+      'checkpoint': serializer.toJson<DateTime?>(checkpoint),
+      'lastSyncAt': serializer.toJson<DateTime?>(lastSyncAt),
+      'lastError': serializer.toJson<String?>(lastError),
+      'lastFound': serializer.toJson<int>(lastFound),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  FinSourceState copyWith({
+    String? source,
+    bool? enabled,
+    Value<DateTime?> historyFrom = const Value.absent(),
+    Value<DateTime?> checkpoint = const Value.absent(),
+    Value<DateTime?> lastSyncAt = const Value.absent(),
+    Value<String?> lastError = const Value.absent(),
+    int? lastFound,
+    DateTime? updatedAt,
+  }) => FinSourceState(
+    source: source ?? this.source,
+    enabled: enabled ?? this.enabled,
+    historyFrom: historyFrom.present ? historyFrom.value : this.historyFrom,
+    checkpoint: checkpoint.present ? checkpoint.value : this.checkpoint,
+    lastSyncAt: lastSyncAt.present ? lastSyncAt.value : this.lastSyncAt,
+    lastError: lastError.present ? lastError.value : this.lastError,
+    lastFound: lastFound ?? this.lastFound,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  FinSourceState copyWithCompanion(FinSourceTableCompanion data) {
+    return FinSourceState(
+      source: data.source.present ? data.source.value : this.source,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      historyFrom: data.historyFrom.present
+          ? data.historyFrom.value
+          : this.historyFrom,
+      checkpoint: data.checkpoint.present
+          ? data.checkpoint.value
+          : this.checkpoint,
+      lastSyncAt: data.lastSyncAt.present
+          ? data.lastSyncAt.value
+          : this.lastSyncAt,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      lastFound: data.lastFound.present ? data.lastFound.value : this.lastFound,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FinSourceState(')
+          ..write('source: $source, ')
+          ..write('enabled: $enabled, ')
+          ..write('historyFrom: $historyFrom, ')
+          ..write('checkpoint: $checkpoint, ')
+          ..write('lastSyncAt: $lastSyncAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('lastFound: $lastFound, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    source,
+    enabled,
+    historyFrom,
+    checkpoint,
+    lastSyncAt,
+    lastError,
+    lastFound,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FinSourceState &&
+          other.source == this.source &&
+          other.enabled == this.enabled &&
+          other.historyFrom == this.historyFrom &&
+          other.checkpoint == this.checkpoint &&
+          other.lastSyncAt == this.lastSyncAt &&
+          other.lastError == this.lastError &&
+          other.lastFound == this.lastFound &&
+          other.updatedAt == this.updatedAt);
+}
+
+class FinSourceTableCompanion extends UpdateCompanion<FinSourceState> {
+  final Value<String> source;
+  final Value<bool> enabled;
+  final Value<DateTime?> historyFrom;
+  final Value<DateTime?> checkpoint;
+  final Value<DateTime?> lastSyncAt;
+  final Value<String?> lastError;
+  final Value<int> lastFound;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const FinSourceTableCompanion({
+    this.source = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.historyFrom = const Value.absent(),
+    this.checkpoint = const Value.absent(),
+    this.lastSyncAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.lastFound = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FinSourceTableCompanion.insert({
+    required String source,
+    this.enabled = const Value.absent(),
+    this.historyFrom = const Value.absent(),
+    this.checkpoint = const Value.absent(),
+    this.lastSyncAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.lastFound = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : source = Value(source),
+       updatedAt = Value(updatedAt);
+  static Insertable<FinSourceState> custom({
+    Expression<String>? source,
+    Expression<bool>? enabled,
+    Expression<DateTime>? historyFrom,
+    Expression<DateTime>? checkpoint,
+    Expression<DateTime>? lastSyncAt,
+    Expression<String>? lastError,
+    Expression<int>? lastFound,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (source != null) 'source': source,
+      if (enabled != null) 'enabled': enabled,
+      if (historyFrom != null) 'history_from': historyFrom,
+      if (checkpoint != null) 'checkpoint': checkpoint,
+      if (lastSyncAt != null) 'last_sync_at': lastSyncAt,
+      if (lastError != null) 'last_error': lastError,
+      if (lastFound != null) 'last_found': lastFound,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FinSourceTableCompanion copyWith({
+    Value<String>? source,
+    Value<bool>? enabled,
+    Value<DateTime?>? historyFrom,
+    Value<DateTime?>? checkpoint,
+    Value<DateTime?>? lastSyncAt,
+    Value<String?>? lastError,
+    Value<int>? lastFound,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return FinSourceTableCompanion(
+      source: source ?? this.source,
+      enabled: enabled ?? this.enabled,
+      historyFrom: historyFrom ?? this.historyFrom,
+      checkpoint: checkpoint ?? this.checkpoint,
+      lastSyncAt: lastSyncAt ?? this.lastSyncAt,
+      lastError: lastError ?? this.lastError,
+      lastFound: lastFound ?? this.lastFound,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (historyFrom.present) {
+      map['history_from'] = Variable<DateTime>(historyFrom.value);
+    }
+    if (checkpoint.present) {
+      map['checkpoint'] = Variable<DateTime>(checkpoint.value);
+    }
+    if (lastSyncAt.present) {
+      map['last_sync_at'] = Variable<DateTime>(lastSyncAt.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (lastFound.present) {
+      map['last_found'] = Variable<int>(lastFound.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FinSourceTableCompanion(')
+          ..write('source: $source, ')
+          ..write('enabled: $enabled, ')
+          ..write('historyFrom: $historyFrom, ')
+          ..write('checkpoint: $checkpoint, ')
+          ..write('lastSyncAt: $lastSyncAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('lastFound: $lastFound, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -37968,6 +38505,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $FinReviewTableTable finReviewTable = $FinReviewTableTable(this);
   late final $FinAuditTableTable finAuditTable = $FinAuditTableTable(this);
+  late final $FinSourceTableTable finSourceTable = $FinSourceTableTable(this);
   late final UserProfileDao userProfileDao = UserProfileDao(
     this as AppDatabase,
   );
@@ -38075,6 +38613,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     finAccountTable,
     finReviewTable,
     finAuditTable,
+    finSourceTable,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -64527,6 +65066,280 @@ typedef $$FinAuditTableTableProcessedTableManager =
       FinAudit,
       PrefetchHooks Function()
     >;
+typedef $$FinSourceTableTableCreateCompanionBuilder =
+    FinSourceTableCompanion Function({
+      required String source,
+      Value<bool> enabled,
+      Value<DateTime?> historyFrom,
+      Value<DateTime?> checkpoint,
+      Value<DateTime?> lastSyncAt,
+      Value<String?> lastError,
+      Value<int> lastFound,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$FinSourceTableTableUpdateCompanionBuilder =
+    FinSourceTableCompanion Function({
+      Value<String> source,
+      Value<bool> enabled,
+      Value<DateTime?> historyFrom,
+      Value<DateTime?> checkpoint,
+      Value<DateTime?> lastSyncAt,
+      Value<String?> lastError,
+      Value<int> lastFound,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$FinSourceTableTableFilterComposer
+    extends Composer<_$AppDatabase, $FinSourceTableTable> {
+  $$FinSourceTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get historyFrom => $composableBuilder(
+    column: $table.historyFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get checkpoint => $composableBuilder(
+    column: $table.checkpoint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastSyncAt => $composableBuilder(
+    column: $table.lastSyncAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastFound => $composableBuilder(
+    column: $table.lastFound,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$FinSourceTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $FinSourceTableTable> {
+  $$FinSourceTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get historyFrom => $composableBuilder(
+    column: $table.historyFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get checkpoint => $composableBuilder(
+    column: $table.checkpoint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastSyncAt => $composableBuilder(
+    column: $table.lastSyncAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastFound => $composableBuilder(
+    column: $table.lastFound,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FinSourceTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FinSourceTableTable> {
+  $$FinSourceTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get historyFrom => $composableBuilder(
+    column: $table.historyFrom,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get checkpoint => $composableBuilder(
+    column: $table.checkpoint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastSyncAt => $composableBuilder(
+    column: $table.lastSyncAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<int> get lastFound =>
+      $composableBuilder(column: $table.lastFound, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$FinSourceTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FinSourceTableTable,
+          FinSourceState,
+          $$FinSourceTableTableFilterComposer,
+          $$FinSourceTableTableOrderingComposer,
+          $$FinSourceTableTableAnnotationComposer,
+          $$FinSourceTableTableCreateCompanionBuilder,
+          $$FinSourceTableTableUpdateCompanionBuilder,
+          (
+            FinSourceState,
+            BaseReferences<_$AppDatabase, $FinSourceTableTable, FinSourceState>,
+          ),
+          FinSourceState,
+          PrefetchHooks Function()
+        > {
+  $$FinSourceTableTableTableManager(
+    _$AppDatabase db,
+    $FinSourceTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FinSourceTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FinSourceTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FinSourceTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> source = const Value.absent(),
+                Value<bool> enabled = const Value.absent(),
+                Value<DateTime?> historyFrom = const Value.absent(),
+                Value<DateTime?> checkpoint = const Value.absent(),
+                Value<DateTime?> lastSyncAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<int> lastFound = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FinSourceTableCompanion(
+                source: source,
+                enabled: enabled,
+                historyFrom: historyFrom,
+                checkpoint: checkpoint,
+                lastSyncAt: lastSyncAt,
+                lastError: lastError,
+                lastFound: lastFound,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String source,
+                Value<bool> enabled = const Value.absent(),
+                Value<DateTime?> historyFrom = const Value.absent(),
+                Value<DateTime?> checkpoint = const Value.absent(),
+                Value<DateTime?> lastSyncAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<int> lastFound = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => FinSourceTableCompanion.insert(
+                source: source,
+                enabled: enabled,
+                historyFrom: historyFrom,
+                checkpoint: checkpoint,
+                lastSyncAt: lastSyncAt,
+                lastError: lastError,
+                lastFound: lastFound,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FinSourceTableTable, FinSourceState>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $FinSourceTableTable,
+                    FinSourceState
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FinSourceTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FinSourceTableTable,
+      FinSourceState,
+      $$FinSourceTableTableFilterComposer,
+      $$FinSourceTableTableOrderingComposer,
+      $$FinSourceTableTableAnnotationComposer,
+      $$FinSourceTableTableCreateCompanionBuilder,
+      $$FinSourceTableTableUpdateCompanionBuilder,
+      (
+        FinSourceState,
+        BaseReferences<_$AppDatabase, $FinSourceTableTable, FinSourceState>,
+      ),
+      FinSourceState,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -64694,6 +65507,8 @@ class $AppDatabaseManager {
       $$FinReviewTableTableTableManager(_db, _db.finReviewTable);
   $$FinAuditTableTableTableManager get finAuditTable =>
       $$FinAuditTableTableTableManager(_db, _db.finAuditTable);
+  $$FinSourceTableTableTableManager get finSourceTable =>
+      $$FinSourceTableTableTableManager(_db, _db.finSourceTable);
 }
 
 mixin _$UserProfileDaoMixin on DatabaseAccessor<AppDatabase> {

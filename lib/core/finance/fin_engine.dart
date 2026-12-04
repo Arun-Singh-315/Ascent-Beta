@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../utils/uuid.dart';
+import 'fin_cipher.dart';
 import 'fin_matcher.dart';
 import 'fin_merchants.dart';
 import 'fin_parser.dart';
@@ -55,12 +56,16 @@ class FinEngine {
   FinEngine(
     this.db, {
     this.parser = const FinParser(),
+    this.cipher = const PlainFinCipher(),
     this.matcher = const FinMatcher(),
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   final AppDatabase db;
   final FinParser parser;
+
+  /// Seals message text at rest (AES-GCM on the phone).
+  final FinCipher cipher;
   final FinMatcher matcher;
   final DateTime Function() _clock;
 
@@ -159,7 +164,7 @@ class FinEngine {
                 source: input.source.name,
                 sourceRecordId: input.sourceRecordId,
                 sender: Value(input.sender),
-                body: input.body,
+                body: cipher.seal(input.body),
                 contentHash: hash,
                 receivedAt: input.receivedAt,
                 status: Value(isCopy ? 'duplicate' : 'pending'),
@@ -209,8 +214,13 @@ class FinEngine {
         rawEventId: rawId,
       );
     }
+    if (raw.body.isEmpty) {
+      // The text was cleared (older than the keep period): nothing to read.
+      await _setRaw(rawId, 'ignored');
+      return FinIngestResult(FinOutcome.ignored, rawEventId: rawId);
+    }
     final parsed = parser.parse(
-      body: raw.body,
+      body: cipher.open(raw.body),
       sender: raw.sender,
       receivedAt: raw.receivedAt,
     );
@@ -760,6 +770,47 @@ class FinEngine {
     currency: r.currency,
     category: FinCategory.fromLegacy(r.category),
   );
+
+  // ── Privacy ──────────────────────────────────────────────────────────────
+
+  /// Clears the stored text of messages received before [before]; what
+  /// was read from them (amount, merchant...) and the hash stay, so
+  /// nothing is counted twice later.
+  Future<int> clearTextBefore(DateTime before) =>
+      (db.update(db.finRawEventTable)..where(
+            (r) =>
+                r.receivedAt.isSmallerThanValue(before) &
+                r.body.equals('').not(),
+          ))
+          .write(const FinRawEventTableCompanion(body: Value('')));
+
+  /// Forgets everything read from [source]: the stored message text, what
+  /// was read from unrecorded messages and their open review items. Transactions already
+  /// recorded stay (they are the user's money history).
+  Future<void> forgetSource(FinSource source) => db.transaction(() async {
+    final ext = await (db.select(
+      db.finExtractionTable,
+    )..where((x) => x.source.equals(source.name))).get();
+    final ids = [for (final x in ext) x.id];
+    if (ids.isNotEmpty) {
+      await (db.delete(
+        db.finReviewTable,
+      )..where((r) => r.extractionId.isIn(ids))).go();
+    }
+    await (db.delete(db.finExtractionTable)..where(
+          (x) => x.source.equals(source.name) & x.transactionId.isNull(),
+        ))
+        .go();
+    await (db.update(db.finExtractionTable)
+          ..where((x) => x.source.equals(source.name)))
+        .write(const FinExtractionTableCompanion(merchantRaw: Value(null)));
+    // The text goes; each message's id and hash stay, so turning the
+    // source on again never imports the same message twice.
+    await (db.update(db.finRawEventTable)
+          ..where((r) => r.source.equals(source.name)))
+        .write(const FinRawEventTableCompanion(body: Value('')));
+    await _audit('source', 0, 'forgotten', source.name);
+  });
 
   /// Open review items, newest first.
   Future<List<FinReview>> openReviews() =>

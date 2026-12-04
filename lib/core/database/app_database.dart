@@ -132,6 +132,7 @@ part 'daos/plan_dao.dart';
     FinAccountTable,
     FinReviewTable,
     FinAuditTable,
+    FinSourceTable,
   ],
   daos: [
     UserProfileDao,
@@ -463,6 +464,7 @@ class AppDatabase extends _$AppDatabase {
           finAccountTable,
           finReviewTable,
           finAuditTable,
+          finSourceTable,
         ]) {
           await createTableSafely(t);
         }

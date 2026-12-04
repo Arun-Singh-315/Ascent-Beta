@@ -538,6 +538,7 @@ void main() {
         'fin_accounts',
         'fin_reviews',
         'fin_audit_log',
+        'fin_sources',
       ]) {
         await old.customStatement('DROP TABLE $t');
       }

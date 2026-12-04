@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:drift/drift.dart' as drift;
 import 'money_format.dart';
+import 'money_sources_screen.dart';
 
 import '../../app/theme/color_tokens.dart';
 import '../../app/theme/glass_theme.dart';
@@ -706,6 +707,13 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       title: 'Money & Budgets',
       subtitle: 'Personal ledger & savings goals',
       actions: [
+        AscentButton.icon(
+          key: const ValueKey('money_sources'),
+          icon: AppIcons.inbox,
+          tooltip: 'Automatic money',
+          semanticLabel: 'Automatic money from bank SMS',
+          onPressed: () => openMoneySources(context),
+        ),
         const HistoryAction(module: 'money'),
         IconButton(
           icon: Icon(AppIcons.tune, color: g.ink),

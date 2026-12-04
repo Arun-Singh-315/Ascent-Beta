@@ -1,0 +1,84 @@
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../buddy/buddy_key.dart';
+import '../database/app_database.dart';
+import '../providers/database_provider.dart';
+import '../providers/settings_provider.dart';
+import 'fin_cipher.dart';
+import 'fin_engine.dart';
+import 'fin_sms_sync.dart';
+import 'fin_types.dart';
+
+/// The SMS inbox (a fake in tests).
+final smsGatewayProvider = Provider<SmsGateway>((ref) => DeviceSmsGateway());
+
+/// The key that seals stored message text, opened once per run.
+final finCipherProvider = FutureProvider<FinCipher>((ref) async {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  try {
+    return await loadFinCipher(prefs, ref.watch(secretBoxProvider));
+  } catch (_) {
+    // The Keystore key is gone (a restore onto another phone): start a
+    // new key. Older text can no longer be re-read, but what was read
+    // from it stays.
+    await prefs.remove('fin_text_key_sealed_v1');
+    return loadFinCipher(prefs, ref.watch(secretBoxProvider));
+  }
+});
+
+final finEngineProvider = FutureProvider<FinEngine>(
+  (ref) async => FinEngine(
+    ref.watch(databaseProvider),
+    cipher: await ref.watch(finCipherProvider.future),
+  ),
+);
+
+final finSmsSyncProvider = FutureProvider<FinSmsSync>(
+  (ref) async => FinSmsSync(
+    ref.watch(databaseProvider),
+    await ref.watch(finEngineProvider.future),
+    ref.watch(smsGatewayProvider),
+    ref.watch(sharedPreferencesProvider),
+  ),
+);
+
+/// SMS on/off, checkpoint and last result.
+final finSmsStateProvider = StreamProvider<FinSourceState?>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(
+    db.finSourceTable,
+  )..where((s) => s.source.equals(FinSource.sms.name))).watchSingleOrNull();
+});
+
+/// An item waiting for the user, with what was read.
+typedef FinReviewItem = ({
+  FinReview review,
+  FinExtraction found,
+  FinanceTransaction? candidate,
+});
+
+/// Open review items, newest first.
+final finReviewItemsProvider = StreamProvider<List<FinReviewItem>>((ref) {
+  final db = ref.watch(databaseProvider);
+  final r = db.finReviewTable,
+      x = db.finExtractionTable,
+      t = db.financeTransactionTable;
+  final q =
+      db.select(r).join([
+          innerJoin(x, x.id.equalsExp(r.extractionId)),
+          leftOuterJoin(t, t.id.equalsExp(r.candidateTransactionId)),
+        ])
+        ..where(r.state.equals('open'))
+        ..orderBy([OrderingTerm.desc(x.occurredAt)]);
+  return q.watch().map(
+    (rows) => [
+      for (final row in rows)
+        (
+          review: row.readTable(r),
+          found: row.readTable(x),
+          candidate: row.readTableOrNull(t),
+        ),
+    ],
+  );
+});
