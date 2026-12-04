@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
+import '../writer/thought_writer_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -360,9 +361,22 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  Future<void> _send() async {
+  /// The full-page writer: carries over what you typed, saves through
+  /// [_send] (spaces and #tags still work) and pins if you asked.
+  Future<void> _writeMore() async {
+    HapticFeedback.selectionClick();
+    final r = await showThoughtWriter(context, initial: _input.text);
+    if (r == null || !mounted) return;
+    _input.text = r.text;
+    final id = await _send();
+    if (id != null && r.pinned) {
+      await ref.read(thoughtDaoProvider).togglePin(id);
+    }
+  }
+
+  Future<int?> _send() async {
     final raw = _input.text.trim();
-    if (raw.isEmpty || _saving) return;
+    if (raw.isEmpty || _saving) return null;
     HapticFeedback.mediumImpact();
     final categories =
         ref.read(thoughtCategoriesStreamProvider).value ??
@@ -380,7 +394,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             ),
           );
       if (_input.text.trim() == raw) _input.clear();
-      if (!mounted) return;
+      if (!mounted) return id;
       // A space filter that would hide the new thought is dropped.
       final filter = ref.read(palaceFilterProvider);
       final landed = tag?.key ?? wallCategoryKey;
@@ -403,6 +417,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           curve: Curves.easeOutCubic,
         );
       }
+      return id;
     } catch (_) {
       if (mounted) {
         AscentSnackBar.error(context, message: 'Could not save. Try again.');
@@ -410,6 +425,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+    return null;
   }
 
   Future<void> _newSpace() async {
@@ -941,14 +957,29 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                 padding: const EdgeInsets.only(bottom: AppSpace.s8),
                 child: NextStepChips(steps: _nextSteps),
               ),
-            if (_canPaste && _inputEmpty && !_listening && _nextSteps.isEmpty)
+            if (!_listening && (_nextSteps.isEmpty || !_inputEmpty))
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                child: AppChip(
-                  key: const ValueKey('palace_paste'),
-                  label: 'Paste as a thought',
-                  icon: AppIcons.contentPaste,
-                  onTap: _pasteAsThought,
+                child: Row(
+                  children: [
+                    if (_canPaste && _inputEmpty)
+                      Flexible(
+                        child: AppChip(
+                          key: const ValueKey('palace_paste'),
+                          label: 'Paste as a thought',
+                          icon: AppIcons.contentPaste,
+                          onTap: _pasteAsThought,
+                        ),
+                      ),
+                    const Spacer(),
+                    AscentButton.ghost(
+                      key: const ValueKey('palace_write_more'),
+                      label: _inputEmpty ? 'Write more' : 'Open big',
+                      icon: AppIcons.openInFull,
+                      compact: true,
+                      onPressed: _writeMore,
+                    ),
+                  ],
                 ),
               ),
             MessageComposer(
