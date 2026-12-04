@@ -36,6 +36,8 @@ import 'tables/plan_tables.dart';
 import 'tables/promise_tables.dart';
 import 'tables/travel_tables.dart';
 import 'tables/library_tables.dart';
+import 'tables/fin_engine_tables.dart';
+import '../utils/uuid.dart';
 import '../services/plan_child_protection.dart';
 import '../services/home_capture_service.dart';
 
@@ -124,6 +126,12 @@ part 'daos/plan_dao.dart';
     VisitPhotoTable,
     VisitPersonTable,
     LibraryItemTable,
+    FinRawEventTable,
+    FinExtractionTable,
+    FinMerchantTable,
+    FinAccountTable,
+    FinReviewTable,
+    FinAuditTable,
   ],
   daos: [
     UserProfileDao,
@@ -168,7 +176,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 32;
+  int get schemaVersion => 33;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -177,6 +185,7 @@ class AppDatabase extends _$AppDatabase {
       await _createThoughtLinkIndex();
       await _createPlanningIndexes();
       await _createThoughtDateIndexes();
+      await _createFinanceIndexes();
       await HistoryLedger.install(this);
       // Seed built-in categories on fresh install
       await into(sessionCategoryTable).insert(
@@ -421,8 +430,58 @@ class AppDatabase extends _$AppDatabase {
         // Library: notes, PDFs and documents with reading progress.
         await m.createTable(libraryItemTable);
       }
+      if (from < 33) {
+        // Money engine: exact amounts, kinds, provenance and the engine's
+        // own tables. Existing rows are filled in; no amount changes.
+        final f = financeTransactionTable;
+        for (final c in [
+          f.uuid,
+          f.amountMinor,
+          f.currency,
+          f.kind,
+          f.merchantKey,
+          f.accountLast4,
+          f.refId,
+          f.origin,
+          f.userEdited,
+          f.relatedTransactionId,
+          f.updatedAt,
+          f.deletedAt,
+        ]) {
+          await addColumnSafely(f, c);
+        }
+        await customStatement('''UPDATE finance_transactions SET
+          uuid = COALESCE(uuid, lower(hex(randomblob(16)))),
+          amount_minor = COALESCE(amount_minor, CAST(ROUND(amount * 100) AS INTEGER)),
+          kind = COALESCE(kind, CASE type WHEN 'income' THEN 'income'
+            WHEN 'transfer' THEN 'transfer' ELSE 'purchase' END),
+          updated_at = COALESCE(updated_at, created_at)''');
+        for (final t in <TableInfo>[
+          finRawEventTable,
+          finExtractionTable,
+          finMerchantTable,
+          finAccountTable,
+          finReviewTable,
+          finAuditTable,
+        ]) {
+          await createTableSafely(t);
+        }
+        await _createFinanceIndexes();
+      }
     },
   );
+
+  Future<void> _createFinanceIndexes() async {
+    for (final sql in [
+      'CREATE INDEX IF NOT EXISTS fin_raw_hash ON fin_raw_events(content_hash)',
+      'CREATE INDEX IF NOT EXISTS fin_ext_time ON fin_extractions(occurred_at)',
+      'CREATE INDEX IF NOT EXISTS fin_ext_ref ON fin_extractions(ref_id)',
+      'CREATE INDEX IF NOT EXISTS fin_ext_txn ON fin_extractions(transaction_id)',
+      'CREATE INDEX IF NOT EXISTS finance_txn_date ON finance_transactions(date)',
+    ]) {
+      await customStatement(sql);
+    }
+  }
 
   Future<void> _createThoughtDateIndexes() async {
     await customStatement(
