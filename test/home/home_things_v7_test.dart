@@ -6,7 +6,6 @@ import 'package:ascent/core/providers/time_tracking_provider.dart';
 import 'package:ascent/features/home/model/home_things.dart';
 import 'package:ascent/features/home/v7/home_things_v7.dart';
 import 'package:ascent/features/today/models/things_sections.dart';
-import 'package:ascent/features/today/things_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,25 +51,13 @@ void main() {
   group('buildHomeThingsToday', () {
     test('splits by part of day, keeps done, leaves out medicine', () {
       final t = buildHomeThingsToday(_items);
-      // Parts hold only what is left; done things fold into doneItems.
+      // Parts hold only what is left, in time order.
       expect(t.parts.map((p) => p.$1), [DayPart.morning, DayPart.afternoon]);
-      expect(t.parts.first.$2.map((a) => a.title), ['Gym']);
-      expect(
-        t.doneItems.map((a) => a.title),
-        containsAll(['Standup', 'Call mom']),
-      );
+      expect(t.left.map((a) => a.title), ['Gym', 'Pitch deck']);
       expect(t.done, 2);
       expect(t.total, 4);
       expect(t.overdue.single.title, 'Invoice');
       expect(t.movableOverdue, [9]);
-    });
-
-    test('opens the current part when it has something left', () {
-      final t = buildHomeThingsToday(_items);
-      expect(defaultOpenPart(t.parts, _at(14)), DayPart.afternoon);
-      // Evening is all done, so the first part with work left opens.
-      expect(defaultOpenPart(t.parts, _at(20)), DayPart.morning);
-      expect(defaultOpenPart(const [], _at(9)), isNull);
     });
 
     test('handles 100+ things', () {
@@ -96,7 +83,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           unlockedFeaturesProvider.overrideWith(_AllUnlocked.new),
           todayActivitiesProvider.overrideWith((ref) => Stream.value(items)),
-          upcomingThingsProvider.overrideWith((ref) => Stream.value(const [])),
         ],
         child: MaterialApp(
           theme: dark ? AscentTheme.dark() : AscentTheme.light(),
@@ -110,39 +96,55 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('shows count, overdue line and day groups', (tester) async {
-    await pump(tester, _items);
-    expect(find.textContaining('Things'), findsWidgets);
-    expect(find.textContaining('2 of 4'), findsOneWidget);
-    // Overdue is its own red group with its rows showing.
-    expect(find.text('Overdue'), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_thing_Invoice')), findsOneWidget);
+  testWidgets('at most four rows, overdue first, then See all', (tester) async {
+    await pump(tester, [
+      ..._items,
+      _item('Read', hour: 20),
+      _item('Plan week', hour: 21),
+    ]);
+    expect(find.textContaining('2 of 6'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_things_overdue')), findsOneWidget);
     expect(find.text('Move to today'), findsOneWidget);
-    expect(find.text('Morning'), findsOneWidget);
-    expect(find.text('Done'), findsOneWidget);
+    final rows = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('home_thing_') &&
+          !(w.key! as ValueKey<String>).value.startsWith('home_thing_play'),
+    );
+    expect(rows, findsNWidgets(4));
+    // Overdue leads; done things and medicine never show.
+    expect(find.byKey(const ValueKey('home_thing_Invoice')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_thing_Standup')), findsNothing);
+    expect(find.byKey(const ValueKey('home_thing_Vitamin')), findsNothing);
+    expect(find.text('1 more'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_things_see_all')), findsOneWidget);
+    // No tabs or day groups on Home any more.
+    expect(find.text('Upcoming'), findsNothing);
+    expect(find.text('Morning'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a group opens and closes', (tester) async {
+  testWidgets('long-press selects; Cancel ends it', (tester) async {
     await pump(tester, _items, dark: true);
-    // Done is folded away until tapped.
-    final done = find.byKey(const ValueKey('home_thing_Call mom'));
-    expect(done, findsNothing);
-    await tester.tap(find.text('Done'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(done, findsOneWidget);
-  });
-
-  testWidgets('select mode shows the bulk bar', (tester) async {
-    await pump(tester, _items);
-    await tester.tap(find.byKey(const ValueKey('home_things_select')));
+    await tester.longPress(find.byKey(const ValueKey('home_thing_Gym')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(
       find.byKey(const ValueKey('home_things_select_bar')),
       findsOneWidget,
     );
-    expect(find.text('0 selected'), findsOneWidget);
-    expect(find.text('Cancel'), findsOneWidget);
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home_thing_Pitch deck')));
+    await tester.pump();
+    expect(find.text('2 selected'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_things_combine')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home_things_select_cancel')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('home_things_select_bar')), findsNothing);
+  });
+
+  testWidgets('all done says so', (tester) async {
+    await pump(tester, [_item('Standup', hour: 10, done: true)]);
+    expect(find.byKey(const ValueKey('home_things_all_done')), findsOneWidget);
   });
 
   testWidgets('empty day explains itself', (tester) async {

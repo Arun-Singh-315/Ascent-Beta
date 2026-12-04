@@ -306,17 +306,15 @@ void main() {
             await tester.pump(const Duration(milliseconds: 150));
           }
           FlutterError.onError = old;
-          // Long lists scroll inside their sections; the page does not grow.
-          // Whichever part of the day is open, its long list scrolls inside.
+          // Home shows at most four things and a "more" link; the page
+          // never grows with the data.
           expect(
-            find.byWidgetPredicate(
-              (w) =>
-                  w.key is ValueKey<String> &&
-                  (w.key! as ValueKey<String>).value.startsWith(
-                    'home_things_scroll_',
-                  ),
-            ),
-            findsWidgets,
+            find.byKey(const ValueKey('home_things_list')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey('home_things_more')),
+            findsOneWidget,
           );
           expect(
             find.byKey(const ValueKey('home_thoughts_list')),

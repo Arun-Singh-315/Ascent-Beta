@@ -166,11 +166,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
       title: activity.title,
       actions: [
         if (_canReschedule) ...[
-          const AscentAction(
-            'tomorrow',
-            'Move to tomorrow',
-            AppIcons.nextPlan,
-          ),
+          const AscentAction('tomorrow', 'Move to tomorrow', AppIcons.nextPlan),
           const AscentAction('pick', 'Pick a day', AppIcons.event),
         ],
         AscentAction(
@@ -1178,9 +1174,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                         ),
                       ),
                       icon: Icon(
-                        running
-                            ? AppIcons.pause
-                            : AppIcons.playArrow,
+                        running ? AppIcons.pause : AppIcons.playArrow,
                         size: 13,
                       ),
                       label: Text(actionLabel),

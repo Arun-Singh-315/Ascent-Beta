@@ -65,7 +65,10 @@ class _HandlerState extends ConsumerState<PlanningNotificationHandler> {
                         answer,
                       );
             if (!accepted && mounted) {
-              AscentSnackBar.show(context, message: 'This check-in changed or was already handled.');
+              AscentSnackBar.show(
+                context,
+                message: 'This check-in changed or was already handled.',
+              );
             }
             await ReminderAlertSync.device(db).sync(onlyPending: true);
           }
@@ -74,7 +77,11 @@ class _HandlerState extends ConsumerState<PlanningNotificationHandler> {
           final occ = await db.planDao.getOccurrenceById(occurrence);
           if (occ == null) {
             if (mounted) {
-              AscentSnackBar.show(context, message: 'This activity was removed or rescheduled. Open Plans in Dayboard for the latest version.');
+              AscentSnackBar.show(
+                context,
+                message:
+                    'This activity was removed or rescheduled. Open Plans in Dayboard for the latest version.',
+              );
             }
             return;
           }
@@ -111,7 +118,11 @@ class _HandlerState extends ConsumerState<PlanningNotificationHandler> {
         }
       } catch (_) {
         if (mounted) {
-          AscentSnackBar.show(context, message: 'Could not open this plan. Open Plans in Dayboard to retry.');
+          AscentSnackBar.show(
+            context,
+            message:
+                'Could not open this plan. Open Plans in Dayboard to retry.',
+          );
         }
       }
     });

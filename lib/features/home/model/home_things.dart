@@ -13,7 +13,6 @@ class HomeThingsToday {
     required this.parts,
     required this.done,
     required this.total,
-    this.doneItems = const [],
   });
 
   final List<TodayActivityItem> overdue;
@@ -21,9 +20,10 @@ class HomeThingsToday {
   /// What is left today, by part of the day.
   final List<(DayPart, List<TodayActivityItem>)> parts;
 
-  /// What is done today, most recent first (folded away on Home).
-  final List<TodayActivityItem> doneItems;
   final int done, total;
+
+  /// What is left today, in order: by part of the day, then by time.
+  List<TodayActivityItem> get left => [for (final p in parts) ...p.$2];
 
   /// Overdue tasks that "Move to today" can move.
   List<int> get movableOverdue => [
@@ -59,28 +59,5 @@ HomeThingsToday buildHomeThingsToday(List<TodayActivityItem> items) {
     parts: groupByDayPart(todays.where((a) => !_done(a))),
     done: todays.where(_done).length,
     total: todays.length,
-    doneItems: view.completed.where((a) => !isAnytimeThing(a)).toList(),
   );
-}
-
-/// The part of the day to open first: the current part if it has
-/// something left, else the first part with something left, else none.
-DayPart? defaultOpenPart(
-  List<(DayPart, List<TodayActivityItem>)> parts,
-  DateTime now,
-) {
-  final current = now.hour < 12
-      ? DayPart.morning
-      : now.hour < 17
-      ? DayPart.afternoon
-      : DayPart.evening;
-  bool pending((DayPart, List<TodayActivityItem>) p) =>
-      p.$2.any((a) => !_done(a));
-  for (final p in parts) {
-    if (p.$1 == current && pending(p)) return p.$1;
-  }
-  for (final p in parts) {
-    if (pending(p)) return p.$1;
-  }
-  return null;
 }

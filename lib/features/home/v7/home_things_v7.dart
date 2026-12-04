@@ -13,23 +13,17 @@ import '../../../core/features/feature_registry.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
 import '../../../shared/widgets/ascent_icon.dart';
-import '../../../shared/widgets/scroll_card.dart';
-import '../../../shared/widgets/ascent_segmented_control.dart';
 import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/widgets/undo_snackbar.dart';
-import '../../today/models/things_sections.dart';
-import '../../today/things_providers.dart';
 import '../model/home_things.dart';
 import '../widgets/activity_actions.dart';
 import '../widgets/activity_composer.dart';
 import 'home_region.dart';
 
-enum _View { today, upcoming, anytime }
-
-/// Home v7 Things: Today / Upcoming / Anytime, today split into Morning,
-/// Afternoon and Evening groups that open and close, a red line for
-/// overdue things, multi-select, and a quick add at the bottom.
+/// Home's Things: today in at most four rows (overdue first, in red), a
+/// "See all" into Things, and a quick add. Long-press a row to select
+/// several and finish, move, combine or delete them together.
 class HomeThingsSection extends ConsumerStatefulWidget {
   const HomeThingsSection({super.key});
 
@@ -38,16 +32,17 @@ class HomeThingsSection extends ConsumerStatefulWidget {
 }
 
 class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
-  _View _view = _View.today;
-  Set<DayPart>? _open;
   bool _selecting = false;
   final _picked = <String>{};
 
-  void _toggleSelect() {
+  /// Long-press starts selecting with that row picked.
+  void _startSelect(TodayActivityItem a) {
     HapticFeedback.selectionClick();
     setState(() {
-      _selecting = !_selecting;
-      _picked.clear();
+      _selecting = true;
+      _picked
+        ..clear()
+        ..add(a.id);
     });
   }
 
@@ -214,6 +209,9 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
     );
   }
 
+  /// How many rows Home shows before "See all".
+  static const _cap = 4;
+
   @override
   Widget build(BuildContext context) {
     if (!ref.watch(unlockedFeaturesProvider).contains(AscentFeature.things)) {
@@ -222,51 +220,43 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
     final tk = context.tokens;
     final items = ref.watch(todayActivitiesProvider).value ?? const [];
     final today = buildHomeThingsToday(items);
-    final open = _open ?? {?defaultOpenPart(today.parts, DateTime.now())};
-
-    final List<TodayActivityItem> shown;
-    final Widget body;
-    switch (_view) {
-      case _View.today:
-        shown = [for (final p in today.parts) ...p.$2];
-        body = _TodayBody(
-          today: today,
-          open: open,
-          onToggle: (p) {
-            HapticFeedback.selectionClick();
-            setState(() {
-              final next = {...open};
-              next.contains(p) ? next.remove(p) : next.add(p);
-              _open = next;
-            });
-          },
-          onMoveOverdue: () => _moveOverdue(today),
-          row: _row,
-        );
-      case _View.upcoming:
-        final up = ref.watch(upcomingThingsProvider).value ?? const [];
-        shown = up;
-        final now = DateTime.now();
-        body = _ListBody(
-          entries: [
-            for (final d in groupUpcoming(up, now)) ...[
-              _Entry.header(upcomingDayLabel(d.day, now), d.items.length),
-              for (final a in d.items) _Entry.item(a),
-            ],
-          ],
-          empty: 'Nothing planned after today',
-          row: _row,
-        );
-      case _View.anytime:
-        final any = anytimeThings(items);
-        shown = any;
-        body = _ListBody(
-          entries: [for (final a in any) _Entry.item(a)],
-          empty: 'To-dos with no date wait here',
-          row: _row,
-        );
-    }
+    final left = [...today.overdue, ...today.left];
+    final shown = left.take(_cap).toList();
+    final more = left.length - shown.length;
     final picked = _pickedItems(shown);
+
+    final Widget body;
+    if (left.isEmpty) {
+      final allDone = today.total > 0;
+      body = Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          allDone ? 'Everything for today is done.' : 'Nothing planned yet.',
+          key: ValueKey(allDone ? 'home_things_all_done' : 'home_things_empty'),
+          style: AscentTextStyles.row.copyWith(
+            color: allDone ? tk.success : tk.labelSecondary,
+            fontWeight: allDone ? FontWeight.w600 : null,
+          ),
+        ),
+      );
+    } else {
+      body = Column(
+        key: const ValueKey('home_things_list'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final a in shown) _row(a),
+          if (more > 0)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AscentSmallButton.ghost(
+                key: const ValueKey('home_things_more'),
+                label: '$more more',
+                onPressed: () => context.open('/things'),
+              ),
+            ),
+        ],
+      );
+    }
 
     return HomeRegion(
       key: const ValueKey('home_things_card'),
@@ -275,29 +265,44 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
         children: [
           HomeRegionHeader(
             glyph: AscentGlyph.things,
-            title: 'Things',
+            title: 'Today',
             count: today.total == 0 ? null : '${today.done} of ${today.total}',
-            trailing: AscentSmallButton.ghost(
-              key: const ValueKey('home_things_select'),
-              label: _selecting ? 'Cancel' : 'Select',
-              onPressed: shown.isEmpty && !_selecting ? null : _toggleSelect,
+            trailing: _selecting
+                ? AscentSmallButton.ghost(
+                    key: const ValueKey('home_things_select_cancel'),
+                    label: 'Cancel',
+                    onPressed: _finishSelection,
+                  )
+                : AscentSmallButton.ghost(
+                    key: const ValueKey('home_things_see_all'),
+                    label: 'See all',
+                    onPressed: () => context.open('/things'),
+                  ),
+          ),
+          if (today.movableOverdue.isNotEmpty && !_selecting)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${today.overdue.length} from earlier',
+                      key: const ValueKey('home_things_overdue'),
+                      style: AscentTextStyles.meta.copyWith(
+                        color: tk.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  AscentSmallButton.ghost(
+                    key: const ValueKey('home_things_move_overdue'),
+                    label: 'Move to today',
+                    onPressed: () => _moveOverdue(today),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          AscentSegmentedControl<_View>(
-            segments: const [
-              AscentSegment(value: _View.today, label: 'Today'),
-              AscentSegment(value: _View.upcoming, label: 'Upcoming'),
-              AscentSegment(value: _View.anytime, label: 'Anytime'),
-            ],
-            selected: _view,
-            slim: true,
-            onChanged: (v) => setState(() {
-              _view = v;
-              _picked.clear();
-            }),
-          ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           body,
           if (_selecting)
             Container(
@@ -352,30 +357,20 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
                 ],
               ),
             ),
-          const SizedBox(height: 10),
-          ActivityComposer(
-            defaultDay: _view == _View.upcoming
-                ? DateTime(
-                    DateTime.now().year,
-                    DateTime.now().month,
-                    DateTime.now().day + 1,
-                  )
-                : null,
-          ),
+          const SizedBox(height: 12),
+          const ActivityComposer(),
         ],
       ),
     );
   }
 
-  Widget _row(TodayActivityItem a, {String? label}) => _ThingRow(
+  Widget _row(TodayActivityItem a) => _ThingRow(
     key: ValueKey('home_thing_${a.id}'),
     item: a,
     // Overdue things say which day they were for.
-    label:
-        label ??
-        (a.isOverdue && a.plannedDate != null
-            ? DateFormat('EEE d MMM').format(a.plannedDate!)
-            : null),
+    label: a.isOverdue && a.plannedDate != null
+        ? DateFormat('EEE d MMM').format(a.plannedDate!)
+        : null,
     selecting: _selecting,
     picked: _picked.contains(a.id),
     onCheck: () {
@@ -385,325 +380,8 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
       completeActivityWithUndo(context, ref, a);
     },
     onTap: () => _selecting ? _pick(a) : showActivityActions(context, ref, a),
+    onLongPress: _selecting ? null : () => _startSelect(a),
   );
-}
-
-typedef _RowBuilder = Widget Function(TodayActivityItem item, {String? label});
-
-class _TodayBody extends StatefulWidget {
-  const _TodayBody({
-    required this.today,
-    required this.open,
-    required this.onToggle,
-    required this.onMoveOverdue,
-    required this.row,
-  });
-
-  final HomeThingsToday today;
-  final Set<DayPart> open;
-  final ValueChanged<DayPart> onToggle;
-  final VoidCallback onMoveOverdue;
-  final _RowBuilder row;
-
-  @override
-  State<_TodayBody> createState() => _TodayBodyState();
-}
-
-/// Today, cleanly: what slipped (red, open), then what is left by part of
-/// the day, then what is done (folded away).
-class _TodayBodyState extends State<_TodayBody> {
-  bool _overdueOpen = true;
-  bool _doneOpen = false;
-
-  Widget _list(String key, List<TodayActivityItem> items) => ScrollCard(
-    key: ValueKey(key),
-    bare: true,
-    divider: false,
-    scrollAfter: 6,
-    maxHeight: _listHeight,
-    fadeColor: HomeRegion.solid(context),
-    itemCount: items.length,
-    itemBuilder: (context, i) => widget.row(items[i]),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final today = widget.today;
-    final n = today.overdue.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (n > 0)
-          _Group(
-            key: const ValueKey('home_things_overdue'),
-            title: 'Overdue',
-            color: t.danger,
-            summary: '$n',
-            count: n,
-            done: 0,
-            open: _overdueOpen,
-            onToggle: () => setState(() => _overdueOpen = !_overdueOpen),
-            trailing: AscentSmallButton.ghost(
-              label: today.movableOverdue.isNotEmpty
-                  ? 'Move to today'
-                  : 'Review',
-              onPressed: today.movableOverdue.isNotEmpty
-                  ? widget.onMoveOverdue
-                  : () => context.open('/things'),
-            ),
-            children: [_list('home_things_scroll_overdue', today.overdue)],
-          ),
-        if (today.parts.isEmpty && today.doneItems.isEmpty && n == 0)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              'Nothing planned yet.',
-              key: const ValueKey('home_things_empty'),
-              style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
-            ),
-          )
-        else if (today.parts.isEmpty && n == 0)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              'Everything for today is done.',
-              style: AscentTextStyles.row.copyWith(
-                color: t.success,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        for (final (part, list) in today.parts)
-          _Group(
-            key: ValueKey('home_things_group_${part.name}'),
-            title: part == DayPart.anytime ? 'No set time' : part.label,
-            summary: '${list.length}',
-            count: list.length,
-            done: 0,
-            open: widget.open.contains(part),
-            onToggle: () => widget.onToggle(part),
-            children: [_list('home_things_scroll_${part.name}', list)],
-          ),
-        if (today.doneItems.isNotEmpty)
-          _Group(
-            key: const ValueKey('home_things_done'),
-            title: 'Done',
-            color: t.success,
-            summary: '${today.doneItems.length}',
-            count: today.doneItems.length,
-            done: today.doneItems.length,
-            open: _doneOpen,
-            onToggle: () => setState(() => _doneOpen = !_doneOpen),
-            children: [_list('home_things_scroll_done', today.doneItems)],
-          ),
-      ],
-    );
-  }
-}
-
-/// A row in a scrolling list: a day header or a thing.
-class _Entry {
-  const _Entry.header(this.header, this.count) : item = null;
-  const _Entry.item(this.item) : header = null, count = 0;
-  final String? header;
-  final int count;
-  final TodayActivityItem? item;
-}
-
-/// How tall a list gets before it scrolls inside the section (about six
-/// rows), so the page never grows with the data.
-const _listHeight = 6 * 44.0 + 8;
-
-class _ListBody extends StatelessWidget {
-  const _ListBody({
-    required this.entries,
-    required this.empty,
-    required this.row,
-  });
-
-  final List<_Entry> entries;
-  final String empty;
-  final _RowBuilder row;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    if (entries.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Text(
-          empty,
-          style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
-        ),
-      );
-    }
-    return ScrollCard(
-      key: const ValueKey('home_things_list'),
-      bare: true,
-      divider: false,
-      scrollAfter: 6,
-      maxHeight: _listHeight,
-      fadeColor: HomeRegion.solid(context),
-      itemCount: entries.length,
-      itemBuilder: (context, i) {
-        final e = entries[i];
-        if (e.item != null) return row(e.item!);
-        return Padding(
-          padding: EdgeInsets.only(top: i == 0 ? 4 : 12, bottom: 4),
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: e.header!.toUpperCase()),
-                TextSpan(
-                  text: '  ${e.count}',
-                  style: TextStyle(color: t.labelTertiary),
-                ),
-              ],
-            ),
-            style: AscentTextStyles.eyebrow.copyWith(color: t.action),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// A part of the day that opens and closes with a spring-like ease.
-class _Group extends StatelessWidget {
-  const _Group({
-    super.key,
-    required this.title,
-    required this.count,
-    required this.done,
-    required this.open,
-    required this.onToggle,
-    required this.children,
-    this.color,
-    this.summary,
-    this.trailing,
-  });
-
-  final String title;
-  final int count, done;
-  final bool open;
-  final VoidCallback onToggle;
-  final List<Widget> children;
-
-  /// Title colour (red for Overdue); the label colour when null.
-  final Color? color;
-
-  /// Replaces "2 of 5" ("3", "4 done").
-  final String? summary;
-
-  /// An action on the header row ("Move all to today").
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    final duration = Duration(milliseconds: reduce ? 0 : 300);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: t.line)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            button: true,
-            expanded: open,
-            child: InkWell(
-              onTap: onToggle,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Row(
-                  children: [
-                    // The part's name keeps priority; the count gives way.
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            flex: 3,
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AscentTextStyles.label.copyWith(
-                                color: color ?? t.label,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            flex: 2,
-                            child: Text(
-                              summary ??
-                                  (done == count
-                                      ? 'All done'
-                                      : '$done of $count'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AscentTextStyles.meta.copyWith(
-                                color: done == count
-                                    ? t.success
-                                    : t.labelTertiary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (trailing != null)
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerRight,
-                          child: trailing,
-                        ),
-                      ),
-                    const SizedBox(width: 8),
-                    // Open / close, at the row's end in a small circle.
-                    Container(
-                      width: 28,
-                      height: 28,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: t.actionTint,
-                        shape: BoxShape.circle,
-                      ),
-                      child: AnimatedRotation(
-                        turns: open ? -0.25 : 0.25,
-                        duration: duration,
-                        curve: Curves.easeOutCubic,
-                        child: AscentIcon(
-                          AscentGlyph.chevron,
-                          size: 14,
-                          color: t.action,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          AnimatedSize(
-            duration: duration,
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: open
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: children,
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _ThingRow extends ConsumerWidget {
@@ -714,12 +392,14 @@ class _ThingRow extends ConsumerWidget {
     required this.picked,
     required this.onCheck,
     required this.onTap,
+    this.onLongPress,
     this.label,
   });
 
   final TodayActivityItem item;
   final bool selecting, picked;
   final VoidCallback onCheck, onTap;
+  final VoidCallback? onLongPress;
 
   /// A day label shown before the time (Upcoming).
   final String? label;
@@ -766,6 +446,7 @@ class _ThingRow extends ConsumerWidget {
     final fill = selecting ? t.actionFill : t.success;
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: t.lineFaint)),
