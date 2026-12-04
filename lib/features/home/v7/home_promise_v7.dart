@@ -62,7 +62,6 @@ class HomePromiseSection extends ConsumerWidget {
           HomeRegionHeader(
             glyph: AscentGlyph.promise,
             title: 'Promises',
-            subtitle: 'Keep your word',
             tint: t.commit,
             count: active.isEmpty
                 ? null

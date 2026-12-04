@@ -40,6 +40,9 @@ abstract final class CalmBluePalette {
   static const track = Color(0x1A1A2332);
   static const shadow = Color(0x0D1A2332);
 
+  /// Home section cards: a soft, wide lift (navy ink at 8%).
+  static const cardShadow = Color(0x141A2332);
+
   // ── Dark: charcoal, designed on its own (not inverted navy) ──────────────────────────────────────────────────────────
   static const darkCanvas = Color(0xFF0A0F17);
   static const darkSurface = Color(0xFF131A24);

@@ -12,6 +12,7 @@ import '../../../core/features/feature_registry.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_card.dart';
+import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
 import '../../capture/capture_sheet.dart';
 import '../model/home_day_provider.dart';
@@ -72,6 +73,17 @@ class HomeAskPill extends ConsumerWidget {
     );
   }
 }
+
+bool _dark(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
+
+/// Mind's colour on Home: teal (the pillar token is indigo).
+Color homeMindTint(BuildContext context) =>
+    _dark(context) ? CalmBluePalette.darkTileMind : CalmBluePalette.tileMind;
+
+/// Focus's colour on Home: amber, so it never matches Mind or Things.
+Color homeFocusTint(BuildContext context) =>
+    _dark(context) ? CalmBluePalette.darkTileFocus : CalmBluePalette.tileFocus;
 
 /// A shortcut on Home's icon row.
 class HomeAppShortcut {
@@ -239,11 +251,15 @@ class _AppIcon extends StatelessWidget {
 class AppIcon3D extends StatelessWidget {
   const AppIcon3D({
     super.key,
-    required this.icon,
+    this.icon,
+    this.glyph,
     required this.color,
     this.size = 52,
-  });
-  final IconData icon;
+  }) : assert(icon != null || glyph != null);
+  final IconData? icon;
+
+  /// Ascent's own drawn glyph, used instead of [icon] when set.
+  final AscentGlyph? glyph;
   final Color color;
   final double size;
 
@@ -305,18 +321,20 @@ class AppIcon3D extends StatelessWidget {
             ),
           ),
           Center(
-            child: Icon(
-              icon,
-              size: size * .46,
-              color: t.onAction,
-              shadows: [
-                Shadow(
-                  color: deep.withValues(alpha: .6),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
+            child: glyph != null
+                ? AscentIcon(glyph!, size: size * .5, color: t.onAction)
+                : Icon(
+                    icon,
+                    size: size * .46,
+                    color: t.onAction,
+                    shadows: [
+                      Shadow(
+                        color: deep.withValues(alpha: .6),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
           ),
         ],
       ),

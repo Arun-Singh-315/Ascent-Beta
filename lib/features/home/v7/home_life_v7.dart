@@ -20,6 +20,7 @@ import '../../hydration/hydration_pace.dart';
 import '../../medicine/care_forms.dart' show carePlansProvider;
 import '../../medicine/medicine_today.dart' show dueDoses;
 import '../model/life_rows.dart';
+import 'home_airy.dart';
 import 'home_region.dart';
 
 final homeLifeSessionsProvider = StreamProvider.autoDispose<List<TimeSession>>((
@@ -87,7 +88,6 @@ class HomeLifeSection extends ConsumerWidget {
           child: HomeRegionHeader(
             glyph: AscentGlyph.life,
             title: 'Life',
-            subtitle: 'Body · mind · money',
             tint: t.care,
             count: onTrackLabel(track),
           ),
@@ -156,16 +156,7 @@ class _PanelTitle extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 44),
           child: Row(
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: AscentIcon(glyph, size: 18, color: color),
-              ),
+              AppIcon3D(glyph: glyph, color: color, size: 32),
               const SizedBox(width: 10),
               Expanded(
                 flex: 3,
@@ -348,10 +339,6 @@ class _WaterPanelState extends ConsumerState<_WaterPanel> {
       drankMl: ml,
       goalMl: goal,
     );
-    final last = logs.isEmpty
-        ? null
-        : logs.map((l) => l.timestamp).reduce((a, b) => a.isAfter(b) ? a : b);
-    final glasses = (ml / 250).floor();
     final progress = goal == 0 ? 0.0 : (ml / goal).clamp(0.0, 1.0);
     final buckets = dayBuckets([
       for (final l in logs) (l.timestamp, l.amountMl),
@@ -394,15 +381,7 @@ class _WaterPanelState extends ConsumerState<_WaterPanel> {
                       )
                     else if (ml > 0)
                       _Line('On pace', color: t.success, bold: true),
-                    const SizedBox(height: 2),
-                    _Line(
-                      ml == 0
-                          ? 'Nothing logged yet today'
-                          : [
-                              '$glasses ${glasses == 1 ? 'glass' : 'glasses'}',
-                              if (last != null) 'last ${_clock(last)}',
-                            ].join(' · '),
-                    ),
+                    if (ml == 0) const _Line('Nothing yet today'),
                   ],
                 ),
               ),
@@ -945,13 +924,13 @@ class _FocusPanel extends ConsumerWidget {
     final progress = (minutes / goal).clamp(0.0, 1.0);
     return _Panel(
       id: 'focus',
-      color: t.focus,
+      color: homeFocusTint(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _PanelTitle(
             glyph: AscentGlyph.focus,
-            color: t.focus,
+            color: homeFocusTint(context),
             title: 'Focus',
             route: '/focus',
           ),
@@ -971,7 +950,7 @@ class _FocusPanel extends ConsumerWidget {
                 builder: (context, v, child) => CustomPaint(
                   painter: _RingPainter(
                     value: v,
-                    color: t.focus,
+                    color: homeFocusTint(context),
                     track: t.lineFaint,
                   ),
                   child: child,
@@ -986,7 +965,9 @@ class _FocusPanel extends ConsumerWidget {
                         Text(
                           minutes == 0 ? '–' : '$minutes',
                           style: AscentTextStyles.bigNumber.copyWith(
-                            color: minutes == 0 ? t.labelTertiary : t.focus,
+                            color: minutes == 0
+                                ? t.labelTertiary
+                                : homeFocusTint(context),
                             fontSize: 30,
                           ),
                         ),
@@ -1005,11 +986,8 @@ class _FocusPanel extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 10),
-          _Line(
-            sessions == 0
-                ? 'A 25-minute session is a good start'
-                : '$sessions ${sessions == 1 ? 'session' : 'sessions'} today',
-          ),
+          if (sessions > 0)
+            _Line('$sessions ${sessions == 1 ? 'session' : 'sessions'} today'),
           // Side by side, actions line up at the bottom of both panels.
           if (_Unpadded.of(context)) const Spacer(),
           const SizedBox(height: 10),
@@ -1094,15 +1072,14 @@ class _MoneyPanel extends ConsumerWidget {
           const SizedBox(height: 8),
           _Big(value: rupees(today), unit: ' today', color: t.money),
           const SizedBox(height: 6),
-          _Line(
-            limit == null
-                ? (month == 0
-                      ? 'Nothing spent this month'
-                      : '${rupees(month)} this month')
-                : '${rupees(month)} of ${rupees(limit)} this month',
-            color: over ? t.danger : null,
-            bold: over,
-          ),
+          if (limit != null || month > 0)
+            _Line(
+              limit == null
+                  ? '${rupees(month)} this month'
+                  : '${rupees(month)} of ${rupees(limit)} this month',
+              color: over ? t.danger : null,
+              bold: over,
+            ),
           if (limit != null) ...[
             const SizedBox(height: 6),
             ClipRRect(

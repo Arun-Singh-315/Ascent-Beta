@@ -44,7 +44,6 @@ class HomeTravelCard extends ConsumerWidget {
           HomeRegionHeader(
             glyph: AscentGlyph.travel,
             title: 'Travel',
-            subtitle: 'Places & trips',
             tint: tint,
             trailing: AscentSmallButton.ghost(
               label: 'All',

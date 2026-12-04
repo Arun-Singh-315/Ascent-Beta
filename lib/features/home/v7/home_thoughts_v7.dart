@@ -18,6 +18,7 @@ import '../../../shared/widgets/scroll_card.dart';
 import '../../thought_wall/board/thought_lines.dart';
 import '../../thought_wall/thought_quick_add.dart';
 import '../model/thought_chat.dart';
+import 'home_airy.dart';
 import 'home_region.dart';
 
 final thoughtLinkedTasksProvider = StreamProvider.autoDispose
@@ -111,7 +112,6 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
     if (!ref.watch(unlockedFeaturesProvider).contains(AscentFeature.mind)) {
       return const SizedBox.shrink();
     }
-    final t = context.tokens;
     final chat = ref.watch(homeThoughtChatProvider);
     final today = ref.watch(todayThoughtsCountStreamProvider).value ?? 0;
     return HomeRegion(
@@ -122,8 +122,7 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
           HomeRegionHeader(
             glyph: AscentGlyph.mind,
             title: 'Thoughts',
-            subtitle: 'Ideas, kept safe',
-            tint: t.think,
+            tint: homeMindTint(context),
             count: today == 0 ? null : '$today today',
             trailing: AscentSmallButton.ghost(
               label: 'All',
