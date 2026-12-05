@@ -970,10 +970,21 @@ class _MoneyPanel extends ConsumerWidget {
     final today = ref.watch(todaySpendingStreamProvider).value ?? 0;
     final month = ref.watch(currentMonthSpendingStreamProvider).value ?? 0;
     final budget = ref.watch(overallBudgetStreamProvider).value;
+    final recent =
+        ref.watch(recentTransactionsStreamProvider).value ??
+        const <FinanceTransaction>[];
+    final last = recent.where((x) => x.type == 'expense').firstOrNull;
     final limit = budget != null && budget.monthlyLimit > 0
         ? budget.monthlyLimit
         : null;
     final over = limit != null && month > limit;
+    final add = AscentSmallButton.filled(
+      key: const ValueKey('home_bento_money_add'),
+      label: 'Add',
+      semanticLabel: 'Add expense',
+      color: t.money,
+      onPressed: () => AddTransactionSheet.show(context),
+    );
     return _Panel(
       id: 'money',
       color: t.money,
@@ -985,60 +996,92 @@ class _MoneyPanel extends ConsumerWidget {
             color: t.money,
             title: 'Money',
             route: '/money',
+            trailing: limit == null ? null : 'Budget ${rupees(limit)}',
           ),
-          if (today == 0 && month == 0)
-            HomeEmpty(
-              key: const ValueKey('home_money_empty'),
-              glyph: AscentGlyph.money,
-              color: t.money,
-              title: 'See where your money goes',
-              message:
-                  'Add what you spend, or let Money read your bank '
-                  'messages for you.',
-              actionLabel: 'Add expense',
-              actionKey: const ValueKey('home_bento_money_add'),
-              onAction: () => AddTransactionSheet.show(context),
-            )
-          else ...[
-            const SizedBox(height: 8),
-            _Big(value: rupees(today), unit: ' today', color: t.money),
-            const SizedBox(height: 6),
-            if (limit != null || month > 0)
-              _Line(
-                limit == null
-                    ? '${rupees(month)} this month'
-                    : '${rupees(month)} of ${rupees(limit)} this month',
-                color: over ? t.danger : null,
-                bold: over,
+          const SizedBox(height: 8),
+          // The month at a glance on the left, one tap to log on the right;
+          // nothing big and empty when today has no spends.
+          Row(
+            children: [
+              Expanded(
+                child: month == 0
+                    ? Column(
+                        key: const ValueKey('home_money_empty'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Nothing spent this month',
+                            style: AscentTextStyles.label.copyWith(
+                              color: t.label,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const _Line(
+                            'Log a spend, or let Money read bank SMS',
+                          ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _Big(
+                            value: rupees(month),
+                            unit: ' this month',
+                            color: over ? t.danger : t.label,
+                          ),
+                          const SizedBox(height: 2),
+                          _Line(
+                            today == 0
+                                ? 'Nothing spent today'
+                                : '${rupees(today)} today',
+                            color: today == 0 ? t.labelTertiary : null,
+                          ),
+                        ],
+                      ),
               ),
-            if (limit != null) ...[
-              const SizedBox(height: 6),
-              ClipRRect(
+              const SizedBox(width: 8),
+              add,
+            ],
+          ),
+          if (limit != null) ...[
+            const SizedBox(height: 12),
+            Semantics(
+              label: '${(month / limit * 100).round()}% of this month’s budget',
+              excludeSemantics: true,
+              child: ClipRRect(
                 borderRadius: BorderRadius.circular(3),
-                child: SizedBox(
-                  height: 6,
-                  child: LinearProgressIndicator(
-                    value: (month / limit).clamp(0.0, 1.0),
-                    color: over ? t.danger : t.money,
-                    backgroundColor: t.lineFaint,
-                  ),
+                child: LinearProgressIndicator(
+                  value: (month / limit).clamp(0.0, 1.0),
+                  minHeight: 6,
+                  color: over ? t.danger : t.money,
+                  backgroundColor: t.lineFaint,
                 ),
               ),
-            ],
-            // Side by side, actions line up at the bottom of both panels.
-            if (_Unpadded.of(context)) const Spacer(),
+            ),
+          ],
+          if (last != null) ...[
             const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AscentSmallButton.filled(
-                key: const ValueKey('home_bento_money_add'),
-                label: 'Add expense',
-                onPressed: () => AddTransactionSheet.show(context),
-              ),
+            Text(
+              'Last: ${last.title} · ${rupees(last.amount)} · '
+              '${_when(last.date)}',
+              key: const ValueKey('home_money_last'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
             ),
           ],
         ],
       ),
     );
   }
+}
+
+/// "Today", "Yesterday" or "3 Dec".
+String _when(DateTime d) {
+  final now = DateTime.now();
+  final day = DateTime(d.year, d.month, d.day);
+  final diff = DateTime(now.year, now.month, now.day).difference(day).inDays;
+  if (diff == 0) return 'Today';
+  if (diff == 1) return 'Yesterday';
+  return DateFormat('d MMM').format(d);
 }
