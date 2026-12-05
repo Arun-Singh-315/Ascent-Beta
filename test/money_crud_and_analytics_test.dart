@@ -268,9 +268,8 @@ void main() {
         );
 
         expect(goalFinder, findsOneWidget);
-        expect(find.byTooltip('More for Emergency Fund'), findsOneWidget);
-        expect(find.text('Add money'), findsOneWidget);
-        expect(find.text('₹12,000 of ₹50,000'), findsOneWidget);
+        expect(find.byTooltip('Add money to Emergency Fund'), findsOneWidget);
+        expect(find.text('₹12,000 of ₹50,000 · 24%'), findsOneWidget);
 
         expect(tester.takeException(), isNull);
 

@@ -20,6 +20,7 @@ import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/grouped_list.dart';
 import 'budget_settings_sheet.dart';
 import 'money_activity.dart';
 import 'money_data.dart';
@@ -128,11 +129,7 @@ class BudgetsGoalsScreen extends ConsumerWidget {
               onAction: () => _goalForm(context, ref),
             )
           else
-            for (final g in goals)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _GoalCard(goal: g),
-              ),
+            GroupedList(rows: [for (final g in goals) _GoalRow(goal: g)]),
         ],
       ),
     );
@@ -352,8 +349,8 @@ class _Meter extends StatelessWidget {
   }
 }
 
-class _GoalCard extends ConsumerWidget {
-  const _GoalCard({required this.goal});
+class _GoalRow extends ConsumerWidget {
+  const _GoalRow({required this.goal});
   final SavingsGoal goal;
 
   Future<void> _menu(BuildContext context, WidgetRef ref) async {
@@ -361,6 +358,7 @@ class _GoalCard extends ConsumerWidget {
       context: context,
       title: goal.title,
       actions: const [
+        AscentAction('add', 'Add money', AppIcons.add),
         AscentAction('take', 'Take money out', AppIcons.remove),
         AscentAction('edit', 'Edit goal', AppIcons.edit),
         AscentAction('delete', 'Delete goal', AppIcons.deleteOutline),
@@ -368,6 +366,8 @@ class _GoalCard extends ConsumerWidget {
     );
     if (!context.mounted || pick == null) return;
     switch (pick) {
+      case 'add':
+        await _moveForm(context, ref, goal, add: true);
       case 'take':
         await _moveForm(context, ref, goal, add: false);
       case 'edit':
@@ -393,66 +393,32 @@ class _GoalCard extends ConsumerWidget {
         ? 0.0
         : (goal.savedAmount / goal.targetAmount).clamp(0.0, 1.0);
     final done = goal.savedAmount >= goal.targetAmount && goal.targetAmount > 0;
-    return AscentCard.solid(
+    return GroupedRow(
       key: ValueKey('money_goal_${goal.id}'),
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  goal.title,
-                  style: AscentTextStyles.label.copyWith(color: t.label),
-                ),
-              ),
-              Text(
-                done ? 'Reached' : '${(p * 100).floor()}%',
-                style: AscentTextStyles.label.copyWith(
-                  color: done ? t.success : t.action,
-                ),
-              ),
-              AscentButton.icon(
-                key: ValueKey('money_goal_menu_${goal.id}'),
-                icon: AppIcons.moreHoriz,
-                tooltip: 'More for ${goal.title}',
-                onPressed: () => _menu(context, ref),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: p,
-                minHeight: 6,
-                backgroundColor: t.recessed,
-                color: done ? t.success : t.action,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${money((goal.savedAmount * 100).round())} of ${money((goal.targetAmount * 100).round())}',
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.labelSecondary,
-                  ),
-                ),
-              ),
-              AscentButton.tonal(
-                key: ValueKey('money_goal_add_${goal.id}'),
-                label: 'Add money',
-                compact: true,
-                onPressed: () => _moveForm(context, ref, goal, add: true),
-              ),
-            ],
-          ),
-        ],
+      leading: GroupedRow.tile(
+        context,
+        done ? AppIcons.checkCircle : AppIcons.savings,
+        color: done ? t.success : null,
+      ),
+      title: goal.title,
+      subtitle:
+          '${money((goal.savedAmount * 100).round())} of ${money((goal.targetAmount * 100).round())} · ${done ? 'reached' : '${(p * 100).floor()}%'}',
+      semanticLabel: '${goal.title}, ${(p * 100).floor()} percent saved',
+      onTap: () => _menu(context, ref),
+      below: ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: LinearProgressIndicator(
+          value: p,
+          minHeight: 4,
+          backgroundColor: t.recessed,
+          color: done ? t.success : t.action,
+        ),
+      ),
+      trailing: AscentButton.icon(
+        key: ValueKey('money_goal_add_${goal.id}'),
+        icon: AppIcons.add,
+        tooltip: 'Add money to ${goal.title}',
+        onPressed: () => _moveForm(context, ref, goal, add: true),
       ),
     );
   }

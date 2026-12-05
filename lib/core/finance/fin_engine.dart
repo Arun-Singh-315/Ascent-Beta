@@ -909,6 +909,25 @@ class FinEngine {
     await _audit('source', 0, 'forgotten', source.name);
   });
 
+  /// The original message an extraction was read from, opened from its
+  /// sealed form; null once its text was cleared (after 90 days, or when
+  /// the user deleted what was read).
+  Future<String?> originalText(int extractionId) async {
+    final x = await (db.select(
+      db.finExtractionTable,
+    )..where((e) => e.id.equals(extractionId))).getSingleOrNull();
+    if (x == null) return null;
+    final raw = await (db.select(
+      db.finRawEventTable,
+    )..where((r) => r.id.equals(x.rawEventId))).getSingleOrNull();
+    if (raw == null || raw.body.isEmpty) return null;
+    try {
+      return cipher.open(raw.body);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Open review items, newest first.
   Future<List<FinReview>> openReviews() =>
       (db.select(db.finReviewTable)

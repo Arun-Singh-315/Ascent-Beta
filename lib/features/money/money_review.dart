@@ -12,7 +12,6 @@ import '../../core/finance/fin_merchants.dart';
 import '../../core/finance/fin_providers.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
-import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
@@ -20,6 +19,9 @@ import '../../shared/widgets/empty_state.dart';
 import '../../core/providers/database_provider.dart';
 import 'add_transaction_sheet.dart';
 import 'money_activity.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
+import '../../shared/widgets/ascent_dialog.dart';
+import '../../shared/widgets/grouped_list.dart';
 
 /// What the user decided about one found payment.
 enum ReviewChoice { add, edit, same, ignore }
@@ -110,95 +112,111 @@ String _why(FinReviewItem i) {
   return '${i.review.note}: “${c.title}”, ${money(c.amountMinor ?? (c.amount * 100).round())} on ${DateFormat('d MMM').format(c.date)}';
 }
 
-/// One found payment as a card with its three choices.
-class ReviewItemCard extends ConsumerWidget {
-  const ReviewItemCard({super.key, required this.item});
+/// Found payments as compact rows in one grouped card: the payee and
+/// amount, one quiet line for when and from where, and the two quick
+/// choices (the suggestion, and ignore). Tap a row for everything else.
+class ReviewList extends ConsumerWidget {
+  const ReviewList({super.key, required this.items});
+  final List<FinReviewItem> items;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      GroupedList(rows: [for (final i in items) _ReviewRow(item: i)]);
+}
+
+IconData _sourceIcon(String source) => switch (source) {
+  'sms' => AppIcons.inbox,
+  'notification' => AppIcons.notificationsActive,
+  'receipt' => AppIcons.receiptLong,
+  'email' => AppIcons.mailOutline,
+  _ => AppIcons.moreHoriz,
+};
+
+class _ReviewRow extends ConsumerWidget {
+  const _ReviewRow({required this.item});
   final FinReviewItem item;
+
+  Future<void> _more(BuildContext context, WidgetRef ref) async {
+    final c = item.candidate;
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: '${_title(item)} · ${_amount(item)}',
+      actions: [
+        if (c != null)
+          const AscentAction('same', 'Same payment', AppIcons.check),
+        AscentAction(
+          'add',
+          c != null ? 'Add as a new payment' : 'Add',
+          AppIcons.add,
+        ),
+        const AscentAction('edit', 'Edit and add', AppIcons.edit),
+        const AscentAction('source', 'See the message', AppIcons.visibility),
+        const AscentAction('ignore', 'Ignore', AppIcons.close),
+      ],
+    );
+    if (!context.mounted || pick == null) return;
+    switch (pick) {
+      case 'same':
+        await decideReview(context, ref, item, ReviewChoice.same);
+      case 'add':
+        await decideReview(context, ref, item, ReviewChoice.add);
+      case 'edit':
+        await decideReview(context, ref, item, ReviewChoice.edit);
+      case 'ignore':
+        await decideReview(context, ref, item, ReviewChoice.ignore);
+      case 'source':
+        final text = await (await ref.read(
+          finEngineProvider.future,
+        )).originalText(item.found.id);
+        if (!context.mounted) return;
+        await AscentDialog.alert(
+          context: context,
+          title: 'What Ascent read',
+          content:
+              text ??
+              'The message text was cleared (Ascent keeps it for 90 days).',
+          buttonLabel: 'Close',
+        );
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final id = item.review.id;
     final c = item.candidate;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: AscentCard.solid(
-        key: ValueKey('money_review_$id'),
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _title(item),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.label.copyWith(color: t.label),
-                  ),
-                ),
-                Text(
-                  _amount(item),
-                  style: AscentTextStyles.tabular(AscentTextStyles.value)
-                      .copyWith(
-                        color: item.found.direction == 'credit'
-                            ? t.success
-                            : t.label,
-                        fontSize: 17,
-                      ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              _where(item),
-              style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _why(item),
-              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (c != null)
-                  AscentButton.tonal(
-                    key: ValueKey('money_review_${id}_same'),
-                    label: 'Same payment',
-                    compact: true,
-                    onPressed: () =>
-                        decideReview(context, ref, item, ReviewChoice.same),
-                  ),
-                AscentButton.tonal(
-                  key: ValueKey('money_review_${id}_add'),
-                  label: c != null ? 'Add as new' : 'Add',
-                  compact: true,
-                  onPressed: () =>
-                      decideReview(context, ref, item, ReviewChoice.add),
-                ),
-                if (c == null)
-                  AscentButton.tonal(
-                    key: ValueKey('money_review_${id}_edit'),
-                    label: 'Edit and add',
-                    compact: true,
-                    onPressed: () =>
-                        decideReview(context, ref, item, ReviewChoice.edit),
-                  ),
-                AscentButton.ghost(
-                  key: ValueKey('money_review_${id}_ignore'),
-                  label: 'Ignore',
-                  compact: true,
-                  onPressed: () =>
-                      decideReview(context, ref, item, ReviewChoice.ignore),
-                ),
-              ],
-            ),
-          ],
-        ),
+    final credit = item.found.direction == 'credit';
+    final suggestion = suggested(item);
+    return GroupedRow(
+      key: ValueKey('money_review_$id'),
+      leading: GroupedRow.tile(context, _sourceIcon(item.found.source)),
+      title: _title(item),
+      subtitle: [_where(item), if (c != null) 'like “${c.title}”'].join(' · '),
+      semanticLabel: '${_title(item)}, ${_amount(item)}, ${_why(item)}',
+      onTap: () => _more(context, ref),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _amount(item),
+            style: AscentTextStyles.tabular(
+              AscentTextStyles.value,
+            ).copyWith(fontSize: 15, color: credit ? t.success : t.label),
+          ),
+          AscentButton.icon(
+            key: ValueKey('money_review_${id}_go'),
+            icon: AppIcons.check,
+            tooltip: suggestion == ReviewChoice.same ? 'Same payment' : 'Add',
+            onPressed: () => decideReview(context, ref, item, suggestion),
+          ),
+          AscentButton.icon(
+            key: ValueKey('money_review_${id}_ignore'),
+            icon: AppIcons.close,
+            tooltip: 'Ignore',
+            onPressed: () =>
+                decideReview(context, ref, item, ReviewChoice.ignore),
+          ),
+        ],
       ),
     );
   }
@@ -294,7 +312,7 @@ class _MoneyReviewScreenState extends ConsumerState<MoneyReviewScreen> {
               onSkip: () => _skip(items.first),
             )
           else
-            for (final i in items) ReviewItemCard(item: i),
+            ReviewList(items: items),
         ],
       ),
     );

@@ -10,6 +10,7 @@ import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/money/add_transaction_sheet.dart';
 import 'package:ascent/features/money/budgets_goals_screen.dart';
 import 'package:ascent/features/money/money_data.dart';
+import 'package:ascent/features/money/money_review.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -326,7 +327,7 @@ void main() {
         );
         await pump(tester, const BudgetsGoalsScreen());
         expect(find.byKey(const ValueKey('money_budget_set')), findsOneWidget);
-        await tester.tap(find.text('Add money'));
+        await tester.tap(find.byTooltip('Add money to Goa trip'));
         await settle(tester);
         await tester.enterText(
           find.descendant(
@@ -337,8 +338,57 @@ void main() {
         );
         await tester.tap(find.byKey(const ValueKey('money_form_save')));
         await settle(tester);
-        expect(find.text('₹5,000 of ₹40,000'), findsOneWidget);
-        expect(find.text('12%'), findsOneWidget);
+        expect(find.text('₹5,000 of ₹40,000 · 12%'), findsOneWidget);
+        await done(tester);
+      },
+    );
+
+    testWidgets(
+      'the To check list fits many payments on one screen, and shows the message',
+      (tester) async {
+        await tester.runAsync(() async {
+          for (var i = 0; i < 12; i++) {
+            await FinEngine(db).ingest(
+              FinRawInput(
+                source: FinSource.notification,
+                sourceRecordId: 'n$i',
+                sender: 'x',
+                body: '₹${100 + i} paid to Shop $i',
+                receivedAt: DateTime.now().subtract(Duration(hours: i)),
+              ),
+            );
+          }
+        });
+        await pump(
+          tester,
+          const MoneyReviewScreen(),
+          size: const Size(390, 844),
+        );
+        await tester.tap(find.text('List'));
+        await settle(tester);
+        final rows = find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              RegExp(
+                r'^money_review_\d+$',
+              ).hasMatch((w.key! as ValueKey<String>).value),
+        );
+        final screen = tester.view.physicalSize.height;
+        final visible = rows.evaluate().where((e) {
+          final box = e.renderObject! as RenderBox;
+          final y = box.localToGlobal(Offset.zero).dy;
+          return y >= 0 && y + box.size.height <= screen;
+        }).length;
+        expect(
+          visible,
+          greaterThanOrEqualTo(9),
+          reason: 'compact rows, not a tall card each',
+        );
+        await tester.tap(rows.first);
+        await settle(tester);
+        await tester.tap(find.text('See the message'));
+        await settle(tester);
+        expect(find.textContaining('paid to Shop'), findsWidgets);
         await done(tester);
       },
     );

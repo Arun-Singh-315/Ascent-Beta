@@ -15,10 +15,10 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/app_chip.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_button.dart';
-import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/grouped_list.dart';
 import 'money_activity.dart';
 import 'money_data.dart';
 
@@ -338,56 +338,35 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
               style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
             ),
             const SizedBox(height: 12),
-            for (final r in found)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: AscentCard.solid(
-                  key: ValueKey('money_sub_${r.title}'),
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Icon(categoryIcon(r.category), color: t.labelSecondary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              r.title,
-                              style: AscentTextStyles.label.copyWith(
-                                color: t.label,
-                              ),
-                            ),
-                            Text(
-                              '${r.cadence} · next ${DateFormat('d MMM').format(r.next)}',
-                              style: AscentTextStyles.meta.copyWith(
-                                color: t.labelTertiary,
-                              ),
-                            ),
-                          ],
+            GroupedList(
+              rows: [
+                for (final r in found)
+                  GroupedRow(
+                    key: ValueKey('money_sub_${r.title}'),
+                    leading: GroupedRow.tile(context, categoryIcon(r.category)),
+                    title: r.title,
+                    subtitle:
+                        '${r.cadence} · next ${DateFormat('d MMM').format(r.next)}',
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          money(r.amountMinor),
+                          style: AscentTextStyles.tabular(
+                            AscentTextStyles.value,
+                          ).copyWith(fontSize: 15, color: t.label),
                         ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            money(r.amountMinor),
-                            style: AscentTextStyles.tabular(
-                              AscentTextStyles.value,
-                            ).copyWith(fontSize: 16, color: t.label),
-                          ),
-                          AscentButton.ghost(
-                            key: ValueKey('money_sub_remind_${r.title}'),
-                            label: 'Remind',
-                            compact: true,
-                            onPressed: () => _remind(context, ref, r),
-                          ),
-                        ],
-                      ),
-                    ],
+                        AscentButton.icon(
+                          key: ValueKey('money_sub_remind_${r.title}'),
+                          icon: AppIcons.notificationsNone,
+                          tooltip: 'Remind me before ${r.title}',
+                          onPressed: () => _remind(context, ref, r),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
+              ],
+            ),
           ],
         ],
       ),
@@ -429,40 +408,41 @@ class MoneyAccountsScreen extends ConsumerWidget {
               title: 'Accounts appear once bank SMS or alerts are on',
             )
           else
-            for (final a in accounts)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: AscentCard.solid(
-                  key: ValueKey('money_account_${a.key}'),
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Icon(switch (a.type) {
-                        'card' => AppIcons.creditCard,
-                        'wallet' => AppIcons.accountBalanceWallet,
-                        _ => AppIcons.accountBalance,
-                      }, color: t.labelSecondary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          a.last4 == 'WLT'
-                              ? (a.bank ?? 'Wallet')
-                              : '${a.bank ?? 'Account'} ••${a.last4}',
-                          style: AscentTextStyles.label.copyWith(
-                            color: t.label,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '${money(spentOn(a.last4))} this month',
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.labelSecondary,
-                        ),
-                      ),
-                    ],
+            GroupedList(
+              rows: [
+                for (final a in accounts)
+                  GroupedRow(
+                    key: ValueKey('money_account_${a.key}'),
+                    leading: GroupedRow.tile(context, switch (a.type) {
+                      'card' => AppIcons.creditCard,
+                      'wallet' => AppIcons.accountBalanceWallet,
+                      _ => AppIcons.accountBalance,
+                    }),
+                    title: a.last4 == 'WLT'
+                        ? (a.bank ?? 'Wallet')
+                        : '${a.bank ?? 'Account'} ••${a.last4}',
+                    subtitle: switch (a.type) {
+                      'card' => 'Card',
+                      'wallet' => 'Wallet',
+                      _ => 'Bank account',
+                    },
+                    trailing: Text(
+                      money(spentOn(a.last4)),
+                      style: AscentTextStyles.tabular(
+                        AscentTextStyles.value,
+                      ).copyWith(fontSize: 15, color: t.label),
+                    ),
                   ),
-                ),
+              ],
+            ),
+          if (accounts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, left: 4),
+              child: Text(
+                'Spent on each this month',
+                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
               ),
+            ),
         ],
       ),
     );

@@ -803,7 +803,7 @@ class _ReviewSection extends ConsumerWidget {
             title: 'Nothing to check',
           )
         else
-          for (final i in items) ReviewItemCard(item: i),
+          ReviewList(items: items),
       ],
     );
   }

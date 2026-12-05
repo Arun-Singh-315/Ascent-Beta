@@ -226,7 +226,10 @@ List<Recurring> detectRecurring(List<FinanceTransaction> txns, DateTime now) {
   for (final t in txns) {
     final kind = FinEngine.lineOf(t).kind;
     if (!kind.isSpending) continue;
-    final key = t.merchantKey ?? merchantKey(t.title);
+    // The payee: the engine's merchant key, else the title as typed (not
+    // merchantKey(), which drops digits and would merge "Plan 1" and
+    // "Plan 2").
+    final key = t.merchantKey ?? t.title.trim().toLowerCase();
     if (key.isEmpty) continue;
     (groups[key] ??= []).add(t);
   }
