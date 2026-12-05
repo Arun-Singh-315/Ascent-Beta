@@ -177,7 +177,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('select_more')));
     await settle(tester);
-    expect(find.text('ORGANISE'), findsOneWidget);
+    expect(find.text('Organise'), findsOneWidget);
     await tester.ensureVisible(find.text('Split into 3 thoughts'));
     await settle(tester);
     await tester.tap(find.text('Split into 3 thoughts'));

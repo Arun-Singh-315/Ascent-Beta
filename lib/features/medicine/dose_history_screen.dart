@@ -11,9 +11,10 @@ import '../../shared/widgets/ascent_backdrop.dart';
 import 'care_design.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 
-final _doseHistoryProvider = StreamProvider.autoDispose.family<List<MedicineLog>, int>(
-  (ref, id) => ref.watch(medicineDaoProvider).watchLogsForMedicine(id),
-);
+final _doseHistoryProvider = StreamProvider.autoDispose
+    .family<List<MedicineLog>, int>(
+      (ref, id) => ref.watch(medicineDaoProvider).watchLogsForMedicine(id),
+    );
 
 class DoseHistoryScreen extends ConsumerWidget {
   const DoseHistoryScreen({super.key, required this.medicine});

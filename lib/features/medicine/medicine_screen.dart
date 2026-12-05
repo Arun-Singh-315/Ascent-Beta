@@ -1,3 +1,4 @@
+import 'missed_doses.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'care_design.dart';
 import 'care_forms.dart';
@@ -138,18 +139,12 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     HapticFeedback.lightImpact();
     final service = ref.read(medicineServiceProvider);
     try {
-      for (final l in due) {
-        await service.toggleDose(l.id, true);
-      }
+      await service.setDoses([for (final l in due) l.id], true);
       if (!mounted) return;
       showUndoSnackbar(
         context,
-        message: '${due.length} doses taken',
-        onUndo: () async {
-          for (final l in due) {
-            await service.toggleDose(l.id, false);
-          }
-        },
+        message: due.length == 1 ? 'Dose taken' : '${due.length} doses taken',
+        onUndo: () => service.setDoses([for (final l in due) l.id], false),
       );
     } catch (_) {
       if (mounted) {
@@ -1073,6 +1068,9 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                               actionLabel: 'See your medicines',
                               onAction: () => setState(() => _view = 1),
                             ),
+                          const MissedDosesRow(
+                            padding: EdgeInsets.only(bottom: 12),
+                          ),
                           if (logs.isNotEmpty)
                             MedicineDoseCards(
                               logs: logs,

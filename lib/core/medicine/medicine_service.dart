@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import '../history/history_ledger.dart';
 import 'package:intl/intl.dart';
@@ -60,6 +61,24 @@ class MedicineService {
   static String displayName(String taskTitle) {
     final i = taskTitle.indexOf(' (medicine)');
     return (i > 0 ? taskTitle.substring(0, i) : taskTitle).trim();
+  }
+
+  /// The to-do a scheduled dose keeps behind the scenes (for its alarm and
+  /// History). Lists never show these as to-dos: doses live in Medicine.
+  static bool isDoseTask(String title, String? notes) =>
+      title.contains(' (medicine) (') &&
+      (notes ?? '').contains('Medicine schedule for');
+
+  /// The dose time from its to-do title ("… — 8:00 AM") on [day].
+  static DateTime? doseTime(String title, DateTime day) {
+    final i = title.lastIndexOf(' — ');
+    if (i < 0) return null;
+    try {
+      final t = DateFormat('h:mm a').parseStrict(title.substring(i + 3).trim());
+      return DateTime(day.year, day.month, day.day, t.hour, t.minute);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// "Dolo 650 (medicine) (650 mg tablet · 1) — 8:00 AM" → "650 mg tablet · 1".
@@ -372,9 +391,19 @@ class MedicineService {
     );
   }
 
-  Future<void> toggleDose(int logId, bool taken) async {
-    await db.medicineDao.setDoseTaken(logId, taken);
-    await _alerts();
+  Future<void> toggleDose(int logId, bool taken) => setDoses([logId], taken);
+
+  /// Takes (or un-takes) several doses in one write, like every pill due
+  /// at 4 pm. Alarms update in the background, so the tap feels instant;
+  /// pending alarm work is durable and retried if this run is cut short.
+  Future<void> setDoses(List<int> logIds, bool taken) async {
+    if (logIds.isEmpty) return;
+    await db.transaction(() async {
+      for (final id in logIds) {
+        await db.medicineDao.setDoseTaken(id, taken);
+      }
+    });
+    unawaited(_alerts());
   }
 
   /// Mark dose as skipped with a clinical or personal reason (e.g. fasting, doctor advised).
