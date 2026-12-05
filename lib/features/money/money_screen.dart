@@ -1,18 +1,22 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
+import '../../core/database/app_database.dart';
+import '../../core/finance/fin_engine.dart';
 import '../../core/finance/fin_providers.dart';
+import '../../core/finance/fin_types.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/grouped_list.dart';
 import '../../shared/widgets/history_action.dart';
+import '../../shared/widgets/scroll_card.dart';
 import 'add_transaction_sheet.dart';
 import 'budgets_goals_screen.dart';
 import 'money_activity.dart';
@@ -63,88 +67,83 @@ class MoneyScreen extends ConsumerWidget {
         icon: AppIcons.add,
         onPressed: () => AddTransactionSheet.show(context),
       ),
-      body: ListView(
-        key: const ValueKey('money_scroll'),
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
-        children: [
-          AscentSegmentedControl<MoneyPeriod>(
-            key: const ValueKey('money_period'),
-            segments: const [
-              AscentSegment(value: MoneyPeriod.week, label: 'Week'),
-              AscentSegment(value: MoneyPeriod.month, label: 'Month'),
-              AscentSegment(value: MoneyPeriod.year, label: 'Year'),
+      // The summary stays put; Categories and Activity live in one card
+      // that fills the rest of the screen and scrolls inside (no endless
+      // page, no charts: the numbers themselves, well laid out).
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final top = <Widget>[
+            AscentSegmentedControl<MoneyPeriod>(
+              key: const ValueKey('money_period'),
+              segments: const [
+                AscentSegment(value: MoneyPeriod.week, label: 'Week'),
+                AscentSegment(value: MoneyPeriod.month, label: 'Month'),
+                AscentSegment(value: MoneyPeriod.year, label: 'Year'),
+              ],
+              selected: period,
+              onChanged: (p) {
+                HapticFeedback.selectionClick();
+                ref.read(moneyPeriodProvider.notifier).set(p);
+              },
+            ),
+            const SizedBox(height: 12),
+            _Hero(o: o, period: period),
+            const SizedBox(height: 12),
+            const _Shortcuts(),
+            if (reviews.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _Found(count: reviews.length, spentMinor: foundSpent),
             ],
-            selected: period,
-            onChanged: (p) {
-              HapticFeedback.selectionClick();
-              ref.read(moneyPeriodProvider.notifier).set(p);
-            },
-          ),
-          const SizedBox(height: 24),
-          _Hero(o: o, period: period),
-          if (reviews.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            _Found(count: reviews.length, spentMinor: foundSpent),
-          ],
-          const SizedBox(height: 28),
-          if (txns.isEmpty && reviews.isEmpty)
-            EmptyState(
-              key: const ValueKey('money_empty'),
-              icon: AppIcons.accountBalanceWallet,
-              title: 'Your money, at a glance',
-              subtitle:
-                  'Add what you spend, or let Ascent read your bank SMS and payment apps for you.',
-              actionLabel: 'Add an expense',
-              onAction: () => AddTransactionSheet.show(context),
-            )
-          else ...[
-            AscentCard.solid(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: _Chart(o: o, period: period),
-            ),
-            const SizedBox(height: 28),
-            _Heading(
-              'Where your money goes',
-              action: 'All',
-              actionKey: 'money_categories_all',
-              onAction: () => pushMoney(context, const MoneyCategoriesScreen()),
-            ),
-            const SizedBox(height: 4),
-            if (o.now.byCategory.isEmpty)
-              const EmptyState.inline(
-                icon: AppIcons.pieChartOutline,
-                title: 'No spending in this period',
-              )
-            else
-              CategoryBars(
-                summary: o.now,
-                limit: 4,
-                onTap: (c) =>
-                    pushMoney(context, MoneyTransactionsScreen(category: c)),
-              ),
-            const SizedBox(height: 24),
-            _Heading(
-              'Activity',
-              action: 'See all',
-              actionKey: 'money_activity_all',
-              onAction: () =>
-                  pushMoney(context, const MoneyTransactionsScreen()),
-            ),
-            if (o.current.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: EmptyState.inline(
-                  icon: AppIcons.receiptLong,
-                  title: 'Nothing in this period yet',
+            const SizedBox(height: 12),
+          ];
+          final empty = txns.isEmpty && reviews.isEmpty;
+          const pad = EdgeInsets.fromLTRB(16, 4, 16, 96);
+          if (empty) {
+            return ListView(
+              key: const ValueKey('money_scroll'),
+              physics: const BouncingScrollPhysics(),
+              padding: pad,
+              children: [
+                ...top,
+                const SizedBox(height: 12),
+                EmptyState(
+                  key: const ValueKey('money_empty'),
+                  icon: AppIcons.accountBalanceWallet,
+                  title: 'Your money, at a glance',
+                  subtitle:
+                      'Add what you spend, or let Ascent read your bank SMS and payment apps for you.',
+                  actionLabel: 'Add an expense',
+                  onAction: () => AddTransactionSheet.show(context),
                 ),
-              )
-            else
-              MoneyDayGroups(txns: o.current, limit: 8),
-          ],
-          const SizedBox(height: 28),
-          const _More(),
-        ],
+              ],
+            );
+          }
+          // Tall screens: the card takes the rest and scrolls inside. Short
+          // screens or big text: the page scrolls and the card is capped.
+          final roomy =
+              box.maxHeight >= 640 &&
+              MediaQuery.textScalerOf(context).scale(1) < 1.4;
+          final card = _MoneyLists(o: o, fill: roomy);
+          if (roomy) {
+            return Padding(
+              key: const ValueKey('money_scroll'),
+              padding: pad.copyWith(bottom: 88),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ...top,
+                  Expanded(child: card),
+                ],
+              ),
+            );
+          }
+          return ListView(
+            key: const ValueKey('money_scroll'),
+            physics: const BouncingScrollPhysics(),
+            padding: pad,
+            children: [...top, card],
+          );
+        },
       ),
     );
   }
@@ -427,153 +426,25 @@ class _Found extends StatelessWidget {
   }
 }
 
-class _Chart extends StatelessWidget {
-  const _Chart({required this.o, required this.period});
-  final MoneyOverview o;
-  final MoneyPeriod period;
+/// Budgets, bills, accounts and automatic money: four even shortcuts, so
+/// they are one tap away without scrolling to the bottom.
+class _Shortcuts extends StatelessWidget {
+  const _Shortcuts();
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final maxV = o.bars.fold<int>(0, (a, b) => b > a ? b : a);
-    final top = maxV == 0 ? 1.0 : maxV * 1.15;
-    final now = DateTime.now();
-    final current = switch (period) {
-      MoneyPeriod.week => now.weekday - 1,
-      MoneyPeriod.month => now.day - 1,
-      MoneyPeriod.year => now.month - 1,
-    };
-    final every = o.bars.length > 12 ? 5 : 1;
-    return Semantics(
-      label: 'Spending chart',
-      child: SizedBox(
-        key: const ValueKey('money_chart'),
-        height: 150,
-        child: BarChart(
-          BarChartData(
-            maxY: top,
-            alignment: BarChartAlignment.spaceBetween,
-            gridData: const FlGridData(show: false),
-            borderData: FlBorderData(show: false),
-            titlesData: FlTitlesData(
-              leftTitles: const AxisTitles(),
-              rightTitles: const AxisTitles(),
-              topTitles: const AxisTitles(),
-              bottomTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: 22,
-                  getTitlesWidget: (v, meta) {
-                    final i = v.toInt();
-                    if (i % every != 0 && i != o.bars.length - 1) {
-                      return const SizedBox.shrink();
-                    }
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        o.barLabels[i],
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.labelTertiary,
-                          fontSize: 11,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            barTouchData: BarTouchData(
-              touchTooltipData: BarTouchTooltipData(
-                getTooltipColor: (_) => t.raised,
-                getTooltipItem: (g, gi, rod, ri) => BarTooltipItem(
-                  money(rod.toY.round()),
-                  AscentTextStyles.meta.copyWith(
-                    color: t.label,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-            barGroups: [
-              for (final (i, v) in o.bars.indexed)
-                BarChartGroupData(
-                  x: i,
-                  barRods: [
-                    BarChartRodData(
-                      toY: v.toDouble(),
-                      width: o.bars.length > 12 ? 6 : 14,
-                      borderRadius: BorderRadius.circular(4),
-                      color: i == current
-                          ? t.action
-                          : t.action.withValues(alpha: .35),
-                      // Tracks only when bars are few (week, year); a
-                      // month of empty tracks reads as noise.
-                      backDrawRodData: BackgroundBarChartRodData(
-                        show: o.bars.length <= 12,
-                        toY: top,
-                        color: t.recessed.withValues(alpha: .5),
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 300),
-        ),
-      ),
-    );
-  }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.title, {this.action, this.actionKey, this.onAction});
-  final String title;
-  final String? action, actionKey;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: AscentTextStyles.section.copyWith(color: t.label),
-          ),
-        ),
-        if (action != null)
-          AscentButton.ghost(
-            key: actionKey == null ? null : ValueKey(actionKey),
-            label: action!,
-            compact: true,
-            onPressed: onAction,
-          ),
-      ],
-    );
-  }
-}
-
-/// The rest of Money, one tap away.
-class _More extends StatelessWidget {
-  const _More();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final rows = <(String, IconData, String, Widget Function())>[
+    final items = <(String, IconData, String, Widget Function())>[
       (
         'money_more_budgets',
         AppIcons.savings,
-        'Budgets & goals',
+        'Budgets',
         () => const BudgetsGoalsScreen(),
       ),
       (
         'money_more_subs',
         AppIcons.repeat,
-        'Subscriptions & bills',
+        'Bills',
         () => const MoneySubscriptionsScreen(),
       ),
       (
@@ -585,44 +456,267 @@ class _More extends StatelessWidget {
       (
         'money_more_sources',
         AppIcons.inbox,
-        'Automatic money',
+        'Automatic',
         () => const MoneySourcesScreen(),
       ),
     ];
-    return AscentCard.solid(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Column(
-        children: [
-          for (final (i, r) in rows.indexed) ...[
-            if (i > 0)
-              Divider(height: 1, thickness: 1, indent: 36, color: t.separator),
-            InkWell(
-              key: ValueKey(r.$1),
-              onTap: () => pushMoney(context, r.$4()),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 52),
-                child: Row(
+    return Row(
+      children: [
+        for (final (i, it) in items.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: it.$3,
+              excludeSemantics: true,
+              child: AscentCard.solid(
+                key: ValueKey(it.$1),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                onTap: () => pushMoney(context, it.$4()),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(r.$2, size: 20, color: t.labelSecondary),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Text(
-                        r.$3,
-                        style: AscentTextStyles.row.copyWith(color: t.label),
+                    Icon(it.$2, size: 20, color: t.action),
+                    const SizedBox(height: 4),
+                    Text(
+                      it.$3,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.label,
+                        fontWeight: FontWeight.w600,
                       ),
-                    ),
-                    Icon(
-                      AppIcons.chevronRight,
-                      size: 18,
-                      color: t.labelTertiary,
                     ),
                   ],
                 ),
               ),
             ),
-          ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+enum _ListMode { categories, activity }
+
+/// One card, two views: spending by category (tap a category to open its
+/// payments right there) and every payment by day. Scrolls inside.
+class _MoneyLists extends StatefulWidget {
+  const _MoneyLists({required this.o, required this.fill});
+  final MoneyOverview o;
+  final bool fill;
+
+  @override
+  State<_MoneyLists> createState() => _MoneyListsState();
+}
+
+class _MoneyListsState extends State<_MoneyLists> {
+  var _mode = _ListMode.categories;
+  final _open = <String>{};
+
+  List<Widget Function()> _categoryRows(BuildContext context) {
+    final o = widget.o;
+    final byCat = <String, List<FinanceTransaction>>{};
+    for (final x in o.current) {
+      final l = FinEngine.lineOf(x);
+      if (!l.kind.isSpending) continue;
+      (byCat[l.category] ??= []).add(x);
+    }
+    final total = o.now.byCategory.values.fold<int>(0, (a, b) => a + b);
+    final rows = <Widget Function()>[];
+    for (final e in o.now.byCategory.entries) {
+      final list = byCat[e.key] ?? const <FinanceTransaction>[];
+      final open = _open.contains(e.key);
+      rows.add(
+        () => _CategoryHeader(
+          key: ValueKey('money_category_${e.key}'),
+          category: e.key,
+          amountMinor: e.value,
+          share: total == 0 ? 0 : (e.value * 100 / total).round(),
+          count: list.length,
+          open: open,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => open ? _open.remove(e.key) : _open.add(e.key));
+          },
+        ),
+      );
+      if (open) {
+        for (final x in list.take(6)) {
+          rows.add(() => MoneyTxnRow(tx: x, showDate: true));
+        }
+        if (list.length > 6) {
+          rows.add(
+            () => _SeeAll(
+              label: 'All ${list.length} in ${e.key}',
+              onTap: () =>
+                  pushMoney(context, MoneyTransactionsScreen(category: e.key)),
+            ),
+          );
+        }
+      }
+    }
+    return rows;
+  }
+
+  List<Widget Function()> _activityRows(BuildContext context) {
+    final now = DateTime.now();
+    final days = <DateTime, List<FinanceTransaction>>{};
+    for (final x in widget.o.current) {
+      (days[DateTime(x.date.year, x.date.month, x.date.day)] ??= []).add(x);
+    }
+    return [
+      for (final d in days.entries) ...[
+        () => ScrollCardSection(
+          title: dayLabel(d.key, now),
+          count: d.value.length,
+        ),
+        for (final x in d.value) () => MoneyTxnRow(tx: x),
+      ],
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final rows = _mode == _ListMode.categories
+        ? _categoryRows(context)
+        : _activityRows(context);
+    final list = ScrollCard(
+      key: ValueKey('money_list_${_mode.name}'),
+      bare: true,
+      fill: widget.fill,
+      maxHeight: widget.fill ? null : 460,
+      dividerIndent: 66,
+      itemCount: rows.length,
+      itemBuilder: (_, i) => rows[i](),
+      empty: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          'Nothing in this period yet',
+          textAlign: TextAlign.center,
+          style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
+        ),
+      ),
+    );
+    return AscentCard.solid(
+      key: const ValueKey('money_lists'),
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        mainAxisSize: widget.fill ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AscentSegmentedControl<_ListMode>(
+                    key: const ValueKey('money_list_mode'),
+                    segments: const [
+                      AscentSegment(
+                        value: _ListMode.categories,
+                        label: 'Categories',
+                      ),
+                      AscentSegment(
+                        value: _ListMode.activity,
+                        label: 'Activity',
+                      ),
+                    ],
+                    selected: _mode,
+                    onChanged: (m) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _mode = m);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 4),
+                AscentButton.icon(
+                  key: ValueKey(
+                    _mode == _ListMode.categories
+                        ? 'money_categories_all'
+                        : 'money_activity_all',
+                  ),
+                  icon: AppIcons.openInNew,
+                  tooltip: _mode == _ListMode.categories
+                      ? 'All categories'
+                      : 'All payments, with search',
+                  onPressed: () => pushMoney(
+                    context,
+                    _mode == _ListMode.categories
+                        ? const MoneyCategoriesScreen()
+                        : const MoneyTransactionsScreen(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: t.separator),
+          if (widget.fill) Expanded(child: list) else list,
         ],
       ),
     );
   }
+}
+
+/// A category in the list: tile, name, how many payments and its share,
+/// the amount, and a chevron that opens its payments.
+class _CategoryHeader extends StatelessWidget {
+  const _CategoryHeader({
+    super.key,
+    required this.category,
+    required this.amountMinor,
+    required this.share,
+    required this.count,
+    required this.open,
+    required this.onTap,
+  });
+  final String category;
+  final int amountMinor, share, count;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return GroupedRow(
+      leading: CategoryTile(category, size: 38),
+      title: category,
+      subtitle:
+          '$count ${count == 1 ? 'payment' : 'payments'} · $share% of spending',
+      semanticLabel: '$category, ${money(amountMinor)}, $share%',
+      onTap: onTap,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GroupedRow.value(context, money(amountMinor)),
+          const SizedBox(width: 4),
+          AnimatedRotation(
+            turns: open ? .25 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: Icon(
+              AppIcons.chevronRight,
+              size: 18,
+              color: t.labelTertiary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SeeAll extends StatelessWidget {
+  const _SeeAll({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Center(
+      child: AscentButton.ghost(label: label, onPressed: onTap),
+    ),
+  );
 }

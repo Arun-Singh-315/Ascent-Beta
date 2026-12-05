@@ -116,6 +116,25 @@ void main() {
         // The daily allowance that keeps the month on budget.
         expect(find.byKey(const ValueKey('money_per_day')), findsOneWidget);
 
+        // Payments live under Activity in the Money list card.
+        await tester.scrollUntilVisible(
+          find.text('Activity'),
+          200,
+          scrollable: find
+              .byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+              )
+              .first,
+        );
+        await tester.runAsync(
+          () => Scrollable.ensureVisible(
+            tester.element(find.text('Activity').last),
+            alignment: .3,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text('Activity').last);
+        await tester.pump(const Duration(milliseconds: 300));
         final scrollable = find
             .byWidgetPredicate(
               (w) => w is Scrollable && w.axisDirection == AxisDirection.down,

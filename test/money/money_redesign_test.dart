@@ -96,7 +96,7 @@ void main() {
           type: 'transfer',
           kind: 'transfer',
         ),
-        _tx(6, 'Last month', 2200, DateTime(2026, 11, 20)),
+        _tx(6, 'Last month', 2200, DateTime(2026, 11, 10)),
       ], monthlyBudget: 15000);
       expect(o.now.spentMinor, 110000);
       expect(o.now.incomeMinor, 5000000);
@@ -299,7 +299,6 @@ void main() {
         );
         expect(find.byKey(const ValueKey('money_found')), findsOneWidget);
         expect(find.text('1 payment to check'), findsOneWidget);
-        expect(find.byKey(const ValueKey('money_chart')), findsOneWidget);
         expect(
           find.byKey(const ValueKey('money_category_Food & Dining')),
           findsOneWidget,

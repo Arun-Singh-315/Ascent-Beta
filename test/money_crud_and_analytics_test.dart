@@ -167,6 +167,18 @@ void main() {
 
         expect(tester.takeException(), isNull);
 
+        // Payments live under Activity in the Money list card.
+        await tester.scrollUntilVisible(
+          find.text('Activity'),
+          200,
+          scrollable: find
+              .byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+              )
+              .first,
+        );
+        await tester.tap(find.text('Activity').last);
+        await tester.pump(const Duration(milliseconds: 300));
         final scrollable = find
             .byWidgetPredicate(
               (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
@@ -181,10 +193,6 @@ void main() {
 
         // The row opens Edit / Change category / Delete.
         expect(itemFinder, findsWidgets);
-        expect(
-          find.byKey(const ValueKey('money_category_Food & Dining')),
-          findsOneWidget,
-        );
         // Clear of the floating Add button before tapping.
         final row = find.ancestor(
           of: itemFinder.first,
