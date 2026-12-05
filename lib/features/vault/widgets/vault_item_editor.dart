@@ -299,7 +299,7 @@ class _VaultItemEditorState extends ConsumerState<VaultItemEditor> {
     return e.isEmpty;
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool another = false}) async {
     if (_saving || !_validate()) return;
     setState(() => _saving = true);
     HapticFeedback.lightImpact();
@@ -375,6 +375,21 @@ class _VaultItemEditorState extends ConsumerState<VaultItemEditor> {
       );
     }
     if (!mounted) return;
+    if (another) {
+      // Ready for the next one of the same kind: fields cleared, focus on
+      // the first field.
+      for (final c in _all) {
+        c.clear();
+      }
+      setState(() {
+        _media.clear();
+        _skin = null;
+        _saving = false;
+        _errors.clear();
+      });
+      AscentSnackBar.show(context, message: '$title saved. Add the next one.');
+      return;
+    }
     Navigator.of(context).pop();
     AscentSnackBar.show(context, message: 'Saved to Vault');
   }
@@ -455,13 +470,30 @@ class _VaultItemEditorState extends ConsumerState<VaultItemEditor> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: AscentButton.primary(
-                key: const ValueKey('vault_save'),
-                label: editing ? 'Save changes' : 'Save to Vault',
-                icon: AppIcons.lock,
-                expanded: true,
-                loading: _saving,
-                onPressed: _saving ? null : _save,
+              child: Row(
+                children: [
+                  if (!editing) ...[
+                    Expanded(
+                      child: AscentButton.tonal(
+                        key: const ValueKey('vault_save_another'),
+                        label: 'Save, add another',
+                        expanded: true,
+                        onPressed: _saving ? null : () => _save(another: true),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: AscentButton.primary(
+                      key: const ValueKey('vault_save'),
+                      label: editing ? 'Save changes' : 'Save',
+                      icon: AppIcons.lock,
+                      expanded: true,
+                      loading: _saving,
+                      onPressed: _saving ? null : _save,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
