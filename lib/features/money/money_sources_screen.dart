@@ -6,7 +6,9 @@ import 'package:intl/intl.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
+import '../../core/finance/fin_gmail_sync.dart';
 import '../../core/finance/fin_notification_sync.dart';
+import '../../core/providers/settings_provider.dart';
 import '../../core/finance/fin_providers.dart';
 import '../../core/finance/fin_sms_sync.dart';
 import '../../shared/icons/app_icons.dart';
@@ -43,6 +45,12 @@ class MoneySourcesScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           const _AlertsCard(),
           const SizedBox(height: 16),
+          // Gmail only in builds with a Google client set up: no dead
+          // button otherwise.
+          if (ref.watch(gmailGatewayProvider).available) ...[
+            const _GmailCard(),
+            const SizedBox(height: 16),
+          ],
           const _PhotosCard(),
           const SizedBox(height: 28),
           _ReviewSection(items: reviews),
@@ -527,6 +535,142 @@ class _AlertsCardState extends ConsumerState<_AlertsCard>
               AscentButton.ghost(
                 key: const ValueKey('money_alerts_turn_off'),
                 label: 'Turn off',
+                onPressed: _busy ? null : _turnOff,
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Bank and payment alert emails from Gmail (online, optional).
+class _GmailCard extends ConsumerStatefulWidget {
+  const _GmailCard();
+
+  @override
+  ConsumerState<_GmailCard> createState() => _GmailCardState();
+}
+
+class _GmailCardState extends ConsumerState<_GmailCard> {
+  int _days = 90;
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function(FinGmailSync s) job) async {
+    setState(() => _busy = true);
+    try {
+      await job(await ref.read(finGmailSyncProvider.future));
+    } catch (_) {
+      if (mounted) {
+        AscentSnackBar.error(
+          context,
+          message: 'Could not reach Gmail. Try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _turnOff() async {
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Disconnect Gmail',
+      actions: const [
+        AscentAction('off', 'Disconnect', AppIcons.pause),
+        AscentAction(
+          'forget',
+          'Disconnect and delete read emails',
+          AppIcons.delete,
+        ),
+      ],
+    );
+    if (pick == null) return;
+    await _run((s) => s.turnOff(forget: pick == 'forget'));
+    if (mounted) {
+      AscentSnackBar.show(
+        context,
+        message: 'Gmail disconnected. Your payments stay.',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(finGmailStateProvider).value;
+    final on = state?.enabled ?? false;
+    final account = ref
+        .read(sharedPreferencesProvider)
+        .getString(FinGmailSync.accountKey);
+    return _SourceFrame(
+      key: const ValueKey('money_gmail_card'),
+      icon: AppIcons.inbox,
+      title: on && account != null ? 'Gmail · $account' : 'Gmail',
+      statusKey: 'money_gmail_status',
+      status: _sourceStatus(state),
+      problem: on && state?.lastError != null,
+      lines: const [
+        'Reads only bank and payment alert emails: the sender, subject and a short preview. Read-only; nothing is sent or changed.',
+        'Each payment is counted once, even when the SMS says the same.',
+        'Needs internet. Your Gmail password is never asked for or stored.',
+      ],
+      children: [
+        if (!on) ...[
+          AscentSegmentedControl<int>(
+            key: const ValueKey('money_gmail_range'),
+            segments: const [
+              AscentSegment(value: 30, label: 'Month'),
+              AscentSegment(value: 90, label: '3 months'),
+              AscentSegment(value: 180, label: '6 months'),
+            ],
+            selected: _days,
+            onChanged: (v) => setState(() => _days = v),
+          ),
+          const SizedBox(height: 14),
+          AscentButton.primary(
+            key: const ValueKey('money_gmail_connect'),
+            label: 'Connect Gmail',
+            expanded: true,
+            loading: _busy,
+            onPressed: _busy
+                ? null
+                : () => _run((s) async {
+                    final r = await s.turnOn(days: _days);
+                    if (!context.mounted) return;
+                    if (r == null) {
+                      AscentSnackBar.show(context, message: 'Gmail stays off.');
+                    } else {
+                      _reportSync(context, r);
+                    }
+                  }),
+          ),
+        ] else
+          Row(
+            children: [
+              Expanded(
+                child: AscentButton.tonal(
+                  key: const ValueKey('money_gmail_check'),
+                  label: state?.lastError == 'Sign in to Gmail again'
+                      ? 'Sign in again'
+                      : 'Check now',
+                  icon: AppIcons.refresh,
+                  loading: _busy,
+                  onPressed: _busy
+                      ? null
+                      : () => _run((s) async {
+                          final r = state?.lastError == 'Sign in to Gmail again'
+                              ? await s.reconnect()
+                              : await s.sync();
+                          if (r != null && context.mounted) {
+                            _reportSync(context, r);
+                          }
+                        }),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AscentButton.ghost(
+                key: const ValueKey('money_gmail_off'),
+                label: 'Disconnect',
                 onPressed: _busy ? null : _turnOff,
               ),
             ],

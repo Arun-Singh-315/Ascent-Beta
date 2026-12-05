@@ -65,41 +65,45 @@ class FinPhotoImport {
 
   Future<PhotoImportReport> readAll(List<String> paths) async {
     var toCheck = 0, joined = 0, unreadable = 0, again = 0;
-    for (final path in paths) {
-      final file = File(path);
-      final bytes = await file.readAsBytes();
-      final id = 'photo:${sha256.convert(bytes)}';
-      String text;
-      try {
-        text = await reader.read(path);
-      } catch (_) {
-        unreadable++;
-        continue;
-      }
-      if (text.trim().isEmpty) {
-        unreadable++;
-        continue;
-      }
-      final taken = await file.lastModified();
-      final r = await engine.ingest(
-        FinRawInput(
-          source: FinSource.receipt,
-          sourceRecordId: id,
-          sender: 'Photo',
-          body: text,
-          receivedAt: taken,
-        ),
-      );
-      switch (r.outcome) {
-        case FinOutcome.review:
-          toCheck++;
-        case FinOutcome.linked || FinOutcome.created:
-          joined++;
-        case FinOutcome.alreadySeen || FinOutcome.duplicateMessage:
-          again++;
-        case FinOutcome.ignored || FinOutcome.failed:
+    try {
+      for (final path in paths) {
+        final file = File(path);
+        final bytes = await file.readAsBytes();
+        final id = 'photo:${sha256.convert(bytes)}';
+        String text;
+        try {
+          text = await reader.read(path);
+        } catch (_) {
           unreadable++;
+          continue;
+        }
+        if (text.trim().isEmpty) {
+          unreadable++;
+          continue;
+        }
+        final taken = await file.lastModified();
+        final r = await engine.ingest(
+          FinRawInput(
+            source: FinSource.receipt,
+            sourceRecordId: id,
+            sender: 'Photo',
+            body: text,
+            receivedAt: taken,
+          ),
+        );
+        switch (r.outcome) {
+          case FinOutcome.review:
+            toCheck++;
+          case FinOutcome.linked || FinOutcome.created:
+            joined++;
+          case FinOutcome.alreadySeen || FinOutcome.duplicateMessage:
+            again++;
+          case FinOutcome.ignored || FinOutcome.failed:
+            unreadable++;
+        }
       }
+    } finally {
+      await reader.close();
     }
     await db
         .into(db.finSourceTable)

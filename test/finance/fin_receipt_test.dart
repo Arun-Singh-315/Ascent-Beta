@@ -94,6 +94,9 @@ class FakeReader implements ReceiptReader {
     if (t == null) throw StateError('unreadable');
     return t;
   }
+
+  @override
+  Future<void> close() async {}
 }
 
 class FakePicker implements PhotoPicker {

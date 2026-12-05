@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
 import 'fin_parser.dart';
@@ -8,18 +6,27 @@ import 'fin_types.dart';
 /// Reads the text in a photo, on the phone.
 abstract class ReceiptReader {
   Future<String> read(String imagePath);
+
+  /// Frees the model after a batch.
+  Future<void> close() async {}
 }
 
-/// Google ML Kit text recognition (Latin script), fully on device.
+/// Google ML Kit text recognition (Latin script), fully on device. The
+/// model loads only when the user picks photos, once per batch, runs on
+/// ML Kit's own threads (never the screen's), and is freed right after.
 class MlKitReceiptReader implements ReceiptReader {
+  TextRecognizer? _r;
+
   @override
   Future<String> read(String imagePath) async {
-    final r = TextRecognizer(script: TextRecognitionScript.latin);
-    try {
-      return (await r.processImage(InputImage.fromFile(File(imagePath)))).text;
-    } finally {
-      await r.close();
-    }
+    final r = _r ??= TextRecognizer(script: TextRecognitionScript.latin);
+    return (await r.processImage(InputImage.fromFilePath(imagePath))).text;
+  }
+
+  @override
+  Future<void> close() async {
+    await _r?.close();
+    _r = null;
   }
 }
 

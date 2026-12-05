@@ -7,6 +7,7 @@ import '../providers/database_provider.dart';
 import '../providers/settings_provider.dart';
 import 'fin_cipher.dart';
 import 'fin_engine.dart';
+import 'fin_gmail_sync.dart';
 import 'fin_notification_sync.dart';
 import 'fin_photo_import.dart';
 import 'fin_receipt.dart';
@@ -89,6 +90,27 @@ final finPhotoStateProvider = StreamProvider<FinSourceState?>((ref) {
   return (db.select(
     db.finSourceTable,
   )..where((s) => s.source.equals(FinSource.receipt.name))).watchSingleOrNull();
+});
+
+/// Gmail, read-only (a fake in tests).
+final gmailGatewayProvider = Provider<GmailGateway>(
+  (ref) => DeviceGmailGateway(),
+);
+
+final finGmailSyncProvider = FutureProvider<FinGmailSync>(
+  (ref) async => FinGmailSync(
+    ref.watch(databaseProvider),
+    await ref.watch(finEngineProvider.future),
+    ref.watch(gmailGatewayProvider),
+    ref.watch(sharedPreferencesProvider),
+  ),
+);
+
+final finGmailStateProvider = StreamProvider<FinSourceState?>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(
+    db.finSourceTable,
+  )..where((s) => s.source.equals(FinSource.email.name))).watchSingleOrNull();
 });
 
 /// SMS on/off, checkpoint and last result.
