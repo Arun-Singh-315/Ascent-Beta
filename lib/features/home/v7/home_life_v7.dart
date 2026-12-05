@@ -335,16 +335,12 @@ class _WaterPanelState extends ConsumerState<_WaterPanel> {
     final t = context.tokens;
     final ml = ref.watch(todayWaterMlStreamProvider).value ?? 0;
     final goal = ref.watch(dailyWaterGoalStreamProvider).value ?? 2000;
-    final logs = ref.watch(todayWaterLogsStreamProvider).value ?? const [];
     final behind = hydrationBehindMl(
       now: DateTime.now(),
       drankMl: ml,
       goalMl: goal,
     );
     final progress = goal == 0 ? 0.0 : (ml / goal).clamp(0.0, 1.0);
-    final buckets = dayBuckets([
-      for (final l in logs) (l.timestamp, l.amountMl),
-    ]);
     final reduce = MediaQuery.disableAnimationsOf(context);
     return _Panel(
       id: 'water',
@@ -385,9 +381,9 @@ class _WaterPanelState extends ConsumerState<_WaterPanel> {
               ],
             )
           else ...[
-            const SizedBox(height: 12),
-            // Number, pace and buttons on the left, the glass on the right,
-            // both the same height: no empty gap above the number.
+            const SizedBox(height: 8),
+            // The amount and how you're doing on the left, one-tap logs on
+            // the right, today's progress as one slim line underneath.
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -400,7 +396,7 @@ class _WaterPanelState extends ConsumerState<_WaterPanel> {
                         unit: ' / ${litres(goal)} L',
                         color: t.water,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       if (ml >= goal && goal > 0)
                         _Line('Goal reached', color: t.success, bold: true)
                       else if (behind != null)
@@ -409,58 +405,53 @@ class _WaterPanelState extends ConsumerState<_WaterPanel> {
                           color: t.warning,
                           bold: true,
                         )
-                      else if (ml > 0)
-                        _Line('On pace', color: t.success, bold: true)
                       else
-                        const _Line('Nothing yet today'),
-                      const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          AscentSmallButton.filled(
-                            key: const ValueKey('home_bento_water_add'),
-                            label: '+250 ml',
-                            semanticLabel: 'Log 250 ml of water',
-                            onPressed: _saving ? null : () => _log(250),
-                          ),
-                          AscentSmallButton(
-                            key: const ValueKey('home_bento_water_add_500'),
-                            label: '+500 ml',
-                            semanticLabel: 'Log 500 ml of water',
-                            onPressed: _saving ? null : () => _log(500),
-                          ),
-                        ],
-                      ),
+                        _Line('On pace', color: t.success, bold: true),
                     ],
                   ),
                 ),
-                const SizedBox(width: 16),
-                Semantics(
-                  label: '${(progress * 100).round()}% of today’s water',
-                  child: SizedBox(
-                    width: 64,
-                    height: 104,
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: progress),
-                      duration: Duration(milliseconds: reduce ? 0 : 700),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, v, _) => CustomPaint(
-                        painter: _GlassPainter(
-                          fill: v,
-                          color: t.water,
-                          track: t.lineFaint,
-                        ),
-                      ),
+                const SizedBox(width: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    AscentSmallButton(
+                      key: const ValueKey('home_bento_water_add_500'),
+                      label: '+500',
+                      semanticLabel: 'Log 500 ml of water',
+                      onPressed: _saving ? null : () => _log(500),
                     ),
-                  ),
+                    AscentSmallButton.filled(
+                      key: const ValueKey('home_bento_water_add'),
+                      label: '+250',
+                      semanticLabel: 'Log 250 ml of water',
+                      color: t.water,
+                      onPressed: _saving ? null : () => _log(250),
+                    ),
+                  ],
                 ),
               ],
             ),
-            if (buckets.any((v) => v > 0)) ...[
-              const SizedBox(height: 16),
-              _Bars(values: buckets, color: t.water),
-            ],
+            const SizedBox(height: 12),
+            Semantics(
+              label: '${(progress * 100).round()}% of today’s water',
+              excludeSemantics: true,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: progress),
+                  duration: Duration(milliseconds: reduce ? 0 : 500),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, v, _) => LinearProgressIndicator(
+                    value: v,
+                    minHeight: 6,
+                    color: t.water,
+                    backgroundColor: t.lineFaint,
+                  ),
+                ),
+              ),
+            ),
           ],
         ],
       ),
@@ -470,119 +461,6 @@ class _WaterPanelState extends ConsumerState<_WaterPanel> {
 
 /// "1,300 ml" (thousands grouped).
 String _ml(int ml) => '${NumberFormat.decimalPattern('en_IN').format(ml)} ml';
-
-/// A tumbler with a rounded base that fills from the bottom, with a soft
-/// wave on the water.
-class _GlassPainter extends CustomPainter {
-  _GlassPainter({required this.fill, required this.color, required this.track});
-  final double fill;
-  final Color color, track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final glass = Path()
-      ..moveTo(4, 2)
-      ..lineTo(w - 4, 2)
-      ..lineTo(w - 9, h - 10)
-      ..quadraticBezierTo(w - 10, h - 2, w - 18, h - 2)
-      ..lineTo(18, h - 2)
-      ..quadraticBezierTo(10, h - 2, 9, h - 10)
-      ..close();
-    canvas.drawPath(glass, Paint()..color = track.withValues(alpha: .6));
-    if (fill > 0) {
-      final top = 2 + (h - 4) * (1 - fill);
-      final water = Path()..moveTo(0, top);
-      for (var x = 0.0; x <= w; x += 2) {
-        water.lineTo(x, top + math.sin(x / w * math.pi * 2) * 2);
-      }
-      water
-        ..lineTo(w, h)
-        ..lineTo(0, h)
-        ..close();
-      canvas
-        ..save()
-        ..clipPath(glass)
-        ..drawPath(
-          water,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [color.withValues(alpha: .55), color],
-            ).createShader(Offset(0, top) & Size(w, h - top)),
-        )
-        ..restore();
-    }
-    canvas.drawPath(
-      glass,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = color.withValues(alpha: .8),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_GlassPainter old) =>
-      old.fill != fill || old.color != color;
-}
-
-/// Nine two-hour bars from 6:00 to midnight with four hour marks.
-class _Bars extends StatelessWidget {
-  const _Bars({required this.values, required this.color});
-  final List<double> values;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final max = values.fold<double>(0, (a, b) => b > a ? b : a);
-    return Semantics(
-      label: 'Today by time of day',
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 40,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final (i, v) in values.indexed) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
-                    child: Container(
-                      height: max == 0 ? 4 : 4 + 36 * (v / max),
-                      decoration: BoxDecoration(
-                        color: v == 0 ? t.lineFaint : color,
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final h in const ['6 am', '12', '6 pm', '12'])
-                Text(
-                  h,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.labelTertiary,
-                    fontSize: 11,
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 // Medicine ---------------------------------------------------------------------
 
@@ -1092,17 +970,10 @@ class _MoneyPanel extends ConsumerWidget {
     final today = ref.watch(todaySpendingStreamProvider).value ?? 0;
     final month = ref.watch(currentMonthSpendingStreamProvider).value ?? 0;
     final budget = ref.watch(overallBudgetStreamProvider).value;
-    final recent =
-        ref.watch(recentTransactionsStreamProvider).value ??
-        const <FinanceTransaction>[];
     final limit = budget != null && budget.monthlyLimit > 0
         ? budget.monthlyLimit
         : null;
     final over = limit != null && month > limit;
-    final top = _byCategory(
-      recent,
-    ).where((c) => c.$1 != 'Income').take(3).toList();
-    final topMax = top.isEmpty ? 0.0 : top.first.$2;
     return _Panel(
       id: 'money',
       color: t.money,
@@ -1115,7 +986,7 @@ class _MoneyPanel extends ConsumerWidget {
             title: 'Money',
             route: '/money',
           ),
-          if (today == 0 && month == 0 && top.isEmpty)
+          if (today == 0 && month == 0)
             HomeEmpty(
               key: const ValueKey('home_money_empty'),
               glyph: AscentGlyph.money,
@@ -1154,53 +1025,6 @@ class _MoneyPanel extends ConsumerWidget {
                 ),
               ),
             ],
-            if (top.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              // Where it went: the top categories this month.
-              for (final (name, total, _) in top)
-                Padding(
-                  key: ValueKey('home_money_cat_$name'),
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 4,
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.label,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 3,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(3),
-                          child: SizedBox(
-                            height: 5,
-                            child: LinearProgressIndicator(
-                              value: topMax == 0 ? 0 : total / topMax,
-                              color: t.money.withValues(alpha: .7),
-                              backgroundColor: Colors.transparent,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        rupees(total),
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.labelSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
             // Side by side, actions line up at the bottom of both panels.
             if (_Unpadded.of(context)) const Spacer(),
             const SizedBox(height: 10),
@@ -1217,27 +1041,4 @@ class _MoneyPanel extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// This month's spending by category, biggest first, with each total;
-/// income sits in its own group at the end.
-List<(String, double, List<FinanceTransaction>)> _byCategory(
-  List<FinanceTransaction> txns,
-) {
-  final now = DateTime.now();
-  final spend = <String, List<FinanceTransaction>>{};
-  final income = <FinanceTransaction>[];
-  for (final x in txns) {
-    if (x.date.year != now.year || x.date.month != now.month) continue;
-    if (x.type == 'income') {
-      income.add(x);
-    } else {
-      final c = x.category.trim().isEmpty ? 'Other' : x.category.trim();
-      (spend[c] ??= []).add(x);
-    }
-  }
-  double sum(List<FinanceTransaction> l) => l.fold(0, (a, x) => a + x.amount);
-  final groups = [for (final e in spend.entries) (e.key, sum(e.value), e.value)]
-    ..sort((a, b) => b.$2.compareTo(a.$2));
-  return [...groups, if (income.isNotEmpty) ('Income', sum(income), income)];
 }
