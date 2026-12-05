@@ -107,7 +107,7 @@ class _Cell extends StatelessWidget {
     final mark = c.mark;
     final (Color fill, Color? ring, Color ink) = switch (mark) {
       null => (Colors.transparent, null, t.labelTertiary.withValues(alpha: .5)),
-      DayMark.kept => (t.success, null, t.onAction),
+      DayMark.kept => (t.success.withValues(alpha: .18), t.success, t.success),
       DayMark.grace => (t.warning.withValues(alpha: .16), t.warning, t.warning),
       DayMark.missed => (t.danger.withValues(alpha: .12), null, t.danger),
       DayMark.open => (Colors.transparent, t.action, t.action),

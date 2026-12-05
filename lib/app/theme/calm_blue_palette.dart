@@ -245,8 +245,9 @@ abstract final class CalmBluePalette {
   // ── Pillar kinds (text and icons on canvas or surface, ≥ 4.5:1) ─────────
   static const think = Color(0xFF3F5BC4);
   static const darkThink = Color(0xFF94A8F2);
-  static const commit = Color(0xFF94590F);
-  static const darkCommit = Color(0xFFE8AE5C);
+  // Promises: a calm blue of their own (the old amber read harsh).
+  static const commit = Color(0xFF3A64B0);
+  static const darkCommit = Color(0xFF9DB8EA);
   static const care = Color(0xFFA93A5D);
   static const darkCare = Color(0xFFEE93B1);
   static const water = Color(0xFF16698F);
