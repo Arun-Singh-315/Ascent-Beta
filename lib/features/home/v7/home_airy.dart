@@ -390,6 +390,14 @@ class HomeRingCards extends ConsumerWidget {
   const HomeRingCards({super.key});
 
   static const _routes = [AscentTabs.things, '/hydration', '/focus'];
+  static const _glyphs = [
+    AscentGlyph.things,
+    AscentGlyph.water,
+    AscentGlyph.focus,
+  ];
+
+  /// What to do first, shown in place of "–" while a ring is empty.
+  static const _starts = ['Add a thing', 'Log water', 'Start focus'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -406,6 +414,8 @@ class HomeRingCards extends ConsumerWidget {
           unit: l.unit,
           progress: l.progress,
           color: colors[i],
+          glyph: _glyphs[i],
+          start: _starts[i],
           onTap: () => context.open(_routes[i]),
         ),
     ];
@@ -436,12 +446,18 @@ class _RingCard extends StatelessWidget {
     required this.unit,
     required this.progress,
     required this.color,
+    required this.glyph,
+    required this.start,
     required this.onTap,
   });
-  final String label, value, unit;
+  final String label, value, unit, start;
   final double progress;
   final Color color;
+  final AscentGlyph glyph;
   final VoidCallback onTap;
+
+  /// Nothing yet: the ring shows its icon and the card says how to start.
+  bool get _empty => value == '–';
 
   @override
   Widget build(BuildContext context) {
@@ -449,7 +465,7 @@ class _RingCard extends StatelessWidget {
     final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       button: true,
-      label: '$label: $value$unit',
+      label: _empty ? '$label: $start' : '$label: $value$unit',
       excludeSemantics: true,
       child: AscentCard.solid(
         onTap: onTap,
@@ -465,31 +481,46 @@ class _RingCard extends StatelessWidget {
                 tween: Tween(end: progress.clamp(0.0, 1.0)),
                 duration: Duration(milliseconds: still ? 0 : 600),
                 curve: Curves.easeOutCubic,
-                builder: (context, v, _) =>
-                    CustomPaint(painter: _RingPainter(v, color)),
+                builder: (context, v, _) => CustomPaint(
+                  painter: _RingPainter(v, color),
+                  child: _empty
+                      ? Center(child: AscentIcon(glyph, size: 20, color: color))
+                      : null,
+                ),
               ),
             ),
             const SizedBox(height: 8),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: value),
-                  TextSpan(
-                    text: unit,
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.labelTertiary,
-                      fontSize: 12,
+            if (_empty)
+              Text(
+                start,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.label.copyWith(
+                  color: color,
+                  fontSize: 14,
+                ),
+              )
+            else
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: value),
+                    TextSpan(
+                      text: unit,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelTertiary,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.value.copyWith(
+                  color: t.label,
+                  fontSize: 17,
+                ),
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AscentTextStyles.value.copyWith(
-                color: t.label,
-                fontSize: 17,
-              ),
-            ),
             const SizedBox(height: 2),
             Text(
               label,

@@ -1,3 +1,5 @@
+import 'home_empty.dart';
+import '../../money/add_transaction_sheet.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -357,81 +359,108 @@ class _WaterPanelState extends ConsumerState<_WaterPanel> {
             route: '/hydration',
             trailing: 'Goal ${litres(goal)} L',
           ),
-          const SizedBox(height: 12),
-          // Number, pace and buttons on the left, the glass on the right,
-          // both the same height: no empty gap above the number.
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Big(
-                      value: litres(ml),
-                      unit: ' / ${litres(goal)} L',
-                      color: t.water,
-                    ),
-                    const SizedBox(height: 4),
-                    if (ml >= goal && goal > 0)
-                      _Line('Goal reached', color: t.success, bold: true)
-                    else if (behind != null)
-                      _Line(
-                        '${_ml(behind)} behind pace',
-                        color: t.warning,
-                        bold: true,
-                      )
-                    else if (ml > 0)
-                      _Line('On pace', color: t.success, bold: true)
-                    else
-                      const _Line('Nothing yet today'),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        AscentSmallButton.filled(
-                          key: const ValueKey('home_bento_water_add'),
-                          label: '+250 ml',
-                          semanticLabel: 'Log 250 ml of water',
-                          onPressed: _saving ? null : () => _log(250),
-                        ),
-                        AscentSmallButton(
-                          key: const ValueKey('home_bento_water_add_500'),
-                          label: '+500 ml',
-                          semanticLabel: 'Log 500 ml of water',
-                          onPressed: _saving ? null : () => _log(500),
-                        ),
-                      ],
-                    ),
-                  ],
+          if (ml == 0)
+            HomeEmpty(
+              key: const ValueKey('home_water_empty'),
+              glyph: AscentGlyph.water,
+              color: t.water,
+              title: 'Start with a glass',
+              message: behind == null
+                  ? 'Your goal is ${litres(goal)} L today.'
+                  : 'Goal ${litres(goal)} L · ${_ml(behind)} behind pace',
+              actions: [
+                AscentSmallButton.filled(
+                  key: const ValueKey('home_bento_water_add'),
+                  label: '+250 ml',
+                  semanticLabel: 'Log 250 ml of water',
+                  color: t.water,
+                  onPressed: _saving ? null : () => _log(250),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Semantics(
-                label: '${(progress * 100).round()}% of today’s water',
-                child: SizedBox(
-                  width: 64,
-                  height: 104,
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(end: progress),
-                    duration: Duration(milliseconds: reduce ? 0 : 700),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, v, _) => CustomPaint(
-                      painter: _GlassPainter(
-                        fill: v,
+                AscentSmallButton(
+                  key: const ValueKey('home_bento_water_add_500'),
+                  label: '+500 ml',
+                  semanticLabel: 'Log 500 ml of water',
+                  onPressed: _saving ? null : () => _log(500),
+                ),
+              ],
+            )
+          else ...[
+            const SizedBox(height: 12),
+            // Number, pace and buttons on the left, the glass on the right,
+            // both the same height: no empty gap above the number.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _Big(
+                        value: litres(ml),
+                        unit: ' / ${litres(goal)} L',
                         color: t.water,
-                        track: t.lineFaint,
+                      ),
+                      const SizedBox(height: 4),
+                      if (ml >= goal && goal > 0)
+                        _Line('Goal reached', color: t.success, bold: true)
+                      else if (behind != null)
+                        _Line(
+                          '${_ml(behind)} behind pace',
+                          color: t.warning,
+                          bold: true,
+                        )
+                      else if (ml > 0)
+                        _Line('On pace', color: t.success, bold: true)
+                      else
+                        const _Line('Nothing yet today'),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          AscentSmallButton.filled(
+                            key: const ValueKey('home_bento_water_add'),
+                            label: '+250 ml',
+                            semanticLabel: 'Log 250 ml of water',
+                            onPressed: _saving ? null : () => _log(250),
+                          ),
+                          AscentSmallButton(
+                            key: const ValueKey('home_bento_water_add_500'),
+                            label: '+500 ml',
+                            semanticLabel: 'Log 500 ml of water',
+                            onPressed: _saving ? null : () => _log(500),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Semantics(
+                  label: '${(progress * 100).round()}% of today’s water',
+                  child: SizedBox(
+                    width: 64,
+                    height: 104,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: progress),
+                      duration: Duration(milliseconds: reduce ? 0 : 700),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, v, _) => CustomPaint(
+                        painter: _GlassPainter(
+                          fill: v,
+                          color: t.water,
+                          track: t.lineFaint,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              ],
+            ),
+            if (buckets.any((v) => v > 0)) ...[
+              const SizedBox(height: 16),
+              _Bars(values: buckets, color: t.water),
             ],
-          ),
-          if (buckets.any((v) => v > 0)) ...[
-            const SizedBox(height: 16),
-            _Bars(values: buckets, color: t.water),
           ],
         ],
       ),
@@ -645,16 +674,14 @@ class _MedicinePanel extends ConsumerWidget {
             trailing: doses.isEmpty ? null : '$taken of ${doses.length} taken',
           ),
           if (doses.isEmpty) ...[
-            const SizedBox(height: 6),
-            const _Line('Nothing due today.'),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AscentSmallButton(
-                label: 'Add medicine',
-                glyph: AscentGlyph.plus,
-                onPressed: () => context.open('/medicine'),
-              ),
+            HomeEmpty(
+              key: const ValueKey('home_medicine_empty'),
+              glyph: AscentGlyph.medicine,
+              color: t.care,
+              title: 'No doses today',
+              message: 'Add a medicine and we’ll remind you on time.',
+              actionLabel: 'Add medicine',
+              onAction: () => context.open('/medicine'),
             ),
           ] else ...[
             const SizedBox(height: 8),
@@ -1088,89 +1115,104 @@ class _MoneyPanel extends ConsumerWidget {
             title: 'Money',
             route: '/money',
           ),
-          const SizedBox(height: 8),
-          _Big(value: rupees(today), unit: ' today', color: t.money),
-          const SizedBox(height: 6),
-          if (limit != null || month > 0)
-            _Line(
-              limit == null
-                  ? '${rupees(month)} this month'
-                  : '${rupees(month)} of ${rupees(limit)} this month',
-              color: over ? t.danger : null,
-              bold: over,
-            ),
-          if (limit != null) ...[
+          if (today == 0 && month == 0 && top.isEmpty)
+            HomeEmpty(
+              key: const ValueKey('home_money_empty'),
+              glyph: AscentGlyph.money,
+              color: t.money,
+              title: 'See where your money goes',
+              message:
+                  'Add what you spend, or let Money read your bank '
+                  'messages for you.',
+              actionLabel: 'Add expense',
+              actionKey: const ValueKey('home_bento_money_add'),
+              onAction: () => AddTransactionSheet.show(context),
+            )
+          else ...[
+            const SizedBox(height: 8),
+            _Big(value: rupees(today), unit: ' today', color: t.money),
             const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: SizedBox(
-                height: 6,
-                child: LinearProgressIndicator(
-                  value: (month / limit).clamp(0.0, 1.0),
-                  color: over ? t.danger : t.money,
-                  backgroundColor: t.lineFaint,
+            if (limit != null || month > 0)
+              _Line(
+                limit == null
+                    ? '${rupees(month)} this month'
+                    : '${rupees(month)} of ${rupees(limit)} this month',
+                color: over ? t.danger : null,
+                bold: over,
+              ),
+            if (limit != null) ...[
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: SizedBox(
+                  height: 6,
+                  child: LinearProgressIndicator(
+                    value: (month / limit).clamp(0.0, 1.0),
+                    color: over ? t.danger : t.money,
+                    backgroundColor: t.lineFaint,
+                  ),
                 ),
               ),
-            ),
-          ],
-          if (top.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            // Where it went: the top categories this month.
-            for (final (name, total, _) in top)
-              Padding(
-                key: ValueKey('home_money_cat_$name'),
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.label,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: SizedBox(
-                          height: 5,
-                          child: LinearProgressIndicator(
-                            value: topMax == 0 ? 0 : total / topMax,
-                            color: t.money.withValues(alpha: .7),
-                            backgroundColor: Colors.transparent,
+            ],
+            if (top.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              // Where it went: the top categories this month.
+              for (final (name, total, _) in top)
+                Padding(
+                  key: ValueKey('home_money_cat_$name'),
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 4,
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.label,
+                            fontSize: 14,
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      rupees(total),
-                      style: AscentTextStyles.meta.copyWith(
-                        color: t.labelSecondary,
-                        fontWeight: FontWeight.w600,
+                      Expanded(
+                        flex: 3,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: SizedBox(
+                            height: 5,
+                            child: LinearProgressIndicator(
+                              value: topMax == 0 ? 0 : total / topMax,
+                              color: t.money.withValues(alpha: .7),
+                              backgroundColor: Colors.transparent,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Text(
+                        rupees(total),
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+            ],
+            // Side by side, actions line up at the bottom of both panels.
+            if (_Unpadded.of(context)) const Spacer(),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AscentSmallButton.filled(
+                key: const ValueKey('home_bento_money_add'),
+                label: 'Add expense',
+                onPressed: () => AddTransactionSheet.show(context),
               ),
-          ],
-          // Side by side, actions line up at the bottom of both panels.
-          if (_Unpadded.of(context)) const Spacer(),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AscentSmallButton.filled(
-              key: const ValueKey('home_bento_money_add'),
-              label: 'Add expense',
-              onPressed: () => context.open('/money'),
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -109,7 +109,8 @@ void main() {
     expect(texts, contains('3/5'));
     expect(texts, contains('0.9 L'));
     // Empty focus shows a dash, never 0.
-    expect(texts, contains('–'));
+    // Empty rings say how to start instead of a dash.
+    expect(texts, contains('Start focus'));
     expect(texts.any((t) => t.startsWith('0 min')), isFalse);
   });
 

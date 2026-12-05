@@ -129,13 +129,14 @@ void main() {
     }
   });
 
-  testWidgets('empty values show a dash, never 0', (tester) async {
+  testWidgets('no water yet: a centred start, never 0', (tester) async {
     await pump(tester, waterMl: 0);
+    expect(find.byKey(const ValueKey('home_water_empty')), findsOneWidget);
+    expect(find.text('Start with a glass'), findsOneWidget);
     final texts = tester
         .widgetList<RichText>(find.byType(RichText))
         .map((r) => r.text.toPlainText())
         .toList();
-    expect(texts.any((t) => t.startsWith('– / 2.5 L')), isTrue);
     expect(
       texts.where((t) => t.startsWith('0/') || t.startsWith('0 ')),
       isEmpty,
