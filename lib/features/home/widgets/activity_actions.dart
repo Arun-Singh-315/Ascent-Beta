@@ -103,35 +103,35 @@ Future<void> showActivityActions(
     context: context,
     title: activity.title,
     actions: [
-      const AscentAction(
-        'view',
-        'View details',
-        AppIcons.openInNew,
-        group: 'Do',
-      ),
+      const AscentAction('view', 'View details', AppIcons.openInNew),
       if (!isDone && linked && activity.kind == ActivityKind.todo && !timed)
         const AscentAction(
           'done',
-          'Mark as done',
+          'Done',
           AppIcons.checkCircleOutline,
-          group: 'Do',
+          quick: true,
         ),
       if (movable && !plannedToday)
-        const AscentAction('today', 'Today', AppIcons.today, group: 'When'),
+        const AscentAction('today', 'Today', AppIcons.today, quick: true),
       if (movable) ...const [
-        AscentAction('tomorrow', 'Tomorrow', AppIcons.nextPlan, group: 'When'),
-        AscentAction('weekend', 'This weekend', AppIcons.event, group: 'When'),
+        AscentAction('tomorrow', 'Tomorrow', AppIcons.nextPlan, quick: true),
+        AscentAction(
+          'weekend',
+          'This weekend',
+          AppIcons.event,
+          group: 'Move to',
+        ),
         AscentAction(
           'pick',
           'Pick a date',
           AppIcons.calendarMonth,
-          group: 'When',
+          group: 'Move to',
         ),
         AscentAction(
           'anytime',
           'Anytime (no date)',
           AppIcons.allInclusive,
-          group: 'When',
+          group: 'Move to',
         ),
       ],
       if (!isDone && linked)
@@ -142,7 +142,7 @@ Future<void> showActivityActions(
           group: 'Change',
         ),
       if (linked && !isDone) ...[
-        const AscentAction('edit', 'Edit', AppIcons.edit, group: 'Change'),
+        const AscentAction('edit', 'Edit', AppIcons.edit, quick: true),
         AscentAction(
           'timed',
           timed ? 'Make it a to-do' : 'Make it timed (25 min)',
@@ -155,7 +155,7 @@ Future<void> showActivityActions(
           'duplicate',
           'Duplicate',
           AppIcons.copy,
-          group: 'Organise',
+          group: 'Change',
         ),
       const AscentAction(
         'to_reminder',

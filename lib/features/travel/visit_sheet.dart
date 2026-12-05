@@ -22,7 +22,11 @@ import '../../shared/widgets/app_chip.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
+import '../../shared/widgets/ascent_card.dart';
+import '../../shared/widgets/ascent_icon.dart';
+import '../../shared/widgets/ascent_press_feedback.dart';
 import '../../shared/widgets/ascent_sheet.dart';
+import '../../shared/widgets/ascent_small_button.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/icon_tile.dart';
 import '../../shared/widgets/thought_format_bar.dart';
@@ -116,20 +120,12 @@ class PlaceStory extends ConsumerStatefulWidget {
   ConsumerState<PlaceStory> createState() => _PlaceStoryState();
 }
 
-enum _Card { place, note, photos, money, people }
-
 class _PlaceStoryState extends ConsumerState<PlaceStory> {
   String? _id;
   bool _locating = false;
   HereProblem? _problem;
   List<PlaceGuess> _guesses = const [];
-
-  /// One key per section, so the next-step buttons scroll straight to it.
-  final _sections = {for (final c in _Card.values) c: GlobalKey()};
   final _manual = TextEditingController();
-  final _note = TextEditingController();
-  final _noteFocus = FocusNode();
-  bool _editingNote = false;
 
   @override
   void initState() {
@@ -141,8 +137,6 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
   @override
   void dispose() {
     _manual.dispose();
-    _note.dispose();
-    _noteFocus.dispose();
     super.dispose();
   }
 
@@ -186,27 +180,17 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
     if (mounted) setState(() => _id = id);
   }
 
-  List<_Card> _cards(TripView? trip) => [
-    _Card.place,
-    _Card.note,
-    _Card.photos,
-    _Card.money,
-    if (trip != null) _Card.people,
-  ];
-
-  /// Scrolls to a section (the page is one long scroll, no paging).
-  void _jump(_Card c) {
-    HapticFeedback.selectionClick();
-    FocusScope.of(context).unfocus();
-    final ctx = _sections[c]?.currentContext;
-    if (ctx == null) return;
-    Scrollable.ensureVisible(
-      ctx,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
+  /// Writes or edits the note in a sheet, so the page never jumps around.
+  Future<void> _editNote(VisitRow v) async {
+    final text = await showAscentSheet<String>(
+      context: context,
+      builder: (_) => _NotePanel(initial: v.note ?? ''),
     );
+    if (text == null) return;
+    await ref
+        .read(travelServiceProvider)
+        .editVisit(v.id, note: Value(text.trim()));
+    HapticFeedback.lightImpact();
   }
 
   Future<void> _more(VisitRow v) async {
@@ -299,50 +283,13 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
         : ref.watch(tripProvider(visit.tripId!)).value;
     final photos = ref.watch(visitPhotosProvider(visit.id)).value ?? const [];
     final bills = ref.watch(visitBillsProvider(visit.id)).value ?? const [];
-    final cards = _cards(trip);
+    final note = (visit.note ?? '').trim();
+    final total = bills.fold<double>(0, (s, b) => s + b.amount);
 
-    Widget card(_Card c) => switch (c) {
-      _Card.place => _PlaceCard(
-        visit: visit,
-        trip: trip,
-        locating: _locating,
-        problem: _problem,
-        guesses: _guesses,
-        notes: (visit.note ?? '').isNotEmpty,
-        photos: photos.length,
-        bills: bills.length,
-        onRename: () => _rename(visit),
-        onNext: _jump,
-      ),
-      _Card.note => _NoteCard(
-        visit: visit,
-        controller: _note,
-        focus: _noteFocus,
-        editing: _editingNote,
-        onEdit: () => setState(() {
-          _note.text = visit.note ?? '';
-          _editingNote = true;
-          _noteFocus.requestFocus();
-        }),
-        onSave: () async {
-          await ref
-              .read(travelServiceProvider)
-              .editVisit(visit.id, note: Value(_note.text.trim()));
-          HapticFeedback.lightImpact();
-          if (mounted) setState(() => _editingNote = false);
-        },
-      ),
-      _Card.photos => _PhotosCard(visit: visit, photos: photos),
-      _Card.money => _MoneyCard(visit: visit, trip: trip, bills: bills),
-      _Card.people => _PeopleCard(visit: visit, trip: trip!),
-    };
-
-    // One scrolling page: the place first, then its note, photos, money
-    // and people. One way back (top left), one menu (top right); no paging
-    // and no Back / Next to hunt for.
+    // One calm page that fits: the place up top, three even actions, then
+    // only the things you've added (note, photos, bills) and who was there.
     return Scaffold(
       backgroundColor: t.canvas,
-      resizeToAvoidBottomInset: true,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -373,25 +320,74 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
                 key: const ValueKey('place_page'),
                 physics: const BouncingScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(
-                  16,
-                  8,
-                  16,
-                  32 + MediaQuery.paddingOf(context).bottom,
+                  AppSpace.s16,
+                  AppSpace.s4,
+                  AppSpace.s16,
+                  AppSpace.s32 + MediaQuery.paddingOf(context).bottom,
                 ),
                 children: [
-                  for (final (i, c) in cards.indexed) ...[
-                    if (i > 0) ...[
-                      const SizedBox(height: 28),
-                      Divider(height: 1, color: t.lineFaint),
-                      const SizedBox(height: 20),
-                    ],
-                    KeyedSubtree(
-                      key: _sections[c],
-                      child: KeyedSubtree(
-                        key: ValueKey('place_card_${c.name}'),
-                        child: card(c),
+                  _PlaceHero(
+                    visit: visit,
+                    trip: trip,
+                    locating: _locating,
+                    problem: _problem,
+                    guesses: _guesses,
+                    onRename: () => _rename(visit),
+                  ),
+                  const SizedBox(height: AppSpace.s12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ActionTile(
+                          key: const ValueKey('visit_add_note'),
+                          icon: AppIcons.editNote,
+                          label: 'Note',
+                          status: note.isEmpty ? 'Add' : 'Edit',
+                          onTap: () => _editNote(visit),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: AppSpace.s12),
+                      Expanded(
+                        child: _ActionTile(
+                          key: const ValueKey('visit_add_photos'),
+                          icon: AppIcons.photoLibrary,
+                          label: 'Photos',
+                          status: photos.isEmpty ? 'Add' : '${photos.length}',
+                          onTap: () => addVisitPhotos(context, ref, visit.id),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.s12),
+                      Expanded(
+                        child: _ActionTile(
+                          key: const ValueKey('visit_add_bill'),
+                          icon: AppIcons.receiptLong,
+                          label: 'Bill',
+                          status: bills.isEmpty ? 'Add' : rupees(total),
+                          onTap: () => showBillSheet(
+                            context,
+                            tripId: visit.tripId,
+                            visitId: visit.id,
+                            title: visit.name,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (note.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.s12),
+                    _NoteCard(note: note, onEdit: () => _editNote(visit)),
+                  ],
+                  if (photos.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.s12),
+                    _PhotosCard(visit: visit, photos: photos),
+                  ],
+                  if (bills.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.s12),
+                    _MoneyCard(visit: visit, trip: trip, bills: bills),
+                  ],
+                  if (trip != null) ...[
+                    const SizedBox(height: AppSpace.s12),
+                    _PeopleCard(visit: visit, trip: trip),
                   ],
                 ],
               ),
@@ -403,61 +399,131 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
   }
 }
 
-/// The title of a story card: a short label and an optional count.
-class _CardTitle extends StatelessWidget {
-  const _CardTitle(this.title, {this.trailing});
+/// A story card: a short heading, an optional trailing count or button,
+/// then its content. One look for every section on the page.
+class _StoryCard extends StatelessWidget {
+  const _StoryCard({
+    super.key,
+    required this.title,
+    required this.child,
+    this.trailing,
+  });
   final String title;
-  final String? trailing;
+  final Widget? trailing;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.s12),
-      child: Row(
+    return AscentCard.solid(
+      padding: const EdgeInsets.all(AppSpace.s16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Text(
-              title,
-              style: AscentTextStyles.greeting.copyWith(
-                color: t.label,
-                fontSize: 24,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: AscentTextStyles.label.copyWith(
+                    color: t.label,
+                    fontSize: 17,
+                  ),
+                ),
               ),
-            ),
+              ?trailing,
+            ],
           ),
-          if (trailing != null)
-            Text(
-              trailing!,
-              style: AscentTextStyles.value.copyWith(color: t.label),
-            ),
+          const SizedBox(height: AppSpace.s12),
+          child,
         ],
       ),
     );
   }
 }
 
-class _PlaceCard extends ConsumerWidget {
-  const _PlaceCard({
+/// One of the three even actions under the place: icon, name, and what's
+/// there now ("Add", "3", "₹5,100").
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.status,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label, status;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final empty = status == 'Add';
+    return Semantics(
+      button: true,
+      label: '$label, $status',
+      child: AscentPressFeedback(
+        child: AscentCard.solid(
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpace.s16,
+            horizontal: AppSpace.s8,
+          ),
+          onTap: onTap,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: t.actionTint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 22, color: t.action),
+              ),
+              const SizedBox(height: AppSpace.s8),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.label.copyWith(color: t.label),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                status,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.meta.copyWith(
+                  color: empty ? t.action : t.labelSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The place itself, centred: its kind, name, when and where, and the
+/// weather and trip as small pills.
+class _PlaceHero extends ConsumerWidget {
+  const _PlaceHero({
     required this.visit,
     required this.trip,
     required this.locating,
     required this.problem,
     required this.guesses,
-    required this.notes,
-    required this.photos,
-    required this.bills,
     required this.onRename,
-    required this.onNext,
   });
   final VisitRow visit;
   final TripView? trip;
   final bool locating;
   final HereProblem? problem;
   final List<PlaceGuess> guesses;
-  final bool notes;
-  final int photos, bills;
   final VoidCallback onRename;
-  final ValueChanged<_Card> onNext;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -473,228 +539,178 @@ class _PlaceCard extends ConsumerWidget {
         'Your phone’s location is off. Name the place yourself.',
       _ => 'No location fix. Name the place yourself.',
     };
-    final facts = [
+    final line = [
       if (when.isNotEmpty) when[0].toUpperCase() + when.substring(1),
-      if (visit.area != null) visit.area!,
-      if (visit.weather != null) visit.weather!,
-      if (trip != null) '${trip!.trip.name} trip',
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: IconTile(icon: visitIcon(visit.kind), tint: tint, size: 72),
-        ),
-        const SizedBox(height: AppSpace.s16),
-        Text(
-          visit.named
-              ? visit.name
-              : (locating ? 'Finding this place…' : 'New place'),
-          key: const ValueKey('visit_name'),
-          style: AscentTextStyles.greeting.copyWith(
-            color: t.label,
-            fontSize: 30,
-          ),
-        ),
-        if (locating) ...[
-          const SizedBox(height: AppSpace.s8),
-          Row(
-            children: [
-              const CupertinoActivityIndicator(radius: 8),
-              const SizedBox(width: 8),
-              Text(
-                'Saved. Adding the name and weather…',
-                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-              ),
-            ],
+      ?visit.area,
+    ].join(' · ');
+    Widget pill(IconData icon, String text) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: t.recessed,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: t.labelSecondary),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
           ),
         ],
-        const SizedBox(height: AppSpace.s8),
-        for (final f in facts)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Text(
-              f,
-              style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
+      ),
+    );
+    return AscentCard.solid(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s20,
+        AppSpace.s24,
+        AppSpace.s20,
+        AppSpace.s20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconTile(icon: visitIcon(visit.kind), tint: tint, size: 64),
+          const SizedBox(height: AppSpace.s12),
+          Text(
+            visit.named
+                ? visit.name
+                : (locating ? 'Finding this place…' : 'New place'),
+            key: const ValueKey('visit_name'),
+            textAlign: TextAlign.center,
+            style: AscentTextStyles.greeting.copyWith(
+              color: t.label,
+              fontSize: 26,
             ),
           ),
-        if (!visit.named && !locating) ...[
-          const SizedBox(height: AppSpace.s12),
-          if (problemText != null)
+          if (line.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.s4),
             Text(
-              problemText,
-              style: AscentTextStyles.meta.copyWith(color: t.warning),
+              line,
+              textAlign: TextAlign.center,
+              style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
             ),
-          const SizedBox(height: AppSpace.s8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AscentButton.primary(
+          ],
+          if (locating) ...[
+            const SizedBox(height: AppSpace.s8),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CupertinoActivityIndicator(radius: 8),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Saved. Adding the name and weather…',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (visit.weather != null || trip != null) ...[
+            const SizedBox(height: AppSpace.s12),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpace.s8,
+              runSpacing: AppSpace.s8,
+              children: [
+                if (visit.weather != null)
+                  pill(AppIcons.wbSunny, visit.weather!),
+                if (trip != null)
+                  pill(AppIcons.luggage, '${trip!.trip.name} trip'),
+              ],
+            ),
+          ],
+          if (!visit.named && !locating) ...[
+            if (problemText != null) ...[
+              const SizedBox(height: AppSpace.s12),
+              Text(
+                problemText,
+                textAlign: TextAlign.center,
+                style: AscentTextStyles.meta.copyWith(color: t.warning),
+              ),
+            ],
+            const SizedBox(height: AppSpace.s16),
+            AscentButton.primary(
               key: const ValueKey('place_name_it'),
               label: 'Name this place',
               icon: AppIcons.edit,
               compact: true,
               onPressed: onRename,
             ),
-          ),
-        ],
-        if (others.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.s16),
-          Text(
-            'Not the right place?',
-            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-          ),
-          const SizedBox(height: AppSpace.s8),
-          Wrap(
-            spacing: AppSpace.s8,
-            runSpacing: AppSpace.s8,
-            children: [
-              for (final o in others.take(4))
-                AppChip(
-                  key: ValueKey('visit_guess_${o.name}'),
-                  label: o.name,
-                  icon: visitIcon(o.kind),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    ref
-                        .read(travelServiceProvider)
-                        .editVisit(
-                          visit.id,
-                          name: o.name,
-                          area: Value(o.area),
-                          kind: Value(o.kind),
-                        );
-                  },
-                ),
-            ],
-          ),
-        ],
-        const SizedBox(height: AppSpace.s24),
-        Text(
-          'WHAT’S NEXT',
-          style: AscentTextStyles.eyebrow.copyWith(color: t.labelTertiary),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        // Every next step is a real button that jumps to its card.
-        Wrap(
-          spacing: AppSpace.s8,
-          runSpacing: AppSpace.s8,
-          children: [
-            AscentButton.tonal(
-              key: const ValueKey('visit_add_bill'),
-              label: bills == 0 ? 'Add bill' : 'Bills ($bills)',
-              icon: AppIcons.receiptLong,
-              compact: true,
-              onPressed: () => onNext(_Card.money),
-            ),
-            AscentButton.tonal(
-              key: const ValueKey('visit_add_note'),
-              label: notes ? 'Your note' : 'Add note',
-              icon: AppIcons.editNote,
-              compact: true,
-              onPressed: () => onNext(_Card.note),
-            ),
-            AscentButton.tonal(
-              key: const ValueKey('visit_add_photos'),
-              label: photos == 0 ? 'Add photos' : 'Photos ($photos)',
-              icon: AppIcons.photoLibrary,
-              compact: true,
-              onPressed: () => onNext(_Card.photos),
-            ),
-            if (trip != null)
-              AscentButton.tonal(
-                key: const ValueKey('visit_who'),
-                label: 'Who’s here',
-                icon: AppIcons.groups,
-                compact: true,
-                onPressed: () => onNext(_Card.people),
-              ),
           ],
-        ),
-      ],
+          if (others.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.s16),
+            Divider(height: 1, color: t.separator),
+            const SizedBox(height: AppSpace.s12),
+            Text(
+              'Not the right place?',
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+            const SizedBox(height: AppSpace.s8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpace.s8,
+              runSpacing: AppSpace.s8,
+              children: [
+                for (final o in others.take(4))
+                  AppChip(
+                    key: ValueKey('visit_guess_${o.name}'),
+                    label: o.name,
+                    icon: visitIcon(o.kind),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      ref
+                          .read(travelServiceProvider)
+                          .editVisit(
+                            visit.id,
+                            name: o.name,
+                            area: Value(o.area),
+                            kind: Value(o.kind),
+                          );
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
 class _NoteCard extends StatelessWidget {
-  const _NoteCard({
-    required this.visit,
-    required this.controller,
-    required this.focus,
-    required this.editing,
-    required this.onEdit,
-    required this.onSave,
-  });
-  final VisitRow visit;
-  final TextEditingController controller;
-  final FocusNode focus;
-  final bool editing;
-  final VoidCallback onEdit, onSave;
+  const _NoteCard({required this.note, required this.onEdit});
+  final String note;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final note = (visit.note ?? '').trim();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _CardTitle('Note'),
-        if (editing) ...[
-          AppTextField(
-            key: const ValueKey('visit_note'),
-            controller: controller,
-            focusNode: focus,
-            hintText: 'e.g. Best prawn curry, sit by the window',
-            maxLines: 8,
-            minLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-          ),
-          const SizedBox(height: AppSpace.s8),
-          ThoughtFormatBar(controller: controller, focusNode: focus),
-          const SizedBox(height: AppSpace.s12),
-          AscentButton.primary(
-            key: const ValueKey('visit_note_save'),
-            label: 'Save note',
-            icon: AppIcons.check,
-            expanded: true,
-            onPressed: onSave,
-          ),
-        ] else if (note.isNotEmpty) ...[
-          ThoughtRichText(
-            note,
-            key: const ValueKey('visit_note_text'),
-            style: AscentTextStyles.body.copyWith(
-              color: t.label,
-              fontSize: 18,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: AppSpace.s16),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AscentButton.tonal(
-              key: const ValueKey('visit_edit_note'),
-              label: 'Edit note',
-              icon: AppIcons.edit,
-              compact: true,
-              onPressed: onEdit,
-            ),
-          ),
-        ] else ...[
-          Text(
-            'What do you want to remember about this place?',
-            style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
-          ),
-          const SizedBox(height: AppSpace.s16),
-          AscentButton.primary(
-            key: const ValueKey('visit_write_note'),
-            label: 'Add note',
-            icon: AppIcons.editNote,
-            expanded: true,
-            onPressed: onEdit,
-          ),
-        ],
-      ],
+    return _StoryCard(
+      key: const ValueKey('place_card_note'),
+      title: 'Note',
+      trailing: AscentSmallButton.ghost(
+        key: const ValueKey('visit_edit_note'),
+        label: 'Edit',
+        onPressed: onEdit,
+      ),
+      child: ThoughtRichText(
+        note,
+        key: const ValueKey('visit_note_text'),
+        style: AscentTextStyles.body.copyWith(
+          color: t.label,
+          fontSize: 17,
+          height: 1.45,
+        ),
+      ),
     );
   }
 }
@@ -711,7 +727,7 @@ class _PhotosCard extends ConsumerWidget {
       key: ValueKey('visit_photo_${p.id}'),
       onTap: () => _viewPhoto(context, ref, p),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: AspectRatio(
           aspectRatio: 1,
           child: Image.file(
@@ -726,36 +742,24 @@ class _PhotosCard extends ConsumerWidget {
         ),
       ),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _CardTitle(
-          'Photos',
-          trailing: photos.isEmpty ? null : '${photos.length}',
-        ),
-        if (photos.isEmpty)
-          Text(
-            'Add a few pictures so this place is easy to remember.',
-            style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
-          )
-        else
-          GridView.count(
-            crossAxisCount: 3,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [for (final p in photos) thumb(p)],
-          ),
-        const SizedBox(height: AppSpace.s16),
-        AscentButton.primary(
-          key: const ValueKey('visit_pick_photos'),
-          label: photos.isEmpty ? 'Add photos' : 'Add more photos',
-          icon: AppIcons.photoLibrary,
-          expanded: true,
-          onPressed: () => addVisitPhotos(context, ref, visit.id),
-        ),
-      ],
+    return _StoryCard(
+      key: const ValueKey('place_card_photos'),
+      title: photos.length == 1 ? '1 photo' : '${photos.length} photos',
+      trailing: AscentSmallButton.ghost(
+        key: const ValueKey('visit_pick_photos'),
+        label: 'Add',
+        glyph: AscentGlyph.plus,
+        onPressed: () => addVisitPhotos(context, ref, visit.id),
+      ),
+      child: GridView.count(
+        crossAxisCount: 3,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [for (final p in photos) thumb(p)],
+      ),
     );
   }
 
@@ -825,84 +829,71 @@ class _MoneyCard extends StatelessWidget {
     final t = context.tokens;
     final dark = context.glass.isDark;
     final total = bills.fold<double>(0, (s, b) => s + b.amount);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _CardTitle(
-          'Money here',
-          trailing: bills.isEmpty ? null : rupees(total),
+    return _StoryCard(
+      key: const ValueKey('place_card_money'),
+      title: 'Spent here · ${rupees(total)}',
+      trailing: AscentSmallButton.ghost(
+        key: const ValueKey('visit_new_bill'),
+        label: 'Add',
+        glyph: AscentGlyph.plus,
+        onPressed: () => showBillSheet(
+          context,
+          tripId: visit.tripId,
+          visitId: visit.id,
+          title: visit.name,
         ),
-        if (bills.isEmpty)
-          Text(
-            trip == null
-                ? 'Spent something here? Add it to keep track.'
-                : 'Add a bill and Ascent splits it fairly: by diet, '
-                      'drinks or nights.',
-            style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
-          )
-        else
-          for (final b in bills) ...[
-            Container(
+      ),
+      child: Column(
+        children: [
+          for (final (i, b) in bills.indexed) ...[
+            if (i > 0)
+              Padding(
+                padding: const EdgeInsets.only(left: 42),
+                child: Divider(height: 17, color: t.separator),
+              ),
+            Row(
               key: ValueKey('visit_bill_${b.id}'),
-              padding: const EdgeInsets.all(14),
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: t.surface,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: t.separator),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  IconTile(
-                    icon: billIcon(b.category),
-                    tint: KindTints.of(b.category, dark: dark),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          b.title,
-                          style: AscentTextStyles.row.copyWith(color: t.label),
+              children: [
+                IconTile(
+                  icon: billIcon(b.category),
+                  tint: KindTints.of(b.category, dark: dark),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        b.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.row.copyWith(color: t.label),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        splitLine(b, trip),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelSecondary,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          splitLine(b, trip),
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.labelSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    rupees(b.amount),
-                    style: AscentTextStyles.value.copyWith(
-                      color: t.label,
-                      fontSize: 16,
-                    ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  rupees(b.amount),
+                  style: AscentTextStyles.value.copyWith(
+                    color: t.label,
+                    fontSize: 16,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
-        const SizedBox(height: AppSpace.s16),
-        AscentButton.primary(
-          key: const ValueKey('visit_new_bill'),
-          label: bills.isEmpty ? 'Add bill' : 'Add another bill',
-          icon: AppIcons.receiptLong,
-          expanded: true,
-          onPressed: () => showBillSheet(
-            context,
-            tripId: visit.tripId,
-            visitId: visit.id,
-            title: visit.name,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -932,37 +923,98 @@ class _PeopleCard extends ConsumerWidget {
           );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _CardTitle('Who was here'),
-        Text(
-          everyone
-              ? 'Everyone on the trip. Tap a name to leave them out of bills '
-                    'here.'
-              : 'Bills here are shared by the people ticked.',
-          style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
-        ),
-        const SizedBox(height: AppSpace.s16),
-        Wrap(
-          spacing: AppSpace.s8,
-          runSpacing: AppSpace.s8,
-          children: [
-            for (final p in trip.people)
-              AppChip(
-                key: ValueKey('visit_person_${p.name}'),
-                label: p.isMe ? 'You' : p.name,
-                icon: everyone || picked.contains(p.id)
-                    ? AppIcons.checkCircle
-                    : AppIcons.radioButtonUnchecked,
-                isSelected: everyone || picked.contains(p.id),
-                onTap: () => toggle(p.id),
-              ),
-          ],
-        ),
-      ],
+    return _StoryCard(
+      key: const ValueKey('place_card_people'),
+      title: 'Who was here',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            everyone
+                ? 'Everyone. Tap a name to leave them out of bills here.'
+                : 'Bills here are shared by the people ticked.',
+            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+          ),
+          const SizedBox(height: AppSpace.s12),
+          Wrap(
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.s8,
+            children: [
+              for (final p in trip.people)
+                AppChip(
+                  key: ValueKey('visit_person_${p.name}'),
+                  label: p.isMe ? 'You' : p.name,
+                  icon: everyone || picked.contains(p.id)
+                      ? AppIcons.checkCircle
+                      : AppIcons.radioButtonUnchecked,
+                  isSelected: everyone || picked.contains(p.id),
+                  onTap: () => toggle(p.id),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
+}
+
+/// Writing the note: owns its field, so it outlives the closing animation.
+class _NotePanel extends StatefulWidget {
+  const _NotePanel({required this.initial});
+  final String initial;
+
+  @override
+  State<_NotePanel> createState() => _NotePanelState();
+}
+
+class _NotePanelState extends State<_NotePanel> {
+  late final _c = TextEditingController(text: widget.initial);
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(AppSpace.s16),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          widget.initial.trim().isEmpty ? 'Add a note' : 'Edit note',
+          style: AscentTextStyles.homeTitle.copyWith(
+            color: context.tokens.label,
+          ),
+        ),
+        const SizedBox(height: AppSpace.s12),
+        AppTextField(
+          key: const ValueKey('visit_note'),
+          controller: _c,
+          focusNode: _focus,
+          autofocus: true,
+          hintText: 'e.g. Best prawn curry, sit by the window',
+          maxLines: 8,
+          minLines: 4,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        const SizedBox(height: AppSpace.s8),
+        ThoughtFormatBar(controller: _c, focusNode: _focus),
+        const SizedBox(height: AppSpace.s12),
+        AscentButton.primary(
+          key: const ValueKey('visit_note_save'),
+          label: 'Save note',
+          icon: AppIcons.check,
+          expanded: true,
+          onPressed: () => Navigator.of(context).pop(_c.text),
+        ),
+      ],
+    ),
+  );
 }
 
 /// "Name this place": owns its field, so it outlives the closing animation.

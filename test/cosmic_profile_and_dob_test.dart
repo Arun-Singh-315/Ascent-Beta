@@ -148,8 +148,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 150));
 
         // Verify Your Name is present
-        expect(find.text('Your Name'), findsOneWidget);
-        expect(find.text('Date of Birth'), findsOneWidget);
+        expect(find.text('Your name'), findsOneWidget);
+        expect(find.text('Date of birth'), findsOneWidget);
 
         // Verify Date of Birth button is rendered with seeded date
         expect(

@@ -30,6 +30,7 @@ import '../capture/capture_button.dart';
 import '../home/widgets/activity_composer.dart';
 import '../plans/widgets/home_plans_preview.dart';
 import 'models/things_day.dart';
+import '../medicine/missed_doses.dart';
 import 'models/things_sections.dart';
 import 'screens/add_activity_screen.dart';
 import 'things_providers.dart';
@@ -40,6 +41,7 @@ DateTime _d0(DateTime t) => DateTime(t.year, t.month, t.day);
 bool _same(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 final _time = DateFormat('h:mm a');
+final _dueDay = DateFormat('d MMM');
 
 /// The planning hero (CLAUDE.md §5.2), kept simple: a strip of days and one
 /// list for the chosen day with everything that has a time (to-dos, timed
@@ -495,6 +497,11 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       if (trip != null) SliverToBoxAdapter(child: trip),
       if (_wrapupMode && isToday && pending.isNotEmpty)
         SliverToBoxAdapter(child: _wrapup(pending, t)),
+      // Medicine missed on earlier days: one line, never a to-do each.
+      if (isToday)
+        const SliverToBoxAdapter(
+          child: MissedDosesRow(padding: EdgeInsets.fromLTRB(16, 4, 16, 8)),
+        ),
       if (view.overdue.isNotEmpty) ...[
         SliverToBoxAdapter(
           child: Padding(
@@ -525,14 +532,27 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
             ),
           ),
         ),
-        _rows([for (final a in view.overdue) ThingEntry(a, null)], t),
+        // The rail shows the day each one was due, so it's clear how late.
+        _rows(
+          [
+            for (final a in view.overdue)
+              ThingEntry(a, a.scheduledTime ?? a.plannedDate),
+          ],
+          t,
+          days: true,
+        ),
       ],
       if (view.timed.isNotEmpty) _rows(view.timed, t),
       if (view.anytime.isNotEmpty) _rows(view.anytime, t, anyTime: true),
     ];
   }
 
-  Widget _rows(List<DayEntry> entries, AscentTokens t, {bool anyTime = false}) {
+  Widget _rows(
+    List<DayEntry> entries,
+    AscentTokens t, {
+    bool anyTime = false,
+    bool days = false,
+  }) {
     return SliverList.builder(
       itemCount: entries.length,
       itemBuilder: (_, i) {
@@ -541,6 +561,8 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
             ? (i == 0 ? 'Any time' : '')
             : e.at == null
             ? ''
+            : days
+            ? _dueDay.format(e.at!)
             : _time.format(e.at!).toLowerCase();
         return switch (e) {
           NowEntry() => _NowLine(at: e.at!),

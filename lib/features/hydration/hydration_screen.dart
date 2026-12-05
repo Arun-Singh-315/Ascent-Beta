@@ -17,6 +17,7 @@ import '../../core/providers/database_provider.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/history_action.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 import 'package:ascent/shared/widgets/ascent_button.dart';
@@ -222,8 +223,9 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
     return AscentScaffold(
+      backdrop: BackdropTone.care,
       title: 'Hydration',
-      subtitle: 'Daily fluid health & vitality',
+      subtitle: 'Your daily water',
       actions: [
         const HistoryAction(module: 'hydration'),
         IconButton(
@@ -314,11 +316,9 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                         : CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'TODAY\'S INTAKE',
-                        style: AscentTextStyles.labelSmall.copyWith(
-                          color: g.clay,
-                          letterSpacing: 1.1,
-                          fontWeight: FontWeight.w600,
+                        'Today so far',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: context.textMuted,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -477,11 +477,10 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
               runSpacing: 4,
               children: [
                 Text(
-                  'QUICK LOG',
-                  style: AscentTextStyles.labelSmall.copyWith(
-                    color: context.textMuted,
-                    letterSpacing: 1.1,
-                    fontWeight: FontWeight.w600,
+                  'Add a drink',
+                  style: AscentTextStyles.section.copyWith(
+                    color: context.textPrimary,
+                    fontSize: 17,
                   ),
                 ),
                 AscentButton.ghost(
@@ -549,11 +548,10 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
               runSpacing: 4,
               children: [
                 Text(
-                  'TODAY\'S LOGS',
-                  style: AscentTextStyles.labelSmall.copyWith(
-                    color: context.textMuted,
-                    letterSpacing: 1.1,
-                    fontWeight: FontWeight.w600,
+                  'Today',
+                  style: AscentTextStyles.section.copyWith(
+                    color: context.textPrimary,
+                    fontSize: 17,
                   ),
                 ),
                 Text(
@@ -985,19 +983,14 @@ class _AppleHydrationWeeklyInsights extends StatelessWidget {
                       color: g.claySoft,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(
-                      AppIcons.insights,
-                      size: 15,
-                      color: g.clay,
-                    ),
+                    child: Icon(AppIcons.insights, size: 15, color: g.clay),
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'WEEKLY INSIGHTS',
-                    style: AscentTextStyles.labelSmall.copyWith(
+                    'This week',
+                    style: AscentTextStyles.section.copyWith(
                       color: context.textPrimary,
-                      letterSpacing: 1.1,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 17,
                     ),
                   ),
                 ],
@@ -1011,7 +1004,7 @@ class _AppleHydrationWeeklyInsights extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  '$daysMet/7 Met',
+                  '$daysMet of 7 days',
                   style: AscentTextStyles.captionMedium.copyWith(
                     color: daysMet >= 4 ? AppPalette.colorFF10B981 : g.clay,
                     fontWeight: FontWeight.w600,
@@ -1048,10 +1041,12 @@ class _AppleHydrationWeeklyInsights extends StatelessWidget {
                   return Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
+                      // Only days with water get a number; empty days stay
+                      // quiet instead of a row of zeros.
                       Text(
                         record.totalMl > 0
                             ? '${(record.totalMl / 1000).toStringAsFixed(1)}L'
-                            : '0',
+                            : '',
                         style: AscentTextStyles.captionMedium.copyWith(
                           color: record.isGoalMet
                               ? AppPalette.colorFF10B981
@@ -1106,7 +1101,7 @@ class _AppleHydrationWeeklyInsights extends StatelessWidget {
             runSpacing: 4,
             children: [
               Text(
-                '7-Day Avg: $avgVolume mL/day',
+                'Average $avgVolume ml a day',
                 style: AscentTextStyles.captionMedium.copyWith(
                   color: context.textMuted,
                   fontWeight: FontWeight.w500,

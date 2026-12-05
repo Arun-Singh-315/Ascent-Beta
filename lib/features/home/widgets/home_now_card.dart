@@ -543,7 +543,13 @@ class _RailPainter extends CustomPainter {
       old.track != track;
 }
 
-String _time(DateTime t) => DateFormat('h:mm a').format(t);
+/// The time when it's today, else the day ("Overdue · 6 Nov"), so an item
+/// from weeks ago never reads like one from this afternoon.
+String _time(DateTime t) {
+  final n = DateTime.now();
+  final today = t.year == n.year && t.month == n.month && t.day == n.day;
+  return DateFormat(today ? 'h:mm a' : 'd MMM').format(t);
+}
 
 String _duration(int minutes) {
   if (minutes < 60) return '$minutes min';

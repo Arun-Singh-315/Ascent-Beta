@@ -1,3 +1,4 @@
+import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' as drift;
@@ -185,23 +186,19 @@ class _CalendarEventSheetState extends ConsumerState<CalendarEventSheet> {
                 label: 'Meeting',
                 icon: AppIcons.groups,
               ),
-              AscentSegment(
-                value: false,
-                label: 'Event',
-                icon: AppIcons.event,
-              ),
+              AscentSegment(value: false, label: 'Event', icon: AppIcons.event),
             ],
             onChanged: (value) => setState(() => meeting = value),
           ),
           const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('calendar_event_title'),
-            controller: title,
-            enabled: !saving,
-            maxLength: 260,
-            decoration: InputDecoration(
-              labelText: meeting ? 'Meeting title' : 'Event title',
-              hintText: 'What are you planning?',
+          FieldLabel(
+            label: meeting ? 'Meeting title' : 'Event title',
+            child: TextField(
+              key: const ValueKey('calendar_event_title'),
+              controller: title,
+              enabled: !saving,
+              maxLength: 260,
+              decoration: InputDecoration(hintText: 'What are you planning?'),
             ),
           ),
           Text(

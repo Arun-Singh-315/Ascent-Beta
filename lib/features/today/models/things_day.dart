@@ -129,7 +129,11 @@ ThingsDay buildThingsDay({
     timed.insert(i == -1 ? timed.length : i, NowEntry(now));
   }
 
-  final counted = [...overdue, ...rest];
+  // "4 left · 7 done" counts things only; doses are counted in Medicine.
+  final counted = [
+    for (final a in [...overdue, ...rest])
+      if (a.sourceType != 'medicine') a,
+  ];
   final done = counted
       .where((a) => a.status == TodayActivityStatus.done)
       .length;

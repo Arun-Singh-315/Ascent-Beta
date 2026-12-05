@@ -1,3 +1,4 @@
+import '../../../core/medicine/medicine_service.dart';
 import 'package:flutter/foundation.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/database_provider.dart';
@@ -99,6 +100,7 @@ NowFocus resolveNowFocus({
             (r) =>
                 r.isActive &&
                 r.scheduledAt.isBefore(now) &&
+                !MedicineService.isDoseReminder(r.title, r.linkedTaskId) &&
                 (r.linkedTaskId == null ||
                     !linkedTaskIds.contains(r.linkedTaskId)),
           )

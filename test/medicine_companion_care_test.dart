@@ -22,7 +22,7 @@ void main() {
       FontWeight.w700,
       FontWeight.w800,
     ]) {
-      GoogleFonts.plusJakartaSans(fontWeight: weight);
+      GoogleFonts.inter(fontWeight: weight);
       GoogleFonts.jetBrainsMono(fontWeight: weight);
     }
     await GoogleFonts.pendingFonts();

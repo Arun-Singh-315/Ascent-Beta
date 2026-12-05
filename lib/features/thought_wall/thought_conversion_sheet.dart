@@ -1,3 +1,4 @@
+import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
@@ -246,12 +247,13 @@ class _ThoughtConversionSheetState extends State<ThoughtConversionSheet> {
                       if (_grouped &&
                           _mode != ThoughtConversionMode.reminder) ...[
                         const SizedBox(height: 12),
-                        TextField(
-                          controller: _title,
-                          enabled: !_saving,
-                          maxLength: 300,
-                          decoration: const InputDecoration(
-                            labelText: 'Checklist title',
+                        FieldLabel(
+                          label: 'Checklist title',
+                          child: TextField(
+                            controller: _title,
+                            enabled: !_saving,
+                            maxLength: 300,
+                            decoration: const InputDecoration(),
                           ),
                         ),
                       ],

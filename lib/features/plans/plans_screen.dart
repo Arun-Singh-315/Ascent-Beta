@@ -27,7 +27,7 @@ import 'widgets/plan_detail_sheet.dart';
 import 'widgets/plan_generator_sheet.dart';
 import 'widgets/plan_template_sheet.dart';
 
-final allPlansStreamProvider = StreamProvider<List<PlanDefinition>>(
+final allPlansStreamProvider = StreamProvider.autoDispose<List<PlanDefinition>>(
   (ref) => ref.watch(databaseProvider).planDao.watchAllPlans(),
 );
 

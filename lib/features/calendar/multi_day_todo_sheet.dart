@@ -16,7 +16,7 @@ import '../../shared/widgets/ascent_snack_bar.dart';
 
 /// Thoughts that belong on a calendar day: the day they were written, or
 /// the day they were carried on to.
-final calendarThoughtsProvider = StreamProvider<List<Thought>>(
+final calendarThoughtsProvider = StreamProvider.autoDispose<List<Thought>>(
   (ref) => ref.watch(thoughtDaoProvider).watchActiveThoughts(),
 );
 

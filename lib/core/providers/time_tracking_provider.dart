@@ -671,6 +671,12 @@ final todayActivitiesProvider = StreamProvider<List<TodayActivityItem>>((
     // 1. Process tasks planned for today
     for (final task in tasks) {
       final medicineDose = doseByTask[task.id];
+      // A dose from another day is not a to-do: missed ones are gathered
+      // under "Missed doses" instead of filling the list one pill at a time.
+      if (medicineDose == null &&
+          MedicineService.isDoseTask(task.title, task.notes)) {
+        continue;
+      }
       if (medicineDose != null &&
           medicineById[medicineDose.medicineId]?.isActive == false &&
           task.actualCompletedDate == null) {
@@ -807,8 +813,8 @@ final todayActivitiesProvider = StreamProvider<List<TodayActivityItem>>((
           sourceType: medicineDose != null
               ? 'medicine'
               : (categoryTag == 'Study'
-                  ? 'study'
-                  : (categoryTag == 'Meal' ? 'meal' : 'task')),
+                    ? 'study'
+                    : (categoryTag == 'Meal' ? 'meal' : 'task')),
           status: status,
           elapsedSecondsToday: taskElapsedSeconds,
           linkedTaskId: task.id,
@@ -900,7 +906,6 @@ final todayActivitiesProvider = StreamProvider<List<TodayActivityItem>>((
         ),
       );
     }
-
 
     // 2.7 Filter out any activities that the user explicitly removed/dismissed for today
     items.removeWhere((item) => dismissedIds.contains(item.id));
@@ -1031,7 +1036,6 @@ Future<void> deleteTodayActivity(
   await ref
       .read(dismissedTodayActivityIdsProvider.notifier)
       .dismissActivityId(activity.id);
-
 
   // 3. If linked to a task, cascade delete
   if (activity.linkedTaskId != null) {

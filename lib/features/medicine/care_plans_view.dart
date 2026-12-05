@@ -10,6 +10,7 @@ import '../../core/database/app_database.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'care_forms.dart';
 import 'medicine_editor_sheet.dart';
@@ -191,6 +192,7 @@ class CarePlanScreen extends ConsumerWidget {
     final medicines = ref.watch(allMedicinesStreamProvider);
     final records = ref.watch(careRecordsProvider(planId));
     return AscentScaffold(
+      backdrop: BackdropTone.care,
       title: plan?.title ?? 'Care plan',
       subtitle: plan?.person,
       showFeatureHelp: false,

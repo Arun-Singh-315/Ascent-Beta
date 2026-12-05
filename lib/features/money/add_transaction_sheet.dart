@@ -6,7 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:drift/drift.dart' as drift;
+import 'money_activity.dart' show categoryIcon;
 import 'money_format.dart';
+import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/text_styles.dart';
+import '../../core/finance/fin_merchants.dart';
+import '../../shared/widgets/app_chip.dart';
+import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
 
 import '../../app/theme/color_tokens.dart';
 import '../../core/database/app_database.dart';
@@ -18,7 +25,6 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
-import 'package:ascent/shared/widgets/ascent_popup_menu.dart';
 
 class AddTransactionSheet extends ConsumerStatefulWidget {
   final Map<String, dynamic>? initialData;
@@ -65,25 +71,42 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   final _titleController = TextEditingController();
   final _notesController = TextEditingController();
 
-  int _page = 0;
+  bool _more = false;
   String _type = 'expense';
-  String _category = 'Food & Groceries';
+  String _category = FinCategory.other;
+  bool _categoryPicked = false;
   String _account = 'UPI';
   DateTime _date = DateTime.now();
   bool _isRecurring = false;
   String? _selectedIntent;
 
-  final List<String> _categories = const [
-    'Food & Groceries',
-    'Transport',
-    'Shopping',
-    'Education',
-    'Bills & Subscriptions',
-    'Health',
-    'Entertainment',
-    'Savings',
-    'Other',
+  /// What a payment you made can be. Money moved between your own
+  /// accounts, investments and cash withdrawals are found from bank
+  /// messages, not typed here; income keeps its own category.
+  static final _categories = [
+    for (final c in FinCategory.all)
+      if (!const {
+        FinCategory.income,
+        FinCategory.refunds,
+        FinCategory.transfers,
+        FinCategory.investments,
+        FinCategory.cash,
+      }.contains(c))
+        c,
   ];
+
+  /// The ones shown first; the rest behind "More".
+  static const _common = [
+    FinCategory.food,
+    FinCategory.groceries,
+    FinCategory.shopping,
+    FinCategory.transport,
+    FinCategory.bills,
+    FinCategory.rent,
+    FinCategory.health,
+    FinCategory.people,
+  ];
+  bool _allCategories = false;
 
   final List<String> _accounts = const [
     'UPI',
@@ -108,7 +131,8 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           : tx.amount.toString();
       _titleController.text = tx.title;
       _type = tx.type;
-      if (_categories.contains(tx.category)) _category = tx.category;
+      _category = FinCategory.fromLegacy(tx.category);
+      _categoryPicked = true;
       if (_accounts.contains(tx.account)) _account = tx.account;
       _date = tx.date;
       _isRecurring = tx.isRecurring;
@@ -134,9 +158,8 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           final fields =
               jsonDecode(_submittedArguments!) as Map<String, dynamic>;
           _date = DateTime.tryParse(fields['date']?.toString() ?? '') ?? _date;
-          if (_categories.contains(fields['category'])) {
-            _category = fields['category'];
-          }
+          final c = FinCategory.fromLegacy('${fields['category'] ?? ''}');
+          if (_categories.contains(c)) _category = c;
           if (_accounts.contains(fields['account'])) {
             _account = fields['account'];
           }
@@ -152,8 +175,10 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       if (data['title'] != null) {
         _titleController.text = data['title'].toString();
       }
-      if (data['category'] != null && _categories.contains(data['category'])) {
-        _category = data['category'].toString();
+      final c = FinCategory.fromLegacy('${data['category'] ?? ''}');
+      if (_categories.contains(c)) {
+        _category = c;
+        _categoryPicked = true;
       }
       if (data['account'] != null && _accounts.contains(data['account'])) {
         _account = data['account'].toString();
@@ -187,27 +212,9 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       }
     }
 
-    final lower = val.toLowerCase();
-    if (lower.contains('tea') ||
-        lower.contains('coffee') ||
-        lower.contains('lunch') ||
-        lower.contains('food') ||
-        lower.contains('snack')) {
-      setState(() => _category = 'Food & Groceries');
-    } else if (lower.contains('uber') ||
-        lower.contains('ola') ||
-        lower.contains('metro') ||
-        lower.contains('petrol') ||
-        lower.contains('cab')) {
-      setState(() => _category = 'Transport');
-    } else if (lower.contains('book') ||
-        lower.contains('course') ||
-        lower.contains('exam')) {
-      setState(() => _category = 'Education');
-    } else if (lower.contains('movie') ||
-        lower.contains('game') ||
-        lower.contains('hotstar')) {
-      setState(() => _category = 'Entertainment');
+    // Until the user picks one, the category follows what they type.
+    if (!_categoryPicked) {
+      setState(() => _category = guessCategory(val));
     }
   }
 
@@ -216,7 +223,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     final amtText = _amountController.text.trim();
     final amount = double.tryParse(amtText);
     if (amount == null || !amount.isFinite || amount <= 0) {
-      AscentSnackBar.show(context, message: 'Please enter a valid amount');
+      AscentSnackBar.show(context, message: 'Enter an amount, e.g. 250');
       return;
     }
 
@@ -225,7 +232,10 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         : _titleController.text.trim();
 
     if (title.length > 200) {
-      AscentSnackBar.show(context, message: 'Use a description of 200 characters or fewer.');
+      AscentSnackBar.show(
+        context,
+        message: 'Use a description of 200 characters or fewer.',
+      );
       return;
     }
     setState(() => _saving = true);
@@ -248,7 +258,9 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                 amount: drift.Value(amount),
                 date: drift.Value(_date),
                 type: drift.Value(_type),
-                category: drift.Value(_category),
+                category: drift.Value(
+                  _type == 'income' ? FinCategory.income : _category,
+                ),
                 account: drift.Value(_account),
                 notes: drift.Value(combinedNotes),
                 isRecurring: drift.Value(_isRecurring),
@@ -261,7 +273,11 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           if (Navigator.canPop(context)) {
             Navigator.pop(context);
           }
-          AscentSnackBar.show(context, message: 'Updated ${inr(amount)} for $title', duration: const Duration(seconds: 2));
+          AscentSnackBar.show(
+            context,
+            message: 'Updated ${inr(amount)} for $title',
+            duration: const Duration(seconds: 2),
+          );
         }
         return;
       }
@@ -271,7 +287,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         'amount': amount,
         'date': _date.toIso8601String(),
         'type': _type,
-        'category': _category,
+        'category': _type == 'income' ? FinCategory.income : _category,
         'account': _account,
         'notes': combinedNotes,
         'isRecurring': _isRecurring,
@@ -293,7 +309,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         amount: amount,
         date: _date,
         type: _type,
-        category: _category,
+        category: _type == 'income' ? FinCategory.income : _category,
         account: _account,
         notes: combinedNotes,
         isRecurring: _isRecurring,
@@ -317,254 +333,258 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       }
       if (mounted) {
         Navigator.pop(context);
-        AscentSnackBar.show(context, message: 'Logged ${inr(amount)} for $title', duration: const Duration(seconds: 2));
+        AscentSnackBar.show(
+          context,
+          message: 'Logged ${inr(amount)} for $title',
+          duration: const Duration(seconds: 2),
+        );
       }
     } catch (_) {
       if (mounted) {
         setState(() => _saving = false);
-        AscentSnackBar.show(context, message: 'Could not save. Your expense draft is still here.');
+        AscentSnackBar.show(
+          context,
+          message: 'Could not save. Your expense draft is still here.',
+        );
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    InputDecoration field(String label, {String? hint}) => InputDecoration(
-      labelText: label,
-      hintText: hint,
-      filled: true,
-      fillColor: context.recessedSurface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-    );
+    final t = context.tokens;
+    final editing = widget.transactionToEdit != null;
     return PopScope(
       canPop: !_saving,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final title = Text(
-                  widget.transactionToEdit != null
-                      ? 'Edit transaction'
-                      : 'Record transaction',
-                  style: TextStyle(
-                    color: context.textPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    editing ? 'Edit payment' : 'Add a payment',
+                    style: AscentTextStyles.section.copyWith(color: t.label),
                   ),
-                );
-                final close = IconButton(
+                ),
+                AscentButton.icon(
+                  icon: AppIcons.close,
                   tooltip: 'Close',
-                  icon: const Icon(AppIcons.close, size: 20),
                   onPressed: _saving ? null : () => Navigator.pop(context),
-                );
-                if (MediaQuery.textScalerOf(context).scale(1) >= 1.45) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Align(alignment: Alignment.centerRight, child: close),
-                      title,
-                    ],
-                  );
-                }
-                return Row(
-                  children: [
-                    Expanded(child: title),
-                    close,
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            AscentSegmentedControl<int>(
-              segments: const [
-                AscentSegment(value: 0, label: 'Amount & note'),
-                AscentSegment(value: 1, label: 'Details'),
+                ),
               ],
-              selected: _page,
+            ),
+            const SizedBox(height: 10),
+            AscentSegmentedControl<String>(
+              key: const ValueKey('money_add_type'),
+              segments: const [
+                AscentSegment(value: 'expense', label: 'Spent'),
+                AscentSegment(value: 'income', label: 'Received'),
+              ],
+              selected: _type == 'income' ? 'income' : 'expense',
               enabled: !_saving,
-              accented: true,
-              onChanged: (value) {
-                FocusManager.instance.primaryFocus?.unfocus();
-                setState(() => _page = value);
-              },
+              onChanged: (value) => setState(() => _type = value),
             ),
             const SizedBox(height: 14),
-            if (_page == 0) ...[
-              AscentSegmentedControl<String>(
-                segments: const [
-                  AscentSegment(value: 'expense', label: 'Expense'),
-                  AscentSegment(value: 'income', label: 'Income'),
-                ],
-                selected: _type,
-                enabled: !_saving,
-                accented: true,
-                onChanged: (value) => setState(() => _type = value),
+            AppTextField(
+              key: const ValueKey('money_add_amount'),
+              controller: _amountController,
+              enabled: !_saving,
+              autofocus: !editing,
+              hintText: 'Amount, e.g. 250',
+              prefixIcon: SizedBox(
+                width: 40,
+                child: Center(
+                  child: Text(
+                    '₹',
+                    style: AscentTextStyles.value.copyWith(
+                      color: t.labelSecondary,
+                      fontSize: 18,
+                    ),
+                  ),
+                ),
               ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+            AppTextField(
+              key: const ValueKey('money_add_title'),
+              controller: _titleController,
+              enabled: !_saving,
+              hintText: _type == 'income'
+                  ? 'e.g. Salary, Rahul paid back'
+                  : 'e.g. Lunch at Swiggy',
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: _onTitleChanged,
+            ),
+            if (_type != 'income') ...[
               const SizedBox(height: 14),
-              TextField(
-                controller: _amountController,
-                enabled: !_saving,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: field('Amount (₹)', hint: '0.00'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _titleController,
-                enabled: !_saving,
-                onChanged: _onTitleChanged,
-                decoration: field(
-                  'Description / Payee',
-                  hint: 'What was it for?',
-                ),
-              ),
-              const SizedBox(height: 12),
               Text(
-                'Mindful Intent (Optional)',
-                style: TextStyle(
-                  color: context.textMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                'Category',
+                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                key: const ValueKey('money_add_categories'),
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final c in _categories)
+                    if (_allCategories || _common.contains(c) || c == _category)
+                      AppChip(
+                        key: ValueKey('money_add_cat_$c'),
+                        label: c,
+                        icon: categoryIcon(c),
+                        isSelected: _category == c,
+                        onTap: _saving
+                            ? null
+                            : () => setState(() {
+                                _category = c;
+                                _categoryPicked = true;
+                              }),
+                      ),
+                  if (!_allCategories)
+                    AppChip(
+                      key: const ValueKey('money_add_cat_more'),
+                      label: 'More',
+                      icon: AppIcons.moreHoriz,
+                      onTap: () => setState(() => _allCategories = true),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                AppChip(
+                  key: const ValueKey('money_add_date'),
+                  label: _sameDay(_date, DateTime.now())
+                      ? 'Today'
+                      : DateFormat('d MMM').format(_date),
+                  icon: AppIcons.calendarToday,
+                  onTap: _saving ? null : _pickDate,
                 ),
+                AppChip(
+                  key: const ValueKey('money_add_account'),
+                  label: _account,
+                  icon: AppIcons.accountBalanceWallet,
+                  onTap: _saving ? null : _pickAccount,
+                ),
+                AppChip(
+                  key: const ValueKey('money_add_more'),
+                  label: _more ? 'Fewer details' : 'More details',
+                  icon: AppIcons.notes,
+                  isSelected: _more,
+                  onTap: () => setState(() => _more = !_more),
+                ),
+              ],
+            ),
+            if (_more) ...[
+              const SizedBox(height: 12),
+              AppTextField(
+                key: const ValueKey('money_add_note'),
+                controller: _notesController,
+                enabled: !_saving,
+                hintText: 'Note, e.g. split with Rahul',
+                maxLines: 3,
+                minLines: 1,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Why (optional)',
+                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
               ),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children:
-                    [
-                      'Essential 🍞',
-                      'Mindful Joy ☕',
-                      'Investment 📚',
-                      'Impulse 🛍️',
-                    ].map((intent) {
-                      final selected = _selectedIntent == intent;
-                      return ChoiceChip(
-                        label: Text(
-                          intent,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: selected
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: selected
-                                ? Colors.white
-                                : context.textPrimary,
-                          ),
-                        ),
-                        selected: selected,
-                        selectedColor: context.accentPrimary,
-                        backgroundColor: context.recessedSurface,
-                        showCheckmark: false,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 0,
-                        ),
-                        onSelected: _saving
-                            ? null
-                            : (val) {
-                                setState(() {
-                                  _selectedIntent = val ? intent : null;
-                                });
-                              },
-                      );
-                    }).toList(),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                '$_category · $_account · ${DateFormat('MMM d').format(_date)}',
-                style: TextStyle(color: context.textMuted, fontSize: 12),
-              ),
-            ] else ...[
-              AscentSelectField<String>(
-                label: 'Category',
-                value: _category,
-                options: [
-                  for (final v in _categories) AscentSelectOption(v, v),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _category = value),
-              ),
-              const SizedBox(height: 12),
-              AscentSelectField<String>(
-                label: 'Account',
-                value: _account,
-                options: [for (final v in _accounts) AscentSelectOption(v, v)],
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _account = value),
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  icon: const Icon(AppIcons.calendarToday, size: 16),
-                  label: Text(DateFormat('d MMM yyyy').format(_date)),
-                  onPressed: _saving
-                      ? null
-                      : () async {
-                          final picked = await showAscentDatePicker(
-                            context: context,
-                            initialDate: _date,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime.now().add(
-                              const Duration(days: 30),
+                children: [
+                  for (final intent in const [
+                    'Essential',
+                    'Treat',
+                    'Investment',
+                    'Impulse',
+                  ])
+                    AppChip(
+                      label: intent,
+                      isSelected: _selectedIntent == intent,
+                      onTap: _saving
+                          ? null
+                          : () => setState(
+                              () => _selectedIntent = _selectedIntent == intent
+                                  ? null
+                                  : intent,
                             ),
-                          );
-                          if (mounted && picked != null) {
-                            setState(() => _date = picked);
-                          }
-                        },
-                ),
+                    ),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               AscentSwitchRow(
-                title: 'Recurring Subscription',
-                helper: 'Mark as recurring bill',
+                title: 'Repeats every month',
+                helper: 'Shows under Subscriptions & bills',
                 value: _isRecurring,
                 onChanged: _saving
                     ? null
                     : (val) => setState(() => _isRecurring = val),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _notesController,
-                enabled: !_saving,
-                decoration: field(
-                  'Additional Notes',
-                  hint: 'Tags, memo or details',
-                ),
-              ),
             ],
-            const SizedBox(height: 14),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              children: [
-                AscentButton.ghost(
-                  label: 'Cancel',
-                  compact: true,
-                  onPressed: _saving ? null : () => Navigator.pop(context),
-                ),
-                AscentButton.tonal(
-                  label: widget.transactionToEdit != null
-                      ? 'Update Transaction'
-                      : 'Save transaction',
-                  compact: true,
-                  loading: _saving,
-                  onPressed: _saving ? null : _saveTransaction,
-                ),
-              ],
+            const SizedBox(height: 18),
+            AscentButton.primary(
+              key: const ValueKey('money_add_save'),
+              label: editing ? 'Save changes' : 'Save',
+              expanded: true,
+              loading: _saving,
+              onPressed: _saving ? null : _saveTransaction,
             ),
           ],
         ),
       ),
     );
+  }
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  Future<void> _pickDate() async {
+    final picked = await showAscentDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 30)),
+    );
+    if (mounted && picked != null) {
+      setState(
+        () => _date = DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          _date.hour,
+          _date.minute,
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickAccount() async {
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Paid with',
+      actions: [
+        for (final a in _accounts)
+          AscentAction(a, a, switch (a) {
+            'Cash' => AppIcons.payments,
+            'Credit Card' => AppIcons.creditCard,
+            _ => AppIcons.accountBalance,
+          }),
+      ],
+    );
+    if (mounted && pick != null) setState(() => _account = pick);
   }
 }

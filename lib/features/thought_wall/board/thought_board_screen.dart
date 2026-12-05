@@ -941,73 +941,83 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     // the field sits right above it instead of floating mid-screen. Thoughts
     // scroll under a fade into the board's own colour, not a white slab, so
     // the field reads as part of the screen.
+    // The fade is paint only: a drag that starts on it still scrolls the
+    // thoughts underneath (only the button and the field take touches).
     final bottom = AscentBackdrop.bottomOf(context, BackdropTone.mind);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [bottom.withValues(alpha: 0), bottom, bottom],
-          stops: const [0, .22, 1],
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, AppSpace.s20, 16, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_nextSteps.isNotEmpty && _inputEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                child: NextStepChips(steps: _nextSteps),
-              ),
-            if (!_listening && (_nextSteps.isEmpty || !_inputEmpty))
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                child: Row(
-                  children: [
-                    if (_canPaste && _inputEmpty)
-                      Flexible(
-                        child: AppChip(
-                          key: const ValueKey('palace_paste'),
-                          label: 'Paste as a thought',
-                          icon: AppIcons.contentPaste,
-                          onTap: _pasteAsThought,
-                        ),
-                      ),
-                    const Spacer(),
-                    AscentButton.ghost(
-                      key: const ValueKey('palace_write_more'),
-                      label: _inputEmpty ? 'Write more' : 'Open big',
-                      icon: AppIcons.openInFull,
-                      compact: true,
-                      onPressed: _writeMore,
-                    ),
-                  ],
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [bottom.withValues(alpha: 0), bottom, bottom],
+                  stops: const [0, .22, 1],
                 ),
               ),
-            MessageComposer(
-              quiet: true,
-              glass: false,
-              formatting: true,
-              controller: _input,
-              focusNode: _focus,
-              hint: 'e.g. Idea for the weekend trip',
-              busy: _saving,
-              // Taller, Gemini-like field: two lines visible before typing.
-              minHeight: 76,
-              minLines: 2,
-              onMic: _toggleVoice,
-              listening: _listening,
-              onSend: (_) {
-                if (_listening) _voice?.stop();
-                _send();
-              },
             ),
-          ],
+          ),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, AppSpace.s20, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_nextSteps.isNotEmpty && _inputEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                  child: NextStepChips(steps: _nextSteps),
+                ),
+              if (!_listening && (_nextSteps.isEmpty || !_inputEmpty))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                  child: Row(
+                    children: [
+                      if (_canPaste && _inputEmpty)
+                        Flexible(
+                          child: AppChip(
+                            key: const ValueKey('palace_paste'),
+                            label: 'Paste as a thought',
+                            icon: AppIcons.contentPaste,
+                            onTap: _pasteAsThought,
+                          ),
+                        ),
+                      const Spacer(),
+                      AscentButton.ghost(
+                        key: const ValueKey('palace_write_more'),
+                        label: _inputEmpty ? 'Write more' : 'Open big',
+                        icon: AppIcons.openInFull,
+                        compact: true,
+                        onPressed: _writeMore,
+                      ),
+                    ],
+                  ),
+                ),
+              MessageComposer(
+                quiet: true,
+                glass: false,
+                formatting: true,
+                controller: _input,
+                focusNode: _focus,
+                hint: 'e.g. Idea for the weekend trip',
+                busy: _saving,
+                // Taller, Gemini-like field: two lines visible before typing.
+                minHeight: 76,
+                minLines: 2,
+                onMic: _toggleVoice,
+                listening: _listening,
+                onSend: (_) {
+                  if (_listening) _voice?.stop();
+                  _send();
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

@@ -43,7 +43,7 @@ class YouGroup {
 /// Every destination the You tab offers. It keeps every entry point the old
 /// More tab and side drawer had (CLAUDE.md §9).
 const youGroups = [
-  YouGroup('Daily Rhythm', [
+  YouGroup('Daily rhythm', [
     YouEntry(
       icon: AppIcons.waterDrop,
       tint: PillarTints.water,
@@ -144,6 +144,13 @@ const youGroups = [
       title: 'Show me around',
       subtitle: 'A quick tour of what is where',
       route: youTourRoute,
+    ),
+    YouEntry(
+      icon: AppIcons.shield,
+      tint: PillarTints.plan,
+      title: 'Phone access',
+      subtitle: 'Notifications, location, SMS and more',
+      route: '/phone-access',
     ),
     YouEntry(
       icon: AppIcons.settings,

@@ -360,9 +360,12 @@ HomeDay buildHomeDay({
   double? dailyBudget,
 }) {
   final period = dayPeriodAt(now);
+  // Things are to-dos and activities; medicine doses are counted in
+  // Medicine, never as things.
   final onToday = activities.where(isOnTodayList).toList();
+  final things = onToday.where((a) => a.sourceType != 'medicine').toList();
   bool isDone(TodayActivityItem a) => a.status == TodayActivityStatus.done;
-  final pending = onToday.where((a) => !isDone(a)).toList()
+  final pending = things.where((a) => !isDone(a)).toList()
     ..sort((a, b) {
       if (a.isOverdue != b.isOverdue) return a.isOverdue ? -1 : 1;
       final at = a.scheduledTime, bt = b.scheduledTime;
@@ -374,8 +377,8 @@ HomeDay buildHomeDay({
   final overdue = pending.where((a) => a.isOverdue).length;
   final today = TodayList(
     pending: pending,
-    done: onToday.where(isDone).length,
-    total: onToday.length,
+    done: things.where(isDone).length,
+    total: things.length,
     overdue: overdue,
     anytime: anytimeThings(activities).length,
   );
@@ -523,9 +526,10 @@ HomeDay buildHomeDay({
       ),
     );
   }
-  for (final a in pending) {
+  for (final a in onToday) {
     final at = a.scheduledTime;
     if (a.sourceType == 'medicine' &&
+        !isDone(a) &&
         at != null &&
         now.difference(at) > const Duration(minutes: 30)) {
       needs.add(

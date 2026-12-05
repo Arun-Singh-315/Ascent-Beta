@@ -7,18 +7,21 @@ import '../../core/database/app_database.dart';
 import '../../core/medicine/medicine_service.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import 'care_design.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 
-final _doseHistoryProvider = StreamProvider.family<List<MedicineLog>, int>(
-  (ref, id) => ref.watch(medicineDaoProvider).watchLogsForMedicine(id),
-);
+final _doseHistoryProvider = StreamProvider.autoDispose
+    .family<List<MedicineLog>, int>(
+      (ref, id) => ref.watch(medicineDaoProvider).watchLogsForMedicine(id),
+    );
 
 class DoseHistoryScreen extends ConsumerWidget {
   const DoseHistoryScreen({super.key, required this.medicine});
   final Medicine medicine;
   @override
   Widget build(BuildContext context, WidgetRef ref) => AscentScaffold(
+    backdrop: BackdropTone.care,
     title: 'Dose history',
     subtitle: medicine.name,
     showFeatureHelp: false,

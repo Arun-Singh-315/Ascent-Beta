@@ -31,6 +31,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Voice capture in Mindspace; asked only when the mic is tapped. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Money: read bank and payment SMS, only after the user turns it on. -->
+    <uses-permission android:name="android.permission.READ_SMS" />
 
     <!--
         NOTE: We do NOT declare READ_EXTERNAL_STORAGE or READ_MEDIA_* permissions.
@@ -139,7 +141,7 @@
         </receiver>
 
         <service android:name=".MusicNotificationListener"
-            android:label="Ascent music companion"
+            android:label="Ascent"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>

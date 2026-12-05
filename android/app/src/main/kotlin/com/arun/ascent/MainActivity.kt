@@ -15,6 +15,16 @@ import java.util.TimeZone
 
 class MainActivity : FlutterFragmentActivity() {
     private var liveChannel: MethodChannel? = null
+    private var smsPermissionResult: MethodChannel.Result? = null
+    private val SMS_PERMISSION_CODE = 4107
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == SMS_PERMISSION_CODE) {
+            smsPermissionResult?.success(BankSms.granted(this))
+            smsPermissionResult = null
+        }
+    }
     private var reusedEngine = false
     override fun provideFlutterEngine(context: Context): FlutterEngine {
         val cache = FlutterEngineCache.getInstance()
@@ -83,6 +93,44 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) { result.error("secure_unavailable", "Secure storage unavailable", null) }
+        }
+        // Money: payment-app alerts captured by the notification listener.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/money-notifications").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "access" -> result.success(MoneyNotifications.access(this))
+                    "settings" -> { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); result.success(null) }
+                    "setEnabled" -> { MoneyNotifications.setEnabled(this, call.argument<Boolean>("on") == true); result.success(null) }
+                    "installed" -> result.success(MoneyNotifications.installed(this))
+                    "drain" -> result.success(MoneyNotifications.drain(this))
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) { result.error("notifications_unavailable", e.message, null) }
+        }
+        // Money: bank SMS, read on the user's say-so, filtered here.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/sms").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "granted" -> result.success(BankSms.granted(this))
+                "request" -> {
+                    if (BankSms.granted(this)) { result.success(true); return@setMethodCallHandler }
+                    smsPermissionResult?.success(false)
+                    smsPermissionResult = result
+                    requestPermissions(arrayOf(android.Manifest.permission.READ_SMS), SMS_PERMISSION_CODE)
+                }
+                "inbox" -> {
+                    val since = call.argument<Number>("since")?.toLong() ?: 0L
+                    val limit = call.argument<Int>("limit") ?: 5000
+                    Thread {
+                        try {
+                            val rows = BankSms.inbox(this, since, limit)
+                            runOnUiThread { result.success(rows) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("sms_unavailable", e.message, null) }
+                        }
+                    }.start()
+                }
+                else -> result.notImplemented()
+            }
         }
         val speech = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/speech")
         Speech.bridge = speech

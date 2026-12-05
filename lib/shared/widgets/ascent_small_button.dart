@@ -1,3 +1,4 @@
+import 'ascent_press_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -108,6 +109,7 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
       ),
     };
     final reduce = MediaQuery.disableAnimationsOf(context);
+    final filled = widget.style == AscentSmallButtonStyle.filled;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -115,12 +117,17 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+        onTapDown: enabled
+            ? (_) {
+                // Felt as it goes down, like a real key.
+                HapticFeedback.lightImpact();
+                setState(() => _down = true);
+              }
+            : null,
         onTapCancel: enabled ? () => setState(() => _down = false) : null,
         onTapUp: enabled
             ? (_) {
                 setState(() => _down = false);
-                HapticFeedback.lightImpact();
                 widget.onPressed!();
               }
             : null,
@@ -129,56 +136,113 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
           child: Center(
             widthFactor: widget.expanded || widget.wide ? null : 1,
             heightFactor: 1,
-            child: AnimatedScale(
-              scale: _down && !reduce ? 0.97 : 1,
-              duration: const Duration(milliseconds: 120),
-              curve: Curves.easeOutCubic,
-              child: Opacity(
-                opacity: enabled ? 1 : 0.4,
-                child: Container(
-                  width: widget.expanded || widget.wide
-                      ? double.infinity
-                      : null,
-                  alignment: widget.expanded || widget.wide
-                      ? Alignment.center
-                      : null,
-                  constraints: BoxConstraints(
-                    minHeight: widget.expanded ? 50 : 34,
-                  ),
-                  padding: EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
+            child: // Filled buttons stand up off the card (3D) and sink when pressed.
+            filled && enabled
+                ? AscentDepth(
+                    pressed: _down,
                     color: bg,
-                    // Pill shaped: soft, round, clearly a button.
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: edge),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (widget.glyph != null) ...[
-                        AscentIcon(widget.glyph!, size: 14, color: fg),
-                        const SizedBox(width: 5),
-                      ],
-                      Flexible(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              (widget.expanded
-                                      ? AscentTextStyles.label.copyWith(
-                                          fontSize: 15,
-                                        )
-                                      : AscentTextStyles.button)
-                                  .copyWith(color: fg),
+                    radius: BorderRadius.circular(999),
+                    child: AnimatedScale(
+                      scale: _down && !reduce ? 0.95 : 1,
+                      duration: Duration(milliseconds: _down ? 90 : 280),
+                      curve: _down ? Curves.easeOut : Curves.easeOutBack,
+                      child: Opacity(
+                        opacity: enabled ? 1 : 0.4,
+                        child: Container(
+                          width: widget.expanded || widget.wide
+                              ? double.infinity
+                              : null,
+                          alignment: widget.expanded || widget.wide
+                              ? Alignment.center
+                              : null,
+                          constraints: BoxConstraints(
+                            minHeight: widget.expanded ? 50 : 34,
+                          ),
+                          padding: EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: bg,
+                            // Pill shaped: soft, round, clearly a button.
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: edge),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (widget.glyph != null) ...[
+                                AscentIcon(widget.glyph!, size: 14, color: fg),
+                                const SizedBox(width: 5),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  widget.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      (widget.expanded
+                                              ? AscentTextStyles.label.copyWith(
+                                                  fontSize: 15,
+                                                )
+                                              : AscentTextStyles.button)
+                                          .copyWith(color: fg),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ],
+                    ),
+                  )
+                : AnimatedScale(
+                    scale: _down && !reduce ? 0.95 : 1,
+                    duration: Duration(milliseconds: _down ? 90 : 280),
+                    curve: _down ? Curves.easeOut : Curves.easeOutBack,
+                    child: Opacity(
+                      opacity: enabled ? 1 : 0.4,
+                      child: Container(
+                        width: widget.expanded || widget.wide
+                            ? double.infinity
+                            : null,
+                        alignment: widget.expanded || widget.wide
+                            ? Alignment.center
+                            : null,
+                        constraints: BoxConstraints(
+                          minHeight: widget.expanded ? 50 : 34,
+                        ),
+                        padding: EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: bg,
+                          // Pill shaped: soft, round, clearly a button.
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: edge),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (widget.glyph != null) ...[
+                              AscentIcon(widget.glyph!, size: 14, color: fg),
+                              const SizedBox(width: 5),
+                            ],
+                            Flexible(
+                              child: Text(
+                                widget.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    (widget.expanded
+                                            ? AscentTextStyles.label.copyWith(
+                                                fontSize: 15,
+                                              )
+                                            : AscentTextStyles.button)
+                                        .copyWith(color: fg),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
           ),
         ),
       ),

@@ -36,6 +36,9 @@ import 'tables/plan_tables.dart';
 import 'tables/promise_tables.dart';
 import 'tables/travel_tables.dart';
 import 'tables/library_tables.dart';
+import 'tables/fin_engine_tables.dart';
+import '../utils/uuid.dart';
+import '../finance/fin_merchants.dart';
 import '../services/plan_child_protection.dart';
 import '../services/home_capture_service.dart';
 
@@ -124,6 +127,13 @@ part 'daos/plan_dao.dart';
     VisitPhotoTable,
     VisitPersonTable,
     LibraryItemTable,
+    FinRawEventTable,
+    FinExtractionTable,
+    FinMerchantTable,
+    FinAccountTable,
+    FinReviewTable,
+    FinAuditTable,
+    FinSourceTable,
   ],
   daos: [
     UserProfileDao,
@@ -168,7 +178,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 32;
+  int get schemaVersion => 34;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -177,6 +187,7 @@ class AppDatabase extends _$AppDatabase {
       await _createThoughtLinkIndex();
       await _createPlanningIndexes();
       await _createThoughtDateIndexes();
+      await _createLookupIndexes();
       await HistoryLedger.install(this);
       // Seed built-in categories on fresh install
       await into(sessionCategoryTable).insert(
@@ -414,15 +425,96 @@ class AppDatabase extends _$AppDatabase {
           await addColumnSafely(promiseTable, promiseTable.kind);
           await addColumnSafely(promiseTable, promiseTable.target);
           await addColumnSafely(promiseTable, promiseTable.gracePerWeek);
-          await addColumnSafely(promiseCheckInTable, promiseCheckInTable.reason);
+          await addColumnSafely(
+            promiseCheckInTable,
+            promiseCheckInTable.reason,
+          );
         }
       }
       if (from < 32) {
         // Library: notes, PDFs and documents with reading progress.
         await m.createTable(libraryItemTable);
       }
+      if (from < 33) {
+        // Money engine: exact amounts, kinds, provenance and the engine's
+        // own tables. Existing rows are filled in; no amount changes.
+        final f = financeTransactionTable;
+        for (final c in [
+          f.uuid,
+          f.amountMinor,
+          f.currency,
+          f.kind,
+          f.merchantKey,
+          f.accountLast4,
+          f.refId,
+          f.origin,
+          f.userEdited,
+          f.relatedTransactionId,
+          f.updatedAt,
+          f.deletedAt,
+        ]) {
+          await addColumnSafely(f, c);
+        }
+        await customStatement('''UPDATE finance_transactions SET
+          uuid = COALESCE(uuid, lower(hex(randomblob(16)))),
+          amount_minor = COALESCE(amount_minor, CAST(ROUND(amount * 100) AS INTEGER)),
+          kind = COALESCE(kind, CASE type WHEN 'income' THEN 'income'
+            WHEN 'transfer' THEN 'transfer' ELSE 'purchase' END),
+          updated_at = COALESCE(updated_at, created_at)''');
+        // One set of category names (the Money engine's).
+        for (final t in ['finance_transactions', 'finance_budgets']) {
+          await customStatement('''UPDATE $t SET category = CASE category
+            WHEN 'Food & Groceries' THEN 'Food & Dining'
+            WHEN 'Transport' THEN 'Transportation'
+            WHEN 'Bills & Subscriptions' THEN 'Bills & Utilities'
+            WHEN 'Health' THEN 'Health & Fitness'
+            WHEN 'Savings' THEN 'Investments'
+            ELSE category END''');
+        }
+        for (final t in <TableInfo>[
+          finRawEventTable,
+          finExtractionTable,
+          finMerchantTable,
+          finAccountTable,
+          finReviewTable,
+          finAuditTable,
+          finSourceTable,
+        ]) {
+          await createTableSafely(t);
+        }
+        await _createLookupIndexes();
+      }
+      if (from < 34) {
+        // Automatic payments go into History on the day they happened.
+        await customStatement(
+          'DROP TRIGGER IF EXISTS history_finance_transactions_insert',
+        );
+        await HistoryLedger.install(this);
+        await HistoryLedger.redateMoney(this);
+      }
     },
   );
+
+  Future<void> _createLookupIndexes() async {
+    for (final sql in [
+      'CREATE INDEX IF NOT EXISTS fin_raw_hash ON fin_raw_events(content_hash)',
+      'CREATE INDEX IF NOT EXISTS fin_ext_time ON fin_extractions(occurred_at)',
+      'CREATE INDEX IF NOT EXISTS fin_ext_ref ON fin_extractions(ref_id)',
+      'CREATE INDEX IF NOT EXISTS fin_ext_txn ON fin_extractions(transaction_id)',
+      'CREATE INDEX IF NOT EXISTS finance_txn_date ON finance_transactions(date)',
+      // The busiest everyday lookups: a day's things, upcoming reminders,
+      // a day's water and doses, and the history timeline.
+      'CREATE INDEX IF NOT EXISTS tasks_planned_date ON tasks(planned_date)',
+      'CREATE INDEX IF NOT EXISTS reminders_scheduled_at ON reminders(scheduled_at)',
+      'CREATE INDEX IF NOT EXISTS water_logs_date ON water_logs(date)',
+      'CREATE INDEX IF NOT EXISTS medicine_logs_date ON medicine_logs(date_str)',
+      'CREATE INDEX IF NOT EXISTS history_events_time ON history_events(occurred_at)',
+      'CREATE INDEX IF NOT EXISTS time_sessions_started ON time_sessions(started_at)',
+      'CREATE INDEX IF NOT EXISTS thoughts_created_at ON thoughts(created_at)',
+    ]) {
+      await customStatement(sql);
+    }
+  }
 
   Future<void> _createThoughtDateIndexes() async {
     await customStatement(

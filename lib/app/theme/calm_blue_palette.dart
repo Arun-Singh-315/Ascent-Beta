@@ -105,6 +105,84 @@ abstract final class CalmBluePalette {
   static const cloudBlue = Color(0xFF8DB7F5);
   static const cloudLilac = Color(0xFFC7B8F2);
 
+  // Calm (every screen without its own): white easing into a soft sky
+  // mist with a faint warm glow, so no screen sits on flat grey.
+  static const calmLight = [
+    Color(0xFFFBFCFE),
+    Color(0xFFF1F5FA),
+    Color(0xFFE7EEF6),
+  ];
+  static const calmDark = [
+    Color(0xFF0B0F16),
+    Color(0xFF0A0E14),
+    Color(0xFF080B10),
+  ];
+  static const calmGlowSky = Color(0xFFCFE2F6);
+  static const calmGlowWarm = Color(0xFFF5E9D6);
+
+  // Care (medicine, water, walk): warm white into a soft blush.
+  static const careLight = [
+    Color(0xFFFFFDFC),
+    Color(0xFFFBF5F6),
+    Color(0xFFF6EDF0),
+  ];
+  static const careDark = [
+    Color(0xFF150E11),
+    Color(0xFF110C0E),
+    Color(0xFF0C090A),
+  ];
+  static const careGlowRose = Color(0xFFF6D3DC);
+  static const careGlowPeach = Color(0xFFF8E3D2);
+
+  // Money: warm white easing into soft mint by day (cosy, premium, calm
+  // behind numbers), deep emerald night. No doodle: numbers stay clean.
+  static const moneyLight = [
+    Color(0xFFFFFDF9),
+    Color(0xFFF6FAF6),
+    Color(0xFFEDF5F0),
+  ];
+  static const moneyDark = [
+    Color(0xFF0B1513),
+    Color(0xFF0A1110),
+    Color(0xFF080C0C),
+  ];
+  static const moneyGlowMint = Color(0xFFC6E9D6);
+  static const moneyGlowGold = Color(0xFFF4E3BE);
+
+  // Category tints (icon tiles and bars only; muted, never purple).
+  static const catFood = Color(0xFFD9822B);
+  static const catGroceries = Color(0xFF3A9A63);
+  static const catShopping = Color(0xFF2F68C8);
+  static const catTransport = Color(0xFF2F8F8A);
+  static const catFuel = Color(0xFFC0602F);
+  static const catBills = Color(0xFFB7871F);
+  static const catRent = Color(0xFF5E7088);
+  static const catHealth = Color(0xFFD1495B);
+  static const catFun = Color(0xFFE0607E);
+  static const catTravel = Color(0xFF3A9CC9);
+  static const catEducation = Color(0xFF3F6FD1);
+  static const catSubs = Color(0xFF4F7FA8);
+  static const catCare = Color(0xFFC2648A);
+  static const catPeople = Color(0xFFE07A5F);
+  static const catInvest = Color(0xFF2E7D6B);
+  static const catNeutral = Color(0xFF6B7788);
+  static const darkCatFood = Color(0xFFF0A65C);
+  static const darkCatGroceries = Color(0xFF6CCB98);
+  static const darkCatShopping = Color(0xFF8EB1EC);
+  static const darkCatTransport = Color(0xFF6CCBC3);
+  static const darkCatFuel = Color(0xFFE58A5A);
+  static const darkCatBills = Color(0xFFE6C35A);
+  static const darkCatRent = Color(0xFFA3B2C6);
+  static const darkCatHealth = Color(0xFFEE8293);
+  static const darkCatFun = Color(0xFFEE93B1);
+  static const darkCatTravel = Color(0xFF7CC6EA);
+  static const darkCatEducation = Color(0xFF8FA8F2);
+  static const darkCatSubs = Color(0xFF93B5D6);
+  static const darkCatCare = Color(0xFFE39BBB);
+  static const darkCatPeople = Color(0xFFF2A48E);
+  static const darkCatInvest = Color(0xFF6CC6AE);
+  static const darkCatNeutral = Color(0xFFA9B4C2);
+
   // Mindspace: soft teal-blue mist by day, deep sea by night (no purple).
   static const mindLight = [
     Color(0xFFE3F1F1),

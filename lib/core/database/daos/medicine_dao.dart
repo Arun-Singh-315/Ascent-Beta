@@ -69,6 +69,31 @@ class MedicineDao extends DatabaseAccessor<AppDatabase>
         .watch();
   }
 
+  /// Doses not taken between [from] (inclusive) and [before] (exclusive),
+  /// both `yyyy-MM-dd`, for medicines still being taken; oldest first.
+  Stream<List<MedicineLog>> watchMissedLogs(String from, String before) {
+    final q =
+        select(medicineLogTable).join([
+            innerJoin(
+              medicineTable,
+              medicineTable.id.equalsExp(medicineLogTable.medicineId),
+            ),
+          ])
+          ..where(
+            medicineLogTable.isTaken.equals(false) &
+                medicineLogTable.dateStr.isBiggerOrEqualValue(from) &
+                medicineLogTable.dateStr.isSmallerThanValue(before) &
+                medicineTable.isActive.equals(true),
+          )
+          ..orderBy([
+            OrderingTerm.asc(medicineLogTable.dateStr),
+            OrderingTerm.asc(medicineLogTable.timeSlot),
+          ]);
+    return q.watch().map(
+      (rows) => [for (final r in rows) r.readTable(medicineLogTable)],
+    );
+  }
+
   /// Insert a single medicine dose log.
   Future<int> insertMedicineLog(MedicineLogTableCompanion entry) {
     return into(medicineLogTable).insert(entry);
@@ -159,10 +184,18 @@ class MedicineDao extends DatabaseAccessor<AppDatabase>
       }
     }
     await (delete(medicineTable)..where((m) => m.id.equals(id))).go();
-    await (db.delete(db.historyEventTable)..where((e) =>
-      (e.module.equals('medicines') & e.entityId.equals('$id')) |
-      (e.module.equals('medicine_doses') & e.entityId.isIn(logs.map((l)=>'${l.id}'))) |
-      (e.module.equals('tasks') & e.entityId.isIn(logs.where((l)=>l.linkedTaskId!=null).map((l)=>'${l.linkedTaskId}')))
-    )).go();
+    await (db.delete(db.historyEventTable)..where(
+          (e) =>
+              (e.module.equals('medicines') & e.entityId.equals('$id')) |
+              (e.module.equals('medicine_doses') &
+                  e.entityId.isIn(logs.map((l) => '${l.id}'))) |
+              (e.module.equals('tasks') &
+                  e.entityId.isIn(
+                    logs
+                        .where((l) => l.linkedTaskId != null)
+                        .map((l) => '${l.linkedTaskId}'),
+                  )),
+        ))
+        .go();
   });
 }

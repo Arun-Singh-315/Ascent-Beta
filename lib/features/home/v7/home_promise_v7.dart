@@ -18,6 +18,7 @@ import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../promises/promise_check_in.dart';
 import '../../promises/promise_copy.dart';
 import '../../promises/promise_sheet.dart';
+import 'home_empty.dart';
 import 'home_region.dart';
 
 /// Home's promises: a row of journey cards, one per promise (no limit),
@@ -72,30 +73,22 @@ class HomePromiseSection extends ConsumerWidget {
               onPressed: () => context.open('/promises'),
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: promises.isEmpty ? 0 : 12),
           if (promises.isEmpty) ...[
-            Text(
-              'One small thing, every day.',
-              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
+            HomeEmpty(
+              key: const ValueKey('home_promise_empty'),
+              glyph: AscentGlyph.promise,
+              color: t.commit,
+              title: 'Make a small promise',
+              message: 'One small thing, every day for 21 days.',
+              starters: [
                 for (final s in promiseStarters.take(2))
-                  AscentSmallButton(
-                    key: ValueKey('promise_starter_$s'),
-                    label: s,
-                    glyph: AscentGlyph.plus,
-                    onPressed: () => _start(context, ref, s),
-                  ),
-                AscentSmallButton.filled(
-                  key: const ValueKey('promise_make'),
-                  label: 'Make a promise',
-                  onPressed: () => showPromiseSheet(context),
-                ),
+                  (label: s, onTap: () => _start(context, ref, s)),
               ],
+              actionLabel: 'Make a promise',
+              onAction: () => showPromiseSheet(context),
+              starterKeyPrefix: 'promise_starter_',
+              actionKey: const ValueKey('promise_make'),
             ),
           ] else ...[
             // The row scrolls inside the section's border (never over it);

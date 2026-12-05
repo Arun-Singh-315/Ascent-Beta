@@ -7,6 +7,7 @@ import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
 import '../../core/medicine/medicine_service.dart';
 import '../../shared/widgets/ascent_button.dart';
+import '../../shared/widgets/ascent_small_button.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'medicine_today.dart';
 
@@ -259,12 +260,28 @@ class _DoseCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Icon(
-                    open
-                        ? AppIcons.keyboardArrowUp
-                        : AppIcons.keyboardArrowDown,
-                    color: t.labelTertiary,
-                  ),
+                  // Due now: one tap takes the whole time, without
+                  // opening the card first.
+                  if (!open && due.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    AscentSmallButton.filled(
+                      key: ValueKey('medicine_slot_take_$slot'),
+                      label: due.length > 1 ? 'Take all' : 'Take',
+                      semanticLabel: due.length > 1
+                          ? 'Take all ${due.length} medicines at $time'
+                          : 'Take the $time medicine',
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        onTakeAll(due);
+                      },
+                    ),
+                  ] else
+                    Icon(
+                      open
+                          ? AppIcons.keyboardArrowUp
+                          : AppIcons.keyboardArrowDown,
+                      color: t.labelTertiary,
+                    ),
                 ],
               ),
             ),
