@@ -23,42 +23,53 @@ final moneyPeriodProvider = NotifierProvider<MoneyPeriodNotifier, MoneyPeriod>(
   MoneyPeriodNotifier.new,
 );
 
-/// The current period and the one before it, for comparison.
+/// The current period and the one before it, for comparison. The previous
+/// period is cut at the same point (Dec 1–5 against Nov 1–5), so five days
+/// of a month are never compared with a whole month.
 @immutable
 class MoneyRange {
   const MoneyRange(this.from, this.to, this.prevFrom, this.prevTo);
   final DateTime from, to, prevFrom, prevTo;
 
   static MoneyRange of(MoneyPeriod p, DateTime now) {
-    switch (p) {
-      case MoneyPeriod.week:
-        final start = DateTime(
-          now.year,
-          now.month,
-          now.day - (now.weekday - 1),
+    final (from, to, prevFrom) = switch (p) {
+      MoneyPeriod.week => () {
+        final s = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+        return (
+          s,
+          DateTime(s.year, s.month, s.day + 7),
+          DateTime(s.year, s.month, s.day - 7),
         );
-        return MoneyRange(
-          start,
-          DateTime(start.year, start.month, start.day + 7),
-          DateTime(start.year, start.month, start.day - 7),
-          start,
-        );
-      case MoneyPeriod.month:
-        final start = DateTime(now.year, now.month);
-        return MoneyRange(
-          start,
-          DateTime(now.year, now.month + 1),
-          DateTime(now.year, now.month - 1),
-          start,
-        );
-      case MoneyPeriod.year:
-        return MoneyRange(
-          DateTime(now.year),
-          DateTime(now.year + 1),
-          DateTime(now.year - 1),
-          DateTime(now.year),
-        );
-    }
+      }(),
+      MoneyPeriod.month => (
+        DateTime(now.year, now.month),
+        DateTime(now.year, now.month + 1),
+        DateTime(now.year, now.month - 1),
+      ),
+      MoneyPeriod.year => (
+        DateTime(now.year),
+        DateTime(now.year + 1),
+        DateTime(now.year - 1),
+      ),
+    };
+    // The same stretch of the previous period, up to the end of today.
+    final soFar = switch (p) {
+      MoneyPeriod.week => DateTime(
+        prevFrom.year,
+        prevFrom.month,
+        prevFrom.day + now.weekday,
+      ),
+      MoneyPeriod.month => DateTime(
+        prevFrom.year,
+        prevFrom.month,
+        // A short previous month (Mar 31 against Feb) stops at its end.
+        now.day + 1 > DateTime(prevFrom.year, prevFrom.month + 1, 0).day
+            ? DateTime(prevFrom.year, prevFrom.month + 1, 0).day + 1
+            : now.day + 1,
+      ),
+      MoneyPeriod.year => DateTime(prevFrom.year, now.month, now.day + 1),
+    };
+    return MoneyRange(from, to, prevFrom, soFar.isAfter(from) ? from : soFar);
   }
 
   @override
@@ -70,8 +81,8 @@ class MoneyRange {
 
 /// Every transaction from the start of the previous period on, newest
 /// first.
-final moneyTxnsProvider =
-    StreamProvider.autoDispose.family<List<FinanceTransaction>, MoneyRange>((ref, r) {
+final moneyTxnsProvider = StreamProvider.autoDispose
+    .family<List<FinanceTransaction>, MoneyRange>((ref, r) {
       final db = ref.watch(databaseProvider);
       return (db.select(db.financeTransactionTable)
             ..where(

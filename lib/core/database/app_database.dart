@@ -178,7 +178,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 33;
+  int get schemaVersion => 34;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -425,7 +425,10 @@ class AppDatabase extends _$AppDatabase {
           await addColumnSafely(promiseTable, promiseTable.kind);
           await addColumnSafely(promiseTable, promiseTable.target);
           await addColumnSafely(promiseTable, promiseTable.gracePerWeek);
-          await addColumnSafely(promiseCheckInTable, promiseCheckInTable.reason);
+          await addColumnSafely(
+            promiseCheckInTable,
+            promiseCheckInTable.reason,
+          );
         }
       }
       if (from < 32) {
@@ -480,6 +483,14 @@ class AppDatabase extends _$AppDatabase {
           await createTableSafely(t);
         }
         await _createLookupIndexes();
+      }
+      if (from < 34) {
+        // Automatic payments go into History on the day they happened.
+        await customStatement(
+          'DROP TRIGGER IF EXISTS history_finance_transactions_insert',
+        );
+        await HistoryLedger.install(this);
+        await HistoryLedger.redateMoney(this);
       }
     },
   );

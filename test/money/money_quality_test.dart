@@ -118,6 +118,44 @@ void main() {
     });
   });
 
+  test('History puts read payments on the day they happened', () async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final paid = DateTime(2026, 7, 14, 9, 30);
+    await db
+        .into(db.financeTransactionTable)
+        .insert(
+          FinanceTransactionTableCompanion.insert(
+            title: 'Swiggy',
+            amount: 399,
+            type: const Value('expense'),
+            date: paid,
+            origin: const Value('sms'),
+          ),
+        );
+    await db
+        .into(db.financeTransactionTable)
+        .insert(
+          FinanceTransactionTableCompanion.insert(
+            title: 'Lunch',
+            amount: 250,
+            type: const Value('expense'),
+            date: paid,
+          ),
+        );
+    final events = {
+      for (final e in await db.select(db.historyEventTable).get())
+        e.title: e.occurredAt,
+    };
+    expect(
+      events['Swiggy'],
+      paid.copyWith(second: 0, millisecond: 0, microsecond: 0),
+    );
+    // Typed by hand: logged when it was typed.
+    expect(DateTime.now().difference(events['Lunch']!).inMinutes, lessThan(2));
+  });
+
   test('the trend: a percentage only when it means something', () {
     final now = DateTime(2026, 12, 15);
     final r = MoneyRange.of(MoneyPeriod.month, now);
@@ -147,6 +185,18 @@ void main() {
       tx(2, 25000, DateTime(2026, 12, 3)),
     ]);
     expect(normal.trend, closeTo(.25, .001));
+    // Only Nov 1–15 is compared with Dec 1–15.
+    final late = MoneyOverview.build(MoneyPeriod.month, r, [
+      tx(1, 20000, DateTime(2026, 11, 6)),
+      tx(3, 9000, DateTime(2026, 11, 25)),
+      tx(2, 25000, DateTime(2026, 12, 3)),
+    ]);
+    expect(late.prev.spentMinor, 20000 * 100);
+    // Mar 31 against February stops at Feb's end, never inside March.
+    final mar = MoneyRange.of(MoneyPeriod.month, DateTime(2027, 3, 31));
+    expect(mar.prevTo, DateTime(2027, 3));
+    final wk = MoneyRange.of(MoneyPeriod.week, DateTime(2026, 12, 2));
+    expect(wk.prevTo, DateTime(2026, 11, 26));
   });
 
   group('screens', () {
