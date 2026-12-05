@@ -10,7 +10,6 @@ import '../../core/providers/database_provider.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
-import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/history_action.dart';
@@ -46,7 +45,7 @@ class MoneyScreen extends ConsumerWidget {
         foundSpent += r.found.amountMinor;
       }
     }
-    return AscentScaffold(
+    return MoneyScaffold(
       title: 'Money',
       actions: [
         AscentButton.icon(
@@ -100,7 +99,10 @@ class MoneyScreen extends ConsumerWidget {
               onAction: () => AddTransactionSheet.show(context),
             )
           else ...[
-            _Chart(o: o, period: period),
+            AscentCard.solid(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: _Chart(o: o, period: period),
+            ),
             const SizedBox(height: 28),
             _Heading(
               'Where your money goes',
@@ -163,7 +165,6 @@ class _Hero extends StatelessWidget {
     };
     final trend = o.trend;
     final left = o.budgetLeftMinor;
-    // A daily allowance that keeps this month on budget.
     String? perDay;
     if (period == MoneyPeriod.month && left != null && left > 0) {
       final now = DateTime.now();
@@ -172,99 +173,150 @@ class _Hero extends StatelessWidget {
           'Up to ${money((left / days).floor())} a day keeps you on budget';
     }
     final nothing = o.now.spentMinor == 0 && o.now.incomeMinor == 0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Spent ${words.$1}',
-          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+    // The trend as a small pill: down is good (green), up is a heads-up.
+    Widget? pill;
+    final change = o.changeMinor;
+    if (o.prev.spentMinor > 0 && change != 0) {
+      final down = change < 0;
+      final c = down ? t.success : t.warning;
+      pill = Container(
+        key: const ValueKey('money_trend'),
+        padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: .14),
+          borderRadius: BorderRadius.circular(14),
         ),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            o.now.spentMinor == 0 ? '–' : money(o.now.spentMinor),
-            key: const ValueKey('money_spent'),
-            style: AscentTextStyles.tabular(
-              AscentTextStyles.heroNumber,
-            ).copyWith(color: t.label, fontSize: 44, letterSpacing: -1),
-          ),
-        ),
-        if (trend == null && o.prev.spentMinor > 0 && o.changeMinor != 0) ...[
-          const SizedBox(height: 4),
-          Text(
-            '${money(o.changeMinor.abs())} ${o.changeMinor < 0 ? 'less' : 'more'} than ${words.$2}',
-            key: const ValueKey('money_trend'),
-            style: AscentTextStyles.meta.copyWith(
-              color: o.changeMinor <= 0 ? t.success : t.warning,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-        if (trend != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            trend.abs() < .01
-                ? 'Same as ${words.$2}'
-                : '${(trend.abs() * 100).round()}% ${trend < 0 ? 'less' : 'more'} than ${words.$2}',
-            key: const ValueKey('money_trend'),
-            style: AscentTextStyles.meta.copyWith(
-              color: trend <= 0 ? t.success : t.warning,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-        const SizedBox(height: 18),
-        Row(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: _Stat(
-                label: 'Income',
-                value: o.now.incomeMinor == 0 ? '–' : money(o.now.incomeMinor),
-                k: 'money_income',
-              ),
+            Icon(
+              down ? AppIcons.arrowDownward : AppIcons.arrowUpward,
+              size: 14,
+              color: c,
             ),
-            Expanded(
-              child: _Stat(
-                label: 'Net',
-                value: nothing
-                    ? '–'
-                    : '${o.now.netMinor < 0 ? '−' : '+'}${money(o.now.netMinor.abs())}',
-                k: 'money_net',
-                color: o.now.netMinor < 0 ? t.danger : null,
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                '${trend != null ? '${(trend.abs() * 100).round()}%' : money(change.abs())} vs ${words.$2}',
+                style: AscentTextStyles.tabular(
+                  AscentTextStyles.meta,
+                ).copyWith(color: c, fontWeight: FontWeight.w700),
               ),
-            ),
-            Expanded(
-              child: left == null
-                  ? _Stat(
-                      label: 'Budget',
-                      value: 'Set',
-                      k: 'money_budget',
-                      color: t.action,
-                      onTap: () =>
-                          pushMoney(context, const BudgetsGoalsScreen()),
-                    )
-                  : _Stat(
-                      label: left < 0 ? 'Over budget' : 'Budget left',
-                      value: money(left.abs()),
-                      k: 'money_budget',
-                      color: left < 0 ? t.danger : null,
-                      onTap: () =>
-                          pushMoney(context, const BudgetsGoalsScreen()),
-                    ),
             ),
           ],
         ),
-        if (perDay != null) ...[
-          const SizedBox(height: 10),
-          Text(
-            perDay,
-            key: const ValueKey('money_per_day'),
-            style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+      );
+    }
+    return AscentCard.solid(
+      key: const ValueKey('money_summary'),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Side by side when there is room; the pill wraps under the
+          // label on a narrow phone or with large text.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Text(
+                'Spent ${words.$1}',
+                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+              ),
+              ?pill,
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              o.now.spentMinor == 0 ? '–' : money(o.now.spentMinor),
+              key: const ValueKey('money_spent'),
+              style: AscentTextStyles.tabular(AscentTextStyles.heroNumber)
+                  .copyWith(
+                    color: t.label,
+                    fontSize: 42,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1.2,
+                  ),
+            ),
+          ),
+          if (perDay != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              perDay,
+              key: const ValueKey('money_per_day'),
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: t.separator.withValues(alpha: .7),
+          ),
+          const SizedBox(height: 12),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _Stat(
+                    label: 'Income',
+                    value: o.now.incomeMinor == 0
+                        ? '–'
+                        : money(o.now.incomeMinor),
+                    k: 'money_income',
+                    color: o.now.incomeMinor > 0 ? t.success : null,
+                  ),
+                ),
+                VerticalDivider(
+                  width: 24,
+                  thickness: 1,
+                  color: t.separator.withValues(alpha: .7),
+                ),
+                Expanded(
+                  child: _Stat(
+                    label: 'Net',
+                    value: nothing
+                        ? '–'
+                        : '${o.now.netMinor < 0 ? '−' : '+'}${money(o.now.netMinor.abs())}',
+                    k: 'money_net',
+                    color: o.now.netMinor < 0 ? t.danger : null,
+                  ),
+                ),
+                VerticalDivider(
+                  width: 24,
+                  thickness: 1,
+                  color: t.separator.withValues(alpha: .7),
+                ),
+                Expanded(
+                  child: left == null
+                      ? _Stat(
+                          label: 'Budget',
+                          value: 'Set',
+                          k: 'money_budget',
+                          color: t.action,
+                          onTap: () =>
+                              pushMoney(context, const BudgetsGoalsScreen()),
+                        )
+                      : _Stat(
+                          label: left < 0 ? 'Over budget' : 'Budget left',
+                          value: money(left.abs()),
+                          k: 'money_budget',
+                          color: left < 0 ? t.danger : null,
+                          onTap: () =>
+                              pushMoney(context, const BudgetsGoalsScreen()),
+                        ),
+                ),
+              ],
+            ),
           ),
         ],
-      ],
+      ),
     );
   }
 }
@@ -288,6 +340,7 @@ class _Stat extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 44),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -295,16 +348,22 @@ class _Stat extends StatelessWidget {
             child: Text(
               value,
               key: ValueKey(k),
-              style: AscentTextStyles.tabular(
-                AscentTextStyles.value,
-              ).copyWith(fontSize: 18, color: color ?? t.label),
+              style: AscentTextStyles.tabular(AscentTextStyles.value).copyWith(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: color ?? t.label,
+              ),
             ),
           ),
+          const SizedBox(height: 2),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+            style: AscentTextStyles.meta.copyWith(
+              color: t.labelTertiary,
+              fontSize: 12,
+            ),
           ),
         ],
       ),

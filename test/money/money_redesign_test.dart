@@ -388,12 +388,15 @@ void main() {
 
         await tester.tap(find.text('List'));
         await settle(tester);
-        final ignore = find.byWidgetPredicate(
+        // Swipe left to ignore.
+        final row = find.byWidgetPredicate(
           (w) =>
               w.key is ValueKey<String> &&
-              (w.key! as ValueKey<String>).value.endsWith('_ignore'),
+              (w.key! as ValueKey<String>).value.startsWith(
+                'money_review_swipe_',
+              ),
         );
-        await tester.tap(ignore);
+        await tester.drag(row, const Offset(-320, 0));
         await settle(tester);
         expect(find.byKey(const ValueKey('money_review_done')), findsOneWidget);
         await done(tester);
@@ -471,7 +474,9 @@ void main() {
       }
       await pump(tester, const MoneySubscriptionsScreen());
       expect(find.byKey(const ValueKey('money_sub_Netflix')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('money_sub_remind_Netflix')));
+      await tester.tap(find.text('Netflix'));
+      await settle(tester);
+      await tester.tap(find.text('Remind me a day before'));
       await settle(tester);
       final reminders = await tester.runAsync(
         () => db.reminderDao.watchAllReminders().first,

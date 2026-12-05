@@ -16,7 +16,6 @@ import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_dialog.dart';
-import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -57,7 +56,7 @@ class BudgetsGoalsScreen extends ConsumerWidget {
         .where((r) => r.title.contains('Expense') || r.title.contains('Spend'))
         .firstOrNull;
 
-    return AscentScaffold(
+    return MoneyScaffold(
       title: 'Budgets & goals',
       body: ListView(
         physics: const BouncingScrollPhysics(),
@@ -393,35 +392,83 @@ class _GoalRow extends ConsumerWidget {
         ? 0.0
         : (goal.savedAmount / goal.targetAmount).clamp(0.0, 1.0);
     final done = goal.savedAmount >= goal.targetAmount && goal.targetAmount > 0;
+    final left = ((goal.targetAmount - goal.savedAmount) * 100).round();
     return GroupedRow(
       key: ValueKey('money_goal_${goal.id}'),
-      leading: GroupedRow.tile(
-        context,
-        done ? AppIcons.checkCircle : AppIcons.savings,
-        color: done ? t.success : null,
-      ),
+      leading: _Ring(value: p, done: done),
       title: goal.title,
       subtitle:
-          '${money((goal.savedAmount * 100).round())} of ${money((goal.targetAmount * 100).round())} · ${done ? 'reached' : '${(p * 100).floor()}%'}',
+          '${money((goal.savedAmount * 100).round())} of ${money((goal.targetAmount * 100).round())}',
       semanticLabel: '${goal.title}, ${(p * 100).floor()} percent saved',
       onTap: () => _menu(context, ref),
-      below: ClipRRect(
-        borderRadius: BorderRadius.circular(3),
-        child: LinearProgressIndicator(
-          value: p,
-          minHeight: 4,
-          backgroundColor: t.recessed,
-          color: done ? t.success : t.action,
+      trailing: done
+          ? GroupedRow.value(context, 'Reached', color: t.success)
+          : GroupedRow.value(context, money(left), caption: 'to go'),
+    );
+  }
+}
+
+/// A goal's progress as a small ring with the percentage inside.
+class _Ring extends StatelessWidget {
+  const _Ring({required this.value, required this.done});
+  final double value;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final c = done ? t.success : t.action;
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: CustomPaint(
+        painter: _RingPainter(value, c, t.recessed),
+        child: Center(
+          child: done
+              ? Icon(AppIcons.check, size: 18, color: c)
+              : Text(
+                  '${(value * 100).floor()}',
+                  style: AscentTextStyles.tabular(AscentTextStyles.meta)
+                      .copyWith(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: t.label,
+                      ),
+                ),
         ),
-      ),
-      trailing: AscentButton.icon(
-        key: ValueKey('money_goal_add_${goal.id}'),
-        icon: AppIcons.add,
-        tooltip: 'Add money to ${goal.title}',
-        onPressed: () => _moveForm(context, ref, goal, add: true),
       ),
     );
   }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.value, this.color, this.track);
+  final double value;
+  final Color color, track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const w = 4.0;
+    final r = size.width / 2 - w / 2;
+    final c = size.center(Offset.zero);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(c, r, p..color = track);
+    if (value > 0) {
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: r),
+        -1.5708,
+        6.2832 * value,
+        false,
+        p..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter o) => o.value != value || o.color != color;
 }
 
 /// New goal, or edit one: a name, the target and (when editing) what is

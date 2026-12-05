@@ -279,12 +279,15 @@ void main() {
       expect(smsStatus(), startsWith('On · checked'));
       expect(find.byKey(const ValueKey('money_sms_check')), findsOneWidget);
       expect(find.text('To check · 1'), findsOneWidget);
-      final ignore = find.byWidgetPredicate(
+      // Swipe left to ignore.
+      final row = find.byWidgetPredicate(
         (w) =>
             w.key is ValueKey<String> &&
-            (w.key! as ValueKey<String>).value.endsWith('_ignore'),
+            (w.key! as ValueKey<String>).value.startsWith(
+              'money_review_swipe_',
+            ),
       );
-      await tester.tap(ignore);
+      await tester.drag(row, const Offset(-320, 0));
       await settle(tester);
       expect(find.byKey(const ValueKey('money_review_empty')), findsOneWidget);
       await done(tester);

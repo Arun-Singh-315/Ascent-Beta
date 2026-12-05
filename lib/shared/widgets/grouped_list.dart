@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/text_styles.dart';
 import 'ascent_card.dart';
 
@@ -79,6 +80,114 @@ class GroupedRow extends StatelessWidget {
     );
   }
 
+  /// A name's initial on a soft circle of a colour picked from the name,
+  /// so the same payee always looks the same and rows are easy to tell
+  /// apart.
+  static Widget monogram(
+    BuildContext context,
+    String name, {
+    double size = 36,
+  }) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    const light = [
+      CalmBluePalette.catFood,
+      CalmBluePalette.catGroceries,
+      CalmBluePalette.catShopping,
+      CalmBluePalette.catTransport,
+      CalmBluePalette.catTravel,
+      CalmBluePalette.catPeople,
+      CalmBluePalette.catCare,
+      CalmBluePalette.catBills,
+    ];
+    const night = [
+      CalmBluePalette.darkCatFood,
+      CalmBluePalette.darkCatGroceries,
+      CalmBluePalette.darkCatShopping,
+      CalmBluePalette.darkCatTransport,
+      CalmBluePalette.darkCatTravel,
+      CalmBluePalette.darkCatPeople,
+      CalmBluePalette.darkCatCare,
+      CalmBluePalette.darkCatBills,
+    ];
+    final words = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final letters = words.isEmpty
+        ? '?'
+        : (words.length == 1 ? words.first[0] : '${words[0][0]}${words[1][0]}')
+              .toUpperCase();
+    final i =
+        name.toLowerCase().codeUnits.fold<int>(
+          0,
+          (a, b) => (a * 31 + b) & 0x7fffffff,
+        ) %
+        light.length;
+    final c = (dark ? night : light)[i];
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: .16),
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        letters,
+        style: AscentTextStyles.label.copyWith(
+          color: c,
+          fontSize: size * .36,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  /// The standard trailing value: a bold amount the eye lands on, with an
+  /// optional small caption under it, both right-aligned.
+  static Widget value(
+    BuildContext context,
+    String amount, {
+    String? caption,
+    Color? color,
+    Key? key,
+  }) {
+    final t = context.tokens;
+    return Column(
+      key: key,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          amount,
+          style: AscentTextStyles.tabular(AscentTextStyles.value).copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -.2,
+            color: color ?? t.label,
+          ),
+        ),
+        if (caption != null) ...[
+          const SizedBox(height: 2),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 120),
+            child: Text(
+              caption,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: AscentTextStyles.meta.copyWith(
+                color: t.labelTertiary,
+                fontSize: 11.5,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -91,7 +200,7 @@ class GroupedRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
             child: Row(
               children: [
                 if (leading != null) ...[leading!, const SizedBox(width: 14)],
@@ -107,6 +216,7 @@ class GroupedRow extends StatelessWidget {
                         style: AscentTextStyles.row.copyWith(
                           color: t.label,
                           fontSize: 15,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       if (subtitle != null) ...[
@@ -125,7 +235,7 @@ class GroupedRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+                if (trailing != null) ...[const SizedBox(width: 16), trailing!],
               ],
             ),
           ),

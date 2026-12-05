@@ -13,9 +13,8 @@ import '../../core/finance/fin_types.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/app_chip.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/app_text_field.dart';
-import '../../shared/widgets/ascent_button.dart';
-import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/grouped_list.dart';
@@ -39,10 +38,13 @@ enum _Filter { all, spent, income, refunds, moved }
 
 /// All transactions: search, a filter, day groups.
 class MoneyTransactionsScreen extends ConsumerStatefulWidget {
-  const MoneyTransactionsScreen({super.key, this.category});
+  const MoneyTransactionsScreen({super.key, this.category, this.search});
 
   /// Only this category (opened from Categories).
   final String? category;
+
+  /// Starts with this search (opened from a subscription).
+  final String? search;
 
   @override
   ConsumerState<MoneyTransactionsScreen> createState() =>
@@ -52,7 +54,14 @@ class MoneyTransactionsScreen extends ConsumerStatefulWidget {
 class _MoneyTransactionsScreenState
     extends ConsumerState<MoneyTransactionsScreen> {
   _Filter _filter = _Filter.all;
-  String _q = '';
+  late String _q = widget.search ?? '';
+  late final _search = TextEditingController(text: widget.search ?? '');
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   bool _keep(FinanceTransaction t) {
     final l = FinEngine.lineOf(t);
@@ -79,7 +88,7 @@ class _MoneyTransactionsScreenState
   Widget build(BuildContext context) {
     final all = ref.watch(allTxnsProvider).value ?? const [];
     final shown = all.where(_keep).toList();
-    return AscentScaffold(
+    return MoneyScaffold(
       title: widget.category ?? 'Transactions',
       body: ListView(
         physics: const BouncingScrollPhysics(),
@@ -87,6 +96,7 @@ class _MoneyTransactionsScreenState
         children: [
           AppTextField(
             key: const ValueKey('money_search'),
+            controller: _search,
             hintText: 'Search, e.g. Swiggy',
             prefixIcon: const Icon(AppIcons.search),
             onChanged: (v) => setState(() => _q = v.trim()),
@@ -151,7 +161,7 @@ class MoneyCategoriesScreen extends ConsumerWidget {
       from: range.from,
       to: range.to,
     );
-    return AscentScaffold(
+    return MoneyScaffold(
       title: 'Categories',
       body: ListView(
         physics: const BouncingScrollPhysics(),
@@ -185,7 +195,8 @@ String _periodWords(MoneyPeriod p) => switch (p) {
   MoneyPeriod.year => 'this year',
 };
 
-/// Categories as quiet horizontal bars with their amount and share.
+/// Categories in one card: each with its coloured tile, name and share,
+/// the amount bold at the end, and a slim bar in its colour.
 class CategoryBars extends StatelessWidget {
   const CategoryBars({
     super.key,
@@ -204,70 +215,27 @@ class CategoryBars extends StatelessWidget {
     final shown = limit == null ? entries : entries.take(limit!).toList();
     final top = entries.isEmpty ? 1 : entries.first.value;
     final total = summary.byCategory.values.fold<int>(0, (a, b) => a + b);
-    return Column(
-      children: [
-        for (final (i, e) in shown.indexed)
-          InkWell(
+    return GroupedList(
+      indent: 64,
+      rows: [
+        for (final e in shown)
+          GroupedRow(
             key: ValueKey('money_category_${e.key}'),
+            leading: CategoryTile(e.key, size: 36),
+            title: e.key,
+            subtitle:
+                '${(e.value * 100 / (total == 0 ? 1 : total)).round()}% of spending',
             onTap: onTap == null ? null : () => onTap!(e.key),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  Icon(categoryIcon(e.key), size: 20, color: t.labelSecondary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                e.key,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AscentTextStyles.row.copyWith(
-                                  color: t.label,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              money(e.value),
-                              style: AscentTextStyles.tabular(
-                                AscentTextStyles.value,
-                              ).copyWith(fontSize: 15, color: t.label),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(3),
-                          child: LinearProgressIndicator(
-                            value: e.value / top,
-                            minHeight: 5,
-                            backgroundColor: t.recessed,
-                            color: t.action.withValues(
-                              alpha: (1 - i * .15).clamp(.35, 1),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${(e.value * 100 / (total == 0 ? 1 : total)).round()}%',
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.labelTertiary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+            below: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: e.value / top,
+                minHeight: 4,
+                backgroundColor: t.recessed,
+                color: categoryTint(context, e.key),
               ),
             ),
+            trailing: GroupedRow.value(context, money(e.value)),
           ),
       ],
     );
@@ -278,6 +246,38 @@ class CategoryBars extends StatelessWidget {
 /// and a reminder before the next one.
 class MoneySubscriptionsScreen extends ConsumerWidget {
   const MoneySubscriptionsScreen({super.key});
+
+  static String _due(DateTime next) {
+    final now = DateTime.now();
+    final days = DateTime(
+      next.year,
+      next.month,
+      next.day,
+    ).difference(DateTime(now.year, now.month, now.day)).inDays;
+    if (days < 0) return 'due';
+    if (days == 0) return 'today';
+    if (days == 1) return 'tomorrow';
+    if (days < 7) return 'in $days days';
+    return DateFormat('d MMM').format(next);
+  }
+
+  Future<void> _menu(BuildContext context, WidgetRef ref, Recurring r) async {
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: '${r.title} · ${money(r.amountMinor)}',
+      actions: const [
+        AscentAction(
+          'remind',
+          'Remind me a day before',
+          AppIcons.notificationsNone,
+        ),
+        AscentAction('payments', 'See its payments', AppIcons.receiptLong),
+      ],
+    );
+    if (!context.mounted || pick == null) return;
+    if (pick == 'remind') return _remind(context, ref, r);
+    await pushMoney(context, MoneyTransactionsScreen(search: r.title));
+  }
 
   Future<void> _remind(BuildContext context, WidgetRef ref, Recurring r) async {
     HapticFeedback.lightImpact();
@@ -320,7 +320,7 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
         if (x.date.isAfter(from)) x,
     ], now);
     final monthly = found.fold<int>(0, (a, r) => a + r.monthlyMinor);
-    return AscentScaffold(
+    return MoneyScaffold(
       title: 'Subscriptions & bills',
       body: ListView(
         physics: const BouncingScrollPhysics(),
@@ -343,26 +343,14 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
                 for (final r in found)
                   GroupedRow(
                     key: ValueKey('money_sub_${r.title}'),
-                    leading: GroupedRow.tile(context, categoryIcon(r.category)),
+                    leading: CategoryTile(r.category, size: 36),
                     title: r.title,
-                    subtitle:
-                        '${r.cadence} · next ${DateFormat('d MMM').format(r.next)}',
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          money(r.amountMinor),
-                          style: AscentTextStyles.tabular(
-                            AscentTextStyles.value,
-                          ).copyWith(fontSize: 15, color: t.label),
-                        ),
-                        AscentButton.icon(
-                          key: ValueKey('money_sub_remind_${r.title}'),
-                          icon: AppIcons.notificationsNone,
-                          tooltip: 'Remind me before ${r.title}',
-                          onPressed: () => _remind(context, ref, r),
-                        ),
-                      ],
+                    subtitle: r.cadence,
+                    onTap: () => _menu(context, ref, r),
+                    trailing: GroupedRow.value(
+                      context,
+                      money(r.amountMinor),
+                      caption: _due(r.next),
                     ),
                   ),
               ],
@@ -381,7 +369,6 @@ class MoneyAccountsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.tokens;
     final accounts = ref.watch(_accountsProvider).value ?? const [];
     final range = MoneyRange.of(MoneyPeriod.month, DateTime.now());
     final txns = ref.watch(moneyTxnsProvider(range)).value ?? const [];
@@ -396,7 +383,7 @@ class MoneyAccountsScreen extends ConsumerWidget {
       return v < 0 ? 0 : v;
     }
 
-    return AscentScaffold(
+    return MoneyScaffold(
       title: 'Accounts',
       body: ListView(
         physics: const BouncingScrollPhysics(),
@@ -426,22 +413,13 @@ class MoneyAccountsScreen extends ConsumerWidget {
                       'wallet' => 'Wallet',
                       _ => 'Bank account',
                     },
-                    trailing: Text(
+                    trailing: GroupedRow.value(
+                      context,
                       money(spentOn(a.last4)),
-                      style: AscentTextStyles.tabular(
-                        AscentTextStyles.value,
-                      ).copyWith(fontSize: 15, color: t.label),
+                      caption: 'this month',
                     ),
                   ),
               ],
-            ),
-          if (accounts.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8, left: 4),
-              child: Text(
-                'Spent on each this month',
-                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
-              ),
             ),
         ],
       ),

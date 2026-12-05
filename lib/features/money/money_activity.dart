@@ -12,8 +12,12 @@ import '../../core/finance/fin_providers.dart';
 import '../../core/finance/fin_types.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/icons/app_icons.dart';
+import '../../app/theme/calm_blue_palette.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
+import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/grouped_list.dart';
 import 'add_transaction_sheet.dart';
 import 'money_format.dart';
 
@@ -42,15 +46,128 @@ IconData categoryIcon(String category) =>
       _ => AppIcons.moreHoriz,
     };
 
+/// A category's colour: muted, for icon tiles and bars only.
+Color categoryTint(BuildContext context, String category) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final (l, d) = switch (FinCategory.fromLegacy(category)) {
+    FinCategory.food => (CalmBluePalette.catFood, CalmBluePalette.darkCatFood),
+    FinCategory.groceries => (
+      CalmBluePalette.catGroceries,
+      CalmBluePalette.darkCatGroceries,
+    ),
+    FinCategory.shopping => (
+      CalmBluePalette.catShopping,
+      CalmBluePalette.darkCatShopping,
+    ),
+    FinCategory.transport => (
+      CalmBluePalette.catTransport,
+      CalmBluePalette.darkCatTransport,
+    ),
+    FinCategory.fuel => (CalmBluePalette.catFuel, CalmBluePalette.darkCatFuel),
+    FinCategory.bills => (
+      CalmBluePalette.catBills,
+      CalmBluePalette.darkCatBills,
+    ),
+    FinCategory.rent => (CalmBluePalette.catRent, CalmBluePalette.darkCatRent),
+    FinCategory.health => (
+      CalmBluePalette.catHealth,
+      CalmBluePalette.darkCatHealth,
+    ),
+    FinCategory.entertainment => (
+      CalmBluePalette.catFun,
+      CalmBluePalette.darkCatFun,
+    ),
+    FinCategory.travel => (
+      CalmBluePalette.catTravel,
+      CalmBluePalette.darkCatTravel,
+    ),
+    FinCategory.education => (
+      CalmBluePalette.catEducation,
+      CalmBluePalette.darkCatEducation,
+    ),
+    FinCategory.subscriptions => (
+      CalmBluePalette.catSubs,
+      CalmBluePalette.darkCatSubs,
+    ),
+    FinCategory.personalCare => (
+      CalmBluePalette.catCare,
+      CalmBluePalette.darkCatCare,
+    ),
+    FinCategory.people => (
+      CalmBluePalette.catPeople,
+      CalmBluePalette.darkCatPeople,
+    ),
+    FinCategory.investments => (
+      CalmBluePalette.catInvest,
+      CalmBluePalette.darkCatInvest,
+    ),
+    FinCategory.income || FinCategory.refunds => (
+      CalmBluePalette.catGroceries,
+      CalmBluePalette.darkCatGroceries,
+    ),
+    _ => (CalmBluePalette.catNeutral, CalmBluePalette.darkCatNeutral),
+  };
+  return dark ? d : l;
+}
+
+/// A category's icon on a tile of its colour.
+class CategoryTile extends StatelessWidget {
+  const CategoryTile(this.category, {super.key, this.size = 40});
+  final String category;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = categoryTint(context, category);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: .14),
+        borderRadius: BorderRadius.circular(size * .3),
+      ),
+      child: Icon(categoryIcon(category), size: size * .48, color: c),
+    );
+  }
+}
+
+/// Every Money screen: the warm Money backdrop behind a clear scaffold.
+class MoneyScaffold extends StatelessWidget {
+  const MoneyScaffold({
+    super.key,
+    required this.title,
+    required this.body,
+    this.actions,
+    this.floatingActionButton,
+  });
+  final String title;
+  final Widget body;
+  final List<Widget>? actions;
+  final Widget? floatingActionButton;
+
+  @override
+  Widget build(BuildContext context) => AscentBackdrop(
+    tone: BackdropTone.money,
+    child: AscentScaffold(
+      title: title,
+      actions: actions,
+      backgroundColor: Colors.transparent,
+      floatingActionButton: floatingActionButton,
+      body: body,
+    ),
+  );
+}
+
 /// Whole rupees, or the currency code and two decimals for others.
 String money(int minor, [String currency = 'INR']) => currency == 'INR'
     ? inr(minor / 100)
     : '$currency ${(minor / 100).toStringAsFixed(2)}';
 
-/// One transaction: icon, name, what and when, and the amount, aligned.
-/// Spending reads plain, money in (income, refunds) reads green with a
-/// plus, and money that only moved (transfers, card bills, investments)
-/// reads quiet.
+/// One transaction as a grouped row: its category's coloured tile, the
+/// payee, one quiet line (what and when) and the amount, bold at the end
+/// where the eye looks for it. Spending reads plain, money in (income,
+/// refunds) green with a plus, money that only moved (transfers, card
+/// bills, investments) quiet.
 class MoneyTxnRow extends ConsumerWidget {
   const MoneyTxnRow({super.key, required this.tx, this.showDate = false});
   final FinanceTransaction tx;
@@ -76,73 +193,18 @@ class MoneyTxnRow extends ConsumerWidget {
         : DateFormat('h:mm a').format(tx.date);
     final amount =
         '${inflow ? '+' : ''}${money(line.amountMinor, line.currency)}';
-    return Semantics(
-      button: true,
-      label: '${tx.title}, $what, $amount',
-      excludeSemantics: true,
-      child: InkWell(
-        key: ValueKey('money_txn_${tx.id}'),
-        onTap: () => showTxnActions(context, ref, tx),
-        borderRadius: BorderRadius.circular(12),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: t.recessed,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    categoryIcon(line.category),
-                    size: 20,
-                    color: t.labelSecondary,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tx.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.row.copyWith(
-                          color: moved ? t.labelSecondary : t.label,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$what · $when${tx.origin == 'auto' ? ' · auto' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.labelTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  amount,
-                  style: AscentTextStyles.tabular(AscentTextStyles.value)
-                      .copyWith(
-                        fontSize: 16,
-                        color: inflow
-                            ? t.success
-                            : (moved ? t.labelTertiary : t.label),
-                      ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    return GroupedRow(
+      key: ValueKey('money_txn_${tx.id}'),
+      leading: CategoryTile(line.category, size: 38),
+      title: tx.title,
+      subtitle: '$what · $when',
+      semanticLabel: '${tx.title}, $what, $amount',
+      onTap: () => showTxnActions(context, ref, tx),
+      trailing: GroupedRow.value(
+        context,
+        amount,
+        caption: tx.origin == 'auto' ? 'auto' : null,
+        color: inflow ? t.success : (moved ? t.labelTertiary : null),
       ),
     );
   }
@@ -180,7 +242,7 @@ class MoneyDayGroups extends StatelessWidget {
       children: [
         for (final e in days.entries) ...[
           Padding(
-            padding: const EdgeInsets.only(top: 14, bottom: 2),
+            padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
             child: Row(
               children: [
                 Expanded(
@@ -201,16 +263,21 @@ class MoneyDayGroups extends StatelessWidget {
                       if (l.kind.isSpending) spent += l.amountMinor;
                       if (l.kind.reducesSpending) spent -= l.amountMinor;
                     }
-                    return spent > 0 ? money(spent) : '';
+                    return spent > 0 ? '${money(spent)} spent' : '';
                   }(),
-                  style: AscentTextStyles.tabular(
-                    AscentTextStyles.meta,
-                  ).copyWith(color: t.labelTertiary),
+                  style: AscentTextStyles.tabular(AscentTextStyles.meta)
+                      .copyWith(
+                        color: t.labelSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
               ],
             ),
           ),
-          for (final x in e.value) MoneyTxnRow(tx: x),
+          GroupedList(
+            indent: 66,
+            rows: [for (final x in e.value) MoneyTxnRow(tx: x)],
+          ),
         ],
       ],
     );

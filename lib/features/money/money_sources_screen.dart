@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'money_activity.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -17,7 +18,6 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_dialog.dart';
 import '../../core/finance/fin_types.dart';
-import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -35,7 +35,7 @@ class MoneySourcesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reviews = ref.watch(finReviewItemsProvider).value ?? const [];
-    return AscentScaffold(
+    return MoneyScaffold(
       title: 'Automatic money',
       body: ListView(
         physics: const BouncingScrollPhysics(),

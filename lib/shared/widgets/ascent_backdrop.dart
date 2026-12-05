@@ -7,7 +7,7 @@ import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/glass_theme.dart';
 
 /// Which screen a backdrop belongs to. Each has its own colours and doodle.
-enum BackdropTone { home, mind, riya, things }
+enum BackdropTone { home, mind, riya, things, money }
 
 /// A soft gradient backdrop with two faint colour clouds and, for Mindspace
 /// and Riya, a chat-wallpaper doodle of small faint glyphs. Still (no
@@ -23,7 +23,7 @@ class AscentBackdrop extends StatelessWidget {
   final BackdropTone tone;
 
   /// Whether this tone draws the doodle pattern.
-  bool get doodle => tone != BackdropTone.home;
+  bool get doodle => tone != BackdropTone.home && tone != BackdropTone.money;
 
   /// The colour at the bottom edge of [tone]'s backdrop, so a docked input
   /// can fade into the screen instead of sitting on a slab of its own.
@@ -39,6 +39,8 @@ class AscentBackdrop extends StatelessWidget {
       dark ? CalmBluePalette.riyaDark : CalmBluePalette.riyaLight,
     BackdropTone.things =>
       dark ? CalmBluePalette.thingsDark : CalmBluePalette.thingsLight,
+    BackdropTone.money =>
+      dark ? CalmBluePalette.moneyDark : CalmBluePalette.moneyLight,
   };
 
   @override
@@ -135,6 +137,22 @@ class _BackdropPainter extends CustomPainter {
       );
       return;
     }
+    // Money: a mint glow at the top and a faint warm one lower down.
+    if (tone == BackdropTone.money) {
+      cloud(
+        CalmBluePalette.moneyGlowMint,
+        Offset(w * .9, h * .02),
+        w * .9,
+        dark ? .07 : .5,
+      );
+      cloud(
+        CalmBluePalette.moneyGlowGold,
+        Offset(w * .05, h * .55),
+        w * .8,
+        dark ? .04 : .35,
+      );
+      return;
+    }
     final (cloudA, cloudB) = switch (tone) {
       BackdropTone.home => (
         CalmBluePalette.cloudBlue,
@@ -148,7 +166,7 @@ class _BackdropPainter extends CustomPainter {
         CalmBluePalette.riyaCloudA,
         CalmBluePalette.riyaCloudB,
       ),
-      BackdropTone.things => (
+      BackdropTone.things || BackdropTone.money => (
         CalmBluePalette.thingsCloudA,
         CalmBluePalette.thingsCloudB,
       ),

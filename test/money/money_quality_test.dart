@@ -327,7 +327,9 @@ void main() {
         );
         await pump(tester, const BudgetsGoalsScreen());
         expect(find.byKey(const ValueKey('money_budget_set')), findsOneWidget);
-        await tester.tap(find.byTooltip('Add money to Goa trip'));
+        await tester.tap(find.text('Goa trip'));
+        await settle(tester);
+        await tester.tap(find.text('Add money'));
         await settle(tester);
         await tester.enterText(
           find.descendant(
@@ -338,7 +340,12 @@ void main() {
         );
         await tester.tap(find.byKey(const ValueKey('money_form_save')));
         await settle(tester);
-        expect(find.text('₹5,000 of ₹40,000 · 12%'), findsOneWidget);
+        expect(find.text('₹5,000 of ₹40,000'), findsOneWidget);
+        expect(
+          find.text('₹35,000'),
+          findsOneWidget,
+          reason: 'what is left, bold',
+        );
         await done(tester);
       },
     );

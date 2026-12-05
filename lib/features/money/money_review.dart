@@ -12,7 +12,6 @@ import '../../core/finance/fin_merchants.dart';
 import '../../core/finance/fin_providers.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
-import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -115,26 +114,57 @@ String _why(FinReviewItem i) {
 /// Found payments as compact rows in one grouped card: the payee and
 /// amount, one quiet line for when and from where, and the two quick
 /// choices (the suggestion, and ignore). Tap a row for everything else.
-class ReviewList extends ConsumerWidget {
+class ReviewList extends ConsumerStatefulWidget {
   const ReviewList({super.key, required this.items});
   final List<FinReviewItem> items;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      GroupedList(rows: [for (final i in items) _ReviewRow(item: i)]);
+  ConsumerState<ReviewList> createState() => _ReviewListState();
 }
 
-IconData _sourceIcon(String source) => switch (source) {
-  'sms' => AppIcons.inbox,
-  'notification' => AppIcons.notificationsActive,
-  'receipt' => AppIcons.receiptLong,
-  'email' => AppIcons.mailOutline,
-  _ => AppIcons.moreHoriz,
-};
+class _ReviewListState extends ConsumerState<ReviewList> {
+  /// Rows swiped away, hidden until the list catches up (and shown again
+  /// if Undo brings them back).
+  final _hidden = <int>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final ids = {for (final i in widget.items) i.review.id};
+    _hidden.retainWhere(ids.contains);
+    final shown = [
+      for (final i in widget.items)
+        if (!_hidden.contains(i.review.id)) i,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            'Swipe right to add, left to ignore. Tap for more.',
+            style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+          ),
+        ),
+        GroupedList(
+          rows: [
+            for (final i in shown)
+              _ReviewRow(
+                item: i,
+                onSwiped: () => setState(() => _hidden.add(i.review.id)),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 
 class _ReviewRow extends ConsumerWidget {
-  const _ReviewRow({required this.item});
+  const _ReviewRow({required this.item, required this.onSwiped});
   final FinReviewItem item;
+  final VoidCallback onSwiped;
 
   Future<void> _more(BuildContext context, WidgetRef ref) async {
     final c = item.candidate;
@@ -187,36 +217,57 @@ class _ReviewRow extends ConsumerWidget {
     final c = item.candidate;
     final credit = item.found.direction == 'credit';
     final suggestion = suggested(item);
-    return GroupedRow(
-      key: ValueKey('money_review_$id'),
-      leading: GroupedRow.tile(context, _sourceIcon(item.found.source)),
-      title: _title(item),
-      subtitle: [_where(item), if (c != null) 'like “${c.title}”'].join(' · '),
-      semanticLabel: '${_title(item)}, ${_amount(item)}, ${_why(item)}',
-      onTap: () => _more(context, ref),
-      trailing: Row(
+    final go = suggestion == ReviewChoice.same ? 'Same payment' : 'Add';
+    Widget swipeBg(bool right) => Container(
+      color: right ? t.success.withValues(alpha: .16) : t.recessed,
+      alignment: right ? Alignment.centerLeft : Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          Icon(
+            right ? AppIcons.checkCircle : AppIcons.close,
+            size: 20,
+            color: right ? t.success : t.labelSecondary,
+          ),
+          const SizedBox(width: 8),
           Text(
-            _amount(item),
-            style: AscentTextStyles.tabular(
-              AscentTextStyles.value,
-            ).copyWith(fontSize: 15, color: credit ? t.success : t.label),
-          ),
-          AscentButton.icon(
-            key: ValueKey('money_review_${id}_go'),
-            icon: AppIcons.check,
-            tooltip: suggestion == ReviewChoice.same ? 'Same payment' : 'Add',
-            onPressed: () => decideReview(context, ref, item, suggestion),
-          ),
-          AscentButton.icon(
-            key: ValueKey('money_review_${id}_ignore'),
-            icon: AppIcons.close,
-            tooltip: 'Ignore',
-            onPressed: () =>
-                decideReview(context, ref, item, ReviewChoice.ignore),
+            right ? go : 'Ignore',
+            style: AscentTextStyles.label.copyWith(
+              color: right ? t.success : t.labelSecondary,
+            ),
           ),
         ],
+      ),
+    );
+    return Dismissible(
+      key: ValueKey('money_review_swipe_$id'),
+      background: swipeBg(true),
+      secondaryBackground: swipeBg(false),
+      confirmDismiss: (dir) async {
+        onSwiped();
+        await decideReview(
+          context,
+          ref,
+          item,
+          dir == DismissDirection.startToEnd ? suggestion : ReviewChoice.ignore,
+        );
+        return true;
+      },
+      child: GroupedRow(
+        key: ValueKey('money_review_$id'),
+        leading: GroupedRow.monogram(context, _title(item)),
+        title: _title(item),
+        subtitle: _where(item),
+        semanticLabel:
+            '${_title(item)}, ${_amount(item)}, ${_why(item)}. Swipe right to ${go.toLowerCase()}, left to ignore.',
+        onTap: () => _more(context, ref),
+        trailing: GroupedRow.value(
+          context,
+          _amount(item),
+          caption: c != null ? 'like “${c.title}”' : null,
+          color: credit ? t.success : null,
+        ),
       ),
     );
   }
@@ -269,7 +320,7 @@ class _MoneyReviewScreenState extends ConsumerState<MoneyReviewScreen> {
         spent += i.found.amountMinor;
       }
     }
-    return AscentScaffold(
+    return MoneyScaffold(
       title: 'To check',
       body: ListView(
         physics: const BouncingScrollPhysics(),
