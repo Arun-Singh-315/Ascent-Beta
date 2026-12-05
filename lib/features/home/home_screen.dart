@@ -290,7 +290,10 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                           parent: AlwaysScrollableScrollPhysics(),
                         ),
                         padding: EdgeInsets.zero,
-                        children: [
+                        // Sections stay built once seen: rebuilt ones start
+                        // empty until their data streams back, and the list
+                        // jumps when they grow (the shake near Promises).
+                        children: _keptAlive([
                           // Hello, the add pill, your apps, now and rings.
                           KeyedSubtree(
                             key: _headerKey,
@@ -413,7 +416,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                             height:
                                 64 + MediaQuery.paddingOf(context).bottom + 16,
                           ),
-                        ],
+                        ]),
                       ),
                     );
                   },
@@ -527,5 +530,31 @@ class _HomeLoadingView extends StatelessWidget {
         SkeletonShimmer.card(height: 90),
       ],
     );
+  }
+}
+
+List<Widget> _keptAlive(List<Widget> children) => [
+  for (final c in children)
+    _KeepAlive(key: c.key == null ? null : ValueKey(c.key), child: c),
+];
+
+/// Keeps a Home section's state (and its data) while it is off-screen.
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
