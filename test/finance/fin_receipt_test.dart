@@ -380,7 +380,7 @@ void main() {
         ),
         hasLength(1),
       );
-      expect(find.text('Update Transaction'), findsOneWidget);
+      expect(find.text('Save changes'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
     });

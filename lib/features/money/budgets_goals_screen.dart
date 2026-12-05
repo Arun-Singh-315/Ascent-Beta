@@ -1,776 +1,656 @@
-import 'package:ascent/shared/icons/app_icons.dart';
-import 'package:ascent/app/theme/text_styles.dart';
-import 'package:ascent/app/theme/surface_tokens.dart';
+import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:drift/drift.dart' as drift;
-import 'money_format.dart';
 
-import '../../app/theme/color_tokens.dart';
-import '../../app/theme/glass_theme.dart';
+import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
+import '../../core/finance/fin_engine.dart';
+import '../../core/finance/fin_merchants.dart';
+import '../../core/finance/fin_summary.dart';
 import '../../core/providers/database_provider.dart';
+import '../../shared/icons/app_icons.dart';
+import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
-import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/ascent_card.dart';
+import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
-import '../../shared/widgets/ascent_switch.dart';
-import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/ascent_switch_row.dart';
+import '../../shared/widgets/empty_state.dart';
 import 'budget_settings_sheet.dart';
-import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
+import 'money_activity.dart';
+import 'money_data.dart';
 
-/// Budgets, savings goals and the evening money check-in, on their own
-/// screen (Money's home keeps only the summary).
-class BudgetsGoalsScreen extends ConsumerStatefulWidget {
+final _budgetsProvider = StreamProvider<List<FinanceBudget>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return db.select(db.financeBudgetTable).watch();
+});
+
+/// The monthly budget and how it is going, budgets per category, savings
+/// goals, and the evening check-in.
+class BudgetsGoalsScreen extends ConsumerWidget {
   const BudgetsGoalsScreen({super.key});
 
   @override
-  ConsumerState<BudgetsGoalsScreen> createState() => _BudgetsGoalsScreenState();
-}
-
-class _BudgetsGoalsScreenState extends ConsumerState<BudgetsGoalsScreen> {
-  Future<void> _toggleExpenseReminder(
-    bool enable,
-    Reminder? existingReminder,
-  ) async {
-    final db = ref.read(databaseProvider);
-    HapticFeedback.lightImpact();
-    if (existingReminder != null) {
-      await db.reminderDao.updateReminder(
-        ReminderTableCompanion(
-          id: drift.Value(existingReminder.id),
-          isActive: drift.Value(enable),
-          alertSyncPending: const drift.Value(true),
-        ),
-      );
-      if (mounted) {
-        AscentSnackBar.show(
-          context,
-          message: enable
-              ? 'Evening expense reflection reminder enabled'
-              : 'Evening expense reflection reminder paused',
-          icon: enable ? AppIcons.alarmOn : AppIcons.alarmOff,
-        );
-      }
-    } else if (enable) {
-      final now = DateTime.now();
-      var scheduled = DateTime(now.year, now.month, now.day, 21, 0); // 9:00 PM
-      if (scheduled.isBefore(now)) {
-        scheduled = scheduled.add(const Duration(days: 1));
-      }
-      await db.reminderDao.insertReminder(
-        ReminderTableCompanion.insert(
-          title: 'Evening Expense Reflection · Mindful Check-In 🌙',
-          scheduledAt: scheduled,
-          isActive: const drift.Value(true),
-          alertSyncPending: const drift.Value(true),
-        ),
-      );
-      if (mounted) {
-        AscentSnackBar.show(
-          context,
-          message: 'Daily expense check-in scheduled for 9:00 PM',
-          icon: AppIcons.alarmOn,
-        );
-      }
-    }
-  }
-
-  Future<void> _deleteSavingsGoal(SavingsGoal goal) async {
-    await ref.read(financeDaoProvider).deleteSavingsGoal(goal.id);
-    if (mounted) {
-      AscentSnackBar.undo(
-        context,
-        message: 'Goal "${goal.title}" removed',
-        onUndo: () async {
-          await ref
-              .read(financeDaoProvider)
-              .insertSavingsGoal(
-                SavingsGoalTableCompanion.insert(
-                  id: drift.Value(goal.id),
-                  title: goal.title,
-                  targetAmount: goal.targetAmount,
-                  savedAmount: drift.Value(goal.savedAmount),
-                  targetDate: drift.Value(goal.targetDate),
-                ),
-              );
-        },
-      );
-    }
-  }
-
-  void _showEditGoalDialog(SavingsGoal goal) {
-    final titleController = TextEditingController(text: goal.title);
-    final targetController = TextEditingController(
-      text: goal.targetAmount.truncateToDouble() == goal.targetAmount
-          ? goal.targetAmount.toInt().toString()
-          : goal.targetAmount.toString(),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final range = MoneyRange.of(MoneyPeriod.month, DateTime.now());
+    final txns = ref.watch(moneyTxnsProvider(range)).value ?? const [];
+    final month = FinSummary.of(
+      [for (final x in txns) FinEngine.lineOf(x)],
+      from: range.from,
+      to: range.to,
     );
+    final budgets = ref.watch(_budgetsProvider).value ?? const [];
+    final overall = budgets.where((b) => b.category == null).firstOrNull;
+    final byCategory = [
+      for (final b in budgets)
+        if (b.category != null) b,
+    ];
+    final goals = ref.watch(savingsGoalsStreamProvider).value ?? const [];
+    final reminders = ref.watch(allRemindersProvider).value ?? const [];
+    final checkIn = reminders
+        .where((r) => r.title.contains('Expense') || r.title.contains('Spend'))
+        .firstOrNull;
 
-    showAscentCenteredForm<void>(
-      context: context,
-      maxWidth: 420,
-      builder: (ctx) => Material(
-        color: ctx.bgSurface,
-        borderRadius: BorderRadius.circular(28),
-        clipBehavior: Clip.antiAlias,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpace.s20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return AscentScaffold(
+      title: 'Budgets & goals',
+      body: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+        children: [
+          _OverallBudget(budget: overall, spentMinor: month.spentMinor),
+          if (byCategory.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text(
+              'By category',
+              style: AscentTextStyles.section.copyWith(color: t.label),
+            ),
+            const SizedBox(height: 8),
+            AscentCard.solid(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                children: [
+                  for (final b in byCategory)
+                    _Meter(
+                      icon: categoryIcon(b.category!),
+                      label: FinCategory.fromLegacy(b.category!),
+                      spentMinor:
+                          month.byCategory[FinCategory.fromLegacy(
+                            b.category!,
+                          )] ??
+                          0,
+                      limitMinor: (b.monthlyLimit * 100).round(),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 24),
+          AscentCard.solid(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: AscentSwitchRow(
+              key: const ValueKey('expense_reminder_switch'),
+              title: 'Evening spending check-in',
+              helper: 'A reminder at 9 pm to note what you spent today',
+              value: checkIn?.isActive ?? false,
+              onChanged: (v) => _toggleCheckIn(context, ref, v, checkIn),
+            ),
+          ),
+          const SizedBox(height: 28),
+          Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Edit Savings Goal',
-                    style: AscentTextStyles.displaySmall
-                        .copyWith(color: context.textPrimary)
-                        .merge(AppTypeRoles.typeRole1),
-                  ),
-                  IconButton(
-                    icon: const Icon(AppIcons.close),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: titleController,
-                decoration: InputDecoration(
-                  labelText: 'Goal Title',
-                  filled: true,
-                  fillColor: context.bgBase,
+              Expanded(
+                child: Text(
+                  'Savings goals',
+                  style: AscentTextStyles.section.copyWith(color: t.label),
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: targetController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Target Amount (₹)',
-                  prefixText: '₹ ',
-                  filled: true,
-                  fillColor: context.bgBase,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: AscentButton.outlined(
-                      label: 'Cancel',
-                      compact: true,
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: AscentButton.tonal(
-                      label: 'Save Changes',
-                      compact: true,
-                      onPressed: () async {
-                        final title = titleController.text.trim();
-                        final target = double.tryParse(
-                          targetController.text.trim(),
-                        );
-                        if (title.isNotEmpty && target != null && target > 0) {
-                          await ref
-                              .read(financeDaoProvider)
-                              .updateSavingsGoal(
-                                SavingsGoalTableCompanion(
-                                  id: drift.Value(goal.id),
-                                  title: drift.Value(title),
-                                  targetAmount: drift.Value(target),
-                                  savedAmount: drift.Value(goal.savedAmount),
-                                  targetDate: drift.Value(goal.targetDate),
-                                ),
-                              );
-                          if (ctx.mounted) Navigator.pop(ctx);
-                        }
-                      },
-                    ),
-                  ),
-                ],
+              AscentButton.ghost(
+                key: const ValueKey('money_goal_new'),
+                label: 'New goal',
+                icon: AppIcons.add,
+                compact: true,
+                onPressed: () => _goalForm(context, ref),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 8),
+          if (goals.isEmpty)
+            EmptyState.inline(
+              key: const ValueKey('money_goals_empty'),
+              icon: AppIcons.savings,
+              title: 'Save toward something, e.g. a trip',
+              actionLabel: 'Start a goal',
+              onAction: () => _goalForm(context, ref),
+            )
+          else
+            for (final g in goals)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _GoalCard(goal: g),
+              ),
+        ],
       ),
     );
   }
+}
 
-  void _showDepositWithdrawDialog(SavingsGoal goal) {
-    final amountController = TextEditingController();
-    bool isDeposit = true;
+Future<void> _toggleCheckIn(
+  BuildContext context,
+  WidgetRef ref,
+  bool on,
+  Reminder? existing,
+) async {
+  final db = ref.read(databaseProvider);
+  HapticFeedback.selectionClick();
+  if (existing != null) {
+    await db.reminderDao.updateReminder(
+      ReminderTableCompanion(
+        id: drift.Value(existing.id),
+        isActive: drift.Value(on),
+        alertSyncPending: const drift.Value(true),
+      ),
+    );
+  } else if (on) {
+    final now = DateTime.now();
+    var at = DateTime(now.year, now.month, now.day, 21);
+    if (at.isBefore(now)) at = at.add(const Duration(days: 1));
+    await db.reminderDao.insertReminder(
+      ReminderTableCompanion.insert(
+        title: 'Spending check-in: note what you spent today',
+        scheduledAt: at,
+        isActive: const drift.Value(true),
+        alertSyncPending: const drift.Value(true),
+      ),
+    );
+  }
+  if (context.mounted) {
+    AscentSnackBar.show(
+      context,
+      message: on ? 'Check-in set for 9 pm' : 'Check-in off',
+      icon: on ? AppIcons.alarmOn : AppIcons.alarmOff,
+    );
+  }
+}
 
-    showAscentCenteredForm<void>(
-      context: context,
-      maxWidth: 420,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => Material(
-          color: ctx.bgSurface,
-          borderRadius: BorderRadius.circular(28),
-          clipBehavior: Clip.antiAlias,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpace.s20),
+class _OverallBudget extends StatelessWidget {
+  const _OverallBudget({required this.budget, required this.spentMinor});
+  final FinanceBudget? budget;
+  final int spentMinor;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    if (budget == null) {
+      return AscentCard.solid(
+        key: const ValueKey('money_budget_card'),
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Monthly budget',
+              style: AscentTextStyles.section.copyWith(color: t.label),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Set a limit and Ascent shows how much is left and what you can spend each day.',
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+            const SizedBox(height: 14),
+            AscentButton.primary(
+              key: const ValueKey('money_budget_set'),
+              label: 'Set a budget',
+              expanded: true,
+              onPressed: () =>
+                  BudgetSettingsSheet.show(context, currentBudget: null),
+            ),
+          ],
+        ),
+      );
+    }
+    final limit = (budget!.monthlyLimit * 100).round();
+    final left = limit - spentMinor;
+    final over = left < 0;
+    final now = DateTime.now();
+    final days = DateTime(now.year, now.month + 1, 0).day - now.day + 1;
+    return AscentCard.solid(
+      key: const ValueKey('money_budget_card'),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Monthly budget',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                  ),
+                ),
+              ),
+              AscentButton.ghost(
+                key: const ValueKey('money_budget_change'),
+                label: 'Change',
+                compact: true,
+                onPressed: () =>
+                    BudgetSettingsSheet.show(context, currentBudget: budget),
+              ),
+            ],
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              money(left.abs()),
+              key: const ValueKey('money_budget_left'),
+              style: AscentTextStyles.tabular(
+                AscentTextStyles.heroNumber,
+              ).copyWith(color: over ? t.danger : t.label, fontSize: 36),
+            ),
+          ),
+          Text(
+            over
+                ? 'over your ${money(limit)} budget'
+                : 'left of ${money(limit)} this month',
+            style: AscentTextStyles.meta.copyWith(
+              color: over ? t.danger : t.labelSecondary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: limit == 0 ? 0 : (spentMinor / limit).clamp(0.0, 1.0),
+              minHeight: 8,
+              backgroundColor: t.recessed,
+              color: over
+                  ? t.danger
+                  : (spentMinor > limit * .85 ? t.warning : t.action),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            over
+                ? '${money(spentMinor)} spent so far'
+                : '${money(spentMinor)} spent · up to ${money((left / days).floor())} a day keeps you on budget',
+            style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Meter extends StatelessWidget {
+  const _Meter({
+    required this.icon,
+    required this.label,
+    required this.spentMinor,
+    required this.limitMinor,
+  });
+  final IconData icon;
+  final String label;
+  final int spentMinor, limitMinor;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final over = spentMinor > limitMinor;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: t.labelSecondary),
+          const SizedBox(width: 12),
+          Expanded(
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Fund Goal',
-                      style: AscentTextStyles.displaySmall
-                          .copyWith(color: context.textPrimary)
-                          .merge(AppTypeRoles.typeRole1),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: AscentTextStyles.row.copyWith(
+                          color: t.label,
+                          fontSize: 15,
+                        ),
+                      ),
                     ),
-                    IconButton(
-                      icon: const Icon(AppIcons.close),
-                      onPressed: () => Navigator.pop(ctx),
+                    Text(
+                      '${money(spentMinor)} of ${money(limitMinor)}',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: over ? t.danger : t.labelSecondary,
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  '${goal.title} · ${inr(goal.savedAmount)} of ${inr(goal.targetAmount)}',
-                  style: TextStyle(color: context.textMuted, fontSize: 13),
-                ),
-                const SizedBox(height: 14),
-                AscentSegmentedControl<bool>(
-                  segments: const [
-                    AscentSegment(value: true, label: 'Deposit (+)'),
-                    AscentSegment(value: false, label: 'Withdraw (−)'),
-                  ],
-                  selected: isDeposit,
-                  accented: true,
-                  onChanged: (val) => setDialogState(() => isDeposit = val),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: amountController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: isDeposit
-                        ? 'Deposit Amount (₹)'
-                        : 'Withdraw Amount (₹)',
-                    prefixText: '₹ ',
-                    filled: true,
-                    fillColor: context.bgBase,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: limitMinor == 0
+                        ? 0
+                        : (spentMinor / limitMinor).clamp(0.0, 1.0),
+                    minHeight: 5,
+                    backgroundColor: t.recessed,
+                    color: over ? t.danger : t.action,
                   ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  children: [500, 1000, 2000]
-                      .map(
-                        (amt) => ActionChip(
-                          label: Text(
-                            '+${inr(amt)}',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          onPressed: () => setDialogState(() {
-                            amountController.text = '$amt';
-                          }),
-                        ),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AscentButton.outlined(
-                        label: 'Cancel',
-                        compact: true,
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: AscentButton.tonal(
-                        label: isDeposit ? 'Add Funds' : 'Withdraw',
-                        compact: true,
-                        onPressed: () async {
-                          final amt = double.tryParse(
-                            amountController.text.trim(),
-                          );
-                          if (amt != null && amt > 0) {
-                            final newTotal = isDeposit
-                                ? goal.savedAmount + amt
-                                : (goal.savedAmount - amt).clamp(
-                                    0.0,
-                                    double.infinity,
-                                  );
-                            await ref
-                                .read(financeDaoProvider)
-                                .updateSavingsGoal(
-                                  SavingsGoalTableCompanion(
-                                    id: drift.Value(goal.id),
-                                    title: drift.Value(goal.title),
-                                    targetAmount: drift.Value(
-                                      goal.targetAmount,
-                                    ),
-                                    savedAmount: drift.Value(newTotal),
-                                    targetDate: drift.Value(goal.targetDate),
-                                  ),
-                                );
-                            if (ctx.mounted) Navigator.pop(ctx);
-                          }
-                        },
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
+}
 
-  void _showAddGoalDialog() {
-    final titleController = TextEditingController();
-    final targetController = TextEditingController();
-    final savedController = TextEditingController();
+class _GoalCard extends ConsumerWidget {
+  const _GoalCard({required this.goal});
+  final SavingsGoal goal;
 
-    showAscentCenteredForm<void>(
+  Future<void> _menu(BuildContext context, WidgetRef ref) async {
+    final pick = await showAscentActionMenu<String>(
       context: context,
-      maxWidth: 420,
-      builder: (ctx) => Material(
-        color: ctx.bgSurface,
-        borderRadius: BorderRadius.circular(28),
-        clipBehavior: Clip.antiAlias,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpace.s20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'New Savings Goal',
-                    style: AscentTextStyles.displaySmall
-                        .copyWith(color: context.textPrimary)
-                        .merge(AppTypeRoles.typeRole1),
-                  ),
-                  IconButton(
-                    icon: const Icon(AppIcons.close),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: titleController,
-                decoration: InputDecoration(
-                  labelText: 'Goal Title',
-                  hintText: 'e.g. Emergency Fund, Laptop, Course',
-                  filled: true,
-                  fillColor: context.bgBase,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: targetController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Target Amount (₹)',
-                  prefixText: '₹ ',
-                  filled: true,
-                  fillColor: context.bgBase,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: savedController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Currently Saved (₹, optional)',
-                  prefixText: '₹ ',
-                  filled: true,
-                  fillColor: context.bgBase,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: AscentButton.outlined(
-                      label: 'Cancel',
-                      compact: true,
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: AscentButton.tonal(
-                      label: 'Create Goal',
-                      compact: true,
-                      onPressed: () async {
-                        final title = titleController.text.trim();
-                        final target = double.tryParse(
-                          targetController.text.trim(),
-                        );
-                        final saved =
-                            double.tryParse(savedController.text.trim()) ?? 0.0;
-                        if (title.isNotEmpty && target != null && target > 0) {
-                          await ref
-                              .read(financeDaoProvider)
-                              .insertSavingsGoal(
-                                SavingsGoalTableCompanion.insert(
-                                  title: title,
-                                  targetAmount: target,
-                                  savedAmount: drift.Value(saved),
-                                ),
-                              );
-                          if (ctx.mounted) Navigator.pop(ctx);
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+      title: goal.title,
+      actions: const [
+        AscentAction('take', 'Take money out', AppIcons.remove),
+        AscentAction('edit', 'Edit goal', AppIcons.edit),
+        AscentAction('delete', 'Delete goal', AppIcons.deleteOutline),
+      ],
     );
+    if (!context.mounted || pick == null) return;
+    switch (pick) {
+      case 'take':
+        await _moveForm(context, ref, goal, add: false);
+      case 'edit':
+        await _goalForm(context, ref, goal: goal);
+      case 'delete':
+        HapticFeedback.mediumImpact();
+        final dao = ref.read(databaseProvider).financeDao;
+        await dao.deleteSavingsGoal(goal.id);
+        if (context.mounted) {
+          AscentSnackBar.undo(
+            context,
+            message: '${goal.title} deleted',
+            onUndo: () => dao.insertSavingsGoal(goal.toCompanion(true)),
+          );
+        }
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final g = context.glass;
-    final budgetAsync = ref.watch(overallBudgetStreamProvider);
-    final budget = budgetAsync.value;
-    final monthlyLimit = budget?.monthlyLimit ?? 15000.0;
-    final goalsAsync = ref.watch(savingsGoalsStreamProvider);
-    final reminders = ref.watch(allRemindersProvider).value ?? const [];
-    final expenseReminder = reminders
-        .where((r) => r.title.contains('Expense') || r.title.contains('Spend'))
-        .firstOrNull;
-    final isExpenseReminderActive =
-        expenseReminder != null && expenseReminder.isActive;
-    return AscentScaffold(
-      title: 'Budgets & goals',
-      actions: [
-        AscentButton.icon(
-          icon: AppIcons.tune,
-          tooltip: 'Budget limits',
-          onPressed: () =>
-              BudgetSettingsSheet.show(context, currentBudget: budget),
-        ),
-      ],
-      body: ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s20,
-          vertical: AppSpace.s16,
-        ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final p = goal.targetAmount <= 0
+        ? 0.0
+        : (goal.savedAmount / goal.targetAmount).clamp(0.0, 1.0);
+    final done = goal.savedAmount >= goal.targetAmount && goal.targetAmount > 0;
+    return AscentCard.solid(
+      key: ValueKey('money_goal_${goal.id}'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Monthly Budget Setting Card
-          AscentCard(
-            variant: AscentCardVariant.outlined,
-            padding: const EdgeInsets.all(AppSpace.s18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 12,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'Overall Monthly Budget',
-                      style: AscentTextStyles.headlineMedium
-                          .copyWith(color: context.textPrimary)
-                          .merge(AppTypeRoles.typeRole10),
-                    ),
-                    AscentButton.outlined(
-                      label: 'Edit Limit',
-                      expanded: false,
-                      onPressed: () => BudgetSettingsSheet.show(
-                        context,
-                        currentBudget: budget,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  '${inr(monthlyLimit)} Limit',
-                  style: AscentTextStyles.displaySmall
-                      .copyWith(color: context.textPrimary)
-                      .merge(AppTypeRoles.typeRole46),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Daily target: ${inr((budget?.dailyLimit ?? (monthlyLimit / 30)))}/day',
-                  style: AscentTextStyles.bodySmall.copyWith(
-                    color: context.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Daily Mindful Expense Check-in Card
-          AscentCard(
-            variant: AscentCardVariant.outlined,
-            padding: const EdgeInsets.all(AppSpace.s16),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: g.clay.withValues(alpha: 0.12),
-                    borderRadius: AppGeometry.roundedr10,
-                  ),
-                  child: Icon(
-                    AppIcons.nightlightRound,
-                    color: g.clay,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Evening Expense Reflection',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: g.ink,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Daily gentle nudge at 9:00 PM to record spending & reflect on mindful choices.',
-                        style: TextStyle(color: g.inkMuted, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                AscentSwitch(
-                  key: const ValueKey('expense_reminder_switch'),
-                  value: isExpenseReminderActive,
-                  onChanged: (val) =>
-                      _toggleExpenseReminder(val, expenseReminder),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          // Savings Goals Header
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
-              Text(
-                'Savings Goals',
-                style: AscentTextStyles.headlineMedium
-                    .copyWith(color: context.textPrimary)
-                    .merge(AppTypeRoles.typeRole13),
+              Expanded(
+                child: Text(
+                  goal.title,
+                  style: AscentTextStyles.label.copyWith(color: t.label),
+                ),
               ),
-              AscentButton.outlined(
-                icon: AppIcons.add,
-                label: 'New Goal',
-                expanded: false,
-                onPressed: _showAddGoalDialog,
+              Text(
+                done ? 'Reached' : '${(p * 100).floor()}%',
+                style: AscentTextStyles.label.copyWith(
+                  color: done ? t.success : t.action,
+                ),
+              ),
+              AscentButton.icon(
+                key: ValueKey('money_goal_menu_${goal.id}'),
+                icon: AppIcons.moreHoriz,
+                tooltip: 'More for ${goal.title}',
+                onPressed: () => _menu(context, ref),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-
-          goalsAsync.when(
-            data: (goals) {
-              if (goals.isEmpty) {
-                return AscentCard(
-                  variant: AscentCardVariant.outlined,
-                  padding: const EdgeInsets.all(AppSpace.s24),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Icon(
-                          AppIcons.savings,
-                          size: 36,
-                          color: context.accentPrimary,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'No Savings Goals Added',
-                          style: AscentTextStyles.labelLarge.copyWith(
-                            color: context.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Set goals for an emergency fund, laptop, or certification.',
-                          style: AscentTextStyles.bodySmall.copyWith(
-                            color: context.textMuted,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-
-              return Column(
-                children: goals.map((g) {
-                  final percent = (g.savedAmount / g.targetAmount).clamp(
-                    0.0,
-                    1.0,
-                  );
-                  return AscentCard(
-                    variant: AscentCardVariant.outlined,
-                    margin: const EdgeInsets.only(bottom: AppSpace.s10),
-                    padding: const EdgeInsets.all(AppSpace.s16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                g.title,
-                                style: AscentTextStyles.headlineMedium
-                                    .copyWith(color: context.textPrimary)
-                                    .merge(AppTypeRoles.typeRole10),
-                              ),
-                            ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: Icon(
-                                    AppIcons.edit,
-                                    size: 16,
-                                    color: context.textMuted,
-                                  ),
-                                  tooltip: 'Edit goal',
-                                  onPressed: () => _showEditGoalDialog(g),
-                                ),
-                                Text(
-                                  '${(percent * 100).toInt()}%',
-                                  style:
-                                      AscentTextStyles.tabular(
-                                            AscentTextStyles.listRowTitle,
-                                          )
-                                          .copyWith(
-                                            color: context.accentPrimary,
-                                          )
-                                          .merge(AppTypeRoles.typeRole9),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: AppGeometry.roundedr6,
-                          child: LinearProgressIndicator(
-                            value: percent,
-                            minHeight: 6,
-                            backgroundColor: context.bgBase,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              context.accentPrimary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            Text(
-                              '${inr(g.savedAmount)} of ${inr(g.targetAmount)}',
-                              style: AscentTextStyles.bodySmall.copyWith(
-                                color: context.textMuted,
-                              ),
-                            ),
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 4,
-                              children: [
-                                IconButton(
-                                  icon: Icon(
-                                    AppIcons.addCard,
-                                    size: 16,
-                                    color: context.accentPrimary,
-                                  ),
-                                  tooltip: 'Deposit or withdraw funds',
-                                  onPressed: () =>
-                                      _showDepositWithdrawDialog(g),
-                                ),
-                                TextButton(
-                                  onPressed: () async {
-                                    // Quick add ₹500 to savings
-                                    await ref
-                                        .read(financeDaoProvider)
-                                        .updateSavingsGoal(
-                                          SavingsGoalTableCompanion(
-                                            id: drift.Value(g.id),
-                                            title: drift.Value(g.title),
-                                            targetAmount: drift.Value(
-                                              g.targetAmount,
-                                            ),
-                                            savedAmount: drift.Value(
-                                              g.savedAmount + 500,
-                                            ),
-                                          ),
-                                        );
-                                  },
-                                  child: const Text(
-                                    '+₹500',
-                                    style: AppTypeRoles.typeRole27,
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: Icon(
-                                    AppIcons.deleteOutline,
-                                    size: 16,
-                                    color: context.textMuted,
-                                  ),
-                                  tooltip: 'Delete goal',
-                                  onPressed: () => _deleteSavingsGoal(g),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              );
-            },
-            loading: () => const ListSkeleton(),
-            error: (e, _) => Center(child: Text('Error: $e')),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: p,
+                minHeight: 6,
+                backgroundColor: t.recessed,
+                color: done ? t.success : t.action,
+              ),
+            ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${money((goal.savedAmount * 100).round())} of ${money((goal.targetAmount * 100).round())}',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                  ),
+                ),
+              ),
+              AscentButton.tonal(
+                key: ValueKey('money_goal_add_${goal.id}'),
+                label: 'Add money',
+                compact: true,
+                onPressed: () => _moveForm(context, ref, goal, add: true),
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// New goal, or edit one: a name, the target and (when editing) what is
+/// saved so far.
+Future<void> _goalForm(
+  BuildContext context,
+  WidgetRef ref, {
+  SavingsGoal? goal,
+}) {
+  final name = TextEditingController(text: goal?.title ?? '');
+  final target = TextEditingController(
+    text: goal == null ? '' : _plain(goal.targetAmount),
+  );
+  final saved = TextEditingController(
+    text: goal == null ? '' : _plain(goal.savedAmount),
+  );
+  return showAscentCenteredForm<void>(
+    context: context,
+    builder: (ctx) => _Form(
+      title: goal == null ? 'New savings goal' : 'Edit goal',
+      fields: [
+        AppTextField(
+          key: const ValueKey('money_goal_name'),
+          controller: name,
+          autofocus: goal == null,
+          hintText: 'Goal, e.g. Goa trip',
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        AppTextField(
+          key: const ValueKey('money_goal_target'),
+          controller: target,
+          hintText: 'Target in ₹, e.g. 40000',
+          keyboardType: TextInputType.number,
+        ),
+        if (goal != null)
+          AppTextField(
+            controller: saved,
+            hintText: 'Saved so far in ₹',
+            keyboardType: TextInputType.number,
+          ),
+      ],
+      action: goal == null ? 'Create goal' : 'Save changes',
+      onSave: () async {
+        final title = name.text.trim();
+        final tgt = double.tryParse(target.text.trim());
+        if (title.isEmpty || tgt == null || tgt <= 0) {
+          AscentSnackBar.show(
+            ctx,
+            message: 'Add a name and a target, e.g. Goa trip, 40000',
+          );
+          return false;
+        }
+        final db = ref.read(databaseProvider);
+        if (goal == null) {
+          await db.financeDao.insertSavingsGoal(
+            SavingsGoalTableCompanion.insert(title: title, targetAmount: tgt),
+          );
+        } else {
+          await (db.update(
+            db.savingsGoalTable,
+          )..where((g) => g.id.equals(goal.id))).write(
+            SavingsGoalTableCompanion(
+              title: drift.Value(title),
+              targetAmount: drift.Value(tgt),
+              savedAmount: drift.Value(
+                double.tryParse(saved.text.trim()) ?? goal.savedAmount,
+              ),
+            ),
+          );
+        }
+        return true;
+      },
+    ),
+  );
+}
+
+/// Add money to a goal, or take some out.
+Future<void> _moveForm(
+  BuildContext context,
+  WidgetRef ref,
+  SavingsGoal goal, {
+  required bool add,
+}) {
+  final amount = TextEditingController();
+  return showAscentCenteredForm<void>(
+    context: context,
+    builder: (ctx) => _Form(
+      title: add ? 'Add to ${goal.title}' : 'Take out of ${goal.title}',
+      fields: [
+        AppTextField(
+          key: const ValueKey('money_goal_amount'),
+          controller: amount,
+          autofocus: true,
+          hintText: 'Amount in ₹, e.g. 500',
+          keyboardType: TextInputType.number,
+        ),
+      ],
+      action: add ? 'Add' : 'Take out',
+      onSave: () async {
+        final v = double.tryParse(amount.text.trim());
+        if (v == null || v <= 0) {
+          AscentSnackBar.show(ctx, message: 'Enter an amount, e.g. 500');
+          return false;
+        }
+        final next = (add ? goal.savedAmount + v : goal.savedAmount - v).clamp(
+          0.0,
+          double.infinity,
+        );
+        final db = ref.read(databaseProvider);
+        await (db.update(db.savingsGoalTable)
+              ..where((g) => g.id.equals(goal.id)))
+            .write(SavingsGoalTableCompanion(savedAmount: drift.Value(next)));
+        HapticFeedback.lightImpact();
+        return true;
+      },
+    ),
+  );
+}
+
+String _plain(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+class _Form extends StatefulWidget {
+  const _Form({
+    required this.title,
+    required this.fields,
+    required this.action,
+    required this.onSave,
+  });
+  final String title, action;
+  final List<Widget> fields;
+
+  /// True when saved (the form closes).
+  final Future<bool> Function() onSave;
+
+  @override
+  State<_Form> createState() => _FormState();
+}
+
+class _FormState extends State<_Form> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Material(
+      color: t.raised,
+      borderRadius: BorderRadius.circular(28),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.title,
+              style: AscentTextStyles.section.copyWith(color: t.label),
+            ),
+            const SizedBox(height: 14),
+            for (final f in widget.fields) ...[f, const SizedBox(height: 10)],
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: AscentButton.secondary(
+                    label: 'Cancel',
+                    expanded: true,
+                    onPressed: _busy ? null : () => Navigator.pop(context),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AscentButton.primary(
+                    key: const ValueKey('money_form_save'),
+                    label: widget.action,
+                    expanded: true,
+                    loading: _busy,
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            setState(() => _busy = true);
+                            final ok = await widget.onSave();
+                            if (!context.mounted) return;
+                            if (ok) {
+                              Navigator.pop(context);
+                            } else {
+                              setState(() => _busy = false);
+                            }
+                          },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

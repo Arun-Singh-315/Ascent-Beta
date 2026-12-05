@@ -34,6 +34,7 @@ IconData categoryIcon(String category) =>
       FinCategory.subscriptions => AppIcons.repeat,
       FinCategory.personalCare => AppIcons.spa,
       FinCategory.investments => AppIcons.savings,
+      FinCategory.people => AppIcons.personOutline,
       FinCategory.transfers => AppIcons.swapHoriz,
       FinCategory.cash => AppIcons.payments,
       FinCategory.income => AppIcons.arrowDownward,

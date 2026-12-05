@@ -191,6 +191,17 @@ class _Hero extends StatelessWidget {
             ).copyWith(color: t.label, fontSize: 44, letterSpacing: -1),
           ),
         ),
+        if (trend == null && o.prev.spentMinor > 0 && o.changeMinor != 0) ...[
+          const SizedBox(height: 4),
+          Text(
+            '${money(o.changeMinor.abs())} ${o.changeMinor < 0 ? 'less' : 'more'} than ${words.$2}',
+            key: const ValueKey('money_trend'),
+            style: AscentTextStyles.meta.copyWith(
+              color: o.changeMinor <= 0 ? t.success : t.warning,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
         if (trend != null) ...[
           const SizedBox(height: 4),
           Text(

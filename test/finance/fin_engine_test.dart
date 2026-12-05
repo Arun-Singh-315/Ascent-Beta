@@ -583,6 +583,7 @@ void main() {
       final rows = await db2.select(db2.financeTransactionTable).get();
       expect(rows.map((r) => r.amountMinor), [43210, 8500000]);
       expect(rows.map((r) => r.kind), ['purchase', 'income']);
+    expect(rows.first.category, 'Food & Dining', reason: 'old names are converted');
       expect(rows.every((r) => r.uuid != null && r.uuid!.length == 32), isTrue);
       expect(
         rows.every((r) => r.origin == 'manual' && r.currency == 'INR'),

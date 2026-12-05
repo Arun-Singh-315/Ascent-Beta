@@ -20,6 +20,10 @@ abstract final class FinCategory {
   static const personalCare = 'Personal Care';
   static const investments = 'Investments';
   static const transfers = 'Transfers';
+
+  /// Money sent to a person (a friend, a shared bill): real spending,
+  /// unlike [transfers], which is money moved between your own accounts.
+  static const people = 'People';
   static const cash = 'Cash Withdrawals';
   static const income = 'Income';
   static const refunds = 'Refunds';
@@ -39,6 +43,7 @@ abstract final class FinCategory {
     education,
     subscriptions,
     personalCare,
+    people,
     investments,
     transfers,
     cash,
@@ -48,14 +53,21 @@ abstract final class FinCategory {
   ];
 
   /// Categories from the older Money screen, mapped onto these.
-  static String fromLegacy(String old) => switch (old) {
-    'Food & Groceries' => food,
-    'Transport' => transport,
-    'Bills & Subscriptions' => bills,
-    'Health' => health,
-    'Savings' => investments,
-    _ => all.contains(old) ? old : (old.isEmpty ? other : old),
-  };
+  static String fromLegacy(String old) {
+    final l = old.trim().toLowerCase();
+    if (l.isEmpty) return other;
+    for (final c in all) {
+      if (c.toLowerCase() == l) return c;
+    }
+    return switch (l) {
+      'food & groceries' || 'food' => food,
+      'transport' => transport,
+      'bills & subscriptions' || 'bills' => bills,
+      'health' => health,
+      'savings' => investments,
+      _ => old,
+    };
+  }
 }
 
 /// A known merchant: its display name and category.
@@ -164,6 +176,7 @@ String merchantKey(String raw) {
 bool looksLikePerson(String raw) {
   final l = raw.toLowerCase();
   if (!l.contains('@')) return false;
+  if (looksLikeQr(raw)) return false;
   if (_known.keys.any(
     (k) => l.replaceAll(RegExp(r'[^a-z0-9]'), '').contains(k),
   )) {
@@ -174,10 +187,25 @@ bool looksLikePerson(String raw) {
   ).hasMatch(l);
 }
 
+/// A shop's QR code or a payment-gateway id rather than a name
+/// ("paytmqr2810050501ab@paytm", "q123456789@ybl", "bharatpe.90012@icici").
+bool looksLikeQr(String raw) {
+  final l = raw.toLowerCase();
+  final at = l.indexOf('@');
+  final local = at > 0 ? l.substring(0, at) : l;
+  return RegExp(r'qr|bharatpe|^q\d|^pos|\d{6,}').hasMatch(local) &&
+      !_known.keys.any(
+        (k) => local.replaceAll(RegExp(r'[^a-z0-9]'), '').contains(k),
+      );
+}
+
 /// A readable name: the known brand, or the raw text in title case.
+/// All-capitals names ("THE CHAI ROOM") read as "The Chai Room"; short
+/// capitals inside mixed text (HP, KFC) stay.
 String merchantName(String raw) {
   final known = _known[merchantKey(raw)];
   if (known != null) return known.name;
+  if (raw.contains('@') && looksLikeQr(raw)) return 'QR payment';
   var s = raw.trim();
   final at = s.indexOf('@');
   if (at > 0) s = s.substring(0, at).replaceAll(RegExp(r'[._]'), ' ');
@@ -186,11 +214,12 @@ String merchantName(String raw) {
     r'^(pvt|ltd|private|limited|llp|inc|co)\.?$',
     caseSensitive: false,
   );
+  final allCaps = s == s.toUpperCase();
   return s
       .split(RegExp(r'\s+'))
       .where((w) => w.isNotEmpty && !noise.hasMatch(w))
       .map(
-        (w) => w.length <= 3 && w.toUpperCase() == w
+        (w) => !allCaps && w.length <= 3 && w.toUpperCase() == w
             ? w
             : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}',
       )
@@ -198,4 +227,72 @@ String merchantName(String raw) {
 }
 
 /// The category a merchant suggests, or null when unknown.
-String? merchantCategory(String raw) => _known[merchantKey(raw)]?.category;
+String? merchantCategory(String raw) {
+  final known = _known[merchantKey(raw)]?.category;
+  if (known != null) return known;
+  return _byWords(raw.toLowerCase());
+}
+
+/// Everyday words that say what a payment was for.
+String? _byWords(String l) {
+  for (final (re, cat) in _words) {
+    if (re.hasMatch(l)) return cat;
+  }
+  return null;
+}
+
+final _words = <(RegExp, String)>[
+  (
+    RegExp(r'\b(rent|landlord|house ?owner|pg|hostel|society|maintenance)\b'),
+    FinCategory.rent,
+  ),
+  (
+    RegExp(
+      r'\b(tea|chai|coffee|cafe|lunch|dinner|breakfast|snack|restaurant|food|pizza|biryani|dhaba|bakery)\b',
+    ),
+    FinCategory.food,
+  ),
+  (
+    RegExp(
+      r'\b(grocery|groceries|vegetables?|fruits?|kirana|milk|supermarket|mart)\b',
+    ),
+    FinCategory.groceries,
+  ),
+  (RegExp(r'\b(petrol|diesel|fuel|cng)\b'), FinCategory.fuel),
+  (
+    RegExp(r'\b(cab|taxi|auto|metro|bus|train|parking|toll)\b'),
+    FinCategory.transport,
+  ),
+  (
+    RegExp(
+      r'\b(electricity|water bill|gas bill|recharge|broadband|wifi|internet|mobile bill|dth)\b',
+    ),
+    FinCategory.bills,
+  ),
+  (
+    RegExp(
+      r'\b(doctor|hospital|clinic|medicine|pharmacy|chemist|gym|lab test)\b',
+    ),
+    FinCategory.health,
+  ),
+  (
+    RegExp(r'\b(movie|cinema|concert|game|outing)\b'),
+    FinCategory.entertainment,
+  ),
+  (RegExp(r'\b(flight|hotel|trip|holiday|travel)\b'), FinCategory.travel),
+  (
+    RegExp(r'\b(course|book|books|tuition|school|college|exam|fees?)\b'),
+    FinCategory.education,
+  ),
+  (RegExp(r'\b(salon|haircut|spa|parlour|parlor)\b'), FinCategory.personalCare),
+  (RegExp(r'\b(clothes|shoes|shopping|gift)\b'), FinCategory.shopping),
+];
+
+/// The best guess for what a payment described in [text] was for:
+/// a known brand, everyday words, else [FinCategory.other].
+String guessCategory(String text) {
+  if (text.trim().isEmpty) return FinCategory.other;
+  return merchantCategory(text) ??
+      _byWords(text.toLowerCase()) ??
+      FinCategory.other;
+}

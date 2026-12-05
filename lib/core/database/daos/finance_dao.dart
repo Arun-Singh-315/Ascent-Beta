@@ -105,6 +105,12 @@ class FinanceDao extends DatabaseAccessor<AppDatabase> with _$FinanceDaoMixin {
   }) {
     final now = DateTime.now();
     var out = e;
+    // One set of category names everywhere (older names are mapped).
+    if (e.category.present) {
+      out = out.copyWith(
+        category: Value(FinCategory.fromLegacy(e.category.value)),
+      );
+    }
     if (e.amount.present && !e.amountMinor.present) {
       out = out.copyWith(amountMinor: Value((e.amount.value * 100).round()));
     }

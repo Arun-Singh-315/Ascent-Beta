@@ -38,6 +38,7 @@ import 'tables/travel_tables.dart';
 import 'tables/library_tables.dart';
 import 'tables/fin_engine_tables.dart';
 import '../utils/uuid.dart';
+import '../finance/fin_merchants.dart';
 import '../services/plan_child_protection.dart';
 import '../services/home_capture_service.dart';
 
@@ -457,6 +458,16 @@ class AppDatabase extends _$AppDatabase {
           kind = COALESCE(kind, CASE type WHEN 'income' THEN 'income'
             WHEN 'transfer' THEN 'transfer' ELSE 'purchase' END),
           updated_at = COALESCE(updated_at, created_at)''');
+        // One set of category names (the Money engine's).
+        for (final t in ['finance_transactions', 'finance_budgets']) {
+          await customStatement('''UPDATE $t SET category = CASE category
+            WHEN 'Food & Groceries' THEN 'Food & Dining'
+            WHEN 'Transport' THEN 'Transportation'
+            WHEN 'Bills & Subscriptions' THEN 'Bills & Utilities'
+            WHEN 'Health' THEN 'Health & Fitness'
+            WHEN 'Savings' THEN 'Investments'
+            ELSE category END''');
+        }
         for (final t in <TableInfo>[
           finRawEventTable,
           finExtractionTable,

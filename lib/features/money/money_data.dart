@@ -117,10 +117,16 @@ class MoneyOverview {
       budgetMinor == null ? null : budgetMinor! - now.spentMinor;
 
   /// Change in spending against the previous period, as a share (0.12 =
-  /// 12% more), or null when there is nothing to compare with.
-  double? get trend => prev.spentMinor == 0
-      ? null
-      : (now.spentMinor - prev.spentMinor) / prev.spentMinor;
+  /// 12% more). Null when a percentage would mislead: nothing to compare
+  /// with, a tiny previous period (under ₹500) or a change beyond 3×.
+  double? get trend {
+    if (prev.spentMinor < 50000) return null;
+    final t = (now.spentMinor - prev.spentMinor) / prev.spentMinor;
+    return t.abs() > 2 ? null : t;
+  }
+
+  /// The change in rupees (paise), for when a percentage would mislead.
+  int get changeMinor => now.spentMinor - prev.spentMinor;
 
   static MoneyOverview build(
     MoneyPeriod p,

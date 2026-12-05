@@ -667,7 +667,7 @@ class FinEngine {
     }
     if (raw == null) return FinCategory.other;
     return merchantCategory(raw) ??
-        (looksLikePerson(raw) ? FinCategory.transfers : FinCategory.other);
+        (looksLikePerson(raw) ? FinCategory.people : FinCategory.other);
   }
 
   static String _titleFor(FinKind kind, String? bank) => switch (kind) {

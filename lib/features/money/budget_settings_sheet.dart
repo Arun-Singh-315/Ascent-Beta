@@ -1,12 +1,11 @@
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
-import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/text_styles.dart';
-import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'money_format.dart';
 
-import '../../app/theme/color_tokens.dart';
+import '../../app/theme/ascent_tokens.dart';
+import '../../shared/widgets/app_text_field.dart';
 import '../../core/database/app_database.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/widgets/ascent_button.dart';
@@ -25,7 +24,7 @@ class BudgetSettingsSheet extends ConsumerStatefulWidget {
       context: context,
       maxWidth: 520,
       builder: (ctx) => Material(
-        color: ctx.bgSurface,
+        color: ctx.tokens.raised,
         borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: BudgetSettingsSheet(currentBudget: currentBudget),
@@ -53,8 +52,8 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
             .toStringAsFixed(0);
       }
     } else {
+      // A visible, editable starting point.
       _monthlyController.text = '15000';
-      _dailyController.text = '500';
     }
   }
 
@@ -68,7 +67,10 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
   Future<void> _saveBudget() async {
     final monthly = double.tryParse(_monthlyController.text.trim());
     if (monthly == null || monthly <= 0) {
-      AscentSnackBar.show(context, message: 'Please enter a valid monthly budget');
+      AscentSnackBar.show(
+        context,
+        message: 'Enter a monthly budget, e.g. 15000',
+      );
       return;
     }
 
@@ -80,97 +82,82 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
 
     if (mounted) {
       Navigator.pop(context);
-      AscentSnackBar.show(context, message: 'Budget updated to ${inr(monthly)}/month', duration: const Duration(seconds: 2));
+      AscentSnackBar.show(
+        context,
+        message: 'Budget set to ${inr(monthly)} a month',
+        duration: const Duration(seconds: 2),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    Widget rupee() => SizedBox(
+      width: 40,
+      child: Center(
+        child: Text(
+          '₹',
+          style: AscentTextStyles.value.copyWith(
+            color: t.labelSecondary,
+            fontSize: 18,
+          ),
+        ),
+      ),
+    );
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpace.s20),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.divider,
-                borderRadius: AppGeometry.roundedr2,
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Spending Budget Limits',
-                style: AscentTextStyles.displaySmall
-                    .copyWith(color: context.textPrimary)
-                    .merge(AppTypeRoles.typeRole1),
-              ),
-              IconButton(
-                icon: const Icon(AppIcons.close),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           Text(
-            'Keep your daily life expenses on track with sensible limits.',
-            style: AscentTextStyles.bodyMedium.copyWith(
-              color: context.textMuted,
-            ),
+            'Monthly budget',
+            style: AscentTextStyles.section.copyWith(color: t.label),
           ),
-          const SizedBox(height: 20),
-
-          TextField(
+          const SizedBox(height: 4),
+          Text(
+            'How much you want to spend in a month. Ascent works out what is left and a daily amount.',
+            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+          ),
+          const SizedBox(height: 14),
+          AppTextField(
+            key: const ValueKey('money_budget_monthly'),
             controller: _monthlyController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: false),
-            style: AscentTextStyles.headlineMedium.copyWith(
-              color: context.textPrimary,
-            ),
-            decoration: InputDecoration(
-              labelText: 'Overall Monthly Budget',
-              prefixText: '₹ ',
-              filled: true,
-              fillColor: context.bgBase,
-            ),
+            autofocus: true,
+            hintText: 'e.g. 15000',
+            prefixIcon: rupee(),
+            keyboardType: TextInputType.number,
           ),
-          const SizedBox(height: 16),
-
-          TextField(
+          const SizedBox(height: 10),
+          Text(
+            'Daily target (optional)',
+            style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+          ),
+          const SizedBox(height: 6),
+          AppTextField(
+            key: const ValueKey('money_budget_daily'),
             controller: _dailyController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: false),
-            style: AscentTextStyles.headlineMedium.copyWith(
-              color: context.textPrimary,
-            ),
-            decoration: InputDecoration(
-              labelText: 'Daily Spending Target (Optional)',
-              prefixText: '₹ ',
-              filled: true,
-              fillColor: context.bgBase,
-            ),
+            hintText: 'e.g. 500',
+            prefixIcon: rupee(),
+            keyboardType: TextInputType.number,
           ),
-          const SizedBox(height: 24),
-
+          const SizedBox(height: 18),
           Row(
             children: [
               Expanded(
-                child: AscentButton.outlined(
+                child: AscentButton.secondary(
                   label: 'Cancel',
-                  compact: true,
+                  expanded: true,
                   onPressed: () => Navigator.pop(context),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: AscentButton.tonal(
-                  label: 'Save Limits',
-                  compact: true,
+                child: AscentButton.primary(
+                  key: const ValueKey('money_budget_save'),
+                  label: 'Save',
+                  expanded: true,
                   onPressed: _saveBudget,
                 ),
               ),

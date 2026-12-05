@@ -74,7 +74,7 @@ void main() {
         // Verify that title and amount fields are pre-filled
         expect(find.text('Grocery Store Trip'), findsOneWidget);
         expect(find.text('850'), findsOneWidget);
-        expect(find.text('Update Transaction'), findsOneWidget);
+        expect(find.text('Save changes'), findsOneWidget);
 
         // Modify the title
         await tester.enterText(
@@ -84,7 +84,7 @@ void main() {
         await tester.pump();
 
         // Tap update button
-        await tester.tap(find.text('Update Transaction'));
+        await tester.tap(find.text('Save changes'));
         for (var i = 0; i < 5; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
@@ -268,8 +268,9 @@ void main() {
         );
 
         expect(goalFinder, findsOneWidget);
-        expect(find.byTooltip('Edit goal'), findsOneWidget);
-        expect(find.byTooltip('Deposit or withdraw funds'), findsOneWidget);
+        expect(find.byTooltip('More for Emergency Fund'), findsOneWidget);
+        expect(find.text('Add money'), findsOneWidget);
+        expect(find.text('₹12,000 of ₹50,000'), findsOneWidget);
 
         expect(tester.takeException(), isNull);
 
