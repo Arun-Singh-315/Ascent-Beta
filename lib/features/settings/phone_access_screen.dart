@@ -212,7 +212,11 @@ class _PhoneAccessScreenState extends ConsumerState<PhoneAccessScreen>
                   leading: GroupedRow.tile(
                     context,
                     _info(a).icon,
-                    color: _info(a).tint,
+                    // Plan blue is too dark on the night surface; the
+                    // action role reads in both themes.
+                    color: a == PhoneAccess.notifications
+                        ? t.action
+                        : _info(a).tint,
                   ),
                   trailing: on == null
                       ? null
