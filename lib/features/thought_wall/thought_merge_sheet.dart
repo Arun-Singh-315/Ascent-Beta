@@ -1,3 +1,4 @@
+import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
@@ -138,14 +139,15 @@ class _ThoughtMergeSheetState extends State<_ThoughtMergeSheet> {
                           ),
                         ],
                       ),
-                    TextField(
-                      controller: controller,
-                      onChanged: (_) => previewEdited = true,
-                      enabled: !saving,
-                      minLines: 4,
-                      maxLines: 8,
-                      decoration: const InputDecoration(
-                        labelText: 'Merged note preview',
+                    FieldLabel(
+                      label: 'Merged note preview',
+                      child: TextField(
+                        controller: controller,
+                        onChanged: (_) => previewEdited = true,
+                        enabled: !saving,
+                        minLines: 4,
+                        maxLines: 8,
+                        decoration: const InputDecoration(),
                       ),
                     ),
                     CheckboxListTile(

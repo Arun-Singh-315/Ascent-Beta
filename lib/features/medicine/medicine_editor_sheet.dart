@@ -1,3 +1,4 @@
+import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:convert';
@@ -204,35 +205,37 @@ class _MedicineEditorSheetState extends ConsumerState<MedicineEditorSheet> {
     int? maxLength,
   }) => Padding(
     padding: const EdgeInsets.only(top: 12),
-    child: TextField(
-      key: ValueKey(
-        'medicine_${label == 'Medicine name'
-            ? 'name'
-            : label == 'Dose'
-            ? 'dosage'
-            : label == 'Instructions (optional)'
-            ? 'instructions'
-            : label == 'What is it for? (optional)'
-            ? 'purpose'
-            : label == 'Form (optional)'
-            ? 'type'
-            : 'duration'}',
-      ),
-      controller: controller,
-      enabled: !_saving,
-      keyboardType: keyboard,
-      textCapitalization: TextCapitalization.sentences,
-      textInputAction: TextInputAction.next,
-      maxLength: maxLength,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        counterText: '',
-        filled: true,
-        fillColor: context.glass.ink.withValues(alpha: .035),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 12,
+    child: FieldLabel(
+      label: label,
+      child: TextField(
+        key: ValueKey(
+          'medicine_${label == 'Medicine name'
+              ? 'name'
+              : label == 'Dose'
+              ? 'dosage'
+              : label == 'Instructions (optional)'
+              ? 'instructions'
+              : label == 'What is it for? (optional)'
+              ? 'purpose'
+              : label == 'Form (optional)'
+              ? 'type'
+              : 'duration'}',
+        ),
+        controller: controller,
+        enabled: !_saving,
+        keyboardType: keyboard,
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.next,
+        maxLength: maxLength,
+        decoration: InputDecoration(
+          hintText: hint,
+          counterText: '',
+          filled: true,
+          fillColor: context.glass.ink.withValues(alpha: .035),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 12,
+          ),
         ),
       ),
     ),

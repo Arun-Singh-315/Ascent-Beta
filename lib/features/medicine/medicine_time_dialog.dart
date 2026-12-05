@@ -1,3 +1,4 @@
+import '../../shared/widgets/app_text_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../shared/widgets/ascent_button.dart';
@@ -44,24 +45,27 @@ class _MedicineTimeDialogState extends State<MedicineTimeDialog> {
   }
 
   Widget _field(String label, TextEditingController controller, int maximum) =>
-      TextFormField(
-        controller: controller,
-        keyboardType: TextInputType.number,
-        textInputAction: maximum == 23
-            ? TextInputAction.next
-            : TextInputAction.done,
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(2),
-        ],
-        decoration: InputDecoration(labelText: label),
-        validator: (value) {
-          final number = int.tryParse(value ?? '');
-          return number == null || number < 0 || number > maximum
-              ? 'Use 0–$maximum'
-              : null;
-        },
-        onFieldSubmitted: maximum == 59 ? (_) => _save() : null,
+      FieldLabel(
+        label: label,
+        child: TextFormField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          textInputAction: maximum == 23
+              ? TextInputAction.next
+              : TextInputAction.done,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(2),
+          ],
+          decoration: InputDecoration(),
+          validator: (value) {
+            final number = int.tryParse(value ?? '');
+            return number == null || number < 0 || number > maximum
+                ? 'Use 0–$maximum'
+                : null;
+          },
+          onFieldSubmitted: maximum == 59 ? (_) => _save() : null,
+        ),
       );
 
   @override

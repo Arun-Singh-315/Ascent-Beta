@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
+import 'theme/ascent_scroll_behavior.dart';
 import '../core/providers/settings_provider.dart';
 import '../core/notifications/pending_reminder_effects_provider.dart';
 
@@ -22,6 +23,8 @@ class AscentApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Ascent',
       debugShowCheckedModeBanner: false,
+      // One scroll feel everywhere: the soft bounce, no glow or stretch.
+      scrollBehavior: const AscentScrollBehavior(),
 
       // Theme
       theme: AscentTheme.light(),

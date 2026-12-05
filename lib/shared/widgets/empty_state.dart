@@ -182,13 +182,15 @@ class EmptyState extends StatelessWidget {
           );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-      child: LayoutBuilder(
-        builder: (context, box) {
+      child: Builder(
+        builder: (context) {
           // Side by side when there is room; the button goes under the
-          // text on a narrow phone or with large text.
+          // text on a narrow phone or with large text. (Screen width, not
+          // a LayoutBuilder: this sits inside slivers that measure
+          // intrinsic heights.)
           final stack =
               action != null &&
-              (box.maxWidth < 360 ||
+              (MediaQuery.sizeOf(context).width < 360 ||
                   MediaQuery.textScalerOf(context).scale(1) > 1.3);
           return Row(
             crossAxisAlignment: stack

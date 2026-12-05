@@ -1,3 +1,4 @@
+import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
@@ -108,11 +109,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     try {
       final opened = await Geolocator.openAppSettings();
       if (!opened && mounted) {
-        AscentSnackBar.show(context, message: 'Open phone Settings > Apps > Ascent to manage permissions.');
+        AscentSnackBar.show(
+          context,
+          message: 'Open phone Settings > Apps > Ascent to manage permissions.',
+        );
       }
     } catch (_) {
       if (mounted) {
-        AscentSnackBar.show(context, message: 'Open phone Settings > Apps > Ascent to manage permissions.');
+        AscentSnackBar.show(
+          context,
+          message: 'Open phone Settings > Apps > Ascent to manage permissions.',
+        );
       }
     }
   }
@@ -178,7 +185,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         setState(() {
           _savedSuccess = true;
         });
-        AscentSnackBar.show(context, message: 'Settings saved', duration: Duration(milliseconds: 1500));
+        AscentSnackBar.show(
+          context,
+          message: 'Settings saved',
+          duration: Duration(milliseconds: 1500),
+        );
         await Future.delayed(const Duration(milliseconds: 150));
         if (mounted) {
           if (context.canPop()) {
@@ -190,7 +201,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       }
     } catch (e) {
       if (mounted) {
-        AscentSnackBar.show(context, message: 'Failed to save settings: $e', duration: const Duration(seconds: 2));
+        AscentSnackBar.show(
+          context,
+          message: 'Failed to save settings: $e',
+          duration: const Duration(seconds: 2),
+        );
       }
     } finally {
       _isSaving = false;
@@ -229,11 +244,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     shape: BoxShape.circle,
                     border: Border.all(color: g.coral.withValues(alpha: 0.3)),
                   ),
-                  child: Icon(
-                    AppIcons.warningAmber,
-                    color: g.coral,
-                    size: 28,
-                  ),
+                  child: Icon(AppIcons.warningAmber, color: g.coral, size: 28),
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -523,38 +534,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   style: AscentTextStyles.bodySmall.copyWith(color: g.inkMuted),
                 ),
                 const SizedBox(height: 16),
-                TextField(
-                  key: const ValueKey('set_pin_input'),
-                  controller: pinController,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  maxLength: 4,
-                  style: TextStyle(
-                    letterSpacing: 4,
-                    color: g.ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'New 4-digit PIN',
-                    counterText: '',
+                FieldLabel(
+                  label: 'New 4-digit PIN',
+                  child: TextField(
+                    key: const ValueKey('set_pin_input'),
+                    controller: pinController,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    style: TextStyle(
+                      letterSpacing: 4,
+                      color: g.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    decoration: InputDecoration(counterText: ''),
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  key: const ValueKey('confirm_pin_input'),
-                  controller: confirmController,
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  maxLength: 4,
-                  style: TextStyle(
-                    letterSpacing: 4,
-                    color: g.ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Confirm PIN',
-                    counterText: '',
+                FieldLabel(
+                  label: 'Confirm PIN',
+                  child: TextField(
+                    key: const ValueKey('confirm_pin_input'),
+                    controller: confirmController,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    style: TextStyle(
+                      letterSpacing: 4,
+                      color: g.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    decoration: InputDecoration(counterText: ''),
                   ),
                 ),
                 if (errorText != null) ...[
@@ -683,11 +694,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       children: [
                         Row(
                           children: [
-                            Icon(
-                              AppIcons.password,
-                              size: 20,
-                              color: g.clay,
-                            ),
+                            Icon(AppIcons.password, size: 20, color: g.clay),
                             const SizedBox(width: 10),
                             Text(
                               'Change Master PIN',
@@ -1185,11 +1192,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         color: g.clay.withValues(alpha: 0.12),
                         borderRadius: AppGeometry.roundedr10,
                       ),
-                      child: Icon(
-                        AppIcons.school,
-                        color: g.clay,
-                        size: 20,
-                      ),
+                      child: Icon(AppIcons.school, color: g.clay, size: 20),
                     ),
                     title: Text(
                       'Replay Day One Tutorial',
@@ -1480,7 +1483,11 @@ class _AssistantNameEditorState extends ConsumerState<_AssistantNameEditor> {
                 if (newName.isNotEmpty) {
                   ref.read(assistantNameProvider.notifier).setName(newName);
                   setState(() => _isEditing = false);
-                  AscentSnackBar.show(context, message: 'Assistant renamed to $newName', duration: const Duration(seconds: 2));
+                  AscentSnackBar.show(
+                    context,
+                    message: 'Assistant renamed to $newName',
+                    duration: const Duration(seconds: 2),
+                  );
                 }
               },
             ),

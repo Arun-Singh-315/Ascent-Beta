@@ -198,6 +198,9 @@ class AscentTheme {
         unselectedLabelStyle: AscentTextStyles.labelSmall,
       ),
       inputDecorationTheme: InputDecorationTheme(
+        // Labels never ride on a field's border; they sit above it
+        // (FieldLabel) or the hint says it.
+        floatingLabelBehavior: FloatingLabelBehavior.never,
         filled: true,
         fillColor: recessed,
         border: inputBorder(Colors.transparent),

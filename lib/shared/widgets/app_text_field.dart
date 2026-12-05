@@ -120,8 +120,6 @@ class AppTextField extends StatelessWidget {
       fillColor: resolvedFill,
       hintText: hintText,
       hintStyle: effectiveHintStyle,
-      labelText: labelText,
-      labelStyle: effectiveHintStyle,
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
       contentPadding:
@@ -145,8 +143,9 @@ class AppTextField extends StatelessWidget {
       ),
     );
 
+    final Widget field;
     if (validator != null) {
-      return TextFormField(
+      field = TextFormField(
         controller: controller,
         initialValue: initialValue,
         focusNode: focusNode,
@@ -165,24 +164,55 @@ class AppTextField extends StatelessWidget {
         style: effectiveTextStyle,
         decoration: decoration,
       );
+    } else {
+      field = TextField(
+        controller: controller,
+        focusNode: focusNode,
+        keyboardType: keyboardType,
+        textInputAction: textInputAction,
+        textCapitalization: textCapitalization,
+        obscureText: obscureText,
+        enabled: enabled,
+        autofocus: autofocus,
+        maxLines: maxLines,
+        minLines: minLines,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        inputFormatters: inputFormatters,
+        style: effectiveTextStyle,
+        decoration: decoration,
+      );
     }
-
-    return TextField(
-      controller: controller,
-      focusNode: focusNode,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      textCapitalization: textCapitalization,
-      obscureText: obscureText,
-      enabled: enabled,
-      autofocus: autofocus,
-      maxLines: maxLines,
-      minLines: minLines,
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
-      inputFormatters: inputFormatters,
-      style: effectiveTextStyle,
-      decoration: decoration,
-    );
+    // A label sits above the field in small text, never on its border.
+    if (labelText == null) return field;
+    return FieldLabel(label: labelText!, child: field);
   }
+}
+
+/// A quiet label above a field (CLAUDE.md §6.2): small, readable, and
+/// never drawn on the field's border.
+class FieldLabel extends StatelessWidget {
+  const FieldLabel({super.key, required this.label, required this.child});
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 6),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: context.c.textSecondary,
+          ),
+        ),
+      ),
+      child,
+    ],
+  );
 }
