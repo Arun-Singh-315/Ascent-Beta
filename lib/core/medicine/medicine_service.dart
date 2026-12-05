@@ -69,6 +69,13 @@ class MedicineService {
       title.contains(' (medicine) (') &&
       (notes ?? '').contains('Medicine schedule for');
 
+  /// A dose's alarm ("Time for Iron (1 tablet) · After food"). Missed
+  /// ones belong to "Missed doses", not to Home's overdue card.
+  static bool isDoseReminder(String title, int? linkedTaskId) =>
+      linkedTaskId != null &&
+      title.startsWith('Time for ') &&
+      title.contains(') · ');
+
   /// The dose time from its to-do title ("… — 8:00 AM") on [day].
   static DateTime? doseTime(String title, DateTime day) {
     final i = title.lastIndexOf(' — ');
