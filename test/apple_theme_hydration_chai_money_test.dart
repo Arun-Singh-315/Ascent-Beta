@@ -80,8 +80,8 @@ void main() {
 
         // Header & subtitles
         expect(find.text('Hydration'), findsOneWidget);
-        expect(find.text('TODAY\'S INTAKE'), findsOneWidget);
-        expect(find.text('QUICK LOG'), findsOneWidget);
+        expect(find.text('Today so far'), findsOneWidget);
+        expect(find.text('Add a drink'), findsOneWidget);
 
         // Quick presets
         expect(find.text('+150'), findsOneWidget);

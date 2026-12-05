@@ -105,6 +105,35 @@ abstract final class CalmBluePalette {
   static const cloudBlue = Color(0xFF8DB7F5);
   static const cloudLilac = Color(0xFFC7B8F2);
 
+  // Calm (every screen without its own): white easing into a soft sky
+  // mist with a faint warm glow, so no screen sits on flat grey.
+  static const calmLight = [
+    Color(0xFFFBFCFE),
+    Color(0xFFF1F5FA),
+    Color(0xFFE7EEF6),
+  ];
+  static const calmDark = [
+    Color(0xFF0B0F16),
+    Color(0xFF0A0E14),
+    Color(0xFF080B10),
+  ];
+  static const calmGlowSky = Color(0xFFCFE2F6);
+  static const calmGlowWarm = Color(0xFFF5E9D6);
+
+  // Care (medicine, water, walk): warm white into a soft blush.
+  static const careLight = [
+    Color(0xFFFFFDFC),
+    Color(0xFFFBF5F6),
+    Color(0xFFF6EDF0),
+  ];
+  static const careDark = [
+    Color(0xFF150E11),
+    Color(0xFF110C0E),
+    Color(0xFF0C090A),
+  ];
+  static const careGlowRose = Color(0xFFF6D3DC);
+  static const careGlowPeach = Color(0xFFF8E3D2);
+
   // Money: warm white easing into soft mint by day (cosy, premium, calm
   // behind numbers), deep emerald night. No doodle: numbers stay clean.
   static const moneyLight = [

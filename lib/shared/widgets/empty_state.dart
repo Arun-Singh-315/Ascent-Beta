@@ -167,30 +167,51 @@ class EmptyState extends StatelessWidget {
   }
 
   Widget _buildInline(BuildContext context) {
+    final text = Text(
+      title,
+      style: AscentTextStyles.supportingText.copyWith(
+        color: context.textSecondary,
+      ),
+    );
+    final action = actionLabel == null
+        ? null
+        : AscentButton.ghost(
+            label: actionLabel!,
+            onPressed: onAction,
+            compact: true,
+          );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-      child: Row(
-        children: [
-          Semantics(
-            excludeSemantics: true,
-            child: _iconTile(context, size: 36),
-          ),
-          const SizedBox(width: AppSpace.s12),
-          Expanded(
-            child: Text(
-              title,
-              style: AscentTextStyles.supportingText.copyWith(
-                color: context.textSecondary,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Side by side when there is room; the button goes under the
+          // text on a narrow phone or with large text.
+          final stack =
+              action != null &&
+              (box.maxWidth < 360 ||
+                  MediaQuery.textScalerOf(context).scale(1) > 1.3);
+          return Row(
+            crossAxisAlignment: stack
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            children: [
+              Semantics(
+                excludeSemantics: true,
+                child: _iconTile(context, size: 36),
               ),
-            ),
-          ),
-          if (actionLabel != null)
-            AscentButton.ghost(
-              label: actionLabel!,
-              onPressed: onAction,
-              compact: true,
-            ),
-        ],
+              const SizedBox(width: AppSpace.s12),
+              Expanded(
+                child: stack
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [text, const SizedBox(height: 4), action],
+                      )
+                    : text,
+              ),
+              if (!stack && action != null) action,
+            ],
+          );
+        },
       ),
     );
   }

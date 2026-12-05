@@ -34,6 +34,8 @@ import '../../core/providers/database_provider.dart';
 import '../../shared/widgets/app_chip.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import 'medicine_editor_sheet.dart';
 import 'medicine_quick_add_sheet.dart';
 import 'medicine_dose_cards.dart';
@@ -934,6 +936,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     final medicines = ref.watch(allMedicinesStreamProvider);
     final today = ref.watch(todayMedicineLogsStreamProvider);
     return AscentScaffold(
+      backdrop: BackdropTone.care,
       title: 'Your care',
       subtitle: 'Medicines, plans & your health story',
       showFeatureHelp: false,
@@ -1063,11 +1066,12 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                               ),
                             ),
                           if (today.hasValue && logs.isEmpty)
-                            Text(
-                              'No doses today.',
-                              style: AscentTextStyles.row.copyWith(
-                                color: context.glass.inkSecondary,
-                              ),
+                            EmptyState.inline(
+                              key: const ValueKey('medicine_none_today'),
+                              icon: AppIcons.medication,
+                              title: 'No doses due today',
+                              actionLabel: 'See your medicines',
+                              onAction: () => setState(() => _view = 1),
                             ),
                           if (logs.isNotEmpty)
                             MedicineDoseCards(

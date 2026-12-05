@@ -896,14 +896,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             ),
             const SizedBox(height: 20),
 
-            _SectionHeader(title: 'Profile & Assistant', dotColor: g.slate),
+            _SectionHeader(title: 'Profile and assistant', dotColor: g.slate),
             AscentCard(
               padding: const EdgeInsets.all(AppSpace.s16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Your Name',
+                    'Your name',
                     style: AscentTextStyles.labelMedium
                         .copyWith(color: g.ink)
                         .merge(AppTypeRoles.typeRole8),
@@ -928,7 +928,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   const SizedBox(height: 14),
 
                   Text(
-                    'Date of Birth',
+                    'Date of birth',
                     style: AscentTextStyles.labelMedium
                         .copyWith(color: g.ink)
                         .merge(AppTypeRoles.typeRole8),
@@ -1052,7 +1052,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   const SizedBox(height: 14),
 
                   Text(
-                    'Your Role / Focus',
+                    'What you do',
                     style: AscentTextStyles.labelMedium
                         .copyWith(color: g.ink)
                         .merge(AppTypeRoles.typeRole8),
@@ -1083,7 +1083,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'AI Copilot Name',
+                          'Assistant’s name',
                           style: AscentTextStyles.labelMedium
                               .copyWith(color: g.ink)
                               .merge(AppTypeRoles.typeRole8),
@@ -1093,7 +1093,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Personalize the identity of your on-device planner copilot.',
+                    'What your assistant is called.',
                     style: AscentTextStyles.bodySmall.copyWith(
                       color: g.inkMuted,
                     ),

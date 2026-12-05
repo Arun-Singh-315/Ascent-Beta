@@ -7,6 +7,7 @@ import '../../core/database/app_database.dart';
 import '../../core/medicine/medicine_service.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import 'care_design.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 
@@ -19,6 +20,7 @@ class DoseHistoryScreen extends ConsumerWidget {
   final Medicine medicine;
   @override
   Widget build(BuildContext context, WidgetRef ref) => AscentScaffold(
+    backdrop: BackdropTone.care,
     title: 'Dose history',
     subtitle: medicine.name,
     showFeatureHelp: false,
