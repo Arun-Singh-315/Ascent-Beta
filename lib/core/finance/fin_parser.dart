@@ -33,7 +33,7 @@ class FinParser {
     final merchant = _merchant(text, direction);
     final bank = _bank(sender, lower);
     final kind = _kind(lower, direction, merchant);
-    final when = _date(text, receivedAt);
+    final when = dateIn(text, receivedAt);
 
     var confidence = .45; // amount and direction
     if (account != null) confidence += .2;
@@ -423,7 +423,7 @@ class FinParser {
   /// the arrival time is used (messages rarely carry a time); a stated time
   /// wins; an older date (a delayed message) keeps midday. Falls back to
   /// the arrival time.
-  static DateTime _date(String text, DateTime received) {
+  static DateTime dateIn(String text, DateTime received) {
     DateTime? day;
     Match? m;
     if ((m = RegExp(r'\b(\d{4})-(\d{2})-(\d{2})').firstMatch(text)) != null) {
@@ -456,14 +456,19 @@ class FinParser {
       return received;
     }
     final t = RegExp(
-      r'\b([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\b',
+      r'\b([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?:\s*([ap])\.?m\b)?',
+      caseSensitive: false,
     ).firstMatch(text);
     if (t != null) {
+      var h = int.parse(t.group(1)!);
+      final ap = t.group(4)?.toLowerCase();
+      if (ap == 'p' && h < 12) h += 12;
+      if (ap == 'a' && h == 12) h = 0;
       return DateTime(
         day.year,
         day.month,
         day.day,
-        int.parse(t.group(1)!),
+        h,
         int.parse(t.group(2)!),
         int.parse(t.group(3) ?? '0'),
       );

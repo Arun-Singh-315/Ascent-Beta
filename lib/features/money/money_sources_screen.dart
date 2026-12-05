@@ -13,6 +13,8 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
+import '../../shared/widgets/ascent_dialog.dart';
+import '../../core/finance/fin_types.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
@@ -40,6 +42,8 @@ class MoneySourcesScreen extends ConsumerWidget {
           const _SmsCard(),
           const SizedBox(height: 16),
           const _AlertsCard(),
+          const SizedBox(height: 16),
+          const _PhotosCard(),
           const SizedBox(height: 28),
           _ReviewSection(items: reviews),
         ],
@@ -527,6 +531,102 @@ class _AlertsCardState extends ConsumerState<_AlertsCard>
               ),
             ],
           ),
+      ],
+    );
+  }
+}
+
+/// Receipts, bills and payment screenshots the user picks.
+class _PhotosCard extends ConsumerStatefulWidget {
+  const _PhotosCard();
+
+  @override
+  ConsumerState<_PhotosCard> createState() => _PhotosCardState();
+}
+
+class _PhotosCardState extends ConsumerState<_PhotosCard> {
+  bool _busy = false;
+
+  Future<void> _choose() async {
+    setState(() => _busy = true);
+    try {
+      final import = await ref.read(finPhotoImportProvider.future);
+      final r = await import.pickAndRead();
+      if (!mounted || r == null) return;
+      final parts = [
+        if (r.toCheck > 0) '${r.toCheck} to check',
+        if (r.joined > 0) '${r.joined} already recorded',
+        if (r.again > 0) '${r.again} read before',
+        if (r.unreadable > 0) '${r.unreadable} not readable',
+      ];
+      AscentSnackBar.show(
+        context,
+        message: parts.isEmpty ? 'Nothing found' : parts.join(' · '),
+        actionLabel: r.toCheck > 0 ? 'Check' : null,
+        onAction: r.toCheck > 0 ? () => openMoneyReview(context) : null,
+        duration: const Duration(seconds: 6),
+      );
+    } catch (_) {
+      if (mounted) {
+        AscentSnackBar.error(context, message: 'Could not read the photos.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _forget() async {
+    final ok = await AscentDialog.confirm(
+      context: context,
+      title: 'Delete what was read from photos?',
+      content:
+          'The text Ascent read is deleted and photos waiting to be checked are dropped. Payments you already added stay.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
+    );
+    if (ok != true) return;
+    final engine = await ref.read(finEngineProvider.future);
+    await engine.forgetSource(FinSource.receipt);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(finPhotoStateProvider).value;
+    final at = state?.lastSyncAt;
+    return _SourceFrame(
+      key: const ValueKey('money_photos_card'),
+      icon: AppIcons.receiptLong,
+      title: 'Receipts & screenshots',
+      statusKey: 'money_photos_status',
+      status: at == null
+          ? 'Pick a bill or a payment screenshot'
+          : 'Last read ${DateFormat('d MMM, h:mm a').format(at)}',
+      lines: const [
+        'You choose the photos. Ascent never looks through your gallery.',
+        'Text is read on this phone. The photos are not copied or kept.',
+        'What a photo shows waits for you to check before it counts.',
+      ],
+      children: [
+        AscentButton.primary(
+          key: const ValueKey('money_photos_choose'),
+          label: 'Choose photos',
+          icon: AppIcons.receiptLong,
+          expanded: true,
+          loading: _busy,
+          onPressed: _busy ? null : _choose,
+        ),
+        if (at != null) ...[
+          const SizedBox(height: 6),
+          Center(
+            child: AscentButton.ghost(
+              key: const ValueKey('money_photos_forget'),
+              label: 'Delete what was read',
+              compact: true,
+              onPressed: _forget,
+            ),
+          ),
+        ],
       ],
     );
   }

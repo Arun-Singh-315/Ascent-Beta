@@ -17,10 +17,12 @@ import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../core/providers/database_provider.dart';
+import 'add_transaction_sheet.dart';
 import 'money_activity.dart';
 
 /// What the user decided about one found payment.
-enum ReviewChoice { add, same, ignore }
+enum ReviewChoice { add, edit, same, ignore }
 
 /// The suggested choice: "Same payment" when it looks like one already
 /// recorded, else "Add".
@@ -38,19 +40,32 @@ Future<void> decideReview(
   final id = item.review.id;
   try {
     final e = await ref.read(finEngineProvider.future);
+    int? created;
     switch (choice) {
-      case ReviewChoice.add:
-        await e.confirmReview(id);
+      case ReviewChoice.add || ReviewChoice.edit:
+        created = await e.confirmReview(id);
       case ReviewChoice.same:
         await e.mergeReview(id);
       case ReviewChoice.ignore:
         await e.ignoreReview(id);
     }
     if (!context.mounted) return;
+    // "Edit and add": recorded, then opened to fix what the photo misread.
+    if (choice == ReviewChoice.edit && created != null) {
+      final db = ref.read(databaseProvider);
+      final tx = await (db.select(
+        db.financeTransactionTable,
+      )..where((t) => t.id.equals(created!))).getSingleOrNull();
+      if (tx != null && context.mounted) {
+        AddTransactionSheet.show(context, transactionToEdit: tx);
+      }
+      return;
+    }
+    if (!context.mounted) return;
     AscentSnackBar.undo(
       context,
       message: switch (choice) {
-        ReviewChoice.add => 'Added ${_title(item)}',
+        ReviewChoice.add || ReviewChoice.edit => 'Added ${_title(item)}',
         ReviewChoice.same => 'Counted once',
         ReviewChoice.ignore => 'Ignored',
       },
@@ -83,6 +98,7 @@ String _where(FinReviewItem i) {
     switch (f.source) {
       'sms' => 'SMS',
       'notification' => 'app alert',
+      'receipt' => 'photo',
       final s => s,
     },
   ].join(' · ');
@@ -164,6 +180,14 @@ class ReviewItemCard extends ConsumerWidget {
                   onPressed: () =>
                       decideReview(context, ref, item, ReviewChoice.add),
                 ),
+                if (c == null)
+                  AscentButton.tonal(
+                    key: ValueKey('money_review_${id}_edit'),
+                    label: 'Edit and add',
+                    compact: true,
+                    onPressed: () =>
+                        decideReview(context, ref, item, ReviewChoice.edit),
+                  ),
                 AscentButton.ghost(
                   key: ValueKey('money_review_${id}_ignore'),
                   label: 'Ignore',
@@ -442,6 +466,21 @@ class _DeckState extends ConsumerState<_Deck>
                 ),
               ],
             ),
+            if (choice != ReviewChoice.same) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerRight,
+                child: AscentButton.ghost(
+                  key: const ValueKey('money_review_edit'),
+                  label: 'Edit and add',
+                  compact: true,
+                  onPressed: () => _fly(
+                    w,
+                    () => decideReview(context, ref, item, ReviewChoice.edit),
+                  ),
+                ),
+              ),
+            ],
             if (choice == ReviewChoice.same) ...[
               const SizedBox(height: 6),
               Align(

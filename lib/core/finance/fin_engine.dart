@@ -9,6 +9,7 @@ import 'fin_cipher.dart';
 import 'fin_matcher.dart';
 import 'fin_merchants.dart';
 import 'fin_parser.dart';
+import 'fin_receipt.dart';
 import 'fin_summary.dart';
 import 'fin_types.dart';
 
@@ -57,6 +58,7 @@ class FinEngine {
     this.db, {
     this.parser = const FinParser(),
     this.cipher = const PlainFinCipher(),
+    this.receiptParser = const FinReceiptParser(),
     this.matcher = const FinMatcher(),
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
@@ -66,6 +68,9 @@ class FinEngine {
 
   /// Seals message text at rest (AES-GCM on the phone).
   final FinCipher cipher;
+
+  /// Reads text taken from photos (receipts, payment screenshots).
+  final FinReceiptParser receiptParser;
   final FinMatcher matcher;
   final DateTime Function() _clock;
 
@@ -219,7 +224,8 @@ class FinEngine {
       await _setRaw(rawId, 'ignored');
       return FinIngestResult(FinOutcome.ignored, rawEventId: rawId);
     }
-    final parsed = parser.parse(
+    final fromPhoto = raw.source == FinSource.receipt.name;
+    final parsed = (fromPhoto ? receiptParser.parse : parser.parse)(
       body: cipher.open(raw.body),
       sender: raw.sender,
       receivedAt: raw.receivedAt,
@@ -309,6 +315,16 @@ class FinEngine {
         );
         return FinIngestResult(FinOutcome.review, rawEventId: rawId);
       case FinNew():
+        // A photo is read less surely than a bank message: what it finds
+        // waits for the user, every time.
+        if (source == FinSource.receipt) {
+          await _openReview(
+            extId,
+            'fromPhoto',
+            'Read from a photo. Check the amount before adding it.',
+          );
+          return FinIngestResult(FinOutcome.review, rawEventId: rawId);
+        }
         if (parsed.confidence < minConfidence) {
           await _openReview(
             extId,
@@ -484,9 +500,13 @@ class FinEngine {
   /// user is not asked about a payment that is already recorded.
   Future<void> _absorbUnsure(int txnId, FinEvidence e) async {
     final r = db.finReviewTable, x = db.finExtractionTable;
-    final rows = await (db.select(r).join([
-      innerJoin(x, x.id.equalsExp(r.extractionId)),
-    ])..where(r.state.equals('open') & r.reason.equals('lowConfidence'))).get();
+    final rows =
+        await (db.select(r).join([innerJoin(x, x.id.equalsExp(r.extractionId))])
+              ..where(
+                r.state.equals('open') &
+                    r.reason.isIn(const ['lowConfidence', 'fromPhoto']),
+              ))
+            .get();
     for (final row in rows) {
       final f = row.readTable(x);
       if (f.source == e.source.name ||

@@ -8,6 +8,8 @@ import '../providers/settings_provider.dart';
 import 'fin_cipher.dart';
 import 'fin_engine.dart';
 import 'fin_notification_sync.dart';
+import 'fin_photo_import.dart';
+import 'fin_receipt.dart';
 import 'fin_sms_sync.dart';
 import 'fin_types.dart';
 
@@ -64,6 +66,29 @@ final finAlertStateProvider = StreamProvider<FinSourceState?>((ref) {
   return (db.select(db.finSourceTable)
         ..where((s) => s.source.equals(FinSource.notification.name)))
       .watchSingleOrNull();
+});
+
+/// The photo picker and the on-phone text reader (fakes in tests).
+final photoPickerProvider = Provider<PhotoPicker>((ref) => SystemPhotoPicker());
+final receiptReaderProvider = Provider<ReceiptReader>(
+  (ref) => MlKitReceiptReader(),
+);
+
+final finPhotoImportProvider = FutureProvider<FinPhotoImport>(
+  (ref) async => FinPhotoImport(
+    ref.watch(databaseProvider),
+    await ref.watch(finEngineProvider.future),
+    ref.watch(photoPickerProvider),
+    ref.watch(receiptReaderProvider),
+  ),
+);
+
+/// Photos read so far, and the last import.
+final finPhotoStateProvider = StreamProvider<FinSourceState?>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(
+    db.finSourceTable,
+  )..where((s) => s.source.equals(FinSource.receipt.name))).watchSingleOrNull();
 });
 
 /// SMS on/off, checkpoint and last result.
