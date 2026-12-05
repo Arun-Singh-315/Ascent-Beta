@@ -25,10 +25,14 @@ object NotificationGroups {
         prefs(c).edit().putString(id.toString(), JSONObject().put("at", whenAt).put("attempt", attempt).toString()).apply()
         val manager = c.getSystemService(AlarmManager::class.java)
         val pi = pending(c, id, attempt)
+        // Summary refreshes are a nicety: never crash for one (Android caps an
+        // app at 500 alarms, and reminders need that room more).
         try {
             if (Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, whenAt, pi)
             else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, whenAt, pi)
-        } catch (_: SecurityException) { manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, whenAt, pi) }
+        } catch (_: SecurityException) {
+            runCatching { manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, whenAt, pi) }
+        } catch (_: Exception) {}
     }
     fun cancel(c: Context, id: Int) {
         c.getSystemService(AlarmManager::class.java).cancel(pending(c, id))
@@ -42,14 +46,24 @@ object NotificationGroups {
         groups.values.forEach { manager.cancel(it.first) }
     }
     fun restore(c: Context) {
+        val now = System.currentTimeMillis()
+        val keep = mutableListOf<Triple<Int, Long, Int>>()
         for ((key, value) in prefs(c).all) {
-            val id = key.toIntOrNull() ?: continue
-            val row = runCatching { JSONObject(value as String) }.getOrNull() ?: continue
-            if (row.optLong("at") > System.currentTimeMillis() - 86400000L) schedule(c, id, row.optLong("at"), row.optInt("attempt"))
-            else prefs(c).edit().remove(key).apply()
+            val id = key.toIntOrNull()
+            val row = runCatching { JSONObject(value as String) }.getOrNull()
+            if (id == null || row == null || row.optLong("at") <= now - 86400000L) {
+                prefs(c).edit().remove(key).apply()
+                continue
+            }
+            keep += Triple(id, row.optLong("at"), row.optInt("attempt"))
         }
-        refresh(c)
+        // Only the soonest few: the next refresh redraws every summary anyway.
+        val sorted = keep.sortedBy { it.second }
+        sorted.drop(maxRestored).forEach { prefs(c).edit().remove(it.first.toString()).apply() }
+        sorted.take(maxRestored).forEach { schedule(c, it.first, it.second, it.third) }
+        runCatching { refresh(c) }
     }
+    private const val maxRestored = 40
     fun delivered(c: Context, id: Int, attempt: Int) {
         prefs(c).edit().remove(id.toString()).apply()
         val active = c.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == id }
