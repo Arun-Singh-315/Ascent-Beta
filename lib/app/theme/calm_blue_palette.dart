@@ -215,21 +215,20 @@ abstract final class CalmBluePalette {
   static const thingsDoodleLight = Color(0x122F68C8);
   static const thingsDoodleDark = Color(0x148EB1EC);
 
-  // Riya: indigo to rose by day, indigo night after dark.
+  // Riya: a calm, airy sky by day and the plain night canvas after dark,
+  // so the conversation is the only thing on screen.
   static const riyaLight = [
-    Color(0xFFE9EBFC),
-    Color(0xFFF3EFFB),
-    Color(0xFFFCF6F8),
+    Color(0xFFEAF1FA),
+    Color(0xFFF2F6FB),
+    Color(0xFFF7F9FC),
   ];
   static const riyaDark = [
-    Color(0xFF111735),
-    Color(0xFF16122E),
-    Color(0xFF0E0B19),
+    Color(0xFF10151D),
+    Color(0xFF0D1118),
+    Color(0xFF0B0E13),
   ];
-  static const riyaCloudA = Color(0xFF9C9AF0);
-  static const riyaCloudB = Color(0xFFF0A9C0);
-  static const riyaDoodleLight = Color(0x175E5CE6);
-  static const riyaDoodleDark = Color(0x1AA9A7FF);
+  static const riyaCloudA = Color(0xFFA9C8EE);
+  static const riyaCloudB = Color(0xFFC6DDF2);
 
   /// Doodle ink for the Home tone (unused by default).
   static const doodleLight = Color(0x142F68C8);

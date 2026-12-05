@@ -182,7 +182,7 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 
 - App bar: back, centred assistant name, opaque overflow menu.
 - Empty state: sparkle tile + "How can I help?" + 2×2 suggestion grid (`surfaceRecessed`), contextual to the time of day; it disappears after the first message.
-- User messages: right-aligned `actionTint` bubble. Assistant replies: no bubble, full-width markdown (`flutter_markdown`, 8 px paragraph spacing), with a small name label at the start of a turn.
+- Background: the calm sky backdrop (plain night canvas in dark), no doodle. User messages: right-aligned `actionTint` bubble. Assistant replies: a `surface` card (radius 20, soft light shadow, 1 px `separator` in dark), full-width markdown (`flutter_markdown`, 8 px paragraph spacing), with a small name label at the start of a turn.
 - Action row under replies: Copy, Regenerate, Thumbs (icon-only, `labelTertiary`). At most 2 follow-ups, only under the latest reply.
 - Floating `AppComposer`: safe-area aware, mic when empty, spring-scaled send when there is text.
 - Action results render as live record cards (e.g. a created to-do) with inline edit/undo.

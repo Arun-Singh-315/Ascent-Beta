@@ -9,8 +9,9 @@ import '../../app/theme/glass_theme.dart';
 /// Which screen a backdrop belongs to. Each has its own colours and doodle.
 enum BackdropTone { home, mind, riya, things, money, calm, care }
 
-/// A soft gradient backdrop with two faint colour clouds and, for Mindspace
-/// and Riya, a chat-wallpaper doodle of small faint glyphs. Still (no
+/// A soft gradient backdrop with two faint colour clouds and, for Mind and
+/// Things,
+/// a chat-wallpaper doodle of small faint glyphs. Still (no
 /// animation), so it costs nothing while scrolling and never sits behind
 /// text loudly.
 class AscentBackdrop extends StatelessWidget {
@@ -23,11 +24,8 @@ class AscentBackdrop extends StatelessWidget {
   final BackdropTone tone;
 
   /// Whether this tone draws the doodle pattern.
-  bool get doodle => const {
-    BackdropTone.mind,
-    BackdropTone.riya,
-    BackdropTone.things,
-  }.contains(tone);
+  bool get doodle =>
+      const {BackdropTone.mind, BackdropTone.things}.contains(tone);
 
   /// The colour at the bottom edge of [tone]'s backdrop, so a docked input
   /// can fade into the screen instead of sitting on a slab of its own.
@@ -98,17 +96,6 @@ class _BackdropPainter extends CustomPainter {
     AppIcons.checklist,
     AppIcons.event,
   ];
-  static const _riyaGlyphs = [
-    AppIcons.autoAwesome,
-    AppIcons.chatBubbleOutline,
-    AppIcons.starBorder,
-    AppIcons.nightlight,
-    AppIcons.favoriteBorder,
-    AppIcons.bolt,
-    AppIcons.questionAnswer,
-    AppIcons.emojiObjects,
-  ];
-
   @override
   void paint(Canvas canvas, Size size) {
     void cloud(Color c, Offset center, double r, double a) {
@@ -215,21 +202,19 @@ class _BackdropPainter extends CustomPainter {
     cloud(cloudA, Offset(w * .9, h * .1), w * .8, a);
     cloud(cloudB, Offset(w * .05, h * .6), w * .7, a * .8);
 
-    if (tone == BackdropTone.home) return;
+    // Only Mind and Things wear the doodle; Riya and the rest stay plain.
+    if (tone != BackdropTone.mind && tone != BackdropTone.things) return;
     final ink = switch (tone) {
       BackdropTone.mind =>
         dark ? CalmBluePalette.mindDoodleDark : CalmBluePalette.mindDoodleLight,
-      BackdropTone.things =>
+      _ =>
         dark
             ? CalmBluePalette.thingsDoodleDark
             : CalmBluePalette.thingsDoodleLight,
-      _ =>
-        dark ? CalmBluePalette.riyaDoodleDark : CalmBluePalette.riyaDoodleLight,
     };
     final glyphs = switch (tone) {
       BackdropTone.mind => _mindGlyphs,
-      BackdropTone.things => _thingsGlyphs,
-      _ => _riyaGlyphs,
+      _ => _thingsGlyphs,
     };
     const cell = 64.0;
     var i = 0;
