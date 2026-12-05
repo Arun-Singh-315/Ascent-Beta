@@ -17,6 +17,7 @@ import 'tables/series_table.dart';
 import 'tables/session_category_table.dart';
 import 'tables/study_phase_table.dart';
 import 'tables/task_table.dart';
+import 'tables/task_contact_table.dart';
 import 'tables/time_session_table.dart';
 import 'tables/upcoming_interview_table.dart';
 import 'tables/user_profile_table.dart';
@@ -71,6 +72,7 @@ part 'daos/plan_dao.dart';
 @DriftDatabase(
   tables: [
     HistoryEventTable,
+    TaskContactTable,
     WaterGoalVersionTable,
     UserProfileTable,
     StudyPhaseTable,
@@ -178,7 +180,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 34;
+  int get schemaVersion => 35;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -491,6 +493,10 @@ class AppDatabase extends _$AppDatabase {
         );
         await HistoryLedger.install(this);
         await HistoryLedger.redateMoney(this);
+      }
+      if (from < 35) {
+        // "Call mom": the person a to-do calls.
+        await createTableSafely(taskContactTable);
       }
     },
   );

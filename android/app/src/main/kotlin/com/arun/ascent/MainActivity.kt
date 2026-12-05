@@ -17,12 +17,62 @@ class MainActivity : FlutterFragmentActivity() {
     private var liveChannel: MethodChannel? = null
     private var smsPermissionResult: MethodChannel.Result? = null
     private val SMS_PERMISSION_CODE = 4107
+    private val CONTACTS_PERMISSION_CODE = 4108
+    private val CALL_PERMISSION_CODE = 4109
+    private val PICK_CONTACT_CODE = 4110
+    private var contactsPermissionResult: MethodChannel.Result? = null
+    private var pickResult: MethodChannel.Result? = null
+    private var pendingCall: String? = null
+    private var callResult: MethodChannel.Result? = null
+
+    /// Calls straight away when allowed; otherwise opens the dialer with the
+    /// number filled in.
+    private fun placeCall(phone: String): String {
+        val uri = Uri.parse("tel:" + Uri.encode(phone))
+        return if (PhoneContacts.canCall(this)) {
+            try { startActivity(Intent(Intent.ACTION_CALL, uri)); "called" }
+            catch (e: Exception) { startActivity(Intent(Intent.ACTION_DIAL, uri)); "dialer" }
+        } else { startActivity(Intent(Intent.ACTION_DIAL, uri)); "dialer" }
+    }
+
+    @Deprecated("Contact picker result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_CONTACT_CODE) return
+        val result = pickResult ?: return
+        pickResult = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) { result.success(null); return }
+        try {
+            contentResolver.query(uri, arrayOf(
+                android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ), null, null, null)?.use { cur ->
+                if (cur.moveToFirst()) {
+                    result.success(mapOf("name" to (cur.getString(0) ?: ""), "phone" to (cur.getString(1) ?: "")))
+                    return
+                }
+            }
+            result.success(null)
+        } catch (e: Exception) { result.success(null) }
+    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == SMS_PERMISSION_CODE) {
             smsPermissionResult?.success(BankSms.granted(this))
             smsPermissionResult = null
+        }
+        if (requestCode == CONTACTS_PERMISSION_CODE) {
+            contactsPermissionResult?.success(PhoneContacts.granted(this))
+            contactsPermissionResult = null
+        }
+        if (requestCode == CALL_PERMISSION_CODE) {
+            val phone = pendingCall
+            pendingCall = null
+            val r = callResult
+            callResult = null
+            r?.success(if (phone == null) "none" else placeCall(phone))
         }
     }
     private var reusedEngine = false
@@ -106,6 +156,50 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) { result.error("notifications_unavailable", e.message, null) }
+        }
+        // "Call mom": contacts and one-tap calls.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/contacts").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "granted" -> result.success(PhoneContacts.granted(this))
+                "request" -> {
+                    if (PhoneContacts.granted(this)) { result.success(true); return@setMethodCallHandler }
+                    contactsPermissionResult?.success(false)
+                    contactsPermissionResult = result
+                    requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), CONTACTS_PERMISSION_CODE)
+                }
+                "search" -> {
+                    val words = call.argument<List<String>>("words") ?: emptyList()
+                    val limit = call.argument<Int>("limit") ?: 8
+                    Thread {
+                        try {
+                            val rows = PhoneContacts.search(this, words, limit)
+                            runOnUiThread { result.success(rows) }
+                        } catch (e: Exception) { runOnUiThread { result.success(emptyList<Map<String, String>>()) } }
+                    }.start()
+                }
+                "pick" -> {
+                    pickResult?.success(null)
+                    pickResult = result
+                    try {
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI), PICK_CONTACT_CODE)
+                    } catch (e: Exception) { pickResult = null; result.success(null) }
+                }
+                "call" -> {
+                    val phone = call.argument<String>("phone")
+                    if (phone.isNullOrBlank()) { result.success("none"); return@setMethodCallHandler }
+                    if (PhoneContacts.canCall(this) || getSharedPreferences("ascent_calls", MODE_PRIVATE).getBoolean("asked", false)) {
+                        result.success(placeCall(phone)); return@setMethodCallHandler
+                    }
+                    // First call ever: ask once to call directly; the dialer is the fallback.
+                    getSharedPreferences("ascent_calls", MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+                    callResult?.success("none")
+                    callResult = result
+                    pendingCall = phone
+                    requestPermissions(arrayOf(android.Manifest.permission.CALL_PHONE), CALL_PERMISSION_CODE)
+                }
+                else -> result.notImplemented()
+            }
         }
         // Money: bank SMS, read on the user's say-so, filtered here.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/sms").setMethodCallHandler { call, result ->

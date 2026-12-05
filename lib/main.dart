@@ -1,3 +1,4 @@
+import 'core/contacts/phone_contacts.dart';
 import 'dart:async';
 
 import 'core/backup/backup_service.dart';
@@ -125,6 +126,17 @@ Future<void> main() async {
 
   NotificationService.setNotificationActionHandler((actionId, payload) {
     final effectivePayload = payload?.isNotEmpty == true ? payload : null;
+    if (actionId.startsWith('call_task:')) {
+      final taskId = int.tryParse(actionId.substring(10));
+      if (taskId != null) {
+        final db = container.read(databaseProvider);
+        unawaited(() async {
+          final who = await db.taskDao.contactFor(taskId);
+          if (who != null) await const PhoneContacts().call(who.phone);
+        }());
+      }
+      return;
+    }
     if ({'home_done', 'home_later', 'home_skip'}.contains(actionId) &&
         effectivePayload != null &&
         RegExp(

@@ -8,6 +8,7 @@ import '../../app/theme/glass_theme.dart';
 import '../../app/theme/shared_control_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
+import '../../core/contacts/phone_contacts.dart';
 import '../../core/finance/fin_notification_sync.dart';
 import '../../core/finance/fin_sms_sync.dart';
 import '../../core/notifications/notification_service.dart';
@@ -20,7 +21,14 @@ import '../../shared/widgets/grouped_list.dart';
 import '../money/money_sources_screen.dart';
 
 /// What Ascent may use on this phone, in one place.
-enum PhoneAccess { notifications, alarms, location, sms, paymentAlerts }
+enum PhoneAccess {
+  notifications,
+  alarms,
+  contacts,
+  location,
+  sms,
+  paymentAlerts,
+}
 
 /// Reads and asks for phone access. Swapped out in tests.
 class PhoneAccessGateway {
@@ -37,6 +45,7 @@ class PhoneAccessGateway {
           LocationPermission.always || LocationPermission.whileInUse => true,
           _ => false,
         },
+        PhoneAccess.contacts => await const PhoneContacts().granted(),
         PhoneAccess.sms => await DeviceSmsGateway().granted(),
         PhoneAccess.paymentAlerts => await DeviceAlertGateway().access(),
       };
@@ -60,6 +69,9 @@ class PhoneAccessGateway {
           if (p == LocationPermission.deniedForever) {
             await Geolocator.openAppSettings();
           }
+        case PhoneAccess.contacts:
+          final ok = await const PhoneContacts().request();
+          if (!ok) await Geolocator.openAppSettings();
         case PhoneAccess.sms:
           final ok = await DeviceSmsGateway().request();
           if (!ok) await Geolocator.openAppSettings();
@@ -92,6 +104,12 @@ _Info _info(PhoneAccess a) => switch (a) {
     tint: PillarTints.grow,
     title: 'Alarms on time',
     why: 'Reminders ring at the exact minute',
+  ),
+  PhoneAccess.contacts => (
+    icon: AppIcons.phoneCall,
+    tint: PillarTints.think,
+    title: 'Contacts',
+    why: '“Call mom” to-dos call the right number',
   ),
   PhoneAccess.location => (
     icon: AppIcons.locationOn,

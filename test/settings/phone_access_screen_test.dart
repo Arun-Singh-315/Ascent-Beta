@@ -50,13 +50,14 @@ void main() {
 
   testWidgets('lists every permission with its state; Turn on asks', (t) async {
     final gate = await pump(t);
-    expect(find.text('1 of 5 turned on'), findsOneWidget);
+    expect(find.text('1 of 6 turned on'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('phone_access_on_notifications')),
       findsOneWidget,
     );
     for (final a in [
       PhoneAccess.alarms,
+      PhoneAccess.contacts,
       PhoneAccess.location,
       PhoneAccess.sms,
       PhoneAccess.paymentAlerts,
@@ -69,7 +70,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('phone_access_turn_on_location')));
     await t.pumpAndSettle();
     expect(gate.asked, [PhoneAccess.location]);
-    expect(find.text('2 of 5 turned on'), findsOneWidget);
+    expect(find.text('2 of 6 turned on'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('phone_access_on_location')),
       findsOneWidget,

@@ -13,6 +13,8 @@ import '../../../core/providers/time_tracking_provider.dart';
 import '../../../shared/widgets/ascent_star_button.dart';
 import 'package:drift/drift.dart' show Value;
 import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../../../core/contacts/phone_contacts.dart';
+import '../call_flow.dart';
 import '../../home/widgets/activity_actions.dart';
 import '../../home/widgets/activity_detail_sheet.dart';
 
@@ -210,6 +212,31 @@ class ThingsRow extends ConsumerWidget {
                   size: 18,
                   color: g.amber,
                   semanticLabel: 'Important',
+                ),
+              if (!done &&
+                  item.linkedTaskId != null &&
+                  callTarget(item.title) != null)
+                Tooltip(
+                  message: 'Call (hold to change who)',
+                  child: GestureDetector(
+                    onLongPress: () => callForTask(
+                      context,
+                      ref,
+                      taskId: item.linkedTaskId!,
+                      title: item.title,
+                      change: true,
+                    ),
+                    child: IconButton(
+                      key: ValueKey('activity_call_${item.id}'),
+                      icon: Icon(AppIcons.phoneCall, color: g.actionInk),
+                      onPressed: () => callForTask(
+                        context,
+                        ref,
+                        taskId: item.linkedTaskId!,
+                        title: item.title,
+                      ),
+                    ),
+                  ),
                 ),
               if (_timed && !done)
                 Semantics(

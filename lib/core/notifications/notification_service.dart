@@ -126,9 +126,27 @@ class NotificationService {
     // Only parameters the app actually reads may pass through; anything
     // else (from a tampered or stale payload) sends the user Home.
     const allowedParams = {
-      'answer', 'applicationId', 'at', 'checkin', 'date', 'entity', 'focus',
-      'id', 'key', 'logId', 'mode', 'module', 'occ', 'prompt', 'reminder',
-      'scope', 'session', 'tab', 'task', 'thought', 'view',
+      'answer',
+      'applicationId',
+      'at',
+      'checkin',
+      'date',
+      'entity',
+      'focus',
+      'id',
+      'key',
+      'logId',
+      'mode',
+      'module',
+      'occ',
+      'prompt',
+      'reminder',
+      'scope',
+      'session',
+      'tab',
+      'task',
+      'thought',
+      'view',
     };
     if (uri.queryParameters.keys.any((k) => !allowedParams.contains(k))) {
       return '/home';
@@ -731,8 +749,6 @@ class NotificationService {
     }
   }
 
-
-
   /// Schedules 8:00 PM catch-up reminder if consistency has not been logged.
   Future<void> scheduleEveningCatchUpNudge({
     TimeOfDay time = const TimeOfDay(hour: 20, minute: 0),
@@ -879,6 +895,7 @@ class NotificationService {
     bool alarmEnabled = false,
     String destination = remindersDestination,
     bool checkIn = false,
+    ({int taskId, String name})? call,
   }) async {
     if (!_isInitialized) await initialize();
     await refreshLocalTimeZone();
@@ -955,6 +972,14 @@ class NotificationService {
                   showsUserInterface: true,
                 ),
               ]
+            : call != null
+            ? [
+                AndroidNotificationAction(
+                  'call_task:${call.taskId}',
+                  'Call ${call.name}',
+                  showsUserInterface: true,
+                ),
+              ]
             : null,
         styleInformation: BigTextStyleInformation(
           copy.expandedBody,
@@ -962,10 +987,10 @@ class NotificationService {
           summaryText: checkIn
               ? 'Tap to answer on Home'
               : (destination.startsWith('/today')
-                  ? 'Tap to open activity'
-                  : destination.startsWith('/thought-wall')
-                  ? 'Tap to open in Mindspace'
-                  : 'Tap to open your plan'),
+                    ? 'Tap to open activity'
+                    : destination.startsWith('/thought-wall')
+                    ? 'Tap to open in Mindspace'
+                    : 'Tap to open your plan'),
         ),
       ),
       iOS: DarwinNotificationDetails(
@@ -1069,9 +1094,6 @@ class NotificationService {
     }
     return true;
   }
-
-
-
 
   /// Schedules a dedicated reminder for taking medicine/prescriptions.
   Future<void> scheduleMedicineReminder({
@@ -1194,7 +1216,8 @@ class NotificationService {
     }
 
     const title = '💧 Stay Hydrated';
-    final body = customMessage ??
+    final body =
+        customMessage ??
         'Take a sip of water to keep your mind clear and your energy high.';
 
     final details = _buildModernNotificationDetails(
@@ -1207,8 +1230,16 @@ class NotificationService {
       importance: Importance.high,
       priority: Priority.high,
       actions: const [
-        AndroidNotificationAction('water_250', '+250ml', showsUserInterface: false),
-        AndroidNotificationAction('water_500', '+500ml', showsUserInterface: false),
+        AndroidNotificationAction(
+          'water_250',
+          '+250ml',
+          showsUserInterface: false,
+        ),
+        AndroidNotificationAction(
+          'water_500',
+          '+500ml',
+          showsUserInterface: false,
+        ),
       ],
     );
 
@@ -1235,7 +1266,9 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           payload: '/hydration',
         );
-        debugPrint('Scheduled fallback hydration reminder id=$id at $scheduledTz');
+        debugPrint(
+          'Scheduled fallback hydration reminder id=$id at $scheduledTz',
+        );
         return true;
       } catch (_) {
         return false;
@@ -1369,9 +1402,7 @@ class NotificationService {
             subText ??
             (isPaused
                 ? 'Session Paused'
-                : (isLecture
-                      ? 'Ascent • Growth'
-                      : 'Ascent • Active Focus')),
+                : (isLecture ? 'Ascent • Growth' : 'Ascent • Active Focus')),
         category: AndroidNotificationCategory.status,
         actions: actions,
         showProgress: totalSeconds != null && totalSeconds > 0,
@@ -1433,8 +1464,4 @@ class NotificationService {
       debugPrint('Failed to cancel ongoing lecture notification: $e');
     }
   }
-
-
-
-
 }
