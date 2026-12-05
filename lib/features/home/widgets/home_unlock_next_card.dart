@@ -113,49 +113,43 @@ class _Card extends ConsumerWidget {
           borderRadius: BorderRadius.circular(20),
           border: g.isDark ? Border.all(color: g.line) : null,
         ),
+        // Centred like Home's other empty cards: icon, question, why,
+        // then the choice.
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: tint.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(spec.icon, color: tint, size: 22),
-                ),
-                const SizedBox(width: AppSpace.s12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Ready for ${spec.title}?',
-                        style: AscentTextStyles.cardTitle.copyWith(
-                          color: g.ink,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.s4),
-                      Text(
-                        spec.pitch,
-                        style: AscentTextStyles.body.copyWith(
-                          color: g.inkSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: .12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(spec.icon, color: tint, size: 26),
             ),
             const SizedBox(height: AppSpace.s12),
+            Text(
+              'Ready for ${spec.title}?',
+              textAlign: TextAlign.center,
+              style: AscentTextStyles.cardTitle.copyWith(color: g.ink),
+            ),
+            const SizedBox(height: AppSpace.s4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 300),
+              child: Text(
+                spec.pitch,
+                textAlign: TextAlign.center,
+                style: AscentTextStyles.body.copyWith(
+                  color: g.inkSecondary,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.s16),
             Wrap(
               spacing: AppSpace.s8,
               runSpacing: AppSpace.s8,
-              alignment: WrapAlignment.end,
+              alignment: WrapAlignment.center,
               children: [
                 AscentButton.ghost(
                   key: const ValueKey('home_unlock_next_later'),
@@ -166,7 +160,7 @@ class _Card extends ConsumerWidget {
                     _hideFor(ref, 3);
                   },
                 ),
-                AscentButton.tonal(
+                AscentButton.primary(
                   key: const ValueKey('home_unlock_next_on'),
                   label: 'Turn on ${spec.title}',
                   compact: true,
