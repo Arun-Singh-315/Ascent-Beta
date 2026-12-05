@@ -360,7 +360,11 @@ HomeDay buildHomeDay({
   double? dailyBudget,
 }) {
   final period = dayPeriodAt(now);
-  final onToday = activities.where(isOnTodayList).toList();
+  // Things are to-dos and activities; medicine doses are counted in
+  // Medicine, never as things.
+  final onToday = activities
+      .where((a) => isOnTodayList(a) && a.sourceType != 'medicine')
+      .toList();
   bool isDone(TodayActivityItem a) => a.status == TodayActivityStatus.done;
   final pending = onToday.where((a) => !isDone(a)).toList()
     ..sort((a, b) {

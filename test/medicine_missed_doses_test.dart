@@ -4,6 +4,7 @@ import 'package:ascent/core/medicine/medicine_service.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/medicine/missed_doses.dart';
+import 'package:ascent/features/today/models/things_day.dart';
 import 'package:ascent/features/today/models/things_sections.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -57,6 +58,36 @@ void main() {
     expect(item.title, anyOf('Iron', 'Omega 3'));
     expect(item.scheduledTime?.hour, 16);
     expect(item.priority, isNull);
+  });
+
+  test('doses are not counted as things', () {
+    TodayActivityItem item(String id, String source, bool done) =>
+        TodayActivityItem(
+          id: id,
+          title: id,
+          sourceType: source,
+          status: done
+              ? TodayActivityStatus.done
+              : TodayActivityStatus.notStarted,
+          elapsedSecondsToday: 0,
+          linkedTaskId: id.hashCode,
+          categoryTag: 'Task',
+          kind: ActivityKind.todo,
+          plannedDate: DateTime(now.year, now.month, now.day, 9),
+          scheduledTime: DateTime(now.year, now.month, now.day, 9),
+        );
+    final day = buildThingsDay(
+      day: now,
+      now: now,
+      items: [
+        item('a', 'task', true),
+        item('b', 'task', false),
+        item('m1', 'medicine', true),
+        item('m2', 'medicine', false),
+      ],
+      reminders: const [],
+    );
+    expect((day.left, day.done), (1, 1));
   });
 
   test(
@@ -122,7 +153,7 @@ void main() {
       logs!.where((l) => !l.isTaken && l.dateStr.compareTo(today) < 0),
       hasLength(12),
     );
-    await t.pump(const Duration(seconds: 8)); // the Undo bar's timer
     await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 15)); // the Undo bar's timer
   });
 }
