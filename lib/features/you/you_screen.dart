@@ -146,6 +146,13 @@ const youGroups = [
       route: youTourRoute,
     ),
     YouEntry(
+      icon: AppIcons.shield,
+      tint: PillarTints.plan,
+      title: 'Phone access',
+      subtitle: 'Notifications, location, SMS and more',
+      route: '/phone-access',
+    ),
+    YouEntry(
       icon: AppIcons.settings,
       tint: PillarTints.neutral,
       title: 'Settings',

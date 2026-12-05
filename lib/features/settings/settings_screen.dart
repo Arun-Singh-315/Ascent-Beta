@@ -310,6 +310,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           dotColor: g.sage,
         ),
         AscentCard(
+          key: const ValueKey('settings_phone_access'),
+          padding: const EdgeInsets.all(AppSpace.s16),
+          onTap: () => context.push('/phone-access'),
+          child: Row(
+            children: [
+              Icon(AppIcons.shield, color: g.actionInk),
+              const SizedBox(width: AppSpace.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Phone access',
+                      style: AscentTextStyles.listRowTitle.copyWith(
+                        color: g.ink,
+                      ),
+                    ),
+                    Text(
+                      'Notifications, location, bank SMS and more',
+                      style: AscentTextStyles.caption.copyWith(
+                        color: g.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(AppIcons.chevronRight, color: g.inkMuted),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpace.s12),
+        AscentCard(
           padding: const EdgeInsets.all(AppSpace.s16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
