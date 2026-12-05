@@ -13,7 +13,7 @@ const upcomingWindowDays = 30;
 /// Plans materialise one task per future occurrence, so only each plan's next
 /// occurrence is shown (and nothing from paused, ended or skipped occurrences);
 /// otherwise a daily routine would fill the whole list.
-final upcomingThingsProvider = StreamProvider<List<TodayActivityItem>>((
+final upcomingThingsProvider = StreamProvider.autoDispose<List<TodayActivityItem>>((
   ref,
 ) async* {
   ref.watch(localDayProvider);

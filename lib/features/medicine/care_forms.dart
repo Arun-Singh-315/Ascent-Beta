@@ -21,7 +21,7 @@ final careRepositoryProvider = Provider(
 final carePlansProvider = StreamProvider(
   (ref) => ref.watch(careRepositoryProvider).watchPlans(),
 );
-final careRecordsProvider = StreamProvider.family<List<CareRecord>, int>(
+final careRecordsProvider = StreamProvider.autoDispose.family<List<CareRecord>, int>(
   (ref, id) => ref.watch(careRepositoryProvider).watchRecords(id),
 );
 

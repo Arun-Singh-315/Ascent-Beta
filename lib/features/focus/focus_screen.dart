@@ -691,7 +691,7 @@ class _TodayLog extends ConsumerWidget {
   }
 }
 
-final _todayTasksProvider = StreamProvider.family<List<Task>, DateTime>((
+final _todayTasksProvider = StreamProvider.autoDispose.family<List<Task>, DateTime>((
   ref,
   date,
 ) {

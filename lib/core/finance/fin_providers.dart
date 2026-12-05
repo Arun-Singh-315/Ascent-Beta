@@ -62,7 +62,7 @@ final finAlertSyncProvider = FutureProvider<FinNotificationSync>(
 );
 
 /// Payment-app alerts on/off and last result.
-final finAlertStateProvider = StreamProvider<FinSourceState?>((ref) {
+final finAlertStateProvider = StreamProvider.autoDispose<FinSourceState?>((ref) {
   final db = ref.watch(databaseProvider);
   return (db.select(db.finSourceTable)
         ..where((s) => s.source.equals(FinSource.notification.name)))
@@ -85,7 +85,7 @@ final finPhotoImportProvider = FutureProvider<FinPhotoImport>(
 );
 
 /// Photos read so far, and the last import.
-final finPhotoStateProvider = StreamProvider<FinSourceState?>((ref) {
+final finPhotoStateProvider = StreamProvider.autoDispose<FinSourceState?>((ref) {
   final db = ref.watch(databaseProvider);
   return (db.select(
     db.finSourceTable,
@@ -106,7 +106,7 @@ final finGmailSyncProvider = FutureProvider<FinGmailSync>(
   ),
 );
 
-final finGmailStateProvider = StreamProvider<FinSourceState?>((ref) {
+final finGmailStateProvider = StreamProvider.autoDispose<FinSourceState?>((ref) {
   final db = ref.watch(databaseProvider);
   return (db.select(
     db.finSourceTable,
@@ -114,7 +114,7 @@ final finGmailStateProvider = StreamProvider<FinSourceState?>((ref) {
 });
 
 /// SMS on/off, checkpoint and last result.
-final finSmsStateProvider = StreamProvider<FinSourceState?>((ref) {
+final finSmsStateProvider = StreamProvider.autoDispose<FinSourceState?>((ref) {
   final db = ref.watch(databaseProvider);
   return (db.select(
     db.finSourceTable,
@@ -129,7 +129,7 @@ typedef FinReviewItem = ({
 });
 
 /// Open review items, newest first.
-final finReviewItemsProvider = StreamProvider<List<FinReviewItem>>((ref) {
+final finReviewItemsProvider = StreamProvider.autoDispose<List<FinReviewItem>>((ref) {
   final db = ref.watch(databaseProvider);
   final r = db.finReviewTable,
       x = db.finExtractionTable,

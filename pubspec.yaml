@@ -51,9 +51,6 @@ dependencies:
   package_info_plus: ^10.2.1
 
   geolocator: ^14.1.1
-  flutter_map: ^8.3.2
-  latlong2: ^0.10.1
-  audioplayers: ^6.8.1
   local_auth: ^3.0.2
   image_picker: ^1.2.4
   encrypt: ^5.0.3
@@ -62,8 +59,6 @@ dependencies:
   receive_sharing_intent: ^1.9.0
   geocoding: ^5.0.1
   supabase_flutter: ^2.18.3
-  animations: ^3.0.0
-  flutter_animate: ^4.5.2
   flutter_svg: ^2.5.1
   phosphor_flutter: ^2.1.0
   archive: ^4.3.0
@@ -112,8 +107,6 @@ flutter:
         - asset: assets/fonts/AscentZodiacSymbols.ttf
 
   assets:
-    - assets/images/
     - assets/icon/
-    - assets/audio/
     - assets/fonts/
 

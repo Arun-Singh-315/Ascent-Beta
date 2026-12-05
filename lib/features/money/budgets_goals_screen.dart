@@ -24,7 +24,7 @@ import 'budget_settings_sheet.dart';
 import 'money_activity.dart';
 import 'money_data.dart';
 
-final _budgetsProvider = StreamProvider<List<FinanceBudget>>((ref) {
+final _budgetsProvider = StreamProvider.autoDispose<List<FinanceBudget>>((ref) {
   final db = ref.watch(databaseProvider);
   return db.select(db.financeBudgetTable).watch();
 });

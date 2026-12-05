@@ -11,7 +11,7 @@ import '../../shared/widgets/ascent_backdrop.dart';
 import 'care_design.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 
-final _doseHistoryProvider = StreamProvider.family<List<MedicineLog>, int>(
+final _doseHistoryProvider = StreamProvider.autoDispose.family<List<MedicineLog>, int>(
   (ref, id) => ref.watch(medicineDaoProvider).watchLogsForMedicine(id),
 );
 

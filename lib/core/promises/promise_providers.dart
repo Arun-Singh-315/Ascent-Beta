@@ -33,7 +33,7 @@ final promiseServiceProvider = Provider<PromiseService>(
 );
 
 /// Every promise (active, done and released), oldest first.
-final promisesProvider = StreamProvider<List<PromiseView>>(
+final promisesProvider = StreamProvider.autoDispose<List<PromiseView>>(
   (ref) => ref.watch(promiseServiceProvider).watchAll(),
 );
 

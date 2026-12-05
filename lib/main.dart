@@ -36,16 +36,26 @@ Future<void> main() async {
 
   final prefs = await SharedPreferences.getInstance();
   // A restore chosen last session is moved in before the database opens.
+  final restoring = prefs.getBool(BackupService.pendingRestoreKey) ?? false;
   try {
     await BackupService.applyPendingRestore(prefs);
   } catch (e) {
     debugPrint('Restore could not be applied: $e');
   }
-  final bootstrapDb = AppDatabase();
-  try {
-    await PlanCollectionService(bootstrapDb).importLegacy();
-  } finally {
-    await bootstrapDb.close();
+  // Old plans move into collections once (and again after a restore,
+  // which may bring old plans back), not on every launch: it opened a
+  // second database connection and checked every plan before the first
+  // frame.
+  const legacyDone = 'ascent_plan_legacy_import_v1';
+  if (restoring) await prefs.remove(legacyDone);
+  if (!(prefs.getBool(legacyDone) ?? false)) {
+    final bootstrapDb = AppDatabase();
+    try {
+      await PlanCollectionService(bootstrapDb).importLegacy();
+      await prefs.setBool(legacyDone, true);
+    } finally {
+      await bootstrapDb.close();
+    }
   }
   await touchLastOpened(prefs);
 

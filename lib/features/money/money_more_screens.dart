@@ -25,7 +25,7 @@ Future<void> pushMoney(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
 /// Every transaction ever recorded (newest first).
-final allTxnsProvider = StreamProvider<List<FinanceTransaction>>((ref) {
+final allTxnsProvider = StreamProvider.autoDispose<List<FinanceTransaction>>((ref) {
   final db = ref.watch(databaseProvider);
   return (db.select(db.financeTransactionTable)..orderBy([
         (t) => drift.OrderingTerm.desc(t.date),
@@ -427,7 +427,7 @@ class MoneyAccountsScreen extends ConsumerWidget {
   }
 }
 
-final _accountsProvider = StreamProvider<List<FinAccount>>((ref) {
+final _accountsProvider = StreamProvider.autoDispose<List<FinAccount>>((ref) {
   final db = ref.watch(databaseProvider);
   return (db.select(
     db.finAccountTable,

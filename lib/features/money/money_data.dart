@@ -71,7 +71,7 @@ class MoneyRange {
 /// Every transaction from the start of the previous period on, newest
 /// first.
 final moneyTxnsProvider =
-    StreamProvider.family<List<FinanceTransaction>, MoneyRange>((ref, r) {
+    StreamProvider.autoDispose.family<List<FinanceTransaction>, MoneyRange>((ref, r) {
       final db = ref.watch(databaseProvider);
       return (db.select(db.financeTransactionTable)
             ..where(

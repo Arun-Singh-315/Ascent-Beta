@@ -187,7 +187,7 @@ class AppDatabase extends _$AppDatabase {
       await _createThoughtLinkIndex();
       await _createPlanningIndexes();
       await _createThoughtDateIndexes();
-      await _createFinanceIndexes();
+      await _createLookupIndexes();
       await HistoryLedger.install(this);
       // Seed built-in categories on fresh install
       await into(sessionCategoryTable).insert(
@@ -479,18 +479,27 @@ class AppDatabase extends _$AppDatabase {
         ]) {
           await createTableSafely(t);
         }
-        await _createFinanceIndexes();
+        await _createLookupIndexes();
       }
     },
   );
 
-  Future<void> _createFinanceIndexes() async {
+  Future<void> _createLookupIndexes() async {
     for (final sql in [
       'CREATE INDEX IF NOT EXISTS fin_raw_hash ON fin_raw_events(content_hash)',
       'CREATE INDEX IF NOT EXISTS fin_ext_time ON fin_extractions(occurred_at)',
       'CREATE INDEX IF NOT EXISTS fin_ext_ref ON fin_extractions(ref_id)',
       'CREATE INDEX IF NOT EXISTS fin_ext_txn ON fin_extractions(transaction_id)',
       'CREATE INDEX IF NOT EXISTS finance_txn_date ON finance_transactions(date)',
+      // The busiest everyday lookups: a day's things, upcoming reminders,
+      // a day's water and doses, and the history timeline.
+      'CREATE INDEX IF NOT EXISTS tasks_planned_date ON tasks(planned_date)',
+      'CREATE INDEX IF NOT EXISTS reminders_scheduled_at ON reminders(scheduled_at)',
+      'CREATE INDEX IF NOT EXISTS water_logs_date ON water_logs(date)',
+      'CREATE INDEX IF NOT EXISTS medicine_logs_date ON medicine_logs(date_str)',
+      'CREATE INDEX IF NOT EXISTS history_events_time ON history_events(occurred_at)',
+      'CREATE INDEX IF NOT EXISTS time_sessions_started ON time_sessions(started_at)',
+      'CREATE INDEX IF NOT EXISTS thoughts_created_at ON thoughts(created_at)',
     ]) {
       await customStatement(sql);
     }

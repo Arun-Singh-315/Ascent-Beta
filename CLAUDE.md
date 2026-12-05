@@ -124,7 +124,7 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 
 ### 3.6 Controls
 
-Use the shared widgets: `AscentSwitch` / `AscentSwitchRow` (iOS-style, `success` track), `AscentSegmentedControl`, `AscentDialog` (iOS alert layout), `AscentSheet`, `AscentPopupMenu` / `AscentActionMenu`, `AscentSnackBar` / `showUndoSnackbar`, iOS activity indicator for loading, skeleton shimmer for content loading. Scroll physics: `BouncingScrollPhysics` everywhere. Never use raw Material `Switch`, `AlertDialog`, `DropdownButton`, `showModalBottomSheet`, `SnackBar` or `CircularProgressIndicator` in feature code.
+Use the shared widgets: `AscentSwitch` / `AscentSwitchRow` (iOS-style, `success` track), `AscentSegmentedControl`, `AscentDialog` (iOS alert layout), `AscentSheet`, `AscentPopupMenu` / `AscentActionMenu`, `AscentSnackBar` / `showUndoSnackbar`, iOS activity indicator for loading, skeleton shimmer for content loading. Scroll physics: `BouncingScrollPhysics` everywhere, set once by `AscentScrollBehavior` on the app (no glow, no stretch, no scrollbar over content). Input labels sit above the field (`FieldLabel`, built into `AppTextField`), never on its border; the theme sets `FloatingLabelBehavior.never`. Never use raw Material `Switch`, `AlertDialog`, `DropdownButton`, `showModalBottomSheet`, `SnackBar` or `CircularProgressIndicator` in feature code.
 
 ---
 
@@ -241,6 +241,7 @@ All buttons: press scale 0.97 with spring, haptic, disabled = 40% opacity, a loa
 
 - **Always offline:** everything in Today, Plan, Think and Live, the local assistant commands, notifications, the Vault, backup/restore.
 - **Online adds:** weather, the online assistant model, cloud sync/multi-device, calendar/health/email integrations. These are opt-in and show an "Offline · changes saved on this device" state when there is no connection.
+- A data feed that only one screen watches is `autoDispose` (it closes with the screen); hot lookups (by day, by time) have an index.
 - New tables must be sync-ready: a `uuid` text key, `createdAt`, `updatedAt`, a nullable `deletedAt` (soft delete), and writes recorded through a single DAO path (so an outbox can be added).
 - Vault data is only ever synced as ciphertext. API keys never ship in the app.
 

@@ -313,7 +313,7 @@ final recentTransactionsStreamProvider =
       return dao.watchRecentTransactions(limit: 200);
     });
 
-final savingsGoalsStreamProvider = StreamProvider<List<SavingsGoal>>((ref) {
+final savingsGoalsStreamProvider = StreamProvider.autoDispose<List<SavingsGoal>>((ref) {
   final dao = ref.watch(financeDaoProvider);
   return dao.watchSavingsGoals();
 });
@@ -368,18 +368,18 @@ final past7DaysHydrationStreamProvider =
 
 // ── Mindspace & Mindspace Stream Providers ────────────────────────────────
 
-final thoughtCategoriesStreamProvider = StreamProvider<Map<String, String>>((
+final thoughtCategoriesStreamProvider = StreamProvider.autoDispose<Map<String, String>>((
   ref,
 ) {
   return ref.watch(thoughtDaoProvider).watchCategories();
 });
 
-final allThoughtsStreamProvider = StreamProvider<List<Thought>>((ref) {
+final allThoughtsStreamProvider = StreamProvider.autoDispose<List<Thought>>((ref) {
   final dao = ref.watch(thoughtDaoProvider);
   return dao.watchAllThoughts();
 });
 
-final archivedThoughtsStreamProvider = StreamProvider<List<Thought>>((ref) {
+final archivedThoughtsStreamProvider = StreamProvider.autoDispose<List<Thought>>((ref) {
   final dao = ref.watch(thoughtDaoProvider);
   return dao.watchArchivedThoughts();
 });
