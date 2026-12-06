@@ -184,6 +184,15 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    beforeOpen: (details) async {
+      if (details.wasCreated) return;
+      // Older medicine reminders were saved as "Time for X (dose) ·" when the
+      // dose had no instructions. Idempotent: a no-op once titles are clean.
+      await customStatement(
+        "UPDATE reminders SET title = rtrim(title, ' ·') "
+        "WHERE title LIKE '% ·'",
+      );
+    },
     onCreate: (m) async {
       await m.createAll();
       await _createThoughtLinkIndex();

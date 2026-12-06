@@ -72,9 +72,8 @@ class MedicineService {
   /// A dose's alarm ("Time for Iron (1 tablet) · After food"). Missed
   /// ones belong to "Missed doses", not to Home's overdue card.
   static bool isDoseReminder(String title, int? linkedTaskId) =>
-      linkedTaskId != null &&
-      title.startsWith('Time for ') &&
-      title.contains(') · ');
+      linkedTaskId != null && _doseReminder.hasMatch(title);
+  static final _doseReminder = RegExp(r'^Time for .+\(.+\)( · .+)?$');
 
   /// The dose time from its to-do title ("… — 8:00 AM") on [day].
   static DateTime? doseTime(String title, DateTime day) {
@@ -92,6 +91,17 @@ class MedicineService {
   static String? displayDosage(String taskTitle) {
     final m = RegExp(r'\(medicine\) \((.+)\) — ').firstMatch(taskTitle);
     return m?.group(1);
+  }
+
+  /// "Time for Dolo 650 (650 mg tablet) · After food". Empty parts are left
+  /// out, so a dose without instructions never ends in a stray " ·".
+  static String reminderTitle(String name, String dosage, String instructions) {
+    final dose = dosage.trim();
+    final note = instructions.trim();
+    return [
+      'Time for ${name.trim()}${dose.isEmpty ? '' : ' ($dose)'}',
+      if (note.isNotEmpty) note,
+    ].join(' · ');
   }
 
   String _bounded(String text) =>
@@ -150,7 +160,7 @@ class MedicineService {
         );
         final reminder = await db.reminderDao.insertReminder(
           ReminderTableCompanion.insert(
-            title: _bounded('Time for $name ($dosage) · $instructions'),
+            title: _bounded(reminderTitle(name, dosage, instructions)),
             scheduledAt: at,
             linkedTaskId: Value(task),
             isActive: Value(active),
@@ -330,7 +340,7 @@ class MedicineService {
             )..where((r) => r.id.equals(log.linkedReminderId!))).write(
               ReminderTableCompanion(
                 title: Value(
-                  _bounded('Time for $nextName ($nextDosage) · $text'),
+                  _bounded(reminderTitle(nextName, nextDosage, text)),
                 ),
                 isActive: Value(isActive),
                 alertSyncPending: const Value(true),
