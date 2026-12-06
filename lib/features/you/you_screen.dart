@@ -112,6 +112,13 @@ const youGroups = [
       route: '/history',
     ),
     YouEntry(
+      icon: AppIcons.insights,
+      tint: PillarTints.plan,
+      title: 'Your week',
+      subtitle: 'This week next to the last one',
+      route: '/week',
+    ),
+    YouEntry(
       icon: AppIcons.autoFixHigh,
       tint: PillarTints.plan,
       title: 'Tidy up',
