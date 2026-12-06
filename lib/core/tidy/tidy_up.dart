@@ -318,25 +318,8 @@ class TidyService {
   }
 
   Future<Future<void> Function()> _toSomeday(List<int> ids) async {
-    final before = <int, DateTime?>{};
-    await db.transaction(() async {
-      final rows = await (db.select(
-        db.taskTable,
-      )..where((t) => t.id.isIn(ids))).get();
-      for (final t in rows) {
-        before[t.id] = t.plannedDate;
-        await (db.update(db.taskTable)..where((x) => x.id.equals(t.id))).write(
-          const TaskTableCompanion(plannedDate: Value(null)),
-        );
-      }
-    });
-    return () => db.transaction(() async {
-      for (final e in before.entries) {
-        await (db.update(db.taskTable)..where((x) => x.id.equals(e.key))).write(
-          TaskTableCompanion(plannedDate: Value(e.value)),
-        );
-      }
-    });
+    final moved = await db.taskDao.letGoMany(ids);
+    return () => db.taskDao.restoreExactDates(moved);
   }
 
   Future<Future<void> Function()> _clearReminders(List<int> ids) async {
