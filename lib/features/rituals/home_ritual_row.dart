@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
+import '../../core/health/health_connect.dart';
+import '../../core/health/health_providers.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/grouped_list.dart';
@@ -21,6 +23,10 @@ class HomeRitualRow extends ConsumerWidget {
     if (ritual == null) return const SizedBox.shrink();
     final t = context.tokens;
     final morning = ritual == DayRitual.morningBrief;
+    // With Health Connect on, the brief opens with last night's sleep.
+    final slept = morning && ref.watch(healthOnProvider)
+        ? ref.watch(healthTodayProvider).value?.sleepMinutes
+        : null;
     void seen() => ref.read(ritualSeenProvider.notifier).mark(ritual);
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.s12),
@@ -35,7 +41,9 @@ class HomeRitualRow extends ConsumerWidget {
             ),
             title: morning ? 'Your morning brief' : 'Review your day',
             subtitle: morning
-                ? 'Hear your day in 30 seconds'
+                ? (slept != null && slept > 0
+                      ? 'You slept ${sleepText(slept)} · hear your day'
+                      : 'Hear your day in 30 seconds')
                 : 'What got done, what moves to tomorrow',
             trailing: AscentButton.icon(
               icon: AppIcons.close,

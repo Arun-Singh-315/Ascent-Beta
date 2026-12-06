@@ -1,10 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 
 import '../database/app_database.dart';
 import '../finance/fin_engine.dart';
 import '../finance/fin_summary.dart';
 import '../finance/fin_types.dart';
+import '../health/health_connect.dart';
 import '../occurrences/occurrence.dart' as occ;
 
 /// One week, Monday 00:00 to the next Monday. The current week is cut at
@@ -49,6 +51,8 @@ class WeekNumbers {
     this.spendCount = 0,
     this.promisesKept = 0,
     this.promisesAnswered = 0,
+    this.stepsByDay = const [],
+    this.sleepByNight = const [],
   });
 
   final int done;
@@ -60,10 +64,22 @@ class WeekNumbers {
   final int spentMinor, spendCount;
   final int promisesKept, promisesAnswered;
 
+  /// From Health Connect when it's on; empty otherwise.
+  final List<int> stepsByDay, sleepByNight;
+
   int get waterTotal => waterByDay.fold(0, (a, b) => a + b);
 }
 
-enum WeekArea { things, medicine, water, focus, money, promises }
+enum WeekArea { things, medicine, water, steps, sleep, focus, money, promises }
+
+/// The average of the days that have a value (a day the phone recorded
+/// nothing doesn't pull the average down), or 0.
+int _avgOfSome(List<int> xs) {
+  final some = xs.where((x) => x > 0).toList();
+  return some.isEmpty ? 0 : some.reduce((a, b) => a + b) ~/ some.length;
+}
+
+String _count(int n) => NumberFormat.decimalPattern('en_IN').format(n);
 
 /// One line on "Your week": what it was, and last week for comparison.
 @immutable
@@ -160,6 +176,38 @@ List<WeekLine> weekLines(
       ),
     );
   }
+  final steps = _avgOfSome(now.stepsByDay);
+  final stepsBefore = _avgOfSome(before.stepsByDay);
+  if (steps > 0 || stepsBefore > 0) {
+    var best = -1;
+    for (var i = 0; i < now.stepsByDay.length; i++) {
+      if (now.stepsByDay[i] > 0 &&
+          (best < 0 || now.stepsByDay[i] > now.stepsByDay[best])) {
+        best = i;
+      }
+    }
+    out.add(
+      WeekLine(
+        WeekArea.steps,
+        steps > 0 ? '${_count(steps)} steps a day' : '–',
+        detail: best < 0
+            ? null
+            : 'Best day: ${_weekdays[best]}, ${_count(now.stepsByDay[best])}',
+        before: stepsBefore > 0 ? 'Last week: ${_count(stepsBefore)}' : null,
+      ),
+    );
+  }
+  final sleep = _avgOfSome(now.sleepByNight);
+  final sleepBefore = _avgOfSome(before.sleepByNight);
+  if (sleep > 0 || sleepBefore > 0) {
+    out.add(
+      WeekLine(
+        WeekArea.sleep,
+        sleep > 0 ? '${sleepText(sleep)} a night' : '–',
+        before: sleepBefore > 0 ? 'Last week: ${sleepText(sleepBefore)}' : null,
+      ),
+    );
+  }
   if (now.focusSeconds >= 60 || before.focusSeconds >= 60) {
     out.add(
       WeekLine(
@@ -201,10 +249,13 @@ List<WeekLine> weekLines(
 
 /// Reads one window's numbers from the local database.
 class WeekService {
-  WeekService(this.db, {DateTime Function()? clock})
+  WeekService(this.db, {DateTime Function()? clock, this.health})
     : clock = clock ?? DateTime.now;
   final AppDatabase db;
   final DateTime Function() clock;
+
+  /// Health Connect, when it's turned on; steps and sleep come from it.
+  final HealthConnect? health;
 
   Future<(WeekNumbers, WeekNumbers)> load(WeekWindow w) async =>
       (await numbers(w.from, w.to), await numbers(w.prevFrom, w.prevTo));
@@ -298,6 +349,28 @@ class WeekService {
             .get();
     final kept = checks.where((c) => c.result == 'kept').length;
 
+    var steps = const <int>[], sleep = const <int>[];
+    final h = health;
+    if (h != null) {
+      try {
+        final access = await h.granted();
+        if (access.contains(HealthAccess.steps)) {
+          final byDay = await h.stepsByDay(from, to);
+          steps = [
+            for (var i = 0; i < days; i++)
+              byDay[day(DateTime(from.year, from.month, from.day + i))] ?? 0,
+          ];
+        }
+        if (access.contains(HealthAccess.sleep)) {
+          final (a, _) = lastNight(from);
+          final (_, b) = lastNight(DateTime(to.year, to.month, to.day - 1));
+          sleep = sleepByNight(await h.sleep(a, b), from, days);
+        }
+      } catch (_) {
+        /* Health Connect busy or gone: show the rest. */
+      }
+    }
+
     return WeekNumbers(
       done: done,
       dosesTaken: taken,
@@ -308,6 +381,8 @@ class WeekService {
       spendCount: spends,
       promisesKept: kept,
       promisesAnswered: checks.length,
+      stepsByDay: steps,
+      sleepByNight: sleep,
     );
   }
 }

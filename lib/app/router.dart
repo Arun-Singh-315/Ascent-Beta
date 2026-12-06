@@ -20,6 +20,7 @@ import '../features/settings/backup_screen.dart';
 import '../features/focus/focus_screen.dart';
 import '../features/reminders/reminders_screen.dart';
 import '../features/tidy/tidy_up_screen.dart';
+import '../features/health/health_connect_screen.dart';
 import '../features/insights/your_week_screen.dart';
 import '../features/rituals/day_review_screen.dart';
 import '../features/money/money_screen.dart';
@@ -76,6 +77,7 @@ class AscentRoutes {
   static const tidy = '/tidy';
   static const review = '/review';
   static const week = '/week';
+  static const health = '/health';
   static const createPlan = '/create-plan';
   static const addActivity = '/add-activity';
   static const planDetail = '/plan-detail/:id';
@@ -225,6 +227,11 @@ final ascentRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.week,
       builder: (context, state) => const YourWeekScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.health,
+      builder: (context, state) => const HealthConnectScreen(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
