@@ -112,6 +112,13 @@ const youGroups = [
       route: '/history',
     ),
     YouEntry(
+      icon: AppIcons.autoFixHigh,
+      tint: PillarTints.plan,
+      title: 'Tidy up',
+      subtitle: 'Late piles, old reminders and names typed twice',
+      route: '/tidy',
+    ),
+    YouEntry(
       icon: AppIcons.backup,
       tint: PillarTints.plan,
       title: 'Backup & restore',
