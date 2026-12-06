@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
+import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.view.View
@@ -32,6 +33,31 @@ object AscentWidgets {
 
     /** Set while the app runs, so a widget tap can tell it at once. */
     var channel: MethodChannel? = null
+
+    private val kinds = mapOf(
+        "now" to NowWidget::class.java,
+        "today" to TodayWidget::class.java,
+        "water" to WaterWidget::class.java,
+        "capture" to CaptureWidget::class.java,
+    )
+
+    /** Whether the launcher lets an app offer "Add widget?" itself. */
+    fun canPin(c: Context): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            AppWidgetManager.getInstance(c).isRequestPinAppWidgetSupported
+
+    /** Kinds already on the home screen. */
+    fun placed(c: Context): List<String> {
+        val m = AppWidgetManager.getInstance(c)
+        return kinds.filter { (_, cls) -> m.getAppWidgetIds(ComponentName(c, cls)).isNotEmpty() }.keys.toList()
+    }
+
+    /** Shows the launcher's own "Add widget?" prompt for [kind]. */
+    fun pin(c: Context, kind: String): Boolean {
+        val cls = kinds[kind] ?: return false
+        if (!canPin(c)) return false
+        return AppWidgetManager.getInstance(c).requestPinAppWidget(ComponentName(c, cls), null, null)
+    }
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())

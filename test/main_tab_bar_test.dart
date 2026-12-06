@@ -74,8 +74,7 @@ GoRouter _router({String initial = '/home', Widget? you}) {
       ),
       for (final entry in [
         for (final g in youGroups) ...g.entries,
-        youTidy,
-        youSettings,
+        ...youTools,
       ])
         if (AscentTabs.indexOf(entry.route) == null)
           GoRoute(

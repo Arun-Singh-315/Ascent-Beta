@@ -151,6 +151,9 @@ class MainActivity : FlutterFragmentActivity() {
                 when (call.method) {
                     "update" -> { AscentWidgets.update(this, call.argument<String>("json")!!); result.success(null) }
                     "drainWater" -> result.success(AscentWidgets.drainWater(this))
+                    "canPin" -> result.success(AscentWidgets.canPin(this))
+                    "placed" -> result.success(AscentWidgets.placed(this))
+                    "pin" -> result.success(AscentWidgets.pin(this, call.argument<String>("kind")!!))
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) { result.error("widgets_unavailable", e.message, null) }
