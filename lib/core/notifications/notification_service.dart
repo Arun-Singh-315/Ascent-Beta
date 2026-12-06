@@ -44,6 +44,23 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   bool _isInitialized = false;
 
+  static const actionPromiseKept = 'promise_kept';
+  static const actionPromiseMissed = 'promise_missed';
+
+  /// "/promises?promise=<id>" so a tap opens it and an action can answer it.
+  static String promiseCheckInPayload(String? promiseId) => promiseId == null
+      ? '/promises'
+      : '/promises?promise=${Uri.encodeQueryComponent(promiseId)}';
+
+  /// The promise a check-in payload is about, or null.
+  static String? promiseIdFromPayload(String? payload) {
+    if (payload == null) return null;
+    final uri = Uri.tryParse(payload);
+    if (uri == null || uri.path != '/promises') return null;
+    final id = uri.queryParameters['promise'];
+    return id == null || id.isEmpty ? null : id;
+  }
+
   static const groupMedicine = 'ascent.group.medicine';
   static const groupReminders = 'ascent.group.reminders';
   static const groupPlans = 'ascent.group.plans';
@@ -139,6 +156,7 @@ class NotificationService {
       'mode',
       'module',
       'occ',
+      'promise',
       'prompt',
       'reminder',
       'scope',
@@ -829,6 +847,7 @@ class NotificationService {
     required String title,
     required String body,
     required DateTime scheduledAt,
+    String? promiseId,
   }) async {
     if (!_isInitialized) await initialize();
     await refreshLocalTimeZone();
@@ -845,6 +864,21 @@ class NotificationService {
         priority: Priority.defaultPriority,
         onlyAlertOnce: true,
         groupKey: 'ascent.promises',
+        // Answer from the shade: Kept it / Not today (CLAUDE.md §1.5).
+        actions: promiseId == null
+            ? null
+            : const [
+                AndroidNotificationAction(
+                  actionPromiseKept,
+                  'Kept it',
+                  showsUserInterface: true,
+                ),
+                AndroidNotificationAction(
+                  actionPromiseMissed,
+                  'Not today',
+                  showsUserInterface: true,
+                ),
+              ],
         styleInformation: BigTextStyleInformation(
           body,
           contentTitle: title,
@@ -861,7 +895,7 @@ class NotificationService {
         scheduledDate: tz.TZDateTime.from(scheduledAt, tz.local),
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: '/promises',
+        payload: promiseCheckInPayload(promiseId),
       );
       return true;
     } catch (_) {
