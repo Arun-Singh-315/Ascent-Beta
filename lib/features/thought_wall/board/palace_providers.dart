@@ -70,26 +70,26 @@ final palaceEarlierProvider = StreamProvider.autoDispose<List<Thought>>((ref) {
 });
 
 /// Done tab, [limit] rows.
-final palaceDoneProvider = StreamProvider.autoDispose.family<List<Thought>, int>((
-  ref,
-  limit,
-) {
-  final filter = ref.watch(palaceFilterProvider);
-  return ref
-      .watch(thoughtDaoProvider)
-      .watchDone(limit: limit, category: filter.space, query: filter.query);
-});
+final palaceDoneProvider = StreamProvider.autoDispose
+    .family<List<Thought>, int>((ref, limit) {
+      final filter = ref.watch(palaceFilterProvider);
+      return ref
+          .watch(thoughtDaoProvider)
+          .watchDone(limit: limit, category: filter.space, query: filter.query);
+    });
 
 /// Archive tab, [limit] rows.
-final palaceArchiveProvider = StreamProvider.autoDispose.family<List<Thought>, int>((
-  ref,
-  limit,
-) {
-  final filter = ref.watch(palaceFilterProvider);
-  return ref
-      .watch(thoughtDaoProvider)
-      .watchArchive(limit: limit, category: filter.space, query: filter.query);
-});
+final palaceArchiveProvider = StreamProvider.autoDispose
+    .family<List<Thought>, int>((ref, limit) {
+      final filter = ref.watch(palaceFilterProvider);
+      return ref
+          .watch(thoughtDaoProvider)
+          .watchArchive(
+            limit: limit,
+            category: filter.space,
+            query: filter.query,
+          );
+    });
 
 /// Search results across every tab, honouring the space filter.
 final palaceSearchProvider = StreamProvider.autoDispose<List<Thought>>((ref) {
@@ -100,9 +100,10 @@ final palaceSearchProvider = StreamProvider.autoDispose<List<Thought>>((ref) {
 });
 
 /// History: the events of one day.
-final palaceHistoryDayProvider = StreamProvider.autoDispose.family<List<Thought>, DateTime>(
-  (ref, day) => ref.watch(thoughtDaoProvider).watchHistoryForDay(day),
-);
+final palaceHistoryDayProvider = StreamProvider.autoDispose
+    .family<List<Thought>, DateTime>(
+      (ref, day) => ref.watch(thoughtDaoProvider).watchHistoryForDay(day),
+    );
 
 /// History day strip: activity of the last 14 days.
 final palaceActivityProvider = StreamProvider.autoDispose<List<Thought>>((ref) {

@@ -38,8 +38,7 @@ bool isPrivateLocked(
   Thought thought, [
   Set<int> privatePromiseIds = const {},
   Set<int> unlockedPromiseIds = const {},
-]) =>
-    false;
+]) => false;
 
 /// Text shown on a card, without the "[HIGH] " storage marker.
 String displayContent(String content) =>
@@ -123,10 +122,7 @@ class BoardSection {
 
 /// Everything the board draws, derived from the active wall thoughts.
 class BoardContent {
-  const BoardContent({
-    required this.sections,
-    required this.done,
-  });
+  const BoardContent({required this.sections, required this.done});
   final List<BoardSection> sections;
   final List<Thought> done;
 
