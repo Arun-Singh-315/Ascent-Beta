@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
@@ -58,6 +59,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _saveDebounce?.cancel();
     _nameController.dispose();
     _roleController.dispose();
     super.dispose();
@@ -152,16 +154,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   bool _isSaving = false;
-  bool _savedSuccess = false;
+  Timer? _saveDebounce;
 
-  Future<void> _persistAndReturn() async {
+  /// Settings apply as you go (iOS style): typing saves after a short pause,
+  /// pickers save at once, and leaving the screen flushes anything pending.
+  void _scheduleSave() {
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 600), _saveProfile);
+  }
+
+  Future<void> _saveProfile() async {
+    _saveDebounce?.cancel();
     if (_isSaving) return;
     _isSaving = true;
-
     try {
       final profileDao = ref.read(userProfileDaoProvider);
       final current = await profileDao.getProfile();
-
       await profileDao.upsertProfile(
         UserProfileTableCompanion(
           id: drift.Value(current?.id ?? 1),
@@ -180,35 +188,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           updatedAt: drift.Value(DateTime.now()),
         ),
       );
-
-      if (mounted) {
-        setState(() {
-          _savedSuccess = true;
-        });
-        AscentSnackBar.show(
-          context,
-          message: 'Settings saved',
-          duration: Duration(milliseconds: 1500),
-        );
-        await Future.delayed(const Duration(milliseconds: 150));
-        if (mounted) {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            context.go('/home');
-          }
-        }
-      }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         AscentSnackBar.show(
           context,
-          message: 'Failed to save settings: $e',
-          duration: const Duration(seconds: 2),
+          message: 'Couldn\'t save your profile. Please try again.',
         );
       }
     } finally {
       _isSaving = false;
+    }
+  }
+
+  Future<void> _persistAndReturn() async {
+    await _saveProfile();
+    if (!mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/home');
     }
   }
 
@@ -272,7 +270,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     const SizedBox(width: 12),
                     Expanded(
                       child: AscentButton.destructive(
-                        label: 'Reset Everything',
+                        label: 'Reset everything',
                         onPressed: () async {
                           final nav = Navigator.of(ctx);
                           nav.pop();
@@ -305,10 +303,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(
-          title: 'App Permissions & System Access',
-          dotColor: g.sage,
-        ),
+        _SectionHeader(title: 'App permissions', dotColor: g.sage),
         AscentCard(
           key: const ValueKey('settings_phone_access'),
           padding: const EdgeInsets.all(AppSpace.s16),
@@ -367,7 +362,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 icon: AppIcons.notificationsActive,
                 iconColor: g.clay,
                 iconBg: g.claySoft,
-                title: 'Notifications & Alerts',
+                title: 'Notifications and alerts',
                 subtitle:
                     'Scheduled reminders, study focus intervals & daily briefing',
                 isGranted: _notificationsAllowed,
@@ -394,7 +389,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 icon: AppIcons.alarmOn,
                 iconColor: g.amber,
                 iconBg: g.amberSoft,
-                title: 'Exact Alarms & Ringing',
+                title: 'Exact alarms and ringing',
                 subtitle:
                     'Reliable lock-screen ringing & full-screen alarm popups',
                 isGranted: _alarmsAllowed,
@@ -425,7 +420,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ),
               const SizedBox(height: 12),
               AscentButton.outlined(
-                label: 'App Info & Battery',
+                label: 'App info and battery',
                 icon: AppIcons.openInNew,
                 compact: true,
                 expanded: false,
@@ -666,7 +661,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(title: 'Security & App Lock', dotColor: g.coral),
+        _SectionHeader(title: 'Security and app lock', dotColor: g.coral),
         AscentCard(
           padding: const EdgeInsets.all(AppSpace.s16),
           child: Column(
@@ -843,26 +838,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       },
       child: AscentScaffold(
         title: 'Settings',
-        subtitle: 'Preferences & profile',
+        subtitle: 'Preferences and profile',
         showBackButton: true,
         onBack: _persistAndReturn,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: AppSpace.s8),
-            child: TextButton.icon(
-              onPressed: _persistAndReturn,
-              icon: _savedSuccess
-                  ? Icon(AppIcons.check, color: g.clay, size: 18)
-                  : const SizedBox.shrink(),
-              label: Text(
-                _savedSuccess ? 'Saved' : 'Save',
-                style: AscentTextStyles.labelLarge
-                    .copyWith(color: g.clay)
-                    .merge(AppTypeRoles.typeRole9),
-              ),
-            ),
-          ),
-        ],
         body: ListView(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpace.s16,
@@ -948,21 +926,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         .merge(AppTypeRoles.typeRole8),
                   ),
                   const SizedBox(height: 6),
-                  TextField(
+                  AppTextField(
                     controller: _nameController,
-                    style: AscentTextStyles.bodyMedium.copyWith(color: g.ink),
-                    decoration: InputDecoration(
-                      hintText: 'e.g. Alex Hunter',
-                      hintStyle: AscentTextStyles.bodyMedium.copyWith(
-                        color: g.inkMuted,
-                      ),
-                      filled: true,
-                      fillColor: g.recessed,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s12,
-                        vertical: AppSpace.s14,
-                      ),
-                    ),
+                    hintText: 'e.g. Alex Hunter',
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => _scheduleSave(),
+                    onSubmitted: (_) => _saveProfile(),
                   ),
                   const SizedBox(height: 14),
 
@@ -988,6 +958,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       );
                       if (picked != null) {
                         setState(() => _dateOfBirth = picked);
+                        _saveProfile();
                       }
                     },
                     borderRadius: AppGeometry.roundedr12,
@@ -1042,6 +1013,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                               onPressed: () {
                                 HapticFeedback.lightImpact();
                                 setState(() => _dateOfBirth = null);
+                                _saveProfile();
                               },
                             )
                           else
@@ -1097,21 +1069,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         .merge(AppTypeRoles.typeRole8),
                   ),
                   const SizedBox(height: 6),
-                  TextField(
+                  AppTextField(
                     controller: _roleController,
-                    style: AscentTextStyles.bodyMedium.copyWith(color: g.ink),
-                    decoration: InputDecoration(
-                      hintText: 'e.g. Creator, Student, Builder',
-                      hintStyle: AscentTextStyles.bodyMedium.copyWith(
-                        color: g.inkMuted,
-                      ),
-                      filled: true,
-                      fillColor: g.recessed,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s12,
-                        vertical: AppSpace.s14,
-                      ),
-                    ),
+                    hintText: 'e.g. Creator, Student, Builder',
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => _scheduleSave(),
+                    onSubmitted: (_) => _saveProfile(),
                   ),
                   const SizedBox(height: 16),
 
@@ -1158,13 +1122,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             const SizedBox(height: 20),
 
             // ── ADVANCED / COLLAPSIBLE SECTIONS (Clean & uncluttered) ────────
-            _SectionHeader(title: 'Data & Maintenance', dotColor: g.inkMuted),
+            _SectionHeader(title: 'Data and maintenance', dotColor: g.inkMuted),
 
             // ── Collapsible: Data & Storage ────────────────────────────────
             _CollapsibleSettingsCard(
               icon: AppIcons.inventory2,
               iconTint: g.amber,
-              title: 'Data & Storage Management',
+              title: 'Data and storage',
               subtitle: 'Database reset & fresh start',
               isExpanded: _expandDataStorage,
               onToggle: () =>
@@ -1208,7 +1172,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             _CollapsibleSettingsCard(
               icon: AppIcons.helpOutline,
               iconTint: g.clay,
-              title: 'Help & Walkthroughs',
+              title: 'Help and walkthroughs',
               subtitle: 'Replay welcome tutorial and guide tour',
               isExpanded: _expandHelpGuides,
               onToggle: () =>

@@ -1,6 +1,12 @@
 package com.arun.ascent
 
 import android.content.Intent
+import android.os.Bundle
+import androidx.health.connect.client.PermissionController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -24,6 +30,28 @@ class MainActivity : FlutterFragmentActivity() {
     private var pickResult: MethodChannel.Result? = null
     private var pendingCall: String? = null
     private var callResult: MethodChannel.Result? = null
+    private val healthScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var healthResult: MethodChannel.Result? = null
+    private val healthLauncher = registerForActivityResult(
+        PermissionController.createRequestPermissionResultContract(),
+    ) { granted ->
+        healthResult?.success(HealthBridge.names(granted))
+        healthResult = null
+    }
+
+    /// Health Connect asks the app to explain why it wants access: open
+    /// Ascent's Health Connect page.
+    private fun routeHealthRationale(i: Intent?) {
+        val a = i?.action ?: return
+        if (a == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" || a == "android.intent.action.VIEW_PERMISSION_USAGE") {
+            i.putExtra("ascent_route", "/health")
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        routeHealthRationale(intent)
+        super.onCreate(savedInstanceState)
+    }
 
     /// Calls straight away when allowed; otherwise opens the dialer with the
     /// number filled in.
@@ -115,6 +143,44 @@ class MainActivity : FlutterFragmentActivity() {
             } catch (e: Exception) { result.error("group_unavailable", e.message, null) }
         }
         NotificationGroups.refresh(this)
+        // Home-screen widgets: the app sends snapshots and collects water taps.
+        val widgets = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/home-widgets")
+        AscentWidgets.channel = widgets
+        widgets.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "update" -> { AscentWidgets.update(this, call.argument<String>("json")!!); result.success(null) }
+                    "drainWater" -> result.success(AscentWidgets.drainWater(this))
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) { result.error("widgets_unavailable", e.message, null) }
+        }
+        // Health Connect: steps and sleep in, water out (HealthBridge.kt).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/health").setMethodCallHandler { call, result ->
+            if (call.method == "status") { result.success(HealthBridge.status(this)); return@setMethodCallHandler }
+            if (call.method == "request") {
+                if (HealthBridge.status(this) != "available") { result.success(emptyList<String>()); return@setMethodCallHandler }
+                healthResult?.success(emptyList<String>())
+                healthResult = result
+                try { healthLauncher.launch(HealthBridge.PERMISSIONS) }
+                catch (e: Exception) { healthResult = null; result.success(emptyList<String>()) }
+                return@setMethodCallHandler
+            }
+            if (call.method == "open") { HealthBridge.open(this); result.success(null); return@setMethodCallHandler }
+            healthScope.launch {
+                try {
+                    when (call.method) {
+                        "granted" -> result.success(HealthBridge.granted(this@MainActivity))
+                        "steps" -> result.success(HealthBridge.stepsByDay(this@MainActivity, call.argument<Number>("from")!!.toLong(), call.argument<Number>("to")!!.toLong()))
+                        "sleep" -> result.success(HealthBridge.sleep(this@MainActivity, call.argument<Number>("from")!!.toLong(), call.argument<Number>("to")!!.toLong()))
+                        "writeWater" -> { HealthBridge.writeWater(this@MainActivity, call.argument<List<Map<String, Any>>>("logs") ?: emptyList()); result.success(null) }
+                        "deleteWater" -> { HealthBridge.deleteWater(this@MainActivity, (call.argument<List<Number>>("ids") ?: emptyList()).map { it.toLong() }); result.success(null) }
+                        "revoke" -> { HealthBridge.revoke(this@MainActivity); result.success(null) }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) { result.error("health_unavailable", e.message, null) }
+            }
+        }
         // Share text straight into WhatsApp (or WhatsApp Business); false
         // when neither is installed, so Dart falls back to the share sheet.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/whatsapp").setMethodCallHandler { call, result ->
@@ -280,6 +346,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        routeHealthRationale(intent)
         val route = intent.getStringExtra("ascent_route")
         if (route != null) {
             liveChannel?.invokeMethod("open", mapOf("route" to route, "action" to intent.getStringExtra("ascent_action")))

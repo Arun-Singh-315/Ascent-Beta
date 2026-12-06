@@ -636,8 +636,8 @@ class _MedicinePanel extends ConsumerWidget {
             if (missed > 0) ...[
               const SizedBox(height: 8),
               _Line(
-                '$missed ${missed == 1 ? 'dose' : 'doses'} not taken yet',
-                color: t.danger,
+                '$missed ${missed == 1 ? 'dose' : 'doses'} still to take',
+                color: t.warning,
                 bold: true,
               ),
             ],

@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- ── Permissions ──────────────────────────────────────────────────── -->
 
@@ -35,6 +36,14 @@
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Health Connect: asked only when the person turns it on in Ascent.
+         Steps and sleep are read; water logged in Ascent is written. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.WRITE_HYDRATION" />
+    <!-- Health Connect needs Android 8+; HealthBridge reports older phones
+         as unavailable, so the library may target API 26. -->
+    <uses-sdk tools:overrideLibrary="androidx.health.connect.client" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!--
@@ -88,6 +97,10 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ascent" />
             </intent-filter>
+            <!-- Health Connect (Android 13 and lower): why Ascent asks. -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
             <!-- Share text from another app into Mindspace. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -95,6 +108,45 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Health Connect (Android 14+): why Ascent asks. -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Home-screen widgets (AscentWidgets.kt). -->
+        <receiver android:name=".NowWidget" android:exported="false" android:label="@string/widget_now_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_now_info" />
+        </receiver>
+        <receiver android:name=".TodayWidget" android:exported="false" android:label="@string/widget_today_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today_info" />
+        </receiver>
+        <receiver android:name=".WaterWidget" android:exported="false" android:label="@string/widget_water_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.arun.ascent.widget.ADD_WATER" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_water_info" />
+        </receiver>
+        <receiver android:name=".CaptureWidget" android:exported="false" android:label="@string/widget_capture_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_capture_info" />
+        </receiver>
 
         <!-- Boot receiver to re-schedule notifications after device restart -->
         <receiver
@@ -161,6 +213,8 @@
 
     <!-- Allow querying activities for file/text processing -->
     <queries>
+        <!-- Health Connect's own app. -->
+        <package android:name="com.google.android.apps.healthdata" />
         <!-- The phone's text-to-speech engine, for the voice briefing. -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />

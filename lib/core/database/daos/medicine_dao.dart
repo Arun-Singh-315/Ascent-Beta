@@ -110,6 +110,9 @@ class MedicineDao extends DatabaseAccessor<AppDatabase>
       MedicineLogTableCompanion(
         isTaken: Value(taken),
         takenAt: Value(taken ? DateTime.now() : null),
+        // Taking ends a snooze; un-taking also clears a skip.
+        snoozedUntil: const Value(null),
+        skipReason: taken ? const Value.absent() : const Value(null),
       ),
     );
     // Refill tracking: a taken dose uses stock, un-taking gives it back.
@@ -136,17 +139,19 @@ class MedicineDao extends DatabaseAccessor<AppDatabase>
     await _syncDoseAlert(log, taken);
   });
 
+  /// Old doses still have a mirror reminder. Its alarm is replaced by the
+  /// one read from the log, so the mirror only ever gets switched off.
   Future<void> _syncDoseAlert(MedicineLog log, bool taken) async {
     if (log.linkedReminderId == null) return;
-    final medicine = await getMedicineById(log.medicineId);
-    await (db.update(
-      db.reminderTable,
-    )..where((r) => r.id.equals(log.linkedReminderId!))).write(
-      ReminderTableCompanion(
-        isActive: Value(!taken && medicine?.isActive == true),
-        alertSyncPending: const Value(true),
-      ),
-    );
+    await (db.update(db.reminderTable)..where(
+          (r) => r.id.equals(log.linkedReminderId!) & r.isActive.equals(true),
+        ))
+        .write(
+          const ReminderTableCompanion(
+            isActive: Value(false),
+            alertSyncPending: Value(true),
+          ),
+        );
   }
 
   /// Sync dose status when task is updated from outside.

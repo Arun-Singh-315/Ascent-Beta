@@ -17,6 +17,7 @@ import 'board_cards.dart' show boardAccentFor, boardMoodIcon;
 import 'board_logic.dart';
 import 'thought_lifecycle.dart';
 import 'thought_lines.dart';
+import '../utils/task_hint.dart';
 
 /// One thought in the Mindspace.
 ///
@@ -45,6 +46,7 @@ class PalaceCard extends StatefulWidget {
     this.onArchive,
     this.onMore,
     this.onBring,
+    this.onMakeTodo,
     this.note,
   });
 
@@ -75,6 +77,9 @@ class PalaceCard extends StatefulWidget {
 
   /// Present only in the Earlier row: brings this thought to Today.
   final VoidCallback? onBring;
+
+  /// Turns the thought into a to-do; offered only when it reads like one.
+  final VoidCallback? onMakeTodo;
 
   /// Pointer shown in History, e.g. "finished 20 Nov".
   final String? note;
@@ -184,9 +189,7 @@ class _PalaceCardState extends State<PalaceCard> {
                   width: 1.4,
                 ),
               ),
-              child: done
-                  ? Icon(AppIcons.check, size: 14, color: g.bg)
-                  : null,
+              child: done ? Icon(AppIcons.check, size: 14, color: g.bg) : null,
             ),
           ),
         ),
@@ -377,11 +380,7 @@ class _PalaceCardState extends State<PalaceCard> {
               if (thought.isPinned)
                 Icon(AppIcons.pushPin, size: 13, color: accent),
               if (thought.isCompleted)
-                Icon(
-                  AppIcons.checkCircle,
-                  size: 15,
-                  color: context.doneInk,
-                ),
+                Icon(AppIcons.checkCircle, size: 15, color: context.doneInk),
             ],
           ),
         ),
@@ -473,12 +472,21 @@ class _PalaceCardState extends State<PalaceCard> {
               label: 'Bring to Today',
               onTap: widget.onBring,
             ),
+          if (widget.onMakeTodo != null &&
+              !thought.isCompleted &&
+              !archived &&
+              looksLikeTask(displayContent(thought.content), now: widget.now))
+            _action(
+              g,
+              key: ValueKey('card_todo_${thought.id}'),
+              icon: AppIcons.addTask,
+              label: 'To-do',
+              onTap: widget.onMakeTodo,
+            ),
           _action(
             g,
             key: ValueKey('card_done_${thought.id}'),
-            icon: thought.isCompleted
-                ? AppIcons.replay
-                : AppIcons.check,
+            icon: thought.isCompleted ? AppIcons.replay : AppIcons.check,
             label: thought.isCompleted ? 'Reopen' : 'Done',
             onTap: widget.onDone,
           ),

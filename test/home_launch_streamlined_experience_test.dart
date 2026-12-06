@@ -239,12 +239,12 @@ void main() {
 
         // Scroll to Help & Walkthroughs collapsible card
         await tester.scrollUntilVisible(
-          find.text('Help & Walkthroughs'),
+          find.text('Help and walkthroughs'),
           300,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('Help & Walkthroughs'), findsOneWidget);
-        await tester.tap(find.text('Help & Walkthroughs'));
+        expect(find.text('Help and walkthroughs'), findsOneWidget);
+        await tester.tap(find.text('Help and walkthroughs'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 

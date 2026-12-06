@@ -25,6 +25,7 @@ import 'app/router.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/providers/settings_provider.dart';
 import 'core/providers/time_tracking_provider.dart';
+import 'core/occurrences/dose_alarm_sync.dart';
 import 'core/promises/promise_providers.dart';
 import 'core/promises/promise_service.dart';
 import 'core/travel/here_locator.dart';
@@ -152,7 +153,7 @@ Future<void> main() async {
       return;
     }
     if (actionId == 'things_review') {
-      NotificationService.onNotificationNavigate?.call('/things?mode=wrapup');
+      NotificationService.onNotificationNavigate?.call('/review');
       return;
     }
     if (actionId == 'things_done' && effectivePayload != null) {
@@ -178,6 +179,24 @@ Future<void> main() async {
       );
       return;
     }
+    if (actionId == NotificationService.actionPromiseKept ||
+        actionId == NotificationService.actionPromiseMissed) {
+      final id = NotificationService.promiseIdFromPayload(effectivePayload);
+      if (id != null) {
+        final kept = actionId == NotificationService.actionPromiseKept;
+        unawaited(() async {
+          try {
+            final promises = container.read(promiseServiceProvider);
+            await promises.checkIn(id, kept ? 'kept' : 'missed');
+            await promises.syncNudge(id);
+          } catch (_) {
+            // Already answered or gone: open it so the user can see why.
+            NotificationService.onNotificationNavigate?.call('/promises');
+          }
+        }());
+      }
+      return;
+    }
     if (actionId == 'water_250') {
       final db = container.read(databaseProvider);
       unawaited(db.waterDao.addWater(250));
@@ -188,12 +207,22 @@ Future<void> main() async {
       unawaited(db.waterDao.addWater(500));
       return;
     }
-    if (actionId == 'medicine_taken' && effectivePayload != null) {
+    if ((actionId == NotificationService.actionMedicineTaken ||
+            actionId == NotificationService.actionMedicineSnooze) &&
+        effectivePayload != null) {
       final uri = Uri.tryParse(effectivePayload);
       final logId = int.tryParse(uri?.queryParameters['logId'] ?? '');
       if (logId != null) {
         final db = container.read(databaseProvider);
-        unawaited(db.medicineDao.setDoseTaken(logId, true));
+        final medicines = container.read(medicineServiceProvider);
+        unawaited(() async {
+          if (actionId == NotificationService.actionMedicineTaken) {
+            await medicines.setDoses([logId], true);
+          } else {
+            await medicines.snoozeDose(logId);
+          }
+          await DoseAlarmSync.device(db).sync();
+        }());
       }
       return;
     }

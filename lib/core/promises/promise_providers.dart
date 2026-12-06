@@ -9,13 +9,19 @@ class DevicePromiseNudger implements PromiseNudger {
   const DevicePromiseNudger();
 
   @override
-  Future<void> schedule(int id, String title, String body, DateTime at) =>
-      NotificationService.instance.schedulePromiseCheckIn(
-        id: id,
-        title: title,
-        body: body,
-        scheduledAt: at,
-      );
+  Future<void> schedule(
+    int id,
+    String title,
+    String body,
+    DateTime at, {
+    String? promiseId,
+  }) => NotificationService.instance.schedulePromiseCheckIn(
+    id: id,
+    title: title,
+    body: body,
+    scheduledAt: at,
+    promiseId: promiseId,
+  );
 
   @override
   Future<void> cancel(int id) => NotificationService.instance.cancel(id);

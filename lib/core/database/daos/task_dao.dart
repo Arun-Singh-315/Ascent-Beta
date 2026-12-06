@@ -687,6 +687,50 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin {
         return moved;
       });
 
+  /// "Let go": moves open, dated to-dos to Someday (no date) in one
+  /// transaction. Daily, finished, archived and plan-protected ones are
+  /// skipped. Returns each moved task's original date for
+  /// [restoreExactDates].
+  Future<Map<int, DateTime>> letGoMany(Iterable<int> ids) =>
+      db.transaction(() async {
+        final moved = <int, DateTime>{};
+        for (final id in ids.toSet()) {
+          final task = await getTaskById(id);
+          final original = task?.plannedDate;
+          if (task == null ||
+              original == null ||
+              task.isDailyStanding ||
+              task.isArchived ||
+              task.actualCompletedDate != null ||
+              await getTaskProtection(id) != null) {
+            continue;
+          }
+          await updateTask(
+            TaskTableCompanion(
+              id: Value(id),
+              plannedDate: const Value(null),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+          moved[id] = original;
+        }
+        return moved;
+      });
+
+  /// Undo for [letGoMany]: puts back each task's exact date and time.
+  Future<void> restoreExactDates(Map<int, DateTime> original) =>
+      db.transaction(() async {
+        for (final e in original.entries) {
+          await updateTask(
+            TaskTableCompanion(
+              id: Value(e.key),
+              plannedDate: Value(e.value),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+        }
+      });
+
   /// Undo for [moveManyToDay]: puts each task (and its reminders) back on its
   /// original day and time.
   Future<void> restorePlannedDays(Map<int, DateTime> original) =>

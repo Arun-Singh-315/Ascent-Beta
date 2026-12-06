@@ -162,7 +162,61 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
     );
   }
 
+  /// Several doses due at once: one moment, one "Take all" (with Undo).
+  Widget _doseSlotNow(BuildContext context, NowFocus focus, DateTime now) {
+    final slot = focus.group;
+    final at = focus.activity!.scheduledTime!;
+    final late = now.difference(at).inMinutes >= 30;
+    final names = <String>{for (final a in slot) a.title}.join(', ');
+    return _NowShell(
+      eyebrow: focus.isLater
+          ? 'Up next · ${_time(at)}'
+          : late
+          ? 'Late · ${_time(at)}'
+          : 'Now · ${_time(at)}',
+      tone: focus.isLater || late ? _Tone.soon : _Tone.action,
+      title: '${slot.length} medicines',
+      meta: names,
+      countdown: at.isAfter(now) ? _countdown(at, now) : null,
+      next: focus.next,
+      primary: focus.isLater
+          ? _quiet('Open', () => context.push('/medicine'))
+          : _main(
+              'Take all',
+              _busy ? null : () => _run(() => _takeAll(context, slot)),
+            ),
+      secondary: focus.isLater
+          ? null
+          : _quiet(
+              'Open',
+              () => context.push('/medicine'),
+              semantic: 'Open your medicines',
+            ),
+    );
+  }
+
+  Future<void> _takeAll(
+    BuildContext context,
+    List<TodayActivityItem> slot,
+  ) async {
+    final ids = [
+      for (final a in slot)
+        if (a.doseLogId != null && a.status != TodayActivityStatus.done)
+          a.doseLogId!,
+    ];
+    final service = ref.read(medicineServiceProvider);
+    await service.setDoses(ids, true);
+    if (!context.mounted) return;
+    AscentSnackBar.show(
+      context,
+      message: '${ids.length} ${ids.length == 1 ? 'dose' : 'doses'} taken',
+      actionLabel: 'Undo',
+      onAction: () => service.setDoses(ids, false),
+    );
+  }
+
   Widget _activityNow(BuildContext context, NowFocus focus, DateTime now) {
+    if (focus.group.length > 1) return _doseSlotNow(context, focus, now);
     final a = focus.activity!;
     final lecture = a.sourceType == 'lecture';
     final medicine = a.sourceType == 'medicine';
@@ -170,10 +224,15 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
         !lecture && (a.kind != ActivityKind.todo || (a.targetMinutes ?? 0) > 0);
     final at = a.scheduledTime;
 
+    // A dose past its time by half an hour is "Late", not "Now".
+    final lateDose =
+        medicine && at != null && now.difference(at).inMinutes >= 30;
     final head = a.isOverdue
         ? 'Overdue'
         : focus.isLater
         ? 'Up next'
+        : lateDose
+        ? 'Late'
         : 'Now';
     final metaParts = <String>[
       if (a.targetMinutes != null && a.targetMinutes! > 0)
@@ -218,7 +277,7 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
       eyebrow: at == null ? head : '$head · ${_time(at)}',
       tone: a.isOverdue
           ? _Tone.danger
-          : focus.isLater
+          : focus.isLater || lateDose
           ? _Tone.soon
           : _Tone.action,
       title: a.title,

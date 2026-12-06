@@ -263,7 +263,13 @@ class PromiseView {
 /// Where daily nudges go. The app uses device notifications; tests pass a
 /// fake.
 abstract class PromiseNudger {
-  Future<void> schedule(int id, String title, String body, DateTime at);
+  Future<void> schedule(
+    int id,
+    String title,
+    String body,
+    DateTime at, {
+    String? promiseId,
+  });
   Future<void> cancel(int id);
 }
 
@@ -587,12 +593,18 @@ class PromiseService {
     if (length != null && _daysBetween(view.promise.startDay, next) >= length) {
       return;
     }
-    await n.schedule(nudgeId(id), view.promise.title, switch (view.kind) {
-      PromiseKind.avoid => 'Did you stay clean today?',
-      PromiseKind.weekly => 'Fit one in today?',
-      PromiseKind.byTime => 'Time for it. On time today?',
-      PromiseKind.daily => 'Did you keep your promise today?',
-    }, next);
+    await n.schedule(
+      nudgeId(id),
+      view.promise.title,
+      switch (view.kind) {
+        PromiseKind.avoid => 'Did you stay clean today?',
+        PromiseKind.weekly => 'Fit one in today?',
+        PromiseKind.byTime => 'Time for it. On time today?',
+        PromiseKind.daily => 'Did you keep your promise today?',
+      },
+      next,
+      promiseId: id,
+    );
   }
 
   /// Re-schedules every active promise's nudge (app start).

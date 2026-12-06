@@ -78,6 +78,9 @@ dependencies {
     // Required for java.time API desugaring on Android < 26
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("androidx.multidex:multidex:2.0.1")
+    // Health Connect (steps, sleep, water); used only when turned on.
+    implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 }
 
 flutter {

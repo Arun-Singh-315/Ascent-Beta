@@ -5,11 +5,13 @@ import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/providers/time_tracking_provider.dart';
 import 'package:ascent/core/streak/study_streak_provider.dart';
 import 'package:ascent/features/today/things_hub_screen.dart';
+import 'package:ascent/features/today/models/week_load.dart';
 import 'package:ascent/features/today/things_providers.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -149,10 +151,13 @@ void main() {
 
     // Tomorrow is one tap on the strip (it may be next week on a Sunday).
     if (_day(1).weekday == DateTime.monday) {
-      await tester.drag(
+      // A fling turns the page fully; a short drag can spring back.
+      await tester.fling(
         find.byKey(const ValueKey('things_day_strip')),
         const Offset(-300, 0),
+        1000,
       );
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
       await settle(tester);
     }
     await tapDay(tester, _day(1));
@@ -239,6 +244,52 @@ void main() {
     await settle(tester);
     task = await db.taskDao.getTaskById(id);
     expect(task!.plannedDate, twoDaysAgo);
+    await unmount(tester);
+  });
+
+  testWidgets('"Let go" moves overdue to Someday and Undo restores', (
+    tester,
+  ) async {
+    final twoDaysAgo = _day(-2).add(const Duration(hours: 9));
+    final id = await db.taskDao.insertTask(
+      TaskTableCompanion.insert(
+        title: 'Renew passport',
+        plannedDate: Value(twoDaysAgo),
+      ),
+    );
+    await pumpHub(
+      tester,
+      today: [
+        _item('Renew passport', taskId: id, planned: twoDaysAgo, overdue: true),
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('things_let_go_overdue')));
+    await settle(tester);
+    expect((await db.taskDao.getTaskById(id))!.plannedDate, isNull);
+    expect(find.text('Moved 1 thing to Someday'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect((await db.taskDao.getTaskById(id))!.plannedDate, twoDaysAgo);
+    await unmount(tester);
+  });
+
+  test('busy days get up to three dots', () {
+    expect([0, 1, 2, 3, 5, 6, 40].map(loadDots), [0, 1, 1, 2, 2, 3, 3]);
+  });
+
+  testWidgets('the week strip shows how full today is', (tester) async {
+    for (final title in ['A', 'B', 'C']) {
+      await db.taskDao.insertTask(
+        TaskTableCompanion.insert(
+          title: title,
+          plannedDate: Value(_day(0).add(const Duration(hours: 10))),
+        ),
+      );
+    }
+    await pumpHub(tester);
+    final key = DateFormat('yyyy-MM-dd').format(_day(0));
+    expect(find.byKey(ValueKey('things_day_dots_${key}_2')), findsOneWidget);
     await unmount(tester);
   });
 

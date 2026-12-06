@@ -241,7 +241,9 @@ List<HistoryEntry> historyForDay(Iterable<Thought> all, DateTime day) {
     }
     final done = t.completedAt;
     if (t.isCompleted && done != null && _onDay(done, d)) {
-      final from = dayOf(t.createdAt) != d ? 'from ${_short(t.createdAt)}' : null;
+      final from = dayOf(t.createdAt) != d
+          ? 'from ${_short(t.createdAt)}'
+          : null;
       entries.add(HistoryEntry(t, HistoryKind.finished, note: from));
     }
     final archived = t.archivedAt;

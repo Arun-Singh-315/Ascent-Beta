@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../ai/riya_alert_effects.dart';
+import '../occurrences/dose_alarm_sync.dart';
 import '../providers/database_provider.dart';
 import 'reminder_alert_sync.dart';
 
@@ -26,6 +27,8 @@ final pendingReminderEffectsProvider = Provider<void>((ref) {
           dirty = false;
           await RiyaAlertEffects.device(db).syncPending();
           await ReminderAlertSync.device(db).sync(onlyPending: true);
+          // Dose alarms follow the logs; the week ahead rolls on resume.
+          await DoseAlarmSync.device(db).sync();
         } while (dirty && !disposed);
       } catch (_) {
         /* Persisted work survives platform failure. */
@@ -48,6 +51,13 @@ final pendingReminderEffectsProvider = Provider<void>((ref) {
           .listen((rows) {
             if (rows.isNotEmpty) request();
           });
+  final doses = db
+      .customSelect(
+        'SELECT 1',
+        readsFrom: {db.medicineLogTable, db.medicineTable},
+      )
+      .watch()
+      .listen((_) => request());
   final lifecycle = AppLifecycleListener(onResume: request);
   ref.onDispose(() {
     disposed = true;
@@ -55,5 +65,6 @@ final pendingReminderEffectsProvider = Provider<void>((ref) {
     lifecycle.dispose();
     unawaited(rows.cancel());
     unawaited(receipts.cancel());
+    unawaited(doses.cancel());
   });
 });

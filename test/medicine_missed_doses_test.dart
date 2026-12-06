@@ -44,10 +44,19 @@ void main() {
     }
   }
 
-  test('dose to-dos are recognised and read as medicine, not to-dos', () async {
-    await seed();
-    final tasks = await db.select(db.taskTable).get();
-    final dose = tasks.firstWhere((t) => t.title.endsWith('4:00 PM'));
+  test('old dose to-dos are recognised and read as medicine', () async {
+    // Doses used to be mirrored as to-dos; old rows still exist on devices.
+    final id = await db.taskDao.insertTask(
+      TaskTableCompanion.insert(
+        title: 'Iron (medicine) (1 tablet) — 4:00 PM',
+        notes: Value(
+          'After food • Medicine schedule for ${DateFormat('EEE, MMM d').format(now)}',
+        ),
+        plannedDate: Value(DateTime(now.year, now.month, now.day)),
+        priority: const Value('high'),
+      ),
+    );
+    final dose = (await db.taskDao.getTaskById(id))!;
     expect(MedicineService.isDoseTask(dose.title, dose.notes), isTrue);
     expect(
       MedicineService.isDoseTask('Buy medicine (medicine) (x)', ''),
@@ -55,7 +64,7 @@ void main() {
     );
     final item = upcomingItemFromTask(dose);
     expect(item.sourceType, 'medicine');
-    expect(item.title, anyOf('Iron', 'Omega 3'));
+    expect(item.title, 'Iron');
     expect(item.scheduledTime?.hour, 16);
     expect(item.priority, isNull);
   });
@@ -107,7 +116,7 @@ void main() {
     },
   );
 
-  testWidgets('one "Missed doses" line; the sheet clears it with Undo', (
+  testWidgets('one "Earlier doses" line; Start fresh hides it with Undo', (
     t,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -133,7 +142,7 @@ void main() {
       await t.pump();
     }
     expect(find.byKey(const ValueKey('missed_doses_row')), findsOneWidget);
-    expect(find.textContaining('12 doses since'), findsOneWidget);
+    expect(find.textContaining('12 doses not marked since'), findsOneWidget);
 
     await t.tap(find.byKey(const ValueKey('missed_doses_row')));
     await t.pumpAndSettle();

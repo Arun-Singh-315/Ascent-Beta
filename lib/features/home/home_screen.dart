@@ -26,6 +26,8 @@ import 'daily_checkin_card.dart';
 import '../../core/providers/time_tracking_provider.dart';
 import '../../core/streak/study_streak_provider.dart';
 import '../capture/capture_card.dart';
+import '../capture/capture_sheet.dart';
+import '../rituals/home_ritual_row.dart';
 import 'v7/home_airy.dart';
 import 'v7/home_header_v7.dart';
 import 'v7/home_life_v7.dart';
@@ -158,10 +160,25 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
   int? _welcomeBackDays;
   bool _heavierModulesReady = false;
 
+  /// The home-screen Capture widget opens Home with `mode=capture`.
+  void _maybeCapture() {
+    if (widget.notificationUri?.queryParameters['mode'] != 'capture') return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showCaptureSheet(context);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _HomeContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.notificationUri != widget.notificationUri) _maybeCapture();
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _maybeCapture();
     _homeScroll.addListener(_updateCompactHeader);
     final daysAway = ref.read(daysSinceLastOpenProvider);
     if (!_welcomeBackShownThisLaunch && daysAway >= 3 && daysAway < 999) {
@@ -325,6 +342,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                             CrossAxisAlignment.stretch,
                                         children: [
                                           HomeNowPanel(),
+                                          HomeRitualRow(),
                                           SizedBox(height: AppSpace.s12),
                                           HomeRingCards(),
                                         ],

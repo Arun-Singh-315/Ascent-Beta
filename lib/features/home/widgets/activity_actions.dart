@@ -16,6 +16,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 bool removesActivityFromTodayOnly(TodayActivityItem activity) =>
@@ -27,6 +28,7 @@ Future<void> completeActivityWithUndo(
   WidgetRef ref,
   TodayActivityItem activity,
 ) async {
+  if (activity.isDose) return takeDoseWithUndo(context, ref, activity);
   if (activity.linkedTaskId == null) return;
 
   if (activity.isLockedUntilScheduled) {
@@ -83,11 +85,98 @@ Future<void> completeActivityWithUndo(
   return;
 }
 
+/// Marks a dose taken through its log (the dose's only record), with Undo.
+Future<void> takeDoseWithUndo(
+  BuildContext context,
+  WidgetRef ref,
+  TodayActivityItem dose,
+) async {
+  final id = dose.doseLogId;
+  if (id == null) return;
+  if (dose.isLockedUntilScheduled) {
+    AscentSnackBar.show(context, message: 'You can take it once it is time.');
+    return;
+  }
+  final service = ref.read(medicineServiceProvider);
+  try {
+    await service.setDoses([id], true);
+    if (!context.mounted) return;
+    HapticFeedback.lightImpact();
+    showUndoSnackbar(
+      context,
+      message: '${dose.title} taken',
+      onUndo: () => service.setDoses([id], false),
+    );
+  } catch (_) {
+    if (context.mounted) {
+      AscentSnackBar.error(context, message: 'Could not update this dose.');
+    }
+  }
+}
+
+/// A dose's own menu: take, skip, snooze or open Your care. Doses have no
+/// to-do behind them, so to-do actions (move, star, edit) don't apply.
+Future<void> _showDoseActions(
+  BuildContext context,
+  WidgetRef ref,
+  TodayActivityItem dose,
+) async {
+  final id = dose.doseLogId!;
+  final done = dose.status == TodayActivityStatus.done;
+  final action = await showAscentActionMenu<String>(
+    context: context,
+    title: dose.title,
+    actions: [
+      if (!done) ...const [
+        AscentAction('take', 'Taken', AppIcons.checkCircleOutline, quick: true),
+        AscentAction('snooze', 'In 30 min', AppIcons.schedule, quick: true),
+        AscentAction('skip', 'Skip this dose', AppIcons.close),
+      ] else
+        const AscentAction('untake', 'Not taken', AppIcons.replay),
+      const AscentAction('open', 'Open your care', AppIcons.medication),
+    ],
+  );
+  if (action == null || !context.mounted) return;
+  final service = ref.read(medicineServiceProvider);
+  try {
+    switch (action) {
+      case 'take':
+        await takeDoseWithUndo(context, ref, dose);
+      case 'untake':
+        // A skipped dose reopens without touching stock; a taken one gives
+        // its stock back.
+        await service.unskipDose(id);
+        await service.setDoses([id], false);
+      case 'snooze':
+        await service.snoozeDose(id);
+        if (context.mounted) {
+          AscentSnackBar.show(context, message: 'We\'ll remind you in 30 min');
+        }
+      case 'skip':
+        await service.skipDose(id);
+        if (context.mounted) {
+          showUndoSnackbar(
+            context,
+            message: 'Skipped ${dose.title}',
+            onUndo: () => service.unskipDose(id),
+          );
+        }
+      case 'open':
+        await context.push('/medicine');
+    }
+  } catch (_) {
+    if (context.mounted) {
+      AscentSnackBar.error(context, message: 'Could not update this dose.');
+    }
+  }
+}
+
 Future<void> showActivityActions(
   BuildContext context,
   WidgetRef ref,
   TodayActivityItem activity,
 ) async {
+  if (activity.isDose) return _showDoseActions(context, ref, activity);
   final isDone = activity.status == TodayActivityStatus.done;
   final linked = activity.linkedTaskId != null;
   final movable = linked && !isDone && !activity.isDailyStanding;

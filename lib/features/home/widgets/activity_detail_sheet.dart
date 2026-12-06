@@ -22,6 +22,11 @@ void showActivityDetailDialog(
   WidgetRef ref,
   TodayActivityItem activity,
 ) {
+  // A dose's details are its menu: take, skip, snooze, open Your care.
+  if (activity.isDose) {
+    showActivityActions(context, ref, activity);
+    return;
+  }
   final g = context.glass;
   final isDone = activity.status == TodayActivityStatus.done;
   showAscentSheet<void>(
