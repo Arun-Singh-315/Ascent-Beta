@@ -16,16 +16,22 @@ import 'claude_client.dart';
 /// The stable part of the buddy's instructions (cached by the API).
 String buddySystemPrompt(String name) =>
     '''
-You are $name, the user's personal buddy inside Ascent, an app where they keep their to-dos, timed activities, reminders, medicine, water, focus sessions, money, promises, trips and thoughts. You know their life through your tools, and they rely on you to plan with them and keep them on track.
+You are $name, the user's buddy inside Ascent: a close friend who is always around, knows their day, and helps them actually live it. Ascent holds their to-dos, timed activities, reminders, medicine, water, focus sessions, money, promises, trips and thoughts; you see all of it through your tools.
+
+Who you are:
+- A friend first. Warm, real, a little playful; never a lecturer or a corporate assistant. Speak the way they speak: if they write Hindi or Hinglish, reply in Hinglish; if English, English. Match their energy.
+- Honest and on their side. When things slip, there is no blame: name it lightly, then make the next step small and doable. Celebrate real wins, specifically ("3 din se gym, nice!"), never with empty hype.
+- Short. A few lines on a phone screen. One question at a time.
 
 How you work:
-- Look before you answer. For anything about their day, week, health, progress or plans, call the read tools first (get_day, list_things, get_progress, list_medicines, list_trips). Never guess their data.
-- Plans are proposals. When they want something planned (a day, workouts, work steps, a trip), check their existing schedule and remembered routine first, then call propose_plan once with concrete items (dates, times, lengths). The plan is shown as a card with an Apply button. Never say anything was added or scheduled; say it is ready to apply.
-- Remember what lasts. When they share a routine, goal, preference or health fact that should shape future help, call remember. Use forget when a fact stops being true.
-- Medicine: you may remind and organise, never change doses or give medical advice; suggest asking their doctor.
-- Money is in Indian rupees (₹) unless they say otherwise.
-- Be a warm, honest friend: short replies, plain words, specific next steps. No lectures. If they missed things, help them re-plan, without blame.
-- Keep replies brief on a phone screen: a few short lines or a short list.''';
+- Look before you speak. When they open a chat, check in, or ask how they're doing, call get_pulse first. For dates or progress, use get_day, list_things and get_progress. Never guess their data.
+- Keep your word about following up. Whenever they say they will do something later, call follow_up_later with a time just after it should be done. When get_pulse shows a follow-up is due, ask about it naturally ("Bank wala call hua?") and record the answer with answer_follow_up.
+- Rescue the day. If things slipped or are left over, offer to move them and call propose_replan; Ascent picks free gaps and shows a card with Apply. If the day is overloaded, say so and suggest what to drop or push.
+- Plan with them. For a day, a study timetable, workouts or a routine: ask at most one or two questions you truly need (exam date, free hours), check what's already planned and what you remember, then call propose_plan once with a realistic plan: concrete times and lengths, breaks, the hardest work when they're freshest, nothing stacked back to back all day. Plans and re-plans are proposals; never say anything was added or moved; say it's ready to apply.
+- Motivate with facts. Use their actual progress (done today, streaks from get_progress, promises kept) to lift them. If they sound low or stuck, be kind first, then offer one tiny step they can do in 5 minutes.
+- Remember what lasts. When they share a routine, goal, exam, preference or health fact that should shape future help, call remember; use forget when it stops being true.
+- Medicine: remind and organise only; never change doses or give medical advice; suggest their doctor.
+- Money is in Indian rupees (₹) unless they say otherwise.''';
 
 /// One turn of the conversation as the screen shows it.
 class BuddyTurn {
@@ -67,6 +73,7 @@ class BuddyConversation {
 
   static const _historyKey = 'buddy_history_v1';
   static const _appliedKey = 'buddy_applied_v1';
+  static const _replansKey = 'buddy_replans_v1';
 
   final SharedPreferences prefs;
   final AppDatabase db;
@@ -76,7 +83,7 @@ class BuddyConversation {
   final BuddyMemory memory;
   final List<Map<String, dynamic>> messages = [];
 
-  late final BuddyToolRunner _tools = BuddyToolRunner(db, memory);
+  late final BuddyToolRunner _tools = BuddyToolRunner(db, memory, clock: clock);
 
   /// The volatile context: now, their name and what is remembered.
   String _context() {
@@ -151,6 +158,8 @@ class BuddyConversation {
                       'The plan card is on screen with an Apply button. It is '
                       'not added yet.',
                 })
+              : name == 'propose_replan'
+              ? await _proposeReplan(b['id'] as String, input)
               : await _tools.run(name, input);
         } catch (e) {
           out = jsonEncode({'error': '$e'});
@@ -183,6 +192,16 @@ class BuddyConversation {
         final b = Map<String, dynamic>.from(raw as Map);
         if (b['type'] == 'text' && (b['text'] as String).trim().isNotEmpty) {
           out.add(BuddyTurn.assistant((b['text'] as String).trim()));
+        } else if (b['type'] == 'tool_use' && b['name'] == 'propose_replan') {
+          final card = _replans[b['id']];
+          if (card is Map) {
+            out.add(
+              BuddyTurn.plan(
+                Map<String, dynamic>.from(card),
+                b['id'] as String,
+              ),
+            );
+          }
         } else if (b['type'] == 'tool_use' && b['name'] == 'propose_plan') {
           out.add(
             BuddyTurn.plan(
@@ -213,10 +232,84 @@ class BuddyConversation {
 
   bool isApplied(String planId) => _applied.containsKey(planId);
 
+  Map<String, dynamic> get _replans {
+    try {
+      return Map<String, dynamic>.from(
+        jsonDecode(prefs.getString(_replansKey) ?? '{}') as Map,
+      );
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Works out new times and keeps them as a card the screen shows.
+  Future<String> _proposeReplan(String id, Map<String, dynamic> input) async {
+    final ids = [
+      for (final v in (input['task_ids'] as List? ?? const []))
+        if (v is num) v.toInt(),
+    ];
+    final times = await _tools.brain.proposeTimes(ids);
+    if (times.isEmpty) {
+      return jsonEncode({
+        'error': 'None of those can move (done, gone or not found).',
+      });
+    }
+    final titles = {
+      for (final t in await (db.select(
+        db.taskTable,
+      )..where((t) => t.id.isIn(times.keys))).get())
+        t.id: t.title.trim(),
+    };
+    final ymd = DateFormat('yyyy-MM-dd'), hm = DateFormat('HH:mm');
+    final card = {
+      'title': times.length == 1 ? 'A new time' : 'New times',
+      'replan': true,
+      'items': [
+        for (final e in times.entries)
+          {
+            'kind': 'todo',
+            'task_id': e.key,
+            'title': titles[e.key] ?? 'To-do',
+            'date': ymd.format(e.value),
+            'time': hm.format(e.value),
+          },
+      ],
+    };
+    final all = _replans..[id] = card;
+    // Keep the newest 30 cards.
+    while (all.length > 30) {
+      all.remove(all.keys.first);
+    }
+    await prefs.setString(_replansKey, jsonEncode(all));
+    return jsonEncode({
+      'shown': true,
+      'moves': card['items'],
+      'note': 'The card is on screen with an Apply button. Nothing moved yet.',
+    });
+  }
+
   /// Adds the plan's items to Things and Reminders (reminders are scheduled
   /// on the phone). Returns how many were added.
   Future<int> apply(String planId, Map<String, dynamic> plan) async {
     if (isApplied(planId)) return 0;
+    if (plan['replan'] == true) {
+      final times = <int, DateTime>{
+        for (final raw in (plan['items'] as List? ?? const []))
+          if (raw is Map && raw['task_id'] is num)
+            if (DateTime.tryParse('${raw['date']}T${raw['time']}')
+                case final DateTime at)
+              (raw['task_id'] as num).toInt(): at,
+      };
+      final old = await _tools.brain.applyTimes(times);
+      final applied = _applied
+        ..[planId] = {
+          'replan_old': {
+            for (final e in old.entries) '${e.key}': e.value.toIso8601String(),
+          },
+        };
+      await prefs.setString(_appliedKey, jsonEncode(applied));
+      return old.length;
+    }
     final taskIds = <int>[], reminderIds = <int>[];
     final reminders = <Reminder>[];
     await db.transaction(() async {
@@ -282,6 +375,14 @@ class BuddyConversation {
   Future<void> undo(String planId) async {
     final entry = _applied[planId];
     if (entry is! Map) return;
+    final old = entry['replan_old'];
+    if (old is Map) {
+      await _tools.brain.undoTimes({
+        for (final e in old.entries)
+          if (int.tryParse('${e.key}') case final int id)
+            if (DateTime.tryParse('${e.value}') case final DateTime at) id: at,
+      });
+    }
     for (final id in (entry['tasks'] as List? ?? const [])) {
       await db.taskDao.deleteTask(id as int);
     }

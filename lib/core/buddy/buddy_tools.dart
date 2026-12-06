@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/app_database.dart';
 import '../promises/promise_service.dart';
 import '../travel/travel_service.dart';
+import 'buddy_follow_ups.dart';
+import 'buddy_pulse.dart';
 
 /// What the buddy can do. Read tools answer from the phone's own data;
 /// memory tools keep facts the user shared; propose_plan only *shows* a
@@ -151,6 +153,91 @@ const buddyTools = <Map<String, dynamic>>[
       'additionalProperties': false,
     },
   },
+  {
+    'name': 'get_pulse',
+    'description':
+        'Right now at a glance: what slipped by today (timed to-dos past '
+        'their time), to-dos left over from earlier days, doses waiting, '
+        'water so far against the goal, what is next, how many are done, '
+        'and follow-ups that are due. Call it first whenever they open a '
+        'chat, check in, or ask how they are doing.',
+    'input_schema': {
+      'type': 'object',
+      'properties': {},
+      'additionalProperties': false,
+    },
+  },
+  {
+    'name': 'follow_up_later',
+    'description':
+        'Remember to ask how something went. Use it whenever they say they '
+        'will do something ("I\'ll study at 7", "kal bank call karunga"). '
+        'ask_at is a little after it should be done. Link task_id when it '
+        'is one of their to-dos.',
+    'input_schema': {
+      'type': 'object',
+      'properties': {
+        'what': {
+          'type': 'string',
+          'description': 'Short, in their words: "Call the bank"',
+        },
+        'ask_at': {'type': 'string', 'description': 'YYYY-MM-DDTHH:MM'},
+        'task_id': {'type': 'integer'},
+      },
+      'required': ['what', 'ask_at'],
+      'additionalProperties': false,
+    },
+  },
+  {
+    'name': 'list_follow_ups',
+    'description': 'Everything you said you would ask them about, still open.',
+    'input_schema': {
+      'type': 'object',
+      'properties': {},
+      'additionalProperties': false,
+    },
+  },
+  {
+    'name': 'answer_follow_up',
+    'description':
+        'Record how a follow-up went once they tell you: done, not_yet '
+        '(give ask_again_at to ask again later) or dropped.',
+    'input_schema': {
+      'type': 'object',
+      'properties': {
+        'id': {'type': 'string'},
+        'status': {
+          'type': 'string',
+          'enum': ['done', 'not_yet', 'dropped'],
+        },
+        'note': {'type': 'string'},
+        'ask_again_at': {'type': 'string', 'description': 'YYYY-MM-DDTHH:MM'},
+      },
+      'required': ['id', 'status'],
+      'additionalProperties': false,
+    },
+  },
+  {
+    'name': 'propose_replan',
+    'description':
+        'Find new times for to-dos that slipped or are left over (task ids '
+        'from get_pulse). Ascent picks the earliest free gaps, never on top '
+        'of other plans, and shows a card with an Apply button. Nothing '
+        'moves until they tap Apply; never say it was moved.',
+    'input_schema': {
+      'type': 'object',
+      'properties': {
+        'task_ids': {
+          'type': 'array',
+          'items': {'type': 'integer'},
+          'minItems': 1,
+          'maxItems': 20,
+        },
+      },
+      'required': ['task_ids'],
+      'additionalProperties': false,
+    },
+  },
 ];
 
 /// One remembered fact.
@@ -229,9 +316,14 @@ DateTime? _date(Object? v) => v is String
 /// Runs the read and memory tools against the phone's database.
 /// propose_plan is handled by the screen (it shows a card).
 class BuddyToolRunner {
-  BuddyToolRunner(this.db, this.memory);
+  BuddyToolRunner(this.db, this.memory, {DateTime Function()? clock})
+    : brain = BuddyBrain(db, clock: clock);
   final AppDatabase db;
   final BuddyMemory memory;
+  final BuddyBrain brain;
+
+  static DateTime? _at(Object? v) =>
+      v is String ? DateTime.tryParse(v.trim().replaceFirst(' ', 'T')) : null;
 
   Future<String> run(String name, Map<String, dynamic> input) async {
     switch (name) {
@@ -282,6 +374,42 @@ class BuddyToolRunner {
               'spent': t.expenses.fold<double>(0, (a, e) => a + e.amount),
             },
         ]);
+      case 'get_pulse':
+        return jsonEncode(pulseJson(await brain.pulse()));
+      case 'follow_up_later':
+        final what = (input['what'] as String? ?? '').trim();
+        final at = _at(input['ask_at']);
+        if (what.isEmpty || at == null) {
+          return _error('what and ask_at (YYYY-MM-DDTHH:MM) are needed');
+        }
+        final row = await brain.followUps.add(
+          what.length > 200 ? what.substring(0, 200) : what,
+          at,
+          taskId: (input['task_id'] as num?)?.toInt(),
+        );
+        return jsonEncode({'saved': row.id, 'ask_at': _stamp(at)});
+      case 'list_follow_ups':
+        return jsonEncode([
+          for (final f in await brain.followUps.open())
+            {'id': f.id, 'what': f.what, 'ask_at': _stamp(f.dueAt)},
+        ]);
+      case 'answer_follow_up':
+        final status = switch (input['status']) {
+          'done' => FollowUpStatus.done,
+          'not_yet' => FollowUpStatus.notYet,
+          'dropped' => FollowUpStatus.dropped,
+          _ => null,
+        };
+        if (status == null) {
+          return _error('status must be done, not_yet or dropped');
+        }
+        final before = await brain.followUps.answer(
+          input['id'] as String? ?? '',
+          status,
+          note: input['note'] as String?,
+          askAgainAt: _at(input['ask_again_at']),
+        );
+        return jsonEncode({'updated': before != null});
       case 'remember':
         final fact = (input['fact'] as String? ?? '').trim();
         if (fact.isEmpty) return _error('fact is empty');
@@ -298,6 +426,38 @@ class BuddyToolRunner {
   }
 
   static String _error(String m) => jsonEncode({'error': m});
+  static String _stamp(DateTime d) =>
+      DateFormat("yyyy-MM-dd'T'HH:mm").format(d);
+
+  /// The pulse in the shape the model reads.
+  static Map<String, dynamic> pulseJson(BuddyPulse p) {
+    Map<String, dynamic> task(PulseTask t) => {
+      'id': t.id,
+      'title': t.title,
+      if (t.at != null) 'time': _hm.format(t.at!),
+      if (t.minutes != null) 'minutes': t.minutes,
+      if (t.daysLate > 0) 'days_late': t.daysLate,
+    };
+    final next = p.nextUp;
+    return {
+      'now': _stamp(p.now),
+      'done_today': p.done,
+      'left_today': p.open,
+      'slipped': [for (final t in p.slipped) task(t)],
+      'left_from_earlier_days': [for (final t in p.late.take(15)) task(t)],
+      'next': next == null ? null : task(next),
+      'doses_waiting': [
+        for (final d in p.dosesWaiting)
+          {'name': d.name, 'time': _hm.format(d.at)},
+      ],
+      'water_ml': p.waterMl,
+      'water_goal_ml': p.waterGoal,
+      'follow_ups_due': [
+        for (final f in p.followUps)
+          {'id': f.id, 'what': f.what, 'ask_at': _stamp(f.dueAt)},
+      ],
+    };
+  }
 
   Future<Map<String, dynamic>> _day(DateTime day) async {
     final start = DateTime(day.year, day.month, day.day);

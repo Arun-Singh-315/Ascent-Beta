@@ -28797,6 +28797,568 @@ class PromiseTableCompanion extends UpdateCompanion<PromiseRow> {
   }
 }
 
+class $BuddyFollowUpTableTable extends BuddyFollowUpTable
+    with TableInfo<$BuddyFollowUpTableTable, BuddyFollowUpRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BuddyFollowUpTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _whatMeta = const VerificationMeta('what');
+  @override
+  late final GeneratedColumn<String> what = GeneratedColumn<String>(
+    'what',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dueAtMeta = const VerificationMeta('dueAt');
+  @override
+  late final GeneratedColumn<DateTime> dueAt = GeneratedColumn<DateTime>(
+    'due_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<int> taskId = GeneratedColumn<int>(
+    'task_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('open'),
+  );
+  static const VerificationMeta _answerMeta = const VerificationMeta('answer');
+  @override
+  late final GeneratedColumn<String> answer = GeneratedColumn<String>(
+    'answer',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    what,
+    dueAt,
+    taskId,
+    status,
+    answer,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'buddy_follow_ups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BuddyFollowUpRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('what')) {
+      context.handle(
+        _whatMeta,
+        what.isAcceptableOrUnknown(data['what']!, _whatMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_whatMeta);
+    }
+    if (data.containsKey('due_at')) {
+      context.handle(
+        _dueAtMeta,
+        dueAt.isAcceptableOrUnknown(data['due_at']!, _dueAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dueAtMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('answer')) {
+      context.handle(
+        _answerMeta,
+        answer.isAcceptableOrUnknown(data['answer']!, _answerMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BuddyFollowUpRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BuddyFollowUpRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      what: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}what'],
+      )!,
+      dueAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}due_at'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}task_id'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      answer: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}answer'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $BuddyFollowUpTableTable createAlias(String alias) {
+    return $BuddyFollowUpTableTable(attachedDatabase, alias);
+  }
+}
+
+class BuddyFollowUpRow extends DataClass
+    implements Insertable<BuddyFollowUpRow> {
+  final String id;
+
+  /// In their words, short: "Call the bank".
+  final String what;
+
+  /// When to ask how it went.
+  final DateTime dueAt;
+
+  /// The to-do it belongs to, when there is one.
+  final int? taskId;
+
+  /// 'open', 'done', 'notYet' (moved on) or 'dropped'.
+  final String status;
+
+  /// What they said when asked ("did half"), if anything.
+  final String? answer;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const BuddyFollowUpRow({
+    required this.id,
+    required this.what,
+    required this.dueAt,
+    this.taskId,
+    required this.status,
+    this.answer,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['what'] = Variable<String>(what);
+    map['due_at'] = Variable<DateTime>(dueAt);
+    if (!nullToAbsent || taskId != null) {
+      map['task_id'] = Variable<int>(taskId);
+    }
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || answer != null) {
+      map['answer'] = Variable<String>(answer);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  BuddyFollowUpTableCompanion toCompanion(bool nullToAbsent) {
+    return BuddyFollowUpTableCompanion(
+      id: Value(id),
+      what: Value(what),
+      dueAt: Value(dueAt),
+      taskId: taskId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(taskId),
+      status: Value(status),
+      answer: answer == null && nullToAbsent
+          ? const Value.absent()
+          : Value(answer),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory BuddyFollowUpRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BuddyFollowUpRow(
+      id: serializer.fromJson<String>(json['id']),
+      what: serializer.fromJson<String>(json['what']),
+      dueAt: serializer.fromJson<DateTime>(json['dueAt']),
+      taskId: serializer.fromJson<int?>(json['taskId']),
+      status: serializer.fromJson<String>(json['status']),
+      answer: serializer.fromJson<String?>(json['answer']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'what': serializer.toJson<String>(what),
+      'dueAt': serializer.toJson<DateTime>(dueAt),
+      'taskId': serializer.toJson<int?>(taskId),
+      'status': serializer.toJson<String>(status),
+      'answer': serializer.toJson<String?>(answer),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  BuddyFollowUpRow copyWith({
+    String? id,
+    String? what,
+    DateTime? dueAt,
+    Value<int?> taskId = const Value.absent(),
+    String? status,
+    Value<String?> answer = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => BuddyFollowUpRow(
+    id: id ?? this.id,
+    what: what ?? this.what,
+    dueAt: dueAt ?? this.dueAt,
+    taskId: taskId.present ? taskId.value : this.taskId,
+    status: status ?? this.status,
+    answer: answer.present ? answer.value : this.answer,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  BuddyFollowUpRow copyWithCompanion(BuddyFollowUpTableCompanion data) {
+    return BuddyFollowUpRow(
+      id: data.id.present ? data.id.value : this.id,
+      what: data.what.present ? data.what.value : this.what,
+      dueAt: data.dueAt.present ? data.dueAt.value : this.dueAt,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      status: data.status.present ? data.status.value : this.status,
+      answer: data.answer.present ? data.answer.value : this.answer,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BuddyFollowUpRow(')
+          ..write('id: $id, ')
+          ..write('what: $what, ')
+          ..write('dueAt: $dueAt, ')
+          ..write('taskId: $taskId, ')
+          ..write('status: $status, ')
+          ..write('answer: $answer, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    what,
+    dueAt,
+    taskId,
+    status,
+    answer,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BuddyFollowUpRow &&
+          other.id == this.id &&
+          other.what == this.what &&
+          other.dueAt == this.dueAt &&
+          other.taskId == this.taskId &&
+          other.status == this.status &&
+          other.answer == this.answer &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class BuddyFollowUpTableCompanion extends UpdateCompanion<BuddyFollowUpRow> {
+  final Value<String> id;
+  final Value<String> what;
+  final Value<DateTime> dueAt;
+  final Value<int?> taskId;
+  final Value<String> status;
+  final Value<String?> answer;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const BuddyFollowUpTableCompanion({
+    this.id = const Value.absent(),
+    this.what = const Value.absent(),
+    this.dueAt = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.answer = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BuddyFollowUpTableCompanion.insert({
+    required String id,
+    required String what,
+    required DateTime dueAt,
+    this.taskId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.answer = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       what = Value(what),
+       dueAt = Value(dueAt),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<BuddyFollowUpRow> custom({
+    Expression<String>? id,
+    Expression<String>? what,
+    Expression<DateTime>? dueAt,
+    Expression<int>? taskId,
+    Expression<String>? status,
+    Expression<String>? answer,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (what != null) 'what': what,
+      if (dueAt != null) 'due_at': dueAt,
+      if (taskId != null) 'task_id': taskId,
+      if (status != null) 'status': status,
+      if (answer != null) 'answer': answer,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BuddyFollowUpTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? what,
+    Value<DateTime>? dueAt,
+    Value<int?>? taskId,
+    Value<String>? status,
+    Value<String?>? answer,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return BuddyFollowUpTableCompanion(
+      id: id ?? this.id,
+      what: what ?? this.what,
+      dueAt: dueAt ?? this.dueAt,
+      taskId: taskId ?? this.taskId,
+      status: status ?? this.status,
+      answer: answer ?? this.answer,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (what.present) {
+      map['what'] = Variable<String>(what.value);
+    }
+    if (dueAt.present) {
+      map['due_at'] = Variable<DateTime>(dueAt.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<int>(taskId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (answer.present) {
+      map['answer'] = Variable<String>(answer.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BuddyFollowUpTableCompanion(')
+          ..write('id: $id, ')
+          ..write('what: $what, ')
+          ..write('dueAt: $dueAt, ')
+          ..write('taskId: $taskId, ')
+          ..write('status: $status, ')
+          ..write('answer: $answer, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PromiseCheckInTableTable extends PromiseCheckInTable
     with TableInfo<$PromiseCheckInTableTable, PromiseCheckInRow> {
   @override
@@ -39084,6 +39646,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PlanCollectionItemTableTable planCollectionItemTable =
       $PlanCollectionItemTableTable(this);
   late final $PromiseTableTable promiseTable = $PromiseTableTable(this);
+  late final $BuddyFollowUpTableTable buddyFollowUpTable =
+      $BuddyFollowUpTableTable(this);
   late final $PromiseCheckInTableTable promiseCheckInTable =
       $PromiseCheckInTableTable(this);
   late final $TripTableTable tripTable = $TripTableTable(this);
@@ -39211,6 +39775,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     planCollectionTable,
     planCollectionItemTable,
     promiseTable,
+    buddyFollowUpTable,
     promiseCheckInTable,
     tripTable,
     tripPersonTable,
@@ -61158,6 +61723,306 @@ typedef $$PromiseTableTableProcessedTableManager =
       PromiseRow,
       PrefetchHooks Function()
     >;
+typedef $$BuddyFollowUpTableTableCreateCompanionBuilder =
+    BuddyFollowUpTableCompanion Function({
+      required String id,
+      required String what,
+      required DateTime dueAt,
+      Value<int?> taskId,
+      Value<String> status,
+      Value<String?> answer,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$BuddyFollowUpTableTableUpdateCompanionBuilder =
+    BuddyFollowUpTableCompanion Function({
+      Value<String> id,
+      Value<String> what,
+      Value<DateTime> dueAt,
+      Value<int?> taskId,
+      Value<String> status,
+      Value<String?> answer,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$BuddyFollowUpTableTableFilterComposer
+    extends Composer<_$AppDatabase, $BuddyFollowUpTableTable> {
+  $$BuddyFollowUpTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get what => $composableBuilder(
+    column: $table.what,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dueAt => $composableBuilder(
+    column: $table.dueAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get answer => $composableBuilder(
+    column: $table.answer,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BuddyFollowUpTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $BuddyFollowUpTableTable> {
+  $$BuddyFollowUpTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get what => $composableBuilder(
+    column: $table.what,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get dueAt => $composableBuilder(
+    column: $table.dueAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get answer => $composableBuilder(
+    column: $table.answer,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BuddyFollowUpTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BuddyFollowUpTableTable> {
+  $$BuddyFollowUpTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get what =>
+      $composableBuilder(column: $table.what, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get dueAt =>
+      $composableBuilder(column: $table.dueAt, builder: (column) => column);
+
+  GeneratedColumn<int> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get answer =>
+      $composableBuilder(column: $table.answer, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$BuddyFollowUpTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BuddyFollowUpTableTable,
+          BuddyFollowUpRow,
+          $$BuddyFollowUpTableTableFilterComposer,
+          $$BuddyFollowUpTableTableOrderingComposer,
+          $$BuddyFollowUpTableTableAnnotationComposer,
+          $$BuddyFollowUpTableTableCreateCompanionBuilder,
+          $$BuddyFollowUpTableTableUpdateCompanionBuilder,
+          (
+            BuddyFollowUpRow,
+            BaseReferences<
+              _$AppDatabase,
+              $BuddyFollowUpTableTable,
+              BuddyFollowUpRow
+            >,
+          ),
+          BuddyFollowUpRow,
+          PrefetchHooks Function()
+        > {
+  $$BuddyFollowUpTableTableTableManager(
+    _$AppDatabase db,
+    $BuddyFollowUpTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BuddyFollowUpTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BuddyFollowUpTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BuddyFollowUpTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> what = const Value.absent(),
+                Value<DateTime> dueAt = const Value.absent(),
+                Value<int?> taskId = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> answer = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BuddyFollowUpTableCompanion(
+                id: id,
+                what: what,
+                dueAt: dueAt,
+                taskId: taskId,
+                status: status,
+                answer: answer,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String what,
+                required DateTime dueAt,
+                Value<int?> taskId = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> answer = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BuddyFollowUpTableCompanion.insert(
+                id: id,
+                what: what,
+                dueAt: dueAt,
+                taskId: taskId,
+                status: status,
+                answer: answer,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BuddyFollowUpTableTable, BuddyFollowUpRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $BuddyFollowUpTableTable,
+                    BuddyFollowUpRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BuddyFollowUpTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BuddyFollowUpTableTable,
+      BuddyFollowUpRow,
+      $$BuddyFollowUpTableTableFilterComposer,
+      $$BuddyFollowUpTableTableOrderingComposer,
+      $$BuddyFollowUpTableTableAnnotationComposer,
+      $$BuddyFollowUpTableTableCreateCompanionBuilder,
+      $$BuddyFollowUpTableTableUpdateCompanionBuilder,
+      (
+        BuddyFollowUpRow,
+        BaseReferences<
+          _$AppDatabase,
+          $BuddyFollowUpTableTable,
+          BuddyFollowUpRow
+        >,
+      ),
+      BuddyFollowUpRow,
+      PrefetchHooks Function()
+    >;
 typedef $$PromiseCheckInTableTableCreateCompanionBuilder =
     PromiseCheckInTableCompanion Function({
       required String id,
@@ -66396,6 +67261,8 @@ class $AppDatabaseManager {
       );
   $$PromiseTableTableTableManager get promiseTable =>
       $$PromiseTableTableTableManager(_db, _db.promiseTable);
+  $$BuddyFollowUpTableTableTableManager get buddyFollowUpTable =>
+      $$BuddyFollowUpTableTableTableManager(_db, _db.buddyFollowUpTable);
   $$PromiseCheckInTableTableTableManager get promiseCheckInTable =>
       $$PromiseCheckInTableTableTableManager(_db, _db.promiseCheckInTable);
   $$TripTableTableTableManager get tripTable =>
