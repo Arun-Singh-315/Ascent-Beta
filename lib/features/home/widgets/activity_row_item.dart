@@ -21,6 +21,7 @@ import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/swipe_hint.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -127,16 +128,14 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
         return _onSwipeLeft();
       },
       onDismissed: (_) => _deleteWithUndo(),
-      background: _swipeBackground(
-        context,
-        alignment: Alignment.centerLeft,
+      background: SwipeHint(
+        leading: true,
         color: context.doneInk,
         icon: AppIcons.checkCircle,
         label: 'Complete',
       ),
-      secondaryBackground: _swipeBackground(
-        context,
-        alignment: Alignment.centerRight,
+      secondaryBackground: SwipeHint(
+        leading: false,
         color: context.isDark
             ? SharedControlColors.actionBlueDark
             : SharedControlColors.actionBlue,
@@ -303,40 +302,6 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
         );
       }
     }
-  }
-
-  static Widget _swipeBackground(
-    BuildContext context, {
-    required Alignment alignment,
-    required Color color,
-    required IconData icon,
-    required String label,
-  }) {
-    final leading = alignment == Alignment.centerLeft;
-    final content = [
-      Icon(icon, color: color, size: 20),
-      const SizedBox(width: 6),
-      Text(label, style: AscentTextStyles.labelMedium.copyWith(color: color)),
-    ];
-    return Container(
-      alignment: alignment,
-      padding: EdgeInsets.only(
-        left: leading ? AppSpace.s16 : 0,
-        right: leading ? 0 : AppSpace.s16,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: context.isDark ? 0.20 : 0.12),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: alignment,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: leading ? content : content.reversed.toList(),
-        ),
-      ),
-    );
   }
 
   @override
