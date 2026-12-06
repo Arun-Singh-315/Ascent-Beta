@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -261,6 +262,16 @@ class _DayReviewScreenState extends ConsumerState<DayReviewScreen> {
               expanded: true,
               onPressed: _close,
             ),
+            // Sunday evening: the week is done, so offer the summary.
+            if (DateTime.now().weekday == DateTime.sunday) ...[
+              const SizedBox(height: AppSpace.s8),
+              AscentButton.ghost(
+                key: const ValueKey('day_review_week'),
+                label: 'See your week',
+                expanded: true,
+                onPressed: () => context.push('/week'),
+              ),
+            ],
           ],
         ),
       ),
