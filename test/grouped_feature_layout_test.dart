@@ -76,7 +76,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Notifications disabled'), findsOneWidget);
       expect(find.text('Enable notifications'), findsOneWidget);
-      expect(find.text('No Reminders Yet'), findsOneWidget);
+      expect(find.text('Nothing to remember yet'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();

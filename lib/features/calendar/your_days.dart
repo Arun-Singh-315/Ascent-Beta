@@ -8,6 +8,7 @@ import '../../app/app_navigation.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
+import '../../core/medicine/medicine_service.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/utils/human_time.dart';
 import '../../shared/icons/app_icons.dart';
@@ -109,6 +110,9 @@ Future<void> showYourDays(BuildContext context, {DateTime? day}) =>
 int _key(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
 
 /// What one day holds, for the dots under its date.
+bool _isDose(Reminder r) =>
+    MedicineService.isDoseReminder(r.title, r.linkedTaskId);
+
 class _Marks {
   int things = 0, done = 0, reminders = 0, thoughts = 0;
   bool get any => things + reminders + thoughts > 0;
@@ -248,7 +252,8 @@ class _YourDaysScreenState extends ConsumerState<YourDaysScreen> {
       if (x.actualCompletedDate != null) k.done++;
     }
     for (final r in reminders) {
-      if (r.isActive) at(r.scheduledAt).reminders++;
+      // Dose alarms are counted as doses, not as reminders.
+      if (r.isActive && !_isDose(r)) at(r.scheduledAt).reminders++;
     }
     for (final x in thoughts) {
       at(calendarDayOf(x)).thoughts++;
@@ -632,9 +637,15 @@ class _DayAgenda extends StatelessWidget {
         )
         .toList();
     final done = dayTasks.where((x) => x.actualCompletedDate != null).length;
-    final dayReminders = reminders
+    final allDayReminders = reminders
         .where((r) => _same(r.scheduledAt, day))
         .toList();
+    final dayReminders = allDayReminders.where((r) => !_isDose(r)).toList();
+    // Dose alarms collapse into one row per time slot ("Medicine · 3 doses").
+    final doseSlots = <DateTime, List<Reminder>>{};
+    for (final r in allDayReminders.where(_isDose)) {
+      doseSlots.putIfAbsent(r.scheduledAt, () => []).add(r);
+    }
     final dayThoughts = thoughts
         .where((x) => _same(calendarDayOf(x), day))
         .toList();
@@ -731,6 +742,20 @@ class _DayAgenda extends StatelessWidget {
                 title: r.title,
                 done: !r.isActive,
                 onTap: () => context.open('/reminders?reminder=${r.id}'),
+              ),
+            ),
+          for (final MapEntry(key: at, value: slot) in doseSlots.entries)
+            (
+              at,
+              _AgendaRow(
+                time: timeF.format(at),
+                tint: t.care,
+                icon: AppIcons.medication,
+                title: slot.length == 1
+                    ? 'Medicine · 1 dose'
+                    : 'Medicine · ${slot.length} doses',
+                done: slot.every((r) => !r.isActive),
+                onTap: () => context.open('/medicine'),
               ),
             ),
         ]..sort((a, b) {

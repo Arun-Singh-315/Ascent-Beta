@@ -194,6 +194,9 @@ const riyaWorkspaceCapabilities = <RiyaCapability>[
   ),
 ];
 
+/// Generated medicine-dose to-dos ("Iron (medicine) (1 tablet) — 8:00 AM").
+const _doseLike = '% (medicine) (%';
+
 class RiyaWorkspaceActions {
   RiyaWorkspaceActions(this.db, this.clock, {this.external});
   final AppDatabase db;
@@ -390,10 +393,13 @@ class RiyaWorkspaceActions {
         final rows =
             await (db.select(db.taskTable)
                   ..where(
-                    (t) => scope == 'all'
-                        ? const Constant(true)
-                        : t.plannedDate.isBiggerOrEqualValue(from) &
-                              t.plannedDate.isSmallerThanValue(to),
+                    (t) =>
+                        // Medicine doses are not to-dos; they get one line.
+                        t.title.like(_doseLike).not() &
+                        (scope == 'all'
+                            ? const Constant(true)
+                            : t.plannedDate.isBiggerOrEqualValue(from) &
+                                  t.plannedDate.isSmallerThanValue(to)),
                   )
                   ..orderBy([
                     (t) => OrderingTerm.desc(t.createdAt),
@@ -401,10 +407,27 @@ class RiyaWorkspaceActions {
                   ])
                   ..limit(4, offset: a['offset'] as int? ?? 0))
                 .get();
+        final doses = scope == 'all'
+            ? const <Task>[]
+            : await (db.select(db.taskTable)..where(
+                    (t) =>
+                        t.title.like(_doseLike) &
+                        t.plannedDate.isBiggerOrEqualValue(from) &
+                        t.plannedDate.isSmallerThanValue(to),
+                  ))
+                  .get();
+        final dosesTaken = doses
+            .where((t) => t.actualCompletedDate != null)
+            .length;
+        final doseLine = doses.isEmpty
+            ? ''
+            : '\nMedicine: $dosesTaken of ${doses.length} '
+                  '${doses.length == 1 ? 'dose' : 'doses'} taken.';
         return RiyaResult(
-          rows.isEmpty
-              ? 'No tasks for $scope.'
-              : 'Tasks · $scope:\n${rows.take(3).map((t) => '#${t.id} ${t.actualCompletedDate == null ? '•' : '✓'} ${_excerpt(t.title)}').join('\n')}',
+          (rows.isEmpty
+                  ? 'No tasks for $scope.'
+                  : 'Tasks · $scope:\n${rows.take(3).map((t) => '#${t.id} ${t.actualCompletedDate == null ? '•' : '✓'} ${_excerpt(t.title)}').join('\n')}') +
+              doseLine,
           route,
           records: [
             for (final task in rows.take(3)) {'type': 'tasks', 'id': task.id},
@@ -414,6 +437,7 @@ class RiyaWorkspaceActions {
             'Tasks tomorrow',
             'All tasks',
             if (rows.length > 3) 'More tasks',
+            if (doses.isNotEmpty) 'What are my medicines today?',
           ],
         );
       case 'tasks.edit':
