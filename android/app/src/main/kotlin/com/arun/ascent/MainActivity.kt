@@ -115,6 +115,18 @@ class MainActivity : FlutterFragmentActivity() {
             } catch (e: Exception) { result.error("group_unavailable", e.message, null) }
         }
         NotificationGroups.refresh(this)
+        // Home-screen widgets: the app sends snapshots and collects water taps.
+        val widgets = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/home-widgets")
+        AscentWidgets.channel = widgets
+        widgets.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "update" -> { AscentWidgets.update(this, call.argument<String>("json")!!); result.success(null) }
+                    "drainWater" -> result.success(AscentWidgets.drainWater(this))
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) { result.error("widgets_unavailable", e.message, null) }
+        }
         // Share text straight into WhatsApp (or WhatsApp Business); false
         // when neither is installed, so Dart falls back to the share sheet.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/whatsapp").setMethodCallHandler { call, result ->
