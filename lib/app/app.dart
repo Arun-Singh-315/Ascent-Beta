@@ -1,5 +1,6 @@
 import 'workspace_lifecycle.dart';
 import '../core/notifications/things_check_ins_provider.dart';
+import '../core/health/health_providers.dart';
 import '../core/security/app_lock_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +22,7 @@ class AscentApp extends ConsumerWidget {
     ref.watch(pendingReminderEffectsProvider);
     ref.watch(thingsCheckInsProvider);
     ref.watch(homeWidgetSyncProvider);
+    ref.watch(healthWaterSyncProvider);
 
     return MaterialApp.router(
       title: 'Ascent',

@@ -112,6 +112,13 @@ const youGroups = [
       route: '/history',
     ),
     YouEntry(
+      icon: AppIcons.favoriteOutline,
+      tint: PillarTints.live,
+      title: 'Health Connect',
+      subtitle: 'Steps and sleep in, water out',
+      route: '/health',
+    ),
+    YouEntry(
       icon: AppIcons.insights,
       tint: PillarTints.plan,
       title: 'Your week',

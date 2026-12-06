@@ -9,6 +9,7 @@ import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/shared_control_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
+import '../../core/health/health_providers.dart';
 import '../../core/insights/weekly_insights.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/icons/app_icons.dart';
@@ -21,7 +22,12 @@ import '../../shared/widgets/skeleton_shimmer.dart';
 import '../money/money_format.dart';
 
 final weekServiceProvider = Provider<WeekService>(
-  (ref) => WeekService(ref.watch(databaseProvider)),
+  (ref) => WeekService(
+    ref.watch(databaseProvider),
+    health: ref.watch(healthOnProvider)
+        ? ref.watch(healthConnectProvider)
+        : null,
+  ),
 );
 
 /// The numbers for a week [offset] weeks back (0 = this week so far) and
@@ -65,6 +71,13 @@ class _YourWeekScreenState extends ConsumerState<YourWeekScreen> {
       'Water',
       '/hydration',
     ),
+    WeekArea.steps => (
+      AppIcons.directionsWalk,
+      PillarTints.live,
+      'Steps',
+      '/health',
+    ),
+    WeekArea.sleep => (AppIcons.bedtime, PillarTints.plan, 'Sleep', '/health'),
     WeekArea.focus => (AppIcons.timer, PillarTints.grow, 'Focus', '/focus'),
     WeekArea.money => (AppIcons.payments, PillarTints.money, 'Money', '/money'),
     WeekArea.promises => (
