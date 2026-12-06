@@ -68,7 +68,6 @@ void main() {
       ); // Historical missed slot.
       final preserved = next.firstWhere((l) => l.id == taken.id);
       expect(preserved.takenAt, takenAt);
-      expect(preserved.linkedTaskId, taken.linkedTaskId);
       expect(
         next
             .where((l) => !l.isTaken && l.dateStr.compareTo('2027-02-01') >= 0)
@@ -77,22 +76,6 @@ void main() {
         {'09:00'},
       );
       expect((await db.select(db.medicineTable).get()), hasLength(1));
-      expect(
-        (await db.taskDao.getTaskById(taken.linkedTaskId!))!.title,
-        contains('User schedule'),
-      );
-      expect(
-        (await db.select(db.aiCommandTable).get()).any(
-          (r) => r.capability == 'reminders.delete-effect',
-        ),
-        true,
-      );
-      expect(
-        (await db.select(db.reminderTable).get())
-            .where((r) => r.isActive)
-            .every((r) => r.alertSyncPending),
-        true,
-      );
     },
   );
   test(
@@ -120,55 +103,37 @@ void main() {
         (await db.medicineDao.watchLogsForMedicine(id).first).last.takenAt,
         timestamp,
       );
-      expect(
-        (await db.reminderDao.getReminderById(log.linkedReminderId!))!.isActive,
-        false,
-      );
       await service.toggleDose(log.id, false);
-      expect(
-        (await db.taskDao.getTaskById(log.linkedTaskId!))!.actualCompletedDate,
-        isNull,
-      );
-      expect(
-        (await db.reminderDao.getReminderById(log.linkedReminderId!))!.isActive,
-        true,
-      );
-      await service.updateMedicine(id, active: false);
-      expect(
-        (await db.reminderDao.getReminderById(log.linkedReminderId!))!.isActive,
-        false,
-      );
+      final reopened =
+          (await db.medicineDao.watchLogsForMedicine(id).first).last;
+      expect(reopened.isTaken, false);
+      expect(reopened.takenAt, isNull);
     },
   );
-  test(
-    'A blocked linked task rolls back dose evidence and reminder state',
-    () async {
-      await create();
-      final dose = (await db.select(db.medicineLogTable).get()).last;
-      await db.taskDao.insertTask(
-        TaskTableCompanion.insert(
-          title: 'Unfinished linked step',
-          parentTaskId: Value(dose.linkedTaskId!),
-        ),
-      );
-      await expectLater(service.toggleDose(dose.id, true), throwsStateError);
-      final unchanged = await (db.select(
-        db.medicineLogTable,
-      )..where((l) => l.id.equals(dose.id))).getSingle();
-      expect(unchanged.isTaken, false);
-      expect(unchanged.takenAt, isNull);
-      expect(
-        (await db.taskDao.getTaskById(dose.linkedTaskId!))!.actualCompletedDate,
-        isNull,
-      );
-      expect(
-        (await db.reminderDao.getReminderById(
-          dose.linkedReminderId!,
-        ))!.isActive,
-        true,
-      );
-    },
-  );
+  test('A blocked old mirror to-do rolls back dose evidence', () async {
+    final id = await create();
+    // Doses made before the occurrence engine still have a mirror to-do.
+    final mirror = await db.taskDao.insertTask(
+      TaskTableCompanion.insert(title: 'User schedule (medicine) (1 tablet)'),
+    );
+    final dose = (await db.select(db.medicineLogTable).get()).last;
+    await (db.update(db.medicineLogTable)..where((l) => l.id.equals(dose.id)))
+        .write(MedicineLogTableCompanion(linkedTaskId: Value(mirror)));
+    await db.taskDao.insertTask(
+      TaskTableCompanion.insert(
+        title: 'Unfinished linked step',
+        parentTaskId: Value(mirror),
+      ),
+    );
+    expect(id, isPositive);
+    await expectLater(service.toggleDose(dose.id, true), throwsStateError);
+    final unchanged = await (db.select(
+      db.medicineLogTable,
+    )..where((l) => l.id.equals(dose.id))).getSingle();
+    expect(unchanged.isTaken, false);
+    expect(unchanged.takenAt, isNull);
+    expect((await db.taskDao.getTaskById(mirror))!.actualCompletedDate, isNull);
+  });
   test(
     'Failed edit preserves original catalog and projections; deletion has durable cancellation',
     () async {
@@ -192,12 +157,6 @@ void main() {
       expect(await db.select(db.medicineLogTable).get(), isEmpty);
       expect(await db.select(db.taskTable).get(), isEmpty);
       expect(await db.select(db.reminderTable).get(), isEmpty);
-      expect(
-        (await db.select(db.aiCommandTable).get()).where(
-          (r) => r.capability == 'reminders.delete-effect',
-        ),
-        hasLength(6),
-      );
     },
   );
 }

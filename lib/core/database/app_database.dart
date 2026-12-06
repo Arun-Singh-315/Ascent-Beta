@@ -180,7 +180,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 36;
+  int get schemaVersion => 37;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -519,6 +519,17 @@ class AppDatabase extends _$AppDatabase {
           )
           WHERE skip_reason IS NULL AND linked_task_id IN (
             SELECT id FROM tasks WHERE notes LIKE '%Skipped: %'
+          )
+        ''');
+      }
+      if (from < 37) {
+        // Dose alarms now come straight from medicine logs. Switch the old
+        // mirror reminders off; the alert sync cancels their alarms.
+        await customStatement('''
+          UPDATE reminders SET is_active = 0, alert_sync_pending = 1
+          WHERE is_active = 1 AND id IN (
+            SELECT linked_reminder_id FROM medicine_logs
+            WHERE linked_reminder_id IS NOT NULL
           )
         ''');
       }
