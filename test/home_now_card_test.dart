@@ -156,4 +156,34 @@ void main() {
     expect(f.isLater, isTrue);
     expect(f.next?.id, 'gym');
   });
+
+  test('doses due together are one moment, and Then is the next thing', () {
+    final eight = DateTime(2026, 11, 20, 8, 0);
+    final f = _resolve(
+      activities: [
+        _item('Homeopathy', source: 'medicine', at: eight),
+        _item('Homoeopathy', source: 'medicine', at: eight),
+        _item('Iron', source: 'medicine', at: eight),
+        _item('Call mom', at: DateTime(2026, 11, 20, 18, 0)),
+      ],
+    );
+    expect(f.kind, NowFocusKind.activity);
+    expect(f.group.map((a) => a.id), ['Homeopathy', 'Homoeopathy', 'Iron']);
+    expect(f.next?.id, 'Call mom');
+  });
+
+  test('a single dose has no group', () {
+    final f = _resolve(
+      activities: [
+        _item('pill', source: 'medicine', at: _now),
+        _item(
+          'pill 2',
+          source: 'medicine',
+          at: _now.add(const Duration(hours: 2)),
+        ),
+      ],
+    );
+    expect(f.group, isEmpty);
+    expect(f.next?.id, 'pill 2');
+  });
 }
