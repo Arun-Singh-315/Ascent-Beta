@@ -359,7 +359,7 @@ void main() {
         await tester.pumpWidget(buildTestApp(child: const SettingsScreen()));
         await tester.pumpAndSettle();
 
-        final target = find.text('Security and app lock');
+        final target = find.text('Privacy and security');
         await tester.scrollUntilVisible(
           target,
           300,
