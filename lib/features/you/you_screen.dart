@@ -13,6 +13,7 @@ import '../../app/theme/shared_control_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/providers/database_provider.dart';
+import '../../shared/widgets/ascent_press_feedback.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 
 /// One row in the You list.
@@ -40,10 +41,11 @@ class YouGroup {
   final List<YouEntry> entries;
 }
 
-/// Every destination the You tab offers. It keeps every entry point the old
-/// More tab and side drawer had (CLAUDE.md §9).
+/// Every destination the You tab offers, as app icons grouped like a phone
+/// home screen. It keeps every entry point the old More tab and side drawer
+/// had (CLAUDE.md §9); Backup, Phone access and the tour live in Settings.
 const youGroups = [
-  YouGroup('Daily rhythm', [
+  YouGroup('Your day', [
     YouEntry(
       icon: AppIcons.waterDrop,
       tint: PillarTints.water,
@@ -73,7 +75,14 @@ const youGroups = [
       route: '/focus',
     ),
   ]),
-  YouGroup('Plan', [
+  YouGroup('Plan and grow', [
+    YouEntry(
+      icon: AppIcons.psychology,
+      tint: PillarTints.assistant,
+      title: 'Buddy',
+      subtitle: 'Plans with you and follows up',
+      route: '/buddy',
+    ),
     YouEntry(
       icon: AppIcons.handshake,
       tint: PillarTints.promise,
@@ -96,13 +105,20 @@ const youGroups = [
       route: '/library',
     ),
   ]),
-  YouGroup('Private', [
+  YouGroup('Insights and vault', [
     YouEntry(
-      icon: AppIcons.shield,
-      tint: PillarTints.money,
-      title: 'Vault',
-      subtitle: 'Cards, IDs and secure notes',
-      route: '/vault',
+      icon: AppIcons.insights,
+      tint: PillarTints.plan,
+      title: 'Your week',
+      subtitle: 'This week next to the last one',
+      route: '/week',
+    ),
+    YouEntry(
+      icon: AppIcons.favoriteOutline,
+      tint: PillarTints.live,
+      title: 'Health',
+      subtitle: 'Steps and sleep in, water out',
+      route: '/health',
     ),
     YouEntry(
       icon: AppIcons.history,
@@ -112,59 +128,49 @@ const youGroups = [
       route: '/history',
     ),
     YouEntry(
-      icon: AppIcons.favoriteOutline,
-      tint: PillarTints.live,
-      title: 'Health Connect',
-      subtitle: 'Steps and sleep in, water out',
-      route: '/health',
-    ),
-    YouEntry(
-      icon: AppIcons.insights,
-      tint: PillarTints.plan,
-      title: 'Your week',
-      subtitle: 'This week next to the last one',
-      route: '/week',
-    ),
-    YouEntry(
-      icon: AppIcons.autoFixHigh,
-      tint: PillarTints.plan,
-      title: 'Tidy up',
-      subtitle: 'Late piles, old reminders and names typed twice',
-      route: '/tidy',
-    ),
-    YouEntry(
-      icon: AppIcons.backup,
-      tint: PillarTints.plan,
-      title: 'Backup & restore',
-      subtitle: 'Keep a copy of everything safe',
-      route: '/backup',
-    ),
-    YouEntry(
-      icon: AppIcons.autoAwesome,
-      tint: PillarTints.plan,
-      title: 'Show me around',
-      subtitle: 'A quick tour of what is where',
-      route: youTourRoute,
-    ),
-    YouEntry(
       icon: AppIcons.shield,
-      tint: PillarTints.plan,
-      title: 'Phone access',
-      subtitle: 'Notifications, location, SMS and more',
-      route: '/phone-access',
-    ),
-    YouEntry(
-      icon: AppIcons.settings,
-      tint: PillarTints.neutral,
-      title: 'Settings',
-      subtitle: 'Theme, notifications and preferences',
-      route: '/settings',
+      tint: PillarTints.money,
+      title: 'Vault',
+      subtitle: 'Cards, IDs and secure notes',
+      route: '/vault',
     ),
   ]),
 ];
 
-/// The You tab: profile, Life and Grow modules, Vault, Analytics, History and
-/// Settings as an inset grouped list (CLAUDE.md §4).
+/// Tools under the app grid.
+const youTidy = YouEntry(
+  icon: AppIcons.autoFixHigh,
+  tint: PillarTints.plan,
+  title: 'Tidy up',
+  subtitle: 'Late piles, old reminders and names typed twice',
+  route: '/tidy',
+);
+
+const youSettings = YouEntry(
+  icon: AppIcons.settings,
+  tint: PillarTints.neutral,
+  title: 'Settings',
+  subtitle: 'Profile, look, notifications, privacy and data',
+  route: '/settings',
+);
+
+/// Starts the quick tour over Home ("Show me around").
+void showMeAround(BuildContext context) {
+  context.go('/home');
+  Future<void>.delayed(const Duration(milliseconds: 500), () {
+    final root = rootNavigatorKey.currentContext;
+    if (root == null || !root.mounted) return;
+    startFeatureTour(
+      root,
+      steps: ascentTourSteps(
+        ProviderScope.containerOf(root).read(assistantNameProvider),
+      ),
+    );
+  });
+}
+
+/// The You tab: your profile, then every module as app icons in a few
+/// groups (tap to open), then Settings (CLAUDE.md §4).
 class YouScreen extends ConsumerWidget {
   const YouScreen({super.key});
 
@@ -197,7 +203,7 @@ class YouScreen extends ConsumerWidget {
                   icon: AppIcons.personOutline,
                   tint: PillarTints.plan,
                   title: name.isEmpty ? 'Your profile' : _titleCase(name),
-                  subtitle: 'Name, theme and preferences',
+                  subtitle: 'Name, birthday and assistant',
                   route: '/settings',
                 ),
                 leading: _Initial(name: name),
@@ -207,11 +213,112 @@ class YouScreen extends ConsumerWidget {
           for (final group in youGroups) ...[
             const SizedBox(height: AppSpace.s28),
             _GroupHeader(group.title),
-            _Group(
-              children: [for (final entry in group.entries) _Row(entry: entry)],
-            ),
+            _AppGrid(entries: group.entries),
           ],
+          const SizedBox(height: AppSpace.s28),
+          const _Group(
+            children: [
+              _Row(entry: youTidy),
+              _Row(entry: youSettings),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// A card of app icons, four to a row (three when narrow or text is big),
+/// like a phone home screen.
+class _AppGrid extends StatelessWidget {
+  const _AppGrid({required this.entries});
+
+  final List<YouEntry> entries;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: AppGeometry.roundedr20,
+    child: ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.s8,
+          vertical: AppSpace.s12,
+        ),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final scale = MediaQuery.textScalerOf(context).scale(1);
+            final cols = c.maxWidth < 300 || scale > 1.3 ? 3 : 4;
+            final w = c.maxWidth / cols;
+            return Wrap(
+              runSpacing: AppSpace.s12,
+              children: [
+                for (final e in entries)
+                  SizedBox(
+                    width: w,
+                    child: _AppIcon(entry: e),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+class _AppIcon extends StatelessWidget {
+  const _AppIcon({required this.entry});
+
+  final YouEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final c = PillarTints.adapt(entry.tint, dark: dark);
+    return Semantics(
+      button: true,
+      label: entry.title,
+      hint: entry.subtitle,
+      excludeSemantics: true,
+      child: AscentPressFeedback(
+        child: InkWell(
+          key: ValueKey('you_row_${entry.route}'),
+          borderRadius: AppGeometry.roundedr12,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            context.open(entry.route);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.s4,
+              vertical: AppSpace.s4,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: c.withValues(alpha: dark ? .2 : .14),
+                    borderRadius: AppGeometry.roundedr16,
+                  ),
+                  child: Icon(entry.icon, size: 28, color: c),
+                ),
+                const SizedBox(height: AppSpace.s6),
+                Text(
+                  entry.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.meta.copyWith(color: g.ink),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -297,21 +404,6 @@ class _Row extends StatelessWidget {
         key: ValueKey('you_row_${entry.route}'),
         onTap: () {
           HapticFeedback.selectionClick();
-          if (entry.route == youTourRoute) {
-            // Back to Home, then the tour over it.
-            context.go('/home');
-            Future<void>.delayed(const Duration(milliseconds: 500), () {
-              final root = rootNavigatorKey.currentContext;
-              if (root == null || !root.mounted) return;
-              startFeatureTour(
-                root,
-                steps: ascentTourSteps(
-                  ProviderScope.containerOf(root).read(assistantNameProvider),
-                ),
-              );
-            });
-            return;
-          }
           context.open(entry.route);
         },
         child: ConstrainedBox(
