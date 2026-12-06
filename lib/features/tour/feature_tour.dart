@@ -42,7 +42,7 @@ List<TourStep> ascentTourSteps(String assistant) => [
     'tab_things',
     'Things',
     'Plan your day. Type naturally, like “gym 7am 45m”, and it fills in the '
-        'time and length.',
+        'time and length. Calendar, reminders and routines are under ⋯.',
   ),
   TourStep(
     'tab_assistant',

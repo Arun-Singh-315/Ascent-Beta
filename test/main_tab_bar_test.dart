@@ -163,6 +163,8 @@ void main() {
     final top = ascentRouter.configuration.routes.whereType<GoRoute>();
     GoRoute route(String path) => top.firstWhere((r) => r.path == path);
     expect(route(AscentRoutes.reminders).builder, isNotNull);
+    // Old "?view=calendar" links go to the one shared calendar.
+    expect(route(AscentRoutes.reminders).redirect, isNotNull);
     expect(route(AscentRoutes.vault).builder, isNotNull);
     expect(route(AscentRoutes.more).redirect, isNotNull);
   });
@@ -201,21 +203,19 @@ void main() {
     }
   });
 
-  test('You keeps every entry point the old More tab and drawer had', () {
+  test('You keeps the old More tab and drawer entry points', () {
     final routes = {
       for (final g in youGroups)
         for (final e in g.entries) e.route,
     };
     // Old More tab and side-drawer destinations, minus the ones that are now
-    // tabs of their own (Assistant, Mind, Things).
+    // tabs of their own (Assistant, Mind, Things). Reminders, Calendar and
+    // Plans live in Things' ⋯ menu (festival_and_things_calendar_test).
     const previouslyReachable = [
       '/hydration',
       '/medicine',
       '/money',
       '/focus',
-      '/reminders',
-      '/calendar',
-      '/plans',
       '/vault',
       '/history',
       '/settings',
