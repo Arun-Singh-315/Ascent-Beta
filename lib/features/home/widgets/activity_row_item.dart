@@ -94,10 +94,10 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
   // Both are Undo-first; nothing asks for confirmation.
   // ---------------------------------------------------------------------------
 
-  bool get _canComplete => activity.linkedTaskId != null;
+  bool get _canComplete => activity.canComplete;
 
   bool get _canReschedule =>
-      _canComplete &&
+      activity.linkedTaskId != null &&
       !activity.isDailyStanding &&
       activity.sourceType != 'medicine';
 
@@ -149,6 +149,11 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
 
   /// Returns true only when the row should be dismissed (i.e. deleted).
   Future<bool> _onSwipeLeft() async {
+    // A dose has its own menu (skip, snooze); it is never deleted from here.
+    if (activity.isDose) {
+      await showActivityActions(context, ref, activity);
+      return false;
+    }
     if (activity.linkedTaskId != null) {
       final protection = await ref
           .read(taskDaoProvider)

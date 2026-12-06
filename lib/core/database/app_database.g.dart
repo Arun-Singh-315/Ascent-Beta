@@ -23897,6 +23897,28 @@ class $MedicineLogTableTable extends MedicineLogTable
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _skipReasonMeta = const VerificationMeta(
+    'skipReason',
+  );
+  @override
+  late final GeneratedColumn<String> skipReason = GeneratedColumn<String>(
+    'skip_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _snoozedUntilMeta = const VerificationMeta(
+    'snoozedUntil',
+  );
+  @override
+  late final GeneratedColumn<DateTime> snoozedUntil = GeneratedColumn<DateTime>(
+    'snoozed_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -23919,6 +23941,8 @@ class $MedicineLogTableTable extends MedicineLogTable
     linkedReminderId,
     isTaken,
     takenAt,
+    skipReason,
+    snoozedUntil,
     createdAt,
   ];
   @override
@@ -23990,6 +24014,21 @@ class $MedicineLogTableTable extends MedicineLogTable
         takenAt.isAcceptableOrUnknown(data['taken_at']!, _takenAtMeta),
       );
     }
+    if (data.containsKey('skip_reason')) {
+      context.handle(
+        _skipReasonMeta,
+        skipReason.isAcceptableOrUnknown(data['skip_reason']!, _skipReasonMeta),
+      );
+    }
+    if (data.containsKey('snoozed_until')) {
+      context.handle(
+        _snoozedUntilMeta,
+        snoozedUntil.isAcceptableOrUnknown(
+          data['snoozed_until']!,
+          _snoozedUntilMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -24037,6 +24076,14 @@ class $MedicineLogTableTable extends MedicineLogTable
         DriftSqlType.dateTime,
         data['${effectivePrefix}taken_at'],
       ),
+      skipReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}skip_reason'],
+      ),
+      snoozedUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}snoozed_until'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -24073,6 +24120,13 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
 
   /// Timestamp when dose was taken
   final DateTime? takenAt;
+
+  /// Why this dose was skipped (e.g. "Fasting"); null when not skipped.
+  /// A skipped dose is also marked taken so it never counts as missed.
+  final String? skipReason;
+
+  /// When a snoozed dose should ring again; null when not snoozed.
+  final DateTime? snoozedUntil;
   final DateTime createdAt;
   const MedicineLog({
     required this.id,
@@ -24083,6 +24137,8 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
     this.linkedReminderId,
     required this.isTaken,
     this.takenAt,
+    this.skipReason,
+    this.snoozedUntil,
     required this.createdAt,
   });
   @override
@@ -24101,6 +24157,12 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
     map['is_taken'] = Variable<bool>(isTaken);
     if (!nullToAbsent || takenAt != null) {
       map['taken_at'] = Variable<DateTime>(takenAt);
+    }
+    if (!nullToAbsent || skipReason != null) {
+      map['skip_reason'] = Variable<String>(skipReason);
+    }
+    if (!nullToAbsent || snoozedUntil != null) {
+      map['snoozed_until'] = Variable<DateTime>(snoozedUntil);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
@@ -24122,6 +24184,12 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
       takenAt: takenAt == null && nullToAbsent
           ? const Value.absent()
           : Value(takenAt),
+      skipReason: skipReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(skipReason),
+      snoozedUntil: snoozedUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(snoozedUntil),
       createdAt: Value(createdAt),
     );
   }
@@ -24140,6 +24208,8 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
       linkedReminderId: serializer.fromJson<int?>(json['linkedReminderId']),
       isTaken: serializer.fromJson<bool>(json['isTaken']),
       takenAt: serializer.fromJson<DateTime?>(json['takenAt']),
+      skipReason: serializer.fromJson<String?>(json['skipReason']),
+      snoozedUntil: serializer.fromJson<DateTime?>(json['snoozedUntil']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -24155,6 +24225,8 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
       'linkedReminderId': serializer.toJson<int?>(linkedReminderId),
       'isTaken': serializer.toJson<bool>(isTaken),
       'takenAt': serializer.toJson<DateTime?>(takenAt),
+      'skipReason': serializer.toJson<String?>(skipReason),
+      'snoozedUntil': serializer.toJson<DateTime?>(snoozedUntil),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -24168,6 +24240,8 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
     Value<int?> linkedReminderId = const Value.absent(),
     bool? isTaken,
     Value<DateTime?> takenAt = const Value.absent(),
+    Value<String?> skipReason = const Value.absent(),
+    Value<DateTime?> snoozedUntil = const Value.absent(),
     DateTime? createdAt,
   }) => MedicineLog(
     id: id ?? this.id,
@@ -24180,6 +24254,8 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
         : this.linkedReminderId,
     isTaken: isTaken ?? this.isTaken,
     takenAt: takenAt.present ? takenAt.value : this.takenAt,
+    skipReason: skipReason.present ? skipReason.value : this.skipReason,
+    snoozedUntil: snoozedUntil.present ? snoozedUntil.value : this.snoozedUntil,
     createdAt: createdAt ?? this.createdAt,
   );
   MedicineLog copyWithCompanion(MedicineLogTableCompanion data) {
@@ -24198,6 +24274,12 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
           : this.linkedReminderId,
       isTaken: data.isTaken.present ? data.isTaken.value : this.isTaken,
       takenAt: data.takenAt.present ? data.takenAt.value : this.takenAt,
+      skipReason: data.skipReason.present
+          ? data.skipReason.value
+          : this.skipReason,
+      snoozedUntil: data.snoozedUntil.present
+          ? data.snoozedUntil.value
+          : this.snoozedUntil,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -24213,6 +24295,8 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
           ..write('linkedReminderId: $linkedReminderId, ')
           ..write('isTaken: $isTaken, ')
           ..write('takenAt: $takenAt, ')
+          ..write('skipReason: $skipReason, ')
+          ..write('snoozedUntil: $snoozedUntil, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -24228,6 +24312,8 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
     linkedReminderId,
     isTaken,
     takenAt,
+    skipReason,
+    snoozedUntil,
     createdAt,
   );
   @override
@@ -24242,6 +24328,8 @@ class MedicineLog extends DataClass implements Insertable<MedicineLog> {
           other.linkedReminderId == this.linkedReminderId &&
           other.isTaken == this.isTaken &&
           other.takenAt == this.takenAt &&
+          other.skipReason == this.skipReason &&
+          other.snoozedUntil == this.snoozedUntil &&
           other.createdAt == this.createdAt);
 }
 
@@ -24254,6 +24342,8 @@ class MedicineLogTableCompanion extends UpdateCompanion<MedicineLog> {
   final Value<int?> linkedReminderId;
   final Value<bool> isTaken;
   final Value<DateTime?> takenAt;
+  final Value<String?> skipReason;
+  final Value<DateTime?> snoozedUntil;
   final Value<DateTime> createdAt;
   const MedicineLogTableCompanion({
     this.id = const Value.absent(),
@@ -24264,6 +24354,8 @@ class MedicineLogTableCompanion extends UpdateCompanion<MedicineLog> {
     this.linkedReminderId = const Value.absent(),
     this.isTaken = const Value.absent(),
     this.takenAt = const Value.absent(),
+    this.skipReason = const Value.absent(),
+    this.snoozedUntil = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   MedicineLogTableCompanion.insert({
@@ -24275,6 +24367,8 @@ class MedicineLogTableCompanion extends UpdateCompanion<MedicineLog> {
     this.linkedReminderId = const Value.absent(),
     this.isTaken = const Value.absent(),
     this.takenAt = const Value.absent(),
+    this.skipReason = const Value.absent(),
+    this.snoozedUntil = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : medicineId = Value(medicineId),
        dateStr = Value(dateStr),
@@ -24288,6 +24382,8 @@ class MedicineLogTableCompanion extends UpdateCompanion<MedicineLog> {
     Expression<int>? linkedReminderId,
     Expression<bool>? isTaken,
     Expression<DateTime>? takenAt,
+    Expression<String>? skipReason,
+    Expression<DateTime>? snoozedUntil,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -24299,6 +24395,8 @@ class MedicineLogTableCompanion extends UpdateCompanion<MedicineLog> {
       if (linkedReminderId != null) 'linked_reminder_id': linkedReminderId,
       if (isTaken != null) 'is_taken': isTaken,
       if (takenAt != null) 'taken_at': takenAt,
+      if (skipReason != null) 'skip_reason': skipReason,
+      if (snoozedUntil != null) 'snoozed_until': snoozedUntil,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -24312,6 +24410,8 @@ class MedicineLogTableCompanion extends UpdateCompanion<MedicineLog> {
     Value<int?>? linkedReminderId,
     Value<bool>? isTaken,
     Value<DateTime?>? takenAt,
+    Value<String?>? skipReason,
+    Value<DateTime?>? snoozedUntil,
     Value<DateTime>? createdAt,
   }) {
     return MedicineLogTableCompanion(
@@ -24323,6 +24423,8 @@ class MedicineLogTableCompanion extends UpdateCompanion<MedicineLog> {
       linkedReminderId: linkedReminderId ?? this.linkedReminderId,
       isTaken: isTaken ?? this.isTaken,
       takenAt: takenAt ?? this.takenAt,
+      skipReason: skipReason ?? this.skipReason,
+      snoozedUntil: snoozedUntil ?? this.snoozedUntil,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -24354,6 +24456,12 @@ class MedicineLogTableCompanion extends UpdateCompanion<MedicineLog> {
     if (takenAt.present) {
       map['taken_at'] = Variable<DateTime>(takenAt.value);
     }
+    if (skipReason.present) {
+      map['skip_reason'] = Variable<String>(skipReason.value);
+    }
+    if (snoozedUntil.present) {
+      map['snoozed_until'] = Variable<DateTime>(snoozedUntil.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -24371,6 +24479,8 @@ class MedicineLogTableCompanion extends UpdateCompanion<MedicineLog> {
           ..write('linkedReminderId: $linkedReminderId, ')
           ..write('isTaken: $isTaken, ')
           ..write('takenAt: $takenAt, ')
+          ..write('skipReason: $skipReason, ')
+          ..write('snoozedUntil: $snoozedUntil, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -56849,6 +56959,8 @@ typedef $$MedicineLogTableTableCreateCompanionBuilder =
       Value<int?> linkedReminderId,
       Value<bool> isTaken,
       Value<DateTime?> takenAt,
+      Value<String?> skipReason,
+      Value<DateTime?> snoozedUntil,
       Value<DateTime> createdAt,
     });
 typedef $$MedicineLogTableTableUpdateCompanionBuilder =
@@ -56861,6 +56973,8 @@ typedef $$MedicineLogTableTableUpdateCompanionBuilder =
       Value<int?> linkedReminderId,
       Value<bool> isTaken,
       Value<DateTime?> takenAt,
+      Value<String?> skipReason,
+      Value<DateTime?> snoozedUntil,
       Value<DateTime> createdAt,
     });
 
@@ -56956,6 +57070,16 @@ class $$MedicineLogTableTableFilterComposer
 
   ColumnFilters<DateTime> get takenAt => $composableBuilder(
     column: $table.takenAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get skipReason => $composableBuilder(
+    column: $table.skipReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get snoozedUntil => $composableBuilder(
+    column: $table.snoozedUntil,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -57068,6 +57192,16 @@ class $$MedicineLogTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get skipReason => $composableBuilder(
+    column: $table.skipReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get snoozedUntil => $composableBuilder(
+    column: $table.snoozedUntil,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -57166,6 +57300,16 @@ class $$MedicineLogTableTableAnnotationComposer
 
   GeneratedColumn<DateTime> get takenAt =>
       $composableBuilder(column: $table.takenAt, builder: (column) => column);
+
+  GeneratedColumn<String> get skipReason => $composableBuilder(
+    column: $table.skipReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get snoozedUntil => $composableBuilder(
+    column: $table.snoozedUntil,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -57282,6 +57426,8 @@ class $$MedicineLogTableTableTableManager
                 Value<int?> linkedReminderId = const Value.absent(),
                 Value<bool> isTaken = const Value.absent(),
                 Value<DateTime?> takenAt = const Value.absent(),
+                Value<String?> skipReason = const Value.absent(),
+                Value<DateTime?> snoozedUntil = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => MedicineLogTableCompanion(
                 id: id,
@@ -57292,6 +57438,8 @@ class $$MedicineLogTableTableTableManager
                 linkedReminderId: linkedReminderId,
                 isTaken: isTaken,
                 takenAt: takenAt,
+                skipReason: skipReason,
+                snoozedUntil: snoozedUntil,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -57304,6 +57452,8 @@ class $$MedicineLogTableTableTableManager
                 Value<int?> linkedReminderId = const Value.absent(),
                 Value<bool> isTaken = const Value.absent(),
                 Value<DateTime?> takenAt = const Value.absent(),
+                Value<String?> skipReason = const Value.absent(),
+                Value<DateTime?> snoozedUntil = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => MedicineLogTableCompanion.insert(
                 id: id,
@@ -57314,6 +57464,8 @@ class $$MedicineLogTableTableTableManager
                 linkedReminderId: linkedReminderId,
                 isTaken: isTaken,
                 takenAt: takenAt,
+                skipReason: skipReason,
+                snoozedUntil: snoozedUntil,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0

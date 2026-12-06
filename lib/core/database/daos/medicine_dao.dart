@@ -110,6 +110,9 @@ class MedicineDao extends DatabaseAccessor<AppDatabase>
       MedicineLogTableCompanion(
         isTaken: Value(taken),
         takenAt: Value(taken ? DateTime.now() : null),
+        // Taking ends a snooze; un-taking also clears a skip.
+        snoozedUntil: const Value(null),
+        skipReason: taken ? const Value.absent() : const Value(null),
       ),
     );
     // Refill tracking: a taken dose uses stock, un-taking gives it back.

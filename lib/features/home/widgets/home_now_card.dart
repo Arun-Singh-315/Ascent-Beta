@@ -199,11 +199,10 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
     BuildContext context,
     List<TodayActivityItem> slot,
   ) async {
-    final taskIds = {for (final a in slot) a.linkedTaskId};
-    final logs = await ref.read(todayMedicineLogsStreamProvider.future);
     final ids = [
-      for (final l in logs)
-        if (!l.isTaken && taskIds.contains(l.linkedTaskId)) l.id,
+      for (final a in slot)
+        if (a.doseLogId != null && a.status != TodayActivityStatus.done)
+          a.doseLogId!,
     ];
     final service = ref.read(medicineServiceProvider);
     await service.setDoses(ids, true);

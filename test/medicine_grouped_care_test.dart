@@ -52,7 +52,7 @@ void main() {
   });
 
   testWidgets(
-    'dose tasks retain identity and project into the medicine category',
+    'doses come from their logs and project into the medicine category',
     (t) async {
       await t.runAsync(
         () => db.taskDao.insertTask(
@@ -98,7 +98,7 @@ void main() {
       final updated = container.read(todayActivitiesProvider).requireValue;
       expect(updated.where((a) => a.sourceType == 'medicine'), hasLength(2));
       expect(
-        updated.singleWhere((a) => a.linkedTaskId == log.linkedTaskId).status,
+        updated.singleWhere((a) => a.doseLogId == log.id).status,
         TodayActivityStatus.done,
       );
       expect(

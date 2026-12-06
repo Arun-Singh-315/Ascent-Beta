@@ -555,6 +555,16 @@ class TodayActivityItem {
   final DateTime? scheduledTime;
   final bool isDailyStanding;
 
+  /// The medicine log behind a dose item (the dose's only record). Doses are
+  /// taken, skipped and snoozed through it, never through a to-do.
+  final int? doseLogId;
+
+  /// True for a medicine dose read from its log.
+  bool get isDose => doseLogId != null;
+
+  /// Whether a tap on the circle can complete it (a to-do or a dose).
+  bool get canComplete => linkedTaskId != null || doseLogId != null;
+
   const TodayActivityItem({
     required this.id,
     required this.title,
@@ -579,6 +589,7 @@ class TodayActivityItem {
     this.timeSlot,
     this.scheduledTime,
     this.isDailyStanding = false,
+    this.doseLogId,
   });
 
   bool get isScheduledInFuture {
@@ -618,6 +629,7 @@ class TodayActivityItem {
     String? timeSlot,
     DateTime? scheduledTime,
     bool? isDailyStanding,
+    int? doseLogId,
   }) {
     return TodayActivityItem(
       id: id ?? this.id,
@@ -643,6 +655,7 @@ class TodayActivityItem {
       timeSlot: timeSlot ?? this.timeSlot,
       scheduledTime: scheduledTime ?? this.scheduledTime,
       isDailyStanding: isDailyStanding ?? this.isDailyStanding,
+      doseLogId: doseLogId ?? this.doseLogId,
     );
   }
 }

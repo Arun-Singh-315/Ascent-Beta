@@ -87,6 +87,13 @@ class MedicineLogTable extends Table {
   /// Timestamp when dose was taken
   DateTimeColumn get takenAt => dateTime().nullable()();
 
+  /// Why this dose was skipped (e.g. "Fasting"); null when not skipped.
+  /// A skipped dose is also marked taken so it never counts as missed.
+  TextColumn get skipReason => text().nullable()();
+
+  /// When a snoozed dose should ring again; null when not snoozed.
+  DateTimeColumn get snoozedUntil => dateTime().nullable()();
+
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
