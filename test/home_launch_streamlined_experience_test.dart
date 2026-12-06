@@ -237,25 +237,13 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        // Scroll to Help & Walkthroughs collapsible card
+        // Help sits at the end of Settings as a plain row.
         await tester.scrollUntilVisible(
-          find.text('Help and walkthroughs'),
+          find.text('Replay the welcome'),
           300,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('Help and walkthroughs'), findsOneWidget);
-        await tester.tap(find.text('Help and walkthroughs'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-
-        // Replay Day One Tutorial tile should be visible
-        await tester.scrollUntilVisible(
-          find.text('Replay Day One Tutorial'),
-          150,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(find.text('Replay Day One Tutorial'), findsOneWidget);
-        await tester.tap(find.text('Replay Day One Tutorial'));
+        await tester.tap(find.text('Replay the welcome'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
