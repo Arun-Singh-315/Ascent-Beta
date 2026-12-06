@@ -99,8 +99,7 @@ class ThoughtWallAppearanceNotifier extends Notifier<ThoughtWallAppearance> {
         );
       }
       final filled = prefs.getBool('home_thought_bubble_filled') ?? false;
-      final border =
-          prefs.getDouble('home_thought_bubble_border_width') ?? 1.0;
+      final border = prefs.getDouble('home_thought_bubble_border_width') ?? 1.0;
       return ThoughtWallAppearance(
         bubbleFilled: filled,
         bubbleBorderWidth: border,
@@ -120,7 +119,10 @@ class ThoughtWallAppearanceNotifier extends Notifier<ThoughtWallAppearance> {
       if (!await prefs.setString(thoughtWallAppearanceKey, encoded)) {
         throw StateError('Could not save the wall appearance');
       }
-      await prefs.setBool('home_thought_bubble_filled', appearance.bubbleFilled);
+      await prefs.setBool(
+        'home_thought_bubble_filled',
+        appearance.bubbleFilled,
+      );
       await prefs.setDouble(
         'home_thought_bubble_border_width',
         appearance.bubbleBorderWidth,

@@ -31,25 +31,21 @@ Future<bool> convertThoughtWithQuickAdd(
   final existing = await db.taskDao.getTaskLinkedToThought(thought.id);
   if (!context.mounted) return false;
   if (existing != null) {
-    return applyThoughtAction(
-      context,
-      db,
-      [thought],
-      remind ? 'reminder' : 'todo',
-    );
+    return applyThoughtAction(context, db, [
+      thought,
+    ], remind ? 'reminder' : 'todo');
   }
   final text = ThoughtFormat.plain(displayContent(thought.content));
   final title = ThoughtActions.extractTitle(text);
   final notes = ThoughtActions.extractNotes(title, text);
   final saved = await showAscentSheet<bool>(
     context: context,
-    builder: (sheet) =>
-        _QuickAddFromThought(
-          title: title,
-          notes: notes,
-          thoughtId: thought.id,
-          remind: remind,
-        ),
+    builder: (sheet) => _QuickAddFromThought(
+      title: title,
+      notes: notes,
+      thoughtId: thought.id,
+      remind: remind,
+    ),
   );
   return saved ?? false;
 }

@@ -58,10 +58,7 @@ class _ThoughtWallAppearanceSheetState
               width: isSelected ? 1.8 : 1.0,
             );
           }),
-          labelStyle: TextStyle(
-            color: g.ink,
-            fontWeight: FontWeight.w500,
-          ),
+          labelStyle: TextStyle(color: g.ink, fontWeight: FontWeight.w500),
         ),
       ),
       child: Container(
@@ -156,7 +153,8 @@ class _ThoughtWallAppearanceSheetState
                       selected: appearance.bubbleFilled,
                       onSelected: _saving
                           ? null
-                          : (_) => _save(appearance.copyWith(bubbleFilled: true)),
+                          : (_) =>
+                                _save(appearance.copyWith(bubbleFilled: true)),
                     ),
                     ChoiceChip(
                       avatar: Icon(
@@ -180,7 +178,8 @@ class _ThoughtWallAppearanceSheetState
                       selected: !appearance.bubbleFilled,
                       onSelected: _saving
                           ? null
-                          : (_) => _save(appearance.copyWith(bubbleFilled: false)),
+                          : (_) =>
+                                _save(appearance.copyWith(bubbleFilled: false)),
                     ),
                   ],
                 ),
@@ -200,7 +199,11 @@ class _ThoughtWallAppearanceSheetState
                   children: [
                     for (final (label, icon, style) in [
                       ('As written', AppIcons.checklist, BulletStyle.asWritten),
-                      ('All checklist', AppIcons.radioButtonUnchecked, BulletStyle.todo),
+                      (
+                        'All checklist',
+                        AppIcons.radioButtonUnchecked,
+                        BulletStyle.todo,
+                      ),
                       ('All plain', AppIcons.circle, BulletStyle.bullet),
                     ])
                       ChoiceChip(
@@ -208,12 +211,16 @@ class _ThoughtWallAppearanceSheetState
                         avatar: Icon(
                           icon,
                           size: style == BulletStyle.bullet ? 8 : 18,
-                          color: appearance.defaultBullets == style ? g.clay : g.ink,
+                          color: appearance.defaultBullets == style
+                              ? g.clay
+                              : g.ink,
                         ),
                         label: Text(
                           label,
                           style: TextStyle(
-                            color: appearance.defaultBullets == style ? g.clay : g.ink,
+                            color: appearance.defaultBullets == style
+                                ? g.clay
+                                : g.ink,
                             fontWeight: appearance.defaultBullets == style
                                 ? FontWeight.w600
                                 : FontWeight.w500,
@@ -222,7 +229,9 @@ class _ThoughtWallAppearanceSheetState
                         selected: appearance.defaultBullets == style,
                         onSelected: _saving
                             ? null
-                            : (_) => _save(appearance.copyWith(defaultBullets: style)),
+                            : (_) => _save(
+                                appearance.copyWith(defaultBullets: style),
+                              ),
                       ),
                   ],
                 ),
@@ -251,14 +260,14 @@ class _ThoughtWallAppearanceSheetState
                           style: TextStyle(
                             color:
                                 (appearance.bubbleBorderWidth - width).abs() <
-                                        0.1
-                                    ? g.clay
-                                    : g.ink,
+                                    0.1
+                                ? g.clay
+                                : g.ink,
                             fontWeight:
                                 (appearance.bubbleBorderWidth - width).abs() <
-                                        0.1
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
+                                    0.1
+                                ? FontWeight.w600
+                                : FontWeight.w500,
                           ),
                         ),
                         selected:
@@ -266,8 +275,8 @@ class _ThoughtWallAppearanceSheetState
                         onSelected: _saving
                             ? null
                             : (_) => _save(
-                                  appearance.copyWith(bubbleBorderWidth: width),
-                                ),
+                                appearance.copyWith(bubbleBorderWidth: width),
+                              ),
                       ),
                   ],
                 ),
@@ -328,7 +337,9 @@ class _ThoughtWallAppearanceSheetState
                               ? 'Compact'
                               : 'Comfortable',
                           style: TextStyle(
-                            color: appearance.density == density ? g.clay : g.ink,
+                            color: appearance.density == density
+                                ? g.clay
+                                : g.ink,
                             fontWeight: appearance.density == density
                                 ? FontWeight.w600
                                 : FontWeight.w500,
@@ -337,7 +348,8 @@ class _ThoughtWallAppearanceSheetState
                         selected: appearance.density == density,
                         onSelected: _saving
                             ? null
-                            : (_) => _save(appearance.copyWith(density: density)),
+                            : (_) =>
+                                  _save(appearance.copyWith(density: density)),
                       ),
                   ],
                 ),
@@ -351,7 +363,9 @@ class _ThoughtWallAppearanceSheetState
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(
                       _error!,
-                      style: TextStyle(color: Theme.of(context).colorScheme.error),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
               ],

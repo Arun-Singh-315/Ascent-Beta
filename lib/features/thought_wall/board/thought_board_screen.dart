@@ -1096,6 +1096,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         onArchive: () => archiveThoughtsWithUndo(context, ref, [t]),
         onMore: () => _more([t], single: true),
         onBring: earlier ? () => _bring([t]) : null,
+        onMakeTodo: () => convertThoughtWithQuickAdd(context, ref, t),
       );
       return Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.s10),

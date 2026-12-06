@@ -220,9 +220,7 @@ class ThoughtDetailSheet extends ConsumerWidget {
                     if (!locked)
                       _PrimaryAction(
                         key: const ValueKey('detail_priority'),
-                        icon: high
-                            ? AppIcons.star
-                            : AppIcons.starBorder,
+                        icon: high ? AppIcons.star : AppIcons.starBorder,
                         label: high ? 'Unstar' : 'Star',
                         onTap: togglePriority,
                       ),
