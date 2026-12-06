@@ -6,6 +6,8 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/swipe_hint.dart';
+import '../../../app/theme/ascent_tokens.dart';
 import '../writer/thought_writer_screen.dart';
 import '../../../shared/share/share_out.dart';
 import 'package:flutter/services.dart';
@@ -1136,7 +1138,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                         ? null
                         : Border.all(color: context.glass.clay),
                   ),
-                  child: card,
+                  child: _swipeable(t, now, card),
                 ),
               ),
             ),
@@ -1144,6 +1146,52 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         ),
       );
     });
+  }
+
+  /// The bridge from Think to Plan: swipe right to make a thought a to-do
+  /// (Things quick add, pre-filled), left to archive it with Undo. Finished
+  /// thoughts can only be archived; archived ones and private ones that are
+  /// still locked do not swipe.
+  Widget _swipeable(Thought t, DateTime now, Widget card) {
+    final archived =
+        t.isArchived || placeOf(t, now) == ThoughtPlace.archivedToday;
+    if (_selecting || archived || _anyLocked([t])) return card;
+    final tokens = context.tokens;
+    return Dismissible(
+      key: ValueKey('thought_swipe_${t.id}'),
+      direction: t.isCompleted
+          ? DismissDirection.endToStart
+          : DismissDirection.horizontal,
+      dismissThresholds: const {
+        DismissDirection.startToEnd: 0.35,
+        DismissDirection.endToStart: 0.35,
+      },
+      confirmDismiss: (dir) async {
+        HapticFeedback.lightImpact();
+        // The card springs back first; the panel or Undo bar follows.
+        if (dir == DismissDirection.startToEnd) {
+          unawaited(convertThoughtWithQuickAdd(context, ref, t));
+        } else {
+          unawaited(archiveThoughtsWithUndo(context, ref, [t]));
+        }
+        return false; // The board updates from the data stream.
+      },
+      background: SwipeHint(
+        leading: true,
+        radius: 20,
+        color: tokens.action,
+        icon: AppIcons.addTask,
+        label: 'To-do',
+      ),
+      secondaryBackground: SwipeHint(
+        leading: false,
+        radius: 20,
+        color: tokens.labelSecondary,
+        icon: AppIcons.archive,
+        label: 'Archive',
+      ),
+      child: card,
+    );
   }
 
   /// A card dropped on another card: merge them into one thought, or put the
