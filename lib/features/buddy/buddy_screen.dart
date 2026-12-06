@@ -20,6 +20,7 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import 'buddy_pulse_card.dart';
 
 /// Your buddy: an AI (with your own key) that reads your Ascent data, plans
 /// with you and remembers what matters. Plans arrive as cards you Apply;
@@ -172,6 +173,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
   Widget _chat(BuddyConversation c, String name, AscentTokens t) {
     final turns = c.turns;
     final children = <Widget>[
+      BuddyPulseCard(onPlan: () => _send(c, 'Plan my day')),
       if (turns.isEmpty) _Welcome(name: name, onPick: (p) => _send(c, p)),
       for (final turn in turns)
         switch (turn.role) {
@@ -298,6 +300,9 @@ class _ConnectState extends ConsumerState<_Connect> {
       key: const ValueKey('buddy_connect'),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
       children: [
+        // Today's nudges work without a key or a connection.
+        const BuddyPulseCard(),
+        const SizedBox(height: 16),
         Text(
           'Make ${widget.name} your buddy',
           style: AscentTextStyles.greeting.copyWith(color: t.label),
