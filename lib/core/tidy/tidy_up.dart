@@ -151,17 +151,30 @@ List<Reminder> oldReminders(Iterable<Reminder> reminders, DateTime now) {
 /// Pairs of active medicines of the same form whose names look alike
 /// ("Homeopathy" and "Homoeopathy"). Different forms ("Tablet" and
 /// "Drops") are different medicines, so they never pair.
-List<(Medicine, Medicine)> lookAlikeMedicines(Iterable<Medicine> medicines) {
+List<List<Medicine>> lookAlikeMedicines(Iterable<Medicine> medicines) {
   final active = [
     for (final m in medicines)
       if (m.isActive) m,
   ];
+  // Medicines that look alike, directly or through another, share a group,
+  // so three "Homeopathy"s are one suggestion rather than three pairs.
+  final group = List<int>.generate(active.length, (i) => i);
+  int root(int i) => group[i] == i ? i : group[i] = root(group[i]);
+  for (var i = 0; i < active.length; i++) {
+    for (var j = i + 1; j < active.length; j++) {
+      if (active[i].type == active[j].type &&
+          tidyLookAlike(active[i].name, active[j].name)) {
+        group[root(j)] = root(i);
+      }
+    }
+  }
+  final byRoot = <int, List<Medicine>>{};
+  for (var i = 0; i < active.length; i++) {
+    byRoot.putIfAbsent(root(i), () => []).add(active[i]);
+  }
   return [
-    for (var i = 0; i < active.length; i++)
-      for (var j = i + 1; j < active.length; j++)
-        if (active[i].type == active[j].type &&
-            tidyLookAlike(active[i].name, active[j].name))
-          (active[i], active[j]),
+    for (final g in byRoot.values)
+      if (g.length > 1) g,
   ];
 }
 
@@ -252,19 +265,26 @@ class TidyService {
       );
     }
 
-    for (final (a, b) in lookAlikeMedicines(
+    for (final g in lookAlikeMedicines(
       await db.select(db.medicineTable).get(),
     )) {
+      final names = [for (final m in g) m.name.trim()];
+      final same = names.toSet().length == 1;
       out.add(
         TidySuggestion(
           kind: TidyKind.lookAlikeMedicines,
-          key: 'medicine:${a.id}-${b.id}',
-          title: '“${a.name.trim()}” and “${b.name.trim()}”',
-          detail:
-              'These medicines look the same. If one is a duplicate, '
-              'stop or delete it.',
+          key: 'medicine:${[for (final m in g) m.id].join('-')}',
+          title: same
+              ? '${g.length} medicines named “${names.first}”'
+              : g.length == 2
+              ? '“${names[0]}” and “${names[1]}”'
+              : '${g.length} medicines look alike',
+          detail: [
+            if (!same && g.length > 2) '${names.join(', ')}.',
+            'If one is a duplicate, stop or delete it.',
+          ].join(' '),
           action: 'Review',
-          ids: [a.id, b.id],
+          ids: [for (final m in g) m.id],
           route: '/medicine',
         ),
       );

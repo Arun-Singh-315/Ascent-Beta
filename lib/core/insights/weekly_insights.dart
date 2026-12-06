@@ -269,7 +269,14 @@ class WeekService {
               ..addColumns([tasks.id.count()])
               ..where(
                 tasks.actualCompletedDate.isBiggerOrEqualValue(from) &
-                    tasks.actualCompletedDate.isSmallerThanValue(to),
+                    tasks.actualCompletedDate.isSmallerThanValue(to) &
+                    // Older doses kept a hidden to-do; they count under
+                    // Medicine, not here.
+                    tasks.id.isNotInQuery(
+                      db.selectOnly(db.medicineLogTable)
+                        ..addColumns([db.medicineLogTable.linkedTaskId])
+                        ..where(db.medicineLogTable.linkedTaskId.isNotNull()),
+                    ),
               ))
             .map((r) => r.read(tasks.id.count()) ?? 0)
             .getSingle();
