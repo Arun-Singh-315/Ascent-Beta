@@ -17,8 +17,6 @@ import 'package:go_router/go_router.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:intl/intl.dart';
 
-import '../../core/services/cosmic_profile_service.dart';
-
 import '../../app/theme/dimension_tokens.dart';
 import '../../app/theme/glass_theme.dart';
 import '../../core/database/app_database.dart';
@@ -30,6 +28,9 @@ import '../../features/home/widgets/day_one_tutorial_card.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/grouped_list.dart';
+import '../../shared/widgets/row_chevron.dart';
+import '../you/you_screen.dart' show showMeAround;
 import 'package:geolocator/geolocator.dart';
 import 'package:ascent/shared/widgets/ascent_sheet.dart';
 import 'package:ascent/shared/widgets/ascent_dialog.dart';
@@ -49,8 +50,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   bool _profileLoaded = false;
 
   // Collapsible section visibility states to keep UI calm & decluttered
-  bool _expandDataStorage = false;
-  bool _expandHelpGuides = false;
 
   // Live Permission & System Access States
   bool _notificationsAllowed = false;
@@ -298,81 +297,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
   }
 
-  Widget _buildPermissionsSection() {
+  /// A tappable settings row that opens something.
+  Widget _linkRow({
+    Key? key,
+    required IconData icon,
+    required Color tint,
+    required String title,
+    String? subtitle,
+    required VoidCallback onTap,
+  }) => GroupedRow(
+    key: key,
+    leading: GroupedRow.tile(context, icon, color: tint),
+    title: title,
+    subtitle: subtitle,
+    trailing: const RowChevron(),
+    onTap: () {
+      HapticFeedback.selectionClick();
+      onTap();
+    },
+  );
+
+  Widget _buildNotificationsSection() {
     final g = context.glass;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(title: 'App permissions', dotColor: g.sage),
-        AscentCard(
-          key: const ValueKey('settings_phone_access'),
-          padding: const EdgeInsets.all(AppSpace.s16),
-          onTap: () => context.push('/phone-access'),
-          child: Row(
-            children: [
-              Icon(AppIcons.shield, color: g.actionInk),
-              const SizedBox(width: AppSpace.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Phone access',
-                      style: AscentTextStyles.listRowTitle.copyWith(
-                        color: g.ink,
-                      ),
-                    ),
-                    Text(
-                      'Notifications, location, bank SMS and more',
-                      style: AscentTextStyles.caption.copyWith(
-                        color: g.inkMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(AppIcons.chevronRight, color: g.inkMuted),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.s12),
+        _SectionHeader(title: 'Notifications'),
         AscentCard(
           padding: const EdgeInsets.all(AppSpace.s16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Background Activity & Service Access',
-                style: AscentTextStyles.labelMedium
-                    .copyWith(color: g.ink)
-                    .merge(AppTypeRoles.typeRole2),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Manage essential OS permissions so background timers and reminder alarms run reliably without interruption.',
-                style: AscentTextStyles.bodySmall.copyWith(
-                  color: g.inkMuted,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // 1. Notifications & Reminders
               _buildPermissionTile(
                 icon: AppIcons.notificationsActive,
                 iconColor: g.clay,
                 iconBg: g.claySoft,
-                title: 'Notifications and alerts',
-                subtitle:
-                    'Scheduled reminders, study focus intervals & daily briefing',
+                title: 'Notifications',
+                subtitle: 'Reminders, focus timers and your daily briefing',
                 isGranted: _notificationsAllowed,
                 grantedLabel: 'Allowed',
-                actionLabel: 'Allow Notifications',
+                actionLabel: 'Allow',
                 onAction: _requestNotificationAccess,
               ),
-
               _Divider(color: g.line),
-
               AscentSwitchRow(
                 title: 'Check-ins',
                 helper:
@@ -383,51 +350,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     .setEnabled,
               ),
               _Divider(color: g.line),
-
-              // 2. Alarms & Exact Timing
               _buildPermissionTile(
                 icon: AppIcons.alarmOn,
                 iconColor: g.amber,
                 iconBg: g.amberSoft,
-                title: 'Exact alarms and ringing',
+                title: 'Alarms that ring',
                 subtitle:
-                    'Reliable lock-screen ringing & full-screen alarm popups',
+                    'Exact times and full-screen alarms on the lock screen',
                 isGranted: _alarmsAllowed,
                 grantedLabel: 'Ready',
-                actionLabel: 'Configure Alarms',
+                actionLabel: 'Set up',
                 onAction: _requestAlarmAccess,
-              ),
-
-              const SizedBox(height: 14),
-              _Divider(color: g.line),
-              const SizedBox(height: 12),
-
-              // Phone Shortcuts & Battery Saver Guide
-              Text(
-                'Phone Settings & Battery Savers',
-                style: AscentTextStyles.labelSmall.copyWith(
-                  color: g.inkSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Android battery savers kill background timers and alarms when phone is locked. Tap below to jump directly to Ascent\'s App Info, grant permissions, and set Battery to "Unrestricted".',
-                style: AscentTextStyles.bodySmall.copyWith(
-                  color: g.inkMuted,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 12),
-              AscentButton.outlined(
-                label: 'App info and battery',
-                icon: AppIcons.openInNew,
-                compact: true,
-                expanded: false,
-                onPressed: _openSystemAppSettings,
               ),
             ],
           ),
+        ),
+        const SizedBox(height: AppSpace.s12),
+        GroupedList(
+          rows: [
+            _linkRow(
+              key: const ValueKey('settings_battery'),
+              icon: AppIcons.openInNew,
+              tint: g.amber,
+              title: 'Battery and app info',
+              subtitle: 'Set battery to Unrestricted so alarms ring on time',
+              onTap: _openSystemAppSettings,
+            ),
+          ],
         ),
       ],
     );
@@ -552,7 +501,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           final g = ctx.glass;
           return AscentDialog(
             icon: AppIcons.lockOutline,
-            title: isChanging ? 'Change Master PIN' : 'Set Master PIN',
+            title: isChanging ? 'Change PIN' : 'Set Master PIN',
             contentWidget: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -661,7 +610,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(title: 'Security and app lock', dotColor: g.coral),
+        _SectionHeader(title: 'Privacy and security'),
         AscentCard(
           padding: const EdgeInsets.all(AppSpace.s16),
           child: Column(
@@ -675,14 +624,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Require App Lock',
+                          'App lock',
                           style: AscentTextStyles.labelMedium.copyWith(
                             color: g.ink,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Require PIN or Biometrics whenever Ascent opens',
+                          'Ask for your PIN or fingerprint when Ascent opens',
                           style: AscentTextStyles.captionMedium.copyWith(
                             color: g.inkMuted,
                           ),
@@ -724,7 +673,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                             Icon(AppIcons.password, size: 20, color: g.clay),
                             const SizedBox(width: 10),
                             Text(
-                              'Change Master PIN',
+                              'Change PIN',
                               style: AscentTextStyles.labelMedium.copyWith(
                                 color: g.ink,
                               ),
@@ -752,14 +701,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Allow Notifications When Locked',
+                          'Notifications while locked',
                           style: AscentTextStyles.labelMedium.copyWith(
                             color: g.ink,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Deliver reminders even while app lock is engaged',
+                          'Reminders still arrive while the app is locked',
                           style: AscentTextStyles.captionMedium.copyWith(
                             color: g.inkMuted,
                           ),
@@ -788,14 +737,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Redact Notification Content',
+                          'Hide text on notifications',
                           style: AscentTextStyles.labelMedium.copyWith(
                             color: g.ink,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Hide private task and thought text on notifications when locked',
+                          'Show “Reminder” instead of what it says',
                           style: AscentTextStyles.captionMedium.copyWith(
                             color: g.inkMuted,
                           ),
@@ -815,6 +764,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ),
             ],
           ),
+        ),
+        const SizedBox(height: AppSpace.s12),
+        GroupedList(
+          rows: [
+            _linkRow(
+              key: const ValueKey('settings_phone_access'),
+              icon: AppIcons.shield,
+              tint: g.actionInk,
+              title: 'Phone access',
+              subtitle: 'Notifications, location, bank SMS and more',
+              onTap: () => context.push('/phone-access'),
+            ),
+          ],
         ),
       ],
     );
@@ -838,7 +800,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       },
       child: AscentScaffold(
         title: 'Settings',
-        subtitle: 'Preferences and profile',
         showBackButton: true,
         onBack: _persistAndReturn,
         body: ListView(
@@ -847,73 +808,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             vertical: AppSpace.s8,
           ),
           children: [
-            // ── Section 1: Appearance & Theme (Always Visible at Top) ────────
-            _SectionHeader(title: 'Appearance', dotColor: g.clay),
-            AscentCard(
-              padding: const EdgeInsets.all(AppSpace.s16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Light or dark',
-                    style: AscentTextStyles.labelMedium
-                        .copyWith(color: g.ink)
-                        .merge(AppTypeRoles.typeRole2),
-                  ),
-                  const SizedBox(height: 12),
-                  AscentSegmentedControl<ThemeMode>(
-                    key: const ValueKey('settings_theme_mode'),
-                    segments: const [
-                      AscentSegment(value: ThemeMode.system, label: 'Auto'),
-                      AscentSegment(value: ThemeMode.light, label: 'Light'),
-                      AscentSegment(value: ThemeMode.dark, label: 'Dark'),
-                    ],
-                    selected: themeMode,
-                    onChanged: (value) => ref
-                        .read(themeModeProvider.notifier)
-                        .setThemeMode(value),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // ── Section 2: Profile & Identity (Always Visible) ──────────────
-            _SectionHeader(title: 'Your data', dotColor: g.actionInk),
-            AscentCard(
-              key: const ValueKey('settings_backup'),
-              padding: const EdgeInsets.all(AppSpace.s16),
-              onTap: () => context.push('/backup'),
-              child: Row(
-                children: [
-                  Icon(AppIcons.backup, color: g.actionInk),
-                  const SizedBox(width: AppSpace.s12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Backup & restore',
-                          style: AscentTextStyles.listRowTitle.copyWith(
-                            color: g.ink,
-                          ),
-                        ),
-                        Text(
-                          'Keep a copy of everything safe',
-                          style: AscentTextStyles.caption.copyWith(
-                            color: g.inkMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(AppIcons.chevronRight, color: g.inkMuted),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            _SectionHeader(title: 'Profile and assistant', dotColor: g.slate),
+            _SectionHeader(title: 'Profile'),
             AscentCard(
               padding: const EdgeInsets.all(AppSpace.s16),
               child: Column(
@@ -1026,40 +921,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       ),
                     ),
                   ),
-                  if (_dateOfBirth != null) ...[
-                    const SizedBox(height: 8),
-                    Builder(
-                      builder: (context) {
-                        const service = CosmicProfileService();
-                        final sign = service.getZodiac(_dateOfBirth!);
-                        return Padding(
-                          padding: const EdgeInsets.only(left: 2, top: 2),
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                '${sign.symbol} ${sign.name} · ${sign.vedicRashi}',
-                                style: AscentTextStyles.labelSmall.copyWith(
-                                  color: g.clay,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              Text(
-                                '(${sign.element.icon} ${sign.element.label})',
-                                style: AscentTextStyles.labelSmall.copyWith(
-                                  color: g.inkMuted,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ],
                   const SizedBox(height: 14),
 
                   Text(
@@ -1077,29 +938,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     onChanged: (_) => _scheduleSave(),
                     onSubmitted: (_) => _saveProfile(),
                   ),
-                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.s28),
 
-                  // AI Copilot Identity Sub-section
-                  Row(
-                    children: [
-                      Icon(AppIcons.autoAwesome, size: 16, color: g.clay),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Assistant’s name',
-                          style: AscentTextStyles.labelMedium
-                              .copyWith(color: g.ink)
-                              .merge(AppTypeRoles.typeRole8),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
+            _SectionHeader(title: 'Assistant'),
+            AscentCard(
+              padding: const EdgeInsets.all(AppSpace.s16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    'What your assistant is called.',
-                    style: AscentTextStyles.bodySmall.copyWith(
-                      color: g.inkMuted,
-                    ),
+                    'Assistant’s name',
+                    style: AscentTextStyles.labelMedium
+                        .copyWith(color: g.ink)
+                        .merge(AppTypeRoles.typeRole8),
                   ),
                   const SizedBox(height: 10),
                   Consumer(
@@ -1111,112 +965,94 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpace.s28),
 
-            // ── Section 3: App Permissions & System Access (Always Visible) ─
-            _buildPermissionsSection(),
-            const SizedBox(height: 20),
+            _SectionHeader(title: 'Appearance'),
+            AscentCard(
+              padding: const EdgeInsets.all(AppSpace.s16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Light or dark',
+                    style: AscentTextStyles.labelMedium
+                        .copyWith(color: g.ink)
+                        .merge(AppTypeRoles.typeRole2),
+                  ),
+                  const SizedBox(height: 12),
+                  AscentSegmentedControl<ThemeMode>(
+                    key: const ValueKey('settings_theme_mode'),
+                    segments: const [
+                      AscentSegment(value: ThemeMode.system, label: 'Auto'),
+                      AscentSegment(value: ThemeMode.light, label: 'Light'),
+                      AscentSegment(value: ThemeMode.dark, label: 'Dark'),
+                    ],
+                    selected: themeMode,
+                    onChanged: (value) => ref
+                        .read(themeModeProvider.notifier)
+                        .setThemeMode(value),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.s28),
 
-            // ── Section 4: Security & App Lock ──────────────────────────────
+            _buildNotificationsSection(),
+            const SizedBox(height: AppSpace.s28),
+
             _buildSecuritySection(),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpace.s28),
 
-            // ── ADVANCED / COLLAPSIBLE SECTIONS (Clean & uncluttered) ────────
-            _SectionHeader(title: 'Data and maintenance', dotColor: g.inkMuted),
-
-            // ── Collapsible: Data & Storage ────────────────────────────────
-            _CollapsibleSettingsCard(
-              icon: AppIcons.inventory2,
-              iconTint: g.amber,
-              title: 'Data and storage',
-              subtitle: 'Database reset & fresh start',
-              isExpanded: _expandDataStorage,
-              onToggle: () =>
-                  setState(() => _expandDataStorage = !_expandDataStorage),
-              child: Column(
-                children: [
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: AppTag(
-                      padding: const EdgeInsets.all(AppSpace.s8),
-                      nightDecoration: BoxDecoration(
-                        color: g.coralSoft,
-                        borderRadius: AppGeometry.roundedr10,
-                      ),
-                      child: Icon(
-                        AppIcons.deleteForever,
-                        color: g.coral,
-                        size: 20,
-                      ),
-                    ),
-                    title: Text(
-                      'Reset All Data',
-                      style: AscentTextStyles.labelMedium
-                          .copyWith(color: g.coral)
-                          .merge(AppTypeRoles.typeRole8),
-                    ),
-                    subtitle: Text(
-                      'Wipe local database and restart onboarding',
-                      style: AscentTextStyles.bodySmall.copyWith(
-                        color: g.inkMuted,
-                      ),
-                    ),
-                    onTap: _confirmResetData,
+            _SectionHeader(title: 'Your data'),
+            GroupedList(
+              rows: [
+                _linkRow(
+                  key: const ValueKey('settings_backup'),
+                  icon: AppIcons.backup,
+                  tint: g.actionInk,
+                  title: 'Backup & restore',
+                  subtitle: 'Keep a copy of everything safe',
+                  onTap: () => context.push('/backup'),
+                ),
+                GroupedRow(
+                  key: const ValueKey('settings_reset'),
+                  leading: GroupedRow.tile(
+                    context,
+                    AppIcons.deleteForever,
+                    color: g.coral,
                   ),
-                ],
-              ),
+                  title: 'Reset all data',
+                  subtitle: 'Erase everything on this phone and start over',
+                  onTap: _confirmResetData,
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.s28),
 
-            // ── Collapsible 5: Help & Walkthroughs ───────────────────────────
-            _CollapsibleSettingsCard(
-              icon: AppIcons.helpOutline,
-              iconTint: g.clay,
-              title: 'Help and walkthroughs',
-              subtitle: 'Replay welcome tutorial and guide tour',
-              isExpanded: _expandHelpGuides,
-              onToggle: () =>
-                  setState(() => _expandHelpGuides = !_expandHelpGuides),
-              child: Column(
-                children: [
-                  ListTile(
-                    key: const ValueKey('settings_replay_day_one_tutorial'),
-                    contentPadding: EdgeInsets.zero,
-                    leading: AppTag(
-                      padding: const EdgeInsets.all(AppSpace.s8),
-                      nightDecoration: BoxDecoration(
-                        color: g.clay.withValues(alpha: 0.12),
-                        borderRadius: AppGeometry.roundedr10,
-                      ),
-                      child: Icon(AppIcons.school, color: g.clay, size: 20),
-                    ),
-                    title: Text(
-                      'Replay Day One Tutorial',
-                      style: AscentTextStyles.labelMedium.copyWith(
-                        color: g.ink,
-                      ),
-                    ),
-                    subtitle: Text(
-                      'Review the initial welcome walkthrough',
-                      style: AscentTextStyles.bodySmall.copyWith(
-                        color: g.inkMuted,
-                      ),
-                    ),
-                    trailing: Icon(
-                      AppIcons.arrowForwardIos,
-                      size: 14,
-                      color: g.inkMuted,
-                    ),
-                    onTap: () {
-                      final name = _nameController.text.trim();
-                      DayOneTutorialDialog.show(context, userName: name);
-                    },
+            _SectionHeader(title: 'Help'),
+            GroupedList(
+              rows: [
+                _linkRow(
+                  key: const ValueKey('settings_tour'),
+                  icon: AppIcons.autoAwesome,
+                  tint: g.actionInk,
+                  title: 'Show me around',
+                  subtitle: 'A quick tour of what is where',
+                  onTap: () => showMeAround(context),
+                ),
+                _linkRow(
+                  key: const ValueKey('settings_replay_day_one_tutorial'),
+                  icon: AppIcons.school,
+                  tint: g.clay,
+                  title: 'Replay the welcome',
+                  subtitle: 'The first-day walkthrough again',
+                  onTap: () => DayOneTutorialDialog.show(
+                    context,
+                    userName: _nameController.text.trim(),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-
             const SizedBox(height: 40),
           ],
         ),
@@ -1225,39 +1061,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 }
 
+/// An iOS-style group title above a settings card.
 class _SectionHeader extends StatelessWidget {
-  final String title;
-  final Color dotColor;
+  const _SectionHeader({required this.title});
 
-  const _SectionHeader({required this.title, this.dotColor = AppPalette.grey});
+  final String title;
 
   @override
-  Widget build(BuildContext context) {
-    final g = context.glass;
-    return Padding(
-      padding: const EdgeInsets.only(left: AppSpace.s4, bottom: AppSpace.s8),
-      child: Row(
-        children: [
-          Container(
-            width: 5,
-            height: 5,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: dotColor),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            title,
-            style: AscentTextStyles.labelSmall
-                .copyWith(
-                  color: g.ink,
-                  letterSpacing: 0.8,
-                  fontWeight: FontWeight.w600,
-                )
-                .merge(AppTypeRoles.typeRole31),
-          ),
-        ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpace.s4,
+      AppSpace.s0,
+      AppSpace.s4,
+      AppSpace.s8,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: AscentTextStyles.label.copyWith(color: context.glass.inkMuted),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _Divider extends StatelessWidget {
@@ -1268,136 +1093,6 @@ class _Divider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppDivider(height: 20, thickness: 0.8, color: color);
-  }
-}
-
-class _CollapsibleSettingsCard extends StatelessWidget {
-  final IconData icon;
-  final Color iconTint;
-  final String title;
-  final String subtitle;
-  final bool isExpanded;
-  final VoidCallback onToggle;
-  final Widget child;
-
-  const _CollapsibleSettingsCard({
-    required this.icon,
-    required this.iconTint,
-    required this.title,
-    required this.subtitle,
-    required this.isExpanded,
-    required this.onToggle,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final g = context.glass;
-
-    return AscentCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          Material(
-            color: AppPalette.transparent,
-            child: AppTapArea(
-              onTap: () {
-                HapticFeedback.lightImpact();
-                onToggle();
-              },
-              borderRadius: AppGeometry.roundedr16,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.s16,
-                  vertical: AppSpace.s14,
-                ),
-                child: Row(
-                  children: [
-                    AppTag(
-                      width: 36,
-                      height: 36,
-                      nightDecoration: BoxDecoration(
-                        color: iconTint.withValues(alpha: 0.12),
-                        borderRadius: AppGeometry.roundedr10,
-                        border: Border.all(
-                          color: iconTint.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Icon(icon, color: iconTint, size: 18),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: AscentTextStyles.labelMedium
-                                .copyWith(color: g.ink)
-                                .merge(AppTypeRoles.typeRole32),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            style: AscentTextStyles.bodySmall
-                                .copyWith(color: g.inkMuted)
-                                .merge(AppTypeRoles.typeRole23),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    AppCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s8,
-                        vertical: AppSpace.s4,
-                      ),
-                      nightDecoration: BoxDecoration(
-                        color: isExpanded ? g.claySoft : g.fill,
-                        borderRadius: AppGeometry.roundedr12,
-                        border: Border.all(
-                          color: isExpanded
-                              ? g.clay.withValues(alpha: 0.3)
-                              : g.edge,
-                          width: AppBorderScale.w0point8,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            isExpanded ? 'Hide' : 'Show',
-                            style: AscentTextStyles.labelSmall
-                                .copyWith(
-                                  color: isExpanded ? g.clay : g.inkMuted,
-                                )
-                                .merge(AppTypeRoles.typeRole33),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            isExpanded
-                                ? AppIcons.keyboardArrowUp
-                                : AppIcons.keyboardArrowDown,
-                            size: 16,
-                            color: isExpanded ? g.clay : g.inkMuted,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (isExpanded) ...[
-            AppDivider(height: 1, thickness: 0.8, color: g.line),
-            Padding(padding: const EdgeInsets.all(AppSpace.s16), child: child),
-          ],
-        ],
-      ),
-    );
   }
 }
 
