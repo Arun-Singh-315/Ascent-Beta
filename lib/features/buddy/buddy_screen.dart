@@ -185,7 +185,9 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
               setState(() {});
               AscentSnackBar.undo(
                 context,
-                message: 'Added $n ${n == 1 ? 'item' : 'items'}',
+                message: turn.plan!['replan'] == true
+                    ? 'Moved $n ${n == 1 ? 'to-do' : 'to-dos'}'
+                    : 'Added $n ${n == 1 ? 'item' : 'items'}',
                 onUndo: () async {
                   await c.undo(turn.planId!);
                   if (mounted) setState(() {});
@@ -528,6 +530,7 @@ class _PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final replan = plan['replan'] == true;
     final items =
         [
           for (final i in (plan['items'] as List? ?? const []))
@@ -574,7 +577,11 @@ class _PlanCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(AppIcons.eventNote, size: 20, color: t.action),
+              Icon(
+                replan ? AppIcons.eventRepeat : AppIcons.eventNote,
+                size: 20,
+                color: t.action,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -642,15 +649,19 @@ class _PlanCard extends StatelessWidget {
                   children: [
                     Icon(AppIcons.checkCircle, size: 18, color: t.success),
                     const SizedBox(width: 6),
-                    Text(
-                      'Added to your Things and Reminders',
-                      style: AscentTextStyles.meta.copyWith(color: t.success),
+                    Flexible(
+                      child: Text(
+                        replan
+                            ? 'Moved to the new times'
+                            : 'Added to your Things and Reminders',
+                        style: AscentTextStyles.meta.copyWith(color: t.success),
+                      ),
                     ),
                   ],
                 )
               : AscentButton.primary(
                   key: const ValueKey('buddy_apply'),
-                  label: 'Apply plan',
+                  label: replan ? 'Move them' : 'Apply plan',
                   icon: AppIcons.check,
                   expanded: true,
                   onPressed: onApply,
