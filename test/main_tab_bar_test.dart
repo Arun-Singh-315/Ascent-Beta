@@ -13,7 +13,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ascent/features/tour/feature_tour.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,15 +72,18 @@ GoRouter _router({String initial = '/home', Widget? you}) {
           ),
         ),
       ),
-      for (final group in youGroups)
-        for (final entry in group.entries)
-          if (AscentTabs.indexOf(entry.route) == null)
-            GoRoute(
-              parentNavigatorKey: root,
-              path: Uri.parse(entry.route).path,
-              builder: (_, state) =>
-                  Scaffold(body: Text('module ${state.uri.path}')),
-            ),
+      for (final entry in [
+        for (final g in youGroups) ...g.entries,
+        youTidy,
+        youSettings,
+      ])
+        if (AscentTabs.indexOf(entry.route) == null)
+          GoRoute(
+            parentNavigatorKey: root,
+            path: Uri.parse(entry.route).path,
+            builder: (_, state) =>
+                Scaffold(body: Text('module ${state.uri.path}')),
+          ),
     ],
   );
 }
@@ -192,8 +194,6 @@ void main() {
     collect(ascentRouter.configuration.routes, '');
     for (final group in youGroups) {
       for (final entry in group.entries) {
-        // "Show me around" starts the tour in place; it is not a page.
-        if (entry.route == youTourRoute) continue;
         expect(
           known,
           contains(Uri.parse(entry.route).path),
@@ -207,6 +207,7 @@ void main() {
     final routes = {
       for (final g in youGroups)
         for (final e in g.entries) e.route,
+      youSettings.route,
     };
     // Old More tab and side-drawer destinations, minus the ones that are now
     // tabs of their own (Assistant, Mind, Things). Reminders, Calendar and
