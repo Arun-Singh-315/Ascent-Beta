@@ -67,13 +67,21 @@ void main() {
       expect(tidyLookAlike('Vitamin D', 'Vitamin B12'), isFalse);
     });
 
-    test('medicines of different forms never pair', () async {
+    test('look-alikes form one group; other forms stay out', () async {
       await medicine('Homeopathy');
       await medicine('Homoeopathy');
+      await medicine('Homeopathy');
       await medicine('Homeopathy', type: 'drops');
-      final pairs = lookAlikeMedicines(await db.select(db.medicineTable).get());
-      expect(pairs, hasLength(1));
-      expect(pairs.single.$1.type, pairs.single.$2.type);
+      final groups = lookAlikeMedicines(
+        await db.select(db.medicineTable).get(),
+      );
+      expect(groups, hasLength(1));
+      expect(groups.single, hasLength(3));
+      expect(groups.single.map((m) => m.type).toSet(), {'tablet'});
+      final s = (await tidy.suggestions()).where(
+        (s) => s.kind == TidyKind.lookAlikeMedicines,
+      );
+      expect(s.single.title, '3 medicines look alike');
     });
   });
 

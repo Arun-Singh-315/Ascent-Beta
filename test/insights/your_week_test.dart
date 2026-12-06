@@ -90,7 +90,24 @@ void main() {
             skipReason: Value(skip),
           ),
         );
-    await dose('2026-12-07', taken: true);
+    // An older dose with its hidden to-do: counted as medicine only.
+    final hidden = await db.taskDao.insertTask(
+      TaskTableCompanion.insert(
+        title: 'Iron',
+        actualCompletedDate: Value(DateTime(2026, 12, 7, 8)),
+      ),
+    );
+    await db
+        .into(db.medicineLogTable)
+        .insert(
+          MedicineLogTableCompanion.insert(
+            medicineId: med,
+            dateStr: '2026-12-07',
+            timeSlot: '08:00',
+            isTaken: const Value(true),
+            linkedTaskId: Value(hidden),
+          ),
+        );
     await dose('2026-12-08', skip: 'Fasting');
     await dose('2026-12-09');
     await dose('2026-12-10'); // not due yet
