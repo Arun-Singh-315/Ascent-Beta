@@ -740,6 +740,47 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin {
         }
       });
 
+  /// Moves each task to an exact time (the buddy's re-plan), shifting its
+  /// active reminders by the same amount. Completed, archived and
+  /// plan-protected tasks are skipped. Returns the original times of those
+  /// that moved; passing them back here is the Undo.
+  Future<Map<int, DateTime>> rescheduleMany(Map<int, DateTime> to) =>
+      db.transaction(() async {
+        final moved = <int, DateTime>{};
+        for (final e in to.entries) {
+          final task = await getTaskById(e.key);
+          final old = task?.plannedDate;
+          if (task == null ||
+              old == null ||
+              task.isArchived ||
+              task.actualCompletedDate != null ||
+              await getTaskProtection(e.key) != null) {
+            continue;
+          }
+          final delta = e.value.difference(old);
+          await updateTask(
+            TaskTableCompanion(
+              id: Value(e.key),
+              plannedDate: Value(e.value),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+          final reminders = await db.reminderDao.getRemindersByTaskId(e.key);
+          for (final r in reminders.where((r) => r.isActive)) {
+            await (db.update(
+              db.reminderTable,
+            )..where((x) => x.id.equals(r.id))).write(
+              ReminderTableCompanion(
+                scheduledAt: Value(r.scheduledAt.add(delta)),
+                alertSyncPending: const Value(true),
+              ),
+            );
+          }
+          moved[e.key] = old;
+        }
+        return moved;
+      });
+
   /// Completed tasks stay sealed; use the explicit medicine-dose sync method
   /// for the linked medical task lifecycle.
   Future<bool> markIncomplete(int id) async {
@@ -1012,6 +1053,15 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin {
       await (db.update(db.taskContactTable)
             ..where((c) => c.taskId.equals(current) & c.deletedAt.isNull()))
           .write(TaskContactTableCompanion(deletedAt: Value(DateTime.now())));
+      // The buddy stops asking about a to-do that's gone.
+      await (db.update(
+        db.buddyFollowUpTable,
+      )..where((f) => f.taskId.equals(current) & f.deletedAt.isNull())).write(
+        BuddyFollowUpTableCompanion(
+          deletedAt: Value(DateTime.now()),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
       await (delete(taskTable)..where((t) => t.id.equals(current))).go();
     }
 

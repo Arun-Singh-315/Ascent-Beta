@@ -10,9 +10,6 @@ import '../../shared/icons/app_icons.dart';
 import '../../app/theme/text_styles.dart';
 import '../../shared/widgets/ascent_button.dart';
 
-/// The You row that replays the tour (not a real route).
-const youTourRoute = 'tour';
-
 /// Set once the tour has been seen (finished or skipped).
 const featureTourSeenKey = 'feature_tour_seen_v1';
 

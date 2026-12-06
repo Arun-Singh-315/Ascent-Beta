@@ -1,3 +1,4 @@
+import 'core/buddy/buddy_follow_ups.dart';
 import 'core/contacts/phone_contacts.dart';
 import 'dart:async';
 
@@ -150,6 +151,25 @@ Future<void> main() async {
     }
     if (actionId == 'things_start' && effectivePayload != null) {
       NotificationService.onNotificationNavigate?.call(effectivePayload);
+      return;
+    }
+    if ((actionId == 'buddy_done' || actionId == 'buddy_later') &&
+        effectivePayload != null) {
+      final id = Uri.tryParse(effectivePayload)?.queryParameters['followUp'];
+      if (id != null) {
+        final db = container.read(databaseProvider);
+        final done = actionId == 'buddy_done';
+        unawaited(
+          BuddyFollowUps(db).answer(
+            id,
+            done ? FollowUpStatus.done : FollowUpStatus.notYet,
+            // "Not yet" asks again in two hours.
+            askAgainAt: done
+                ? null
+                : DateTime.now().add(const Duration(hours: 2)),
+          ),
+        );
+      }
       return;
     }
     if (actionId == 'things_review') {

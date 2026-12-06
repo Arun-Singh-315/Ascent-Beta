@@ -34,6 +34,7 @@ import 'tables/momentum_tables.dart';
 import 'tables/challenge_tables.dart';
 import 'tables/medicine_tables.dart';
 import 'tables/plan_tables.dart';
+import 'tables/buddy_tables.dart';
 import 'tables/promise_tables.dart';
 import 'tables/travel_tables.dart';
 import 'tables/library_tables.dart';
@@ -120,6 +121,7 @@ part 'daos/plan_dao.dart';
     PlanCollectionTable,
     PlanCollectionItemTable,
     PromiseTable,
+    BuddyFollowUpTable,
     PromiseCheckInTable,
     TripTable,
     TripPersonTable,
@@ -180,7 +182,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 37;
+  int get schemaVersion => 38;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -532,6 +534,10 @@ class AppDatabase extends _$AppDatabase {
             WHERE linked_reminder_id IS NOT NULL
           )
         ''');
+      }
+      if (from < 38) {
+        // Buddy: what the person said they'd do, to ask about later.
+        await createTableSafely(buddyFollowUpTable);
       }
     },
   );
