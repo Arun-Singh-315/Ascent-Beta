@@ -467,8 +467,46 @@ class MedicineService {
         MedicineLogTableCompanion(
           isTaken: const Value(true),
           takenAt: Value(clock()),
+          skipReason: Value(reason),
+          snoozedUntil: const Value(null),
         ),
       );
+    });
+    await _alerts();
+  }
+
+  /// Undoes [skipDose]: the dose is open again (its legacy mirror to-do, if
+  /// any, is reopened too).
+  Future<void> unskipDose(int logId) async {
+    await db.transaction(() async {
+      final log = await (db.select(
+        db.medicineLogTable,
+      )..where((l) => l.id.equals(logId))).getSingleOrNull();
+      if (log == null || log.skipReason == null) return;
+      await (db.update(
+        db.medicineLogTable,
+      )..where((l) => l.id.equals(logId))).write(
+        const MedicineLogTableCompanion(
+          isTaken: Value(false),
+          takenAt: Value(null),
+          skipReason: Value(null),
+        ),
+      );
+      if (log.linkedTaskId != null) {
+        await (db.update(db.taskTable)
+              ..where((t) => t.id.equals(log.linkedTaskId!)))
+            .write(const TaskTableCompanion(actualCompletedDate: Value(null)));
+      }
+      if (log.linkedReminderId != null) {
+        await (db.update(
+          db.reminderTable,
+        )..where((r) => r.id.equals(log.linkedReminderId!))).write(
+          const ReminderTableCompanion(
+            isActive: Value(true),
+            alertSyncPending: Value(true),
+          ),
+        );
+      }
     });
     await _alerts();
   }
@@ -481,10 +519,17 @@ class MedicineService {
       final log = await (db.select(
         db.medicineLogTable,
       )..where((l) => l.id.equals(logId))).getSingleOrNull();
-      if (log == null || log.linkedReminderId == null) return;
+      if (log == null) return;
+      final newScheduledAt = clock().add(duration);
+      // The dose itself remembers the snooze; its alarm follows it.
+      await (db.update(
+        db.medicineLogTable,
+      )..where((l) => l.id.equals(logId))).write(
+        MedicineLogTableCompanion(snoozedUntil: Value(newScheduledAt)),
+      );
+      if (log.linkedReminderId == null) return;
       final rem = await db.reminderDao.getReminderById(log.linkedReminderId!);
       if (rem == null) return;
-      final newScheduledAt = clock().add(duration);
       await (db.update(
         db.reminderTable,
       )..where((r) => r.id.equals(rem.id))).write(

@@ -119,7 +119,7 @@ class ThingsRow extends ConsumerWidget {
       child: InkResponse(
         key: ValueKey('activity_action_${item.id}'),
         radius: 22,
-        onTap: done || locked || item.linkedTaskId == null
+        onTap: done || locked || !item.canComplete
             ? null
             : () {
                 HapticFeedback.lightImpact();
@@ -268,7 +268,7 @@ class ThingsRow extends ConsumerWidget {
     if (done) return row;
     return Dismissible(
       key: ValueKey('activity_dismiss_${item.id}'),
-      direction: item.linkedTaskId == null || locked
+      direction: !item.canComplete || locked
           ? DismissDirection.endToStart
           : DismissDirection.horizontal,
       dismissThresholds: const {

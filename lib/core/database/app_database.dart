@@ -180,7 +180,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 35;
+  int get schemaVersion => 36;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -506,6 +506,21 @@ class AppDatabase extends _$AppDatabase {
       if (from < 35) {
         // "Call mom": the person a to-do calls.
         await createTableSafely(taskContactTable);
+      }
+      if (from < 36) {
+        // Doses carry their own skip and snooze, so a dose no longer needs a
+        // mirror to-do and reminder. Copy skip reasons from those mirrors.
+        await addColumnSafely(medicineLogTable, medicineLogTable.skipReason);
+        await addColumnSafely(medicineLogTable, medicineLogTable.snoozedUntil);
+        await customStatement('''
+          UPDATE medicine_logs SET skip_reason = (
+            SELECT trim(substr(t.notes, instr(t.notes, 'Skipped: ') + 9))
+            FROM tasks t WHERE t.id = medicine_logs.linked_task_id
+          )
+          WHERE skip_reason IS NULL AND linked_task_id IN (
+            SELECT id FROM tasks WHERE notes LIKE '%Skipped: %'
+          )
+        ''');
       }
     },
   );
