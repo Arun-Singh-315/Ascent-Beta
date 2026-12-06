@@ -101,9 +101,10 @@ void main() {
         updated.singleWhere((a) => a.doseLogId == log.id).status,
         TodayActivityStatus.done,
       );
+      // Doses are logs only: the ordinary to-do is the only task.
       expect(
         await t.runAsync(() => db.select(db.taskTable).get()),
-        hasLength(3),
+        hasLength(1),
       );
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(milliseconds: 100));

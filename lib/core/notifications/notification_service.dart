@@ -81,6 +81,8 @@ class NotificationService {
 
   // Offset used to pair a task reminder with its 20-minute follow-up nudge
   static const int followUpIdOffset = 500000;
+  static const actionMedicineTaken = 'medicine_taken';
+  static const actionMedicineSnooze = 'medicine_snooze';
 
   // Notification Channel Constants
   static const String channelBoostNudgesId = 'ascent_boost_nudges';
@@ -1152,6 +1154,7 @@ class NotificationService {
     required String dosage,
     required String instructions,
     required DateTime scheduledAt,
+    int? logId,
   }) async {
     if (!_isInitialized) await initialize();
     if (!await areNotificationsEnabled()) return false;
@@ -1169,10 +1172,14 @@ class NotificationService {
       }
     }
 
-    final title = '$medicineName · $dosage';
+    final title = dosage.trim().isEmpty
+        ? medicineName
+        : '$medicineName · $dosage';
     final body = instructions.trim().isEmpty
         ? 'Dose due now · Tap to open Medicines'
         : '$instructions · Tap to open Medicines';
+    // A dose from the occurrence engine can be answered from the alert.
+    final payload = logId == null ? '/medicine' : '/medicine?logId=$logId';
 
     final details = _buildModernNotificationDetails(
       channelId: channelMedicineId,
@@ -1184,6 +1191,20 @@ class NotificationService {
       groupKey: groupMedicine,
       importance: Importance.high,
       priority: Priority.high,
+      actions: logId == null
+          ? null
+          : const [
+              AndroidNotificationAction(
+                actionMedicineTaken,
+                'Taken',
+                showsUserInterface: false,
+              ),
+              AndroidNotificationAction(
+                actionMedicineSnooze,
+                'In 30 min',
+                showsUserInterface: false,
+              ),
+            ],
     );
 
     try {
@@ -1194,7 +1215,7 @@ class NotificationService {
         scheduledDate: scheduledTz,
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: '/medicine',
+        payload: payload,
       );
       debugPrint('Scheduled exact medicine reminder id=$id at $scheduledTz');
       await _updateGroup('schedule', {
@@ -1211,7 +1232,7 @@ class NotificationService {
           scheduledDate: scheduledTz,
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: '/medicine',
+          payload: payload,
         );
         debugPrint(
           'Scheduled fallback medicine reminder id=$id at $scheduledTz',
@@ -1319,6 +1340,17 @@ class NotificationService {
       await _updateGroup('cancel', {'id': id});
     } catch (e) {
       debugPrint('Failed to cancel notification: $e');
+    }
+  }
+
+  /// Ids of every alert still waiting to fire.
+  Future<Set<int>> pendingIds() async {
+    if (!_isInitialized) await initialize();
+    try {
+      final list = await _plugin.pendingNotificationRequests();
+      return {for (final r in list) r.id};
+    } catch (_) {
+      return const {};
     }
   }
 

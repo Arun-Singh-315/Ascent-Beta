@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import '../database/app_database.dart';
 import 'medicine_catalog.dart';
 import '../notifications/reminder_alert_sync.dart';
+import '../occurrences/occurrence.dart' as occ;
 import '../ai/riya_alert_effects.dart';
 
 /// Shared persisted schedule lifecycle. Platform work runs after commit and can
@@ -116,15 +117,13 @@ class MedicineService {
     }
   }
 
+  /// Writes one log per dose. The log is the dose: screens and alarms read
+  /// it through the occurrence engine, so no to-do or reminder is made.
   Future<void> _generate(
     int id,
-    String name,
-    String dosage,
     List<String> times,
     int days,
-    DateTime start,
-    String instructions,
-    bool active, {
+    DateTime start, {
     DateTime? futureOnly,
     Set<String> preserved = const {},
     int everyDays = 1,
@@ -134,46 +133,17 @@ class MedicineService {
       final day = DateTime(start.year, start.month, start.day + dayIndex);
       final date = DateFormat('yyyy-MM-dd').format(day);
       for (final time in times) {
-        final parts = time.split(':');
-        final at = DateTime(
-          day.year,
-          day.month,
-          day.day,
-          int.parse(parts[0]),
-          int.parse(parts[1]),
-        );
-        if (futureOnly != null && !at.isAfter(futureOnly) ||
+        final at = occ.doseTime(date, time);
+        if (at == null ||
+            futureOnly != null && !at.isAfter(futureOnly) ||
             preserved.contains('$date/$time')) {
           continue;
         }
-        final task = await db.taskDao.insertTask(
-          TaskTableCompanion.insert(
-            title: _bounded(
-              '$name (medicine) ($dosage) — ${DateFormat('h:mm a').format(at)}',
-            ),
-            notes: Value(
-              '$instructions • Medicine schedule for ${DateFormat('EEE, MMM d').format(day)}',
-            ),
-            plannedDate: Value(day),
-            priority: const Value('high'),
-          ),
-        );
-        final reminder = await db.reminderDao.insertReminder(
-          ReminderTableCompanion.insert(
-            title: _bounded(reminderTitle(name, dosage, instructions)),
-            scheduledAt: at,
-            linkedTaskId: Value(task),
-            isActive: Value(active),
-            alertSyncPending: const Value(true),
-          ),
-        );
         await db.medicineDao.insertMedicineLog(
           MedicineLogTableCompanion.insert(
             medicineId: id,
             dateStr: date,
             timeSlot: time,
-            linkedTaskId: Value(task),
-            linkedReminderId: Value(reminder),
           ),
         );
       }
@@ -224,17 +194,7 @@ class MedicineService {
           everyDays: Value(everyDays),
         ),
       );
-      await _generate(
-        id,
-        name.trim(),
-        dosage.trim(),
-        times,
-        durationDays,
-        startDate,
-        instructions,
-        true,
-        everyDays: everyDays,
-      );
+      await _generate(id, times, durationDays, startDate, everyDays: everyDays);
       return id;
     });
     await _alerts();
@@ -342,7 +302,8 @@ class MedicineService {
                 title: Value(
                   _bounded(reminderTitle(nextName, nextDosage, text)),
                 ),
-                isActive: Value(isActive),
+                // Legacy mirror: the dose alarm comes from the log now.
+                isActive: const Value(false),
                 alertSyncPending: const Value(true),
               ),
             );
@@ -373,13 +334,9 @@ class MedicineService {
       if (scheduleChanged) {
         await _generate(
           id,
-          nextName,
-          nextDosage,
           sorted,
           days,
           start,
-          text,
-          isActive,
           futureOnly: now,
           preserved: preserved,
           everyDays: step,
@@ -475,8 +432,8 @@ class MedicineService {
     await _alerts();
   }
 
-  /// Undoes [skipDose]: the dose is open again (its legacy mirror to-do, if
-  /// any, is reopened too).
+  /// Undoes [skipDose]: the dose is open again and its alarm comes back
+  /// (its legacy mirror to-do, if any, is reopened too).
   Future<void> unskipDose(int logId) async {
     await db.transaction(() async {
       final log = await (db.select(
@@ -497,16 +454,6 @@ class MedicineService {
               ..where((t) => t.id.equals(log.linkedTaskId!)))
             .write(const TaskTableCompanion(actualCompletedDate: Value(null)));
       }
-      if (log.linkedReminderId != null) {
-        await (db.update(
-          db.reminderTable,
-        )..where((r) => r.id.equals(log.linkedReminderId!))).write(
-          const ReminderTableCompanion(
-            isActive: Value(true),
-            alertSyncPending: Value(true),
-          ),
-        );
-      }
     });
     await _alerts();
   }
@@ -526,18 +473,6 @@ class MedicineService {
         db.medicineLogTable,
       )..where((l) => l.id.equals(logId))).write(
         MedicineLogTableCompanion(snoozedUntil: Value(newScheduledAt)),
-      );
-      if (log.linkedReminderId == null) return;
-      final rem = await db.reminderDao.getReminderById(log.linkedReminderId!);
-      if (rem == null) return;
-      await (db.update(
-        db.reminderTable,
-      )..where((r) => r.id.equals(rem.id))).write(
-        ReminderTableCompanion(
-          scheduledAt: Value(newScheduledAt),
-          isActive: const Value(true),
-          alertSyncPending: const Value(true),
-        ),
       );
     });
     await _alerts();
