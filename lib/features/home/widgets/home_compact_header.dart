@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../capture/capture_button.dart';
-import 'home_day_design.dart';
+import 'home_header.dart';
 
 class HomeCompactHeader extends StatelessWidget {
   const HomeCompactHeader({
@@ -22,7 +22,7 @@ class HomeCompactHeader extends StatelessWidget {
     final cleanName = name.replaceAll(';)', '').trim();
     final greeting = cleanName.isEmpty
         ? 'Good day'
-        : '${HomeDayDesign.at(time).greeting} $cleanName';
+        : '${homeGreetingAt(time.hour)}, $cleanName';
     final initial = cleanName.isEmpty ? 'A' : cleanName[0].toUpperCase();
 
     return Material(

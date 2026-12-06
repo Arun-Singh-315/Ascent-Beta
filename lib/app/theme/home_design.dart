@@ -28,8 +28,6 @@ class HomeDesign extends ThemeExtension<HomeDesign> {
   Color get separator => _tone(0xFFD6DFE8, 0xFF222C3A);
   Color get controlOutline => _tone(0xFFD6DFE8, 0xFF222C3A);
   Color get groupedFill => _tone(0xFFE8EEF5, 0xFF1A222E);
-  Color get heroStart => canvas;
-  Color get heroEnd => canvas;
   Color get workTint => _tone(0xFFEAF2FD, 0xFF203A53);
   Color get workEdge => _tone(0xFFB7CEE8, 0xFF3A5878);
   Color get mindTint => _tone(0xFFF1F4F8, 0xFF181B22);
@@ -44,17 +42,6 @@ class HomeDesign extends ThemeExtension<HomeDesign> {
   Color get strongSurface => _tone(0xFF101318, 0xFFF1F3F7);
   Color get onStrong => _tone(0xFFFFFFFF, 0xFF111418);
   Color get shadow => _tone(0x0A1B344D, 0x24000000);
-  Color get moonStart => _tone(0xFF627FA9, 0xFFF2F6FF);
-  Color get moonEnd => _tone(0xFF9AB3D2, 0xFFB7D2F4);
-  Color get moonGlow => _tone(0xFFB0C5E0, 0xFF9FBEEA);
-  Color get stars => _tone(0xFF718CB1, 0xFFC2D7F2);
-  Color get solarGlow => _tone(0xFFFFCE78, 0xFFE9BC86);
-  Color get solarStart => _tone(0xFFFFF4CF, 0xFFFFE9BC);
-  Color get solarEnd => _tone(0xFFF1B350, 0xFFE4AE6C);
-  Color get sunsetStart => _tone(0xFFFFDAA0, 0xFFFFD0A0);
-  Color get sunsetEnd => _tone(0xFFEE916B, 0xFFDA976E);
-  Color get solarRay => _tone(0xFFB17B32, 0xFFFFD99B);
-  Color get horizon => _tone(0xFF9F795A, 0xFFFFE1BB);
   Color get action => Color.lerp(
     SharedControlColors.actionBlueInkLight,
     SharedControlColors.actionBlueDark,
@@ -68,12 +55,6 @@ class HomeDesign extends ThemeExtension<HomeDesign> {
     _ => workTint,
   };
 
-  LinearGradient get atmosphere => LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [heroStart, heroEnd, canvas],
-    stops: const [0, .45, 1],
-  );
   LinearGradient get wellness => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,

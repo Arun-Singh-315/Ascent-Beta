@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'home_header_scene.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,10 +16,27 @@ import '../../../app/app_navigation.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import 'home_assistant_hero_card.dart';
-import 'home_day_design.dart';
 import 'home_weather.dart';
 import 'package:ascent/shared/widgets/ascent_dialog.dart';
 import 'package:ascent/shared/widgets/ascent_button.dart';
+
+
+/// Time-based greeting (CLAUDE.md §2.6): morning 5–12, afternoon 12–17,
+/// evening 17–21, night 21–5.
+String homeGreetingAt(int hour) => switch (hour) {
+  >= 5 && < 12 => 'Good morning',
+  >= 12 && < 17 => 'Good afternoon',
+  >= 17 && < 21 => 'Good evening',
+  _ => 'Good night',
+};
+
+/// A short, calm line under the greeting for each part of the day.
+String homeCueAt(int hour) => switch (hour) {
+  >= 5 && < 12 => 'A little space to begin.',
+  >= 12 && < 17 => 'Make room for a little reset.',
+  >= 17 && < 21 => 'Close the day at your pace.',
+  _ => 'Keep a little room for tomorrow.',
+};
 
 class HomeHeader extends ConsumerStatefulWidget {
   const HomeHeader({
@@ -392,7 +408,6 @@ class _HomeHeaderState extends ConsumerState<HomeHeader>
     final c = context.c;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final now = widget.now ?? DateTime.now();
-    final day = HomeDayDesign.at(now, dark: dark);
     final (greeting, periodIcon, periodSubtitle) = _getDayPeriodInfo(now.hour);
 
     final rawName = widget.profile?.name.trim() ?? '';
@@ -426,9 +441,7 @@ class _HomeHeaderState extends ConsumerState<HomeHeader>
 
     final quote =
         todayFestival?.thought ??
-        (day.cue.isNotEmpty
-            ? day.cue
-            : 'Rising with unwavering discipline and offering gratitude to the source of life.');
+        homeCueAt(now.hour);
 
     final streakLabel = streak >= 30
         ? '$streak · Fire'
@@ -460,16 +473,6 @@ class _HomeHeaderState extends ConsumerState<HomeHeader>
         ),
         child: Stack(
           children: [
-            // Time-of-day sky: dawn, clear day, golden hour, night
-            // (CLAUDE.md §5.1). Cross-fades over 2 s when the period changes.
-            Positioned.fill(
-              child: HomeHeaderScene(now: now, child: const SizedBox.expand()),
-            ),
-            Positioned(
-              right: 4,
-              top: MediaQuery.paddingOf(context).top + 30,
-              child: HomeCelestialMark(now: now),
-            ),
             // Dynamic Living Atmospheric Canvas (Rain, stars, weather dynamics)
             Positioned.fill(
               child: AnimatedBuilder(
