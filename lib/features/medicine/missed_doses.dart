@@ -88,11 +88,12 @@ class MissedDosesRow extends ConsumerWidget {
             leading: GroupedRow.tile(
               context,
               AppIcons.medication,
-              color: t.danger,
+              // Calm, not alarming: a nudge to tidy up, never a scolding.
+              color: t.warning,
             ),
-            title: 'Missed doses',
+            title: 'Earlier doses',
             subtitle: [
-              '$n ${n == 1 ? 'dose' : 'doses'}',
+              '$n ${n == 1 ? 'dose' : 'doses'} not marked',
               if (first != null) 'since ${DateFormat('d MMM').format(first)}',
             ].join(' '),
             trailing: Icon(
@@ -150,7 +151,7 @@ class _MissedSheet extends ConsumerWidget {
     if (!context.mounted) return;
     showUndoSnackbar(
       context,
-      message: 'Missed doses cleared',
+      message: 'Fresh start. Earlier doses are still in history.',
       onUndo: () async {
         if (before == null) {
           await prefs.remove(missedDosesClearedKey);
@@ -179,12 +180,13 @@ class _MissedSheet extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Missed doses',
+            'Earlier doses',
             style: AscentTextStyles.cardTitle.copyWith(color: t.label),
           ),
           const SizedBox(height: 4),
           Text(
-            'Took one after all? Mark it. Otherwise clear the list.',
+            'Took some after all? Mark them. Or start fresh: nothing is '
+            'deleted, and today counts from now.',
             style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
           ),
           const SizedBox(height: 12),
@@ -226,7 +228,7 @@ class _MissedSheet extends ConsumerWidget {
               Expanded(
                 child: AscentButton.secondary(
                   key: const ValueKey('missed_doses_clear'),
-                  label: 'Clear list',
+                  label: 'Start fresh',
                   onPressed: slots.isEmpty ? null : () => _clear(context, ref),
                 ),
               ),

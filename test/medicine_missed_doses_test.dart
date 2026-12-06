@@ -107,7 +107,7 @@ void main() {
     },
   );
 
-  testWidgets('one "Missed doses" line; the sheet clears it with Undo', (
+  testWidgets('one "Earlier doses" line; Start fresh hides it with Undo', (
     t,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -133,7 +133,7 @@ void main() {
       await t.pump();
     }
     expect(find.byKey(const ValueKey('missed_doses_row')), findsOneWidget);
-    expect(find.textContaining('12 doses since'), findsOneWidget);
+    expect(find.textContaining('12 doses not marked since'), findsOneWidget);
 
     await t.tap(find.byKey(const ValueKey('missed_doses_row')));
     await t.pumpAndSettle();
