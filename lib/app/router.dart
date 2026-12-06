@@ -19,6 +19,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/settings/backup_screen.dart';
 import '../features/focus/focus_screen.dart';
 import '../features/reminders/reminders_screen.dart';
+import '../features/tidy/tidy_up_screen.dart';
 import '../features/money/money_screen.dart';
 import '../features/ai_assistant/ai_assistant_screen.dart';
 import '../features/medicine/medicine_screen.dart';
@@ -70,6 +71,7 @@ class AscentRoutes {
   static const reminders = '/reminders';
   static const calendar = '/calendar';
   static const plans = '/plans';
+  static const tidy = '/tidy';
   static const createPlan = '/create-plan';
   static const addActivity = '/add-activity';
   static const planDetail = '/plan-detail/:id';
@@ -209,6 +211,11 @@ final ascentRouter = GoRouter(
           state.uri.queryParameters['reminder'] ?? '',
         ),
       ),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.tidy,
+      builder: (context, state) => const TidyUpScreen(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
