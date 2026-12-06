@@ -27,6 +27,7 @@ import '../../core/providers/time_tracking_provider.dart';
 import '../../core/streak/study_streak_provider.dart';
 import '../capture/capture_card.dart';
 import '../capture/capture_sheet.dart';
+import '../rituals/home_ritual_row.dart';
 import 'v7/home_airy.dart';
 import 'v7/home_header_v7.dart';
 import 'v7/home_life_v7.dart';
@@ -341,6 +342,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                             CrossAxisAlignment.stretch,
                                         children: [
                                           HomeNowPanel(),
+                                          HomeRitualRow(),
                                           SizedBox(height: AppSpace.s12),
                                           HomeRingCards(),
                                         ],

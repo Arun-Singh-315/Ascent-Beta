@@ -153,7 +153,7 @@ Future<void> main() async {
       return;
     }
     if (actionId == 'things_review') {
-      NotificationService.onNotificationNavigate?.call('/things?mode=wrapup');
+      NotificationService.onNotificationNavigate?.call('/review');
       return;
     }
     if (actionId == 'things_done' && effectivePayload != null) {

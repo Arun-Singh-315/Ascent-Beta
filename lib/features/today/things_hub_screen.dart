@@ -773,6 +773,14 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
             loading: _moving,
             onPressed: () => _carryOverToTomorrow(pending),
           ),
+          Center(
+            child: AscentButton.ghost(
+              key: const ValueKey('things_review_day'),
+              label: 'Review your day',
+              compact: true,
+              onPressed: () => context.push('/review'),
+            ),
+          ),
         ],
       ),
     ),

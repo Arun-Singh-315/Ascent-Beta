@@ -197,6 +197,7 @@ class NotificationService {
       '/history',
       '/settings',
       '/backup',
+      '/review',
     };
 
     if (baseDestinations.contains(path)) {
