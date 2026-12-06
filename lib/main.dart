@@ -178,6 +178,24 @@ Future<void> main() async {
       );
       return;
     }
+    if (actionId == NotificationService.actionPromiseKept ||
+        actionId == NotificationService.actionPromiseMissed) {
+      final id = NotificationService.promiseIdFromPayload(effectivePayload);
+      if (id != null) {
+        final kept = actionId == NotificationService.actionPromiseKept;
+        unawaited(() async {
+          try {
+            final promises = container.read(promiseServiceProvider);
+            await promises.checkIn(id, kept ? 'kept' : 'missed');
+            await promises.syncNudge(id);
+          } catch (_) {
+            // Already answered or gone: open it so the user can see why.
+            NotificationService.onNotificationNavigate?.call('/promises');
+          }
+        }());
+      }
+      return;
+    }
     if (actionId == 'water_250') {
       final db = container.read(databaseProvider);
       unawaited(db.waterDao.addWater(250));
