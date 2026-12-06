@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'package:drift/drift.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../buddy/buddy_check_ins.dart';
+import '../database/app_database.dart';
+import '../buddy/buddy_follow_ups.dart';
 import '../providers/database_provider.dart';
 import '../providers/settings_provider.dart';
 import '../security/app_lock_provider.dart';
@@ -24,6 +28,10 @@ final thingsCheckInsProvider = Provider<void>((ref) {
         dirty = false;
         // Clear up to 30 potential slots for the 7-day horizon
         for (var id = 830100; id < 830130; id++) {
+          await service.cancel(id);
+        }
+        // The buddy's follow-ups and morning plans.
+        for (var id = 830200; id < 830242; id++) {
           await service.cancel(id);
         }
         if (disposed) break;
@@ -112,6 +120,12 @@ final thingsCheckInsProvider = Provider<void>((ref) {
             actions: actions.isNotEmpty ? actions : null,
           );
         }
+        if (disposed || dirty) continue;
+        await _scheduleBuddy(
+          db,
+          service,
+          redact: lock.isEnabled && lock.redactNotificationContent,
+        );
       } while (dirty && !disposed);
     } catch (error) {
       debugPrint('Things check-ins deferred: $error');
@@ -137,6 +151,10 @@ final thingsCheckInsProvider = Provider<void>((ref) {
   }
 
   final tasks = db.select(db.taskTable).watch().listen((_) => refresh());
+  final followUps = db
+      .select(db.buddyFollowUpTable)
+      .watch()
+      .listen((_) => refresh());
   final reminders = db
       .select(db.reminderTable)
       .watch()
@@ -151,6 +169,80 @@ final thingsCheckInsProvider = Provider<void>((ref) {
     midnight?.cancel();
     lifecycle.dispose();
     unawaited(tasks.cancel());
+    unawaited(followUps.cancel());
     unawaited(reminders.cancel());
   });
 });
+
+/// Schedules the buddy's own check-ins: "did you get to it?" when each
+/// follow-up is due (with Done / Not yet), and the 8:30 morning plan for
+/// today and tomorrow.
+Future<void> _scheduleBuddy(
+  AppDatabase db,
+  NotificationService service, {
+  required bool redact,
+}) async {
+  final now = DateTime.now();
+  final open = await BuddyFollowUps(db).open();
+  final notices = <(int, BuddyNotice)>[
+    for (final (i, n) in followUpNotices(open, now, redact: redact).indexed)
+      (830200 + i, n),
+  ];
+  final q = db.selectOnly(db.medicineLogTable)
+    ..addColumns([db.medicineLogTable.linkedTaskId])
+    ..where(db.medicineLogTable.linkedTaskId.isNotNull());
+  final hidden = {
+    for (final r in await q.get())
+      if (r.read(db.medicineLogTable.linkedTaskId) case final int id) id,
+  };
+  for (var d = 0; d < 2; d++) {
+    final day = DateTime(now.year, now.month, now.day + d);
+    final tasks =
+        await (db.select(db.taskTable)..where(
+              (t) =>
+                  t.isArchived.equals(false) &
+                  t.isDailyStanding.equals(false) &
+                  t.actualCompletedDate.isNull() &
+                  t.plannedDate.isBiggerOrEqualValue(day) &
+                  t.plannedDate.isSmallerThanValue(
+                    day.add(const Duration(days: 1)),
+                  ),
+            ))
+            .get();
+    final n = morningNotice(
+      day,
+      [
+        for (final t in tasks)
+          if (!hidden.contains(t.id)) t,
+      ],
+      now,
+      redact: redact,
+    );
+    if (n != null) notices.add((830240 + d, n));
+  }
+  for (final (id, n) in notices) {
+    await service.scheduleThingsCheckIn(
+      id: id,
+      at: n.at,
+      title: n.title,
+      body: n.body,
+      payload: n.payload,
+      channelId: 'ascent_buddy_v1',
+      channelName: 'Buddy check-ins',
+      actions: n.followUpId == null
+          ? null
+          : const [
+              AndroidNotificationAction(
+                'buddy_done',
+                'Done',
+                showsUserInterface: true,
+              ),
+              AndroidNotificationAction(
+                'buddy_later',
+                'Not yet',
+                showsUserInterface: true,
+              ),
+            ],
+    );
+  }
+}

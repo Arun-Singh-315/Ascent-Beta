@@ -152,6 +152,7 @@ class NotificationService {
       'date',
       'entity',
       'focus',
+      'followUp',
       'id',
       'key',
       'logId',
@@ -199,6 +200,7 @@ class NotificationService {
       '/backup',
       '/review',
       '/health',
+      '/buddy',
     };
 
     if (baseDestinations.contains(path)) {

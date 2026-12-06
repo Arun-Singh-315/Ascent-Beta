@@ -374,9 +374,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               _Divider(color: g.line),
 
               AscentSwitchRow(
-                title: 'Dayboard check-ins',
+                title: 'Check-ins',
                 helper:
-                    'Up to two brief bundles a day, at 11:30 and 18:30. Includes to-dos without reminders; stays quiet near scheduled alerts.',
+                    'A morning plan at 8:30, short bundles at 11:30 and 18:30, and your buddy asking how things went when you said you’d do them.',
                 value: ref.watch(thingsCheckInsEnabledProvider),
                 onChanged: ref
                     .read(thingsCheckInsEnabledProvider.notifier)
