@@ -57,6 +57,10 @@ void main() {
           find.byKey(const ValueKey('assistant_greeting')),
           findsOneWidget,
         );
+        // The buddy's Right now card sits under the greeting, offline.
+        await tester.runAsync(() => Future<void>.delayed(Durations.short4));
+        await tester.pump();
+        expect(find.byKey(const ValueKey('buddy_pulse')), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());
