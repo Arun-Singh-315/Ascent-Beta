@@ -7,11 +7,11 @@ import 'package:ascent/core/services/festival_service.dart';
 import 'package:ascent/features/ai_assistant/ai_assistant_screen.dart';
 import 'package:ascent/features/reminders/reminders_screen.dart';
 import 'package:ascent/features/today/things_hub_screen.dart';
-import 'package:ascent/shared/widgets/festive_sparkle_badge.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -87,7 +87,7 @@ void main() {
   });
 
   group('Things Hub & Calendar Bidirectional Navigation & Agenda Tests', () {
-    testWidgets('Things Hub app bar includes direct Calendar button', (
+    testWidgets('Calendar, Reminders and Plans live in the Things menu', (
       tester,
     ) async {
       final container = ProviderContainer(
@@ -109,90 +109,52 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Calendar is one tap away in the More menu.
+      // One planning place: each is one tap away in the More menu.
       await tester.tap(find.byKey(const ValueKey('things_more_button')));
       await tester.pumpAndSettle();
       expect(find.text('Calendar'), findsOneWidget);
+      expect(find.text('Reminders'), findsOneWidget);
+      expect(find.text('Routines and plans'), findsOneWidget);
     });
 
-    testWidgets(
-      'Calendar in Reminders includes Dayboard action and displays Things Hub activities',
-      (tester) async {
-        final now = DateTime.now();
-
-        // Insert a reminder and a task
-        await db.reminderDao.insertReminder(
-          ReminderTableCompanion.insert(
-            title: 'Diwali Puja Preparations',
-            scheduledAt: now,
+    testWidgets('Reminders opens the one shared Calendar', (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          todayActivitiesProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+      );
+      addTearDown(container.dispose);
+      final router = GoRouter(
+        initialLocation: '/reminders',
+        routes: [
+          GoRoute(
+            path: '/reminders',
+            builder: (_, _) => const RemindersScreen(),
           ),
-        );
-
-        // Create a Things Hub activity stream override
-        final customActivity = TodayActivityItem(
-          id: 'activity_dsa_1',
-          title: 'Complete Graph BFS Problem',
-          sourceType: 'dsa',
-          status: TodayActivityStatus.notStarted,
-          elapsedSecondsToday: 0,
-          categoryTag: 'Prep',
-          plannedDate: now,
-          isOverdue: false,
-          hasReminder: false,
-          kind: ActivityKind.duration,
-        );
-
-        final container = ProviderContainer(
-          overrides: [
-            databaseProvider.overrideWithValue(db),
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            todayActivitiesProvider.overrideWith(
-              (ref) => Stream.value([customActivity]),
-            ),
-          ],
-        );
-        addTearDown(container.dispose);
-
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: MaterialApp(
-              theme: AscentTheme.light(),
-              home: const RemindersScreen(),
-            ),
+          GoRoute(
+            path: '/calendar',
+            builder: (_, _) => const Text('Shared calendar'),
           ),
-        );
-        await tester.pumpAndSettle();
+        ],
+      );
+      addTearDown(router.dispose);
 
-        // Toggle to Google Calendar view
-        await tester.tap(find.byKey(const ValueKey('calendar_toggle_button')));
-        await tester.pumpAndSettle();
-
-        // Calendar actions stay reachable in the compact app-bar menu.
-        await tester.tap(find.byKey(const ValueKey('calendar_more_actions')));
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(const ValueKey('calendar_dayboard_button')),
-          findsOneWidget,
-        );
-        Navigator.of(
-          tester.element(
-            find.byKey(const ValueKey('calendar_dayboard_button')),
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: AscentTheme.light(),
+            routerConfig: router,
           ),
-        ).pop();
-        await tester.pumpAndSettle();
-
-        // Verify Reminders and Things Hub activities both appear in the Calendar Agenda
-        expect(find.text('Diwali Puja Preparations'), findsOneWidget);
-        expect(find.text('Things & activities'), findsOneWidget);
-        expect(find.text('Complete Graph BFS Problem'), findsOneWidget);
-
-        // If today is Diwali (Nov 8, 2026), FestiveBannerCard should be rendered
-        if (FestivalService.getTodayFestival() != null) {
-          expect(find.byType(FestiveBannerCard), findsOneWidget);
-        }
-      },
-    );
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('reminders_open_calendar')));
+      await tester.pumpAndSettle();
+      expect(find.text('Shared calendar'), findsOneWidget);
+    });
   });
 
   group('Festive Ambient UI: Home Header, Thought Wall, & Riya Tests', () {

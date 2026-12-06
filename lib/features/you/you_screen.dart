@@ -95,26 +95,6 @@ const youGroups = [
       subtitle: 'Notes, PDFs and Word files, with progress',
       route: '/library',
     ),
-    YouEntry(
-      icon: AppIcons.notificationsNone,
-      tint: PillarTints.plan,
-      title: 'Reminders',
-      subtitle: 'Alerts and recurring prompts',
-      route: '/reminders',
-    ),
-    YouEntry(
-      icon: AppIcons.calendarMonth,
-      tint: PillarTints.plan,
-      title: 'Calendar',
-      route: '/calendar',
-    ),
-    YouEntry(
-      icon: AppIcons.eventNote,
-      tint: PillarTints.plan,
-      title: 'Plans',
-      subtitle: 'Study and meal plans',
-      route: '/plans',
-    ),
   ]),
   YouGroup('Private', [
     YouEntry(

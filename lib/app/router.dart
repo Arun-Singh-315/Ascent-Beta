@@ -194,11 +194,17 @@ final ascentRouter = GoRouter(
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.reminders,
+      // Old "?view=calendar" links open the one shared calendar.
+      redirect: (context, state) {
+        final q = state.uri.queryParameters;
+        if (q['view'] != 'calendar') return null;
+        final date = q['date'];
+        return Uri(
+          path: AscentRoutes.calendar,
+          queryParameters: date == null ? null : {'date': date},
+        ).toString();
+      },
       builder: (context, state) => RemindersScreen(
-        openCalendar: state.uri.queryParameters['view'] == 'calendar',
-        initialCalendarDate: DateTime.tryParse(
-          state.uri.queryParameters['date'] ?? '',
-        ),
         initialReminderId: int.tryParse(
           state.uri.queryParameters['reminder'] ?? '',
         ),
