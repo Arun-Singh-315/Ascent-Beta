@@ -18,6 +18,33 @@ class FinanceTransactionTable extends Table {
   TextColumn get notes => text().nullable()();
   BoolColumn get isRecurring => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  // ── Money engine (v33) ──────────────────────────────────────────────────
+  // Older rows are backfilled by the migration; [amount] stays in step for
+  // readers that still use it.
+
+  TextColumn get uuid => text().nullable()();
+
+  /// Exact amount in minor units (paise).
+  IntColumn get amountMinor => integer().nullable()();
+  TextColumn get currency => text().withDefault(const Constant('INR'))();
+
+  /// A FinKind name: what the transaction is and how it counts.
+  TextColumn get kind => text().nullable()();
+  TextColumn get merchantKey => text().nullable()();
+  TextColumn get accountLast4 => text().nullable()();
+  TextColumn get refId => text().nullable()();
+
+  /// manual (typed by the user) or auto (found by the engine).
+  TextColumn get origin => text().withDefault(const Constant('manual'))();
+
+  /// The user changed it; the engine never overwrites their fields.
+  BoolColumn get userEdited => boolean().withDefault(const Constant(false))();
+
+  /// For a refund or reversal: the purchase it gives back.
+  IntColumn get relatedTransactionId => integer().nullable()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
 }
 
 @DataClassName('FinanceBudget')

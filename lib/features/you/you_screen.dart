@@ -43,7 +43,7 @@ class YouGroup {
 /// Every destination the You tab offers. It keeps every entry point the old
 /// More tab and side drawer had (CLAUDE.md §9).
 const youGroups = [
-  YouGroup('Daily Rhythm', [
+  YouGroup('Daily rhythm', [
     YouEntry(
       icon: AppIcons.waterDrop,
       tint: PillarTints.water,
@@ -95,26 +95,6 @@ const youGroups = [
       subtitle: 'Notes, PDFs and Word files, with progress',
       route: '/library',
     ),
-    YouEntry(
-      icon: AppIcons.notificationsNone,
-      tint: PillarTints.plan,
-      title: 'Reminders',
-      subtitle: 'Alerts and recurring prompts',
-      route: '/reminders',
-    ),
-    YouEntry(
-      icon: AppIcons.calendarMonth,
-      tint: PillarTints.plan,
-      title: 'Calendar',
-      route: '/calendar',
-    ),
-    YouEntry(
-      icon: AppIcons.eventNote,
-      tint: PillarTints.plan,
-      title: 'Plans',
-      subtitle: 'Study and meal plans',
-      route: '/plans',
-    ),
   ]),
   YouGroup('Private', [
     YouEntry(
@@ -132,6 +112,27 @@ const youGroups = [
       route: '/history',
     ),
     YouEntry(
+      icon: AppIcons.favoriteOutline,
+      tint: PillarTints.live,
+      title: 'Health Connect',
+      subtitle: 'Steps and sleep in, water out',
+      route: '/health',
+    ),
+    YouEntry(
+      icon: AppIcons.insights,
+      tint: PillarTints.plan,
+      title: 'Your week',
+      subtitle: 'This week next to the last one',
+      route: '/week',
+    ),
+    YouEntry(
+      icon: AppIcons.autoFixHigh,
+      tint: PillarTints.plan,
+      title: 'Tidy up',
+      subtitle: 'Late piles, old reminders and names typed twice',
+      route: '/tidy',
+    ),
+    YouEntry(
       icon: AppIcons.backup,
       tint: PillarTints.plan,
       title: 'Backup & restore',
@@ -144,6 +145,13 @@ const youGroups = [
       title: 'Show me around',
       subtitle: 'A quick tour of what is where',
       route: youTourRoute,
+    ),
+    YouEntry(
+      icon: AppIcons.shield,
+      tint: PillarTints.plan,
+      title: 'Phone access',
+      subtitle: 'Notifications, location, SMS and more',
+      route: '/phone-access',
     ),
     YouEntry(
       icon: AppIcons.settings,

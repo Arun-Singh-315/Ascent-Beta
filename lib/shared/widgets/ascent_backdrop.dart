@@ -7,10 +7,11 @@ import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/glass_theme.dart';
 
 /// Which screen a backdrop belongs to. Each has its own colours and doodle.
-enum BackdropTone { home, mind, riya, things }
+enum BackdropTone { home, mind, riya, things, money, calm, care }
 
-/// A soft gradient backdrop with two faint colour clouds and, for Mindspace
-/// and Riya, a chat-wallpaper doodle of small faint glyphs. Still (no
+/// A soft gradient backdrop with two faint colour clouds and, for Mind and
+/// Things,
+/// a chat-wallpaper doodle of small faint glyphs. Still (no
 /// animation), so it costs nothing while scrolling and never sits behind
 /// text loudly.
 class AscentBackdrop extends StatelessWidget {
@@ -23,7 +24,8 @@ class AscentBackdrop extends StatelessWidget {
   final BackdropTone tone;
 
   /// Whether this tone draws the doodle pattern.
-  bool get doodle => tone != BackdropTone.home;
+  bool get doodle =>
+      const {BackdropTone.mind, BackdropTone.things}.contains(tone);
 
   /// The colour at the bottom edge of [tone]'s backdrop, so a docked input
   /// can fade into the screen instead of sitting on a slab of its own.
@@ -39,6 +41,12 @@ class AscentBackdrop extends StatelessWidget {
       dark ? CalmBluePalette.riyaDark : CalmBluePalette.riyaLight,
     BackdropTone.things =>
       dark ? CalmBluePalette.thingsDark : CalmBluePalette.thingsLight,
+    BackdropTone.money =>
+      dark ? CalmBluePalette.moneyDark : CalmBluePalette.moneyLight,
+    BackdropTone.calm =>
+      dark ? CalmBluePalette.calmDark : CalmBluePalette.calmLight,
+    BackdropTone.care =>
+      dark ? CalmBluePalette.careDark : CalmBluePalette.careLight,
   };
 
   @override
@@ -88,17 +96,6 @@ class _BackdropPainter extends CustomPainter {
     AppIcons.checklist,
     AppIcons.event,
   ];
-  static const _riyaGlyphs = [
-    AppIcons.autoAwesome,
-    AppIcons.chatBubbleOutline,
-    AppIcons.starBorder,
-    AppIcons.nightlight,
-    AppIcons.favoriteBorder,
-    AppIcons.bolt,
-    AppIcons.questionAnswer,
-    AppIcons.emojiObjects,
-  ];
-
   @override
   void paint(Canvas canvas, Size size) {
     void cloud(Color c, Offset center, double r, double a) {
@@ -135,6 +132,52 @@ class _BackdropPainter extends CustomPainter {
       );
       return;
     }
+    if (tone == BackdropTone.calm) {
+      cloud(
+        CalmBluePalette.calmGlowSky,
+        Offset(w * .95, h * .02),
+        w * .9,
+        dark ? .06 : .45,
+      );
+      cloud(
+        CalmBluePalette.calmGlowWarm,
+        Offset(w * .02, h * .6),
+        w * .8,
+        dark ? .03 : .3,
+      );
+      return;
+    }
+    if (tone == BackdropTone.care) {
+      cloud(
+        CalmBluePalette.careGlowRose,
+        Offset(w * .92, h * .02),
+        w * .9,
+        dark ? .06 : .5,
+      );
+      cloud(
+        CalmBluePalette.careGlowPeach,
+        Offset(w * .05, h * .58),
+        w * .8,
+        dark ? .04 : .35,
+      );
+      return;
+    }
+    // Money: a mint glow at the top and a faint warm one lower down.
+    if (tone == BackdropTone.money) {
+      cloud(
+        CalmBluePalette.moneyGlowMint,
+        Offset(w * .9, h * .02),
+        w * .9,
+        dark ? .07 : .5,
+      );
+      cloud(
+        CalmBluePalette.moneyGlowGold,
+        Offset(w * .05, h * .55),
+        w * .8,
+        dark ? .04 : .35,
+      );
+      return;
+    }
     final (cloudA, cloudB) = switch (tone) {
       BackdropTone.home => (
         CalmBluePalette.cloudBlue,
@@ -148,7 +191,10 @@ class _BackdropPainter extends CustomPainter {
         CalmBluePalette.riyaCloudA,
         CalmBluePalette.riyaCloudB,
       ),
-      BackdropTone.things => (
+      BackdropTone.things ||
+      BackdropTone.money ||
+      BackdropTone.calm ||
+      BackdropTone.care => (
         CalmBluePalette.thingsCloudA,
         CalmBluePalette.thingsCloudB,
       ),
@@ -156,21 +202,19 @@ class _BackdropPainter extends CustomPainter {
     cloud(cloudA, Offset(w * .9, h * .1), w * .8, a);
     cloud(cloudB, Offset(w * .05, h * .6), w * .7, a * .8);
 
-    if (tone == BackdropTone.home) return;
+    // Only Mind and Things wear the doodle; Riya and the rest stay plain.
+    if (tone != BackdropTone.mind && tone != BackdropTone.things) return;
     final ink = switch (tone) {
       BackdropTone.mind =>
         dark ? CalmBluePalette.mindDoodleDark : CalmBluePalette.mindDoodleLight,
-      BackdropTone.things =>
+      _ =>
         dark
             ? CalmBluePalette.thingsDoodleDark
             : CalmBluePalette.thingsDoodleLight,
-      _ =>
-        dark ? CalmBluePalette.riyaDoodleDark : CalmBluePalette.riyaDoodleLight,
     };
     final glyphs = switch (tone) {
       BackdropTone.mind => _mindGlyphs,
-      BackdropTone.things => _thingsGlyphs,
-      _ => _riyaGlyphs,
+      _ => _thingsGlyphs,
     };
     const cell = 64.0;
     var i = 0;

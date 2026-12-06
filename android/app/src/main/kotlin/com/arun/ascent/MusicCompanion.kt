@@ -9,8 +9,14 @@ import android.media.session.PlaybackState
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 
-// Required only to authorize media-session access. Never reads notification contents.
-class MusicNotificationListener : NotificationListenerService()
+// Authorizes media-session access for the music companion. It reads no
+// notification contents, except alerts from the payment apps in
+// MoneyNotifications.apps while the user has "Payment app alerts" on.
+class MusicNotificationListener : NotificationListenerService() {
+    override fun onNotificationPosted(sbn: android.service.notification.StatusBarNotification) {
+        try { MoneyNotifications.capture(this, sbn) } catch (e: Exception) { }
+    }
+}
 
 object MusicCompanion {
     private var lastPackage: String? = null

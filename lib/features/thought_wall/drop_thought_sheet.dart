@@ -336,9 +336,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                   ),
                   IconButton(
                     icon: Icon(
-                      _isPinned
-                          ? AppIcons.pushPin
-                          : AppIcons.pushPin,
+                      _isPinned ? AppIcons.pushPin : AppIcons.pushPin,
                       color: _isPinned
                           ? context.accentPrimary
                           : context.textMuted,

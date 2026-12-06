@@ -14,10 +14,15 @@ import '../features/home/home_screen.dart';
 import '../features/today/task_board_screen.dart';
 import '../features/you/you_screen.dart';
 import 'app_navigation.dart';
+import '../features/settings/phone_access_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/settings/backup_screen.dart';
 import '../features/focus/focus_screen.dart';
 import '../features/reminders/reminders_screen.dart';
+import '../features/tidy/tidy_up_screen.dart';
+import '../features/health/health_connect_screen.dart';
+import '../features/insights/your_week_screen.dart';
+import '../features/rituals/day_review_screen.dart';
 import '../features/money/money_screen.dart';
 import '../features/ai_assistant/ai_assistant_screen.dart';
 import '../features/medicine/medicine_screen.dart';
@@ -58,6 +63,7 @@ class AscentRoutes {
   static const you = AscentTabs.you;
   static const settings = '/settings';
   static const backup = '/backup';
+  static const phoneAccess = '/phone-access';
   static const promises = '/promises';
   static const travel = '/travel';
   static const library = '/library';
@@ -68,6 +74,10 @@ class AscentRoutes {
   static const reminders = '/reminders';
   static const calendar = '/calendar';
   static const plans = '/plans';
+  static const tidy = '/tidy';
+  static const review = '/review';
+  static const week = '/week';
+  static const health = '/health';
   static const createPlan = '/create-plan';
   static const addActivity = '/add-activity';
   static const planDetail = '/plan-detail/:id';
@@ -192,15 +202,41 @@ final ascentRouter = GoRouter(
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.reminders,
+      // Old "?view=calendar" links open the one shared calendar.
+      redirect: (context, state) {
+        final q = state.uri.queryParameters;
+        if (q['view'] != 'calendar') return null;
+        final date = q['date'];
+        return Uri(
+          path: AscentRoutes.calendar,
+          queryParameters: date == null ? null : {'date': date},
+        ).toString();
+      },
       builder: (context, state) => RemindersScreen(
-        openCalendar: state.uri.queryParameters['view'] == 'calendar',
-        initialCalendarDate: DateTime.tryParse(
-          state.uri.queryParameters['date'] ?? '',
-        ),
         initialReminderId: int.tryParse(
           state.uri.queryParameters['reminder'] ?? '',
         ),
       ),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.review,
+      builder: (context, state) => const DayReviewScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.week,
+      builder: (context, state) => const YourWeekScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.health,
+      builder: (context, state) => const HealthConnectScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.tidy,
+      builder: (context, state) => const TidyUpScreen(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
@@ -274,6 +310,11 @@ final ascentRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.settings,
       builder: (context, state) => const SettingsScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.phoneAccess,
+      builder: (context, state) => const PhoneAccessScreen(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

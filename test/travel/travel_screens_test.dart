@@ -197,9 +197,7 @@ void main() {
     await tearDownAll(t);
   });
 
-  testWidgets('a place is one page; Add note jumps to the note', (
-    t,
-  ) async {
+  testWidgets('a place is one page; Note opens the note editor', (t) async {
     await setUpWith();
     final id = (await t.runAsync(
       () => travel.addVisit(name: 'Fort Aguada', area: 'Candolim'),
@@ -210,8 +208,6 @@ void main() {
     expect(find.text('Fort Aguada'), findsOneWidget);
     expect(find.byKey(const ValueKey('place_next')), findsNothing);
     await t.tap(find.byKey(const ValueKey('visit_add_note')));
-    await flush(t);
-    await t.tap(find.byKey(const ValueKey('visit_write_note')));
     await flush(t);
     await t.enterText(
       find.byKey(const ValueKey('visit_note')),

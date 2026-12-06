@@ -159,24 +159,14 @@ void main() {
         (await db.select(db.medicineLogTable).get()).first.takenAt,
         timestamp,
       );
-      expect(
-        (await db.taskDao.getTaskById(dose.linkedTaskId!))!.actualCompletedDate,
-        isNotNull,
-      );
+      expect((await db.select(db.medicineLogTable).get()).first.isTaken, true);
       await run(
         RiyaCommand('medicine.taken', {'id': dose.id, 'taken': false}),
         'correct',
       );
-      expect(
-        (await db.taskDao.getTaskById(dose.linkedTaskId!))!.actualCompletedDate,
-        isNull,
-      );
-      expect(
-        (await db.reminderDao.getReminderById(
-          dose.linkedReminderId!,
-        ))!.alertSyncPending,
-        true,
-      );
+      final undone = (await db.select(db.medicineLogTable).get()).first;
+      expect(undone.isTaken, false);
+      expect(undone.takenAt, isNull);
       await expectLater(
         run(
           const RiyaCommand('medicine.taken', {'id': 99999, 'taken': true}),

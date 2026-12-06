@@ -1,22 +1,6 @@
 /// Pure helpers for Home's Life list (see `life_rows_test.dart`).
 library;
 
-/// Today's amounts in two-hour buckets from [startHour] to midnight, for
-/// the small bar charts (water by time of day, focus minutes by time).
-List<double> dayBuckets(
-  Iterable<(DateTime, num)> points, {
-  int startHour = 6,
-  int step = 2,
-}) {
-  final n = ((24 - startHour) / step).ceil();
-  final out = List<double>.filled(n, 0);
-  for (final (at, v) in points) {
-    final i = ((at.hour - startHour) / step).floor().clamp(0, n - 1);
-    out[i] += v.toDouble();
-  }
-  return out;
-}
-
 /// "1.8" litres, "2" when whole, "–" for none.
 String litres(int ml) {
   if (ml <= 0) return '–';

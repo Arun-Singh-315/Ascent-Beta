@@ -13,10 +13,10 @@ final libraryServiceProvider = Provider<LibraryService>(
 );
 
 /// Every Library item, last opened first.
-final libraryItemsProvider = StreamProvider<List<LibraryItemRow>>(
+final libraryItemsProvider = StreamProvider.autoDispose<List<LibraryItemRow>>(
   (ref) => ref.watch(libraryServiceProvider).watchAll(),
 );
 
-final libraryItemProvider = StreamProvider.family<LibraryItemRow?, String>(
+final libraryItemProvider = StreamProvider.autoDispose.family<LibraryItemRow?, String>(
   (ref, id) => ref.watch(libraryServiceProvider).watch(id),
 );

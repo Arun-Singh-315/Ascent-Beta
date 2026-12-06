@@ -1,8 +1,6 @@
-import 'package:ascent/shared/utils/thought_format.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/app_navigation.dart';
 import '../../shared/widgets/ascent_dialog.dart';
-import '../calendar/multi_day_todo_sheet.dart';
 import '../../shared/widgets/scroll_card.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
 import 'widgets/in_app_reminder_dialog.dart';
@@ -19,23 +17,17 @@ import 'package:ascent/shared/widgets/app_surfaces.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../core/notifications/reminder_alert_sync.dart';
 import '../../core/providers/settings_provider.dart';
-import '../../core/providers/calendar_view_mode_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../app/theme/glass_theme.dart';
-import '../../app/theme/monochrome_surfaces.dart';
-import '../../app/theme/shared_control_tokens.dart';
-import '../../shared/widgets/ascent_calendar_day.dart';
 import '../../shared/widgets/feature_guide.dart';
 import '../../core/database/app_database.dart';
+import '../../core/medicine/medicine_service.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/providers/database_provider.dart';
-import '../../core/providers/time_tracking_provider.dart';
-import '../../core/services/festival_service.dart';
-import '../../shared/widgets/festive_sparkle_badge.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
@@ -45,14 +37,7 @@ import '../plans/widgets/plan_detail_sheet.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 
 class RemindersScreen extends ConsumerStatefulWidget {
-  const RemindersScreen({
-    super.key,
-    this.initialReminderId,
-    this.initialCalendarDate,
-    this.openCalendar = false,
-  });
-  final DateTime? initialCalendarDate;
-  final bool openCalendar;
+  const RemindersScreen({super.key, this.initialReminderId});
   final int? initialReminderId;
 
   @override
@@ -67,38 +52,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   /// A long overdue pile shows its first few rows until asked for all.
   bool _overdueExpanded = false;
   static const _overduePreview = 3;
-  bool _isCalendarView = false;
-  DateTime _selectedCalendarDate = DateTime.now();
-  DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
-  bool _isMonthExpanded = false;
-
-  /// Multi-day selection: tap several days, then add one to-do to all.
-  Set<DateTime> _thoughtDays = const {};
-  Set<DateTime> _busyDays = const {};
-
-  void _publishCalendarView() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        ref
-            .read(calendarViewModeProvider.notifier)
-            .showCalendar(_isCalendarView);
-      }
-    });
-  }
-
-  void _toggleCalendarView() {
-    setState(() => _isCalendarView = !_isCalendarView);
-    ref.read(calendarViewModeProvider.notifier).showCalendar(_isCalendarView);
-  }
-
-  bool _isSameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-
   @override
   void initState() {
     super.initState();
-    _applyCalendarTarget();
-    _publishCalendarView();
     _checkNotificationPermission();
     _scheduleTarget();
   }
@@ -106,24 +62,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   @override
   void didUpdateWidget(covariant RemindersScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialCalendarDate != widget.initialCalendarDate ||
-        oldWidget.openCalendar != widget.openCalendar) {
-      _applyCalendarTarget();
-      _publishCalendarView();
-    }
     if (oldWidget.initialReminderId != widget.initialReminderId) {
       _scheduleTarget();
     }
-  }
-
-  void _applyCalendarTarget() {
-    if (!widget.openCalendar) return;
-    final day = widget.initialCalendarDate ?? DateTime.now();
-    _isCalendarView = true;
-    _selectedTab = 0;
-    _selectedCalendarDate = DateTime(day.year, day.month, day.day);
-    _calendarMonth = DateTime(day.year, day.month);
-    _isMonthExpanded = true;
   }
 
   void _scheduleTarget() {
@@ -216,21 +157,13 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           'Open Things',
           AppIcons.dashboardCustomize,
         ),
-        const AscentAction(
-          'plans',
-          'Routines and plans',
-          AppIcons.eventRepeat,
-        ),
+        const AscentAction('plans', 'Routines and plans', AppIcons.eventRepeat),
         AscentAction(
           'sync',
           _syncingAlerts ? 'Syncing alerts…' : 'Sync reminder alerts',
           AppIcons.sync,
         ),
-        const AscentAction(
-          'help',
-          'How this works',
-          AppIcons.helpOutline,
-        ),
+        const AscentAction('help', 'How this works', AppIcons.helpOutline),
       ],
     );
     if (!mounted) return;
@@ -406,125 +339,71 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   @override
   Widget build(BuildContext context) {
     final remindersAsync = ref.watch(allRemindersProvider);
-    final tasksAsync = ref.watch(allTasksStreamProvider);
-    final allTasks = tasksAsync.value ?? const <Task>[];
-    final activitiesAsync = ref.watch(todayActivitiesProvider);
-    final allActivities = activitiesAsync.value ?? const <TodayActivityItem>[];
-
-    return _buildScreen(context, remindersAsync, allTasks, allActivities);
+    return _buildScreen(context, remindersAsync);
   }
 
   Widget _buildScreen(
     BuildContext context,
     AsyncValue<List<Reminder>> remindersAsync,
-    List<Task> allTasks,
-    List<TodayActivityItem> allActivities,
   ) {
     final g = context.glass;
     return AscentScaffold(
       title: 'Reminders',
-      titleWidget: _isCalendarView
-          ? Text(
-              'Calendar',
-              style: AscentTextStyles.interfaceTitle.copyWith(color: g.ink),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            )
-          : null,
-      showFeatureHelp: !_isCalendarView,
       actions: [
+        // One calendar for everything (CLAUDE.md §5.2): Things' Calendar.
         IconButton(
-          key: const ValueKey('reminders_view_mode_toggle'),
-          tooltip: _isCalendarView ? 'List view' : 'Calendar view',
-          icon: Icon(
-            _isCalendarView
-                ? AppIcons.viewAgenda
-                : AppIcons.calendarMonth,
-            key: const ValueKey('calendar_toggle_button'),
-          ),
+          key: const ValueKey('reminders_open_calendar'),
+          tooltip: 'Calendar',
+          icon: const Icon(AppIcons.calendarMonth),
           onPressed: () {
             HapticFeedback.selectionClick();
-            _toggleCalendarView();
+            context.push('/calendar');
           },
         ),
-        if (_isCalendarView)
-          PopupMenuButton<String>(
-            key: const ValueKey('calendar_more_actions'),
-            tooltip: 'More calendar actions',
-            icon: const Icon(AppIcons.moreHoriz),
-            onSelected: (action) {
-              switch (action) {
-                case 'activities':
-                  context.go('/things');
-                case 'plans':
-                  context.go('/plans');
-                case 'sync':
-                  _syncAlerts();
-                case 'help':
-                  showFeatureGuide(context, 'Reminders & Alerts');
-              }
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(
-                value: 'activities',
-                key: ValueKey('calendar_dayboard_button'),
-                child: Text('Dayboard & activities'),
-              ),
-              const PopupMenuItem(
-                value: 'plans',
-                child: Text('Routines & plans'),
-              ),
-              PopupMenuItem(
-                value: 'sync',
-                enabled: !_syncingAlerts,
-                child: Text(
-                  _syncingAlerts ? 'Syncing alerts…' : 'Sync reminder alerts',
-                ),
-              ),
-              const PopupMenuItem(value: 'help', child: Text('How this works')),
-            ],
-          )
-        else
-          IconButton(
-            key: const ValueKey('reminders_more'),
-            tooltip: 'More',
-            icon: const Icon(AppIcons.moreHoriz),
-            onPressed: _more,
-          ),
+        IconButton(
+          key: const ValueKey('reminders_more'),
+          tooltip: 'More',
+          icon: const Icon(AppIcons.moreHoriz),
+          onPressed: _more,
+        ),
       ],
       // Quick add at the thumb: type it, send it. "+" opens the full form.
-      bottomNavigationBar: _isCalendarView
-          ? null
-          : SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.s16,
-                  AppSpace.s8,
-                  AppSpace.s16,
-                  AppSpace.s12,
-                ),
-                child: AppInputBar(
-                  key: const ValueKey('reminders_quick_add'),
-                  controller: _quick,
-                  hint: 'e.g. Pay rent tomorrow 9am',
-                  singleLine: true,
-                  submitTooltip: 'Set reminder',
-                  leadingIcon: AppIcons.add,
-                  leadingTooltip: 'More options',
-                  onLeadingTap: () => _openAddEditReminderSheet(),
-                  onSubmit: _quickAdd,
-                ),
-              ),
-            ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.s16,
+            AppSpace.s8,
+            AppSpace.s16,
+            AppSpace.s12,
+          ),
+          child: AppInputBar(
+            key: const ValueKey('reminders_quick_add'),
+            controller: _quick,
+            hint: 'e.g. Pay rent tomorrow 9am',
+            singleLine: true,
+            submitTooltip: 'Set reminder',
+            leadingIcon: AppIcons.add,
+            leadingTooltip: 'More options',
+            onLeadingTap: () => _openAddEditReminderSheet(),
+            onSubmit: _quickAdd,
+          ),
+        ),
+      ),
       // Content fades out above the quick add instead of a hard cut.
       body: ScrollEdgeFade(
         child: remindersAsync.when(
           data: (allReminders) {
+            // Dose alarms live in Your care; here they would bury the
+            // user's own reminders under hundreds of medicine rows.
             final reminders = allReminders
-                .where((r) => !r.title.startsWith('Did you do it?'))
+                .where(
+                  (r) =>
+                      !r.title.startsWith('Did you do it?') &&
+                      !MedicineService.isDoseReminder(r.title, r.linkedTaskId),
+                )
                 .toList();
-            if (reminders.isEmpty && !_isCalendarView) {
+            if (reminders.isEmpty) {
               return ListView(
                 padding: EdgeInsets.fromLTRB(
                   AppSpace.s16,
@@ -557,21 +436,19 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                   const SizedBox(height: 32),
                   EmptyState(
                     icon: AppIcons.notificationsNone,
-                    title: 'No Reminders Yet',
+                    title: 'Nothing to remember yet',
                     subtitle:
-                        'Set reminders for upcoming interviews, study blocks, and application deadlines.',
-                    actionLabel: 'Create Reminder',
+                        'Add a reminder for anything you don\'t want to forget.',
+                    actionLabel: 'Add a reminder',
                     onAction: () => _openAddEditReminderSheet(),
                   ),
                   const SizedBox(height: 16),
                   Center(
-                    child: TextButton.icon(
-                      icon: const Icon(AppIcons.calendarMonth, size: 18),
-                      label: const Text('Open Calendar & Schedule View'),
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _isCalendarView = true);
-                      },
+                    child: AscentButton.ghost(
+                      label: 'Open calendar',
+                      icon: AppIcons.calendarMonth,
+                      compact: true,
+                      onPressed: () => context.push('/calendar'),
                     ),
                   ),
                 ],
@@ -682,12 +559,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             );
             final listGroups = _selectedTab == 0
                 ? [
-                    (
-                      'Overdue',
-                      overdueReminders,
-                      g.coral,
-                      AppIcons.schedule,
-                    ),
+                    ('Overdue', overdueReminders, g.coral, AppIcons.schedule),
                     ('Today', todayReminders, g.amber, AppIcons.today),
                     (
                       'Tomorrow',
@@ -718,7 +590,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                   ];
             // The list lives in one card that fills the screen below the
             // segments and scrolls inside; the screen itself stays still.
-            if (!_isCalendarView && listGroups.any((x) => x.$2.isNotEmpty)) {
+            if (listGroups.any((x) => x.$2.isNotEmpty)) {
               return Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpace.s16,
@@ -755,22 +627,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
 
                 segments,
 
-                if (_selectedTab == 0 && _isCalendarView) ...[
-                  _buildGoogleCalendarView(
-                    context,
-                    g,
-                    reminders.where((r) => r.isActive).toList(),
-                    allTasks,
-                    allActivities,
-                  ),
-                ] else if (_selectedTab == 0) ...[
+                if (_selectedTab == 0) ...[
                   _reminderListCard([
-                    (
-                      'Overdue',
-                      overdueReminders,
-                      g.coral,
-                      AppIcons.schedule,
-                    ),
+                    ('Overdue', overdueReminders, g.coral, AppIcons.schedule),
                     ('Today', todayReminders, g.amber, AppIcons.today),
                     (
                       'Tomorrow',
@@ -803,11 +662,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                       child: Center(
                         child: Column(
                           children: [
-                            Icon(
-                              AppIcons.taskAlt,
-                              size: 40,
-                              color: g.clay,
-                            ),
+                            Icon(AppIcons.taskAlt, size: 40, color: g.clay),
                             const SizedBox(height: 12),
                             Text(
                               'No active reminders',
@@ -1118,11 +973,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 ),
                 // Trailing 3-dots Menu for Full Options
                 PopupMenuButton<String>(
-                  icon: Icon(
-                    AppIcons.moreVert,
-                    size: 20,
-                    color: g.inkMuted,
-                  ),
+                  icon: Icon(AppIcons.moreVert, size: 20, color: g.inkMuted),
                   tooltip: 'Reminder actions',
                   onSelected: (val) {
                     if (val == 'done') {
@@ -1174,900 +1025,6 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGoogleCalendarView(
-    BuildContext context,
-    AscentGlass g,
-    List<Reminder> activeReminders,
-    List<Task> allTasks, [
-    List<TodayActivityItem> allActivities = const [],
-    bool fill = false,
-  ]) {
-    final now = DateTime.now();
-
-    final dayReminders =
-        activeReminders
-            .where((r) => _isSameDay(r.scheduledAt, _selectedCalendarDate))
-            .toList()
-          ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
-
-    // A to-do with no date lives in Anytime, not on today; only daily
-    // routines without a date belong to every day (shown on today).
-    final dayTasks = allTasks.where((t) {
-      if (t.actualCompletedDate != null) return false;
-      if (t.plannedDate != null) {
-        return _isSameDay(t.plannedDate!, _selectedCalendarDate);
-      }
-      return t.isDailyStanding && _isSameDay(now, _selectedCalendarDate);
-    }).toList();
-
-    final dayTaskIds = dayTasks.map((t) => t.id).toSet();
-    final dayActivities = allActivities.where((a) {
-      if (a.status == TodayActivityStatus.done) return false;
-      if (a.linkedTaskId != null && dayTaskIds.contains(a.linkedTaskId)) {
-        return false;
-      }
-      if (a.plannedDate != null) {
-        return _isSameDay(a.plannedDate!, _selectedCalendarDate);
-      }
-      return a.isDailyStanding && _isSameDay(now, _selectedCalendarDate);
-    }).toList();
-
-    final selectedFestival = FestivalService.getFestivalForDate(
-      _selectedCalendarDate,
-    );
-
-    // Busy days, computed once per build (not once per day cell, which
-    // rescanned every task and reminder 42 times).
-    DateTime key(DateTime d) => DateTime(d.year, d.month, d.day);
-    final today0 = key(now);
-    final calTaskIds = allTasks.map((t) => t.id).toSet();
-    _busyDays = {
-      for (final r in activeReminders) key(r.scheduledAt),
-      for (final t in allTasks)
-        if (t.actualCompletedDate == null &&
-            (t.plannedDate != null || t.isDailyStanding))
-          key(t.plannedDate ?? today0),
-      for (final a in allActivities)
-        if (a.status != TodayActivityStatus.done &&
-            (a.plannedDate != null || a.isDailyStanding) &&
-            !(a.linkedTaskId != null && calTaskIds.contains(a.linkedTaskId)))
-          key(a.plannedDate ?? today0),
-    };
-
-    // Mind thoughts sit on the day they were written (or carried on to).
-    final thoughts =
-        ref.watch(calendarThoughtsProvider).value ?? const <Thought>[];
-    _thoughtDays = {for (final t in thoughts) calendarDayOf(t)};
-    final selectedDay = DateTime(
-      _selectedCalendarDate.year,
-      _selectedCalendarDate.month,
-      _selectedCalendarDate.day,
-    );
-    final dayThoughts = thoughts
-        .where((t) => calendarDayOf(t) == selectedDay)
-        .toList();
-
-    final neutral = MonochromeSurfaces.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          key: const ValueKey('reminders_calendar_card'),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: neutral.surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: MediaQuery.highContrastOf(context)
-                  ? neutral.controlOutline
-                  : neutral.separator,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _calendarNavigation(context, g),
-              const SizedBox(height: 12),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final accessible =
-                      constraints.maxWidth < 7 * 44 ||
-                      MediaQuery.textScalerOf(context).scale(1) >= 1.45;
-                  if (accessible) {
-                    return _accessibleCalendarWeek(
-                      g,
-                      activeReminders,
-                      allTasks,
-                      allActivities,
-                    );
-                  }
-                  return Column(
-                    children: [
-                      Row(
-                        children: [
-                          for (final day in ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-                            Expanded(
-                              child: Center(
-                                child: Text(
-                                  day,
-                                  style: AscentTextStyles.interfaceLabel
-                                      .copyWith(color: g.inkSecondary),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      AnimatedSize(
-                        duration: Duration(
-                          milliseconds: MediaQuery.disableAnimationsOf(context)
-                              ? 0
-                              : 220,
-                        ),
-                        curve: Curves.easeOutCubic,
-                        child: _isMonthExpanded
-                            ? _buildMonthGrid(
-                                g,
-                                activeReminders,
-                                allTasks,
-                                allActivities,
-                              )
-                            : _buildWeekStrip(
-                                g,
-                                activeReminders,
-                                allTasks,
-                                allActivities,
-                              ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final heading = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _isSameDay(_selectedCalendarDate, now)
-                      ? 'Today, ${DateFormat('MMM d').format(_selectedCalendarDate)}'
-                      : DateFormat('EEEE, MMM d').format(_selectedCalendarDate),
-                  style: AscentTextStyles.interfaceTitle.copyWith(color: g.ink),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [
-                    for (final count in [
-                      '${dayReminders.length} reminder${dayReminders.length == 1 ? '' : 's'}',
-                      '${dayTasks.length} task${dayTasks.length == 1 ? '' : 's'}',
-                      if (dayActivities.isNotEmpty)
-                        '${dayActivities.length} activit${dayActivities.length == 1 ? 'y' : 'ies'}',
-                      if (dayThoughts.isNotEmpty)
-                        '${dayThoughts.length} thought${dayThoughts.length == 1 ? '' : 's'}',
-                    ])
-                      Text(
-                        count,
-                        style: AscentTextStyles.interfaceSupporting.copyWith(
-                          color: g.inkSecondary,
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            );
-            final add = AscentButton.primary(
-              label: 'Add',
-              icon: AppIcons.add,
-              compact: true,
-              onPressed: () =>
-                  _openAddEditReminderSheet(null, _selectedCalendarDate),
-            );
-            if (MediaQuery.textScalerOf(context).scale(1) >= 1.45) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [heading, const SizedBox(height: 12), add],
-              );
-            }
-            return Row(
-              children: [
-                Expanded(child: heading),
-                const SizedBox(width: 12),
-                add,
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-        if (selectedFestival != null)
-          FestiveBannerCard(
-            festival: selectedFestival,
-            restrained: true,
-            onTap: () => HapticFeedback.lightImpact(),
-          ),
-        if (dayReminders.isEmpty &&
-            dayTasks.isEmpty &&
-            dayActivities.isEmpty &&
-            dayThoughts.isEmpty &&
-            selectedFestival == null)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-            decoration: BoxDecoration(
-              color: neutral.surface,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Column(
-              children: [
-                Icon(
-                  AppIcons.eventAvailable,
-                  size: 32,
-                  color: g.inkSecondary,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'No events on this day',
-                  style: AscentTextStyles.interfaceBody.copyWith(color: g.ink),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Reminders, tasks, and activities scheduled for this day will appear here.',
-                  textAlign: TextAlign.center,
-                  style: AscentTextStyles.interfaceSupporting.copyWith(
-                    color: g.inkSecondary,
-                  ),
-                ),
-              ],
-            ),
-          )
-        else if (fill)
-          Expanded(
-            child: _agenda(
-              dayReminders,
-              dayTasks,
-              dayActivities,
-              dayThoughts,
-              g,
-              fill: true,
-            ),
-          )
-        else
-          _agendaCard([
-            (
-              'Reminders',
-              AppIcons.notificationsNone,
-              [
-                for (final r in dayReminders)
-                  () => _buildCalendarReminderTile(r, g),
-              ],
-            ),
-            (
-              'Tasks & to-dos',
-              AppIcons.checkCircleOutline,
-              [for (final t in dayTasks) () => _buildCalendarTaskTile(t, g)],
-            ),
-            (
-              'Things & activities',
-              AppIcons.timer,
-              [
-                for (final a in dayActivities)
-                  () => _buildCalendarActivityTile(a, g),
-              ],
-            ),
-            (
-              'Thoughts',
-              AppIcons.lightbulbOutline,
-              [
-                for (final t in dayThoughts)
-                  () => _buildCalendarThoughtTile(t, g),
-              ],
-            ),
-          ]),
-      ],
-    );
-  }
-
-  Widget _agenda(
-    List<Reminder> dayReminders,
-    List<Task> dayTasks,
-    List<TodayActivityItem> dayActivities,
-    List<Thought> dayThoughts,
-    AscentGlass g, {
-    bool fill = false,
-  }) => _agendaCard([
-    (
-      'Reminders',
-      AppIcons.notificationsNone,
-      [for (final r in dayReminders) () => _buildCalendarReminderTile(r, g)],
-    ),
-    (
-      'Tasks & to-dos',
-      AppIcons.checkCircleOutline,
-      [for (final t in dayTasks) () => _buildCalendarTaskTile(t, g)],
-    ),
-    (
-      'Things & activities',
-      AppIcons.timer,
-      [for (final a in dayActivities) () => _buildCalendarActivityTile(a, g)],
-    ),
-    (
-      'Thoughts',
-      AppIcons.lightbulbOutline,
-      [for (final t in dayThoughts) () => _buildCalendarThoughtTile(t, g)],
-    ),
-  ], fill: fill);
-
-  /// The selected day's agenda as one card: section labels and flat rows,
-  /// built only as they scroll into view (a day can hold 1,000+ items).
-  /// [fill] makes it take the rest of the screen and scroll inside.
-  Widget _agendaCard(
-    List<(String, IconData, List<Widget Function()>)> sections, {
-    bool fill = false,
-  }) {
-    final entries = <Object>[];
-    for (final s in sections) {
-      if (s.$3.isEmpty) continue;
-      entries.add(s);
-      entries.addAll(s.$3);
-    }
-    return ScrollCard(
-      key: const ValueKey('calendar_agenda_card'),
-      fill: fill,
-      // Tall enough that, once scrolled into view, the agenda scrolls inside
-      // its card for the rest of the day's items.
-      maxHeight: MediaQuery.sizeOf(context).height * .72,
-      itemCount: entries.length,
-      itemBuilder: (context, i) {
-        final e = entries[i];
-        if (e is (String, IconData, List<Widget Function()>)) {
-          return ScrollCardSection(title: e.$1, count: e.$3.length, icon: e.$2);
-        }
-        return (e as Widget Function())();
-      },
-    );
-  }
-
-  void _selectCalendarDay(DateTime day) {
-    HapticFeedback.selectionClick();
-    setState(() {
-      _selectedCalendarDate = DateTime(day.year, day.month, day.day);
-      _calendarMonth = DateTime(day.year, day.month);
-    });
-  }
-
-  Widget _calendarNavigation(BuildContext context, AscentGlass g) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final title = Text(
-      DateFormat('MMMM yyyy').format(_calendarMonth),
-      style: AscentTextStyles.interfaceTitle.copyWith(color: g.ink),
-    );
-    final controls = Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        TextButton(
-          key: const ValueKey('calendar_today_button'),
-          style: TextButton.styleFrom(
-            foregroundColor: g.ink,
-            minimumSize: const Size(48, 48),
-            textStyle: AscentTextStyles.interfaceNavigation,
-          ),
-          onPressed: () => _selectCalendarDay(DateTime.now()),
-          child: const Text('Today'),
-        ),
-        IconButton(
-          key: const ValueKey('calendar_prev_month'),
-          tooltip: 'Previous month',
-          icon: Icon(
-            rtl ? AppIcons.chevronRight : AppIcons.chevronLeft,
-            size: 18,
-          ),
-          onPressed: () {
-            HapticFeedback.selectionClick();
-            setState(
-              () => _calendarMonth = DateTime(
-                _calendarMonth.year,
-                _calendarMonth.month - 1,
-              ),
-            );
-          },
-        ),
-        IconButton(
-          key: const ValueKey('calendar_next_month'),
-          tooltip: 'Next month',
-          icon: Icon(
-            rtl ? AppIcons.chevronLeft : AppIcons.chevronRight,
-            size: 18,
-          ),
-          onPressed: () {
-            HapticFeedback.selectionClick();
-            setState(
-              () => _calendarMonth = DateTime(
-                _calendarMonth.year,
-                _calendarMonth.month + 1,
-              ),
-            );
-          },
-        ),
-        IconButton(
-          key: const ValueKey('calendar_expand_toggle'),
-          tooltip: _isMonthExpanded ? 'Compact week view' : 'Full month view',
-          icon: Icon(
-            _isMonthExpanded
-                ? AppIcons.expandLess
-                : AppIcons.expandMore,
-            size: 20,
-          ),
-          onPressed: () {
-            HapticFeedback.selectionClick();
-            setState(() => _isMonthExpanded = !_isMonthExpanded);
-          },
-        ),
-      ],
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth >= 430 &&
-            MediaQuery.textScalerOf(context).scale(1) < 1.45) {
-          return Row(
-            children: [
-              Expanded(child: title),
-              controls,
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            title,
-            const SizedBox(height: 4),
-            Align(alignment: AlignmentDirectional.centerEnd, child: controls),
-          ],
-        );
-      },
-    );
-  }
-
-  DateTime get _calendarAnchor =>
-      _selectedCalendarDate.year == _calendarMonth.year &&
-          _selectedCalendarDate.month == _calendarMonth.month
-      ? _selectedCalendarDate
-      : _calendarMonth;
-
-  Widget _accessibleCalendarWeek(
-    AscentGlass g,
-    List<Reminder> reminders,
-    List<Task> tasks,
-    List<TodayActivityItem> activities,
-  ) {
-    // Month navigation must also move this fallback when selection is in another month.
-    final anchor = _calendarAnchor;
-    final monday = DateTime(
-      anchor.year,
-      anchor.month,
-      anchor.day - anchor.weekday + 1,
-    );
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Column(
-      key: const ValueKey('calendar_accessible_week'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              'Week of ${DateFormat.MMMd().format(monday)}',
-              style: AscentTextStyles.interfaceSupporting.copyWith(
-                color: g.inkSecondary,
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  key: const ValueKey('calendar_prev_week'),
-                  tooltip: 'Previous week',
-                  icon: Icon(
-                    rtl
-                        ? AppIcons.chevronRight
-                        : AppIcons.chevronLeft,
-                    size: 18,
-                  ),
-                  onPressed: () => _selectCalendarDay(
-                    DateTime(anchor.year, anchor.month, anchor.day - 7),
-                  ),
-                ),
-                IconButton(
-                  key: const ValueKey('calendar_next_week'),
-                  tooltip: 'Next week',
-                  icon: Icon(
-                    rtl
-                        ? AppIcons.chevronLeft
-                        : AppIcons.chevronRight,
-                    size: 18,
-                  ),
-                  onPressed: () => _selectCalendarDay(
-                    DateTime(anchor.year, anchor.month, anchor.day + 7),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        for (var i = 0; i < 7; i++)
-          _buildCalendarDayCell(
-            DateTime(monday.year, monday.month, monday.day + i),
-            DateTime(monday.year, monday.month, monday.day + i).month ==
-                _calendarMonth.month,
-            reminders,
-            tasks,
-            g,
-            allActivities: activities,
-            agendaRow: true,
-          ),
-      ],
-    );
-  }
-
-  Widget _buildWeekStrip(
-    AscentGlass g,
-    List<Reminder> activeReminders,
-    List<Task> allTasks, [
-    List<TodayActivityItem> allActivities = const [],
-  ]) {
-    final anchor = _calendarAnchor;
-    final monday = DateTime(
-      anchor.year,
-      anchor.month,
-      anchor.day - anchor.weekday + 1,
-    );
-    final days = List.generate(
-      7,
-      (i) => DateTime(monday.year, monday.month, monday.day + i),
-    );
-
-    return Row(
-      children: [
-        for (final day in days)
-          Expanded(
-            child: _buildCalendarDayCell(
-              day,
-              day.month == _calendarMonth.month,
-              activeReminders,
-              allTasks,
-              g,
-              allActivities: allActivities,
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildMonthGrid(
-    AscentGlass g,
-    List<Reminder> activeReminders,
-    List<Task> allTasks, [
-    List<TodayActivityItem> allActivities = const [],
-  ]) {
-    final firstDay = DateTime(_calendarMonth.year, _calendarMonth.month, 1);
-    final firstMonday = firstDay.subtract(Duration(days: firstDay.weekday - 1));
-    final daysInMonth = DateTime(
-      _calendarMonth.year,
-      _calendarMonth.month + 1,
-      0,
-    ).day;
-    final totalCells = (firstDay.weekday - 1 + daysInMonth <= 35) ? 35 : 42;
-    final days = List.generate(
-      totalCells,
-      (i) => DateTime(firstMonday.year, firstMonday.month, firstMonday.day + i),
-    );
-
-    return Column(
-      children: [
-        for (int week = 0; week < totalCells ~/ 7; week++) ...[
-          if (week > 0) const SizedBox(height: 6),
-          Row(
-            children: [
-              for (int dayIdx = 0; dayIdx < 7; dayIdx++)
-                Expanded(
-                  child: _buildCalendarDayCell(
-                    days[week * 7 + dayIdx],
-                    days[week * 7 + dayIdx].month == _calendarMonth.month,
-                    activeReminders,
-                    allTasks,
-                    g,
-                    allActivities: allActivities,
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildCalendarDayCell(
-    DateTime day,
-    bool isCurrentMonth,
-    List<Reminder> activeReminders,
-    List<Task> allTasks,
-    AscentGlass g, {
-    List<TodayActivityItem> allActivities = const [],
-    bool agendaRow = false,
-  }) {
-    final now = DateTime.now();
-    final isSelected = _isSameDay(day, _selectedCalendarDate);
-    final isToday = _isSameDay(day, now);
-    final festival = FestivalService.getFestivalForDate(day);
-
-    final dayKey = DateTime(day.year, day.month, day.day);
-    return AscentCalendarDay(
-      key: ValueKey('calendar_day_${day.year}_${day.month}_${day.day}'),
-      date: day,
-      today: isToday,
-      selected: isSelected,
-      outsideMonth: !isCurrentMonth,
-      hasScheduledItems:
-          _busyDays.contains(dayKey) || _thoughtDays.contains(dayKey),
-      semanticLabel:
-          '${DateFormat.yMMMMEEEEd().format(day)}${festival == null ? '' : ', ${festival.name}'}',
-      agendaRow: agendaRow,
-      compact: false,
-      onTap: () => _selectCalendarDay(day),
-    );
-  }
-
-  Widget _buildCalendarThoughtTile(Thought thought, AscentGlass g) {
-    final line = ThoughtFormat.plain(thought.content).trim().split('\n').first;
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        key: ValueKey('calendar_thought_${thought.id}'),
-        onTap: () => context.open('/thought-wall?thought=${thought.id}'),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.s16,
-            vertical: AppSpace.s12,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                AppIcons.lightbulbOutline,
-                size: 18,
-                color: g.inkSecondary,
-              ),
-              const SizedBox(width: AppSpace.s12),
-              Expanded(
-                child: Text(
-                  line,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AscentTextStyles.body.copyWith(color: g.ink),
-                ),
-              ),
-              Icon(AppIcons.chevronRight, size: 20, color: g.inkMuted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCalendarReminderTile(Reminder reminder, AscentGlass g) {
-    final overdue =
-        reminder.isActive && reminder.scheduledAt.isBefore(DateTime.now());
-    final red = g.isDark
-        ? SharedControlColors.dueRedDark
-        : SharedControlColors.dueRed;
-    final time = Text(
-      '${overdue ? 'Overdue · ' : ''}${DateFormat('h:mm a').format(reminder.scheduledAt)}',
-      style: AscentTextStyles.interfaceSupporting.copyWith(
-        color: overdue ? red : g.inkSecondary,
-      ),
-    );
-    final details = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          reminder.title,
-          style: AscentTextStyles.interfaceBody.copyWith(color: g.ink),
-        ),
-        if (reminder.alarmEnabled) ...[
-          const SizedBox(height: 4),
-          Text(
-            'Alarm active',
-            style: AscentTextStyles.interfaceSupporting.copyWith(
-              color: g.inkSecondary,
-            ),
-          ),
-        ],
-      ],
-    );
-    final complete = IconButton(
-      key: ValueKey('calendar_reminder_complete_${reminder.id}'),
-      tooltip: 'Complete reminder',
-      icon: Icon(AppIcons.circle, size: 22, color: g.clay),
-      onPressed: () {
-        HapticFeedback.mediumImpact();
-        _finishReminder(reminder);
-      },
-    );
-    return Padding(
-      padding: EdgeInsets.zero,
-      child: Material(
-        key: ValueKey('calendar_reminder_tile_${reminder.id}'),
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: () => _openAddEditReminderSheet(reminder),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                time,
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(child: details),
-                    const SizedBox(width: 8),
-                    complete,
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCalendarTaskTile(Task task, AscentGlass g) {
-    return Container(
-      key: ValueKey('calendar_task_tile_${task.id}'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: MonochromeSurfaces.of(context).groupedFill,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                AppIcons.checkBox,
-                size: 15,
-                color: g.inkSecondary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    task.title,
-                    style: AscentTextStyles.interfaceBody.copyWith(
-                      color: g.ink,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (task.notes != null && task.notes!.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      task.notes!,
-                      style: AscentTextStyles.interfaceSupporting.copyWith(
-                        color: g.inkSecondary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              key: ValueKey('calendar_task_complete_${task.id}'),
-              tooltip: 'Complete task',
-              icon: Icon(AppIcons.circle, size: 22, color: g.clay),
-              onPressed: () async {
-                HapticFeedback.mediumImpact();
-                final undo = await ref
-                    .read(taskDaoProvider)
-                    .completeWithUndo(task.id);
-                if (mounted && undo != null) {
-                  AscentSnackBar.applaud(
-                    context,
-                    message: 'Task completed: ${task.title}',
-                    onUndo: () async {
-                      await ref.read(taskDaoProvider).undoCompletion(undo);
-                    },
-                  );
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCalendarActivityTile(TodayActivityItem activity, AscentGlass g) {
-    final isTimer = activity.kind != ActivityKind.todo;
-    final isMedicine = activity.sourceType == 'medicine';
-
-    return Material(
-      key: ValueKey('calendar_activity_tile_${activity.id}'),
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          context.open('/things');
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: MonochromeSurfaces.of(context).groupedFill,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  isMedicine
-                      ? AppIcons.medication
-                      : (isTimer
-                            ? AppIcons.timer
-                            : AppIcons.checkCircleOutline),
-                  size: 15,
-                  color: g.inkSecondary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      activity.title,
-                      style: AscentTextStyles.interfaceBody.copyWith(
-                        color: g.ink,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      activity.categoryTag.isNotEmpty
-                          ? '${activity.categoryTag} · Dayboard'
-                          : 'Dayboard Activity',
-                      style: AscentTextStyles.interfaceSupporting.copyWith(
-                        color: g.inkSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                AppIcons.arrowForwardIos,
-                size: 13,
-                color: g.inkMuted,
-              ),
-            ],
           ),
         ),
       ),

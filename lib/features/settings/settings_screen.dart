@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
@@ -57,6 +59,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _saveDebounce?.cancel();
     _nameController.dispose();
     _roleController.dispose();
     super.dispose();
@@ -108,11 +111,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     try {
       final opened = await Geolocator.openAppSettings();
       if (!opened && mounted) {
-        AscentSnackBar.show(context, message: 'Open phone Settings > Apps > Ascent to manage permissions.');
+        AscentSnackBar.show(
+          context,
+          message: 'Open phone Settings > Apps > Ascent to manage permissions.',
+        );
       }
     } catch (_) {
       if (mounted) {
-        AscentSnackBar.show(context, message: 'Open phone Settings > Apps > Ascent to manage permissions.');
+        AscentSnackBar.show(
+          context,
+          message: 'Open phone Settings > Apps > Ascent to manage permissions.',
+        );
       }
     }
   }
@@ -145,16 +154,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   bool _isSaving = false;
-  bool _savedSuccess = false;
+  Timer? _saveDebounce;
 
-  Future<void> _persistAndReturn() async {
+  /// Settings apply as you go (iOS style): typing saves after a short pause,
+  /// pickers save at once, and leaving the screen flushes anything pending.
+  void _scheduleSave() {
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 600), _saveProfile);
+  }
+
+  Future<void> _saveProfile() async {
+    _saveDebounce?.cancel();
     if (_isSaving) return;
     _isSaving = true;
-
     try {
       final profileDao = ref.read(userProfileDaoProvider);
       final current = await profileDao.getProfile();
-
       await profileDao.upsertProfile(
         UserProfileTableCompanion(
           id: drift.Value(current?.id ?? 1),
@@ -173,27 +188,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           updatedAt: drift.Value(DateTime.now()),
         ),
       );
-
+    } catch (_) {
       if (mounted) {
-        setState(() {
-          _savedSuccess = true;
-        });
-        AscentSnackBar.show(context, message: 'Settings saved', duration: Duration(milliseconds: 1500));
-        await Future.delayed(const Duration(milliseconds: 150));
-        if (mounted) {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            context.go('/home');
-          }
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        AscentSnackBar.show(context, message: 'Failed to save settings: $e', duration: const Duration(seconds: 2));
+        AscentSnackBar.show(
+          context,
+          message: 'Couldn\'t save your profile. Please try again.',
+        );
       }
     } finally {
       _isSaving = false;
+    }
+  }
+
+  Future<void> _persistAndReturn() async {
+    await _saveProfile();
+    if (!mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/home');
     }
   }
 
@@ -229,11 +242,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     shape: BoxShape.circle,
                     border: Border.all(color: g.coral.withValues(alpha: 0.3)),
                   ),
-                  child: Icon(
-                    AppIcons.warningAmber,
-                    color: g.coral,
-                    size: 28,
-                  ),
+                  child: Icon(AppIcons.warningAmber, color: g.coral, size: 28),
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -261,7 +270,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     const SizedBox(width: 12),
                     Expanded(
                       child: AscentButton.destructive(
-                        label: 'Reset Everything',
+                        label: 'Reset everything',
                         onPressed: () async {
                           final nav = Navigator.of(ctx);
                           nav.pop();
@@ -294,10 +303,39 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(
-          title: 'App Permissions & System Access',
-          dotColor: g.sage,
+        _SectionHeader(title: 'App permissions', dotColor: g.sage),
+        AscentCard(
+          key: const ValueKey('settings_phone_access'),
+          padding: const EdgeInsets.all(AppSpace.s16),
+          onTap: () => context.push('/phone-access'),
+          child: Row(
+            children: [
+              Icon(AppIcons.shield, color: g.actionInk),
+              const SizedBox(width: AppSpace.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Phone access',
+                      style: AscentTextStyles.listRowTitle.copyWith(
+                        color: g.ink,
+                      ),
+                    ),
+                    Text(
+                      'Notifications, location, bank SMS and more',
+                      style: AscentTextStyles.caption.copyWith(
+                        color: g.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(AppIcons.chevronRight, color: g.inkMuted),
+            ],
+          ),
         ),
+        const SizedBox(height: AppSpace.s12),
         AscentCard(
           padding: const EdgeInsets.all(AppSpace.s16),
           child: Column(
@@ -324,7 +362,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 icon: AppIcons.notificationsActive,
                 iconColor: g.clay,
                 iconBg: g.claySoft,
-                title: 'Notifications & Alerts',
+                title: 'Notifications and alerts',
                 subtitle:
                     'Scheduled reminders, study focus intervals & daily briefing',
                 isGranted: _notificationsAllowed,
@@ -351,7 +389,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 icon: AppIcons.alarmOn,
                 iconColor: g.amber,
                 iconBg: g.amberSoft,
-                title: 'Exact Alarms & Ringing',
+                title: 'Exact alarms and ringing',
                 subtitle:
                     'Reliable lock-screen ringing & full-screen alarm popups',
                 isGranted: _alarmsAllowed,
@@ -382,7 +420,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ),
               const SizedBox(height: 12),
               AscentButton.outlined(
-                label: 'App Info & Battery',
+                label: 'App info and battery',
                 icon: AppIcons.openInNew,
                 compact: true,
                 expanded: false,
@@ -523,38 +561,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   style: AscentTextStyles.bodySmall.copyWith(color: g.inkMuted),
                 ),
                 const SizedBox(height: 16),
-                TextField(
-                  key: const ValueKey('set_pin_input'),
-                  controller: pinController,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  maxLength: 4,
-                  style: TextStyle(
-                    letterSpacing: 4,
-                    color: g.ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'New 4-digit PIN',
-                    counterText: '',
+                FieldLabel(
+                  label: 'New 4-digit PIN',
+                  child: TextField(
+                    key: const ValueKey('set_pin_input'),
+                    controller: pinController,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    style: TextStyle(
+                      letterSpacing: 4,
+                      color: g.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    decoration: InputDecoration(counterText: ''),
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  key: const ValueKey('confirm_pin_input'),
-                  controller: confirmController,
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  maxLength: 4,
-                  style: TextStyle(
-                    letterSpacing: 4,
-                    color: g.ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Confirm PIN',
-                    counterText: '',
+                FieldLabel(
+                  label: 'Confirm PIN',
+                  child: TextField(
+                    key: const ValueKey('confirm_pin_input'),
+                    controller: confirmController,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    style: TextStyle(
+                      letterSpacing: 4,
+                      color: g.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    decoration: InputDecoration(counterText: ''),
                   ),
                 ),
                 if (errorText != null) ...[
@@ -623,7 +661,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(title: 'Security & App Lock', dotColor: g.coral),
+        _SectionHeader(title: 'Security and app lock', dotColor: g.coral),
         AscentCard(
           padding: const EdgeInsets.all(AppSpace.s16),
           child: Column(
@@ -683,11 +721,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       children: [
                         Row(
                           children: [
-                            Icon(
-                              AppIcons.password,
-                              size: 20,
-                              color: g.clay,
-                            ),
+                            Icon(AppIcons.password, size: 20, color: g.clay),
                             const SizedBox(width: 10),
                             Text(
                               'Change Master PIN',
@@ -804,26 +838,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       },
       child: AscentScaffold(
         title: 'Settings',
-        subtitle: 'Preferences & profile',
+        subtitle: 'Preferences and profile',
         showBackButton: true,
         onBack: _persistAndReturn,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: AppSpace.s8),
-            child: TextButton.icon(
-              onPressed: _persistAndReturn,
-              icon: _savedSuccess
-                  ? Icon(AppIcons.check, color: g.clay, size: 18)
-                  : const SizedBox.shrink(),
-              label: Text(
-                _savedSuccess ? 'Saved' : 'Save',
-                style: AscentTextStyles.labelLarge
-                    .copyWith(color: g.clay)
-                    .merge(AppTypeRoles.typeRole9),
-              ),
-            ),
-          ),
-        ],
         body: ListView(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpace.s16,
@@ -896,39 +913,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             ),
             const SizedBox(height: 20),
 
-            _SectionHeader(title: 'Profile & Assistant', dotColor: g.slate),
+            _SectionHeader(title: 'Profile and assistant', dotColor: g.slate),
             AscentCard(
               padding: const EdgeInsets.all(AppSpace.s16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Your Name',
+                    'Your name',
                     style: AscentTextStyles.labelMedium
                         .copyWith(color: g.ink)
                         .merge(AppTypeRoles.typeRole8),
                   ),
                   const SizedBox(height: 6),
-                  TextField(
+                  AppTextField(
                     controller: _nameController,
-                    style: AscentTextStyles.bodyMedium.copyWith(color: g.ink),
-                    decoration: InputDecoration(
-                      hintText: 'e.g. Alex Hunter',
-                      hintStyle: AscentTextStyles.bodyMedium.copyWith(
-                        color: g.inkMuted,
-                      ),
-                      filled: true,
-                      fillColor: g.recessed,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s12,
-                        vertical: AppSpace.s14,
-                      ),
-                    ),
+                    hintText: 'e.g. Alex Hunter',
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => _scheduleSave(),
+                    onSubmitted: (_) => _saveProfile(),
                   ),
                   const SizedBox(height: 14),
 
                   Text(
-                    'Date of Birth',
+                    'Date of birth',
                     style: AscentTextStyles.labelMedium
                         .copyWith(color: g.ink)
                         .merge(AppTypeRoles.typeRole8),
@@ -949,6 +958,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       );
                       if (picked != null) {
                         setState(() => _dateOfBirth = picked);
+                        _saveProfile();
                       }
                     },
                     borderRadius: AppGeometry.roundedr12,
@@ -1003,6 +1013,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                               onPressed: () {
                                 HapticFeedback.lightImpact();
                                 setState(() => _dateOfBirth = null);
+                                _saveProfile();
                               },
                             )
                           else
@@ -1052,27 +1063,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   const SizedBox(height: 14),
 
                   Text(
-                    'Your Role / Focus',
+                    'What you do',
                     style: AscentTextStyles.labelMedium
                         .copyWith(color: g.ink)
                         .merge(AppTypeRoles.typeRole8),
                   ),
                   const SizedBox(height: 6),
-                  TextField(
+                  AppTextField(
                     controller: _roleController,
-                    style: AscentTextStyles.bodyMedium.copyWith(color: g.ink),
-                    decoration: InputDecoration(
-                      hintText: 'e.g. Creator, Student, Builder',
-                      hintStyle: AscentTextStyles.bodyMedium.copyWith(
-                        color: g.inkMuted,
-                      ),
-                      filled: true,
-                      fillColor: g.recessed,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s12,
-                        vertical: AppSpace.s14,
-                      ),
-                    ),
+                    hintText: 'e.g. Creator, Student, Builder',
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => _scheduleSave(),
+                    onSubmitted: (_) => _saveProfile(),
                   ),
                   const SizedBox(height: 16),
 
@@ -1083,7 +1086,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'AI Copilot Name',
+                          'Assistant’s name',
                           style: AscentTextStyles.labelMedium
                               .copyWith(color: g.ink)
                               .merge(AppTypeRoles.typeRole8),
@@ -1093,7 +1096,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Personalize the identity of your on-device planner copilot.',
+                    'What your assistant is called.',
                     style: AscentTextStyles.bodySmall.copyWith(
                       color: g.inkMuted,
                     ),
@@ -1119,13 +1122,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             const SizedBox(height: 20),
 
             // ── ADVANCED / COLLAPSIBLE SECTIONS (Clean & uncluttered) ────────
-            _SectionHeader(title: 'Data & Maintenance', dotColor: g.inkMuted),
+            _SectionHeader(title: 'Data and maintenance', dotColor: g.inkMuted),
 
             // ── Collapsible: Data & Storage ────────────────────────────────
             _CollapsibleSettingsCard(
               icon: AppIcons.inventory2,
               iconTint: g.amber,
-              title: 'Data & Storage Management',
+              title: 'Data and storage',
               subtitle: 'Database reset & fresh start',
               isExpanded: _expandDataStorage,
               onToggle: () =>
@@ -1169,7 +1172,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             _CollapsibleSettingsCard(
               icon: AppIcons.helpOutline,
               iconTint: g.clay,
-              title: 'Help & Walkthroughs',
+              title: 'Help and walkthroughs',
               subtitle: 'Replay welcome tutorial and guide tour',
               isExpanded: _expandHelpGuides,
               onToggle: () =>
@@ -1185,11 +1188,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         color: g.clay.withValues(alpha: 0.12),
                         borderRadius: AppGeometry.roundedr10,
                       ),
-                      child: Icon(
-                        AppIcons.school,
-                        color: g.clay,
-                        size: 20,
-                      ),
+                      child: Icon(AppIcons.school, color: g.clay, size: 20),
                     ),
                     title: Text(
                       'Replay Day One Tutorial',
@@ -1480,7 +1479,11 @@ class _AssistantNameEditorState extends ConsumerState<_AssistantNameEditor> {
                 if (newName.isNotEmpty) {
                   ref.read(assistantNameProvider.notifier).setName(newName);
                   setState(() => _isEditing = false);
-                  AscentSnackBar.show(context, message: 'Assistant renamed to $newName', duration: const Duration(seconds: 2));
+                  AscentSnackBar.show(
+                    context,
+                    message: 'Assistant renamed to $newName',
+                    duration: const Duration(seconds: 2),
+                  );
                 }
               },
             ),

@@ -19,6 +19,7 @@ import '../../../shared/widgets/undo_snackbar.dart';
 import '../model/home_things.dart';
 import '../widgets/activity_actions.dart';
 import '../widgets/activity_composer.dart';
+import 'home_empty.dart';
 import 'home_region.dart';
 
 /// Home's Things: today in at most four rows (overdue first, in red), a
@@ -212,6 +213,27 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
   /// How many rows Home shows before "See all".
   static const _cap = 4;
 
+  static const _starters = ['Drink water at 11', 'Read 20 min', 'Call mom'];
+
+  /// A starter becomes a real to-do for today, with Undo.
+  Future<void> _addStarter(String title) async {
+    HapticFeedback.lightImpact();
+    final dao = ref.read(taskDaoProvider);
+    final now = DateTime.now();
+    final id = await dao.insertTask(
+      TaskTableCompanion.insert(
+        title: title,
+        plannedDate: Value(DateTime(now.year, now.month, now.day)),
+      ),
+    );
+    if (!mounted) return;
+    AscentSnackBar.undo(
+      context,
+      message: 'Added: $title',
+      onUndo: () => dao.deleteTask(id),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!ref.watch(unlockedFeaturesProvider).contains(AscentFeature.things)) {
@@ -228,17 +250,25 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
     final Widget body;
     if (left.isEmpty) {
       final allDone = today.total > 0;
-      body = Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(
-          allDone ? 'Everything for today is done.' : 'Nothing planned yet.',
-          key: ValueKey(allDone ? 'home_things_all_done' : 'home_things_empty'),
-          style: AscentTextStyles.row.copyWith(
-            color: allDone ? tk.success : tk.labelSecondary,
-            fontWeight: allDone ? FontWeight.w600 : null,
-          ),
-        ),
-      );
+      body = allDone
+          ? HomeEmpty(
+              key: const ValueKey('home_things_all_done'),
+              glyph: AscentGlyph.check,
+              color: tk.success,
+              title: 'All done for today',
+              message: 'Nice work. Add more below, or enjoy the rest of it.',
+            )
+          : HomeEmpty(
+              key: const ValueKey('home_things_empty'),
+              glyph: AscentGlyph.things,
+              color: tk.action,
+              title: 'Your day is wide open',
+              message: 'Add what you want to get done. Tap one to try:',
+              starters: [
+                for (final s in _starters)
+                  (label: s, onTap: () => _addStarter(s)),
+              ],
+            );
     } else {
       body = Column(
         key: const ValueKey('home_things_list'),

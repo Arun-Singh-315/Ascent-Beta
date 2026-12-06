@@ -2,14 +2,18 @@ import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../app/theme/glass_theme.dart';
-import '../../app/theme/surface_tokens.dart';
-import '../../app/theme/text_styles.dart';
+import '../../app/theme/ascent_tokens.dart';
+import '../../shared/widgets/app_chip.dart';
+import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/ascent_button.dart';
+import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/grouped_list.dart';
+import '../../shared/widgets/scroll_card.dart';
 import 'models/vault_item_model.dart';
 import 'providers/vault_providers.dart';
-import 'widgets/vault_item_card.dart';
 import 'widgets/vault_item_detail_sheet.dart';
 import 'widgets/vault_item_editor.dart';
 import 'widgets/vault_lock_view.dart';
@@ -21,8 +25,8 @@ class VaultScreen extends ConsumerStatefulWidget {
   ConsumerState<VaultScreen> createState() => _VaultScreenState();
 }
 
-class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingObserver {
-  bool _searchOpen = false;
+class _VaultScreenState extends ConsumerState<VaultScreen>
+    with WidgetsBindingObserver {
   final _searchController = TextEditingController();
   VaultSessionUnlockedNotifier? _vaultSessionUnlockedNotifier;
 
@@ -35,8 +39,9 @@ class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingOb
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _vaultSessionUnlockedNotifier =
-        ref.read(vaultSessionUnlockedProvider.notifier);
+    _vaultSessionUnlockedNotifier = ref.read(
+      vaultSessionUnlockedProvider.notifier,
+    );
   }
 
   @override
@@ -50,220 +55,227 @@ class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingOb
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Auto-lock vault when app is backgrounded or hidden
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
       _vaultSessionUnlockedNotifier?.lock();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final g = context.glass;
+    final t = context.tokens;
     final isUnlocked = ref.watch(vaultSessionUnlockedProvider);
-
-    return Scaffold(
-      backgroundColor: g.bg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(AppIcons.arrowBackIosNew, color: g.ink, size: 20),
-          onPressed: () => context.pop(),
-        ),
-        title: Text(
-          'Ascent Vault',
-          style: AscentTextStyles.homeTitle.copyWith(
-            color: g.ink,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
+    return AscentScaffold(
+      title: 'Ascent Vault',
+      backgroundColor: t.canvas,
+      showFeatureHelp: false,
+      actions: [
+        if (isUnlocked)
+          AscentButton.icon(
+            key: const ValueKey('vault_lock_now'),
+            icon: AppIcons.lockOutline,
+            tooltip: 'Lock vault now',
+            onPressed: () {
+              HapticFeedback.mediumImpact();
+              ref.read(vaultSessionUnlockedProvider.notifier).lock();
+            },
           ),
-        ),
-        actions: [
-          if (isUnlocked) ...[
-            IconButton(
-              icon: Icon(_searchOpen ? AppIcons.close : AppIcons.search, color: g.ink),
-              onPressed: () {
-                setState(() {
-                  _searchOpen = !_searchOpen;
-                  if (!_searchOpen) {
-                    _searchController.clear();
-                    ref.read(vaultSearchQueryProvider.notifier).setQuery('');
-                  }
-                });
-              },
-              tooltip: 'Search vault',
-            ),
-            IconButton(
-              icon: Icon(AppIcons.lockOutline, color: g.clay),
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                ref.read(vaultSessionUnlockedProvider.notifier).lock();
-              },
-              tooltip: 'Lock vault now',
-            ),
-          ],
-        ],
-      ),
-      body: isUnlocked
-          ? _buildUnlockedVault(context, g)
-          : VaultLockView(
-              onUnlocked: () {
-                setState(() {});
-              },
-            ),
+      ],
       floatingActionButton: isUnlocked
-          ? FloatingActionButton.extended(
-              backgroundColor: g.clay,
-              foregroundColor: Colors.white,
-              onPressed: () => VaultItemEditor.show(context),
-              icon: const Icon(AppIcons.add, size: 20),
-              label: const Text('Add to Vault', style: TextStyle(fontWeight: FontWeight.w600)),
+          ? AscentButton.primary(
+              key: const ValueKey('vault_add'),
+              label: 'Add',
+              icon: AppIcons.add,
+              onPressed: () => VaultItemEditor.show(
+                context,
+                category:
+                    ref.read(vaultCategoryFilterProvider) ?? VaultCategory.card,
+              ),
             )
           : null,
+      body: isUnlocked
+          ? _buildUnlockedVault(context)
+          : VaultLockView(onUnlocked: () => setState(() {})),
     );
   }
 
-  Widget _buildUnlockedVault(BuildContext context, AscentGlass g) {
+  /// One search field, one row of kinds, then everything in one card,
+  /// grouped by kind, that scrolls inside. Each row copies its secret in
+  /// one tap; opening it shows the full card or document.
+  Widget _buildUnlockedVault(BuildContext context) {
+    final t = context.tokens;
     final items = ref.watch(vaultFilteredItemsProvider);
-    final selectedCategory = ref.watch(vaultCategoryFilterProvider);
-
-    return Column(
-      children: [
-        // ── SEARCH BAR (if open) ──────────────────────────────────────────
-        if (_searchOpen)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s8),
-            child: TextField(
-              controller: _searchController,
-              autofocus: true,
-              style: TextStyle(color: g.ink, fontSize: 14),
-              onChanged: (val) => ref.read(vaultSearchQueryProvider.notifier).setQuery(val),
-              decoration: InputDecoration(
-                hintText: 'Search cards, IDs, usernames...',
-                hintStyle: TextStyle(color: g.inkMuted, fontSize: 13),
-                prefixIcon: Icon(AppIcons.search, color: g.inkMuted, size: 20),
-                filled: true,
-                fillColor: g.fill.withValues(alpha: 0.25),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
+    final all = ref.watch(vaultItemsStreamProvider).value ?? const [];
+    final selected = ref.watch(vaultCategoryFilterProvider);
+    final query = ref.watch(vaultSearchQueryProvider).trim();
+    final entries = <Object>[];
+    for (final cat in VaultCategory.values) {
+      final list = items.where((i) => i.category == cat).toList();
+      if (list.isEmpty) continue;
+      entries
+        ..add((cat, list.length))
+        ..addAll(list);
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppTextField(
+            key: const ValueKey('vault_search'),
+            controller: _searchController,
+            hintText: 'Search cards, IDs, logins…',
+            prefixIcon: Icon(AppIcons.search, color: t.labelTertiary),
+            onChanged: (v) =>
+                ref.read(vaultSearchQueryProvider.notifier).setQuery(v),
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                AppChip(
+                  key: const ValueKey('vault_filter_all'),
+                  label: 'All ${all.isEmpty ? '' : all.length}'.trim(),
+                  isSelected: selected == null,
+                  onTap: () => ref
+                      .read(vaultCategoryFilterProvider.notifier)
+                      .setCategory(null),
+                ),
+                for (final cat in VaultCategory.values) ...[
+                  const SizedBox(width: 8),
+                  AppChip(
+                    key: ValueKey('vault_filter_${cat.name}'),
+                    label: cat.shortName,
+                    icon: _icon(cat),
+                    isSelected: selected == cat,
+                    onTap: () => ref
+                        .read(vaultCategoryFilterProvider.notifier)
+                        .setCategory(selected == cat ? null : cat),
+                  ),
+                ],
+              ],
             ),
           ),
-
-        // ── CATEGORY FILTER CHIPS ─────────────────────────────────────────
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s8),
-          child: Row(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  selected: selectedCategory == null,
-                  label: const Text('All'),
-                  selectedColor: g.clay.withValues(alpha: 0.18),
-                  checkmarkColor: g.clay,
-                  labelStyle: TextStyle(
-                    color: selectedCategory == null ? g.clay : g.inkMuted,
-                    fontWeight: selectedCategory == null ? FontWeight.w600 : FontWeight.w500,
-                    fontSize: 12.5,
+          const SizedBox(height: 12),
+          Expanded(
+            child: items.isEmpty
+                ? SingleChildScrollView(
+                    child: _buildEmptyState(context, selected, query),
+                  )
+                : ScrollCard(
+                    key: const ValueKey('vault_list'),
+                    fill: true,
+                    dividerIndent: 64,
+                    itemCount: entries.length,
+                    itemBuilder: (ctx, i) {
+                      final e = entries[i];
+                      if (e is (VaultCategory, int)) {
+                        return ScrollCardSection(
+                          title: e.$1.displayName,
+                          count: e.$2,
+                          icon: _icon(e.$1),
+                        );
+                      }
+                      final item = e as VaultItem;
+                      final secret = _secret(item);
+                      return GroupedRow(
+                        key: ValueKey('vault_item_${item.id}'),
+                        leading: GroupedRow.tile(
+                          ctx,
+                          _icon(item.category),
+                          color: t.action,
+                        ),
+                        title: item.title,
+                        subtitle: item.subtitle,
+                        onTap: () => VaultItemDetailSheet.show(context, item),
+                        trailing: secret == null
+                            ? Icon(
+                                AppIcons.chevronRight,
+                                color: t.labelTertiary,
+                              )
+                            : AscentButton.icon(
+                                key: ValueKey('vault_copy_${item.id}'),
+                                icon: AppIcons.copy,
+                                tooltip: 'Copy ${secret.$1}',
+                                onPressed: () {
+                                  HapticFeedback.lightImpact();
+                                  Clipboard.setData(
+                                    ClipboardData(text: secret.$2),
+                                  );
+                                  AscentSnackBar.show(
+                                    context,
+                                    message: '${secret.$1} copied',
+                                  );
+                                },
+                              ),
+                      );
+                    },
                   ),
-                  onSelected: (_) => ref.read(vaultCategoryFilterProvider.notifier).setCategory(null),
-                ),
-              ),
-              ...VaultCategory.values.map((cat) {
-                final selected = selectedCategory == cat;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    selected: selected,
-                    label: Text(cat.shortName),
-                    selectedColor: g.clay.withValues(alpha: 0.18),
-                    checkmarkColor: g.clay,
-                    labelStyle: TextStyle(
-                      color: selected ? g.clay : g.inkMuted,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      fontSize: 12.5,
-                    ),
-                    onSelected: (_) => ref.read(vaultCategoryFilterProvider.notifier).setCategory(cat),
-                  ),
-                );
-              }),
-            ],
           ),
-        ),
-
-        // ── ITEMS LIST / EMPTY STATE ──────────────────────────────────────
-        Expanded(
-          child: items.isEmpty
-              ? _buildEmptyState(context, g, selectedCategory)
-              : ListView.builder(
-                  padding: EdgeInsets.only(
-                    left: AppSpace.s16,
-                    right: AppSpace.s16,
-                    top: AppSpace.s8,
-                    bottom: 100 + MediaQuery.paddingOf(context).bottom, // padding for nav & FAB
-                  ),
-                  itemCount: items.length,
-                  itemBuilder: (ctx, index) {
-                    final item = items[index];
-                    return VaultItemCard(
-                      item: item,
-                      onTap: () => VaultItemDetailSheet.show(context, item),
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEmptyState(BuildContext context, AscentGlass g, VaultCategory? category) {
-    final title = category != null ? 'No ${category.displayName} in Vault' : 'Your Vault is Empty';
-    final desc = category != null
-        ? 'Store and protect your ${category.shortName.toLowerCase()} with AES-256 encryption.'
-        : 'Keep payment cards, national IDs, passwords, and private scans encrypted and secure.';
-
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpace.s24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: g.clay.withValues(alpha: 0.1),
-                border: Border.all(color: g.clay.withValues(alpha: 0.25)),
-              ),
-              child: Icon(AppIcons.enhancedEncryption, color: g.clay, size: 38),
-            ),
-            const SizedBox(height: AppSpace.s16),
-            Text(
-              title,
-              style: AscentTextStyles.displaySmall.copyWith(color: g.ink, fontSize: 17, fontWeight: FontWeight.w600),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpace.s8),
-            Text(
-              desc,
-              style: AscentTextStyles.bodyMedium.copyWith(color: g.inkMuted, fontSize: 13),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpace.s20),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: g.clay,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-              onPressed: () => VaultItemEditor.show(context, category: category ?? VaultCategory.card),
-              icon: const Icon(AppIcons.add, size: 18),
-              label: const Text('Add First Item', style: TextStyle(fontWeight: FontWeight.w600)),
-            ),
-          ],
-        ),
+        ],
       ),
     );
+  }
+
+  static IconData _icon(VaultCategory c) => switch (c) {
+    VaultCategory.card => AppIcons.creditCard,
+    VaultCategory.idDoc => AppIcons.badge,
+    VaultCategory.login => AppIcons.key,
+    VaultCategory.document => AppIcons.folder,
+    VaultCategory.note => AppIcons.stickyNote2,
+  };
+
+  /// What a row copies: the card number, ID number, password or note.
+  static (String, String)? _secret(VaultItem i) {
+    String? f(String k) {
+      final v = (i.fields[k] as String?)?.trim();
+      return v == null || v.isEmpty ? null : v;
+    }
+
+    final v = switch (i.category) {
+      VaultCategory.card => f('cardNumber').let((x) => ('Card number', x)),
+      VaultCategory.idDoc => f('docNumber').let((x) => ('Number', x)),
+      VaultCategory.login => f('password').let((x) => ('Password', x)),
+      VaultCategory.note => f('content').let((x) => ('Note', x)),
+      VaultCategory.document => null,
+    };
+    return v;
+  }
+
+  Widget _buildEmptyState(
+    BuildContext context,
+    VaultCategory? category,
+    String query,
+  ) {
+    if (query.isNotEmpty) {
+      return EmptyState.inline(
+        icon: AppIcons.search,
+        title: 'Nothing matches “$query”',
+      );
+    }
+    return EmptyState(
+      key: const ValueKey('vault_empty'),
+      icon: AppIcons.enhancedEncryption,
+      title: category == null
+          ? 'Your private things, locked'
+          : 'No ${category.shortName.toLowerCase()} yet',
+      subtitle:
+          'Cards, IDs, passwords and notes, encrypted on this phone. '
+          'Add one in a few seconds.',
+      actionLabel: 'Add ${category?.shortName.toLowerCase() ?? 'your first'}',
+      onAction: () => VaultItemEditor.show(
+        context,
+        category: category ?? VaultCategory.card,
+      ),
+    );
+  }
+}
+
+extension<T extends Object> on T? {
+  R? let<R>(R Function(T) f) {
+    final v = this;
+    return v == null ? null : f(v);
   }
 }

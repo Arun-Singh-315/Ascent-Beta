@@ -18,6 +18,7 @@ import '../../../shared/widgets/scroll_card.dart';
 import '../../thought_wall/board/thought_lines.dart';
 import '../../thought_wall/thought_quick_add.dart';
 import '../model/thought_chat.dart';
+import 'home_empty.dart';
 import 'home_airy.dart';
 import 'home_region.dart';
 
@@ -132,16 +133,14 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
           ),
           const SizedBox(height: 4),
           if (chat.isEmpty)
-            // A quiet hint, not a chip (it isn't tappable).
-            Padding(
+            HomeEmpty(
               key: const ValueKey('home_mind_empty'),
-              padding: const EdgeInsets.only(left: 42, top: 2),
-              child: Text(
-                'Write anything. It’s kept here.',
-                style: AscentTextStyles.meta.copyWith(
-                  color: context.tokens.labelSecondary,
-                ),
-              ),
+              glyph: AscentGlyph.mind,
+              color: homeMindTint(context),
+              title: 'Clear your head',
+              message:
+                  'Ideas, notes, lists: write anything below. '
+                  'It’s kept safe in Mind.',
             )
           else
             _ChatList(chat: chat),

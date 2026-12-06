@@ -9,7 +9,6 @@ import 'package:ascent/features/vault/models/vault_item_model.dart';
 import 'package:ascent/features/vault/providers/vault_providers.dart';
 import 'package:ascent/features/vault/widgets/vault_home_preview.dart';
 import 'package:ascent/features/vault/widgets/vault_lock_view.dart';
-import 'package:ascent/features/vault/widgets/vault_item_card.dart';
 import 'package:ascent/features/vault/widgets/vault_item_editor.dart';
 import 'package:ascent/features/vault/vault_screen.dart';
 import 'package:ascent/shared/widgets/glass_surface.dart';
@@ -193,45 +192,6 @@ void main() {
         }
       },
     );
-
-    testWidgets('VaultItemCard displays virtual card and ID styling', (
-      tester,
-    ) async {
-      final cardItem = VaultItem(
-        id: 1,
-        title: 'HDFC Regalia Gold',
-        subtitle: 'Visa · **** 4242',
-        category: VaultCategory.card,
-        fields: {
-          'cardholderName': 'ARUN VISEN',
-          'cardNumber': '4111424242424242',
-          'expiry': '12/28',
-          'cardBrand': 'Visa',
-        },
-        createdAt: DateTime(2026, 1, 1),
-        updatedAt: DateTime(2026, 1, 1),
-      );
-
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-          child: VaultItemCard(item: cardItem, onTap: () {}),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('HDFC Regalia Gold'), findsOneWidget);
-      expect(find.text('ARUN VISEN'), findsOneWidget);
-      expect(find.text('•••• •••• •••• 4242'), findsOneWidget);
-      expect(find.text('EXP: 12/28'), findsOneWidget);
-
-      // Tap reveal eye icon
-      await tester.tap(find.byIcon(AppIcons.visibility));
-      await tester.pump();
-
-      // Now revealed with spaced 4-digit formatting
-      expect(find.text('4111 4242 4242 4242'), findsOneWidget);
-    });
 
     testWidgets('VaultScreen displays locked view when session is locked', (
       tester,

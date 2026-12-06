@@ -26,6 +26,8 @@ import 'daily_checkin_card.dart';
 import '../../core/providers/time_tracking_provider.dart';
 import '../../core/streak/study_streak_provider.dart';
 import '../capture/capture_card.dart';
+import '../capture/capture_sheet.dart';
+import '../rituals/home_ritual_row.dart';
 import 'v7/home_airy.dart';
 import 'v7/home_header_v7.dart';
 import 'v7/home_life_v7.dart';
@@ -158,10 +160,25 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
   int? _welcomeBackDays;
   bool _heavierModulesReady = false;
 
+  /// The home-screen Capture widget opens Home with `mode=capture`.
+  void _maybeCapture() {
+    if (widget.notificationUri?.queryParameters['mode'] != 'capture') return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showCaptureSheet(context);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _HomeContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.notificationUri != widget.notificationUri) _maybeCapture();
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _maybeCapture();
     _homeScroll.addListener(_updateCompactHeader);
     final daysAway = ref.read(daysSinceLastOpenProvider);
     if (!_welcomeBackShownThisLaunch && daysAway >= 3 && daysAway < 999) {
@@ -290,7 +307,10 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                           parent: AlwaysScrollableScrollPhysics(),
                         ),
                         padding: EdgeInsets.zero,
-                        children: [
+                        // Sections stay built once seen: rebuilt ones start
+                        // empty until their data streams back, and the list
+                        // jumps when they grow (the shake near Promises).
+                        children: _keptAlive([
                           // Hello, the add pill, your apps, now and rings.
                           KeyedSubtree(
                             key: _headerKey,
@@ -322,6 +342,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                             CrossAxisAlignment.stretch,
                                         children: [
                                           HomeNowPanel(),
+                                          HomeRitualRow(),
                                           SizedBox(height: AppSpace.s12),
                                           HomeRingCards(),
                                         ],
@@ -413,7 +434,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                             height:
                                 64 + MediaQuery.paddingOf(context).bottom + 16,
                           ),
-                        ],
+                        ]),
                       ),
                     );
                   },
@@ -527,5 +548,31 @@ class _HomeLoadingView extends StatelessWidget {
         SkeletonShimmer.card(height: 90),
       ],
     );
+  }
+}
+
+List<Widget> _keptAlive(List<Widget> children) => [
+  for (final c in children)
+    _KeepAlive(key: c.key == null ? null : ValueKey(c.key), child: c),
+];
+
+/// Keeps a Home section's state (and its data) while it is off-screen.
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

@@ -1,6 +1,8 @@
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'models/week_load.dart';
+import '../../app/theme/surface_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +32,7 @@ import '../capture/capture_button.dart';
 import '../home/widgets/activity_composer.dart';
 import '../plans/widgets/home_plans_preview.dart';
 import 'models/things_day.dart';
+import '../medicine/missed_doses.dart';
 import 'models/things_sections.dart';
 import 'screens/add_activity_screen.dart';
 import 'things_providers.dart';
@@ -40,6 +43,7 @@ DateTime _d0(DateTime t) => DateTime(t.year, t.month, t.day);
 bool _same(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 final _time = DateFormat('h:mm a');
+final _dueDay = DateFormat('d MMM');
 
 /// The planning hero (CLAUDE.md §5.2), kept simple: a strip of days and one
 /// list for the chosen day with everything that has a time (to-dos, timed
@@ -195,6 +199,34 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
         AscentSnackBar.error(
           context,
           message: 'Could not move your things. Nothing changed.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _moving = false);
+    }
+  }
+
+  /// "Let go" of an overdue pile: the to-dos move to Someday (no date),
+  /// out of today's way but not deleted. Undo puts every date back.
+  Future<void> _letGo(Iterable<int> taskIds) async {
+    if (_moving) return;
+    setState(() => _moving = true);
+    HapticFeedback.lightImpact();
+    final dao = ref.read(taskDaoProvider);
+    try {
+      final moved = await dao.letGoMany(taskIds);
+      if (!mounted || moved.isEmpty) return;
+      final n = moved.length;
+      showUndoSnackbar(
+        context,
+        message: 'Moved $n ${n == 1 ? 'thing' : 'things'} to Someday',
+        onUndo: () => dao.restoreExactDates(moved),
+      );
+    } catch (_) {
+      if (mounted) {
+        AscentSnackBar.error(
+          context,
+          message: 'Could not move. Nothing changed.',
         );
       }
     } finally {
@@ -495,44 +527,73 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       if (trip != null) SliverToBoxAdapter(child: trip),
       if (_wrapupMode && isToday && pending.isNotEmpty)
         SliverToBoxAdapter(child: _wrapup(pending, t)),
+      // Medicine missed on earlier days: one line, never a to-do each.
+      if (isToday)
+        const SliverToBoxAdapter(
+          child: MissedDosesRow(padding: EdgeInsets.fromLTRB(16, 4, 16, 8)),
+        ),
       if (view.overdue.isNotEmpty) ...[
         SliverToBoxAdapter(
           child: Padding(
             key: const ValueKey('things_overdue_header'),
             padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
-            child: Row(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.s8,
               children: [
-                Expanded(
-                  child: Text(
-                    'Overdue · ${view.overdue.length}',
-                    style: AscentTextStyles.label.copyWith(color: t.danger),
-                  ),
+                Text(
+                  'Overdue · ${view.overdue.length}',
+                  style: AscentTextStyles.label.copyWith(color: t.danger),
                 ),
                 if (view.movableOverdueTaskIds.isNotEmpty)
-                  AscentButton.ghost(
-                    key: const ValueKey('things_move_overdue'),
-                    label: 'Move all to today',
-                    compact: true,
-                    loading: _moving,
-                    onPressed: () => _moveTasks(
-                      view.movableOverdueTaskIds,
-                      _today,
-                      message: (n) =>
-                          'Moved $n ${n == 1 ? 'thing' : 'things'} to today',
-                    ),
+                  Wrap(
+                    children: [
+                      AscentButton.ghost(
+                        key: const ValueKey('things_let_go_overdue'),
+                        label: 'Let go',
+                        compact: true,
+                        onPressed: () => _letGo(view.movableOverdueTaskIds),
+                      ),
+                      AscentButton.ghost(
+                        key: const ValueKey('things_move_overdue'),
+                        label: 'Move all to today',
+                        compact: true,
+                        loading: _moving,
+                        onPressed: () => _moveTasks(
+                          view.movableOverdueTaskIds,
+                          _today,
+                          message: (n) =>
+                              'Moved $n ${n == 1 ? 'thing' : 'things'} to today',
+                        ),
+                      ),
+                    ],
                   ),
               ],
             ),
           ),
         ),
-        _rows([for (final a in view.overdue) ThingEntry(a, null)], t),
+        // The rail shows the day each one was due, so it's clear how late.
+        _rows(
+          [
+            for (final a in view.overdue)
+              ThingEntry(a, a.scheduledTime ?? a.plannedDate),
+          ],
+          t,
+          days: true,
+        ),
       ],
       if (view.timed.isNotEmpty) _rows(view.timed, t),
       if (view.anytime.isNotEmpty) _rows(view.anytime, t, anyTime: true),
     ];
   }
 
-  Widget _rows(List<DayEntry> entries, AscentTokens t, {bool anyTime = false}) {
+  Widget _rows(
+    List<DayEntry> entries,
+    AscentTokens t, {
+    bool anyTime = false,
+    bool days = false,
+  }) {
     return SliverList.builder(
       itemCount: entries.length,
       itemBuilder: (_, i) {
@@ -541,6 +602,8 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
             ? (i == 0 ? 'Any time' : '')
             : e.at == null
             ? ''
+            : days
+            ? _dueDay.format(e.at!)
             : _time.format(e.at!).toLowerCase();
         return switch (e) {
           NowEntry() => _NowLine(at: e.at!),
@@ -751,6 +814,14 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
             loading: _moving,
             onPressed: () => _carryOverToTomorrow(pending),
           ),
+          Center(
+            child: AscentButton.ghost(
+              key: const ValueKey('things_review_day'),
+              label: 'Review your day',
+              compact: true,
+              onPressed: () => context.push('/review'),
+            ),
+          ),
         ],
       ),
     ),
@@ -775,87 +846,130 @@ class _DayStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final monday = today.subtract(Duration(days: today.weekday - 1));
-    final h = 58 + 10 * (MediaQuery.textScalerOf(context).scale(1) - 1);
+    final h = 64 + 10 * (MediaQuery.textScalerOf(context).scale(1) - 1);
     return SizedBox(
-      height: h.clamp(58, 80),
+      height: h.clamp(64, 86),
       child: PageView.builder(
         key: const ValueKey('things_day_strip'),
         controller: controller,
         itemBuilder: (_, page) {
           final start = monday.add(Duration(days: (page - origin) * 7));
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                for (var i = 0; i < 7; i++)
-                  Expanded(
-                    child: () {
-                      final d = DateTime(
-                        start.year,
-                        start.month,
-                        start.day + i,
-                      );
-                      final on = _same(d, selected);
-                      final isToday = _same(d, today);
-                      return Semantics(
-                        button: true,
-                        selected: on,
-                        label: DateFormat('EEEE d MMMM').format(d),
-                        excludeSemantics: true,
-                        child: InkWell(
-                          key: ValueKey(
-                            'things_day_${DateFormat('yyyy-MM-dd').format(d)}',
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => onPick(d),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            margin: const EdgeInsets.symmetric(
-                              horizontal: 2,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: on ? t.actionFill : Colors.transparent,
+          return Consumer(
+            builder: (context, ref, _) {
+              final load =
+                  ref.watch(weekLoadProvider(start)).value ??
+                  const <String, int>{};
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < 7; i++)
+                      Expanded(
+                        child: () {
+                          final d = DateTime(
+                            start.year,
+                            start.month,
+                            start.day + i,
+                          );
+                          final on = _same(d, selected);
+                          final isToday = _same(d, today);
+                          final open =
+                              load[DateFormat('yyyy-MM-dd').format(d)] ?? 0;
+                          final dots = loadDots(open);
+                          return Semantics(
+                            button: true,
+                            selected: on,
+                            label: [
+                              DateFormat('EEEE d MMMM').format(d),
+                              if (open > 0)
+                                '$open ${open == 1 ? 'thing' : 'things'}',
+                            ].join(', '),
+                            excludeSemantics: true,
+                            child: InkWell(
+                              key: ValueKey(
+                                'things_day_${DateFormat('yyyy-MM-dd').format(d)}',
+                              ),
                               borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    DateFormat('EEE').format(d),
-                                    style: AscentTextStyles.caption.copyWith(
-                                      color: on
-                                          ? t.onAction
-                                          : isToday
-                                          ? t.action
-                                          : t.labelTertiary,
-                                    ),
+                              onTap: () => onPick(d),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: on ? t.actionFill : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        DateFormat('EEE').format(d),
+                                        style: AscentTextStyles.caption
+                                            .copyWith(
+                                              color: on
+                                                  ? t.onAction
+                                                  : isToday
+                                                  ? t.action
+                                                  : t.labelTertiary,
+                                            ),
+                                      ),
+                                      Text(
+                                        '${d.day}',
+                                        style: AscentTextStyles.label.copyWith(
+                                          color: on
+                                              ? t.onAction
+                                              : isToday
+                                              ? t.action
+                                              : t.label,
+                                          fontWeight: on || isToday
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                        ),
+                                      ),
+                                      // How full the day is; space kept even
+                                      // when empty so dates never jump.
+                                      SizedBox(
+                                        height: 6,
+                                        child: Row(
+                                          key: ValueKey(
+                                            'things_day_dots_${DateFormat('yyyy-MM-dd').format(d)}_$dots',
+                                          ),
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            for (var k = 0; k < dots; k++)
+                                              Container(
+                                                width: 4,
+                                                height: 4,
+                                                margin:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 1,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: on
+                                                      ? t.onAction
+                                                      : t.labelTertiary,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    '${d.day}',
-                                    style: AscentTextStyles.label.copyWith(
-                                      color: on
-                                          ? t.onAction
-                                          : isToday
-                                          ? t.action
-                                          : t.label,
-                                      fontWeight: on || isToday
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                      );
-                    }(),
-                  ),
-              ],
-            ),
+                          );
+                        }(),
+                      ),
+                  ],
+                ),
+              );
+            },
           );
         },
       ),

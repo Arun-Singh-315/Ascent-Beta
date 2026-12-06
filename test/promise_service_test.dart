@@ -6,8 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 class _Nudger implements PromiseNudger {
   final scheduled = <int, DateTime>{};
   @override
-  Future<void> schedule(int id, String title, String body, DateTime at) async =>
-      scheduled[id] = at;
+  Future<void> schedule(
+    int id,
+    String title,
+    String body,
+    DateTime at, {
+    String? promiseId,
+  }) async => scheduled[id] = at;
   @override
   Future<void> cancel(int id) async => scheduled.remove(id);
 }

@@ -1,3 +1,4 @@
+import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'widgets/home_section_heading.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
@@ -237,11 +238,14 @@ class _DailyCheckInCardState extends ConsumerState<DailyCheckInCard> {
             Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: _water,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Water · ml'),
+                  child: FieldLabel(
+                    label: 'Water · ml',
+                    child: TextField(
+                      controller: _water,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),

@@ -6,6 +6,8 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/swipe_hint.dart';
+import '../../../app/theme/ascent_tokens.dart';
 import '../writer/thought_writer_screen.dart';
 import '../../../shared/share/share_out.dart';
 import 'package:flutter/services.dart';
@@ -941,73 +943,83 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     // the field sits right above it instead of floating mid-screen. Thoughts
     // scroll under a fade into the board's own colour, not a white slab, so
     // the field reads as part of the screen.
+    // The fade is paint only: a drag that starts on it still scrolls the
+    // thoughts underneath (only the button and the field take touches).
     final bottom = AscentBackdrop.bottomOf(context, BackdropTone.mind);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [bottom.withValues(alpha: 0), bottom, bottom],
-          stops: const [0, .22, 1],
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, AppSpace.s20, 16, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_nextSteps.isNotEmpty && _inputEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                child: NextStepChips(steps: _nextSteps),
-              ),
-            if (!_listening && (_nextSteps.isEmpty || !_inputEmpty))
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                child: Row(
-                  children: [
-                    if (_canPaste && _inputEmpty)
-                      Flexible(
-                        child: AppChip(
-                          key: const ValueKey('palace_paste'),
-                          label: 'Paste as a thought',
-                          icon: AppIcons.contentPaste,
-                          onTap: _pasteAsThought,
-                        ),
-                      ),
-                    const Spacer(),
-                    AscentButton.ghost(
-                      key: const ValueKey('palace_write_more'),
-                      label: _inputEmpty ? 'Write more' : 'Open big',
-                      icon: AppIcons.openInFull,
-                      compact: true,
-                      onPressed: _writeMore,
-                    ),
-                  ],
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [bottom.withValues(alpha: 0), bottom, bottom],
+                  stops: const [0, .22, 1],
                 ),
               ),
-            MessageComposer(
-              quiet: true,
-              glass: false,
-              formatting: true,
-              controller: _input,
-              focusNode: _focus,
-              hint: 'e.g. Idea for the weekend trip',
-              busy: _saving,
-              // Taller, Gemini-like field: two lines visible before typing.
-              minHeight: 76,
-              minLines: 2,
-              onMic: _toggleVoice,
-              listening: _listening,
-              onSend: (_) {
-                if (_listening) _voice?.stop();
-                _send();
-              },
             ),
-          ],
+          ),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, AppSpace.s20, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_nextSteps.isNotEmpty && _inputEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                  child: NextStepChips(steps: _nextSteps),
+                ),
+              if (!_listening && (_nextSteps.isEmpty || !_inputEmpty))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                  child: Row(
+                    children: [
+                      if (_canPaste && _inputEmpty)
+                        Flexible(
+                          child: AppChip(
+                            key: const ValueKey('palace_paste'),
+                            label: 'Paste as a thought',
+                            icon: AppIcons.contentPaste,
+                            onTap: _pasteAsThought,
+                          ),
+                        ),
+                      const Spacer(),
+                      AscentButton.ghost(
+                        key: const ValueKey('palace_write_more'),
+                        label: _inputEmpty ? 'Write more' : 'Open big',
+                        icon: AppIcons.openInFull,
+                        compact: true,
+                        onPressed: _writeMore,
+                      ),
+                    ],
+                  ),
+                ),
+              MessageComposer(
+                quiet: true,
+                glass: false,
+                formatting: true,
+                controller: _input,
+                focusNode: _focus,
+                hint: 'e.g. Idea for the weekend trip',
+                busy: _saving,
+                // Taller, Gemini-like field: two lines visible before typing.
+                minHeight: 76,
+                minLines: 2,
+                onMic: _toggleVoice,
+                listening: _listening,
+                onSend: (_) {
+                  if (_listening) _voice?.stop();
+                  _send();
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -1086,6 +1098,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         onArchive: () => archiveThoughtsWithUndo(context, ref, [t]),
         onMore: () => _more([t], single: true),
         onBring: earlier ? () => _bring([t]) : null,
+        onMakeTodo: () => convertThoughtWithQuickAdd(context, ref, t),
       );
       return Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.s10),
@@ -1125,7 +1138,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                         ? null
                         : Border.all(color: context.glass.clay),
                   ),
-                  child: card,
+                  child: _swipeable(t, now, card),
                 ),
               ),
             ),
@@ -1133,6 +1146,52 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         ),
       );
     });
+  }
+
+  /// The bridge from Think to Plan: swipe right to make a thought a to-do
+  /// (Things quick add, pre-filled), left to archive it with Undo. Finished
+  /// thoughts can only be archived; archived ones and private ones that are
+  /// still locked do not swipe.
+  Widget _swipeable(Thought t, DateTime now, Widget card) {
+    final archived =
+        t.isArchived || placeOf(t, now) == ThoughtPlace.archivedToday;
+    if (_selecting || archived || _anyLocked([t])) return card;
+    final tokens = context.tokens;
+    return Dismissible(
+      key: ValueKey('thought_swipe_${t.id}'),
+      direction: t.isCompleted
+          ? DismissDirection.endToStart
+          : DismissDirection.horizontal,
+      dismissThresholds: const {
+        DismissDirection.startToEnd: 0.35,
+        DismissDirection.endToStart: 0.35,
+      },
+      confirmDismiss: (dir) async {
+        HapticFeedback.lightImpact();
+        // The card springs back first; the panel or Undo bar follows.
+        if (dir == DismissDirection.startToEnd) {
+          unawaited(convertThoughtWithQuickAdd(context, ref, t));
+        } else {
+          unawaited(archiveThoughtsWithUndo(context, ref, [t]));
+        }
+        return false; // The board updates from the data stream.
+      },
+      background: SwipeHint(
+        leading: true,
+        radius: 20,
+        color: tokens.action,
+        icon: AppIcons.addTask,
+        label: 'To-do',
+      ),
+      secondaryBackground: SwipeHint(
+        leading: false,
+        radius: 20,
+        color: tokens.labelSecondary,
+        icon: AppIcons.archive,
+        label: 'Archive',
+      ),
+      child: card,
+    );
   }
 
   /// A card dropped on another card: merge them into one thought, or put the

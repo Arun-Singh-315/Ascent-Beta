@@ -294,7 +294,7 @@ class _Stats extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
-          color: c.withValues(alpha: .08),
+          color: t.recessed.withValues(alpha: .6),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
@@ -310,7 +310,7 @@ class _Stats extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       value,
-                      style: AscentTextStyles.value.copyWith(color: c),
+                      style: AscentTextStyles.value.copyWith(color: t.label),
                     ),
                   ),
                 ),

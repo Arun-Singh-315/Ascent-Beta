@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_navigation.dart';
 import '../../../app/theme/ascent_tokens.dart';
+import '../../../app/theme/brand_palette.dart';
+import '../../../app/theme/chat_palette.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/features/feature_registry.dart';
@@ -18,53 +20,135 @@ import '../../capture/capture_sheet.dart';
 import '../model/home_day_provider.dart';
 import '../widgets/home_now_card.dart';
 
-/// One floating pill: tap to add anything (quick capture), or the sparkle
-/// to ask the assistant.
+/// Home's capture box: tap anywhere to add a to-do, thought or spend
+/// (quick capture), or the Riya button to ask the assistant.
 class HomeAskPill extends ConsumerWidget {
   const HomeAskPill({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
+    final dark = _dark(context);
     final name = ref.watch(assistantNameProvider);
+    const radius = BorderRadius.all(Radius.circular(24));
     return Semantics(
       button: true,
       label: 'Add anything',
       child: AscentPressFeedback(
-        child: Material(
-          color: t.surface,
-          elevation: 0,
-          shape: StadiumBorder(side: BorderSide(color: t.separator)),
-          child: InkWell(
-            key: const ValueKey('home_ask'),
-            customBorder: const StadiumBorder(),
-            onTap: () {
-              HapticFeedback.selectionClick();
-              showCaptureSheet(context);
-            },
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
-              child: Row(
-                children: [
-                  Icon(AppIcons.add, size: 20, color: t.action),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Add anything, or ask $name',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AscentTextStyles.row.copyWith(
-                        color: t.labelTertiary,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: ChatPalette.of(context).cardShadow(dark),
+          ),
+          child: Material(
+            color: t.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: BorderSide(color: t.separator),
+            ),
+            child: InkWell(
+              key: const ValueKey('home_ask'),
+              borderRadius: radius,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                showCaptureSheet(context);
+              },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: t.actionTint,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(AppIcons.add, size: 20, color: t.action),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Add anything',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AscentTextStyles.label.copyWith(
+                              color: t.label,
+                            ),
+                          ),
+                          Text(
+                            'e.g. Call mom at 6',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AscentTextStyles.meta.copyWith(
+                              color: t.labelTertiary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  IconButton(
-                    key: const ValueKey('home_ask_assistant'),
-                    tooltip: 'Ask $name',
-                    onPressed: () => context.open(AscentTabs.assistant),
-                    icon: Icon(AppIcons.sparkleFill, color: t.action),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: 'Ask $name',
+                      child: Semantics(
+                        button: true,
+                        label: 'Ask $name',
+                        child: GestureDetector(
+                          key: const ValueKey('home_ask_assistant'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            context.open(AscentTabs.assistant);
+                          },
+                          child: Container(
+                            height: 44,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: const BoxDecoration(
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(999),
+                              ),
+                              gradient: LinearGradient(
+                                colors: [
+                                  BrandPalette.assistantIndigo,
+                                  BrandPalette.assistantViolet,
+                                  BrandPalette.assistantPink,
+                                ],
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  AppIcons.sparkleFill,
+                                  size: 18,
+                                  color: t.onAction,
+                                ),
+                                const SizedBox(width: 6),
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 80,
+                                  ),
+                                  child: Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AscentTextStyles.label.copyWith(
+                                      color: t.onAction,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -390,6 +474,14 @@ class HomeRingCards extends ConsumerWidget {
   const HomeRingCards({super.key});
 
   static const _routes = [AscentTabs.things, '/hydration', '/focus'];
+  static const _glyphs = [
+    AscentGlyph.things,
+    AscentGlyph.water,
+    AscentGlyph.focus,
+  ];
+
+  /// What to do first, shown in place of "–" while a ring is empty.
+  static const _starts = ['Add a thing', 'Log water', 'Start focus'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -406,6 +498,8 @@ class HomeRingCards extends ConsumerWidget {
           unit: l.unit,
           progress: l.progress,
           color: colors[i],
+          glyph: _glyphs[i],
+          start: _starts[i],
           onTap: () => context.open(_routes[i]),
         ),
     ];
@@ -436,12 +530,18 @@ class _RingCard extends StatelessWidget {
     required this.unit,
     required this.progress,
     required this.color,
+    required this.glyph,
+    required this.start,
     required this.onTap,
   });
-  final String label, value, unit;
+  final String label, value, unit, start;
   final double progress;
   final Color color;
+  final AscentGlyph glyph;
   final VoidCallback onTap;
+
+  /// Nothing yet: the ring shows its icon and the card says how to start.
+  bool get _empty => value == '–';
 
   @override
   Widget build(BuildContext context) {
@@ -449,7 +549,7 @@ class _RingCard extends StatelessWidget {
     final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       button: true,
-      label: '$label: $value$unit',
+      label: _empty ? '$label: $start' : '$label: $value$unit',
       excludeSemantics: true,
       child: AscentCard.solid(
         onTap: onTap,
@@ -465,31 +565,46 @@ class _RingCard extends StatelessWidget {
                 tween: Tween(end: progress.clamp(0.0, 1.0)),
                 duration: Duration(milliseconds: still ? 0 : 600),
                 curve: Curves.easeOutCubic,
-                builder: (context, v, _) =>
-                    CustomPaint(painter: _RingPainter(v, color)),
+                builder: (context, v, _) => CustomPaint(
+                  painter: _RingPainter(v, color),
+                  child: _empty
+                      ? Center(child: AscentIcon(glyph, size: 20, color: color))
+                      : null,
+                ),
               ),
             ),
             const SizedBox(height: 8),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: value),
-                  TextSpan(
-                    text: unit,
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.labelTertiary,
-                      fontSize: 12,
+            if (_empty)
+              Text(
+                start,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.label.copyWith(
+                  color: color,
+                  fontSize: 14,
+                ),
+              )
+            else
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: value),
+                    TextSpan(
+                      text: unit,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelTertiary,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.value.copyWith(
+                  color: t.label,
+                  fontSize: 17,
+                ),
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AscentTextStyles.value.copyWith(
-                color: t.label,
-                fontSize: 17,
-              ),
-            ),
             const SizedBox(height: 2),
             Text(
               label,

@@ -12,6 +12,8 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/grouped_list.dart';
+import '../../app/theme/ascent_tokens.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 import 'package:ascent/shared/widgets/ascent_sheet.dart';
 import 'package:ascent/shared/widgets/ascent_popup_menu.dart';
@@ -213,19 +215,33 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   IconData _moduleIcon(String module) => switch (historyModule(module)) {
-        'tasks' => AppIcons.checkCircleOutline,
-        'focus' => AppIcons.timer,
-        'thoughts' => AppIcons.bubbleChart,
-        'promises' => AppIcons.handshake,
-        'medicines' => AppIcons.medication,
-        'hydration' => AppIcons.waterDrop,
-        'walks' => AppIcons.directionsWalk,
-        'routines' => AppIcons.repeat,
-        'money' => AppIcons.accountBalanceWallet,
-        'learning' => AppIcons.menuBook,
-        'breaks' => AppIcons.coffee,
-        _ => AppIcons.history,
-      };
+    'tasks' => AppIcons.checkCircleOutline,
+    'focus' => AppIcons.timer,
+    'thoughts' => AppIcons.bubbleChart,
+    'promises' => AppIcons.handshake,
+    'medicines' => AppIcons.medication,
+    'hydration' => AppIcons.waterDrop,
+    'walks' => AppIcons.directionsWalk,
+    'routines' => AppIcons.repeat,
+    'money' => AppIcons.accountBalanceWallet,
+    'learning' => AppIcons.menuBook,
+    'breaks' => AppIcons.coffee,
+    _ => AppIcons.history,
+  };
+
+  Color _moduleTint(BuildContext context, String module) {
+    final t = context.tokens;
+    return switch (historyModule(module)) {
+      'tasks' || 'routines' => t.action,
+      'thoughts' => t.think,
+      'money' => t.money,
+      'medicines' || 'walks' => t.care,
+      'hydration' => t.water,
+      'focus' || 'learning' => t.focus,
+      'promises' || 'breaks' => t.warning,
+      _ => t.labelSecondary,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -401,18 +417,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     final dayGroups = <String, List<HistoryEvent>>{};
                     final now = DateTime.now();
                     for (final e in visible) {
-                      final isToday = e.occurredAt.year == now.year &&
+                      final isToday =
+                          e.occurredAt.year == now.year &&
                           e.occurredAt.month == now.month &&
                           e.occurredAt.day == now.day;
                       final yesterday = now.subtract(const Duration(days: 1));
-                      final isYesterday = e.occurredAt.year == yesterday.year &&
+                      final isYesterday =
+                          e.occurredAt.year == yesterday.year &&
                           e.occurredAt.month == yesterday.month &&
                           e.occurredAt.day == yesterday.day;
                       final label = isToday
                           ? 'Today'
                           : (isYesterday
-                              ? 'Yesterday'
-                              : DateFormat.yMMMMd().format(e.occurredAt));
+                                ? 'Yesterday'
+                                : DateFormat.yMMMMd().format(e.occurredAt));
                       dayGroups.putIfAbsent(label, () => []).add(e);
                     }
                     final groupEntries = dayGroups.entries.toList();
@@ -421,7 +439,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       key: const ValueKey('history_timeline'),
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                       itemCount:
-                          groupEntries.length + (_limit < matches.length ? 1 : 0),
+                          groupEntries.length +
+                          (_limit < matches.length ? 1 : 0),
                       itemBuilder: (ctx, i) {
                         if (i == groupEntries.length) {
                           return Padding(
@@ -429,7 +448,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             child: Center(
                               child: TextButton.icon(
                                 onPressed: () => setState(() => _limit += 60),
-                                icon: const Icon(AppIcons.arrowDownward, size: 16),
+                                icon: const Icon(
+                                  AppIcons.arrowDownward,
+                                  size: 16,
+                                ),
                                 label: Text(
                                   'Show more · ${matches.length - _limit} remaining',
                                 ),
@@ -440,7 +462,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         final group = groupEntries[i];
                         final dayLabel = group.key;
                         final events = group.value;
-                        final isDark = Theme.of(ctx).brightness == Brightness.dark;
 
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 16),
@@ -460,153 +481,38 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                       ),
                                     ),
                                     const Spacer(),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: g.clay.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: g.line.withValues(alpha: 0.25),
-                                          width: 0.5,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        '${events.length} ${events.length == 1 ? "event" : "events"}',
-                                        style: TextStyle(
-                                          color: g.inkMuted,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                    Text(
+                                      '${events.length} ${events.length == 1 ? "event" : "events"}',
+                                      style: TextStyle(
+                                        color: g.inkMuted,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? g.elevated
-                                        : Theme.of(ctx).colorScheme.surface,
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color: g.line.withValues(alpha: 0.35),
-                                      width: 0.75,
-                                    ),
-                                  ),
-                                  child: Column(
-                                  children: [
-                                    for (var j = 0; j < events.length; j++) ...[
-                                      if (j > 0)
-                                        Divider(
-                                          height: 1,
-                                          thickness: 0.5,
-                                          color: g.line.withValues(alpha: 0.25),
-                                          indent: 52,
-                                        ),
-                                      InkWell(
-                                        onTap: () => _detail(events[j]),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 14,
-                                            vertical: 12,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Container(
-                                                width: 32,
-                                                height: 32,
-                                                decoration: BoxDecoration(
-                                                  color: g.clay.withValues(
-                                                    alpha: 0.12,
-                                                  ),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: Icon(
-                                                  _moduleIcon(events[j].module),
-                                                  size: 16,
-                                                  color: g.clay,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Row(
-                                                      children: [
-                                                        Container(
-                                                          margin: const EdgeInsets.only(right: 6),
-                                                          padding: const EdgeInsets.symmetric(
-                                                            horizontal: 6,
-                                                            vertical: 1.5,
-                                                          ),
-                                                          decoration: BoxDecoration(
-                                                            color: g.clay.withValues(alpha: 0.12),
-                                                            borderRadius: BorderRadius.circular(6),
-                                                            border: Border.all(
-                                                              color: g.line.withValues(alpha: 0.25),
-                                                              width: 0.5,
-                                                            ),
-                                                          ),
-                                                          child: Text(
-                                                            _getDomainBadgeLabel(events[j].module),
-                                                            style: TextStyle(
-                                                              color: g.inkSecondary,
-                                                              fontSize: 10,
-                                                              fontWeight: FontWeight.w600,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                        Expanded(
-                                                          child: Text(
-                                                            events[j].title,
-                                                            maxLines: 2,
-                                                            overflow:
-                                                                TextOverflow.ellipsis,
-                                                            style: TextStyle(
-                                                              color: g.ink,
-                                                              fontWeight:
-                                                                  FontWeight.w600,
-                                                              fontSize: 14.5,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    const SizedBox(height: 2),
-                                                    Text(
-                                                      '${historyAction(events[j].action)} · ${DateFormat.jm().format(events[j].occurredAt)}${events[j].imported ? ' · Imported record' : ''}',
-                                                      style: TextStyle(
-                                                        color: g.inkMuted,
-                                                        fontSize: 12,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Icon(
-                                                AppIcons.chevronRight,
-                                                size: 16,
-                                                color: g.inkMuted.withValues(
-                                                  alpha: 0.6,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
+                              GroupedList(
+                                indent: 62,
+                                rows: [
+                                  for (final e in events)
+                                    GroupedRow(
+                                      leading: GroupedRow.tile(
+                                        ctx,
+                                        _moduleIcon(e.module),
+                                        color: _moduleTint(ctx, e.module),
                                       ),
-                                    ],
-                                  ],
-                                ),
+                                      title: e.title,
+                                      subtitle: [
+                                        _getDomainBadgeLabel(e.module),
+                                        historyAction(e.action),
+                                        DateFormat.jm().format(e.occurredAt),
+                                        if (e.imported) 'Imported',
+                                      ].join(' · '),
+                                      onTap: () => _detail(e),
+                                    ),
+                                ],
                               ),
-                            ),
                             ],
                           ),
                         );

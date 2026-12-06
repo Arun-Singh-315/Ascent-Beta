@@ -14,6 +14,7 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
+import '../../shared/widgets/grouped_list.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
@@ -305,12 +306,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         ),
                       ),
                     ),
-                    for (final i in shelves[shelf]!)
-                      _ItemRow(
-                        item: i,
-                        onTap: () => openLibraryItem(context, i),
-                        onMore: () => _more(i),
-                      ),
+                    GroupedList(
+                      rows: [
+                        for (final i in shelves[shelf]!)
+                          _ItemRow(
+                            item: i,
+                            onTap: () => openLibraryItem(context, i),
+                            onMore: () => _more(i),
+                          ),
+                      ],
+                    ),
                   ],
                 ],
               ),
@@ -408,59 +413,36 @@ class _ItemRow extends StatelessWidget {
     final (icon, tint) = libraryLook(context, item.kind);
     final p = libraryProgress(item);
     final done = item.status == LibraryStatus.done.name;
-    return InkWell(
+    return GroupedRow(
       key: ValueKey('library_item_${item.id}'),
-      borderRadius: BorderRadius.circular(14),
+      leading: GroupedRow.tile(context, icon, color: tint),
+      title: item.title,
+      subtitle: libraryMeta(item),
       onTap: onTap,
       onLongPress: onMore,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(
-          children: [
-            IconTile(icon: icon, tint: tint),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    item.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.row.copyWith(
-                      color: done ? t.labelSecondary : t.label,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    libraryMeta(item),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.meta.copyWith(
-                      color: done ? t.success : t.labelTertiary,
-                    ),
-                  ),
-                  if (p > 0 && !done) ...[
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: LinearProgressIndicator(
-                        value: p,
-                        minHeight: 3,
-                        color: tint,
-                        backgroundColor: t.lineFaint,
-                      ),
-                    ),
-                  ],
-                ],
+      below: p > 0 && !done
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: p,
+                minHeight: 3,
+                color: tint,
+                backgroundColor: t.lineFaint,
               ),
-            ),
-            AscentButton.icon(
-              icon: AppIcons.moreHoriz,
-              tooltip: 'More for ${item.title}',
-              onPressed: onMore,
-            ),
-          ],
+            )
+          : null,
+      // A light "more", set apart from the text: no filled circle.
+      trailing: Semantics(
+        button: true,
+        label: 'More for ${item.title}',
+        child: InkResponse(
+          onTap: onMore,
+          radius: 22,
+          child: SizedBox(
+            width: 32,
+            height: 44,
+            child: Icon(AppIcons.moreHoriz, size: 20, color: t.labelTertiary),
+          ),
         ),
       ),
     );

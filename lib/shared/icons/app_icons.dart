@@ -1329,6 +1329,13 @@ abstract final class AppIcons {
     fontPackage: _pkg,
   );
 
+  /// Phosphor `phone-call`.
+  static const IconData phoneCall = IconData(
+    0xe3ba,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
   /// Phosphor fill `user`.
   static const IconData person = IconData(
     0xe4c2,

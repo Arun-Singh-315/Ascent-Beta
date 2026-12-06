@@ -1,3 +1,4 @@
+import '../../../core/medicine/medicine_service.dart';
 import 'package:flutter/foundation.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/database_provider.dart';
@@ -15,6 +16,7 @@ class NowFocus {
     this.reminder,
     this.next,
     this.isLater = false,
+    this.group = const [],
   });
 
   const NowFocus.session() : this._(NowFocusKind.session);
@@ -24,7 +26,14 @@ class NowFocus {
     TodayActivityItem a, {
     TodayActivityItem? next,
     bool isLater = false,
-  }) : this._(NowFocusKind.activity, activity: a, next: next, isLater: isLater);
+    List<TodayActivityItem> group = const [],
+  }) : this._(
+         NowFocusKind.activity,
+         activity: a,
+         next: next,
+         isLater: isLater,
+         group: group,
+       );
   const NowFocus.allDone() : this._(NowFocusKind.allDone);
   const NowFocus.empty() : this._(NowFocusKind.empty);
 
@@ -37,6 +46,10 @@ class NowFocus {
 
   /// True when nothing is due yet and [activity] is the next scheduled item.
   final bool isLater;
+
+  /// Medicine doses due at the same time as [activity] (itself included),
+  /// shown together as "3 medicines · Take all". Empty for anything else.
+  final List<TodayActivityItem> group;
 }
 
 /// Picks the Now card's focus. Pure, so it can be unit tested.
@@ -78,16 +91,38 @@ NowFocus resolveNowFocus({
     ..sort(byTime);
   final ordered = [...overdue, ...due, ...later];
 
-  TodayActivityItem? after(TodayActivityItem? current) {
+  // Doses at the same minute are one moment ("3 medicines at 8:00 AM").
+  List<TodayActivityItem> slotOf(TodayActivityItem a) {
+    final at = a.scheduledTime;
+    if (a.sourceType != 'medicine' || at == null) return [a];
+    return [
+      for (final x in ordered)
+        if (x.sourceType == 'medicine' &&
+            x.scheduledTime != null &&
+            x.scheduledTime!.difference(at).inMinutes == 0)
+          x,
+    ];
+  }
+
+  // "Then" is the next different thing, never another dose of this slot.
+  TodayActivityItem? after(List<TodayActivityItem> current) {
     for (final a in ordered) {
-      if (!identical(a, current)) return a;
+      if (!current.any((c) => identical(c, a))) return a;
     }
     return null;
   }
 
-  if (overdue.isNotEmpty) {
-    return NowFocus.activity(overdue.first, next: after(overdue.first));
+  NowFocus focusOn(TodayActivityItem a, {bool isLater = false}) {
+    final slot = slotOf(a);
+    return NowFocus.activity(
+      a,
+      next: after(slot),
+      isLater: isLater,
+      group: slot.length > 1 ? slot : const [],
+    );
   }
+
+  if (overdue.isNotEmpty) return focusOn(overdue.first);
 
   final linkedTaskIds = {
     for (final a in activities)
@@ -99,6 +134,7 @@ NowFocus resolveNowFocus({
             (r) =>
                 r.isActive &&
                 r.scheduledAt.isBefore(now) &&
+                !MedicineService.isDoseReminder(r.title, r.linkedTaskId) &&
                 (r.linkedTaskId == null ||
                     !linkedTaskIds.contains(r.linkedTaskId)),
           )
@@ -111,16 +147,8 @@ NowFocus resolveNowFocus({
     );
   }
 
-  if (due.isNotEmpty) {
-    return NowFocus.activity(due.first, next: after(due.first));
-  }
-  if (later.isNotEmpty) {
-    return NowFocus.activity(
-      later.first,
-      next: after(later.first),
-      isLater: true,
-    );
-  }
+  if (due.isNotEmpty) return focusOn(due.first);
+  if (later.isNotEmpty) return focusOn(later.first, isLater: true);
   if (activities.any(isOnTodayList)) return const NowFocus.allDone();
   return const NowFocus.empty();
 }

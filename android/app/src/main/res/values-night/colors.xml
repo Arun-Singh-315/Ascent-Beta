@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widgets: Calm Blue (CLAUDE.md §3.1), dark. -->
+    <color name="widget_surface">#191C22</color>
+    <color name="widget_recessed">#20242B</color>
+    <color name="widget_label">#E8EBEF</color>
+    <color name="widget_label_secondary">#AAB2BD</color>
+    <color name="widget_label_tertiary">#8D96A3</color>
+    <color name="widget_action">#8EB1EC</color>
+    <color name="widget_action_fill">#3A66B8</color>
+    <color name="widget_on_action">#FFFFFF</color>
+    <color name="widget_action_tint">#1B2A42</color>
+    <color name="widget_warning">#E0A458</color>
+    <color name="widget_danger">#E8776D</color>
+    <color name="widget_success">#5DBB84</color>
+    <color name="widget_water">#3A9CC9</color>
+</resources>

@@ -17,6 +17,7 @@ import 'tables/series_table.dart';
 import 'tables/session_category_table.dart';
 import 'tables/study_phase_table.dart';
 import 'tables/task_table.dart';
+import 'tables/task_contact_table.dart';
 import 'tables/time_session_table.dart';
 import 'tables/upcoming_interview_table.dart';
 import 'tables/user_profile_table.dart';
@@ -36,6 +37,9 @@ import 'tables/plan_tables.dart';
 import 'tables/promise_tables.dart';
 import 'tables/travel_tables.dart';
 import 'tables/library_tables.dart';
+import 'tables/fin_engine_tables.dart';
+import '../utils/uuid.dart';
+import '../finance/fin_merchants.dart';
 import '../services/plan_child_protection.dart';
 import '../services/home_capture_service.dart';
 
@@ -68,6 +72,7 @@ part 'daos/plan_dao.dart';
 @DriftDatabase(
   tables: [
     HistoryEventTable,
+    TaskContactTable,
     WaterGoalVersionTable,
     UserProfileTable,
     StudyPhaseTable,
@@ -124,6 +129,13 @@ part 'daos/plan_dao.dart';
     VisitPhotoTable,
     VisitPersonTable,
     LibraryItemTable,
+    FinRawEventTable,
+    FinExtractionTable,
+    FinMerchantTable,
+    FinAccountTable,
+    FinReviewTable,
+    FinAuditTable,
+    FinSourceTable,
   ],
   daos: [
     UserProfileDao,
@@ -168,15 +180,25 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 32;
+  int get schemaVersion => 37;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    beforeOpen: (details) async {
+      if (details.wasCreated) return;
+      // Older medicine reminders were saved as "Time for X (dose) ·" when the
+      // dose had no instructions. Idempotent: a no-op once titles are clean.
+      await customStatement(
+        "UPDATE reminders SET title = rtrim(title, ' ·') "
+        "WHERE title LIKE '% ·'",
+      );
+    },
     onCreate: (m) async {
       await m.createAll();
       await _createThoughtLinkIndex();
       await _createPlanningIndexes();
       await _createThoughtDateIndexes();
+      await _createLookupIndexes();
       await HistoryLedger.install(this);
       // Seed built-in categories on fresh install
       await into(sessionCategoryTable).insert(
@@ -414,15 +436,126 @@ class AppDatabase extends _$AppDatabase {
           await addColumnSafely(promiseTable, promiseTable.kind);
           await addColumnSafely(promiseTable, promiseTable.target);
           await addColumnSafely(promiseTable, promiseTable.gracePerWeek);
-          await addColumnSafely(promiseCheckInTable, promiseCheckInTable.reason);
+          await addColumnSafely(
+            promiseCheckInTable,
+            promiseCheckInTable.reason,
+          );
         }
       }
       if (from < 32) {
         // Library: notes, PDFs and documents with reading progress.
         await m.createTable(libraryItemTable);
       }
+      if (from < 33) {
+        // Money engine: exact amounts, kinds, provenance and the engine's
+        // own tables. Existing rows are filled in; no amount changes.
+        final f = financeTransactionTable;
+        for (final c in [
+          f.uuid,
+          f.amountMinor,
+          f.currency,
+          f.kind,
+          f.merchantKey,
+          f.accountLast4,
+          f.refId,
+          f.origin,
+          f.userEdited,
+          f.relatedTransactionId,
+          f.updatedAt,
+          f.deletedAt,
+        ]) {
+          await addColumnSafely(f, c);
+        }
+        await customStatement('''UPDATE finance_transactions SET
+          uuid = COALESCE(uuid, lower(hex(randomblob(16)))),
+          amount_minor = COALESCE(amount_minor, CAST(ROUND(amount * 100) AS INTEGER)),
+          kind = COALESCE(kind, CASE type WHEN 'income' THEN 'income'
+            WHEN 'transfer' THEN 'transfer' ELSE 'purchase' END),
+          updated_at = COALESCE(updated_at, created_at)''');
+        // One set of category names (the Money engine's).
+        for (final t in ['finance_transactions', 'finance_budgets']) {
+          await customStatement('''UPDATE $t SET category = CASE category
+            WHEN 'Food & Groceries' THEN 'Food & Dining'
+            WHEN 'Transport' THEN 'Transportation'
+            WHEN 'Bills & Subscriptions' THEN 'Bills & Utilities'
+            WHEN 'Health' THEN 'Health & Fitness'
+            WHEN 'Savings' THEN 'Investments'
+            ELSE category END''');
+        }
+        for (final t in <TableInfo>[
+          finRawEventTable,
+          finExtractionTable,
+          finMerchantTable,
+          finAccountTable,
+          finReviewTable,
+          finAuditTable,
+          finSourceTable,
+        ]) {
+          await createTableSafely(t);
+        }
+        await _createLookupIndexes();
+      }
+      if (from < 34) {
+        // Automatic payments go into History on the day they happened.
+        await customStatement(
+          'DROP TRIGGER IF EXISTS history_finance_transactions_insert',
+        );
+        await HistoryLedger.install(this);
+        await HistoryLedger.redateMoney(this);
+      }
+      if (from < 35) {
+        // "Call mom": the person a to-do calls.
+        await createTableSafely(taskContactTable);
+      }
+      if (from < 36) {
+        // Doses carry their own skip and snooze, so a dose no longer needs a
+        // mirror to-do and reminder. Copy skip reasons from those mirrors.
+        await addColumnSafely(medicineLogTable, medicineLogTable.skipReason);
+        await addColumnSafely(medicineLogTable, medicineLogTable.snoozedUntil);
+        await customStatement('''
+          UPDATE medicine_logs SET skip_reason = (
+            SELECT trim(substr(t.notes, instr(t.notes, 'Skipped: ') + 9))
+            FROM tasks t WHERE t.id = medicine_logs.linked_task_id
+          )
+          WHERE skip_reason IS NULL AND linked_task_id IN (
+            SELECT id FROM tasks WHERE notes LIKE '%Skipped: %'
+          )
+        ''');
+      }
+      if (from < 37) {
+        // Dose alarms now come straight from medicine logs. Switch the old
+        // mirror reminders off; the alert sync cancels their alarms.
+        await customStatement('''
+          UPDATE reminders SET is_active = 0, alert_sync_pending = 1
+          WHERE is_active = 1 AND id IN (
+            SELECT linked_reminder_id FROM medicine_logs
+            WHERE linked_reminder_id IS NOT NULL
+          )
+        ''');
+      }
     },
   );
+
+  Future<void> _createLookupIndexes() async {
+    for (final sql in [
+      'CREATE INDEX IF NOT EXISTS fin_raw_hash ON fin_raw_events(content_hash)',
+      'CREATE INDEX IF NOT EXISTS fin_ext_time ON fin_extractions(occurred_at)',
+      'CREATE INDEX IF NOT EXISTS fin_ext_ref ON fin_extractions(ref_id)',
+      'CREATE INDEX IF NOT EXISTS fin_ext_txn ON fin_extractions(transaction_id)',
+      'CREATE INDEX IF NOT EXISTS finance_txn_date ON finance_transactions(date)',
+      // The busiest everyday lookups: a day's things, upcoming reminders,
+      // a day's water and doses, and the history timeline.
+      'CREATE INDEX IF NOT EXISTS tasks_planned_date ON tasks(planned_date)',
+      'CREATE INDEX IF NOT EXISTS reminders_scheduled_at ON reminders(scheduled_at)',
+      'CREATE INDEX IF NOT EXISTS water_logs_date ON water_logs(date)',
+      'CREATE INDEX IF NOT EXISTS medicine_logs_date ON medicine_logs(date_str)',
+      'CREATE INDEX IF NOT EXISTS history_events_time ON history_events(occurred_at)',
+      'CREATE INDEX IF NOT EXISTS time_sessions_started ON time_sessions(started_at)',
+      'CREATE INDEX IF NOT EXISTS thoughts_created_at ON thoughts(created_at)',
+    ]) {
+      await customStatement(sql);
+    }
+  }
 
   Future<void> _createThoughtDateIndexes() async {
     await customStatement(

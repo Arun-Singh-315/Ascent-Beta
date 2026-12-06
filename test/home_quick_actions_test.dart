@@ -102,7 +102,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify quick action sheet options are presented
-        expect(find.text('Mark as done'), findsOneWidget);
+        expect(find.byKey(const ValueKey('action_quick_done')), findsOneWidget);
         expect(find.text('Tomorrow'), findsOneWidget);
         expect(find.text('Edit'), findsOneWidget);
         expect(find.text('Delete'), findsOneWidget);
@@ -160,7 +160,7 @@ void main() {
         await tester.tap(moreButton);
         await tester.pumpAndSettle();
 
-        expect(find.text('Mark as done'), findsOneWidget);
+        expect(find.byKey(const ValueKey('action_quick_done')), findsOneWidget);
         expect(find.text('Delete'), findsOneWidget);
       },
     );

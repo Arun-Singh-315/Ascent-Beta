@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/medicine/medicine_service.dart';
 import '../../../core/providers/database_provider.dart';
 
 /// The four Things Hub segments (CLAUDE.md §5.2).
@@ -101,6 +102,24 @@ List<TodayActivityItem> dailyRoutines(List<TodayActivityItem> items) =>
 TodayActivityItem upcomingItemFromTask(Task task) {
   final planned = task.plannedDate;
   final minutes = task.estimatedMinutes;
+  if (planned != null && MedicineService.isDoseTask(task.title, task.notes)) {
+    // A dose: shown with the day's other doses as one Medicine line.
+    final at = MedicineService.doseTime(task.title, planned);
+    return TodayActivityItem(
+      id: 'task_${task.id}',
+      title: MedicineService.displayName(task.title),
+      sourceType: 'medicine',
+      status: TodayActivityStatus.notStarted,
+      elapsedSecondsToday: 0,
+      linkedTaskId: task.id,
+      categoryTag: 'Medicine',
+      kind: ActivityKind.todo,
+      plannedDate: at ?? planned,
+      scheduledTime: at,
+      notes: MedicineService.displayDosage(task.title) ?? task.notes,
+      createdAt: task.createdAt,
+    );
+  }
   return TodayActivityItem(
     id: 'task_${task.id}',
     title: task.title,

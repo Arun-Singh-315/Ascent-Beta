@@ -205,15 +205,13 @@ void main() {
             () => db.medicineDao.watchLogsForMedicine(medicine.id).first,
           );
           expect(logs, hasLength(28));
-          final reminders = await t.runAsync(
-            () => db.select(db.reminderTable).get(),
-          );
-          expect(
-            reminders!
-                .map((r) => '${r.scheduledAt.hour}:${r.scheduledAt.minute}')
-                .toSet(),
-            {'6:23', '11:47', '17:16', '23:8'},
-          );
+          // Each dose's alarm is read from its log at the exact time.
+          expect(logs!.map((l) => l.timeSlot).toSet(), {
+            '06:23',
+            '11:47',
+            '17:16',
+            '23:08',
+          });
           expect(find.text('Add medicine'), findsNothing);
           await capture(t, '${dark ? 'night' : 'day'}-page');
           await t.ensureVisible(

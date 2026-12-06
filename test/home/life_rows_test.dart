@@ -4,20 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 DateTime _at(int h, [int m = 0]) => DateTime(2026, 11, 28, h, m);
 
 void main() {
-  test('buckets by two hours from 6:00, clamping the edges', () {
-    final b = dayBuckets([
-      (_at(5), 100),
-      (_at(7), 250),
-      (_at(7, 50), 250),
-      (_at(13), 300),
-      (_at(23, 30), 200),
-    ]);
-    expect(b.length, 9);
-    expect(b[0], 600); // 5:00 clamps into 6–8
-    expect(b[3], 300); // 12–14
-    expect(b.last, 200);
-  });
-
   test('litres and rupees never say 0', () {
     expect(litres(0), '–');
     expect(litres(1800), '1.8');

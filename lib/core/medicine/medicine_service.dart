@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import '../history/history_ledger.dart';
 import 'package:intl/intl.dart';
@@ -5,6 +6,7 @@ import 'package:drift/drift.dart';
 import '../database/app_database.dart';
 import 'medicine_catalog.dart';
 import '../notifications/reminder_alert_sync.dart';
+import '../occurrences/occurrence.dart' as occ;
 import '../ai/riya_alert_effects.dart';
 
 /// Shared persisted schedule lifecycle. Platform work runs after commit and can
@@ -62,10 +64,45 @@ class MedicineService {
     return (i > 0 ? taskTitle.substring(0, i) : taskTitle).trim();
   }
 
+  /// The to-do a scheduled dose keeps behind the scenes (for its alarm and
+  /// History). Lists never show these as to-dos: doses live in Medicine.
+  static bool isDoseTask(String title, String? notes) =>
+      title.contains(' (medicine) (') &&
+      (notes ?? '').contains('Medicine schedule for');
+
+  /// A dose's alarm ("Time for Iron (1 tablet) · After food"). Missed
+  /// ones belong to "Missed doses", not to Home's overdue card.
+  static bool isDoseReminder(String title, int? linkedTaskId) =>
+      linkedTaskId != null && _doseReminder.hasMatch(title);
+  static final _doseReminder = RegExp(r'^Time for .+\(.+\)( · .+)?$');
+
+  /// The dose time from its to-do title ("… — 8:00 AM") on [day].
+  static DateTime? doseTime(String title, DateTime day) {
+    final i = title.lastIndexOf(' — ');
+    if (i < 0) return null;
+    try {
+      final t = DateFormat('h:mm a').parseStrict(title.substring(i + 3).trim());
+      return DateTime(day.year, day.month, day.day, t.hour, t.minute);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// "Dolo 650 (medicine) (650 mg tablet · 1) — 8:00 AM" → "650 mg tablet · 1".
   static String? displayDosage(String taskTitle) {
     final m = RegExp(r'\(medicine\) \((.+)\) — ').firstMatch(taskTitle);
     return m?.group(1);
+  }
+
+  /// "Time for Dolo 650 (650 mg tablet) · After food". Empty parts are left
+  /// out, so a dose without instructions never ends in a stray " ·".
+  static String reminderTitle(String name, String dosage, String instructions) {
+    final dose = dosage.trim();
+    final note = instructions.trim();
+    return [
+      'Time for ${name.trim()}${dose.isEmpty ? '' : ' ($dose)'}',
+      if (note.isNotEmpty) note,
+    ].join(' · ');
   }
 
   String _bounded(String text) =>
@@ -80,15 +117,13 @@ class MedicineService {
     }
   }
 
+  /// Writes one log per dose. The log is the dose: screens and alarms read
+  /// it through the occurrence engine, so no to-do or reminder is made.
   Future<void> _generate(
     int id,
-    String name,
-    String dosage,
     List<String> times,
     int days,
-    DateTime start,
-    String instructions,
-    bool active, {
+    DateTime start, {
     DateTime? futureOnly,
     Set<String> preserved = const {},
     int everyDays = 1,
@@ -98,46 +133,17 @@ class MedicineService {
       final day = DateTime(start.year, start.month, start.day + dayIndex);
       final date = DateFormat('yyyy-MM-dd').format(day);
       for (final time in times) {
-        final parts = time.split(':');
-        final at = DateTime(
-          day.year,
-          day.month,
-          day.day,
-          int.parse(parts[0]),
-          int.parse(parts[1]),
-        );
-        if (futureOnly != null && !at.isAfter(futureOnly) ||
+        final at = occ.doseTime(date, time);
+        if (at == null ||
+            futureOnly != null && !at.isAfter(futureOnly) ||
             preserved.contains('$date/$time')) {
           continue;
         }
-        final task = await db.taskDao.insertTask(
-          TaskTableCompanion.insert(
-            title: _bounded(
-              '$name (medicine) ($dosage) — ${DateFormat('h:mm a').format(at)}',
-            ),
-            notes: Value(
-              '$instructions • Medicine schedule for ${DateFormat('EEE, MMM d').format(day)}',
-            ),
-            plannedDate: Value(day),
-            priority: const Value('high'),
-          ),
-        );
-        final reminder = await db.reminderDao.insertReminder(
-          ReminderTableCompanion.insert(
-            title: _bounded('Time for $name ($dosage) · $instructions'),
-            scheduledAt: at,
-            linkedTaskId: Value(task),
-            isActive: Value(active),
-            alertSyncPending: const Value(true),
-          ),
-        );
         await db.medicineDao.insertMedicineLog(
           MedicineLogTableCompanion.insert(
             medicineId: id,
             dateStr: date,
             timeSlot: time,
-            linkedTaskId: Value(task),
-            linkedReminderId: Value(reminder),
           ),
         );
       }
@@ -188,17 +194,7 @@ class MedicineService {
           everyDays: Value(everyDays),
         ),
       );
-      await _generate(
-        id,
-        name.trim(),
-        dosage.trim(),
-        times,
-        durationDays,
-        startDate,
-        instructions,
-        true,
-        everyDays: everyDays,
-      );
+      await _generate(id, times, durationDays, startDate, everyDays: everyDays);
       return id;
     });
     await _alerts();
@@ -304,9 +300,10 @@ class MedicineService {
             )..where((r) => r.id.equals(log.linkedReminderId!))).write(
               ReminderTableCompanion(
                 title: Value(
-                  _bounded('Time for $nextName ($nextDosage) · $text'),
+                  _bounded(reminderTitle(nextName, nextDosage, text)),
                 ),
-                isActive: Value(isActive),
+                // Legacy mirror: the dose alarm comes from the log now.
+                isActive: const Value(false),
                 alertSyncPending: const Value(true),
               ),
             );
@@ -337,13 +334,9 @@ class MedicineService {
       if (scheduleChanged) {
         await _generate(
           id,
-          nextName,
-          nextDosage,
           sorted,
           days,
           start,
-          text,
-          isActive,
           futureOnly: now,
           preserved: preserved,
           everyDays: step,
@@ -372,9 +365,19 @@ class MedicineService {
     );
   }
 
-  Future<void> toggleDose(int logId, bool taken) async {
-    await db.medicineDao.setDoseTaken(logId, taken);
-    await _alerts();
+  Future<void> toggleDose(int logId, bool taken) => setDoses([logId], taken);
+
+  /// Takes (or un-takes) several doses in one write, like every pill due
+  /// at 4 pm. Alarms update in the background, so the tap feels instant;
+  /// pending alarm work is durable and retried if this run is cut short.
+  Future<void> setDoses(List<int> logIds, bool taken) async {
+    if (logIds.isEmpty) return;
+    await db.transaction(() async {
+      for (final id in logIds) {
+        await db.medicineDao.setDoseTaken(id, taken);
+      }
+    });
+    unawaited(_alerts());
   }
 
   /// Mark dose as skipped with a clinical or personal reason (e.g. fasting, doctor advised).
@@ -421,8 +424,36 @@ class MedicineService {
         MedicineLogTableCompanion(
           isTaken: const Value(true),
           takenAt: Value(clock()),
+          skipReason: Value(reason),
+          snoozedUntil: const Value(null),
         ),
       );
+    });
+    await _alerts();
+  }
+
+  /// Undoes [skipDose]: the dose is open again and its alarm comes back
+  /// (its legacy mirror to-do, if any, is reopened too).
+  Future<void> unskipDose(int logId) async {
+    await db.transaction(() async {
+      final log = await (db.select(
+        db.medicineLogTable,
+      )..where((l) => l.id.equals(logId))).getSingleOrNull();
+      if (log == null || log.skipReason == null) return;
+      await (db.update(
+        db.medicineLogTable,
+      )..where((l) => l.id.equals(logId))).write(
+        const MedicineLogTableCompanion(
+          isTaken: Value(false),
+          takenAt: Value(null),
+          skipReason: Value(null),
+        ),
+      );
+      if (log.linkedTaskId != null) {
+        await (db.update(db.taskTable)
+              ..where((t) => t.id.equals(log.linkedTaskId!)))
+            .write(const TaskTableCompanion(actualCompletedDate: Value(null)));
+      }
     });
     await _alerts();
   }
@@ -435,18 +466,13 @@ class MedicineService {
       final log = await (db.select(
         db.medicineLogTable,
       )..where((l) => l.id.equals(logId))).getSingleOrNull();
-      if (log == null || log.linkedReminderId == null) return;
-      final rem = await db.reminderDao.getReminderById(log.linkedReminderId!);
-      if (rem == null) return;
+      if (log == null) return;
       final newScheduledAt = clock().add(duration);
+      // The dose itself remembers the snooze; its alarm follows it.
       await (db.update(
-        db.reminderTable,
-      )..where((r) => r.id.equals(rem.id))).write(
-        ReminderTableCompanion(
-          scheduledAt: Value(newScheduledAt),
-          isActive: const Value(true),
-          alertSyncPending: const Value(true),
-        ),
+        db.medicineLogTable,
+      )..where((l) => l.id.equals(logId))).write(
+        MedicineLogTableCompanion(snoozedUntil: Value(newScheduledAt)),
       );
     });
     await _alerts();

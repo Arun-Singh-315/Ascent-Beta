@@ -396,8 +396,8 @@ class _CompactPromise extends ConsumerWidget {
     ).expand((w) => w).toList();
     final last7 = week.length > 7 ? week.sublist(week.length - 7) : week;
     Color cell(DayMark? m) => switch (m) {
-      DayMark.kept => t.success,
-      DayMark.grace => t.warning.withValues(alpha: .5),
+      DayMark.kept => t.success.withValues(alpha: .6),
+      DayMark.grace => t.warning.withValues(alpha: .35),
       DayMark.missed => t.danger.withValues(alpha: .45),
       DayMark.open => t.action.withValues(alpha: .25),
       _ => t.lineFaint,
@@ -430,7 +430,9 @@ class _CompactPromise extends ConsumerWidget {
                             ? '${p.streak}-week streak'
                             : '${p.streak}-day streak',
                     ].join(' · '),
-                    style: AscentTextStyles.meta.copyWith(color: t.commit),
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelSecondary,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Row(

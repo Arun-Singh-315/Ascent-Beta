@@ -1,3 +1,4 @@
+import 'ascent_press_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -236,14 +237,14 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
     if (!_isEnabled) return;
     if (widget.type == AscentButtonType.destructive) {
       HapticFeedback.mediumImpact();
-    } else {
-      HapticFeedback.lightImpact();
     }
     widget.onPressed?.call();
   }
 
   void _onTapDown(TapDownDetails _) {
     if (!_isEnabled) return;
+    // The click is felt as the button goes down, like a real key.
+    HapticFeedback.lightImpact();
     setState(() => _pressed = true);
   }
 
@@ -352,12 +353,17 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
     Widget buttonContent;
 
     if (widget.type == AscentButtonType.fab) {
-      buttonContent = Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-        alignment: Alignment.center,
-        child: Icon(widget.icon, size: 24, color: fg),
+      buttonContent = AscentDepth(
+        pressed: _pressed,
+        color: bg,
+        circle: true,
+        child: Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: Icon(widget.icon, size: 24, color: fg),
+        ),
       );
     } else if (isIcon) {
       buttonContent = Container(
@@ -429,6 +435,16 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
       );
     }
 
+    // Filled main buttons stand up off the page (3D) and sink when pressed.
+    if (isPrimary && _isEnabled && widget.type != AscentButtonType.fab) {
+      buttonContent = AscentDepth(
+        pressed: _pressed,
+        color: bg,
+        radius: BorderRadius.circular(AscentDimensions.radiusMd),
+        child: buttonContent,
+      );
+    }
+
     // Outer hit region wrapper: minimum 48x48
     Widget interactiveWidget = Container(
       constraints: const BoxConstraints(
@@ -439,9 +455,9 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
         widthFactor: 1,
         heightFactor: 1,
         child: AnimatedScale(
-          scale: (!disableAnimations && _pressed) ? 0.98 : 1.0,
-          duration: Duration(milliseconds: _pressed ? 100 : 140),
-          curve: Curves.easeOutCubic,
+          scale: (!disableAnimations && _pressed) ? 0.96 : 1.0,
+          duration: Duration(milliseconds: _pressed ? 90 : 280),
+          curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
           child: buttonContent,
         ),
       ),

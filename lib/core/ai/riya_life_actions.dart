@@ -1,3 +1,4 @@
+import '../finance/fin_merchants.dart';
 import 'package:drift/drift.dart';
 import '../database/app_database.dart';
 import 'riya_capabilities.dart';
@@ -153,22 +154,14 @@ class RiyaLifeActions {
           throw ArgumentError('Choose a daily limit or clear it');
         }
         final rawCategory = a['category'] as String?;
-        const categories = [
-          'Food & Groceries',
-          'Transport',
-          'Shopping',
-          'Education',
-          'Bills & Subscriptions',
-          'Health',
-          'Entertainment',
-          'Savings',
-          'Other',
-        ];
+        final categories = FinCategory.all;
         final category = rawCategory == null
             ? null
             : categories
                   .where(
-                    (c) => c.toLowerCase() == rawCategory.trim().toLowerCase(),
+                    (c) =>
+                        c.toLowerCase() ==
+                        FinCategory.fromLegacy(rawCategory.trim()).toLowerCase(),
                   )
                   .firstOrNull;
         if (rawCategory != null && category == null) {

@@ -1,3 +1,4 @@
+import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
@@ -20,9 +21,10 @@ final careRepositoryProvider = Provider(
 final carePlansProvider = StreamProvider(
   (ref) => ref.watch(careRepositoryProvider).watchPlans(),
 );
-final careRecordsProvider = StreamProvider.family<List<CareRecord>, int>(
-  (ref, id) => ref.watch(careRepositoryProvider).watchRecords(id),
-);
+final careRecordsProvider = StreamProvider.autoDispose
+    .family<List<CareRecord>, int>(
+      (ref, id) => ref.watch(careRepositoryProvider).watchRecords(id),
+    );
 
 Future<void> showCareForm(
   BuildContext context, {
@@ -162,18 +164,20 @@ class _CareFormState extends ConsumerState<CareForm> {
     int limit = 200,
   }) => Padding(
     padding: const EdgeInsets.only(top: 16),
-    child: TextField(
-      controller: c,
-      enabled: !_saving,
-      maxLines: lines,
-      maxLength: limit,
-      textCapitalization: TextCapitalization.sentences,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        counterText: '',
-        filled: true,
-        fillColor: context.glass.ink.withValues(alpha: .035),
+    child: FieldLabel(
+      label: label,
+      child: TextField(
+        controller: c,
+        enabled: !_saving,
+        maxLines: lines,
+        maxLength: limit,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          hintText: hint,
+          counterText: '',
+          filled: true,
+          fillColor: context.glass.ink.withValues(alpha: .035),
+        ),
       ),
     ),
   );

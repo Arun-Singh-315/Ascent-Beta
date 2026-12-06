@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
+import '../../core/medicine/medicine_service.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/providers/time_tracking_provider.dart';
@@ -266,7 +267,12 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     final t = context.tokens;
     final things =
         (ref.watch(_todayTasksProvider(_today)).value ?? const <Task>[])
-            .where((x) => x.actualCompletedDate == null)
+            // Doses are taken, not focused on (CLAUDE.md §2.11).
+            .where(
+              (x) =>
+                  x.actualCompletedDate == null &&
+                  !MedicineService.isDoseTask(x.title, x.notes),
+            )
             .take(4)
             .toList();
     return Column(
@@ -691,10 +697,8 @@ class _TodayLog extends ConsumerWidget {
   }
 }
 
-final _todayTasksProvider = StreamProvider.family<List<Task>, DateTime>((
-  ref,
-  date,
-) {
-  final dao = ref.watch(taskDaoProvider);
-  return dao.watchTasksByDate(date);
-});
+final _todayTasksProvider = StreamProvider.autoDispose
+    .family<List<Task>, DateTime>((ref, date) {
+      final dao = ref.watch(taskDaoProvider);
+      return dao.watchTasksByDate(date);
+    });

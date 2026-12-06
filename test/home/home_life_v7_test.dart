@@ -34,6 +34,8 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     int waterMl = 1800,
+    double spentToday = 350,
+    double spentMonth = 4200,
     bool dark = false,
     double scale = 1,
   }) async {
@@ -71,9 +73,11 @@ void main() {
           homeLifeSessionsProvider.overrideWith(
             (ref) => Stream.value(const <TimeSession>[]),
           ),
-          todaySpendingStreamProvider.overrideWith((ref) => Stream.value(350)),
+          todaySpendingStreamProvider.overrideWith(
+            (ref) => Stream.value(spentToday),
+          ),
           currentMonthSpendingStreamProvider.overrideWith(
-            (ref) => Stream.value(4200),
+            (ref) => Stream.value(spentMonth),
           ),
           overallBudgetStreamProvider.overrideWith((ref) => Stream.value(null)),
           carePlansProvider.overrideWith(
@@ -129,17 +133,39 @@ void main() {
     }
   });
 
-  testWidgets('empty values show a dash, never 0', (tester) async {
+  testWidgets('no water yet: a centred start, never 0', (tester) async {
     await pump(tester, waterMl: 0);
+    expect(find.byKey(const ValueKey('home_water_empty')), findsOneWidget);
+    expect(find.text('Start with a glass'), findsOneWidget);
     final texts = tester
         .widgetList<RichText>(find.byType(RichText))
         .map((r) => r.text.toPlainText())
         .toList();
-    expect(texts.any((t) => t.startsWith('– / 2.5 L')), isTrue);
     expect(
       texts.where((t) => t.startsWith('0/') || t.startsWith('0 ')),
       isEmpty,
     );
+  });
+
+  testWidgets('money: month first, a quiet line when today is empty', (
+    tester,
+  ) async {
+    await pump(tester, spentToday: 0);
+    expect(find.text('Nothing spent today'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_money_empty')), findsNothing);
+    expect(find.byKey(const ValueKey('home_bento_money_add')), findsOneWidget);
+  });
+
+  testWidgets('money: nothing this month is one compact line, no big –', (
+    tester,
+  ) async {
+    await pump(tester, spentToday: 0, spentMonth: 0);
+    expect(find.byKey(const ValueKey('home_money_empty')), findsOneWidget);
+    expect(find.text('Nothing spent this month'), findsOneWidget);
+    final texts = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((r) => r.text.toPlainText());
+    expect(texts.where((t) => t.startsWith('–')), isEmpty);
   });
 
   testWidgets('Life holds no promise; that has its own section', (

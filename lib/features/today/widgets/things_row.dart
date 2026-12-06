@@ -1,5 +1,6 @@
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/swipe_hint.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -13,6 +14,8 @@ import '../../../core/providers/time_tracking_provider.dart';
 import '../../../shared/widgets/ascent_star_button.dart';
 import 'package:drift/drift.dart' show Value;
 import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../../../core/contacts/phone_contacts.dart';
+import '../call_flow.dart';
 import '../../home/widgets/activity_actions.dart';
 import '../../home/widgets/activity_detail_sheet.dart';
 
@@ -117,7 +120,7 @@ class ThingsRow extends ConsumerWidget {
       child: InkResponse(
         key: ValueKey('activity_action_${item.id}'),
         radius: 22,
-        onTap: done || locked || item.linkedTaskId == null
+        onTap: done || locked || !item.canComplete
             ? null
             : () {
                 HapticFeedback.lightImpact();
@@ -211,6 +214,31 @@ class ThingsRow extends ConsumerWidget {
                   color: g.amber,
                   semanticLabel: 'Important',
                 ),
+              if (!done &&
+                  item.linkedTaskId != null &&
+                  callTarget(item.title) != null)
+                Tooltip(
+                  message: 'Call (hold to change who)',
+                  child: GestureDetector(
+                    onLongPress: () => callForTask(
+                      context,
+                      ref,
+                      taskId: item.linkedTaskId!,
+                      title: item.title,
+                      change: true,
+                    ),
+                    child: IconButton(
+                      key: ValueKey('activity_call_${item.id}'),
+                      icon: Icon(AppIcons.phoneCall, color: g.actionInk),
+                      onPressed: () => callForTask(
+                        context,
+                        ref,
+                        taskId: item.linkedTaskId!,
+                        title: item.title,
+                      ),
+                    ),
+                  ),
+                ),
               if (_timed && !done)
                 Semantics(
                   button: true,
@@ -241,7 +269,7 @@ class ThingsRow extends ConsumerWidget {
     if (done) return row;
     return Dismissible(
       key: ValueKey('activity_dismiss_${item.id}'),
-      direction: item.linkedTaskId == null || locked
+      direction: !item.canComplete || locked
           ? DismissDirection.endToStart
           : DismissDirection.horizontal,
       dismissThresholds: const {
@@ -257,14 +285,16 @@ class ThingsRow extends ConsumerWidget {
         }
         return false; // The row updates from the data stream.
       },
-      background: _SwipeHint(
-        alignment: Alignment.centerLeft,
+      background: SwipeHint(
+        leading: true,
+        radius: 0,
         color: g.successInk,
         icon: AppIcons.checkCircleOutline,
         label: 'Complete',
       ),
-      secondaryBackground: _SwipeHint(
-        alignment: Alignment.centerRight,
+      secondaryBackground: SwipeHint(
+        leading: false,
+        radius: 0,
         color: g.actionInk,
         icon: AppIcons.moreHoriz,
         label: 'More',
@@ -272,32 +302,4 @@ class ThingsRow extends ConsumerWidget {
       child: row,
     );
   }
-}
-
-class _SwipeHint extends StatelessWidget {
-  const _SwipeHint({
-    required this.alignment,
-    required this.color,
-    required this.icon,
-    required this.label,
-  });
-  final Alignment alignment;
-  final Color color;
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    color: color.withValues(alpha: .12),
-    alignment: alignment,
-    padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 20, color: color),
-        const SizedBox(width: AppSpace.s6),
-        Text(label, style: AscentTextStyles.caption.copyWith(color: color)),
-      ],
-    ),
-  );
 }

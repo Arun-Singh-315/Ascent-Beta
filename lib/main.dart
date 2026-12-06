@@ -1,3 +1,4 @@
+import 'core/contacts/phone_contacts.dart';
 import 'dart:async';
 
 import 'core/backup/backup_service.dart';
@@ -24,6 +25,7 @@ import 'app/router.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/providers/settings_provider.dart';
 import 'core/providers/time_tracking_provider.dart';
+import 'core/occurrences/dose_alarm_sync.dart';
 import 'core/promises/promise_providers.dart';
 import 'core/promises/promise_service.dart';
 import 'core/travel/here_locator.dart';
@@ -36,16 +38,26 @@ Future<void> main() async {
 
   final prefs = await SharedPreferences.getInstance();
   // A restore chosen last session is moved in before the database opens.
+  final restoring = prefs.getBool(BackupService.pendingRestoreKey) ?? false;
   try {
     await BackupService.applyPendingRestore(prefs);
   } catch (e) {
     debugPrint('Restore could not be applied: $e');
   }
-  final bootstrapDb = AppDatabase();
-  try {
-    await PlanCollectionService(bootstrapDb).importLegacy();
-  } finally {
-    await bootstrapDb.close();
+  // Old plans move into collections once (and again after a restore,
+  // which may bring old plans back), not on every launch: it opened a
+  // second database connection and checked every plan before the first
+  // frame.
+  const legacyDone = 'ascent_plan_legacy_import_v1';
+  if (restoring) await prefs.remove(legacyDone);
+  if (!(prefs.getBool(legacyDone) ?? false)) {
+    final bootstrapDb = AppDatabase();
+    try {
+      await PlanCollectionService(bootstrapDb).importLegacy();
+      await prefs.setBool(legacyDone, true);
+    } finally {
+      await bootstrapDb.close();
+    }
   }
   await touchLastOpened(prefs);
 
@@ -115,6 +127,17 @@ Future<void> main() async {
 
   NotificationService.setNotificationActionHandler((actionId, payload) {
     final effectivePayload = payload?.isNotEmpty == true ? payload : null;
+    if (actionId.startsWith('call_task:')) {
+      final taskId = int.tryParse(actionId.substring(10));
+      if (taskId != null) {
+        final db = container.read(databaseProvider);
+        unawaited(() async {
+          final who = await db.taskDao.contactFor(taskId);
+          if (who != null) await const PhoneContacts().call(who.phone);
+        }());
+      }
+      return;
+    }
     if ({'home_done', 'home_later', 'home_skip'}.contains(actionId) &&
         effectivePayload != null &&
         RegExp(
@@ -130,7 +153,7 @@ Future<void> main() async {
       return;
     }
     if (actionId == 'things_review') {
-      NotificationService.onNotificationNavigate?.call('/things?mode=wrapup');
+      NotificationService.onNotificationNavigate?.call('/review');
       return;
     }
     if (actionId == 'things_done' && effectivePayload != null) {
@@ -156,6 +179,24 @@ Future<void> main() async {
       );
       return;
     }
+    if (actionId == NotificationService.actionPromiseKept ||
+        actionId == NotificationService.actionPromiseMissed) {
+      final id = NotificationService.promiseIdFromPayload(effectivePayload);
+      if (id != null) {
+        final kept = actionId == NotificationService.actionPromiseKept;
+        unawaited(() async {
+          try {
+            final promises = container.read(promiseServiceProvider);
+            await promises.checkIn(id, kept ? 'kept' : 'missed');
+            await promises.syncNudge(id);
+          } catch (_) {
+            // Already answered or gone: open it so the user can see why.
+            NotificationService.onNotificationNavigate?.call('/promises');
+          }
+        }());
+      }
+      return;
+    }
     if (actionId == 'water_250') {
       final db = container.read(databaseProvider);
       unawaited(db.waterDao.addWater(250));
@@ -166,12 +207,22 @@ Future<void> main() async {
       unawaited(db.waterDao.addWater(500));
       return;
     }
-    if (actionId == 'medicine_taken' && effectivePayload != null) {
+    if ((actionId == NotificationService.actionMedicineTaken ||
+            actionId == NotificationService.actionMedicineSnooze) &&
+        effectivePayload != null) {
       final uri = Uri.tryParse(effectivePayload);
       final logId = int.tryParse(uri?.queryParameters['logId'] ?? '');
       if (logId != null) {
         final db = container.read(databaseProvider);
-        unawaited(db.medicineDao.setDoseTaken(logId, true));
+        final medicines = container.read(medicineServiceProvider);
+        unawaited(() async {
+          if (actionId == NotificationService.actionMedicineTaken) {
+            await medicines.setDoses([logId], true);
+          } else {
+            await medicines.snoozeDose(logId);
+          }
+          await DoseAlarmSync.device(db).sync();
+        }());
       }
       return;
     }

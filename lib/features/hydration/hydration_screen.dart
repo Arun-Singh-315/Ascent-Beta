@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/color_tokens.dart';
 import '../../app/theme/glass_theme.dart';
 import '../../app/theme/surface_tokens.dart';
@@ -17,6 +18,7 @@ import '../../core/providers/database_provider.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/history_action.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 import 'package:ascent/shared/widgets/ascent_button.dart';
@@ -222,8 +224,9 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
     return AscentScaffold(
+      backdrop: BackdropTone.care,
       title: 'Hydration',
-      subtitle: 'Daily fluid health & vitality',
+      subtitle: 'Your daily water',
       actions: [
         const HistoryAction(module: 'hydration'),
         IconButton(
@@ -314,11 +317,9 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                         : CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'TODAY\'S INTAKE',
-                        style: AscentTextStyles.labelSmall.copyWith(
-                          color: g.clay,
-                          letterSpacing: 1.1,
-                          fontWeight: FontWeight.w600,
+                        'Today so far',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: context.textMuted,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -477,11 +478,10 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
               runSpacing: 4,
               children: [
                 Text(
-                  'QUICK LOG',
-                  style: AscentTextStyles.labelSmall.copyWith(
-                    color: context.textMuted,
-                    letterSpacing: 1.1,
-                    fontWeight: FontWeight.w600,
+                  'Add a drink',
+                  style: AscentTextStyles.section.copyWith(
+                    color: context.textPrimary,
+                    fontSize: 17,
                   ),
                 ),
                 AscentButton.ghost(
@@ -549,11 +549,10 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
               runSpacing: 4,
               children: [
                 Text(
-                  'TODAY\'S LOGS',
-                  style: AscentTextStyles.labelSmall.copyWith(
-                    color: context.textMuted,
-                    letterSpacing: 1.1,
-                    fontWeight: FontWeight.w600,
+                  'Today',
+                  style: AscentTextStyles.section.copyWith(
+                    color: context.textPrimary,
+                    fontSize: 17,
                   ),
                 ),
                 Text(
@@ -942,6 +941,8 @@ class _AppleQuickIntakeButtonState extends State<_AppleQuickIntakeButton> {
 }
 
 /// Apple Health 7-day Weekly Trend Bars
+/// This week as three plain numbers (no chart): total, a typical day, and
+/// how many days reached the goal.
 class _AppleHydrationWeeklyInsights extends StatelessWidget {
   final List<DailyHydrationRecord> history;
   final int targetMl;
@@ -951,176 +952,48 @@ class _AppleHydrationWeeklyInsights extends StatelessWidget {
     required this.targetMl,
   });
 
+  static String _litres(int ml) => ml == 0
+      ? '–'
+      : ml >= 1000
+      ? '${(ml / 1000).toStringAsFixed(ml % 1000 == 0 ? 0 : 1)} L'
+      : '$ml ml';
+
   @override
   Widget build(BuildContext context) {
-    final g = context.glass;
+    final t = context.tokens;
     if (history.isEmpty) return const SizedBox.shrink();
-
-    final totalVolume = history.fold<int>(0, (sum, r) => sum + r.totalMl);
-    final avgVolume = (totalVolume / history.length).round();
-    final daysMet = history.where((r) => r.isGoalMet).length;
-
-    final maxVal = history.fold<int>(
-      targetMl,
-      (max, r) => math.max(max, math.max(r.totalMl, r.goalMl)),
-    );
-
-    return AscentCard(
-      padding: const EdgeInsets.all(AppSpace.s16),
+    final total = history.fold<int>(0, (sum, r) => sum + r.totalMl);
+    final avg = (total / history.length).round();
+    final met = history.where((r) => r.isGoalMet).length;
+    Widget stat(String value, String label) => Expanded(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      color: g.claySoft,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      AppIcons.insights,
-                      size: 15,
-                      color: g.clay,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'WEEKLY INSIGHTS',
-                    style: AscentTextStyles.labelSmall.copyWith(
-                      color: context.textPrimary,
-                      letterSpacing: 1.1,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: daysMet >= 4
-                      ? AppPalette.colorFF10B981.withValues(alpha: 0.14)
-                      : g.claySoft,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '$daysMet/7 Met',
-                  style: AscentTextStyles.captionMedium.copyWith(
-                    color: daysMet >= 4 ? AppPalette.colorFF10B981 : g.clay,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AscentTextStyles.tabular(
+              AscentTextStyles.label,
+            ).copyWith(color: t.label, fontSize: 17),
           ),
-          const SizedBox(height: 16),
-
-          // 7-day Apple Health Capsule Bars
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-              height: 110,
-              width: 290,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: history.map((record) {
-                  final heightFactor = (record.totalMl / maxVal).clamp(
-                    0.06,
-                    1.0,
-                  );
-                  final now = DateTime.now();
-                  final isToday =
-                      record.date.day == now.day &&
-                      record.date.month == now.month &&
-                      record.date.year == now.year;
-                  final dayLabel = DateFormat(
-                    'E',
-                  ).format(record.date).substring(0, 1);
-
-                  return Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Text(
-                        record.totalMl > 0
-                            ? '${(record.totalMl / 1000).toStringAsFixed(1)}L'
-                            : '0',
-                        style: AscentTextStyles.captionMedium.copyWith(
-                          color: record.isGoalMet
-                              ? AppPalette.colorFF10B981
-                              : context.textMuted,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Container(
-                        width: 22,
-                        height: (60 * heightFactor).toDouble(),
-                        decoration: BoxDecoration(
-                          color: record.isGoalMet
-                              ? AppPalette.colorFF10B981
-                              : (isToday
-                                    ? g.clay
-                                    : g.clay.withValues(alpha: 0.35)),
-                          borderRadius: BorderRadius.circular(6),
-                          border: isToday
-                              ? Border.all(
-                                  color: context.textPrimary,
-                                  width: 1.2,
-                                )
-                              : null,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        isToday ? 'Today' : dayLabel,
-                        style: AscentTextStyles.captionMedium.copyWith(
-                          color: isToday ? g.clay : context.textMuted,
-                          fontWeight: isToday
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          fontSize: 10.5,
-                        ),
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
           ),
-          const SizedBox(height: 12),
-          Divider(height: 1, color: g.line.withValues(alpha: 0.5)),
-          const SizedBox(height: 10),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Text(
-                '7-Day Avg: $avgVolume mL/day',
-                style: AscentTextStyles.captionMedium.copyWith(
-                  color: context.textMuted,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                'Total: ${(totalVolume / 1000).toStringAsFixed(1)} L',
-                style: AscentTextStyles.captionMedium.copyWith(
-                  color: g.clay,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
+        ],
+      ),
+    );
+    return AscentCard.solid(
+      key: const ValueKey('water_week'),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      child: Row(
+        children: [
+          stat(_litres(total), 'This week'),
+          stat(_litres(avg), 'A day'),
+          stat('$met of ${history.length}', 'Days on goal'),
         ],
       ),
     );

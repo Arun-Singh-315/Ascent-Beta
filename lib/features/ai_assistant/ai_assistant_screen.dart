@@ -807,11 +807,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: c.border, width: 1.0),
               ),
-              icon: Icon(
-                AppIcons.moreVert,
-                color: c.textSecondary,
-                size: 21,
-              ),
+              icon: Icon(AppIcons.moreVert, color: c.textSecondary, size: 21),
               tooltip: 'More options',
               onSelected: (val) {
                 if (val == 'clear') {
@@ -1441,12 +1437,18 @@ class _ConversationMessageBubbleState
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // User: action-tint bubble on the right. Assistant: no bubble, full
-    // width, name label at the start of a turn (CLAUDE.md §5.4).
+    // User: action-tint bubble on the right. Assistant: a calm surface
+    // card, full width, name label at the start of a turn (CLAUDE.md §5.4).
     final chat = ChatPalette.of(context);
-    final Color bubbleFill = isUser ? chat.userBubble : Colors.transparent;
+    final Color bubbleFill = isUser ? chat.userBubble : chat.surface;
     final Color messageTextColor = isUser ? chat.userText : chat.label;
     final Color timestampColor = chat.labelTertiary;
+    const riyaRadius = BorderRadius.only(
+      topLeft: Radius.circular(6),
+      topRight: Radius.circular(20),
+      bottomLeft: Radius.circular(20),
+      bottomRight: Radius.circular(20),
+    );
     const borderRadius = BorderRadius.only(
       topLeft: Radius.circular(20),
       topRight: Radius.circular(20),
@@ -1535,11 +1537,7 @@ class _ConversationMessageBubbleState
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                icon: Icon(
-                  AppIcons.copy,
-                  size: 16,
-                  color: chat.labelTertiary,
-                ),
+                icon: Icon(AppIcons.copy, size: 16, color: chat.labelTertiary),
                 tooltip: 'Copy',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
@@ -1556,11 +1554,7 @@ class _ConversationMessageBubbleState
               ),
               const SizedBox(width: 4),
               IconButton(
-                icon: Icon(
-                  AppIcons.share,
-                  size: 16,
-                  color: c.textTertiary,
-                ),
+                icon: Icon(AppIcons.share, size: 16, color: c.textTertiary),
                 tooltip: 'Share',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
@@ -1572,9 +1566,7 @@ class _ConversationMessageBubbleState
               const SizedBox(width: 4),
               IconButton(
                 icon: Icon(
-                  _isSaved
-                      ? AppIcons.bookmarkAdded
-                      : AppIcons.bookmarkAdd,
+                  _isSaved ? AppIcons.bookmarkAdded : AppIcons.bookmarkAdd,
                   size: 16,
                   color: _isSaved
                       ? (isDark
@@ -1627,11 +1619,7 @@ class _ConversationMessageBubbleState
               if (widget.isLatest) ...[
                 const SizedBox(width: 4),
                 IconButton(
-                  icon: Icon(
-                    AppIcons.refresh,
-                    size: 16,
-                    color: c.textTertiary,
-                  ),
+                  icon: Icon(AppIcons.refresh, size: 16, color: c.textTertiary),
                   tooltip: 'Regenerate',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
@@ -1662,12 +1650,12 @@ class _ConversationMessageBubbleState
     final Widget mainBubble = GestureDetector(
       onTap: () => setState(() => _showTimestamp = !_showTimestamp),
       child: Container(
-        padding: isUser
-            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
-            : const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: bubbleFill,
-          borderRadius: borderRadius,
+          borderRadius: isUser ? borderRadius : riyaRadius,
+          border: isUser || !isDark ? null : Border.all(color: chat.separator),
+          boxShadow: isUser ? null : chat.cardShadow(isDark),
         ),
         child: bubbleContent,
       ),
@@ -1834,10 +1822,7 @@ class _ConversationMessageBubbleState
                                       msg.actionType?.endsWith('.edit') == true)
                                     TextButton.icon(
                                       onPressed: busy ? null : onEditDraft,
-                                      icon: const Icon(
-                                        AppIcons.edit,
-                                        size: 14,
-                                      ),
+                                      icon: const Icon(AppIcons.edit, size: 14),
                                       label: const Text('Change words'),
                                     ),
                                   TextButton(
@@ -2309,15 +2294,12 @@ class _RiyaRecordCard extends StatelessWidget {
     final (IconData icon, String tintId) = switch (type) {
       'reminders' => (AppIcons.notificationsActive, 'things'),
       'water' || 'hydration' => (AppIcons.waterDrop, 'hydration'),
-      'money' ||
-      'transactions' => (AppIcons.accountBalanceWallet, 'money'),
+      'money' || 'transactions' => (AppIcons.accountBalanceWallet, 'money'),
       'medicine' => (AppIcons.medication, 'medicine'),
       'thoughts' => (AppIcons.lightbulbOutline, 'mind'),
       'focus' || 'sessions' => (AppIcons.timer, 'focus'),
       _ => (
-        actionData['write'] == true
-            ? AppIcons.check
-            : AppIcons.infoOutline,
+        actionData['write'] == true ? AppIcons.check : AppIcons.infoOutline,
         'assistant',
       ),
     };

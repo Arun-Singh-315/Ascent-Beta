@@ -68,11 +68,18 @@ class AscentSnackBar {
   }) {
     HapticFeedback.lightImpact();
     final messenger = ScaffoldMessenger.of(context);
-    // Queue feedback so a later message cannot erase an available Undo action.
+    // Queue feedback so a later message cannot erase an available Undo
+    // action; but a new Undo replaces a plain message at once, so it is
+    // never left waiting behind "Saved".
+    final hasAction = actionLabel != null && onAction != null;
+    final undoShowing =
+        identical(_actionOn, messenger) &&
+        (_actionUntil?.isAfter(DateTime.now()) ?? false);
+    if (hasAction && !undoShowing) messenger.hideCurrentSnackBar();
 
     final g = context.glass;
 
-    messenger.showSnackBar(
+    final controller = messenger.showSnackBar(
       build(
         context,
         isError: isError,
@@ -103,7 +110,18 @@ class AscentSnackBar {
             : null,
       ),
     );
+    if (hasAction) {
+      _actionOn = messenger;
+      _actionUntil = DateTime.now().add(duration);
+      controller.closed.whenComplete(() {
+        if (identical(_actionOn, messenger)) _actionUntil = null;
+      });
+    }
   }
+
+  /// Where and until when a snackbar with an action (Undo) is showing.
+  static ScaffoldMessengerState? _actionOn;
+  static DateTime? _actionUntil;
 
   static void success(
     BuildContext context, {

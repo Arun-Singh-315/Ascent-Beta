@@ -154,7 +154,7 @@ void main() {
     await flush(t);
     expect(find.byKey(const ValueKey('visit_name')), findsOneWidget);
     expect(find.text('Thalassa'), findsOneWidget);
-    expect(find.text('Small Vagator, Goa'), findsOneWidget);
+    expect(find.textContaining('Small Vagator, Goa'), findsOneWidget);
     expect(find.text('27°, clear sky'), findsOneWidget);
     final saved = (await t.runAsync(() => travel.visits()))!.single;
     expect(saved.lat, 15.6);

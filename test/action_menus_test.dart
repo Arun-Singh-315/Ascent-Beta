@@ -65,8 +65,8 @@ void main() {
     );
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
-    expect(find.text('WHEN'), findsOneWidget);
-    expect(find.text('CHANGE'), findsOneWidget);
+    expect(find.text('When'), findsOneWidget);
+    expect(find.text('Change'), findsOneWidget);
   });
 
   Future<(int, TodayActivityItem)> seed(WidgetTester t) async {
@@ -132,8 +132,10 @@ void main() {
   testWidgets('Things: Anytime clears the date', (t) async {
     final (id, a) = await seed(t);
     await openMenu(t, a);
-    expect(find.text('WHEN'), findsOneWidget);
-    expect(find.text('TURN INTO'), findsOneWidget);
+    // Everyday actions sit in the quick row; the rest in short groups.
+    expect(find.byKey(const ValueKey('action_quick_tomorrow')), findsOneWidget);
+    expect(find.text('Move to'), findsOneWidget);
+    expect(find.text('Turn into'), findsOneWidget);
     await pick(t, 'Anytime (no date)');
     final task = await t.runAsync(() => db.taskDao.getTaskById(id));
     expect(task!.plannedDate, isNull);

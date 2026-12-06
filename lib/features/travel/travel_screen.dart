@@ -78,7 +78,13 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
         rows.add(head(day));
         for (final (i, v) in list.indexed) {
           if (i > 0) rows.add(Divider(height: 1, color: g.line));
-          rows.add(VisitRowTile(key: ValueKey('visit_${v.id}'), visit: v));
+          rows.add(
+            VisitRowTile(
+              key: ValueKey('visit_${v.first.id}'),
+              visit: v.first,
+              repeats: v.skip(1).toList(),
+            ),
+          );
         }
       }
     } else {
@@ -259,8 +265,9 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                                 for (final (i, v) in list.indexed) ...[
                                   if (i > 0) Divider(height: 1, color: g.line),
                                   VisitRowTile(
-                                    key: ValueKey('visit_${v.id}'),
-                                    visit: v,
+                                    key: ValueKey('visit_${v.first.id}'),
+                                    visit: v.first,
+                                    repeats: v.skip(1).toList(),
                                   ),
                                 ],
                               ],
@@ -323,12 +330,28 @@ List<Widget> _tripSections(
 
 /// Visits grouped by day ("Today", "Yesterday", "Fri 27 Nov"), newest
 /// first.
-List<(String, List<VisitRow>)> _byDay(List<VisitRow> visits) {
+/// Visits by day; repeat visits to the same place on one day become one
+/// row (newest first), so "home" twice a day doesn't read as a duplicate.
+List<(String, List<List<VisitRow>>)> _byDay(List<VisitRow> visits) {
   final out = <String, List<VisitRow>>{};
   for (final v in visits) {
     (out[humanDay(v.at)] ??= []).add(v);
   }
-  return [for (final e in out.entries) (e.key, e.value)];
+  return [for (final e in out.entries) (e.key, groupRepeatVisits(e.value))];
+}
+
+/// Groups visits with the same name and area, keeping first-seen order.
+@visibleForTesting
+List<List<VisitRow>> groupRepeatVisits(List<VisitRow> visits) {
+  final groups = <String, List<VisitRow>>{};
+  String key(VisitRow v) =>
+      '${v.name.trim().toLowerCase()}|${(v.area ?? '').trim().toLowerCase()}';
+  for (final v in visits) {
+    (groups[key(v)] ??= []).add(v);
+  }
+  return [
+    for (final g in groups.values) [...g]..sort((a, b) => b.at.compareTo(a.at)),
+  ];
 }
 
 class _Heading extends StatelessWidget {
@@ -550,16 +573,29 @@ class _TripRow extends StatelessWidget {
 
 /// One visit in a list: icon, name, area and when.
 class VisitRowTile extends StatelessWidget {
-  const VisitRowTile({super.key, required this.visit, this.trailing});
+  const VisitRowTile({
+    super.key,
+    required this.visit,
+    this.trailing,
+    this.repeats = const [],
+  });
   final VisitRow visit;
   final String? trailing;
+
+  /// Earlier visits to the same place on the same day.
+  final List<VisitRow> repeats;
 
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final times = DateFormat('h:mm a');
     final sub = [
       if (visit.area != null) visit.area!,
-      humanWhen(visit.at),
+      if (repeats.isEmpty)
+        humanWhen(visit.at)
+      else
+        '${repeats.length + 1} visits · '
+            '${[visit, ...repeats].reversed.map((v) => times.format(v.at)).join(', ')}',
     ].join(' · ');
     return InkWell(
       onTap: () => showVisitSheet(context, visit.id),

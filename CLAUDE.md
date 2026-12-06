@@ -124,7 +124,7 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 
 ### 3.6 Controls
 
-Use the shared widgets: `AscentSwitch` / `AscentSwitchRow` (iOS-style, `success` track), `AscentSegmentedControl`, `AscentDialog` (iOS alert layout), `AscentSheet`, `AscentPopupMenu` / `AscentActionMenu`, `AscentSnackBar` / `showUndoSnackbar`, iOS activity indicator for loading, skeleton shimmer for content loading. Scroll physics: `BouncingScrollPhysics` everywhere. Never use raw Material `Switch`, `AlertDialog`, `DropdownButton`, `showModalBottomSheet`, `SnackBar` or `CircularProgressIndicator` in feature code.
+Use the shared widgets: `AscentSwitch` / `AscentSwitchRow` (iOS-style, `success` track), `AscentSegmentedControl`, `AscentDialog` (iOS alert layout), `AscentSheet`, `AscentPopupMenu` / `AscentActionMenu`, `AscentSnackBar` / `showUndoSnackbar`, iOS activity indicator for loading, skeleton shimmer for content loading. Scroll physics: `BouncingScrollPhysics` everywhere, set once by `AscentScrollBehavior` on the app (no glow, no stretch, no scrollbar over content). Input labels sit above the field (`FieldLabel`, built into `AppTextField`), never on its border; the theme sets `FloatingLabelBehavior.never`. Never use raw Material `Switch`, `AlertDialog`, `DropdownButton`, `showModalBottomSheet`, `SnackBar` or `CircularProgressIndicator` in feature code.
 
 ---
 
@@ -182,7 +182,7 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 
 - App bar: back, centred assistant name, opaque overflow menu.
 - Empty state: sparkle tile + "How can I help?" + 2×2 suggestion grid (`surfaceRecessed`), contextual to the time of day; it disappears after the first message.
-- User messages: right-aligned `actionTint` bubble. Assistant replies: no bubble, full-width markdown (`flutter_markdown`, 8 px paragraph spacing), with a small name label at the start of a turn.
+- Background: the calm sky backdrop (plain night canvas in dark), no doodle. User messages: right-aligned `actionTint` bubble. Assistant replies: a `surface` card (radius 20, soft light shadow, 1 px `separator` in dark), full-width markdown (`flutter_markdown`, 8 px paragraph spacing), with a small name label at the start of a turn.
 - Action row under replies: Copy, Regenerate, Thumbs (icon-only, `labelTertiary`). At most 2 follow-ups, only under the latest reply.
 - Floating `AppComposer`: safe-area aware, mic when empty, spring-scaled send when there is text.
 - Action results render as live record cards (e.g. a created to-do) with inline edit/undo.
@@ -241,6 +241,7 @@ All buttons: press scale 0.97 with spring, haptic, disabled = 40% opacity, a loa
 
 - **Always offline:** everything in Today, Plan, Think and Live, the local assistant commands, notifications, the Vault, backup/restore.
 - **Online adds:** weather, the online assistant model, cloud sync/multi-device, calendar/health/email integrations. These are opt-in and show an "Offline · changes saved on this device" state when there is no connection.
+- A data feed that only one screen watches is `autoDispose` (it closes with the screen); hot lookups (by day, by time) have an index.
 - New tables must be sync-ready: a `uuid` text key, `createdAt`, `updatedAt`, a nullable `deletedAt` (soft delete), and writes recorded through a single DAO path (so an outbox can be added).
 - Vault data is only ever synced as ciphertext. API keys never ship in the app.
 
