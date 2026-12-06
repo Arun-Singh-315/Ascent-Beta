@@ -47,7 +47,7 @@ class NotificationService {
   static const actionPromiseKept = 'promise_kept';
   static const actionPromiseMissed = 'promise_missed';
 
-  /// "/promises?promise=<id>" so a tap opens it and an action can answer it.
+  /// `/promises?promise=ID` so a tap opens it and an action can answer it.
   static String promiseCheckInPayload(String? promiseId) => promiseId == null
       ? '/promises'
       : '/promises?promise=${Uri.encodeQueryComponent(promiseId)}';
