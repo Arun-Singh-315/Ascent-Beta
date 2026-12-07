@@ -27,6 +27,7 @@ import 'board_cards.dart';
 import 'board_background.dart';
 import 'board_logic.dart';
 import 'space_style.dart';
+import '../../../shared/share/share_out.dart';
 import 'thought_detail_sheet.dart';
 
 enum SpaceViewMode { list, grid }
@@ -156,23 +157,33 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
     }
   }
 
-  Future<void> _menu(String name, bool custom) async {
-    if (!custom) return;
+  Future<void> _menu(String name, bool custom, List<Thought> all) async {
     final choice = await showAscentActionMenu<String>(
       context: context,
       title: name,
-      actions: const [
-        AscentAction('rename', 'Rename', AppIcons.edit),
-        AscentAction(
-          'delete',
-          'Delete space',
-          AppIcons.deleteOutline,
-          destructive: true,
-        ),
+      actions: [
+        if (all.isNotEmpty)
+          const AscentAction('share', 'Share space', AppIcons.iosShare),
+        if (custom) ...const [
+          AscentAction('rename', 'Rename', AppIcons.edit),
+          AscentAction(
+            'delete',
+            'Delete space',
+            AppIcons.deleteOutline,
+            destructive: true,
+          ),
+        ],
       ],
     );
     if (!mounted) return;
     switch (choice) {
+      case 'share':
+        await showShareMenu(
+          context,
+          spaceShareText(name, all),
+          title: 'Share $name',
+          subject: name,
+        );
       case 'rename':
         await _rename(name);
       case 'delete':
@@ -311,7 +322,8 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
             key: const ValueKey('space_menu'),
             tooltip: 'Space options',
             icon: const Icon(AppIcons.moreHoriz),
-            onPressed: () => _menu(name, widget.spaceKey.startsWith('custom_')),
+            onPressed: () =>
+                _menu(name, widget.spaceKey.startsWith('custom_'), all),
           ),
       ],
       body: BoardBackground(
@@ -706,4 +718,20 @@ class _SpaceTextDialogState extends State<_SpaceTextDialog> {
       ],
     );
   }
+}
+
+/// A space as one message: its name, then each entry as a line, open ones
+/// first; done ones ticked.
+String spaceShareText(String name, List<Thought> thoughts) {
+  final sorted = [...thoughts]
+    ..sort((a, b) {
+      if (a.isCompleted != b.isCompleted) return a.isCompleted ? 1 : -1;
+      return a.createdAt.compareTo(b.createdAt);
+    });
+  return [
+    name,
+    '',
+    for (final t in sorted)
+      '${t.isCompleted ? '✓' : '•'} ${t.content.trim().replaceAll('\n', '\n   ')}',
+  ].join('\n');
 }

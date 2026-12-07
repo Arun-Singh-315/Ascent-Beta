@@ -12,6 +12,7 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/thought_format_bar.dart';
+import '../../shared/share/share_out.dart';
 import 'library_screen.dart' show pickShelf;
 
 /// Writes a new note, or edits [editing]. Only the text is needed; the
@@ -99,6 +100,29 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
                       style: AscentTextStyles.label.copyWith(color: t.label),
                     ),
                   ),
+                  ListenableBuilder(
+                    listenable: Listenable.merge([_title, _body]),
+                    builder: (context, _) {
+                      final text = [
+                        _title.text.trim(),
+                        _body.text.trim(),
+                      ].where((x) => x.isNotEmpty).join('\n\n');
+                      return text.isEmpty
+                          ? const SizedBox.shrink()
+                          : AscentButton.icon(
+                              key: const ValueKey('note_share'),
+                              icon: AppIcons.iosShare,
+                              tooltip: 'Share this note',
+                              onPressed: () => showShareMenu(
+                                context,
+                                text,
+                                title: 'Share this note',
+                                subject: _title.text.trim(),
+                              ),
+                            );
+                    },
+                  ),
+                  const SizedBox(width: 4),
                   AscentButton.primary(
                     key: const ValueKey('note_save'),
                     label: 'Save',
