@@ -1,7 +1,7 @@
 /// Keeps the user's words intact in expansion, with a compact collapsed preview.
 class ReminderNotificationCopy {
   ReminderNotificationCopy(String content, {this.redacted = false})
-      : expandedBody = content.trim();
+    : expandedBody = content.trim();
   final String expandedBody;
   final bool redacted;
 
@@ -14,8 +14,9 @@ class ReminderNotificationCopy {
         : '${String.fromCharCodes(runes.take(79))}…';
   }
 
-  String get body =>
-      redacted ? 'Ascent is locked · Tap to unlock' : 'Due now · Tap to open Reminders';
+  String get body => redacted
+      ? 'Ascent is locked · Tap to unlock'
+      : 'Due now · Tap to open Reminders';
 
   String bodyFor(String destination) {
     if (redacted) return 'Ascent is locked · Tap to unlock';
