@@ -1,5 +1,7 @@
-Drawn in code (Python/PIL), not generated: "Rising steps" mark chosen 2026-11-30.
-Three rounded bars climbing left to right on midnight blue #12243A.
-100-unit box: bars 14 wide, radius 7, at x 24/43/62, tops y 55.5/40.5/24.5, bottom y 75.5.
-Colours: #8EB1EC, #B8CFF3, #FFFFFF. The adaptive foreground is scaled to 0.78 to sit in the safe zone.
+Drawn in code (Python/PIL), not generated: "Dawn peak" mark chosen 2026-12-07.
+An open A (the peak) climbing past a small first step, with the sun just over the summit.
+1024-unit box: step stroke 84 through (262,756) (376,596) (430,666); peak stroke 96 through (400,760) (560,420) (760,760); round caps and joins.
+Sun r 54 at (668,282) with a soft glow (r 170, blur 70, 19% alpha).
+Colours: background gradient #22406B to #0F1C30, step #7FA4E3, peak #EEF3FB, sun #F2C46D.
+The adaptive foreground is scaled to 0.74 on the same gradient background (app_icon_background.png).
 The same mark is painted live by lib/shared/widgets/ascent_logo.dart.
