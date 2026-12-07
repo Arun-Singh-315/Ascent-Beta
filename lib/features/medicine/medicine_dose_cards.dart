@@ -1,11 +1,13 @@
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
 import '../../core/medicine/medicine_service.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_small_button.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
@@ -24,6 +26,7 @@ class MedicineDoseCards extends StatefulWidget {
     required this.onToggle,
     required this.onTakeAll,
     required this.onMenu,
+    this.onLater,
     this.forWhom,
   });
 
@@ -33,6 +36,9 @@ class MedicineDoseCards extends StatefulWidget {
   final ValueChanged<MedicineLog> onToggle;
   final ValueChanged<List<MedicineLog>> onTakeAll;
   final void Function(MedicineLog, Medicine) onMenu;
+
+  /// "Remind me later" for a time's doses (10 min or 1 hour).
+  final void Function(List<MedicineLog>, Duration)? onLater;
 
   /// "For Mom" when a medicine is someone else's; null for your own.
   final String? Function(Medicine)? forWhom;
@@ -61,6 +67,12 @@ class _MedicineDoseCardsState extends State<MedicineDoseCards> {
     // The card to act on: the first time that still has something to take.
     final current = ordered
         .where((s) => slots[s]!.any((l) => !l.isTaken))
+        .firstOrNull;
+    // The next time still ahead gets "in 45 min" instead of "Later".
+    final nextLater = ordered
+        .where(
+          (s) => slots[s]!.every((l) => doseState(l, now) == DoseState.later),
+        )
         .firstOrNull;
 
     return Column(
@@ -121,7 +133,9 @@ class _MedicineDoseCardsState extends State<MedicineDoseCards> {
               onToggle: widget.onToggle,
               onTakeAll: widget.onTakeAll,
               onMenu: widget.onMenu,
+              onLater: widget.onLater,
               forWhom: widget.forWhom,
+              next: s == nextLater,
             ),
           ),
       ],
@@ -142,6 +156,8 @@ class _DoseCard extends StatelessWidget {
     required this.onTakeAll,
     required this.onMenu,
     required this.forWhom,
+    this.onLater,
+    this.next = false,
   });
 
   final String slot;
@@ -155,11 +171,40 @@ class _DoseCard extends StatelessWidget {
   final ValueChanged<List<MedicineLog>> onTakeAll;
   final void Function(MedicineLog, Medicine) onMenu;
   final String? Function(Medicine)? forWhom;
+  final void Function(List<MedicineLog>, Duration)? onLater;
+
+  /// The next time still ahead today.
+  final bool next;
+
+  static String _span(int minutes) {
+    final h = minutes ~/ 60, m = minutes % 60;
+    return h == 0 ? '$m min' : (m == 0 ? '$h h' : '$h h $m min');
+  }
+
+  Future<void> _later(BuildContext context, List<MedicineLog> due) async {
+    final pick = await showAscentActionMenu<Duration>(
+      context: context,
+      title: 'Remind me',
+      actions: const [
+        AscentAction(Duration(minutes: 10), 'In 10 minutes', AppIcons.snooze),
+        AscentAction(Duration(minutes: 30), 'In 30 minutes', AppIcons.snooze),
+        AscentAction(Duration(hours: 1), 'In 1 hour', AppIcons.snooze),
+      ],
+    );
+    if (pick != null) onLater?.call(due, pick);
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final time = MedicineService.formatTimeSlot(slot).toLowerCase();
+    final slotAt = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      int.parse(slot.split(':')[0]),
+      int.parse(slot.split(':')[1]),
+    );
     final states = [for (final l in logs) doseState(l, now)];
     final taken = states.where((s) => s == DoseState.taken).length;
     final allTaken = taken == logs.length;
@@ -167,12 +212,28 @@ class _DoseCard extends StatelessWidget {
       for (final l in logs)
         if (doseState(l, now) case DoseState.due || DoseState.late) l,
     ];
+    // A "remind me later" on every dose still due shows when it comes back.
+    final snoozedTo =
+        due.isNotEmpty &&
+            due.every((l) => l.snoozedUntil?.isAfter(now) ?? false)
+        ? due.map((l) => l.snoozedUntil!).reduce((a, b) => a.isAfter(b) ? a : b)
+        : null;
     final (String status, Color color) = allTaken
         ? ('Done', t.success)
+        : snoozedTo != null
+        ? (
+            'Reminder at ${DateFormat('h:mm a').format(snoozedTo).toLowerCase()}',
+            t.action,
+          )
         : states.contains(DoseState.late)
-        ? ('Late', t.warning)
+        ? ('${_span(now.difference(slotAt).inMinutes)} late', t.warning)
         : states.contains(DoseState.due)
         ? ('Due now', t.action)
+        : next
+        ? (
+            'in ${_span(slotAt.difference(now).inMinutes + 1)}',
+            t.labelSecondary,
+          )
         : ('Later', t.labelTertiary);
     final notes = {
       for (final l in logs) byId[l.medicineId]?.instructions.trim() ?? '',
@@ -228,17 +289,16 @@ class _DoseCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Flexible(
-                              child: Text(
-                                time,
-                                style: AscentTextStyles.label.copyWith(
-                                  color: t.label,
-                                ),
+                            Text(
+                              time,
+                              style: AscentTextStyles.label.copyWith(
+                                color: t.label,
                               ),
                             ),
-                            const SizedBox(width: 8),
                             Text(
                               status,
                               key: ValueKey('medicine_slot_status_$slot'),
@@ -310,15 +370,49 @@ class _DoseCard extends StatelessWidget {
                             onToggle: () => onToggle(l),
                             onMenu: () => onMenu(l, m),
                           ),
-                      if (due.length > 1)
+                      if (due.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                          child: AscentButton.primary(
-                            key: ValueKey('medicine_take_all_$slot'),
-                            label: 'Take all ${due.length}',
-                            icon: AppIcons.check,
-                            expanded: true,
-                            onPressed: () => onTakeAll(due),
+                          child: Builder(
+                            builder: (context) {
+                              final take = AscentButton.primary(
+                                key: ValueKey('medicine_take_all_$slot'),
+                                label: due.length > 1
+                                    ? 'Take all ${due.length}'
+                                    : 'Take',
+                                icon: AppIcons.check,
+                                expanded: true,
+                                onPressed: () => onTakeAll(due),
+                              );
+                              if (onLater == null) return take;
+                              final later = AscentButton.secondary(
+                                key: ValueKey('medicine_later_$slot'),
+                                label: 'Later',
+                                icon: AppIcons.snooze,
+                                expanded: true,
+                                onPressed: () => _later(context, due),
+                              );
+                              // Side by side; stacked when narrow or text
+                              // is big.
+                              final stacked =
+                                  MediaQuery.sizeOf(context).width < 360 ||
+                                  MediaQuery.textScalerOf(context).scale(1) >
+                                      1.3;
+                              return stacked
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      spacing: 10,
+                                      children: [take, later],
+                                    )
+                                  : Row(
+                                      spacing: 10,
+                                      children: [
+                                        Expanded(flex: 3, child: take),
+                                        Expanded(flex: 2, child: later),
+                                      ],
+                                    );
+                            },
                           ),
                         )
                       else

@@ -1,3 +1,4 @@
+import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
@@ -46,11 +47,32 @@ class _IdleTracking extends TimeTrackingNotifier {
   TimeTrackingState build() => const TimeTrackingState();
 }
 
+class _PausedTracking extends TimeTrackingNotifier {
+  @override
+  TimeTrackingState build() => TimeTrackingState(
+    activeSession: TimeSession(
+      id: 1,
+      label: 'Study',
+      activityType: 'focus',
+      categoryId: 1,
+      startedAt: _now,
+      pausedIntervals: '[]',
+      status: 'paused',
+      durationSeconds: 8,
+      activityRefType: 'none',
+      createdAt: _now,
+    ),
+    elapsedSeconds: 8,
+    isPaused: true,
+  );
+}
+
 Future<void> _pump(
   WidgetTester tester,
   Widget child, {
   required HomeDay day,
   bool dark = false,
+  TimeTrackingNotifier Function() tracking = _IdleTracking.new,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
@@ -60,7 +82,7 @@ Future<void> _pump(
         sharedPreferencesProvider.overrideWithValue(prefs),
         homeDayProvider.overrideWithValue(day),
         homeMinuteProvider.overrideWith((ref) => Stream.value(_now)),
-        timeTrackingProvider.overrideWith(_IdleTracking.new),
+        timeTrackingProvider.overrideWith(tracking),
       ],
       child: MaterialApp(
         theme: dark ? AscentTheme.dark() : AscentTheme.light(),
@@ -191,6 +213,18 @@ void main() {
     );
     expect(find.byKey(const ValueKey('home_live_pill')), findsOneWidget);
     expect(find.text('in 42 min'), findsOneWidget);
+  });
+
+  testWidgets('live pill hides while a session runs (live bar shows it)', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const HomeLivePill(),
+      day: _day(nextAt: _now.add(const Duration(minutes: 42))),
+      tracking: _PausedTracking.new,
+    );
+    expect(find.byKey(const ValueKey('home_live_pill')), findsNothing);
   });
 
   testWidgets('live pill stays hidden when nothing is close', (tester) async {

@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'boost_notification_copy.dart';
+import 'medicine_actions.dart';
 import 'notification_presentation.dart';
 import 'reminder_alarm_bridge.dart';
 import '../../app/theme/color_tokens.dart';
@@ -25,6 +26,12 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
       'actionId': notificationResponse.actionId,
       'payload': notificationResponse.payload,
     });
+  } else if (isMedicineAction(notificationResponse.actionId ?? '')) {
+    // Ascent is closed: answer the dose right here.
+    applyMedicineActionWhileClosed(
+      notificationResponse.actionId!,
+      notificationResponse.payload,
+    );
   } else {
     // If main isolate is unavailable (e.g. app terminated), handle via service instance
     NotificationService.instance.handleNotificationResponse(
@@ -83,6 +90,7 @@ class NotificationService {
   static const int followUpIdOffset = 500000;
   static const actionMedicineTaken = 'medicine_taken';
   static const actionMedicineSnooze = 'medicine_snooze';
+  static const actionMedicineSnoozeHour = 'medicine_snooze_hour';
 
   // Notification Channel Constants
   static const String channelBoostNudgesId = 'ascent_boost_nudges';
@@ -1205,7 +1213,12 @@ class NotificationService {
               ),
               AndroidNotificationAction(
                 actionMedicineSnooze,
-                'In 30 min',
+                '10 min later',
+                showsUserInterface: false,
+              ),
+              AndroidNotificationAction(
+                actionMedicineSnoozeHour,
+                '1 hour later',
                 showsUserInterface: false,
               ),
             ],

@@ -58,6 +58,7 @@ class HomeMasthead extends ConsumerWidget {
               ),
               // Shrinks before the date chip does on a narrow phone.
               const Flexible(child: _WeatherWord()),
+              const SizedBox(width: 2),
               const _ThemeToggle(),
               const SizedBox(width: 6),
               _Avatar(initial: first.isEmpty ? null : first[0].toUpperCase()),
@@ -107,20 +108,75 @@ class _WeatherWord extends ConsumerWidget {
     final label = current == null
         ? 'Add weather'
         : '${(current['temperature_2m'] as num).round()}°';
-    return TextButton(
-      key: const ValueKey('home_weather'),
-      onPressed: () => showWeatherForecastSheet(context),
-      style: TextButton.styleFrom(
-        foregroundColor: current == null ? t.action : t.labelSecondary,
-        minimumSize: const Size(44, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+    return Semantics(
+      button: true,
+      label: current == null ? 'Add weather' : 'Weather, $label',
+      excludeSemantics: true,
+      child: InkResponse(
+        key: const ValueKey('home_weather'),
+        radius: 24,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          showWeatherForecastSheet(context);
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Center(
+            widthFactor: 1,
+            child: _HeaderBubble(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    AppIcons.wbSunny,
+                    size: 14,
+                    color: current == null ? t.action : t.warning,
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: current == null ? t.action : t.label,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AscentTextStyles.meta,
+    );
+  }
+}
+
+/// The one look for the small things on the header's right: a soft
+/// frosted bubble with a hairline, 32 tall, so they read as a set.
+class _HeaderBubble extends StatelessWidget {
+  const _HeaderBubble({required this.child, this.round = false});
+  final Widget child;
+
+  /// A circle (icon only) instead of a pill.
+  final bool round;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      height: 32,
+      width: round ? 32 : null,
+      padding: round ? null : const EdgeInsets.symmetric(horizontal: 10),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: t.surface.withValues(alpha: .7),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: t.separator),
       ),
+      child: child,
     );
   }
 }
@@ -149,15 +205,8 @@ class _ThemeToggle extends ConsumerWidget {
           width: 44,
           height: 44,
           child: Center(
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: t.separator),
-                color: t.surface.withValues(alpha: .45),
-              ),
-              alignment: Alignment.center,
+            child: _HeaderBubble(
+              round: true,
               child: AscentIcon(
                 dark ? AscentGlyph.sun : AscentGlyph.moon,
                 size: 16,
@@ -359,8 +408,9 @@ class _Tab extends StatelessWidget {
   }
 }
 
-/// The frosted pill at the very top: a running session's timer, or a
-/// countdown to the next thing within three hours. Hidden otherwise.
+/// The frosted pill at the very top: a countdown to the next thing within
+/// three hours. Hidden otherwise, and while a session runs: the live bar
+/// at the bottom and the Now card already show it.
 class HomeLivePill extends ConsumerWidget {
   const HomeLivePill({super.key});
 
@@ -371,7 +421,7 @@ class HomeLivePill extends ConsumerWidget {
         (s) => s.activeSession != null && (s.isRunning || s.isPaused),
       ),
     );
-    if (running) return const _SessionPill();
+    if (running) return const SizedBox.shrink();
     final focus = ref.watch(homeDayProvider.select((d) => d.focus));
     final now = ref.watch(homeMinuteProvider).value ?? DateTime.now();
     final at = focus.activity?.scheduledTime;
@@ -390,42 +440,15 @@ class HomeLivePill extends ConsumerWidget {
   }
 }
 
-class _SessionPill extends ConsumerWidget {
-  const _SessionPill();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(
-      timeTrackingProvider.select(
-        (s) => (
-          secs: s.elapsedSeconds,
-          label: s.activeSession?.label ?? 'Focus',
-          paused: s.isPaused,
-        ),
-      ),
-    );
-    final m = s.secs ~/ 60, sec = s.secs % 60;
-    return _Pill(
-      key: const ValueKey('home_live_pill'),
-      label: s.paused ? 'Paused · ${s.label}' : s.label,
-      value: '$m:${sec.toString().padLeft(2, '0')}',
-      dot: s.paused ? context.tokens.labelTertiary : context.tokens.success,
-      onTap: () => context.push('/focus'),
-    );
-  }
-}
-
 class _Pill extends StatelessWidget {
   const _Pill({
     super.key,
     required this.label,
     required this.value,
     required this.dot,
-    this.onTap,
   });
   final String label, value;
   final Color dot;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -434,8 +457,7 @@ class _Pill extends StatelessWidget {
       liveRegion: true,
       label: '$label $value',
       excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
+      child: ExcludeSemantics(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(99),
           child: BackdropFilter(

@@ -32,6 +32,8 @@ import '../../shared/widgets/icon_tile.dart';
 import '../../shared/widgets/thought_format_bar.dart';
 import '../../shared/widgets/thought_rich_text.dart';
 import 'bill_sheet.dart';
+import '../../shared/share/share_out.dart';
+import 'place_share.dart';
 import 'travel_ui.dart';
 
 /// "I'm here": the place is saved at once and its story opens; the phone's
@@ -306,6 +308,17 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   const Spacer(),
+                  AscentButton.icon(
+                    key: const ValueKey('place_share'),
+                    icon: AppIcons.iosShare,
+                    tooltip: 'Share this place',
+                    onPressed: () => showShareMenu(
+                      context,
+                      placeShareText(visit),
+                      title: 'Share this place',
+                      subject: visit.name,
+                    ),
+                  ),
                   AscentButton.icon(
                     key: const ValueKey('place_more'),
                     icon: AppIcons.moreHoriz,

@@ -319,11 +319,13 @@ abstract final class CalmBluePalette {
   static const ringFocus = Color(0xFFF2BF66);
   static const summaryShadow = Color(0x990E2442);
 
-  // The "Rising steps" logo: three bars climbing on midnight blue.
-  static const logoBg = Color(0xFF12243A);
-  static const logoBarLow = Color(0xFF8EB1EC);
-  static const logoBarMid = Color(0xFFB8CFF3);
-  static const logoBarHigh = Color(0xFFFFFFFF);
+  // The "Dawn peak" logo: an open A climbing past a small first step, the
+  // sun just over the summit, on a navy dusk gradient.
+  static const logoBgTop = Color(0xFF22406B);
+  static const logoBgBottom = Color(0xFF0F1C30);
+  static const logoStep = Color(0xFF7FA4E3);
+  static const logoPeak = Color(0xFFEEF3FB);
+  static const logoSun = Color(0xFFF2C46D);
 
   // The first-run tour: the veil, the spotlight rim and the card shadow.
   static const tourScrim = Color(0xB3000000);

@@ -34,8 +34,9 @@ MedicineLog _log(int id, int med, String slot, {bool taken = false}) =>
 void main() {
   Future<List<List<MedicineLog>>> pump(
     WidgetTester tester,
-    List<MedicineLog> logs,
-  ) async {
+    List<MedicineLog> logs, {
+    void Function(List<MedicineLog>, Duration)? onLater,
+  }) async {
     final taken = <List<MedicineLog>>[];
     final meds = {for (var i = 1; i <= 6; i++) i: _med(i, 'After food')};
     await tester.pumpWidget(
@@ -50,6 +51,7 @@ void main() {
               onToggle: (_) {},
               onTakeAll: taken.add,
               onMenu: (_, _) {},
+              onLater: onLater,
             ),
           ),
         ),
@@ -98,5 +100,20 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('medicine_slot_toggle_00:01')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('medicine_dose_1')), findsOneWidget);
+  });
+
+  testWidgets('Later asks when, then reminds about every due dose', (
+    tester,
+  ) async {
+    final asked = <(int, Duration)>[];
+    await pump(tester, [
+      _log(1, 1, '00:01'),
+      _log(2, 2, '00:01'),
+    ], onLater: (due, wait) => asked.add((due.length, wait)));
+    await tester.tap(find.byKey(const ValueKey('medicine_later_00:01')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('In 10 minutes'));
+    await tester.pumpAndSettle();
+    expect(asked, [(2, const Duration(minutes: 10))]);
   });
 }

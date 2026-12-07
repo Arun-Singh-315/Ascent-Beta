@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/calm_blue_palette.dart';
 
 /// The official Ascent logo widget.
-/// Renders the "Rising steps" mark (three bars climbing) on a
-/// midnight-blue squircle. Painted in code, so it is crisp at any size;
+/// Renders the "Dawn peak" mark on a navy squircle. Painted in code, so it is crisp at any size;
 /// the launcher icon in assets/icon is the same drawing.
 class AscentLogo extends StatelessWidget {
   final double size;
@@ -58,38 +57,55 @@ class AscentLogo extends StatelessWidget {
   }
 }
 
-/// The mark on its midnight tile, in a 100-unit box (see
-/// assets/icon/app_icon.prompt.txt).
+/// The mark on its dusk tile, in a 1024-unit box (see
+/// assets/icon/app_icon.prompt.txt): a small first step, an open A for
+/// the peak, and the sun just past the summit with a soft glow.
 class AscentMarkPainter extends CustomPainter {
   const AscentMarkPainter();
 
-  static const _bars = [
-    (24.0, 55.5, CalmBluePalette.logoBarLow),
-    (43.0, 40.5, CalmBluePalette.logoBarMid),
-    (62.0, 24.5, CalmBluePalette.logoBarHigh),
-  ];
-
   @override
   void paint(Canvas canvas, Size size) {
-    final u = size.shortestSide / 100;
+    final u = size.shortestSide / 1024;
+    Offset p(double x, double y) => Offset(x * u, y * u);
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = CalmBluePalette.logoBg,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [CalmBluePalette.logoBgTop, CalmBluePalette.logoBgBottom],
+        ).createShader(Offset.zero & size),
     );
-    for (final (x, top, color) in _bars) {
-      canvas.drawRRect(
-        RRect.fromLTRBR(
-          x * u,
-          top * u,
-          (x + 14) * u,
-          75.5 * u,
-          Radius.circular(7 * u),
-        ),
-        Paint()
-          ..color = color
-          ..isAntiAlias = true,
-      );
-    }
+    final sun = p(668, 282);
+    canvas.drawCircle(
+      sun,
+      170 * u,
+      Paint()
+        ..color = CalmBluePalette.logoSun.withValues(alpha: .19)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 70 * u),
+    );
+    canvas.drawCircle(sun, 54 * u, Paint()..color = CalmBluePalette.logoSun);
+    Paint line(Color c, double w) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * u
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..isAntiAlias = true;
+    canvas.drawPath(
+      Path()
+        ..moveTo(p(262, 756).dx, p(262, 756).dy)
+        ..lineTo(p(376, 596).dx, p(376, 596).dy)
+        ..lineTo(p(430, 666).dx, p(430, 666).dy),
+      line(CalmBluePalette.logoStep, 84),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(p(400, 760).dx, p(400, 760).dy)
+        ..lineTo(p(560, 420).dx, p(560, 420).dy)
+        ..lineTo(p(760, 760).dx, p(760, 760).dy),
+      line(CalmBluePalette.logoPeak, 96),
+    );
   }
 
   @override

@@ -61,6 +61,7 @@ class ReminderAlarmBridge {
       await channel.invokeMethod('requestAccess');
     } catch (_) {}
   }
+
   static Future<bool> act(int id, String action) async =>
       await channel.invokeMethod<bool>('act', {'id': id, 'action': action}) ??
       false;

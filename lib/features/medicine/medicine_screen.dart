@@ -28,6 +28,7 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../core/medicine/refill.dart';
+import '../../core/occurrences/dose_alarm_sync.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
 import '../../core/medicine/medicine_service.dart';
@@ -149,6 +150,29 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     } catch (_) {
       if (mounted) {
         AscentSnackBar.error(context, message: 'Could not take these doses.');
+      }
+    }
+  }
+
+  /// "Later" on a time: every dose still due comes back after [wait].
+  Future<void> _remindLater(List<MedicineLog> due, Duration wait) async {
+    HapticFeedback.lightImpact();
+    final service = ref.read(medicineServiceProvider);
+    try {
+      for (final l in due) {
+        await service.snoozeDose(l.id, duration: wait);
+      }
+      unawaited(DoseAlarmSync.device(ref.read(databaseProvider)).sync());
+      if (!mounted) return;
+      final at = DateFormat('h:mm a').format(DateTime.now().add(wait));
+      AscentSnackBar.show(
+        context,
+        message: 'I’ll remind you at ${at.toLowerCase()}',
+        icon: AppIcons.snooze,
+      );
+    } catch (_) {
+      if (mounted) {
+        AscentSnackBar.error(context, message: 'Could not set the reminder.');
       }
     }
   }
@@ -1079,6 +1103,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                               onToggle: _toggleDose,
                               onTakeAll: _takeAll,
                               onMenu: _doseMenu,
+                              onLater: _remindLater,
                               forWhom: _careLine,
                             ),
                         ],
