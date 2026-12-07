@@ -1,6 +1,7 @@
 import '../features/library/library_screen.dart';
 import '../features/briefing/briefing_screen.dart';
 import '../features/buddy/buddy_screen.dart';
+import '../features/home_widgets/home_widgets_screen.dart';
 import '../features/calendar/your_days.dart';
 import '../features/history/history_screen.dart';
 import '../features/today/things_hub_screen.dart';
@@ -69,6 +70,7 @@ class AscentRoutes {
   static const library = '/library';
   static const briefing = '/briefing';
   static const buddy = '/buddy';
+  static const widgets = '/widgets';
   static const trip = '/travel/trip';
   static const focus = '/focus';
   static const reminders = '/reminders';
@@ -335,6 +337,11 @@ final ascentRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.library,
       builder: (context, state) => const LibraryScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.widgets,
+      builder: (context, state) => const HomeWidgetsScreen(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

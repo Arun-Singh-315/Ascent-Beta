@@ -154,6 +154,18 @@ const youSettings = YouEntry(
   route: '/settings',
 );
 
+/// Put Ascent widgets on the phone's home screen.
+const youWidgets = YouEntry(
+  icon: AppIcons.dashboardCustomize,
+  tint: PillarTints.plan,
+  title: 'Home screen widgets',
+  subtitle: 'Now, Today, Water and Capture',
+  route: '/widgets',
+);
+
+/// The rows under the app grid.
+const youTools = [youTidy, youWidgets, youSettings];
+
 /// Starts the quick tour over Home ("Show me around").
 void showMeAround(BuildContext context) {
   context.go('/home');
@@ -216,12 +228,7 @@ class YouScreen extends ConsumerWidget {
             _AppGrid(entries: group.entries),
           ],
           const SizedBox(height: AppSpace.s28),
-          const _Group(
-            children: [
-              _Row(entry: youTidy),
-              _Row(entry: youSettings),
-            ],
-          ),
+          _Group(children: [for (final e in youTools) _Row(entry: e)]),
         ],
       ),
     );
