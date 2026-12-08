@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -82,7 +82,7 @@ class MoneyScreen extends ConsumerWidget {
               ],
               selected: period,
               onChanged: (p) {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 ref.read(moneyPeriodProvider.notifier).set(p);
               },
             ),
@@ -537,7 +537,7 @@ class _MoneyListsState extends State<_MoneyLists> {
           count: list.length,
           open: open,
           onTap: () {
-            HapticFeedback.selectionClick();
+            AscentHaptics.selectionClick();
             setState(() => open ? _open.remove(e.key) : _open.add(e.key));
           },
         ),
@@ -626,7 +626,7 @@ class _MoneyListsState extends State<_MoneyLists> {
                     ],
                     selected: _mode,
                     onChanged: (m) {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       setState(() => _mode = m);
                     },
                   ),

@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -64,7 +64,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
         await lib.editNote(e.id, title: _title.text, body: _body.text);
         if (_shelf != e.shelf) await lib.moveToShelf(e.id, _shelf);
       }
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       if (mounted) Navigator.of(context).pop();
     } on ArgumentError catch (e) {
       if (mounted) AscentSnackBar.error(context, message: '${e.message}');

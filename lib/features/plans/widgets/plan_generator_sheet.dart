@@ -1,7 +1,7 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -121,7 +121,7 @@ class _PlanGeneratorSheetState extends ConsumerState<PlanGeneratorSheet> {
                 'generated_${widget.kind.name}_${_now.microsecondsSinceEpoch}',
           );
       if (!mounted) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       Navigator.of(context).pop(id);
     } catch (e) {
       if (!mounted) return;

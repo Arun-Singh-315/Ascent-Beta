@@ -1,3 +1,4 @@
+import '../../../core/services/haptics.dart';
 import '../../../app/theme/ascent_tokens.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
@@ -12,7 +13,6 @@ import '../../../app/theme/shared_control_tokens.dart';
 import '../../../shared/widgets/schedule_picker.dart';
 import '../../../core/services/plan_collection_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../app/theme/glass_theme.dart';
@@ -210,7 +210,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
     );
     if (!mounted || action == null) return;
     if (action == 'remove') {
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       setState(() {
         _ignored.add(field);
         switch (field) {
@@ -358,7 +358,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
     final entries = PlanItemDraft.parseList(_text.text);
     if (entries.isEmpty) {
       setState(() => _error = 'Please enter an activity title');
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       return;
     }
     if (_saving) return;
@@ -413,7 +413,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
       final reminderIds = results.expand((r) => r.reminderIds).toList();
       // Persistence succeeded. Never repeat creation because device alerts fail.
       if (!mounted) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       _text.clear();
       _effectiveFocus.unfocus();
       setState(() {
@@ -763,7 +763,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
           hint: 'Add a thing',
           leadingIcon: AppIcons.add,
           onLeadingTap: () {
-            HapticFeedback.lightImpact();
+            AscentHaptics.lightImpact();
             NoteListButton.insertNextItem(_text);
             _effectiveFocus.requestFocus();
           },
@@ -784,7 +784,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
                   onTap: _saving
                       ? null
                       : () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(() => _isDailyStanding = !_isDailyStanding);
                         },
                   // A labelled chip, not a bare icon: "Daily" says what

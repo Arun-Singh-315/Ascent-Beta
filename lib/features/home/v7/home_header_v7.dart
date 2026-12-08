@@ -1,10 +1,10 @@
+import '../../../core/services/haptics.dart';
 import '../../calendar/your_days.dart';
 import '../../tour/feature_tour.dart';
 import '../../../shared/icons/app_icons.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -116,7 +116,7 @@ class _WeatherWord extends ConsumerWidget {
         key: const ValueKey('home_weather'),
         radius: 24,
         onTap: () {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           showWeatherForecastSheet(context);
         },
         child: ConstrainedBox(
@@ -196,7 +196,7 @@ class _ThemeToggle extends ConsumerWidget {
         key: const ValueKey('home_theme_toggle'),
         radius: 22,
         onTap: () {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           ref
               .read(themeModeProvider.notifier)
               .setThemeMode(dark ? ThemeMode.light : ThemeMode.dark);
@@ -341,7 +341,7 @@ class HomeCompactBar extends ConsumerWidget {
                         label: name,
                         selected: i == current,
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           onTab(i);
                         },
                       ),
@@ -531,7 +531,7 @@ class _DateChip extends StatelessWidget {
         key: const ValueKey('home_date'),
         borderRadius: BorderRadius.circular(999),
         onTap: () {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           showYourDays(context);
         },
         child: ConstrainedBox(

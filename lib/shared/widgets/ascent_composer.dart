@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'thought_format_bar.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
@@ -166,7 +167,7 @@ class _AscentComposerState extends State<AscentComposer> {
 
   void _send() {
     if (!_canSend) return;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     widget.onSend(widget.controller.text);
   }
 
@@ -175,7 +176,7 @@ class _AscentComposerState extends State<AscentComposer> {
       : field;
 
   void _checklist() {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     AscentComposer.insertChecklistItem(widget.controller);
     _focus.requestFocus();
   }
@@ -326,7 +327,7 @@ class _AscentComposerState extends State<AscentComposer> {
                                 : g.inkSecondary,
                             fill: widget.listening ? g.tonalBg : null,
                             onPressed: () {
-                              HapticFeedback.selectionClick();
+                              AscentHaptics.selectionClick();
                               widget.onMic!();
                             },
                           )

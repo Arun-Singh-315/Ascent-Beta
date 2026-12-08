@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/dimension_tokens.dart';
@@ -71,7 +71,7 @@ class AscentSegmentedControl<T> extends StatelessWidget {
   void _handleSelect(T value) {
     if (!enabled) return;
     if (value != selected) {
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       onChanged(value);
     }
   }

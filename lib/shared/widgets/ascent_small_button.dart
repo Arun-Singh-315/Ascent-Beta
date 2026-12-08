@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'ascent_press_feedback.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
@@ -120,7 +120,7 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
         onTapDown: enabled
             ? (_) {
                 // Felt as it goes down, like a real key.
-                HapticFeedback.lightImpact();
+                AscentHaptics.lightImpact();
                 setState(() => _down = true);
               }
             : null,

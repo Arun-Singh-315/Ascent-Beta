@@ -1,3 +1,4 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
@@ -22,7 +23,6 @@ import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'package:flutter/material.dart';
 import '../../../shared/widgets/swipe_hint.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -121,7 +121,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
       },
       confirmDismiss: (dir) async {
         if (dir == DismissDirection.startToEnd) {
-          HapticFeedback.lightImpact();
+          AscentHaptics.lightImpact();
           await completeActivityWithUndo(context, ref, activity);
           return false; // The row updates from the data stream.
         }
@@ -158,7 +158,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
           .read(taskDaoProvider)
           .getTaskProtection(activity.linkedTaskId!);
       if (protection != null) {
-        HapticFeedback.mediumImpact();
+        AscentHaptics.mediumImpact();
         if (mounted) await showPlanProtectionDialog(context, ref, protection);
         return false;
       }
@@ -219,7 +219,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
         );
         return;
       }
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       final now = DateTime.now();
       final tomorrow = DateTime(now.year, now.month, now.day + 1);
       final when = DateUtils.isSameDay(day, tomorrow)
@@ -254,7 +254,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
   }
 
   Future<void> _deleteWithUndo() async {
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     // Capture dependencies before the row disappears from its parent stream.
     final container = ProviderScope.containerOf(context, listen: false);
     final removed = activity;
@@ -390,7 +390,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                 return;
                               }
                               if (activity.isLockedUntilScheduled) {
-                                HapticFeedback.lightImpact();
+                                AscentHaptics.lightImpact();
                                 final timeStr = activity.scheduledTime != null
                                     ? DateFormat(
                                         'h:mm a',
@@ -403,7 +403,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                 );
                                 return;
                               }
-                              HapticFeedback.mediumImpact();
+                              AscentHaptics.mediumImpact();
                               if (isTimed) {
                                 AscentSnackBar.show(
                                   context,
@@ -524,7 +524,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                           onTap: isDone
                               ? null
                               : () async {
-                                  HapticFeedback.lightImpact();
+                                  AscentHaptics.lightImpact();
                                   if (isRunning || isPaused) {
                                     context.push('/focus');
                                     return;
@@ -651,7 +651,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                               color: g.inkMuted,
                             ),
                             onPressed: () async {
-                              HapticFeedback.lightImpact();
+                              AscentHaptics.lightImpact();
                               Task? task;
                               if (activity.linkedTaskId != null) {
                                 task = await ref
@@ -679,7 +679,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                             color: AppPalette.transparent,
                             child: AppTapArea(
                               onTap: () async {
-                                HapticFeedback.lightImpact();
+                                AscentHaptics.lightImpact();
                                 if (isRunning) {
                                   ref
                                       .read(timeTrackingProvider.notifier)
@@ -849,7 +849,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
       final target = activity;
       if (done || _completing) return;
       if (target.isLockedUntilScheduled) {
-        HapticFeedback.lightImpact();
+        AscentHaptics.lightImpact();
         final timeStr = target.scheduledTime != null
             ? DateFormat('h:mm a').format(target.scheduledTime!)
             : 'later';
@@ -864,7 +864,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
       final dao = ref.read(taskDaoProvider);
       final animate = !MediaQuery.disableAnimationsOf(context);
       setState(() => _completing = true);
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
       try {
         if (animate) {
           await Future<void>.delayed(const Duration(milliseconds: 180));
@@ -996,7 +996,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
     }
 
     Future<void> toggleTimer() async {
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       if (_timerActionBusy) return;
       setState(() => _timerActionBusy = true);
       try {
@@ -1052,7 +1052,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                   child: InkWell(
                     key: ValueKey('activity_scheduled_${activity.id}'),
                     onTap: () {
-                      HapticFeedback.lightImpact();
+                      AscentHaptics.lightImpact();
                       final timeStr = activity.scheduledTime != null
                           ? DateFormat('h:mm a').format(activity.scheduledTime!)
                           : 'later';
@@ -1162,7 +1162,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
             child: InkWell(
               key: ValueKey('activity_scheduled_${activity.id}'),
               onTap: () {
-                HapticFeedback.lightImpact();
+                AscentHaptics.lightImpact();
                 final timeStr = activity.scheduledTime != null
                     ? DateFormat('h:mm a').format(activity.scheduledTime!)
                     : 'later';
@@ -1564,7 +1564,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
               AppPill.action(
                 label: const Text('Done'),
                 onPressed: () async {
-                  HapticFeedback.mediumImpact();
+                  AscentHaptics.mediumImpact();
                   if (dueCheckIn.isRoutine) {
                     await ref
                         .read(planServiceProvider)
@@ -1594,7 +1594,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
               AppPill.action(
                 label: const Text('Later'),
                 onPressed: () async {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   final minutes = await showAscentActionMenu<int>(
                     context: context,
                     title: 'Ask me again in…',
@@ -1644,7 +1644,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
               AppPill.action(
                 label: const Text('Skip this time'),
                 onPressed: () async {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   if (dueCheckIn.isRoutine) {
                     await ref
                         .read(planServiceProvider)
@@ -1677,7 +1677,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
               AppPill.action(
                 label: const Text('Skip check-in'),
                 onPressed: () async {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   if (dueCheckIn.isRoutine) {
                     await ref
                         .read(planServiceProvider)

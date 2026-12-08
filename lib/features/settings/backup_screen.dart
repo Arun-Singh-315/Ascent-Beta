@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 
@@ -54,7 +55,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       return;
     }
     setState(() => _busy = true);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     try {
       final file = await _service.create(
         password: _protect ? _password.text.trim() : null,
@@ -127,7 +128,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         if (plain.existsSync()) await plain.delete();
         return;
       }
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
       await _service.stageRestore(plain);
       plain = null;
       await SystemNavigator.pop();

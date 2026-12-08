@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -248,7 +248,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           label: '${s.label} ${count(s)}',
                           isSelected: _status == s,
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            AscentHaptics.selectionClick();
                             setState(() => _status = _status == s ? null : s);
                           },
                         ),
@@ -472,7 +472,7 @@ Future<void> importLibraryFile(BuildContext context, WidgetRef ref) async {
         .read(libraryServiceProvider)
         .importFile(f.path!, name: f.name, shelf: shelf?.$1);
     if (!context.mounted) return;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final item = await ref.read(libraryServiceProvider).get(id);
     if (item != null && context.mounted) await openLibraryItem(context, item);
   } on ArgumentError catch (e) {

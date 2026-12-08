@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -122,7 +122,7 @@ class _MoneyTransactionsScreenState
                         label: label,
                         isSelected: _filter == f,
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(() => _filter = f);
                         },
                       ),
@@ -280,7 +280,7 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
   }
 
   Future<void> _remind(BuildContext context, WidgetRef ref, Recurring r) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final at = DateTime(
       r.next.year,
       r.next.month,

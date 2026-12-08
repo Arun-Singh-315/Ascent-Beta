@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../app/theme/chat_palette.dart';
 import '../../core/services/voice_input.dart';
@@ -176,7 +177,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   /// can finish typing before sending. Used by accelerator cards that need
   /// the user to supply the key detail (e.g. the thought text or promise).
   void _prefillText(String text) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     _textController.text = text;
     _textController.selection = TextSelection.collapsed(offset: text.length);
     _composerFocus.requestFocus();
@@ -216,7 +217,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     if (prompt.isEmpty || _isLoading) return;
     if (_listening) unawaited(_voice?.stop());
 
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     _textController.clear();
     setState(() => _isLoading = true);
 
@@ -694,8 +695,9 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   Future<RiyaResult?> _verifyWorkspaceCommand(RiyaCommand command) async {
     if (command.id == 'home.visibility') {
       final layout = ref.read(homeLayoutProvider);
-      if (layout.visible.contains(command.arguments['section']) !=
-          command.arguments['visible']) {
+      final section = homeSectionId('${command.arguments['section']}');
+      if (section == null ||
+          layout.visible.contains(section) != command.arguments['visible']) {
         return null;
       }
       return RiyaResult('Home visibility verified.', '/home');
@@ -709,19 +711,17 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       final layout = ref.read(homeLayoutProvider);
       if (command.id == 'home.layout') {
         return RiyaResult(
-          'Home: ${layout.order.where(layout.visible.contains).map((id) => homeSections[id]).join(', ')}. Quick capture stays available.',
+          'Home: ${layout.shown.map((id) => homeSections[id]).join(', ')}. Quick capture stays available.',
           '/home',
         );
       }
-      final section = args['section'] as String;
-      if (!homeSections.containsKey(section)) {
+      final section = homeSectionId(args['section'] as String);
+      if (section == null) {
         throw ArgumentError('Choose a supported Home card');
       }
-      final visible = {...layout.visible};
-      args['visible'] == true ? visible.add(section) : visible.remove(section);
       await ref
           .read(homeLayoutProvider.notifier)
-          .save(layout.copyWith(visible: visible));
+          .save(layout.show(section, args['visible'] == true));
       return RiyaResult(
         '${args['visible'] == true ? 'Showing' : 'Hidden'} ${homeSections[section]}. Records and services are unchanged.',
         '/home',
@@ -816,10 +816,10 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 } else if (val == 'companion' || val == 'tone') {
                   _showCompanionSelectorSheet(context, ref, name);
                 } else if (val == 'voice') {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   AscentSnackBar.show(context, message: 'Voice output toggled');
                 } else if (val == 'export') {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   AscentSnackBar.show(
                     context,
                     message: 'Conversation exported',
@@ -1091,7 +1091,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       isLoading: _isLoading,
                       onSubmitted: _handleSubmitted,
                       onPlusPressed: () {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         _showCompanionSelectorSheet(context, ref, name);
                       },
                     ),
@@ -1109,7 +1109,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     BuildContext context,
     String name,
   ) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final confirmed = await AscentDialog.confirm(
       context: context,
       title: 'Clear chat history?',
@@ -1129,7 +1129,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     WidgetRef ref,
     String currentName,
   ) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final customController = TextEditingController();
     showAscentSheet<void>(
       context: context,
@@ -1198,7 +1198,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                           currentName == 'Aria' ||
                           currentName == 'Riya',
                       onSelect: () {
-                        HapticFeedback.mediumImpact();
+                        AscentHaptics.mediumImpact();
                         ref
                             .read(assistantNameProvider.notifier)
                             .setName('Jarvis');
@@ -1213,7 +1213,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                         onPressed: () {
                           final trimmed = customController.text.trim();
                           if (trimmed.isNotEmpty) {
-                            HapticFeedback.mediumImpact();
+                            AscentHaptics.mediumImpact();
                             ref
                                 .read(assistantNameProvider.notifier)
                                 .setName(trimmed);
@@ -1225,7 +1225,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       onSubmitted: (val) {
                         final trimmed = val.trim();
                         if (trimmed.isNotEmpty) {
-                          HapticFeedback.mediumImpact();
+                          AscentHaptics.mediumImpact();
                           ref
                               .read(assistantNameProvider.notifier)
                               .setName(trimmed);
@@ -1543,7 +1543,7 @@ class _ConversationMessageBubbleState
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () async {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   await Clipboard.setData(ClipboardData(text: messageText));
                   if (context.mounted) {
                     AscentSnackBar.show(
@@ -1560,7 +1560,7 @@ class _ConversationMessageBubbleState
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   SharePlus.instance.share(ShareParams(text: messageText));
                 },
               ),
@@ -1579,7 +1579,7 @@ class _ConversationMessageBubbleState
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () async {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   if (_isSaved) {
                     if (!mounted) return;
                     AscentSnackBar.show(
@@ -1926,7 +1926,7 @@ class _ConversationMessageBubbleState
                 actionData: actionData,
                 buttonLabel: 'View',
                 onOpen: () {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   onOpenHub();
                 },
               ),
@@ -1943,7 +1943,7 @@ class _ConversationMessageBubbleState
                     color: Colors.transparent,
                     child: InkWell(
                       onTap: () {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         onSelectChip(chipText);
                       },
                       borderRadius: BorderRadius.circular(999),
@@ -2201,7 +2201,7 @@ class _SoftChatWelcomeState extends State<_SoftChatWelcome> {
                                   'ai_suggestion_${title.replaceAll(' ', '_')}',
                                 ),
                                 onTap: () {
-                                  HapticFeedback.lightImpact();
+                                  AscentHaptics.lightImpact();
                                   widget.onSelectPrompt(title);
                                 },
                                 borderRadius: BorderRadius.circular(16),

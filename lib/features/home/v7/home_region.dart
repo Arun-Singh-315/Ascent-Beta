@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/providers/appearance_provider.dart';
 
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/calm_blue_palette.dart';
@@ -8,18 +11,25 @@ import 'home_airy.dart';
 
 /// A Home section: a clean white card (graphite at night) with round
 /// corners and a soft shadow, floating on the page with room around it.
-class HomeRegion extends StatelessWidget {
+///
+/// Padding and the gap below follow the person's Home density unless the
+/// caller sets them.
+class HomeRegion extends ConsumerWidget {
   const HomeRegion({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(18),
-    this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 24),
+    this.padding,
+    this.margin,
     this.soft = false,
+    this.tight = false,
   });
 
   final Widget child;
-  final EdgeInsetsGeometry padding;
-  final EdgeInsetsGeometry margin;
+  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry? margin;
+
+  /// A smaller gap below, for cards that stack as one group.
+  final bool tight;
 
   /// A whisper of blue inside, for the one thing that should stand out.
   final bool soft;
@@ -31,11 +41,19 @@ class HomeRegion extends StatelessWidget {
   static Color solid(BuildContext context) => context.tokens.surface;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final density = ref.watch(appearanceProvider.select((a) => a.density));
     return Padding(
-      padding: margin,
+      padding:
+          margin ??
+          EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            tight ? (density.gap * 2 / 3).roundToDouble() : density.gap,
+          ),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: soft
@@ -54,7 +72,10 @@ class HomeRegion extends StatelessWidget {
                   ),
                 ],
         ),
-        child: Padding(padding: padding, child: child),
+        child: Padding(
+          padding: padding ?? EdgeInsets.all(density.padding),
+          child: child,
+        ),
       ),
     );
   }

@@ -1,6 +1,6 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:drift/drift.dart' show Value;
@@ -31,7 +31,7 @@ class PlanProgressCard extends ConsumerWidget {
     WidgetRef ref,
     PlanProgress p,
   ) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final db = ref.read(databaseProvider);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -84,7 +84,7 @@ class PlanProgressCard extends ConsumerWidget {
     PlanAdjustment a,
     String done,
   ) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final service = ref.read(planCollectionServiceProvider);
     try {
       final undo = await applyAdjustment(service, collectionId, a);

@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -142,7 +142,7 @@ Future<void> _toggleCheckIn(
   Reminder? existing,
 ) async {
   final db = ref.read(databaseProvider);
-  HapticFeedback.selectionClick();
+  AscentHaptics.selectionClick();
   if (existing != null) {
     await db.reminderDao.updateReminder(
       ReminderTableCompanion(
@@ -372,7 +372,7 @@ class _GoalRow extends ConsumerWidget {
       case 'edit':
         await _goalForm(context, ref, goal: goal);
       case 'delete':
-        HapticFeedback.mediumImpact();
+        AscentHaptics.mediumImpact();
         final dao = ref.read(databaseProvider).financeDao;
         await dao.deleteSavingsGoal(goal.id);
         if (context.mounted) {
@@ -581,7 +581,7 @@ Future<void> _moveForm(
         await (db.update(db.savingsGoalTable)
               ..where((g) => g.id.equals(goal.id)))
             .write(SavingsGoalTableCompanion(savedAmount: drift.Value(next)));
-        HapticFeedback.lightImpact();
+        AscentHaptics.lightImpact();
         return true;
       },
     ),

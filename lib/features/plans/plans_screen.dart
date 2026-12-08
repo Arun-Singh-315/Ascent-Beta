@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -56,7 +56,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     if (text.trim().isEmpty) return;
     FocusScope.of(context).unfocus();
     final template = planFromSentence(text.trim(), DateTime.now());
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final id = await showPlanTemplateSheet(context, template);
     if (id == null || !mounted) return;
     _describe.clear();
@@ -76,7 +76,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
   }
 
   Future<void> _generate(PlanKind kind) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final id = await showPlanGeneratorSheet(context, kind);
     if (id == null || !mounted) return;
     setState(() => _status = 'active');
@@ -84,7 +84,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
   }
 
   Future<void> _startTemplate(PlanTemplate template) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final id = await showPlanTemplateSheet(context, template);
     if (id == null || !mounted) return;
     setState(() => _status = 'active');

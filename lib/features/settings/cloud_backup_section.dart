@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 
@@ -78,7 +79,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
       throw const CloudException('Enter your email, e.g. name@example.com.');
     }
     await _cloud.sendCode(email);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     if (mounted) setState(() => _codeSentTo = email);
   });
 
@@ -88,7 +89,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
       throw const CloudException('Enter the 6-digit code from the email.');
     }
     await _cloud.verifyCode(_codeSentTo!, code);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     if (!mounted) return;
     setState(() {
       _codeSentTo = null;
@@ -99,7 +100,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
 
   Future<void> _upload() => _run(() async {
     await ref.read(cloudBackupServiceProvider).upload(_password.text);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     ref
       ..invalidate(cloudBackupsProvider)
       ..invalidate(backupListProvider);

@@ -1,6 +1,6 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../../app/theme/color_tokens.dart';
 import '../../../app/theme/home_design.dart';
 import '../../../app/theme/shared_control_tokens.dart';
@@ -162,7 +162,7 @@ class HomeSectionArrowButton extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: () {
-            HapticFeedback.selectionClick();
+            AscentHaptics.selectionClick();
             onTap();
           },
           child: Container(

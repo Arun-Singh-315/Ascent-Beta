@@ -1,3 +1,4 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/utils/thought_format.dart';
 import '../../../shared/widgets/thought_rich_text.dart';
@@ -109,7 +110,7 @@ class ThoughtDetailSheet extends ConsumerWidget {
     }
 
     Future<void> copy() async {
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       await Clipboard.setData(
         ClipboardData(
           text: ThoughtFormat.plain(displayContent(thought.content)),
@@ -121,7 +122,7 @@ class ThoughtDetailSheet extends ConsumerWidget {
     }
 
     Future<void> togglePriority() async {
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       try {
         await dao.setContent(
           thought.id,

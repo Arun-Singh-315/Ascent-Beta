@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/brand_palette.dart';
@@ -29,7 +29,7 @@ import '../../shared/widgets/schedule_picker.dart';
 /// at 6 pm) and shown as a live preview the user can adjust before saving.
 /// Saving shows "N saved" with Undo, which removes exactly what was created.
 Future<void> showCaptureSheet(BuildContext context, {String initial = ''}) {
-  HapticFeedback.selectionClick();
+  AscentHaptics.selectionClick();
   return showAscentSheet<void>(
     context: context,
     builder: (_) => CaptureSheet(initial: initial),
@@ -171,7 +171,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
       ],
     );
     if (kind == null || kind == draft.kind || !mounted) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     _kindOverrides[_lines[index]] = kind;
     _reparse();
   }
@@ -179,7 +179,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
   void _useAlternative(int index) {
     final alt = _drafts[index].alternative;
     if (alt == null) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     _kindOverrides[_lines[index]] = alt;
     _reparse();
   }
@@ -213,7 +213,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
         _drafts,
         requestId: '${DateTime.now().microsecondsSinceEpoch}',
       );
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       if (receipt.reminderIds.isNotEmpty) {
         ReminderAlertSync.device(
           db,

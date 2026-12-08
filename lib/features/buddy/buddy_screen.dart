@@ -1,7 +1,7 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -61,7 +61,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
 
   Future<void> _send(BuddyConversation c, String text) async {
     if (text.trim().isEmpty || _busy) return;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     _input.clear();
     setState(() {
       _busy = true;

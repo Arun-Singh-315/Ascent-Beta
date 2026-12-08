@@ -1,3 +1,4 @@
+import '../../core/providers/appearance_provider.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
@@ -95,7 +96,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     if (router == null) return;
 
     if (hasValidProfile) {
-      router.go(NotificationService.consumePendingDestination() ?? '/home');
+      router.go(
+        NotificationService.consumePendingDestination() ??
+            ref.read(appearanceProvider).startScreen.route,
+      );
     } else {
       router.go('/onboarding');
     }

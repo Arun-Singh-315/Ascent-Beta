@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/glass_theme.dart';
@@ -60,7 +60,7 @@ class LiveSessionBar extends ConsumerWidget {
       key: ValueKey('live_session_bar_${session.id}'),
       direction: DismissDirection.horizontal,
       onDismissed: (_) {
-        HapticFeedback.lightImpact();
+        AscentHaptics.lightImpact();
         notifier.dismissFloatingBar();
       },
       child: Padding(
@@ -133,7 +133,7 @@ class LiveSessionBar extends ConsumerWidget {
                       color: g.ink,
                     ),
                     onPressed: () {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       s.isRunning
                           ? notifier.pauseSession()
                           : notifier.resumeSession();
@@ -168,7 +168,7 @@ Future<void> _confirmComplete(
     icon: AppIcons.checkCircleOutline,
   );
   if (ok != true) return;
-  HapticFeedback.lightImpact();
+  AscentHaptics.lightImpact();
   await ref.read(timeTrackingProvider.notifier).completeSession();
   if (context.mounted) {
     AscentSnackBar.show(context, message: 'Session saved');

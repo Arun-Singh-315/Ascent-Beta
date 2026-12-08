@@ -1,5 +1,5 @@
+import '../../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -53,7 +53,7 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
     setState(() => _busy = true);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     try {
       await action();
     } catch (_) {
@@ -316,7 +316,7 @@ class _SessionNow extends ConsumerWidget {
             ? AscentSmallButtonStyle.inverse
             : AscentSmallButtonStyle.filled,
         onPressed: () {
-          HapticFeedback.lightImpact();
+          AscentHaptics.lightImpact();
           s.isPaused ? tracker.resumeSession() : tracker.pauseSession();
         },
       ),

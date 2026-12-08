@@ -1,3 +1,4 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
@@ -41,7 +42,7 @@ class _VaultItemDetailSheetState extends State<VaultItemDetailSheet> {
   bool _revealSecrets = false;
 
   void _copy(BuildContext context, String text, String label) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     Clipboard.setData(ClipboardData(text: text));
     AscentSnackBar.show(context, message: '$label copied to clipboard', duration: const Duration(seconds: 2));
   }

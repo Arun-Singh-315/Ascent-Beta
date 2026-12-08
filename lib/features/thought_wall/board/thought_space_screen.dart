@@ -1,7 +1,7 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -89,7 +89,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
       return;
     }
     setState(() => _saving = true);
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     try {
       await ref
           .read(thoughtDaoProvider)

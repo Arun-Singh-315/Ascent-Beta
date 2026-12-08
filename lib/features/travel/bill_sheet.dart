@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -151,7 +151,7 @@ class _BillSheetState extends ConsumerState<BillSheet> {
             if (_money(e.value.text) != null) e.key: _money(e.value.text)!,
         },
       );
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       if (widget.visitId != null) await travel.settleVisit(widget.visitId!);
       if (!mounted) return;
       final root = Navigator.of(context, rootNavigator: true).context;
@@ -335,7 +335,7 @@ class _WhatStep extends StatelessWidget {
                 iconColor: KindTints.of(c.name, dark: dark),
                 isSelected: category == c,
                 onTap: () {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   onCategory(c);
                 },
               ),
@@ -358,7 +358,7 @@ class _WhatStep extends StatelessWidget {
                   label: p.name,
                   isSelected: paidBy == p.id,
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    AscentHaptics.selectionClick();
                     onPayer(p.id);
                   },
                 ),
@@ -425,7 +425,7 @@ class _SplitStep extends StatelessWidget {
                 icon: ids.contains(p.id) ? AppIcons.check : null,
                 isSelected: ids.contains(p.id),
                 onTap: () {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   onShare(p.id);
                 },
               ),
@@ -447,7 +447,7 @@ class _SplitStep extends StatelessWidget {
                 label: m.label,
                 isSelected: mode == m,
                 onTap: () {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   onMode(m);
                 },
               ),

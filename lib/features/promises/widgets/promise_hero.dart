@@ -1,6 +1,6 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/surface_tokens.dart';
@@ -28,9 +28,9 @@ Future<void> answerPromise(
   final service = ref.read(promiseServiceProvider);
   final when = day ?? DateTime.now();
   if (result == 'kept') {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
   } else {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
   }
   try {
     await service.checkIn(view.id, result, day: when);
@@ -511,7 +511,7 @@ class _Actions extends ConsumerWidget {
             label: 'Undo',
             compact: true,
             onPressed: () {
-              HapticFeedback.selectionClick();
+              AscentHaptics.selectionClick();
               service.clearCheckIn(view.id, DateTime.now());
             },
           ),

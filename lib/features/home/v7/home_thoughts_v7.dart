@@ -1,6 +1,6 @@
+import '../../../core/services/haptics.dart';
 import '../../../shared/widgets/thought_rich_text.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -88,7 +88,7 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
         ThoughtTableCompanion.insert(content: text),
       );
       if (!mounted) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       _text.clear();
       AscentSnackBar.show(
         context,

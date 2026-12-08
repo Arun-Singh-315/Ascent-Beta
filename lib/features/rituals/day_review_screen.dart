@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -47,7 +47,7 @@ class _DayReviewScreenState extends ConsumerState<DayReviewScreen> {
   Future<void> _toTomorrow(List<TodayActivityItem> items) async {
     if (_moving) return;
     setState(() => _moving = true);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final dao = ref.read(taskDaoProvider);
     try {
       final moved = await dao.moveManyToDay([
@@ -74,7 +74,7 @@ class _DayReviewScreenState extends ConsumerState<DayReviewScreen> {
   }
 
   Future<void> _promise(String id, String result) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     try {
       final service = ref.read(promiseServiceProvider);
       await service.checkIn(id, result);
@@ -87,7 +87,7 @@ class _DayReviewScreenState extends ConsumerState<DayReviewScreen> {
   }
 
   void _close() {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     ref.read(ritualSeenProvider.notifier).mark(DayRitual.eveningReview);
     Navigator.of(context).maybePop();
   }

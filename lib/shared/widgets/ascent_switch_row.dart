@@ -1,7 +1,7 @@
+import '../../core/services/haptics.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/dimension_tokens.dart';
 import '../../app/theme/glass_theme.dart';
@@ -62,10 +62,10 @@ class _AscentSwitchRowState extends State<AscentSwitchRow> {
         await result;
         if (mounted) {
           setState(() => _internalBusy = false);
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
         }
       } else {
-        HapticFeedback.selectionClick();
+        AscentHaptics.selectionClick();
       }
     } catch (_) {
       if (mounted) {

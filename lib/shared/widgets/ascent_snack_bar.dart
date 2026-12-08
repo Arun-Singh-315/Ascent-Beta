@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/dimension_tokens.dart';
 import '../../app/theme/glass_theme.dart';
@@ -66,7 +66,7 @@ class AscentSnackBar {
     VoidCallback? onAction,
     bool isError = false,
   }) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final messenger = ScaffoldMessenger.of(context);
     // Queue feedback so a later message cannot erase an available Undo
     // action; but a new Undo replaces a plain message at once, so it is
@@ -103,7 +103,7 @@ class AscentSnackBar {
                 label: actionLabel,
                 textColor: g.actionInk,
                 onPressed: () {
-                  HapticFeedback.mediumImpact();
+                  AscentHaptics.mediumImpact();
                   onAction();
                 },
               )
@@ -168,9 +168,9 @@ class AscentSnackBar {
     VoidCallback? onUndo,
     Duration duration = const Duration(milliseconds: 2800),
   }) {
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     Future<void>.delayed(const Duration(milliseconds: 140), () {
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
     });
 
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -215,7 +215,7 @@ class AscentSnackBar {
                 label: 'Undo',
                 textColor: g.actionInk,
                 onPressed: () {
-                  HapticFeedback.mediumImpact();
+                  AscentHaptics.mediumImpact();
                   onUndo();
                 },
               )

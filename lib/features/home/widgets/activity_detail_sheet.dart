@@ -1,3 +1,4 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/glass_theme.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
@@ -12,7 +13,6 @@ import 'package:ascent/shared/widgets/ascent_sheet.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -307,7 +307,7 @@ void showActivityDetailDialog(
                 activity.isLockedUntilScheduled
                     ? FilledButton.icon(
                         onPressed: () {
-                          HapticFeedback.lightImpact();
+                          AscentHaptics.lightImpact();
                           Navigator.of(ctx).pop();
                           final timeStr = activity.scheduledTime != null
                               ? DateFormat(
@@ -342,7 +342,7 @@ void showActivityDetailDialog(
                       )
                     : FilledButton(
                         onPressed: () async {
-                          HapticFeedback.mediumImpact();
+                          AscentHaptics.mediumImpact();
                           Navigator.of(ctx).pop();
                           final isTimedItem =
                               activity.kind == ActivityKind.duration ||

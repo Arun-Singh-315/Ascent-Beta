@@ -1,7 +1,7 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import '../../../shared/widgets/swipe_hint.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -56,7 +56,7 @@ class ThingsRow extends ConsumerWidget {
   }
 
   Future<void> _toggleTimer(BuildContext context, WidgetRef ref) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     try {
       final tracker = ref.read(timeTrackingProvider.notifier);
       if (item.status == TodayActivityStatus.inProgress) {
@@ -123,7 +123,7 @@ class ThingsRow extends ConsumerWidget {
         onTap: done || locked || !item.canComplete
             ? null
             : () {
-                HapticFeedback.lightImpact();
+                AscentHaptics.lightImpact();
                 completeActivityWithUndo(context, ref, item);
               },
         child: SizedBox(
@@ -278,7 +278,7 @@ class ThingsRow extends ConsumerWidget {
       },
       confirmDismiss: (dir) async {
         if (dir == DismissDirection.startToEnd) {
-          HapticFeedback.lightImpact();
+          AscentHaptics.lightImpact();
           await completeActivityWithUndo(context, ref, item);
         } else {
           await showActivityActions(context, ref, item);

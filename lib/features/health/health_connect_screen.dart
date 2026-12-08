@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -166,7 +166,7 @@ class HealthConnectScreen extends ConsumerWidget {
                 icon: AppIcons.openInNew,
                 expanded: true,
                 onPressed: () {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   ref.read(healthConnectProvider).open();
                 },
               ),

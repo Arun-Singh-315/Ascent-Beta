@@ -82,8 +82,24 @@ class AscentTextStyles {
   /// 14.5 · Inter 400 — row titles: to-dos, reminders, doses.
   static TextStyle get row => _inter(16, FontWeight.w400, height: 1.3);
 
-  /// 13.5 · Inter 400 · 1.4 — a thought, written like a message.
-  static TextStyle get thought => _inter(15, FontWeight.w400, height: 1.4);
+  /// Thoughts in the bundled book serif (Source Serif 4) instead of Inter,
+  /// the person's choice in Make it yours. Set by the app root.
+  static bool thoughtSerif = false;
+
+  /// The book serif for thoughts, at the given size.
+  static TextStyle thoughtBook(double size, {double height = 1.45}) =>
+      TextStyle(
+        fontFamily: 'SourceSerif4',
+        fontSize: size + 0.5,
+        fontWeight: FontWeight.w400,
+        height: height,
+      );
+
+  /// 15 · Inter 400 · 1.4 — a thought, written like a message (or the book
+  /// serif when the person chose it).
+  static TextStyle get thought => thoughtSerif
+      ? thoughtBook(15)
+      : _inter(15, FontWeight.w400, height: 1.4);
 
   /// 12 · Inter 400 · tabular — meta and units ("9:00 · 45 min").
   static TextStyle get meta =>
@@ -442,7 +458,12 @@ class AppTypography {
   // DM Sans like the rest of the app (CLAUDE.md §3.2: serif only in the
   // book reader), a touch larger and airier for easy reading.
   static TextStyle thoughtContent({Color? color, TextDecoration? decoration}) =>
-      GoogleFonts.inter(
+      AscentTextStyles.thoughtSerif
+      ? AscentTextStyles.thoughtBook(
+          15.5,
+          height: 1.5,
+        ).copyWith(color: color, decoration: decoration)
+      : GoogleFonts.inter(
         fontSize: 15.5,
         fontWeight: FontWeight.w400,
         height: 1.5,

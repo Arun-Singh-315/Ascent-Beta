@@ -1,7 +1,7 @@
+import '../../../core/services/haptics.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_navigation.dart';
@@ -50,7 +50,7 @@ class HomeAskPill extends ConsumerWidget {
               key: const ValueKey('home_ask'),
               borderRadius: radius,
               onTap: () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 showCaptureSheet(context);
               },
               child: Padding(
@@ -101,7 +101,7 @@ class HomeAskPill extends ConsumerWidget {
                           key: const ValueKey('home_ask_assistant'),
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            AscentHaptics.selectionClick();
                             context.open(AscentTabs.assistant);
                           },
                           child: Container(
@@ -304,7 +304,7 @@ class _AppIcon extends StatelessWidget {
         key: ValueKey('home_app_${shortcut.id}'),
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           context.open(shortcut.route);
         },
         child: AscentPressFeedback(

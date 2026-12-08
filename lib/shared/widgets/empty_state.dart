@@ -1,8 +1,8 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/color_tokens.dart';
 import 'ascent_button.dart';
@@ -238,7 +238,7 @@ class _StarterChip extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
-            HapticFeedback.selectionClick();
+            AscentHaptics.selectionClick();
             starter.onTap();
           },
           child: ConstrainedBox(

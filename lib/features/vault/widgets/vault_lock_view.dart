@@ -1,6 +1,6 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/glass_theme.dart';
 import '../../../app/theme/surface_tokens.dart';
@@ -59,7 +59,7 @@ class _VaultLockViewState extends ConsumerState<VaultLockView> {
     );
     if (!mounted) return;
     if (success) {
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
       ref.read(vaultSessionUnlockedProvider.notifier).unlock();
       widget.onUnlocked?.call();
     }
@@ -67,7 +67,7 @@ class _VaultLockViewState extends ConsumerState<VaultLockView> {
 
   void _onDigitPressed(String digit) {
     if (_enteredPin.length >= 6) return;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     setState(() {
       _enteredPin += digit;
       _errorMessage = null;
@@ -86,7 +86,7 @@ class _VaultLockViewState extends ConsumerState<VaultLockView> {
           if (_enteredPin == _confirmPin) {
             _savePin(_enteredPin);
           } else {
-            HapticFeedback.heavyImpact();
+            AscentHaptics.heavyImpact();
             setState(() {
               _errorMessage = 'PINs did not match. Start over.';
               _enteredPin = '';
@@ -105,7 +105,7 @@ class _VaultLockViewState extends ConsumerState<VaultLockView> {
   Future<void> _savePin(String pin) async {
     final security = ref.read(vaultSecurityServiceProvider);
     await security.setMasterPin(pin);
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     if (!mounted) return;
     ref.read(vaultSessionUnlockedProvider.notifier).unlock();
     widget.onUnlocked?.call();
@@ -116,11 +116,11 @@ class _VaultLockViewState extends ConsumerState<VaultLockView> {
     final verified = await security.verifyPin(pin);
     if (!mounted) return;
     if (verified) {
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
       ref.read(vaultSessionUnlockedProvider.notifier).unlock();
       widget.onUnlocked?.call();
     } else {
-      HapticFeedback.heavyImpact();
+      AscentHaptics.heavyImpact();
       setState(() {
         _errorMessage = 'Incorrect PIN';
         _enteredPin = '';
@@ -130,7 +130,7 @@ class _VaultLockViewState extends ConsumerState<VaultLockView> {
 
   void _onBackspace() {
     if (_enteredPin.isEmpty) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       _enteredPin = _enteredPin.substring(0, _enteredPin.length - 1);
       _errorMessage = null;

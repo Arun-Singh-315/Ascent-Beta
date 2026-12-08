@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
@@ -363,7 +364,7 @@ class _LiquidBackButton extends StatelessWidget {
           child: AppTapArea(
             customBorder: const CircleBorder(),
             onTap: () {
-              HapticFeedback.lightImpact();
+              AscentHaptics.lightImpact();
               if (onPressed != null) {
                 onPressed!();
               } else if (context.canPop()) {

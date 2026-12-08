@@ -1,9 +1,9 @@
+import '../../../core/services/haptics.dart';
 import 'home_empty.dart';
 import '../../money/add_transaction_sheet.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 
@@ -121,9 +121,8 @@ class _Panel extends StatelessWidget {
     // The same frame as every Home section; the feature colour lives only
     // in the panel's icon tile, so Home reads as one calm page.
     child: HomeRegion(
-      margin: _Unpadded.of(context)
-          ? EdgeInsets.zero
-          : const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      margin: _Unpadded.of(context) ? EdgeInsets.zero : null,
+      tight: true,
       child: child,
     ),
   );
@@ -310,7 +309,7 @@ class _WaterPanelState extends ConsumerState<_WaterPanel> {
   Future<void> _log(int ml) async {
     if (_saving) return;
     setState(() => _saving = true);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final dao = ref.read(waterDaoProvider);
     try {
       final id = await dao.addWater(ml);
@@ -473,7 +472,7 @@ class _MedicinePanel extends ConsumerWidget {
     MedicineLog dose,
     String name,
   ) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final service = ref.read(medicineServiceProvider);
     await service.toggleDose(dose.id, true);
     if (!context.mounted) return;
@@ -490,7 +489,7 @@ class _MedicinePanel extends ConsumerWidget {
     WidgetRef ref,
     List<MedicineLog> due,
   ) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final service = ref.read(medicineServiceProvider);
     await service.setDoses([for (final d in due) d.id], true);
     if (!context.mounted) return;

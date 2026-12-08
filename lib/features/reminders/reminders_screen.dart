@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/app_navigation.dart';
 import '../../shared/widgets/ascent_dialog.dart';
@@ -18,7 +19,6 @@ import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../core/notifications/reminder_alert_sync.dart';
 import '../../core/providers/settings_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
@@ -228,7 +228,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         ),
       );
       _quick.clear();
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       try {
         await ReminderAlertSync.device(db).sync(ids: [id], onlyPending: true);
       } catch (_) {}
@@ -323,7 +323,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () async {
-                HapticFeedback.lightImpact();
+                AscentHaptics.lightImpact();
                 await NotificationService.instance.requestPermissions();
                 await _checkNotificationPermission();
                 if (_notificationsEnabled) await _syncAlerts();
@@ -356,7 +356,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           tooltip: 'Calendar',
           icon: const Icon(AppIcons.calendarMonth),
           onPressed: () {
-            HapticFeedback.selectionClick();
+            AscentHaptics.selectionClick();
             context.push('/calendar');
           },
         ),
@@ -425,7 +425,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                             ],
                             selected: _selectedTab,
                             onChanged: (val) {
-                              HapticFeedback.selectionClick();
+                              AscentHaptics.selectionClick();
                               setState(() => _selectedTab = val);
                             },
                           ),
@@ -549,7 +549,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                       ],
                       selected: _selectedTab,
                       onChanged: (val) {
-                        HapticFeedback.selectionClick();
+                        AscentHaptics.selectionClick();
                         setState(() => _selectedTab = val);
                       },
                     ),
@@ -779,7 +779,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             color: e.$3,
             collapsed: collapsed,
             onTap: () {
-              HapticFeedback.selectionClick();
+              AscentHaptics.selectionClick();
               setState(() {
                 if (collapsed) {
                   _collapsedSections.remove(e.$1);
@@ -795,7 +795,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             key: const ValueKey('reminders_overdue_more'),
             label: 'Show $e more overdue',
             onTap: () {
-              HapticFeedback.selectionClick();
+              AscentHaptics.selectionClick();
               setState(() => _overdueExpanded = true);
             },
           );
@@ -877,7 +877,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                   child: InkResponse(
                     onTap: reminder.isActive
                         ? () {
-                            HapticFeedback.mediumImpact();
+                            AscentHaptics.mediumImpact();
                             _finishReminder(reminder);
                           }
                         : null,

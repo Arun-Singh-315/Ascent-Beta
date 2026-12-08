@@ -1,10 +1,10 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import '../../app/router.dart' show rootNavigatorKey;
 import '../tour/feature_tour.dart';
 import '../../core/providers/settings_provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_navigation.dart';
@@ -294,7 +294,7 @@ class _AppIcon extends StatelessWidget {
           key: ValueKey('you_row_${entry.route}'),
           borderRadius: AppGeometry.roundedr12,
           onTap: () {
-            HapticFeedback.selectionClick();
+            AscentHaptics.selectionClick();
             context.open(entry.route);
           },
           child: Padding(
@@ -410,7 +410,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         key: ValueKey('you_row_${entry.route}'),
         onTap: () {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           context.open(entry.route);
         },
         child: ConstrainedBox(

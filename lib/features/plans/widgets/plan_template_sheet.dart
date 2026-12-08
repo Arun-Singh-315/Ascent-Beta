@@ -1,6 +1,6 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -57,12 +57,12 @@ class _PlanTemplateSheetState extends ConsumerState<PlanTemplateSheet> {
       initialTime: _steps[i].time,
     );
     if (picked == null || !mounted) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() => _steps[i] = _steps[i].copyWith(time: picked));
   }
 
   void _toggleRepeat(int i) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final s = _steps[i];
     setState(
       () => _steps[i] = s.copyWith(
@@ -94,7 +94,7 @@ class _PlanTemplateSheetState extends ConsumerState<PlanTemplateSheet> {
                 'template_${widget.template.id}_${now.microsecondsSinceEpoch}',
           );
       if (!mounted) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       Navigator.of(context).pop(id);
     } catch (e) {
       if (!mounted) return;
@@ -267,7 +267,7 @@ class _PlanTemplateSheetState extends ConsumerState<PlanTemplateSheet> {
               key: ValueKey('plan_step_on_$i'),
               value: s.enabled,
               onChanged: (v) {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 setState(() => _steps[i] = s.copyWith(enabled: v));
               },
             ),

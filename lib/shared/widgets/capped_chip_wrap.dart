@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'app_chip.dart';
 
@@ -104,7 +104,7 @@ class _CappedChipWrapState extends State<CappedChipWrap> {
                   label: 'Show less',
                   icon: AppIcons.keyboardArrowUp,
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    AscentHaptics.selectionClick();
                     setState(() => _expanded = false);
                   },
                 ),
@@ -179,7 +179,7 @@ class _CappedChipWrapState extends State<CappedChipWrap> {
             label: '+$hiddenCount more',
             icon: AppIcons.add,
             onTap: () {
-              HapticFeedback.selectionClick();
+              AscentHaptics.selectionClick();
               setState(() => _expanded = true);
             },
           ),

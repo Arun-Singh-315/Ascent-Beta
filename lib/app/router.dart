@@ -17,6 +17,8 @@ import '../features/you/you_screen.dart';
 import 'app_navigation.dart';
 import '../features/settings/phone_access_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/settings/make_it_yours_screen.dart';
+import '../features/home/home_layout_screen.dart';
 import '../features/settings/backup_screen.dart';
 import '../features/focus/focus_screen.dart';
 import '../features/reminders/reminders_screen.dart';
@@ -63,6 +65,8 @@ class AscentRoutes {
   static const more = '/more';
   static const you = AscentTabs.you;
   static const settings = '/settings';
+  static const appearance = '/appearance';
+  static const homeLayout = '/home-layout';
   static const backup = '/backup';
   static const phoneAccess = '/phone-access';
   static const promises = '/promises';
@@ -312,6 +316,16 @@ final ascentRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.settings,
       builder: (context, state) => const SettingsScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.appearance,
+      builder: (context, state) => const MakeItYoursScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.homeLayout,
+      builder: (context, state) => const HomeLayoutScreen(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

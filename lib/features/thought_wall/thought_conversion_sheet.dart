@@ -1,10 +1,10 @@
+import '../../core/services/haptics.dart';
 import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../app/theme/glass_theme.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
@@ -122,7 +122,7 @@ class _ThoughtConversionSheetState extends State<ThoughtConversionSheet> {
         }
       }
       if (!mounted) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       AscentSnackBar.show(
         context,
         message: message,
@@ -399,7 +399,7 @@ class _ThoughtConversionSheetState extends State<ThoughtConversionSheet> {
                     onPressed: _saving
                         ? null
                         : () {
-                            HapticFeedback.selectionClick();
+                            AscentHaptics.selectionClick();
                             Navigator.pop(context);
                           },
                   ),

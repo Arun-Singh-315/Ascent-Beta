@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -52,7 +52,7 @@ class _HomeWidgetsScreenState extends ConsumerState<HomeWidgetsScreen> {
   }
 
   Future<void> _add(HomeWidgetKind k) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final ok = await ref.read(homeWidgetPinsProvider).pin(k);
     if (!mounted) return;
     if (!ok) {

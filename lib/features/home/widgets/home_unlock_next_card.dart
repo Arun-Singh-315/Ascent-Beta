@@ -1,5 +1,5 @@
+import '../../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/brand_palette.dart';
@@ -156,7 +156,7 @@ class _Card extends ConsumerWidget {
                   label: 'Not now',
                   compact: true,
                   onPressed: () {
-                    HapticFeedback.selectionClick();
+                    AscentHaptics.selectionClick();
                     _hideFor(ref, 3);
                   },
                 ),
@@ -165,7 +165,7 @@ class _Card extends ConsumerWidget {
                   label: 'Turn on ${spec.title}',
                   compact: true,
                   onPressed: () async {
-                    HapticFeedback.lightImpact();
+                    AscentHaptics.lightImpact();
                     final notifier = ref.read(
                       unlockedFeaturesProvider.notifier,
                     );

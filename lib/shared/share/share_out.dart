@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -37,7 +38,7 @@ ShareOut shareOut = DeviceShareOut();
 
 /// Straight to WhatsApp; falls back to the share sheet when it's missing.
 Future<void> shareToWhatsApp(String text, {String? subject}) async {
-  HapticFeedback.lightImpact();
+  AscentHaptics.lightImpact();
   if (!await shareOut.whatsapp(text)) {
     await shareOut.sheet(text, subject: subject);
   }
@@ -64,7 +65,7 @@ Future<void> showShareMenu(
     case 'whatsapp':
       await shareToWhatsApp(text, subject: subject);
     case 'more':
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       await shareOut.sheet(text, subject: subject);
     case 'copy':
       await Clipboard.setData(ClipboardData(text: text));

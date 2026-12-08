@@ -1,9 +1,9 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../plans/widgets/plan_generator_sheet.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -38,7 +38,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
 
   Future<void> _activatePlan() async {
     if (_isSaved || _isSaving) return;
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() => _isSaving = true);
 
     try {
@@ -261,7 +261,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
             const SizedBox(height: 4),
             GestureDetector(
               onTap: () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 setState(() => _isExpanded = !_isExpanded);
               },
               child: Text(
@@ -334,7 +334,7 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
 
   Future<void> _activatePlan() async {
     if (_isSaved || _isSaving) return;
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() => _isSaving = true);
 
     try {

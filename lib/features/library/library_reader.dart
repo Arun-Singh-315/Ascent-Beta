@@ -1,8 +1,8 @@
+import '../../core/services/haptics.dart';
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -115,7 +115,7 @@ class _LibraryReaderState extends ConsumerState<LibraryReader> {
   }
 
   Future<void> _finish(LibraryItemRow item) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     await ref
         .read(libraryServiceProvider)
         .setStatus(item.id, LibraryStatus.done);

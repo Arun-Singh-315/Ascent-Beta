@@ -1,8 +1,8 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/selection_tick.dart';
 import 'package:flutter/material.dart';
 import '../../../app/theme/mindspace_palette.dart';
-import 'package:flutter/services.dart';
 
 import '../../../app/theme/color_tokens.dart';
 import '../../../app/theme/shared_control_tokens.dart';
@@ -488,7 +488,7 @@ class _BoardCardState extends State<BoardCard>
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   setState(() => _expanded = !_expanded);
                 },
                 child: Container(

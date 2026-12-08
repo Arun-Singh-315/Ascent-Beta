@@ -1,259 +1,144 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../home/home_zone.dart';
 import 'settings_provider.dart';
 
-export '../home/home_zone.dart';
-
 const homeLayoutPreferenceKey = 'ascent_home_layout_v1';
+
+/// The cards a person can show, hide and order on Home, below the header
+/// and Now (which always stay at the top), in the default order.
 const homeSections = <String, String>{
+  'apps': 'Your apps',
+  'things': 'Things',
+  'thoughts': 'Thoughts',
+  'life': 'Life',
   'promises': 'Promises',
-  'streak': 'Study streak',
-  'reminders': 'Upcoming reminders',
-  'today': 'Today',
-  'life': 'Daily rhythm',
-  'mind': 'Mindspace',
-  'money': 'Quick expense',
-  'checkin': 'Daily check-in',
-  'vault': 'Ascent Vault',
-};
-const homeTools = <String, String>{
-  'medicine': 'Medicine',
-  'hydration': 'Water',
-};
-const homeShortcutRoutes = <String, String>{
-  'assistant': 'Assistant',
-  'plans': 'Plans',
-  'today': 'Today',
-  'thought-wall': 'Mindspace',
-  'reminders': 'Reminders',
-  'money': 'Money',
-  'focus': 'Focus',
-  'medicine': 'Medicine',
-  'hydration': 'Water',
+  'travel': 'Travel',
+  'checkin': 'Evening check-in',
   'vault': 'Vault',
 };
 
-/// What paints Home's background (Day Page). Zones is the default: each
-/// zone gets its own soft tint, and the colour change divides the sections.
-enum HomeBackground { zones, doodle, sky, plain }
+/// One line on what each card shows, for Customize Home.
+const homeSectionHints = <String, String>{
+  'apps': 'A row of shortcuts to the features you use',
+  'things': 'Today’s to-dos, activities and reminders',
+  'thoughts': 'Your latest thoughts and a place to write',
+  'life': 'Water, medicine, money and the rest of your day',
+  'promises': 'The promise you made yourself today',
+  'travel': 'A trip that is on or coming up',
+  'checkin': 'How the day went, after 5 pm',
+  'vault': 'A quick way into your secure notes and cards',
+};
 
-enum HomeDensity { comfortable, compact }
+/// Older names for the same cards, so saved layouts and the assistant's
+/// "hide mind on home" keep working.
+const homeSectionAliases = <String, String>{
+  'today': 'things',
+  'mind': 'thoughts',
+  'thought': 'thoughts',
+  'shortcuts': 'apps',
+};
 
-/// The Now zone (header, capture, Now card, Needs you) can't be hidden.
-const fixedHomeZones = {HomeZone.now};
-
-/// Default zone tint strength (0.3–1).
-const defaultZoneStrength = 0.7;
+/// The section id for [name] (an id or an older alias), or null.
+String? homeSectionId(String name) {
+  final id = homeSectionAliases[name] ?? name;
+  return homeSections.containsKey(id) ? id : null;
+}
 
 class HomeLayout {
-  HomeLayout({
-    required List<String> order,
-    required Set<String> visible,
-    required Set<String> tools,
-    Set<String> compact = const {},
-    List<String> shortcuts = const [],
-    List<HomeZone> zones = HomeZone.values,
-    Set<HomeZone> hiddenZones = const {},
-    this.background = HomeBackground.zones,
-    double zoneStrength = defaultZoneStrength,
-    this.density = HomeDensity.comfortable,
-    this.changeThroughDay = true,
-  }) : order = List.unmodifiable(order),
-       visible = Set.unmodifiable(visible),
-       tools = Set.unmodifiable(tools),
-       compact = Set.unmodifiable(compact),
-       shortcuts = List.unmodifiable(shortcuts),
-       zones = List.unmodifiable(_completeZones(zones)),
-       hiddenZones = Set.unmodifiable(hiddenZones.difference(fixedHomeZones)),
-       zoneStrength = zoneStrength.clamp(0.3, 1.0).toDouble();
+  HomeLayout({required List<String> order, required Set<String> visible})
+    : order = List.unmodifiable(_complete(order)),
+      visible = Set.unmodifiable(visible.where(homeSections.containsKey));
+
+  /// Every section exactly once, top to bottom.
   final List<String> order;
-  final Set<String> visible, tools, compact;
-  final List<String> shortcuts;
+  final Set<String> visible;
 
-  /// Zone order, top to bottom. Always holds every zone exactly once, with
-  /// Now first.
-  final List<HomeZone> zones;
-  final Set<HomeZone> hiddenZones;
-  final HomeBackground background;
-  final double zoneStrength;
-  final HomeDensity density;
+  /// Shown sections, in order.
+  List<String> get shown => order.where(visible.contains).toList();
 
-  /// Lift a zone that is live right now (a running session, a due dose)
-  /// without changing the saved order.
-  final bool changeThroughDay;
-
-  /// Zones Home shows, in order.
-  List<HomeZone> get visibleZones =>
-      zones.where((z) => !hiddenZones.contains(z)).toList();
-
-  static List<HomeZone> _completeZones(List<HomeZone> zones) {
-    final seen = <HomeZone>{HomeZone.now};
+  static List<String> _complete(List<String> order) {
+    final seen = <String>{};
     return [
-      HomeZone.now,
-      for (final z in zones)
-        if (seen.add(z)) z,
-      for (final z in HomeZone.values)
-        if (seen.add(z)) z,
+      for (final id in order)
+        if (homeSections.containsKey(id) && seen.add(id)) id,
+      for (final id in homeSections.keys)
+        if (seen.add(id)) id,
     ];
   }
 
   factory HomeLayout.defaults() => HomeLayout(
-    order: [
-      'mind',
-      'today',
-      ...homeSections.keys.where((id) => id != 'mind' && id != 'today'),
-    ],
-    visible: {
-      'promises',
-      'streak',
-      'reminders',
-      'today',
-      'life',
-      'mind',
-      'vault',
-    },
-    tools: homeTools.keys.toSet(),
-    shortcuts: const ['focus', 'hydration', 'assistant', 'vault'],
+    order: homeSections.keys.toList(),
+    visible: const {'apps', 'things', 'thoughts', 'life', 'promises', 'travel'},
   );
-  HomeLayout copyWith({
-    List<String>? order,
-    Set<String>? visible,
-    Set<String>? tools,
-    Set<String>? compact,
-    List<String>? shortcuts,
-    List<HomeZone>? zones,
-    Set<HomeZone>? hiddenZones,
-    HomeBackground? background,
-    double? zoneStrength,
-    HomeDensity? density,
-    bool? changeThroughDay,
-  }) => HomeLayout(
-    order: order ?? this.order,
-    visible: visible ?? this.visible,
-    tools: tools ?? this.tools,
-    compact: compact ?? this.compact,
-    shortcuts: shortcuts ?? this.shortcuts,
-    zones: zones ?? this.zones,
-    hiddenZones: hiddenZones ?? this.hiddenZones,
-    background: background ?? this.background,
-    zoneStrength: zoneStrength ?? this.zoneStrength,
-    density: density ?? this.density,
-    changeThroughDay: changeThroughDay ?? this.changeThroughDay,
-  );
-  Map<String, dynamic> toJson() => {
-    'version': 2,
-    'order': order,
-    'visible': visible.toList(),
-    'tools': tools.toList(),
-    'compact': compact.toList(),
-    'shortcuts': shortcuts,
-    'zones': [for (final z in zones) z.name],
-    'hiddenZones': [for (final z in hiddenZones) z.name],
-    'background': background.name,
-    'zoneStrength': zoneStrength,
-    'density': density.name,
-    'changeThroughDay': changeThroughDay,
-  };
 
-  /// Which zones a version 1 layout hid, read from its section switches.
-  /// Only switches that were on by default count as a choice; an empty v1
-  /// Home stays as bare as the person made it.
-  static Set<HomeZone> _hiddenFromV1(Set<String> visible) {
-    if (visible.isEmpty) {
-      return HomeZone.values.toSet().difference(fixedHomeZones);
-    }
-    return {
-      if (!visible.contains('today')) HomeZone.plan,
-      if (!visible.contains('promises') && !visible.contains('streak'))
-        HomeZone.keep,
-      if (!visible.contains('mind')) HomeZone.mind,
-      if (!visible.contains('life')) HomeZone.care,
-    };
+  HomeLayout copyWith({List<String>? order, Set<String>? visible}) =>
+      HomeLayout(order: order ?? this.order, visible: visible ?? this.visible);
+
+  HomeLayout show(String id, bool on) =>
+      copyWith(visible: on ? {...visible, id} : ({...visible}..remove(id)));
+
+  /// Moves [id] one place up (-1) or down (+1) among the shown sections,
+  /// so a hidden one in between never makes a move look like nothing.
+  HomeLayout move(String id, int by) {
+    final shownNow = shown;
+    final at = shownNow.indexOf(id);
+    final to = at + by;
+    if (at < 0 || to < 0 || to >= shownNow.length) return this;
+    final other = shownNow[to];
+    final next = [...order];
+    final a = next.indexOf(id), b = next.indexOf(other);
+    next[a] = other;
+    next[b] = id;
+    return copyWith(order: next);
   }
 
-  static T _enum<T extends Enum>(List<T> values, Object? name, T fallback) =>
-      values.firstWhere((v) => v.name == name, orElse: () => fallback);
+  Map<String, dynamic> toJson() => {
+    'version': 3,
+    'order': order,
+    'visible': visible.toList(),
+  };
 
   factory HomeLayout.fromJson(Map<String, dynamic> json) {
     final version = json['version'];
-    if ((version != 1 && version != 2) ||
-        json['order'] is! List ||
-        json['visible'] is! List ||
-        json['tools'] is! List) {
+    final rawOrder = json['order'], rawVisible = json['visible'];
+    if (rawOrder is! List ||
+        rawVisible is! List ||
+        rawOrder.any((id) => id is! String) ||
+        rawVisible.any((id) => id is! String)) {
       throw const FormatException('Invalid Home layout');
     }
-    List<String> known(Object? value, Map<String, String> registry) {
-      if (value is! List || value.any((id) => id is! String)) {
-        throw const FormatException('Invalid layout IDs');
-      }
-      return value.cast<String>().where(registry.containsKey).toSet().toList();
-    }
+    final order = rawOrder.cast<String>();
+    final visible = rawVisible.cast<String>().toSet();
+    if (version == 3) return HomeLayout(order: order, visible: visible);
+    if (version == 1 || version == 2) return _fromOld(json, visible);
+    throw const FormatException('Invalid Home layout');
+  }
 
-    final order = known(json['order'], homeSections);
-    final savedOrder = (json['order'] as List).cast<dynamic>();
-    final isExistingWithoutVault = !savedOrder.contains('vault');
-    final isExistingWithoutPromises = !savedOrder.contains('promises');
-    final parsedVisible = known(json['visible'], homeSections).toSet();
-    var visible = parsedVisible;
-    // Migrate older active layouts without overriding explicit hidden choices
-    // or turning an intentionally empty Home back into a populated one.
-    if (parsedVisible.isNotEmpty) {
-      if (isExistingWithoutVault) visible = {...visible, 'vault'};
-      // Promises arrived later: show them once to existing layouts too.
-      if (isExistingWithoutPromises) visible = {...visible, 'promises'};
-    }
-
-    final rawShortcuts = json['shortcuts'];
-    final parsedShortcuts = (rawShortcuts == null)
-        ? const ['focus', 'hydration', 'assistant', 'vault']
-        : known(rawShortcuts, homeShortcutRoutes).take(4).toList();
-
-    List<HomeZone> zoneList(Object? raw) => raw is List
-        ? [
-            for (final name in raw)
-              for (final z in HomeZone.values)
-                if (z.name == name) z,
-          ]
-        : const [];
-    final strength = json['zoneStrength'];
-
+  /// Layouts saved before v3. Only Promises, the check-in and Vault were
+  /// ever honoured by Home then, so only those choices carry over; the rest
+  /// stay as people saw them (shown).
+  static HomeLayout _fromOld(Map<String, dynamic> json, Set<String> visible) {
+    final shortcuts = json['shortcuts'];
+    final vaultAsShortcut =
+        shortcuts == null || (shortcuts is List && shortcuts.contains('vault'));
+    final hadPromises = (json['order'] as List).contains('promises');
     return HomeLayout(
-      order: [
-        ...order,
-        ...homeSections.keys.where((id) => !order.contains(id)),
-      ],
-      visible: visible,
-      tools: known(json['tools'], homeTools).toSet(),
-      compact: known(
-        json['compact'] ?? [],
-        homeSections,
-      ).where((id) => id == 'today' || id == 'mind').toSet(),
-      shortcuts: parsedShortcuts,
-      zones: version == 2 ? zoneList(json['zones']) : HomeZone.values,
-      hiddenZones: version == 2
-          ? zoneList(json['hiddenZones']).toSet()
-          : _hiddenFromV1(parsedVisible),
-      background: _enum(
-        HomeBackground.values,
-        json['background'],
-        HomeBackground.zones,
-      ),
-      zoneStrength: strength is num ? strength.toDouble() : defaultZoneStrength,
-      density: _enum(
-        HomeDensity.values,
-        json['density'],
-        HomeDensity.comfortable,
-      ),
-      changeThroughDay: json['changeThroughDay'] is bool
-          ? json['changeThroughDay'] as bool
-          : true,
+      order: homeSections.keys.toList(),
+      visible: {
+        'apps',
+        'things',
+        'thoughts',
+        'life',
+        'travel',
+        if (visible.contains('promises') || !hadPromises) 'promises',
+        if (visible.contains('checkin')) 'checkin',
+        if (visible.contains('vault') && !vaultAsShortcut) 'vault',
+      },
     );
   }
 }
 
 class HomeLayoutNotifier extends Notifier<HomeLayout> {
-  bool _saving = false;
   @override
   HomeLayout build() {
     final raw = ref
@@ -267,38 +152,15 @@ class HomeLayoutNotifier extends Notifier<HomeLayout> {
     return HomeLayout.defaults();
   }
 
+  /// Applies [layout] at once and saves it on this phone.
   Future<void> save(HomeLayout layout) async {
-    if (_saving) throw StateError('A layout save is already in progress');
-    final validated = HomeLayout.fromJson(layout.toJson());
-    _saving = true;
-    try {
-      final prefs = ref.read(sharedPreferencesProvider);
-      final json = jsonEncode(validated.toJson());
-      if (!await prefs.setString(homeLayoutPreferenceKey, json) ||
-          prefs.getString(homeLayoutPreferenceKey) != json) {
-        throw StateError('Your layout could not be saved');
-      }
-      state = validated;
-    } finally {
-      _saving = false;
-    }
+    state = layout;
+    await ref
+        .read(sharedPreferencesProvider)
+        .setString(homeLayoutPreferenceKey, jsonEncode(layout.toJson()));
   }
 }
 
 final homeLayoutProvider = NotifierProvider<HomeLayoutNotifier, HomeLayout>(
   HomeLayoutNotifier.new,
 );
-
-/// The legacy flame preference is migrated on the first explicit layout save.
-final homeStreakVisibleProvider = Provider<bool>((ref) {
-  final layout = ref.watch(homeLayoutProvider);
-  final preferences = ref.watch(sharedPreferencesProvider);
-  final raw = preferences.getString(homeLayoutPreferenceKey);
-  if (raw != null) {
-    try {
-      HomeLayout.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-      return layout.visible.contains('streak');
-    } catch (_) {}
-  }
-  return true;
-});

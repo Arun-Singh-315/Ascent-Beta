@@ -1,8 +1,8 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/theme/glass_theme.dart';
@@ -39,7 +39,7 @@ Future<void> showPlanProtectionDialog(
     }
     return;
   }
-  HapticFeedback.mediumImpact();
+  AscentHaptics.mediumImpact();
   final g = context.glass;
 
   String titleText;
@@ -127,7 +127,7 @@ Future<void> showPlanProtectionDialog(
               child: AscentButton.tonal(
                 label: primaryLabel,
                 onPressed: () async {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   Navigator.pop(sheetContext);
 
                   final planService = ref.read(planServiceProvider);

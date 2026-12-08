@@ -1,7 +1,7 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -123,7 +123,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
   }
 
   void _spreadEvenly() {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final spanDays = _getSpanDays();
     final times = ['morning', 'afternoon', 'evening'];
 
@@ -142,7 +142,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
   void _addTask(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
 
     setState(() {
       final newIndex = _tasks.length;
@@ -160,7 +160,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
   }
 
   void _removeTask(int index) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     setState(() {
       _tasks.removeAt(index);
       _placements.remove(index);
@@ -205,7 +205,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
 
   Future<void> _handleCreatePlan() async {
     if (_tasks.isEmpty || _isCreating) return;
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() => _isCreating = true);
 
     try {
@@ -333,7 +333,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
           // Close (✕ on Step 1) or Back arrow on Steps 2-4
           InkWell(
             onTap: () {
-              HapticFeedback.selectionClick();
+              AscentHaptics.selectionClick();
               if (_currentStep == 0) {
                 Navigator.of(context).pop();
               } else {
@@ -483,7 +483,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
               icon: opt.$4,
               isSelected: _selectedSpan == opt.$1,
               onTap: () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 setState(() {
                   _selectedSpan = opt.$1;
                   _initializePlacements();
@@ -775,7 +775,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                     itemCount: _tasks.length,
                     // ignore: deprecated_member_use
                     onReorder: (oldIndex, newIndex) {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       setState(() {
                         if (oldIndex < newIndex) newIndex -= 1;
                         final item = _tasks.removeAt(oldIndex);
@@ -982,7 +982,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                                   label: dayLabels[dayIdx],
                                   isSelected: placement.days.contains(dayIdx),
                                   onTap: () {
-                                    HapticFeedback.selectionClick();
+                                    AscentHaptics.selectionClick();
                                     setState(() {
                                       if (placement.days.contains(dayIdx)) {
                                         if (placement.days.length > 1) {
@@ -1013,7 +1013,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                             dotColor: const Color(0xFFC99A3C), // soft gold
                             isSelected: placement.timeOfDay == 'morning',
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              AscentHaptics.selectionClick();
                               setState(() => placement.timeOfDay = 'morning');
                             },
                             c: c,
@@ -1027,7 +1027,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                             dotColor: const Color(0xFF3563E9), // dusk blue
                             isSelected: placement.timeOfDay == 'afternoon',
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              AscentHaptics.selectionClick();
                               setState(() => placement.timeOfDay = 'afternoon');
                             },
                             c: c,
@@ -1041,7 +1041,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                             dotColor: const Color(0xFF3E6DB5), // twilight blue
                             isSelected: placement.timeOfDay == 'evening',
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              AscentHaptics.selectionClick();
                               setState(() => placement.timeOfDay = 'evening');
                             },
                             c: c,
@@ -1260,7 +1260,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
     return Expanded(
       child: InkWell(
         onTap: () {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           setState(() => _reminderMode = mode);
         },
         borderRadius: BorderRadius.circular(10),
@@ -1402,7 +1402,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
             // Quiet "Back" button
             TextButton(
               onPressed: () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 setState(() => _currentStep--);
               },
               child: Text(
@@ -1424,7 +1424,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
             onPressed: _currentStep == 3
                 ? (_isCreating ? null : _handleCreatePlan)
                 : () {
-                    HapticFeedback.selectionClick();
+                    AscentHaptics.selectionClick();
                     setState(() => _currentStep++);
                   },
             style: FilledButton.styleFrom(

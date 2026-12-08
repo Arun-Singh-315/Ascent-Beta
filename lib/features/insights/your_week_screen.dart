@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -89,7 +89,7 @@ class _YourWeekScreenState extends ConsumerState<YourWeekScreen> {
   };
 
   void _move(int by) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() => _offset = (_offset + by).clamp(0, 52));
   }
 
@@ -185,7 +185,7 @@ class _YourWeekScreenState extends ConsumerState<YourWeekScreen> {
                             title: l.value,
                             subtitle: [name, ?l.detail, ?l.before].join(' · '),
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              AscentHaptics.selectionClick();
                               if (route == AscentTabs.things) {
                                 context.go(route);
                               } else {

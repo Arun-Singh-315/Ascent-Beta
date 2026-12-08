@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
 import 'money_activity.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -160,7 +160,7 @@ class _SmsCardState extends ConsumerState<_SmsCard> {
             ],
             selected: _days,
             onChanged: (v) {
-              HapticFeedback.selectionClick();
+              AscentHaptics.selectionClick();
               setState(() => _days = v);
             },
           ),

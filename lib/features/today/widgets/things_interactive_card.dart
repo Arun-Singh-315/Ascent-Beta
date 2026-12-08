@@ -1,6 +1,6 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -166,7 +166,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                   // Unpack Blueprint Toggle
                   InkWell(
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       setState(() => _isExpanded = !_isExpanded);
                     },
                     borderRadius: BorderRadius.circular(8),
@@ -217,7 +217,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                   ))
                     InkWell(
                       onTap: () {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         AddTransactionSheet.show(context);
                       },
                       borderRadius: BorderRadius.circular(8),
@@ -267,7 +267,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                       activity.status != TodayActivityStatus.done)
                     InkWell(
                       onTap: () async {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         final tracker = ref.read(timeTrackingProvider.notifier);
                         await tracker.switchToTask(
                           title: activity.title,
@@ -361,7 +361,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                       if (i > 0) const SizedBox(height: 6),
                       GestureDetector(
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(() {
                             if (_checkedSteps.contains(i)) {
                               _checkedSteps.remove(i);

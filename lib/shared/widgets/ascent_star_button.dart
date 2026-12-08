@@ -1,7 +1,7 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../app/theme/shared_control_tokens.dart';
 import 'ascent_snack_bar.dart';
 
@@ -21,7 +21,7 @@ class _AscentStarButtonState extends State<AscentStarButton> {
     setState(() => _busy = true);
     try {
       await widget.onChanged!(!widget.selected);
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
     } catch (_) {
       if (mounted) {
         AscentSnackBar.error(

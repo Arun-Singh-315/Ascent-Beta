@@ -1,6 +1,6 @@
+import '../services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/shared_control_tokens.dart';
@@ -99,7 +99,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
         ref.read(appLockProvider).isAuthenticating) {
       return;
     }
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       _error = false;
       _pin += value;
@@ -118,7 +118,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
         _pin = '';
       }
     });
-    if (!ok) HapticFeedback.heavyImpact();
+    if (!ok) AscentHaptics.heavyImpact();
   }
 
   Future<void> _biometric() async {

@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -314,7 +314,7 @@ Future<void> showTxnActions(
         ],
       );
       if (cat == null || !context.mounted) return;
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       final engine = await ref.read(finEngineProvider.future);
       await engine.setCategory(tx.id, cat);
       if (context.mounted) {
@@ -326,7 +326,7 @@ Future<void> showTxnActions(
         );
       }
     case 'delete':
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
       final dao = ref.read(databaseProvider).financeDao;
       await dao.deleteTransaction(tx.id);
       if (context.mounted) {

@@ -1,3 +1,4 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -184,7 +185,7 @@ class _CredCardVisualState extends State<CredCardVisual> {
 
   Future<void> _saveAndShareCardImage() async {
     if (_isExporting) return;
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() => _isExporting = true);
 
     try {
@@ -493,7 +494,7 @@ class _CredCardVisualState extends State<CredCardVisual> {
                 // Eye reveal toggle
                 TextButton.icon(
                   onPressed: () {
-                    HapticFeedback.lightImpact();
+                    AscentHaptics.lightImpact();
                     setState(() => _revealed = !_revealed);
                   },
                   icon: Icon(
@@ -515,7 +516,7 @@ class _CredCardVisualState extends State<CredCardVisual> {
                       icon: Icon(AppIcons.copy, size: 18, color: g.clay),
                       tooltip: 'Copy card number',
                       onPressed: () {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         Clipboard.setData(ClipboardData(text: widget.cardNumber.replaceAll(RegExp(r'\s+'), '')));
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(

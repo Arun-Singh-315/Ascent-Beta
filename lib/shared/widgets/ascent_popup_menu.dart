@@ -1,7 +1,7 @@
+import '../../core/services/haptics.dart';
 import 'app_text_field.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/dimension_tokens.dart';
 import '../../app/theme/glass_theme.dart';
@@ -215,12 +215,12 @@ class AscentPopupMenuButton<T> extends StatelessWidget {
         constraints: constraints,
         initialValue: initialValue,
         onOpened: () {
-          HapticFeedback.lightImpact();
+          AscentHaptics.lightImpact();
           onOpened?.call();
         },
         onCanceled: onCanceled,
         onSelected: (val) {
-          HapticFeedback.lightImpact();
+          AscentHaptics.lightImpact();
           onSelected?.call(val);
         },
         itemBuilder: itemBuilder,

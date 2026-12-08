@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
-import 'package:ascent/app/app_navigation.dart';
 import '../../core/theme/app_colors.dart';
 import 'widgets/home_content_transition.dart';
 import 'widgets/home_reveal.dart';
 import '../../core/providers/local_day_provider.dart';
 import '../../shared/widgets/skeleton_shimmer.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/ascent_button.dart';
 import '../../app/theme/surface_tokens.dart';
 
 import 'package:flutter/rendering.dart'
@@ -34,7 +34,7 @@ import 'v7/home_life_v7.dart';
 import 'v7/home_promise_v7.dart';
 import 'v7/home_things_v7.dart';
 import 'v7/home_thoughts_v7.dart';
-import 'home_customization_sheet.dart';
+import 'widgets/home_section_menu.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
 import 'widgets/home_feed_entrance.dart';
 import '../vault/widgets/vault_home_preview.dart';
@@ -74,14 +74,22 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
   final _headerCollapse = ValueNotifier<double>(0);
   double _expandedHeaderHeight = 280;
 
-  /// Sections the compact bar's tabs jump to, in order.
-  static const _tabNames = ['Now', 'Things', 'Thoughts', 'Life'];
+  /// Sections the compact bar's tabs can jump to.
+  static const _tabTitles = {
+    'now': 'Now',
+    'things': 'Things',
+    'thoughts': 'Thoughts',
+    'life': 'Life',
+  };
+
+  /// The tabs shown now: Now, then the jumpable sections in Home's order.
+  List<String> _tabIds = const ['now', 'things', 'thoughts', 'life'];
 
   /// Home's quick capture bar, hidden until its place is decided.
   static const _showCapture = false;
 
-  final _sectionKeys = List.generate(_tabNames.length, (_) => GlobalKey());
-  final _sectionTops = List<double?>.filled(_tabNames.length, null);
+  final _sectionKeys = {for (final id in _tabTitles.keys) id: GlobalKey()};
+  final _sectionTops = <String, double>{};
   final _tab = ValueNotifier<int>(0);
 
   /// Height of the compact bar below the top inset, so a jump lands the
@@ -116,12 +124,13 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
   void _spy() {
     if (!_homeScroll.hasClients) return;
     final offset = _homeScroll.offset;
-    for (final (i, key) in _sectionKeys.indexed) {
-      final top = _scrollTop(key);
-      if (top != null) _sectionTops[i] = top;
+    for (final MapEntry(:key, :value) in _sectionKeys.entries) {
+      final top = _scrollTop(value);
+      if (top != null) _sectionTops[key] = top;
     }
     var current = 0;
-    for (final (i, top) in _sectionTops.indexed) {
+    for (final (i, id) in _tabIds.indexed) {
+      final top = _sectionTops[id];
       if (top != null && top - offset <= _barHeight + 24) current = i;
     }
     if (_tab.value != current) _tab.value = current;
@@ -141,7 +150,8 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
 
   void _jumpTo(int i) {
     if (!_homeScroll.hasClients) return;
-    final top = _scrollTop(_sectionKeys[i]) ?? _sectionTops[i];
+    final id = _tabIds[i];
+    final top = _scrollTop(_sectionKeys[id]!) ?? _sectionTops[id];
     // Not measured yet (never scrolled to): head for the end; the spy
     // measures it on the way.
     final target = (top == null ? double.infinity : top - _barHeight + 8).clamp(
@@ -238,6 +248,12 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       if (mounted) _updateCompactHeader();
     });
     final layout = ref.watch(homeLayoutProvider);
+    final shown = layout.shown;
+    _tabIds = [
+      'now',
+      for (final id in shown)
+        if (_tabTitles.containsKey(id)) id,
+    ];
     ref.watch(localHourProvider);
 
     final c = context.c;
@@ -330,11 +346,16 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                     const HomeAskPill(),
                                   const SizedBox(height: AppSpace.s24),
                                   // Your features as soft 3D icons.
-                                  const HomeAppRow(),
-                                  const SizedBox(height: AppSpace.s24),
+                                  if (shown.contains('apps')) ...[
+                                    const HomeSectionMenu(
+                                      id: 'apps',
+                                      child: HomeAppRow(),
+                                    ),
+                                    const SizedBox(height: AppSpace.s24),
+                                  ],
                                   // What to do now, then the day in rings.
                                   KeyedSubtree(
-                                    key: _sectionKeys[0],
+                                    key: _sectionKeys['now'],
                                     child: const TourTarget(
                                       id: 'home_summary',
                                       child: Column(
@@ -356,76 +377,32 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
 
                           const SizedBox(height: AppSpace.s16),
 
-                          // The main features first: Things, then Thoughts,
-                          // then Life. Each appears once.
-                          KeyedSubtree(
-                            key: _sectionKeys[1],
-                            child: const HomeFeedEntrance(
-                              index: 1,
-                              child: HomeThingsSection(),
-                            ),
-                          ),
-                          KeyedSubtree(
-                            key: _sectionKeys[2],
-                            child: const HomeFeedEntrance(
-                              index: 2,
-                              child: HomeThoughtsSection(),
-                            ),
-                          ),
-                          KeyedSubtree(
-                            key: _sectionKeys[3],
-                            child: const HomeFeedEntrance(
-                              index: 4,
-                              child: HomeLifeSection(),
-                            ),
-                          ),
-                          // Your promise, on its own and light.
-                          if (layout.visible.contains('promises'))
-                            const HomeFeedEntrance(
-                              index: 5,
-                              child: HomePromiseSection(),
-                            ),
-
-                          // Below the main features: Travel. The week lives
-                          // behind the date chip at the top (Your days).
-                          const HomeFeedEntrance(
-                            index: 5,
-                            child: HomeTravelCard(),
-                          ),
+                          // Home's cards in the person's order (Your Home).
+                          for (final (i, id) in shown.indexed) ?_section(id, i),
 
                           PlanningNotificationHandler(
                             uri: widget.notificationUri,
                           ),
 
-                          for (final module in _buildContextualModules(
-                            context,
-                            layout,
-                          ))
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: module,
-                            ),
-
-                          if (layout.visible.isEmpty)
+                          if (shown.isEmpty)
                             EmptyState(
                               icon: AppIcons.dashboardCustomize,
                               title: 'Make this space yours',
-                              subtitle: 'Choose what belongs on your Home.',
-                              actionLabel: 'Open tools',
-                              onAction: () => context.open('/you'),
+                              subtitle:
+                                  'Choose the cards you want to see each day.',
+                              actionLabel: 'Choose cards',
+                              onAction: () => context.push('/home-layout'),
                             ),
 
                           // Suggests the next feature; comes and goes.
                           const HomeUnlockNextCard(),
 
                           Center(
-                            child: TextButton.icon(
+                            child: AscentButton.ghost(
                               key: const ValueKey('home_customize'),
-                              onPressed: () => showHomeCustomization(context),
-                              icon: const Icon(AppIcons.tune, size: 18),
-                              label: const Text('Customize Home'),
+                              onPressed: () => context.push('/home-layout'),
+                              icon: AppIcons.tune,
+                              label: 'Customize Home',
                             ),
                           ),
 
@@ -461,7 +438,9 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                             child: ValueListenableBuilder<int>(
                               valueListenable: _tab,
                               builder: (context, tab, _) => HomeCompactBar(
-                                tabs: _tabNames,
+                                tabs: [
+                                  for (final id in _tabIds) _tabTitles[id]!,
+                                ],
                                 current: tab,
                                 onTab: _jumpTo,
                               ),
@@ -503,27 +482,43 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
     );
   }
 
-  List<Widget> _buildContextualModules(
-    BuildContext context,
-    HomeLayout layout,
-  ) {
-    final modules = <Widget>[];
-    Widget spaced(Widget child) => Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: HomeReveal(child: HomeContentTransition(child: child)),
+  /// One of Home's cards, or null when it has nothing to show right now.
+  /// Keys follow the section, so a card keeps its state when it moves.
+  Widget? _section(String id, int index) {
+    Widget entrance(Widget child) => HomeSectionMenu(
+      id: id,
+      child: HomeFeedEntrance(index: index + 1, child: child),
     );
-    if (!_heavierModulesReady) return modules;
-    if (layout.visible.contains('checkin') &&
-        ref.watch(localHourProvider) >= 17) {
-      modules.add(spaced(const DailyCheckInCard()));
-    }
-    final unlocked = ref.watch(unlockedFeaturesProvider);
-    if (layout.visible.contains('vault') &&
-        unlocked.contains(AscentFeature.vault) &&
-        !layout.shortcuts.contains('vault')) {
-      modules.add(spaced(const VaultHomePreview()));
-    }
-    return modules;
+    Widget module(Widget child) => HomeSectionMenu(
+      id: id,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: HomeReveal(child: HomeContentTransition(child: child)),
+      ),
+    );
+    final jumpKey = _sectionKeys[id];
+    final Widget? card = switch (id) {
+      'things' => entrance(const HomeThingsSection()),
+      'thoughts' => entrance(const HomeThoughtsSection()),
+      'life' => entrance(const HomeLifeSection()),
+      'promises' => entrance(const HomePromiseSection()),
+      'travel' => entrance(const HomeTravelCard()),
+      'checkin'
+          when _heavierModulesReady && ref.watch(localHourProvider) >= 17 =>
+        module(const DailyCheckInCard()),
+      'vault'
+          when _heavierModulesReady &&
+              ref
+                  .watch(unlockedFeaturesProvider)
+                  .contains(AscentFeature.vault) =>
+        module(const VaultHomePreview()),
+      _ => null,
+    };
+    if (card == null) return null;
+    return KeyedSubtree(
+      key: jumpKey ?? ValueKey('home_section_$id'),
+      child: card,
+    );
   }
 }
 

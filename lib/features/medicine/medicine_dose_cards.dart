@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -127,7 +127,7 @@ class _MedicineDoseCardsState extends State<MedicineDoseCards> {
               now: now,
               open: _open[s] ?? s == current,
               onOpen: (v) {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 setState(() => _open[s] = v);
               },
               onToggle: widget.onToggle,
@@ -331,7 +331,7 @@ class _DoseCard extends StatelessWidget {
                           ? 'Take all ${due.length} medicines at $time'
                           : 'Take the $time medicine',
                       onPressed: () {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         onTakeAll(due);
                       },
                     ),
@@ -525,7 +525,7 @@ class _PillRow extends StatelessWidget {
                       ? null
                       : state == DoseState.later
                       ? () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           AscentSnackBar.show(
                             context,
                             message:
@@ -534,7 +534,7 @@ class _PillRow extends StatelessWidget {
                           );
                         }
                       : () {
-                          HapticFeedback.lightImpact();
+                          AscentHaptics.lightImpact();
                           onToggle();
                         },
                   child: SizedBox(

@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -171,7 +171,7 @@ class _PhoneAccessScreenState extends ConsumerState<PhoneAccessScreen>
   }
 
   Future<void> _turnOn(PhoneAccess a) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     // Money sources pick how far back to read, so they turn on there.
     if (a == PhoneAccess.sms || a == PhoneAccess.paymentAlerts) {
       await openMoneySources(context);

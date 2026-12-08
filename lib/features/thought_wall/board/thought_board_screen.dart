@@ -1,3 +1,4 @@
+import '../../../core/services/haptics.dart';
 import '../../promises/promise_sheet.dart';
 import '../../../shared/utils/thought_format.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
@@ -237,7 +238,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 
   /// Saves the clipboard text as a thought in one tap, with Undo.
   Future<void> _pasteAsThought() async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
     if (!mounted) return;
     if (text == null || text.isEmpty) {
@@ -367,7 +368,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   /// The full-page writer: carries over what you typed, saves through
   /// [_send] (spaces and #tags still work) and pins if you asked.
   Future<void> _writeMore() async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final r = await showThoughtWriter(context, initial: _input.text);
     if (r == null || !mounted) return;
     _input.text = r.text;
@@ -380,7 +381,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   Future<int?> _send() async {
     final raw = _input.text.trim();
     if (raw.isEmpty || _saving) return null;
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     final categories =
         ref.read(thoughtCategoriesStreamProvider).value ??
         ThoughtDao.builtInCategories;
@@ -454,7 +455,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   // Selection ---------------------------------------------------------------
 
   void _toggle(int id) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       if (!_selected.add(id)) _selected.remove(id);
       if (_selected.isEmpty) _selecting = false;
@@ -462,7 +463,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   }
 
   void _startSelecting(int id) {
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() {
       _selecting = true;
       _selected.add(id);
@@ -499,7 +500,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   }
 
   Future<void> _bring(List<Thought> thoughts) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final dao = ref.read(thoughtDaoProvider);
     try {
       final moved = await dao.carryToToday(thoughts.map((t) => t.id));
@@ -560,7 +561,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   ];
 
   void _startWith(String prompt) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     _input.text = '$prompt: ';
     _input.selection = TextSelection.collapsed(offset: _input.text.length);
     _focus.requestFocus();
@@ -568,7 +569,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 
   /// Undo-first (CLAUDE.md §1.8): bring everything over, offer Undo.
   Future<void> _bringAll() async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final dao = ref.read(thoughtDaoProvider);
     try {
       final previous = await dao.carryAllEarlierToToday();
@@ -811,7 +812,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       );
     }
     final gone = await dao.deleteThoughtForUndo(t.id);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     if (!mounted) return;
     AscentSnackBar.show(
       context,
@@ -828,7 +829,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 
   /// The space's own page: bulk paste, poster view, rename and delete.
   void _openSpace(String key) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     context.push(thoughtSpaceLocation(key));
   }
 
@@ -1122,7 +1123,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
               key: ValueKey('palace_drop_on_${t.id}'),
               onWillAcceptWithDetails: (d) {
                 final ok = d.data.id != t.id;
-                if (ok) HapticFeedback.selectionClick();
+                if (ok) AscentHaptics.selectionClick();
                 return ok;
               },
               onAcceptWithDetails: (d) => _groupWith(d.data, t),
@@ -1167,7 +1168,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         DismissDirection.endToStart: 0.35,
       },
       confirmDismiss: (dir) async {
-        HapticFeedback.lightImpact();
+        AscentHaptics.lightImpact();
         // The card springs back first; the panel or Undo bar follows.
         if (dir == DismissDirection.startToEnd) {
           unawaited(convertThoughtWithQuickAdd(context, ref, t));
@@ -1233,7 +1234,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 
   /// Files a dragged thought into a space, with Undo.
   Future<void> _dropInto(Thought t, SpacePick pick) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     await moveThoughtsToSpace(context, ref, [t], pick);
   }
 
@@ -1256,7 +1257,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     }) => DragTarget<Thought>(
       key: key,
       onWillAcceptWithDetails: (_) {
-        if (enabled) HapticFeedback.selectionClick();
+        if (enabled) AscentHaptics.selectionClick();
         return enabled;
       },
       onAcceptWithDetails: (d) => onDrop(d.data),

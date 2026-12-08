@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -70,11 +70,11 @@ class TidyUpScreen extends ConsumerWidget {
     TidySuggestion s,
   ) async {
     if (s.route != null) {
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       context.push(s.route!);
       return;
     }
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     try {
       final undo = await ref.read(tidyServiceProvider).apply(s);
       ref.invalidate(tidySuggestionsProvider);
@@ -95,7 +95,7 @@ class TidyUpScreen extends ConsumerWidget {
   }
 
   Future<void> _notNow(WidgetRef ref, TidySuggestion s) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     await ref.read(tidyServiceProvider).notNow(s);
     ref.invalidate(tidySuggestionsProvider);
   }

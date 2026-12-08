@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
@@ -65,7 +65,7 @@ class _StepFlowState extends State<StepFlow> {
   bool get _last => _i == widget.steps.length - 1;
 
   void _back() {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     if (_i == 0) {
       Navigator.of(context).maybePop();
       return;
@@ -78,11 +78,11 @@ class _StepFlowState extends State<StepFlow> {
     if (!widget.steps[_i].canContinue || widget.busy) return;
     FocusScope.of(context).unfocus();
     if (_last) {
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       widget.onFinish();
       return;
     }
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() => _i++);
   }
 

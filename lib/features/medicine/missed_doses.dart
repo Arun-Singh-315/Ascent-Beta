@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -120,7 +120,7 @@ class _MissedSheet extends ConsumerWidget {
     WidgetRef ref,
     List<MedicineLog> doses,
   ) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final service = ref.read(medicineServiceProvider);
     final ids = [for (final d in doses) d.id];
     try {
@@ -143,7 +143,7 @@ class _MissedSheet extends ConsumerWidget {
   /// Hides what's listed now (nothing is deleted; Medicine's history keeps
   /// every dose as not taken).
   Future<void> _clear(BuildContext context, WidgetRef ref) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final prefs = ref.read(sharedPreferencesProvider);
     final before = prefs.getString(missedDosesClearedKey);
     await prefs.setString(missedDosesClearedKey, _day.format(DateTime.now()));

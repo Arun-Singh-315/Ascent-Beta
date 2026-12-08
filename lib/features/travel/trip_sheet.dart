@@ -1,7 +1,7 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -104,7 +104,7 @@ class _TripSheetState extends ConsumerState<TripSheet> {
   void _addPeople() {
     final n = _person.text.trim();
     if (n.isEmpty) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       for (final part in n.split(',')) {
         if (part.trim().isNotEmpty) _people.add(_Person(part.trim()));
@@ -168,7 +168,7 @@ class _TripSheetState extends ConsumerState<TripSheet> {
         ],
         budget: _budgetValue,
       );
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       if (!mounted) return;
       final root = Navigator.of(context, rootNavigator: true).context;
       Navigator.of(context).pop();
@@ -344,7 +344,7 @@ class _WhereStep extends StatelessWidget {
                 label: label,
                 isSelected: days == d,
                 onTap: () {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   onDays(d);
                 },
               ),
@@ -439,7 +439,7 @@ class _PeopleStep extends StatelessWidget {
                         label: d.label,
                         isSelected: p.diet == d,
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           p.diet = d;
                           onChanged();
                         },
@@ -450,7 +450,7 @@ class _PeopleStep extends StatelessWidget {
                       icon: AppIcons.localDrink,
                       isSelected: p.drinks,
                       onTap: () {
-                        HapticFeedback.selectionClick();
+                        AscentHaptics.selectionClick();
                         p.drinks = !p.drinks;
                         onChanged();
                       },
@@ -492,7 +492,7 @@ class _BudgetStep extends StatelessWidget {
               label: rupees(v.toDouble()),
               isSelected: budget.text == '$v',
               onTap: () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 budget.text = '$v';
                 onChanged();
               },

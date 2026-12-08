@@ -1,9 +1,9 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/color_tokens.dart';
 import '../../app/theme/dimension_tokens.dart';
@@ -21,7 +21,7 @@ Future<T?> showAscentFrostedDialog<T>({
   Duration transitionDuration = const Duration(milliseconds: 280),
   bool useRootNavigator = true,
 }) {
-  HapticFeedback.lightImpact();
+  AscentHaptics.lightImpact();
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final effectiveBarrierColor =
       barrierColor ?? Color.fromRGBO(0, 0, 0, isDark ? 0.40 : 0.18);
@@ -132,7 +132,7 @@ class AscentDialog extends StatelessWidget {
     bool isDestructive = false,
     IconData? icon,
   }) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final barrierColor = Color.fromRGBO(0, 0, 0, isDark ? 0.56 : 0.38);
 
@@ -156,7 +156,7 @@ class AscentDialog extends StatelessWidget {
                 compact: true,
                 expanded: isLargeText,
                 onPressed: () {
-                  HapticFeedback.mediumImpact();
+                  AscentHaptics.mediumImpact();
                   Navigator.pop(ctx, true);
                 },
               )
@@ -165,7 +165,7 @@ class AscentDialog extends StatelessWidget {
                 compact: true,
                 expanded: isLargeText,
                 onPressed: () {
-                  HapticFeedback.mediumImpact();
+                  AscentHaptics.mediumImpact();
                   Navigator.pop(ctx, true);
                 },
               );
@@ -202,7 +202,7 @@ class AscentDialog extends StatelessWidget {
     String buttonLabel = 'Understood',
     IconData? icon,
   }) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final barrierColor = Color.fromRGBO(0, 0, 0, isDark ? 0.56 : 0.38);
 

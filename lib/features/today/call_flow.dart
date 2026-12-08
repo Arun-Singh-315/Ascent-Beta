@@ -1,8 +1,8 @@
+import '../../core/services/haptics.dart';
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -27,7 +27,7 @@ Future<void> callForTask(
   required String title,
   bool change = false,
 }) async {
-  HapticFeedback.lightImpact();
+  AscentHaptics.lightImpact();
   final db = ref.read(databaseProvider);
   final phone = ref.read(phoneContactsProvider);
   var who = change ? null : await db.taskDao.contactFor(taskId);
@@ -100,7 +100,7 @@ class _ChooseContactState extends ConsumerState<_ChooseContact> {
   }
 
   Future<void> _allow() async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     await ref.read(phoneContactsProvider).request();
     await _load();
   }

@@ -1,8 +1,8 @@
+import '../../../core/services/haptics.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../core/database/app_database.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -38,7 +38,7 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
 
   /// Long-press starts selecting with that row picked.
   void _startSelect(TodayActivityItem a) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       _selecting = true;
       _picked
@@ -48,7 +48,7 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
   }
 
   void _pick(TodayActivityItem a) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(
       () => _picked.contains(a.id) ? _picked.remove(a.id) : _picked.add(a.id),
     );
@@ -110,7 +110,7 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
   }
 
   Future<void> _deletePicked(List<TodayActivityItem> items) async {
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     final container = ProviderScope.containerOf(context, listen: false);
     final dao = ref.read(taskDaoProvider);
     for (final a in items) {
@@ -217,7 +217,7 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
 
   /// A starter becomes a real to-do for today, with Undo.
   Future<void> _addStarter(String title) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final dao = ref.read(taskDaoProvider);
     final now = DateTime.now();
     final id = await dao.insertTask(
@@ -406,7 +406,7 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
     onCheck: () {
       if (_selecting) return _pick(a);
       if (a.status == TodayActivityStatus.done) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       completeActivityWithUndo(context, ref, a);
     },
     onTap: () => _selecting ? _pick(a) : showActivityActions(context, ref, a),
@@ -435,7 +435,7 @@ class _ThingRow extends ConsumerWidget {
   final String? label;
 
   Future<void> _toggleTimer(BuildContext context, WidgetRef ref) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     try {
       final tracker = ref.read(timeTrackingProvider.notifier);
       if (item.status == TodayActivityStatus.inProgress) {

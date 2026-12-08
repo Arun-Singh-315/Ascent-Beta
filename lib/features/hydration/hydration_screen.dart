@@ -1,9 +1,9 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -102,7 +102,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                   onPressed: () async {
                     final newGoal = int.tryParse(_goalController.text.trim());
                     if (newGoal != null && newGoal > 0) {
-                      HapticFeedback.mediumImpact();
+                      AscentHaptics.mediumImpact();
                       await ref
                           .read(waterDaoProvider)
                           .setDailyWaterGoal(newGoal);
@@ -178,7 +178,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                       _customMlController.text.trim(),
                     );
                     if (amount != null && amount > 0) {
-                      HapticFeedback.mediumImpact();
+                      AscentHaptics.mediumImpact();
                       await ref.read(waterDaoProvider).addWater(amount);
                     }
                     if (ctx.mounted) Navigator.of(ctx).pop();
@@ -193,12 +193,12 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
   }
 
   void _logWater(int ml) async {
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     await ref.read(waterDaoProvider).addWater(ml);
   }
 
   void _undoLast() async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final logs = await ref.read(todayWaterLogsStreamProvider.future);
     if (logs.isNotEmpty) {
       await ref.read(waterDaoProvider).deleteWater(logs.first.id);
@@ -233,7 +233,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
           tooltip: 'Edit Daily Target',
           icon: Icon(AppIcons.settings, color: g.clay),
           onPressed: () {
-            HapticFeedback.lightImpact();
+            AscentHaptics.lightImpact();
             _showSetGoalDialog(targetMl);
           },
         ),
@@ -683,7 +683,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                                   ),
                                   tooltip: 'Delete Log',
                                   onPressed: () async {
-                                    HapticFeedback.lightImpact();
+                                    AscentHaptics.lightImpact();
                                     final dao = ref.read(waterDaoProvider);
                                     await dao.deleteWater(log.id);
                                     if (!context.mounted) return;
@@ -722,7 +722,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                               iconAtEnd: true,
                               compact: true,
                               onPressed: () {
-                                HapticFeedback.selectionClick();
+                                AscentHaptics.selectionClick();
                                 setState(() => _showAllLogs = !_showAllLogs);
                               },
                             ),

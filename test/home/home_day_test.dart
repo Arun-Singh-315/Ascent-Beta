@@ -1,6 +1,5 @@
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
-import 'package:ascent/core/providers/home_layout_provider.dart';
 import 'package:ascent/features/home/model/home_day.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -310,79 +309,6 @@ void main() {
       expect(d.today.total, 150);
       expect(d.rail.marks.length, 150);
       expect(sw.elapsedMilliseconds, lessThan(50));
-    });
-  });
-
-  group('Home layout v2', () {
-    test('round-trips every setting', () {
-      final layout = HomeLayout.defaults().copyWith(
-        zones: [HomeZone.mind, HomeZone.plan, HomeZone.money],
-        hiddenZones: {HomeZone.money},
-        background: HomeBackground.doodle,
-        zoneStrength: 0.5,
-        density: HomeDensity.compact,
-        changeThroughDay: false,
-      );
-      final back = HomeLayout.fromJson(layout.toJson());
-      expect(back.zones.first, HomeZone.now);
-      expect(back.zones.sublist(1, 4), [
-        HomeZone.mind,
-        HomeZone.plan,
-        HomeZone.money,
-      ]);
-      expect(back.zones.toSet(), HomeZone.values.toSet());
-      expect(back.hiddenZones, {HomeZone.money});
-      expect(back.background, HomeBackground.doodle);
-      expect(back.zoneStrength, 0.5);
-      expect(back.density, HomeDensity.compact);
-      expect(back.changeThroughDay, isFalse);
-      expect(back.visibleZones, isNot(contains(HomeZone.money)));
-    });
-
-    test('Now can never be hidden; strength stays in range', () {
-      final layout = HomeLayout.defaults().copyWith(
-        hiddenZones: {HomeZone.now, HomeZone.mind},
-        zoneStrength: 3,
-      );
-      expect(layout.hiddenZones, {HomeZone.mind});
-      expect(layout.zoneStrength, 1);
-    });
-
-    test('a saved v1 layout keeps what the person hid', () {
-      final v1 = HomeLayout.fromJson({
-        'version': 1,
-        'order': ['today', 'mind', 'life'],
-        'visible': ['today', 'promises'],
-        'tools': ['hydration'],
-      });
-      expect(v1.hiddenZones, {HomeZone.mind, HomeZone.care});
-      expect(v1.background, HomeBackground.zones);
-      expect(v1.zoneStrength, defaultZoneStrength);
-      expect(HomeLayout.fromJson(v1.toJson()).hiddenZones, v1.hiddenZones);
-    });
-
-    test('a bare v1 Home stays bare; defaults show every zone', () {
-      final bare = HomeLayout.fromJson({
-        'version': 1,
-        'order': <String>[],
-        'visible': <String>[],
-        'tools': <String>[],
-      });
-      expect(bare.visibleZones, [HomeZone.now]);
-      expect(HomeLayout.defaults().visibleZones, HomeZone.values);
-    });
-
-    test('unknown values fall back to defaults', () {
-      final json = HomeLayout.defaults().toJson()
-        ..['background'] = 'sparkles'
-        ..['density'] = 42
-        ..['zones'] = ['nope', 'mind']
-        ..['hiddenZones'] = ['nope'];
-      final layout = HomeLayout.fromJson(json);
-      expect(layout.background, HomeBackground.zones);
-      expect(layout.density, HomeDensity.comfortable);
-      expect(layout.zones[1], HomeZone.mind);
-      expect(layout.hiddenZones, isEmpty);
     });
   });
 }

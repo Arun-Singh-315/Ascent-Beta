@@ -1,10 +1,10 @@
+import '../../core/services/haptics.dart';
 import 'dart:io';
 
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -39,7 +39,7 @@ import 'travel_ui.dart';
 /// "I'm here": the place is saved at once and its story opens; the phone's
 /// location, place name and weather fill in while you look (never a wait).
 Future<void> showHereSheet(BuildContext context) {
-  HapticFeedback.selectionClick();
+  AscentHaptics.selectionClick();
   return _open(context, const PlaceStory(locate: true));
 }
 
@@ -147,7 +147,7 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
     _locating = true;
     final travel = ref.read(travelServiceProvider);
     final id = await travel.addVisit(name: 'New place', named: false);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     if (!mounted) return;
     setState(() => _id = id);
     final here = await ref.read(hereLocatorProvider).locate();
@@ -178,7 +178,7 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
               ? const Value.absent()
               : Value(widget.tripId),
         );
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     if (mounted) setState(() => _id = id);
   }
 
@@ -192,7 +192,7 @@ class _PlaceStoryState extends ConsumerState<PlaceStory> {
     await ref
         .read(travelServiceProvider)
         .editVisit(v.id, note: Value(text.trim()));
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
   }
 
   Future<void> _more(VisitRow v) async {
@@ -679,7 +679,7 @@ class _PlaceHero extends ConsumerWidget {
                     label: o.name,
                     icon: visitIcon(o.kind),
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       ref
                           .read(travelServiceProvider)
                           .editVisit(
@@ -925,7 +925,7 @@ class _PeopleCard extends ConsumerWidget {
     };
     final everyone = picked.isEmpty;
     Future<void> toggle(String id) async {
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       final now = everyone ? trip.people.map((p) => p.id).toSet() : {...picked};
       now.contains(id) ? now.remove(id) : now.add(id);
       await ref

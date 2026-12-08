@@ -1,10 +1,10 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/utils/thought_format.dart';
 import '../../../shared/widgets/thought_rich_text.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../app/theme/color_tokens.dart';
 import '../../../app/theme/glass_theme.dart';
@@ -104,7 +104,7 @@ class _PalaceCardState extends State<PalaceCard> {
   }
 
   void _toggleExpanded() {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     setState(() => _expanded = !_expanded);
   }
 
@@ -169,7 +169,7 @@ class _PalaceCardState extends State<PalaceCard> {
         behavior: HitTestBehavior.opaque,
         onTap: enabled && !widget.isSelectionMode
             ? () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 widget.onToggleItem?.call(line.itemIndex!);
               }
             : null,
@@ -426,7 +426,7 @@ class _PalaceCardState extends State<PalaceCard> {
         onTap: onTap == null
             ? null
             : () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 onTap();
               },
         child: Container(

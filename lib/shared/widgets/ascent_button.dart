@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'ascent_press_feedback.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/dimension_tokens.dart';
@@ -236,7 +236,7 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
   void _triggerTap() {
     if (!_isEnabled) return;
     if (widget.type == AscentButtonType.destructive) {
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
     }
     widget.onPressed?.call();
   }
@@ -244,7 +244,7 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
   void _onTapDown(TapDownDetails _) {
     if (!_isEnabled) return;
     // The click is felt as the button goes down, like a real key.
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     setState(() => _pressed = true);
   }
 

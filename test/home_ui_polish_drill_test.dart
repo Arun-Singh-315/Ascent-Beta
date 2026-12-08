@@ -10,7 +10,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
-import 'package:ascent/core/providers/home_layout_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/providers/time_tracking_provider.dart';
 import 'package:ascent/core/streak/study_streak_provider.dart';
@@ -81,7 +80,6 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(prefs),
         timeTrackingProvider.overrideWith(() => _FakeTimeTrackingNotifier()),
         studyStreakProvider.overrideWith(_FakeStudyStreakNotifier.new),
-        homeStreakVisibleProvider.overrideWith((ref) => true),
         currentStreakStreamProvider.overrideWith((ref) => Stream.value(0)),
         todayWaterMlStreamProvider.overrideWith((ref) => Stream.value(1000)),
         dailyWaterGoalStreamProvider.overrideWith((ref) => Stream.value(2500)),

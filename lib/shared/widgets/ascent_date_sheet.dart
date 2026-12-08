@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
@@ -133,7 +133,7 @@ class _DatePanelState extends State<_DatePanel> {
       ('Next week', monday),
     ].where((q) => widget.quickPicks && _ok(q.$2)).toList();
     void pick(DateTime d) {
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       setState(() {
         _day = d;
         _calendarKey++;
@@ -224,7 +224,7 @@ class _TimePanelState extends State<_TimePanel> {
                   label: label,
                   isSelected: v == _time,
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    AscentHaptics.selectionClick();
                     setState(() {
                       _time = v;
                       _wheelKey++;

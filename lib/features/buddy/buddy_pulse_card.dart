@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -86,7 +86,7 @@ class BuddyPulseCard extends ConsumerWidget {
   Future<void> _act(BuildContext context, WidgetRef ref, BuddyNudge n) async {
     final db = ref.read(databaseProvider);
     final brain = BuddyBrain(db);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     void refresh() => ref.invalidate(buddyPulseProvider);
     switch (n.kind) {
       case NudgeKind.followUp:
@@ -149,7 +149,7 @@ class BuddyPulseCard extends ConsumerWidget {
 
   /// "Not yet": ask again in two hours.
   Future<void> _later(BuildContext context, WidgetRef ref, BuddyNudge n) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final f = BuddyFollowUps(ref.read(databaseProvider));
     final again = DateTime.now().add(const Duration(hours: 2));
     final before = await f.answer(

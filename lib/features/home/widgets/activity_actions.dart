@@ -1,3 +1,4 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
@@ -14,7 +15,6 @@ import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/widgets/undo_snackbar.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -101,7 +101,7 @@ Future<void> takeDoseWithUndo(
   try {
     await service.setDoses([id], true);
     if (!context.mounted) return;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     showUndoSnackbar(
       context,
       message: '${dose.title} taken',
@@ -468,7 +468,7 @@ Future<void> showActivityActions(
       await AddActivitySheet.show(context, existingTask: task);
     } else if (action == 'delete') {
       // Undo-first (CLAUDE.md §1.8): no confirmation, Undo in the snackbar.
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
       final container = ProviderScope.containerOf(context, listen: false);
       final removed = activity;
       await deleteTodayActivity(container, removed);

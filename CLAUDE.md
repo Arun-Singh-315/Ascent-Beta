@@ -96,7 +96,7 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 
 ### 3.2 Typography
 
-- Families, bundled in `assets/fonts` so they work offline: **Inter** for all UI, to-dos and numbers; **Newsreader** for thought text only (`AscentTextStyles.thought`); JetBrains Mono only for timers/code; Source Serif 4 only inside the book reader. DM Sans, Plus Jakarta Sans, Bricolage Grotesque and Merriweather are retired. Numbers in timers/stats use tabular figures.
+- Families, bundled in `assets/fonts` so they work offline: **Inter** for all UI, to-dos, numbers and, by default, thoughts (`AscentTextStyles.thought`); a person can switch thoughts to the book serif (**Source Serif 4**) in *Make it yours*, otherwise Source Serif 4 appears only inside the book reader; JetBrains Mono only for timers/code. Newsreader is not bundled. DM Sans, Plus Jakarta Sans, Bricolage Grotesque and Merriweather are retired. Numbers in timers/stats use tabular figures.
 - New code uses the Home v7 roles in `AscentTextStyles` (Inter Tight for headings and numbers, Inter for text): `hello` 17/500, `greeting` 26/600, `section` 19/600, `nowTitle` 21/600, `bigNumber` 26/600, `value` 19/600, `row` 16/400, `thought` 15/400 (1.4), `label` 15/600, `meta` 13/400, `eyebrow` 11.5/700, `button` 14/600 (32 pt small buttons). Older styles move to these roles screen by screen.
 - iOS scale (size/weight, letter-spacing): Large Title 34/700 (-0.4) · Title 1 28/700 · Title 2 22/700 · Title 3 20/600 · Headline 17/600 · Body 17/400 · Callout 16/400 · Subhead 15/400 · Footnote 13/400 · Caption 12/500.
 - Home section headings all use one token (`AscentTextStyles.homeTitle`, Title 3). Never invent sizes.
@@ -118,8 +118,9 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 - Springs over curves: default `SpringDescription(mass: 1, stiffness: 300, damping: 30)`; fallback `Curves.easeOutCubic` 250–350 ms. Exits 200 ms.
 - Press: scale 0.97 with spring back (`AscentPressFeedback`). Lists: staggered fade+rise 8 px, 30 ms apart, first 6 items only.
 - Card → detail uses a shared-element (`Hero`) transition. Panels fade and scale in (0.96 → 1); full-screen pages slide in.
-- Completion moments: check draws itself (250 ms) + `HapticFeedback.lightImpact`; streak milestones get one tasteful celebration (no confetti storms).
-- Haptics: `selectionClick` for toggles/chips/segments, `lightImpact` for send/complete, `mediumImpact` for destructive confirm.
+- Completion moments: check draws itself (250 ms) + `AscentHaptics.lightImpact`; streak milestones get one tasteful celebration (no confetti storms).
+- Haptics: `selectionClick` for toggles/chips/segments, `lightImpact` for send/complete, `mediumImpact` for destructive confirm. Always call `AscentHaptics`, never `HapticFeedback` directly, so the person's *Touch feel* choice (Full / Subtle / Off) applies everywhere.
+- Personal choices live in *Make it yours* (`appearanceProvider`): light/dark, text size, Home room (density), thought typeface, motion (Auto / Lively / Still), touch feel and start screen. They change size, room, motion and touch only, never colours (§3.1).
 - Reduce-motion: replace movement with fades; stop ambient loops.
 
 ### 3.6 Controls

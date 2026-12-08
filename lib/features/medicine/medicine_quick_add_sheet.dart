@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/glass_theme.dart';
@@ -102,7 +102,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
   /// Adds the phrase for [label] to the line being written (the last
   /// line), replacing that line's earlier choice from the same group.
   void _addWord(String label) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final (_, phrase, group) = _quickWords.firstWhere((w) => w.$1 == label);
     final lines = _text.text.split('\n');
     var line = lines.last;
@@ -150,7 +150,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
   }
 
   void _chooseSystem(MedicineSystem s) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       _system = s;
       if (_draft != null) {
@@ -161,7 +161,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
   }
 
   void _pick(KnownMedicine m) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     FocusScope.of(context).unfocus();
     setState(() {
       _picked = true;
@@ -187,7 +187,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
   }
 
   void _set(MedicineDraft Function(MedicineDraft d) change) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() => _draft = change(_draft!));
   }
 
@@ -233,7 +233,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
         everyDays: d.everyDays,
       );
       if (!mounted) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       _lastId = id;
       _addedCount++;
       showUndoSnackbar(
@@ -322,7 +322,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
         );
       }
       if (!mounted) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       showUndoSnackbar(
         context,
         message:

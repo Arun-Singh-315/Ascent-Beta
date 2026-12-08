@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../app/theme/glass_theme.dart';
 
 /// Compact, bordered actions and status labels with the same glass treatment.
@@ -46,7 +46,7 @@ class GlassChip extends StatelessWidget {
         customBorder: shape,
         onTap: onTap != null
             ? () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 onTap!();
               }
             : null,

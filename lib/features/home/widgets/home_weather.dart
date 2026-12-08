@@ -1,10 +1,10 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -134,7 +134,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
   }
 
   Future<void> _selectCity(String cityName, double lat, double lon) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setDouble('weather_lat', lat);
     await prefs.setDouble('weather_lon', lon);
@@ -278,7 +278,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
                     color: c.textSecondary,
                     tooltip: 'Close',
                     onPressed: () {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       Navigator.of(context).pop();
                     },
                   ),
@@ -566,7 +566,7 @@ class _WeatherForecastSheetState extends ConsumerState<WeatherForecastSheet> {
               Center(
                 child: TextButton.icon(
                   onPressed: () {
-                    HapticFeedback.lightImpact();
+                    AscentHaptics.lightImpact();
                     ref.invalidate(homeWeatherProvider);
                   },
                   icon: weather.isLoading

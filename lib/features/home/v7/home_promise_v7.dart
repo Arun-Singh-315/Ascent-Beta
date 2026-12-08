@@ -1,7 +1,7 @@
+import '../../../core/services/haptics.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_navigation.dart';
@@ -29,7 +29,7 @@ class HomePromiseSection extends ConsumerWidget {
   const HomePromiseSection({super.key});
 
   Future<void> _start(BuildContext context, WidgetRef ref, String title) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final service = ref.read(promiseServiceProvider);
     final id = await service.create(title: title);
     if (!context.mounted) return;
@@ -284,7 +284,7 @@ class PromiseAnswer extends ConsumerWidget {
             key: ValueKey('promise_undo_${view.id}'),
             label: 'Undo',
             onPressed: () {
-              HapticFeedback.selectionClick();
+              AscentHaptics.selectionClick();
               service.clearCheckIn(view.id, DateTime.now());
             },
           ),

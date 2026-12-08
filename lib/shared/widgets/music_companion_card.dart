@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
@@ -123,7 +124,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
   }
 
   Future<void> _settings() async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final proceed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -159,7 +160,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
 
   Future<void> _control(String action) async {
     if (_busy) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final targetPackage = _status?['package'] ?? _cachedPackage;
     final currentPlaying = _optimisticPlaying ?? (_status?['playing'] == true);
     if (action == 'toggle') {

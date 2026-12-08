@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'dart:async';
 import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
@@ -5,13 +6,11 @@ import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
 import '../../shared/widgets/ascent_switch.dart';
-import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../core/security/app_lock_provider.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:drift/drift.dart' as drift;
@@ -106,7 +105,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   Future<void> _openSystemAppSettings() async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     try {
       final opened = await Geolocator.openAppSettings();
       if (!opened && mounted) {
@@ -126,7 +125,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   Future<void> _requestNotificationAccess() async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     try {
       await NotificationService.instance.requestPermissions();
       await NotificationService.instance.requestExactAlarmsPermission();
@@ -135,7 +134,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   Future<void> _requestAlarmAccess() async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     try {
       await ReminderAlarmBridge.requestAccess();
     } catch (_) {
@@ -312,7 +311,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     subtitle: subtitle,
     trailing: const RowChevron(),
     onTap: () {
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       onTap();
     },
   );
@@ -643,7 +642,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     key: const ValueKey('setting_app_lock_switch'),
                     value: lockState.isEnabled,
                     onChanged: (val) async {
-                      HapticFeedback.lightImpact();
+                      AscentHaptics.lightImpact();
                       if (val && !lockState.hasMasterPin) {
                         final setPin = await _showSetPinDialog(context);
                         if (setPin == true) {
@@ -720,7 +719,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     key: const ValueKey('setting_allow_notifications_switch'),
                     value: lockState.allowNotifications,
                     onChanged: (val) {
-                      HapticFeedback.lightImpact();
+                      AscentHaptics.lightImpact();
                       notifier.setAllowNotifications(val);
                     },
                   ),
@@ -756,7 +755,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     key: const ValueKey('setting_redact_notifications_switch'),
                     value: lockState.redactNotificationContent,
                     onChanged: (val) {
-                      HapticFeedback.lightImpact();
+                      AscentHaptics.lightImpact();
                       notifier.setRedactContent(val);
                     },
                   ),
@@ -786,7 +785,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   Widget build(BuildContext context) {
     final g = context.glass;
     final profileAsync = ref.watch(userProfileStreamProvider);
-    final themeMode = ref.watch(themeModeProvider);
 
     if (profileAsync.hasValue && profileAsync.value != null) {
       _initFromProfile(profileAsync.value);
@@ -841,7 +839,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   InkWell(
                     key: const ValueKey('settings_dob_picker'),
                     onTap: () async {
-                      HapticFeedback.lightImpact();
+                      AscentHaptics.lightImpact();
                       final now = DateTime.now();
                       final picked = await showAscentDatePicker(
                         context: context,
@@ -906,7 +904,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 minHeight: 28,
                               ),
                               onPressed: () {
-                                HapticFeedback.lightImpact();
+                                AscentHaptics.lightImpact();
                                 setState(() => _dateOfBirth = null);
                                 _saveProfile();
                               },
@@ -968,32 +966,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             const SizedBox(height: AppSpace.s28),
 
             _SectionHeader(title: 'Appearance'),
-            AscentCard(
-              padding: const EdgeInsets.all(AppSpace.s16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Light or dark',
-                    style: AscentTextStyles.labelMedium
-                        .copyWith(color: g.ink)
-                        .merge(AppTypeRoles.typeRole2),
-                  ),
-                  const SizedBox(height: 12),
-                  AscentSegmentedControl<ThemeMode>(
-                    key: const ValueKey('settings_theme_mode'),
-                    segments: const [
-                      AscentSegment(value: ThemeMode.system, label: 'Auto'),
-                      AscentSegment(value: ThemeMode.light, label: 'Light'),
-                      AscentSegment(value: ThemeMode.dark, label: 'Dark'),
-                    ],
-                    selected: themeMode,
-                    onChanged: (value) => ref
-                        .read(themeModeProvider.notifier)
-                        .setThemeMode(value),
-                  ),
-                ],
-              ),
+            GroupedList(
+              rows: [
+                _linkRow(
+                  key: const ValueKey('settings_make_it_yours'),
+                  icon: AppIcons.tune,
+                  tint: g.actionInk,
+                  title: 'Make it yours',
+                  subtitle: 'Light or dark, text size, room, motion and touch',
+                  onTap: () => context.push('/appearance'),
+                ),
+                _linkRow(
+                  key: const ValueKey('settings_home_layout'),
+                  icon: AppIcons.dashboardCustomize,
+                  tint: g.actionInk,
+                  title: 'Your Home',
+                  subtitle: 'Choose and order the cards on Home',
+                  onTap: () => context.push('/home-layout'),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpace.s28),
 

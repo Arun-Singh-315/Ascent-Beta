@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/glass_theme.dart';
@@ -53,7 +53,7 @@ class _DateRangeCalendarState extends State<DateRangeCalendar> {
   }
 
   void _move(int delta) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() => _month = DateTime(_month.year, _month.month + delta));
   }
 

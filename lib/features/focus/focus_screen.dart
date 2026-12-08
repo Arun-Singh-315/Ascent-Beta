@@ -1,10 +1,10 @@
+import '../../core/services/haptics.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -81,7 +81,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       setState(() => _error = 'Say what you’ll focus on, or tap one below');
       return;
     }
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _error = null;
@@ -99,7 +99,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   }
 
   Future<void> _done() async {
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     final tracker = ref.read(timeTrackingProvider.notifier);
     if (ref.read(timeTrackingProvider).isRunning) await tracker.pauseSession();
     if (mounted) {
@@ -113,7 +113,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   }
 
   Future<void> _keepGoing() async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final session = ref.read(timeTrackingProvider).activeSession;
     setState(() {
       if (_timeUp) _limitOffFor = session?.id;
@@ -185,7 +185,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   }
 
   void _setLength(int m) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() => _minutes = m);
     ref.read(sharedPreferencesProvider).setInt(_lengthKey, m);
   }
@@ -324,7 +324,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                       : x.title,
                   isSelected: _taskId == x.id,
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    AscentHaptics.selectionClick();
                     setState(() {
                       _what.text = x.title;
                       _taskId = x.id;

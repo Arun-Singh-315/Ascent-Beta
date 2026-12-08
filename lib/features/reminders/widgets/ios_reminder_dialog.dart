@@ -1,8 +1,8 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -115,7 +115,7 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
       );
 
   Future<void> _pickDate() async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final picked = await showAscentDatePicker(
       context: context,
       initialDate: _scheduledDate,
@@ -136,7 +136,7 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
   }
 
   Future<void> _pickTime() async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final picked = await showAscentTimePicker(
       context: context,
       initialTime: _scheduledTime,
@@ -156,7 +156,7 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
   }
 
   Future<void> _showRepeatPicker() async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     FocusScope.of(context).unfocus();
     final picked = await showAscentActionMenu<ReminderRepeatSchedule>(
       context: context,
@@ -172,7 +172,7 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
   Future<void> _save() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
-      HapticFeedback.heavyImpact();
+      AscentHaptics.heavyImpact();
       setState(() => _titleError = 'Please enter a reminder title');
       return;
     }
@@ -251,7 +251,7 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
       }
 
       if (mounted) {
-        HapticFeedback.mediumImpact();
+        AscentHaptics.mediumImpact();
         Navigator.of(context).pop(resultReminder);
       }
     } catch (e) {

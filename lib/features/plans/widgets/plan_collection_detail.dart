@@ -1,7 +1,7 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_dialog.dart';
-import 'package:flutter/services.dart';
 import '../../../app/theme/color_tokens.dart';
 import '../../../shared/widgets/app_surfaces.dart';
 import '../../../core/providers/time_tracking_provider.dart';
@@ -826,7 +826,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                               const SizedBox(height: AppSpace.s10),
                               AppTapArea(
                                 onTap: () {
-                                  HapticFeedback.lightImpact();
+                                  AscentHaptics.lightImpact();
                                   setState(
                                     () => _notesExpanded = !_notesExpanded,
                                   );
@@ -907,7 +907,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                                     Expanded(
                                       child: AppTapArea(
                                         onTap: () {
-                                          HapticFeedback.selectionClick();
+                                          AscentHaptics.selectionClick();
                                           setState(() => _filter = f);
                                         },
                                         borderRadius: AppGeometry.roundedr8,
@@ -1398,7 +1398,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                       onPressed: _busy || plan.status != 'active'
                           ? null
                           : () {
-                              HapticFeedback.lightImpact();
+                              AscentHaptics.lightImpact();
                               showPlanCollectionEditor(
                                 context,
                                 collectionId: plan.id,

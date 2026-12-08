@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -87,7 +88,7 @@ class _BriefingScreenState extends ConsumerState<BriefingScreen> {
   }
 
   Future<void> _brief() async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     setState(_said.clear);
     await _say(_script());
   }
@@ -99,7 +100,7 @@ class _BriefingScreenState extends ConsumerState<BriefingScreen> {
     }
     _run++;
     await _voice.stop();
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() {
       _mode = _Mode.listening;
       _heard = '';
@@ -170,7 +171,7 @@ class _BriefingScreenState extends ConsumerState<BriefingScreen> {
       .toList();
 
   void _toggleMute() {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() => _muted = !_muted);
     ref.read(sharedPreferencesProvider).setBool(_muteKey, _muted);
     if (_muted) _voice.stop();

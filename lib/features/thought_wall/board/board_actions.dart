@@ -1,6 +1,6 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/glass_theme.dart';
@@ -154,7 +154,7 @@ class ChoicePill extends StatelessWidget {
         onTap: onTap == null
             ? null
             : () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 onTap!();
               },
         child: Container(
@@ -257,7 +257,7 @@ Future<int> deleteThoughtsWithUndo(
   List<Thought> thoughts,
 ) async {
   if (thoughts.isEmpty) return 0;
-  HapticFeedback.mediumImpact();
+  AscentHaptics.mediumImpact();
   final dao = ref.read(thoughtDaoProvider);
   try {
     final snapshots = <ThoughtDeletion>[];
@@ -312,7 +312,7 @@ Future<void> archiveThoughtsWithUndo(
   List<Thought> thoughts,
 ) async {
   if (thoughts.isEmpty) return;
-  HapticFeedback.lightImpact();
+  AscentHaptics.lightImpact();
   final dao = ref.read(thoughtDaoProvider);
   final archive = thoughts.any((t) => !t.isArchived);
   // Only thoughts that actually change state are touched, so an already
@@ -378,7 +378,7 @@ Future<void> toggleThoughtDone(
   WidgetRef ref,
   Thought thought,
 ) async {
-  HapticFeedback.selectionClick();
+  AscentHaptics.selectionClick();
   try {
     await ref.read(thoughtDaoProvider).toggleCompleted(thought.id);
   } catch (_) {

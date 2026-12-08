@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
@@ -22,7 +22,7 @@ class ThoughtFormatBar extends StatelessWidget {
   final bool enabled;
 
   void _apply(TextEditingValue Function(TextEditingValue) edit) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     controller.value = edit(controller.value);
     focusNode?.requestFocus();
   }

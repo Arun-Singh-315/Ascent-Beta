@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/glass_theme.dart';
 import '../../app/theme/text_styles.dart';
@@ -28,7 +28,7 @@ class LockedCommitmentTile extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: () {
-          HapticFeedback.lightImpact();
+          AscentHaptics.lightImpact();
           onTap();
         },
         borderRadius: BorderRadius.circular(12),

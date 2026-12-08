@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/history_action.dart';
 import 'package:drift/drift.dart' show Value;
@@ -9,7 +10,6 @@ import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -102,7 +102,7 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
       ),
     );
     if (!mounted) return;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     showUndoSnackbar(
       context,
       message: 'Added “$title” to today',
@@ -686,7 +686,7 @@ class _TaskItemTile extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: AppSpace.s8),
         child: AscentCard(
           onTap: () {
-            HapticFeedback.lightImpact();
+            AscentHaptics.lightImpact();
             _showTaskDetailDialog(context, ref, task, subTasks);
           },
           padding: const EdgeInsets.symmetric(
@@ -715,7 +715,7 @@ class _TaskItemTile extends ConsumerWidget {
                         return;
                       }
                       if (isScheduledInFuture) {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         final timeStr = DateFormat(
                           'h:mm a',
                         ).format(scheduledTime!);
@@ -954,7 +954,7 @@ class _TaskItemTile extends ConsumerWidget {
                       ),
                       visualDensity: VisualDensity.compact,
                       onPressed: () {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         AddActivitySheet.show(context, existingTask: task);
                       },
                     ),
@@ -1317,7 +1317,7 @@ class _TaskItemTile extends ConsumerWidget {
                       else if (!isDone)
                         FilledButton(
                           onPressed: () async {
-                            HapticFeedback.mediumImpact();
+                            AscentHaptics.mediumImpact();
                             final completed = await ref
                                 .read(taskDaoProvider)
                                 .markComplete(task.id);

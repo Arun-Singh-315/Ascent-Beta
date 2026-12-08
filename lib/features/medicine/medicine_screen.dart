@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'missed_doses.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'care_design.dart';
@@ -18,7 +19,6 @@ import '../../app/theme/ascent_tokens.dart';
 
 import '../../shared/widgets/glass_card.dart';
 import '../../shared/widgets/scroll_card.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -106,7 +106,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     try {
       final service = ref.read(medicineServiceProvider);
       await service.toggleDose(log.id, !log.isTaken);
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       if (!log.isTaken && mounted) {
         showUndoSnackbar(
           context,
@@ -137,7 +137,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
           l,
     ];
     if (due.isEmpty) return;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final service = ref.read(medicineServiceProvider);
     try {
       await service.setDoses([for (final l in due) l.id], true);
@@ -156,7 +156,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
 
   /// "Later" on a time: every dose still due comes back after [wait].
   Future<void> _remindLater(List<MedicineLog> due, Duration wait) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final service = ref.read(medicineServiceProvider);
     try {
       for (final l in due) {
@@ -182,7 +182,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
       await ref
           .read(medicineServiceProvider)
           .snoozeDose(log.id, duration: duration);
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       if (mounted) {
         AscentSnackBar.show(
           context,
@@ -221,7 +221,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
       await ref
           .read(medicineServiceProvider)
           .skipDose(log.id, reason: selectedReason);
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
       if (mounted) {
         AscentSnackBar.show(
           context,
@@ -807,7 +807,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                 : InkWell(
                     borderRadius: BorderRadius.circular(12),
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       setState(() => _courseOpen[e.key] = !open);
                     },
                     child: ConstrainedBox(

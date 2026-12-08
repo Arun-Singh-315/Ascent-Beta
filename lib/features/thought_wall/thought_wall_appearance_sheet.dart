@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/color_tokens.dart';
@@ -23,7 +23,7 @@ class _ThoughtWallAppearanceSheetState
   String? _error;
 
   Future<void> _save(ThoughtWallAppearance appearance) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       _saving = true;
       _error = null;

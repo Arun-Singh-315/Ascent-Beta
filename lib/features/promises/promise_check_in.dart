@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -70,7 +70,7 @@ class _ReasonPanel extends StatelessWidget {
                   key: ValueKey('miss_reason_$r'),
                   label: r,
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    AscentHaptics.selectionClick();
                     Navigator.of(context).pop(r);
                   },
                 ),

@@ -1,7 +1,7 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -47,7 +47,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
     final text = _quickAddController.text.trim();
     if (text.isEmpty || _isAdding) return;
 
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() => _isAdding = true);
 
     try {
@@ -76,7 +76,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
   }
 
   Future<void> _toggleItemStatus(PlanItemView item) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     try {
       if (item.taskId != null) {
         final db = ref.read(planCollectionServiceProvider).db;
@@ -96,7 +96,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
     );
 
     if (confirm == true && mounted) {
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
       final service = ref.read(planCollectionServiceProvider);
       await service.deleteCollection(widget.collectionId);
       if (mounted) {

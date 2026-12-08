@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/glass_theme.dart';
@@ -193,7 +193,7 @@ class _PastRow extends ConsumerWidget {
               icon: AppIcons.replay,
               compact: true,
               onPressed: () async {
-                HapticFeedback.lightImpact();
+                AscentHaptics.lightImpact();
                 final id = await ref
                     .read(promiseServiceProvider)
                     .renew(view.id);
@@ -218,7 +218,7 @@ class _Empty extends StatelessWidget {
   final WidgetRef ref;
 
   Future<void> _start(BuildContext context, String s) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final service = ref.read(promiseServiceProvider);
     final id = await service.create(title: s);
     if (context.mounted) {

@@ -1,9 +1,9 @@
+import '../../core/services/haptics.dart';
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -87,7 +87,7 @@ class _OnboardingShellState extends ConsumerState<OnboardingShell>
       : _pageCount - 1;
 
   void _go(int page) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     FocusScope.of(context).unfocus();
     if (MediaQuery.disableAnimationsOf(context)) {
       _pages.jumpToPage(page);
@@ -102,7 +102,7 @@ class _OnboardingShellState extends ConsumerState<OnboardingShell>
 
   /// Tried to move on without the name or birthday: shake and say why.
   void _nudge() {
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() => _nudged = true);
     if (!MediaQuery.disableAnimationsOf(context)) _shake.forward(from: 0);
     if (_page == 1) _nameFocus.requestFocus();
@@ -126,7 +126,7 @@ class _OnboardingShellState extends ConsumerState<OnboardingShell>
       .join(' ');
 
   Future<void> _askReminders() async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final granted = await NotificationService.instance.requestPermissions();
     if (mounted) setState(() => _reminders = granted);
   }
@@ -134,7 +134,7 @@ class _OnboardingShellState extends ConsumerState<OnboardingShell>
   Future<void> _finish() async {
     if (_finishing || !_hasName || _dob == null) return;
     setState(() => _finishing = true);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final name = _titleCase(_name.text);
     try {
       final db = ref.read(databaseProvider);
@@ -202,7 +202,7 @@ class _OnboardingShellState extends ConsumerState<OnboardingShell>
         active: _page == 3,
         picked: _picked,
         onToggle: (f) => setState(() {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           _picked.contains(f) && _picked.length > 1
               ? _picked.remove(f)
               : _picked.add(f);
@@ -250,7 +250,7 @@ class _OnboardingShellState extends ConsumerState<OnboardingShell>
                       controller: _pages,
                       physics: const BouncingScrollPhysics(),
                       onPageChanged: (p) {
-                        HapticFeedback.selectionClick();
+                        AscentHaptics.selectionClick();
                         FocusScope.of(context).unfocus();
                         setState(() {
                           _page = p;
@@ -739,7 +739,7 @@ class _BirthdayPage extends StatelessWidget {
                   minimumYear: 1920,
                   maximumDate: now,
                   onDateTimeChanged: (d) {
-                    HapticFeedback.selectionClick();
+                    AscentHaptics.selectionClick();
                     onChanged(DateTime(d.year, d.month, d.day));
                   },
                 ),
@@ -804,7 +804,7 @@ class _LookPage extends ConsumerWidget {
                       slim: true,
                       selected: mode,
                       onChanged: (m) {
-                        HapticFeedback.selectionClick();
+                        AscentHaptics.selectionClick();
                         ref.read(themeModeProvider.notifier).setThemeMode(m);
                       },
                       segments: const [

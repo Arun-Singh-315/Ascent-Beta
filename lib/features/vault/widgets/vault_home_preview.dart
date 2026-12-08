@@ -1,6 +1,6 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -40,7 +40,7 @@ class VaultHomePreview extends ConsumerWidget {
             ),
             TextButton.icon(
               onPressed: () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 context.push('/vault');
               },
               icon: Icon(
@@ -65,7 +65,7 @@ class VaultHomePreview extends ConsumerWidget {
           padding: const EdgeInsets.all(AppSpace.s16),
           enableBlur: Theme.of(context).brightness == Brightness.light,
           onTap: () {
-            HapticFeedback.selectionClick();
+            AscentHaptics.selectionClick();
             context.push('/vault');
           },
           child: isUnlocked

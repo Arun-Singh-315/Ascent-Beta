@@ -1,8 +1,8 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'ascent_sheet.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/theme/glass_theme.dart';
 import '../../app/theme/surface_tokens.dart';
@@ -129,7 +129,7 @@ class InlineListAddButton extends StatelessWidget {
   }
 
   static void showHelperDialog(BuildContext context) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final g = context.glass;
     showAscentSheet<void>(
       context: context,
@@ -300,7 +300,7 @@ class InlineListAddButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: enabled
               ? () {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   NoteListButton.insertNextItem(controller);
                   focusNode?.requestFocus();
                 }

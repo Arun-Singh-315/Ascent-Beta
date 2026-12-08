@@ -1,3 +1,4 @@
+import '../../../core/services/haptics.dart';
 import 'dart:io';
 
 import 'package:ascent/shared/icons/app_icons.dart';
@@ -197,7 +198,7 @@ class _VaultItemEditorState extends ConsumerState<VaultItemEditor> {
         filled++;
       }
     });
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     AscentSnackBar.show(
       context,
       message: filled == 0
@@ -295,14 +296,14 @@ class _VaultItemEditorState extends ConsumerState<VaultItemEditor> {
         ..clear()
         ..addAll(e);
     });
-    if (e.isNotEmpty) HapticFeedback.mediumImpact();
+    if (e.isNotEmpty) AscentHaptics.mediumImpact();
     return e.isEmpty;
   }
 
   Future<void> _save({bool another = false}) async {
     if (_saving || !_validate()) return;
     setState(() => _saving = true);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final title = _title.text.trim().isEmpty
         ? _autoTitle()
         : _title.text.trim();
@@ -418,7 +419,7 @@ class _VaultItemEditorState extends ConsumerState<VaultItemEditor> {
                   _KindPicker(
                     selected: _kind,
                     onChanged: (k) => setState(() {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       _kind = k;
                       _errors.clear();
                     }),
@@ -645,7 +646,7 @@ class _VaultItemEditorState extends ConsumerState<VaultItemEditor> {
                 label: type,
                 isSelected: _idType == type,
                 onTap: () => setState(() {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   _idType = type;
                   _idNumber.clear();
                 }),
@@ -724,7 +725,7 @@ class _VaultItemEditorState extends ConsumerState<VaultItemEditor> {
           icon: AppIcons.autoAwesome,
           compact: true,
           onPressed: () {
-            HapticFeedback.lightImpact();
+            AscentHaptics.lightImpact();
             setState(() {
               _password.text = VaultPatternExtractor.generatePassword();
               _showPassword = true;
@@ -974,7 +975,7 @@ class _SkinPicker extends StatelessWidget {
       child: InkResponse(
         key: key,
         onTap: () {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           onTap();
         },
         radius: 24,

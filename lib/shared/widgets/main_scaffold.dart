@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import '../../features/tour/feature_tour.dart';
@@ -37,7 +38,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
 
   void _handleBack() {
     if (widget.shell.currentIndex != 0) {
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       widget.shell.goBranch(0);
       return;
     }
@@ -110,7 +111,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
               currentIndex: widget.shell.currentIndex,
               tabs: tabs,
               onTap: (index) {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 widget.shell.goBranch(
                   index,
                   initialLocation: index == widget.shell.currentIndex,

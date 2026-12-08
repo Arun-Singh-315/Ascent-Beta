@@ -1,8 +1,8 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -160,7 +160,7 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
         target: _kind == PromiseKind.weekly ? _target : null,
         gracePerWeek: _grace,
       );
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       if (!mounted) return;
       final root = Navigator.of(context, rootNavigator: true).context;
       Navigator.of(context).pop();
@@ -211,7 +211,7 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
                     kind: k,
                     selected: _kind == k,
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       setState(() => _kind = k);
                     },
                   ),
@@ -316,7 +316,7 @@ class _PromiseSheetState extends ConsumerState<PromiseSheet> {
                     label: promiseLengthLabel(l),
                     isSelected: _length == l,
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       setState(() => _length = l);
                     },
                   ),
@@ -537,7 +537,7 @@ class _PacksState extends ConsumerState<_Packs> {
         await service.create(title: p.title, kind: p.kind, target: p.target),
       );
     }
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     if (!mounted) return;
     final root = Navigator.of(context, rootNavigator: true).context;
     Navigator.of(context).pop(true);
@@ -614,7 +614,7 @@ class _PacksState extends ConsumerState<_Packs> {
                             icon: _picked.contains(p) ? AppIcons.check : null,
                             isSelected: _picked.contains(p),
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              AscentHaptics.selectionClick();
                               setState(
                                 () => _picked.contains(p)
                                     ? _picked.remove(p)
@@ -681,7 +681,7 @@ class PromiseDetailSheet extends ConsumerWidget {
       case 'reopen':
         await service.reopen(v.id);
       case 'delete':
-        HapticFeedback.mediumImpact();
+        AscentHaptics.mediumImpact();
         final at = await service.delete(v.id);
         if (!context.mounted) return;
         final root = Navigator.of(context, rootNavigator: true).context;

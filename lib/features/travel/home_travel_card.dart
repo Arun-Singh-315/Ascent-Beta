@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import '../../shared/widgets/row_chevron.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_navigation.dart';
@@ -242,7 +242,7 @@ class _Prompt extends ConsumerWidget {
                 key: const ValueKey('prompt_skip'),
                 label: 'Skip',
                 onPressed: () {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   ref.read(travelServiceProvider).settleVisit(v.id);
                 },
               ),

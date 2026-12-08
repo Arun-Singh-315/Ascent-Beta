@@ -1,6 +1,6 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -73,7 +73,7 @@ class _HomePlansPreviewState extends ConsumerState<HomePlansPreview> {
   }
 
   void _openStudyPlanner() {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     showPlanCollectionEditor(
       context,
       initialText:
@@ -82,7 +82,7 @@ class _HomePlansPreviewState extends ConsumerState<HomePlansPreview> {
   }
 
   void _openMealPlanner() {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     showPlanCollectionEditor(
       context,
       dailyTimes: true,
@@ -276,11 +276,11 @@ class _PlanRow extends StatelessWidget {
       ),
       child: InkWell(
         onTap: () {
-          HapticFeedback.lightImpact();
+          AscentHaptics.lightImpact();
           onTap();
         },
         onLongPress: () {
-          HapticFeedback.mediumImpact();
+          AscentHaptics.mediumImpact();
           onLongPress();
         },
         child: Row(

@@ -1,3 +1,4 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
@@ -5,7 +6,6 @@ import '../../../shared/widgets/note_list_button.dart';
 import '../../../shared/widgets/schedule_picker.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../app/theme/glass_theme.dart';
@@ -415,7 +415,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
       ),
     );
     if (!mounted) return;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     setState(() {
       item.minutes = result;
     });
@@ -423,7 +423,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
   }
 
   void _setAllDurations(int? mins) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     setState(() {
       for (final item in _items) {
         item.minutes = mins;

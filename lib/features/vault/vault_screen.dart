@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -76,7 +77,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen>
             icon: AppIcons.lockOutline,
             tooltip: 'Lock vault now',
             onPressed: () {
-              HapticFeedback.mediumImpact();
+              AscentHaptics.mediumImpact();
               ref.read(vaultSessionUnlockedProvider.notifier).lock();
             },
           ),
@@ -200,7 +201,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen>
                                 icon: AppIcons.copy,
                                 tooltip: 'Copy ${secret.$1}',
                                 onPressed: () {
-                                  HapticFeedback.lightImpact();
+                                  AscentHaptics.lightImpact();
                                   Clipboard.setData(
                                     ClipboardData(text: secret.$2),
                                   );

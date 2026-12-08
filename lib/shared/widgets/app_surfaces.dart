@@ -1,8 +1,8 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'ascent_press_feedback.dart';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../app/theme/color_tokens.dart';
 import '../../app/theme/day_glass_material.dart';
 import '../../app/theme/glass_theme.dart';
@@ -169,7 +169,7 @@ class AppCard extends StatelessWidget {
             onTap: onTap == null
                 ? null
                 : () {
-                    HapticFeedback.lightImpact();
+                    AscentHaptics.lightImpact();
                     onTap!();
                   },
             onLongPress: onLongPress,

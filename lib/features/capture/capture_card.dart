@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -289,7 +289,7 @@ class _CaptureCardState extends ConsumerState<CaptureCard> {
         }
       }
       _batch++;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       if (!mounted) return;
       setState(() {
         _saving = false;
@@ -323,7 +323,7 @@ class _CaptureCardState extends ConsumerState<CaptureCard> {
   Future<void> _undo(_Captured c) async {
     final db = ref.read(databaseProvider);
     await QuickCaptureService(db).undo(c.receipt);
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     for (final id in c.receipt.reminderIds) {
       NotificationService.instance.cancelChecked(id).ignore();
     }
@@ -422,7 +422,7 @@ class _CaptureCardState extends ConsumerState<CaptureCard> {
                     icon: captureTargetIcon(t),
                     isSelected: _target == t,
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       setState(() => _target = t);
                     },
                   ),

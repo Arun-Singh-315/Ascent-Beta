@@ -1,7 +1,7 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -101,13 +101,13 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   Future<void> _handleSave() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       setState(() => _errorMessage = 'Please enter a title');
       _titleFocus.requestFocus();
       return;
     }
 
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() {
       _isSaving = true;
       _errorMessage = null;
@@ -146,7 +146,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
 
     // Undo-first (CLAUDE.md §1.8): delete now, offer Undo. The snackbar lives
     // on the app-level messenger, so it stays after this screen closes.
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     final dao = ref.read(databaseProvider).taskDao;
     final task = widget.existingTask!;
     await dao.deleteTask(task.id);
@@ -267,7 +267,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                         size: 24,
                       ),
                       onPressed: () {
-                        HapticFeedback.selectionClick();
+                        AscentHaptics.selectionClick();
                         setState(() => _isImportant = !_isImportant);
                       },
                     ),
@@ -303,7 +303,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                         icon: AppIcons.check,
                         isSelected: _kind == ActivityKind.todo,
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(() => _kind = ActivityKind.todo);
                         },
                         c: c,
@@ -317,7 +317,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                             _kind == ActivityKind.duration &&
                             _targetMinutes == 15,
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(() {
                             _kind = ActivityKind.duration;
                             _targetMinutes = 15;
@@ -334,7 +334,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                             _kind == ActivityKind.duration &&
                             _targetMinutes == 30,
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(() {
                             _kind = ActivityKind.duration;
                             _targetMinutes = 30;
@@ -351,7 +351,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                             _kind == ActivityKind.duration &&
                             _targetMinutes == 45,
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(() {
                             _kind = ActivityKind.duration;
                             _targetMinutes = 45;
@@ -368,7 +368,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                             _kind == ActivityKind.duration &&
                             _targetMinutes == 60,
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(() {
                             _kind = ActivityKind.duration;
                             _targetMinutes = 60;
@@ -401,7 +401,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                         label: 'Today',
                         isSelected: isToday,
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(() => _selectedDate = DateTime.now());
                         },
                         c: c,
@@ -412,7 +412,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                         label: 'Tomorrow',
                         isSelected: isTomorrow,
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(
                             () => _selectedDate = now.add(
                               const Duration(days: 1),

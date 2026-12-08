@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -169,7 +169,7 @@ class _YourDaysScreenState extends ConsumerState<YourDaysScreen> {
   }
 
   void _pick(DateTime d) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     if (_multi) {
       setState(() {
         final k = _d0(d);
@@ -195,7 +195,7 @@ class _YourDaysScreenState extends ConsumerState<YourDaysScreen> {
   }
 
   void _startMulti() {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       _multi = true;
       _picked
@@ -217,7 +217,7 @@ class _YourDaysScreenState extends ConsumerState<YourDaysScreen> {
 
   void _setWeek(bool week) {
     if (week == _week) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       _week = week;
       _page = _pageOf(_day);
@@ -379,7 +379,7 @@ class _YourDaysScreenState extends ConsumerState<YourDaysScreen> {
                   key: ValueKey('days_pages_$_week'),
                   controller: _pages,
                   onPageChanged: (p) {
-                    HapticFeedback.selectionClick();
+                    AscentHaptics.selectionClick();
                     setState(() => _page = p);
                   },
                   itemBuilder: (_, page) => RepaintBoundary(

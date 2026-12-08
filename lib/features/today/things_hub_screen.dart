@@ -1,9 +1,9 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'models/week_load.dart';
 import '../../app/theme/surface_tokens.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -147,7 +147,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
   // ---------------------------------------------------------------------------
 
   void _pick(DateTime d) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() => _day = _d0(d));
     final page = _origin + _weekOffset(_day);
     if (_weeks.hasClients && _weeks.page?.round() != page) {
@@ -180,7 +180,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
   }) async {
     if (_moving) return;
     setState(() => _moving = true);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final dao = ref.read(taskDaoProvider);
     try {
       final moved = await dao.moveManyToDay(taskIds, day);
@@ -211,7 +211,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
   Future<void> _letGo(Iterable<int> taskIds) async {
     if (_moving) return;
     setState(() => _moving = true);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final dao = ref.read(taskDaoProvider);
     try {
       final moved = await dao.letGoMany(taskIds);
@@ -254,7 +254,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       TaskTableCompanion.insert(title: title, plannedDate: Value(_day)),
     );
     if (!mounted) return;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     showUndoSnackbar(
       context,
       message: 'Added “$title”',
@@ -638,7 +638,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
           child: InkWell(
             key: ValueKey('things_medicine_${e.slot}'),
             onTap: () {
-              HapticFeedback.selectionClick();
+              AscentHaptics.selectionClick();
               setState(
                 () => open
                     ? _openMedicine.remove(e.slot)
@@ -1189,7 +1189,7 @@ class _SomedayScreenState extends ConsumerState<SomedayScreen> {
     try {
       final id = await dao.insertTask(TaskTableCompanion.insert(title: title));
       if (!mounted) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       _controller.clear();
       showUndoSnackbar(
         context,

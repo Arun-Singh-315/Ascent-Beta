@@ -1,7 +1,7 @@
+import '../../core/services/haptics.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -166,7 +166,7 @@ class _TourOverlayState extends State<_TourOverlay>
       (TourTarget.rectOf(s.target) ?? Rect.zero).inflate(6);
 
   void _next() {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     if (_i >= _steps.length - 1) return widget.onClose();
     setState(() {
       _i++;

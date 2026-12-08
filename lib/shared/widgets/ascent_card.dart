@@ -1,6 +1,6 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/color_tokens.dart';
 import '../../app/theme/dimension_tokens.dart';
@@ -139,7 +139,7 @@ class AscentCard extends StatelessWidget {
           onTap: onTap == null
               ? null
               : () {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   onTap!();
                 },
           child: child,
@@ -207,7 +207,7 @@ class AscentCard extends StatelessWidget {
           onTap: onTap == null
               ? null
               : () {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   onTap!();
                 },
           borderRadius: borderRadius,

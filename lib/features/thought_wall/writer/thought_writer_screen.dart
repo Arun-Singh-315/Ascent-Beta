@@ -1,6 +1,6 @@
+import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/ascent_tokens.dart';
@@ -83,7 +83,7 @@ class _ThoughtWriterScreenState extends ConsumerState<ThoughtWriterScreen> {
   void _save() {
     final text = _text.text.trim();
     if (text.isEmpty) return;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     ref.read(sharedPreferencesProvider).remove(_draftKey);
     Navigator.of(context).pop((text: text, pinned: _pinned));
   }
@@ -106,7 +106,7 @@ class _ThoughtWriterScreenState extends ConsumerState<ThoughtWriterScreen> {
             tooltip: _pinned ? 'Pinned to top' : 'Pin to top',
             semanticLabel: _pinned ? 'Unpin' : 'Pin to top',
             onPressed: () {
-              HapticFeedback.selectionClick();
+              AscentHaptics.selectionClick();
               setState(() => _pinned = !_pinned);
             },
           ),

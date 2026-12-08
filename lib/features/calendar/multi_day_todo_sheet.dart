@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -90,7 +90,7 @@ class _MultiDayTodoSheetState extends ConsumerState<MultiDayTodoSheet> {
       }
       return;
     }
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     if (!mounted) return;
     final root = Navigator.of(context, rootNavigator: true).context;
     Navigator.of(context).pop(true);

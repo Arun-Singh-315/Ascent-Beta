@@ -1,8 +1,8 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -75,7 +75,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
       return;
     }
     if (action == 'end') {
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       await ref.read(travelServiceProvider).endTrip(t.id);
       final ended = await ref.read(travelServiceProvider).trip(t.id);
       if (mounted && ended != null) await showTripSummary(context, ended);
@@ -89,7 +89,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
       await showShareMenu(context, tripSummaryText(t), title: 'Share trip');
       return;
     }
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     await ref.read(travelServiceProvider).deleteTrip(t.id);
     if (!mounted) return;
     Navigator.of(context).maybePop();
@@ -558,7 +558,7 @@ class _Money extends ConsumerWidget {
                                     travelServiceProvider,
                                   );
                                   final id = await travel.markPaid(trip.id, s);
-                                  HapticFeedback.lightImpact();
+                                  AscentHaptics.lightImpact();
                                   if (!context.mounted) return;
                                   AscentSnackBar.undo(
                                     context,
@@ -598,7 +598,7 @@ class _Money extends ConsumerWidget {
                         onPressed: () async {
                           final travel = ref.read(travelServiceProvider);
                           final ids = await travel.markSettled(trip.id);
-                          HapticFeedback.lightImpact();
+                          AscentHaptics.lightImpact();
                           if (!context.mounted) return;
                           AscentSnackBar.undo(
                             context,

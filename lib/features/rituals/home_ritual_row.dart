@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -50,12 +50,12 @@ class HomeRitualRow extends ConsumerWidget {
               tooltip: 'Not today',
               semanticLabel: 'Not today',
               onPressed: () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 seen();
               },
             ),
             onTap: () {
-              HapticFeedback.selectionClick();
+              AscentHaptics.selectionClick();
               seen();
               context.push(morning ? '/briefing' : '/review');
             },

@@ -1,3 +1,4 @@
+import '../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_sheet.dart';
@@ -9,7 +10,6 @@ import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -222,7 +222,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
         : [_titleController.text.trim()];
     if (titles.isEmpty || (titles.length == 1 && titles.first.isEmpty)) {
       setState(() => _titleError = 'Please enter an activity title');
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       return;
     }
     setState(() {
@@ -303,7 +303,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
         }
       }
       if (mounted) {
-        HapticFeedback.lightImpact();
+        AscentHaptics.lightImpact();
         // The app-level messenger keeps the message after the sheet closes.
         AscentSnackBar.show(context, message: message);
         Navigator.of(context).pop();
@@ -524,7 +524,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                           label: 'To-do',
                           isSelected: _kind == ActivityKind.todo,
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            AscentHaptics.selectionClick();
                             setState(() => _kind = ActivityKind.todo);
                           },
                         ),
@@ -534,7 +534,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                           label: 'Timed',
                           isSelected: _kind == ActivityKind.duration,
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            AscentHaptics.selectionClick();
                             setState(() => _kind = ActivityKind.duration);
                           },
                         ),
@@ -544,7 +544,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                           label: 'Flexible',
                           isSelected: _kind == ActivityKind.flexible,
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            AscentHaptics.selectionClick();
                             setState(() => _kind = ActivityKind.flexible);
                           },
                         ),
@@ -589,7 +589,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                         : FontWeight.w400,
                                   ),
                                   onSelected: (_) {
-                                    HapticFeedback.selectionClick();
+                                    AscentHaptics.selectionClick();
                                     setState(() {
                                       _isCustomDuration = false;
                                       _targetMinutes = mins;
@@ -618,7 +618,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                       : FontWeight.w400,
                                 ),
                                 onSelected: (_) {
-                                  HapticFeedback.selectionClick();
+                                  AscentHaptics.selectionClick();
                                   setState(() => _isCustomDuration = true);
                                 },
                               );
@@ -677,7 +677,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                       DateTime.now(),
                                     ),
                                     onSelected: (_) {
-                                      HapticFeedback.selectionClick();
+                                      AscentHaptics.selectionClick();
                                       setState(() {
                                         _reminderEdited = true;
                                         _selectedDate = DateTime.now();
@@ -693,7 +693,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                       ),
                                     ),
                                     onSelected: (_) {
-                                      HapticFeedback.selectionClick();
+                                      AscentHaptics.selectionClick();
                                       setState(() {
                                         _reminderEdited = true;
                                         _selectedDate = DateTime.now().add(
@@ -879,7 +879,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                         width: double.infinity,
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            HapticFeedback.mediumImpact();
+                            AscentHaptics.mediumImpact();
                             final nav = Navigator.of(context);
                             if (_protection != null) {
                               await showPlanProtectionDialog(
@@ -920,7 +920,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                   message:
                                       'Activity "${taskBackup.title}" archived',
                                   onUndo: () async {
-                                    HapticFeedback.lightImpact();
+                                    AscentHaptics.lightImpact();
                                     await ref
                                         .read(taskDaoProvider)
                                         .insertTask(
@@ -1002,7 +1002,7 @@ class _TypeSelectChip extends StatelessWidget {
     return Expanded(
       child: AppTapArea(
         onTap: () {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           onTap();
         },
         borderRadius: AppGeometry.roundedr24,

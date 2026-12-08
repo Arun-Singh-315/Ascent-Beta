@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/surface_tokens.dart';
 import 'app_chip.dart';
@@ -55,7 +55,7 @@ class NextStepChips extends StatelessWidget {
                     label: s.label,
                     icon: s.icon,
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       s.onTap();
                     },
                   ),

@@ -1,8 +1,8 @@
+import '../../core/services/haptics.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -37,7 +37,7 @@ Future<void> decideReview(
   FinReviewItem item,
   ReviewChoice choice,
 ) async {
-  HapticFeedback.lightImpact();
+  AscentHaptics.lightImpact();
   final id = item.review.id;
   try {
     final e = await ref.read(finEngineProvider.future);
@@ -302,7 +302,7 @@ class _MoneyReviewScreenState extends ConsumerState<MoneyReviewScreen> {
   }
 
   void _skip(FinReviewItem i) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       _skipped
         ..remove(i.review.id)
@@ -434,7 +434,7 @@ class _DeckState extends ConsumerState<_Deck>
 
   Future<void> _fly(double to, VoidCallback then) async {
     _done = true;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final still = MediaQuery.disableAnimationsOf(context);
     if (!still) {
       _anim.value = _dx;
