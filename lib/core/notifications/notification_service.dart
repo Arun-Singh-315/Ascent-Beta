@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import '../buddy/plan_alert_actions.dart';
 import 'boost_notification_copy.dart';
 import 'medicine_actions.dart';
 import 'notification_presentation.dart';
@@ -26,6 +27,12 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
       'actionId': notificationResponse.actionId,
       'payload': notificationResponse.payload,
     });
+  } else if (isPlanAction(notificationResponse.actionId ?? '')) {
+    // Ascent is closed: move the plan right here.
+    applyPlanActionWhileClosed(
+      notificationResponse.actionId!,
+      notificationResponse.payload,
+    );
   } else if (isMedicineAction(notificationResponse.actionId ?? '')) {
     // Ascent is closed: answer the dose right here.
     applyMedicineActionWhileClosed(
@@ -820,6 +827,8 @@ class NotificationService {
     String payload = '/things',
     String channelId = 'ascent_things_check_ins_v1',
     String channelName = 'Dayboard check-ins',
+    String summary = 'Dayboard · A gentle check-in',
+    String group = 'ascent.things',
     List<AndroidNotificationAction>? actions,
   }) async {
     if (!_isInitialized) await initialize();
@@ -838,17 +847,17 @@ class NotificationService {
               'Gentle check-ins and wrap-ups for unfinished things',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
-          groupKey: 'ascent.things',
+          groupKey: group,
           onlyAlertOnce: true,
           visibility: NotificationVisibility.private,
           actions: actions,
           styleInformation: BigTextStyleInformation(
             body,
             contentTitle: title,
-            summaryText: 'Dayboard · A gentle check-in',
+            summaryText: summary,
           ),
         ),
-        iOS: const DarwinNotificationDetails(threadIdentifier: 'ascent.things'),
+        iOS: DarwinNotificationDetails(threadIdentifier: group),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       payload: payload,

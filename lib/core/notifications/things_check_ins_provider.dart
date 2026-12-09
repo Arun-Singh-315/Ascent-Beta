@@ -6,6 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../buddy/buddy_check_ins.dart';
 import '../database/app_database.dart';
 import '../buddy/buddy_follow_ups.dart';
+import '../buddy/plan_alert_actions.dart';
 import '../providers/database_provider.dart';
 import '../providers/settings_provider.dart';
 import '../security/app_lock_provider.dart';
@@ -37,7 +38,20 @@ final thingsCheckInsProvider = Provider<void>((ref) {
         if (disposed) break;
         final enabled = ref.read(thingsCheckInsEnabledProvider);
         final lock = ref.read(appLockProvider);
-        if (!enabled || (lock.isEnabled && !lock.allowNotifications)) {
+        final muted = lock.isEnabled && !lock.allowNotifications;
+        // A plan the person made asked for these, so they come even with
+        // the general check-ins off.
+        if (muted) {
+          await cancelPlanAlerts(service);
+        } else {
+          await schedulePlanAlerts(
+            db,
+            service,
+            redact: lock.isEnabled && lock.redactNotificationContent,
+          );
+        }
+        if (disposed || dirty) continue;
+        if (!enabled || muted) {
           continue;
         }
         final tasks = await db.select(db.taskTable).get();
@@ -159,6 +173,7 @@ final thingsCheckInsProvider = Provider<void>((ref) {
       .select(db.reminderTable)
       .watch()
       .listen((_) => refresh());
+  final plans = db.select(db.buddyPlanTable).watch().listen((_) => refresh());
   ref.listen(thingsCheckInsEnabledProvider, (_, _) => refresh());
   ref.listen(appLockProvider, (_, _) => refresh());
   final lifecycle = AppLifecycleListener(onResume: refresh);
@@ -171,6 +186,7 @@ final thingsCheckInsProvider = Provider<void>((ref) {
     unawaited(tasks.cancel());
     unawaited(followUps.cancel());
     unawaited(reminders.cancel());
+    unawaited(plans.cancel());
   });
 });
 

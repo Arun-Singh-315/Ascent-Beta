@@ -37,6 +37,20 @@ class LivePlan {
   int get total => steps.length;
   bool get finished => total > 0 && done == total;
 
+  /// When the last timed step ends now (steps move when snoozed or
+  /// skipped), else when the plan was made to end.
+  DateTime get endsAt {
+    var end = row.endsAt;
+    var any = false;
+    for (final s in steps) {
+      if (s.at == null) continue;
+      final e = s.at!.add(Duration(minutes: s.minutes ?? 30));
+      if (!any || e.isAfter(end)) end = e;
+      any = true;
+    }
+    return end;
+  }
+
   /// The step to do now: the first one not done.
   PlanStep? get current {
     for (final s in steps) {
@@ -147,8 +161,13 @@ class BuddyPlans {
   /// here (they live in their own plan).
   Future<LivePlan> live(BuddyPlanRow row) async {
     final receipt = jsonDecode(row.receipt) as Map;
+    // Skipped steps went to another day: they leave this plan.
+    final skipped = {
+      for (final id in (receipt['skipped'] as List? ?? const [])) id as int,
+    };
     final ids = [
-      for (final id in (receipt['tasks'] as List? ?? const [])) id as int,
+      for (final id in (receipt['tasks'] as List? ?? const []))
+        if (!skipped.contains(id)) id as int,
     ];
     final tasks = ids.isEmpty
         ? const <Task>[]
@@ -173,6 +192,42 @@ class BuddyPlans {
           return a.at!.compareTo(b.at!);
         });
     return LivePlan(row: row, steps: steps);
+  }
+}
+
+extension PlanMoves on BuddyPlans {
+  /// Moves to-dos to new start times (a plan heads-up's +15 min or Skip).
+  Future<void> moveSteps(Map<int, DateTime> times) => db.transaction(() async {
+    final now = clock();
+    for (final e in times.entries) {
+      await (db.update(db.taskTable)..where((t) => t.id.equals(e.key))).write(
+        TaskTableCompanion(plannedDate: Value(e.value), updatedAt: Value(now)),
+      );
+    }
+  });
+
+  /// Marks [taskId] skipped in plan [id], so it leaves the plan's count.
+  Future<void> skipStep(String id, int taskId) async {
+    final row = await (db.select(
+      db.buddyPlanTable,
+    )..where((p) => p.id.equals(id))).getSingleOrNull();
+    if (row == null) return;
+    final receipt = Map<String, dynamic>.from(jsonDecode(row.receipt) as Map);
+    receipt['skipped'] = {...?(receipt['skipped'] as List?), taskId}.toList();
+    await (db.update(db.buddyPlanTable)..where((p) => p.id.equals(id))).write(
+      BuddyPlanTableCompanion(
+        receipt: Value(jsonEncode(receipt)),
+        updatedAt: Value(clock()),
+      ),
+    );
+  }
+
+  /// The plan [id] as it is now, or null when it's gone.
+  Future<LivePlan?> byId(String id) async {
+    final row = await (db.select(
+      db.buddyPlanTable,
+    )..where((p) => p.id.equals(id) & p.deletedAt.isNull())).getSingleOrNull();
+    return row == null ? null : live(row);
   }
 }
 
@@ -215,10 +270,10 @@ LivePlan? nowPlan(List<LivePlan> plans, DateTime now) {
   final endOfDay = DateTime(now.year, now.month, now.day + 1);
   for (final p in plans) {
     if (p.total == 0) continue;
-    final over = p.row.endsAt.isBefore(now);
+    final over = p.endsAt.isBefore(now);
     if (over && p.finished) continue;
     // Over by more than an hour and not touched: let it go quietly.
-    if (over && now.difference(p.row.endsAt).inMinutes > 60) continue;
+    if (over && now.difference(p.endsAt).inMinutes > 60) continue;
     if (p.row.startsAt.isBefore(endOfDay)) return p;
   }
   return null;

@@ -1,4 +1,6 @@
 import 'core/buddy/buddy_follow_ups.dart';
+import 'core/buddy/plan_alert_actions.dart';
+import 'core/buddy/plan_alerts.dart';
 import 'core/notifications/medicine_actions.dart';
 import 'core/contacts/phone_contacts.dart';
 import 'dart:async';
@@ -147,6 +149,21 @@ Future<void> main() async {
       NotificationService.onNotificationNavigate?.call(
         '$effectivePayload&answer=${actionId.substring(5)}',
       );
+      return;
+    }
+    if (actionId == planActionStart && effectivePayload != null) {
+      NotificationService.onNotificationNavigate?.call(effectivePayload);
+      return;
+    }
+    if (isPlanAction(actionId)) {
+      final db = container.read(databaseProvider);
+      unawaited(() async {
+        final note = await applyPlanAction(db, actionId, effectivePayload);
+        // The heads-ups re-arm on their own when the to-dos move.
+        if (note != null) {
+          await postPlanNote(NotificationService.instance, note);
+        }
+      }());
       return;
     }
     if (actionId == 'things_start' && effectivePayload != null) {
