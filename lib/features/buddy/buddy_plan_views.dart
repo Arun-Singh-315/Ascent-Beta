@@ -35,7 +35,9 @@ class BuddyQuickReplies extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final r in replies)
-          AscentButton.tonal(
+          // Outlined: see-through inside, a clear border so each answer
+          // reads as a chip you can tap, never loose text.
+          AscentButton.outlined(
             key: ValueKey('buddy_reply_$r'),
             compact: true,
             label: r,
@@ -240,6 +242,13 @@ class _PlanRow extends StatelessWidget {
     final days = repeatDays(item);
     final minutes = (item['minutes'] as num?)?.toInt();
     final title = item['title'] as String? ?? '';
+    final until = planUntilLabel(item);
+    final detail = [
+      if (minutes != null) planLengthLabel(minutes),
+      ?until,
+      if (days.isNotEmpty) 'repeats ${repeatLabel(days)}',
+      if (reminder) 'reminder',
+    ];
     final row = ConstrainedBox(
       constraints: BoxConstraints(minHeight: onTap == null ? 32 : 44),
       child: Padding(
@@ -291,15 +300,15 @@ class _PlanRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    [title, if (minutes != null) '$minutes min'].join(' · '),
+                    title,
                     style: AscentTextStyles.row.copyWith(
                       color: struck ? t.labelTertiary : t.label,
                       decoration: struck ? TextDecoration.lineThrough : null,
                     ),
                   ),
-                  if (days.isNotEmpty)
+                  if (detail.isNotEmpty)
                     Text(
-                      'Repeats ${repeatLabel(days)}',
+                      detail.join(' · '),
                       style: AscentTextStyles.meta.copyWith(
                         color: t.labelSecondary,
                       ),
@@ -779,8 +788,9 @@ class BuddyPlanPill extends StatelessWidget {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: t.recessed,
+                    color: t.surface,
                     borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: t.separator),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -969,6 +979,321 @@ class _ItemEditorState extends State<_ItemEditor> {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// How planning with Buddy works, in three short steps. Shown before the
+/// first plan so nobody has to guess.
+class BuddyHowItWorks extends StatelessWidget {
+  const BuddyHowItWorks({super.key});
+
+  static const steps = [
+    ('Tell me what has to happen', 'Like “gym 45m, call mom at 7”.'),
+    (
+      'I fit it into your free time',
+      'Change anything: tap a row, swipe it away, or just tell me.',
+    ),
+    (
+      'Add it to your day',
+      'It lands in Things and I nudge you 10 min before each step.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      key: const ValueKey('buddy_how'),
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: t.separator),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'HOW PLANNING WORKS',
+            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+          ),
+          const SizedBox(height: 10),
+          for (final (i, (title, line)) in steps.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _StepDot(n: i + 1, state: _Step.todo),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: AscentTextStyles.label.copyWith(
+                            color: t.label,
+                          ),
+                        ),
+                        Text(
+                          line,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _Step { done, now, todo }
+
+class _StepDot extends StatelessWidget {
+  const _StepDot({required this.n, required this.state});
+  final int n;
+  final _Step state;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final fill = switch (state) {
+      _Step.done => t.success,
+      _Step.now => t.actionFill,
+      _Step.todo => t.surface,
+    };
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      width: 24,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: fill,
+        shape: BoxShape.circle,
+        border: Border.all(color: state == _Step.todo ? t.labelTertiary : fill),
+      ),
+      child: state == _Step.done
+          ? Icon(AppIcons.check, size: 14, color: t.onAction)
+          : Text(
+              '$n',
+              style: AscentTextStyles.meta.copyWith(
+                color: state == _Step.now ? t.onAction : t.labelSecondary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+    );
+  }
+}
+
+/// Where you are while planning: Tell me → Shape it → Add it, with one line
+/// saying exactly what to do now. Pinned above the chat.
+class BuddyPlanSteps extends StatelessWidget {
+  const BuddyPlanSteps({super.key, required this.step});
+
+  /// 0 telling, 1 shaping, 2 added.
+  final int step;
+
+  static const labels = ['Tell me', 'Shape it', 'Add it'];
+  static const hints = [
+    'Type what has to happen, like “gym 45m, call mom at 7”.',
+    'Tap a row to change it, swipe to drop it, or tell me. Then Add to my day.',
+    'It’s in your day. I’ll nudge you 10 min before each step.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    _Step state(int i) => i < step || step == 2
+        ? _Step.done
+        : i == step
+        ? _Step.now
+        : _Step.todo;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Container(
+        key: const ValueKey('buddy_steps'),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: t.separator),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              label: 'Step ${step.clamp(0, 2) + 1} of 3, ${labels[step]}',
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  for (final (i, label) in labels.indexed) ...[
+                    if (i > 0)
+                      Expanded(
+                        child: AnimatedContainer(
+                          duration: reduce
+                              ? Duration.zero
+                              : const Duration(milliseconds: 260),
+                          height: 2,
+                          margin: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: i <= step ? t.success : t.separator,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ),
+                    _StepDot(n: i + 1, state: state(i)),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      flex: 3,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.meta.copyWith(
+                          color: state(i) == _Step.todo
+                              ? t.labelTertiary
+                              : t.label,
+                          fontWeight: i == step ? FontWeight.w600 : null,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            AnimatedSwitcher(
+              duration: reduce
+                  ? Duration.zero
+                  : const Duration(milliseconds: 240),
+              child: Text(
+                hints[step],
+                key: ValueKey('buddy_step_hint_$step'),
+                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// After a plan is added: what just happened and what you can do next, so
+/// the conversation never ends at a dead end.
+class BuddyAfterAdd extends StatelessWidget {
+  const BuddyAfterAdd({
+    super.key,
+    required this.onSeeDay,
+    required this.onPlanTomorrow,
+    required this.onNewPlan,
+    required this.onHome,
+  });
+  final VoidCallback onSeeDay;
+  final VoidCallback onPlanTomorrow;
+  final VoidCallback onNewPlan;
+  final VoidCallback onHome;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, c) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, 8 * (1 - v)), child: c),
+      ),
+      child: Container(
+        key: const ValueKey('buddy_after_add'),
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: t.success.withValues(alpha: .6)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(AppIcons.checkCircle, size: 22, color: t.success),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'You’re all set',
+                    style: AscentTextStyles.label.copyWith(color: t.label),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'It’s in your day, and Home shows how it’s going. I’ll nudge '
+              'you 10 min before each step, where you can start it, push it '
+              '15 min or skip it.',
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'WHAT NEXT?',
+              style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                AscentButton.primary(
+                  key: const ValueKey('buddy_next_see'),
+                  compact: true,
+                  icon: AppIcons.checklist,
+                  label: 'See it in Things',
+                  onPressed: onSeeDay,
+                ),
+                AscentButton.outlined(
+                  key: const ValueKey('buddy_next_tomorrow'),
+                  compact: true,
+                  icon: AppIcons.calendarToday,
+                  label: 'Plan tomorrow',
+                  onPressed: onPlanTomorrow,
+                ),
+                AscentButton.outlined(
+                  key: const ValueKey('buddy_next_new'),
+                  compact: true,
+                  icon: AppIcons.add,
+                  label: 'Start a new plan',
+                  onPressed: onNewPlan,
+                ),
+                AscentButton.outlined(
+                  key: const ValueKey('buddy_next_home'),
+                  compact: true,
+                  icon: AppIcons.home,
+                  label: 'Back to Home',
+                  onPressed: onHome,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

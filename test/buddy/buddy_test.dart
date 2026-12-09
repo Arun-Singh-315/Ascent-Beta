@@ -320,6 +320,17 @@ void main() {
     ) async {
       await pump(tester, withKey: false);
       expect(find.byKey(const ValueKey('buddy_phone_welcome')), findsOneWidget);
+      expect(find.byKey(const ValueKey('buddy_how')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('buddy_connect_open')),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('buddy_phone_welcome')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.tap(find.byKey(const ValueKey('buddy_connect_open')));
       await tester.pump();
       expect(find.byKey(const ValueKey('buddy_connect')), findsOneWidget);
@@ -412,7 +423,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('buddy_edit_len_30')));
       await tester.tap(find.byKey(const ValueKey('buddy_edit_save')));
       await settle();
-      expect(find.text('DSA · 30 min'), findsOneWidget);
+      expect(
+        find.descendant(of: dsa, matching: find.textContaining('30 min')),
+        findsOneWidget,
+      );
 
       final add = find.byKey(const ValueKey('buddy_apply'));
       await tester.ensureVisible(add);
@@ -438,9 +452,11 @@ void main() {
       }
 
       Future<void> tap(String key) async {
-        final f = find.byKey(ValueKey(key));
-        await tester.ensureVisible(f);
-        await tester.tap(f);
+        await tester.ensureVisible(
+          find.byKey(ValueKey(key), skipOffstage: false),
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(ValueKey(key)));
         await settle();
       }
 
@@ -456,13 +472,23 @@ void main() {
       expect(find.text('Plan ready'), findsOneWidget);
       await tap('buddy_reply_Lighter');
       expect(find.text('Plan · v2'), findsOneWidget);
-      expect(find.byKey(const ValueKey('buddy_plan_pill_1')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('buddy_plan_pill_1'), skipOffstage: false),
+        findsOneWidget,
+      );
       // Going back to v1 brings its 30 minutes back.
       await tap('buddy_plan_pill_1');
       await tap('buddy_plan_restore');
       expect(find.text('Back to v1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('buddy_steps')), findsOneWidget);
       await tap('buddy_apply');
       expect(find.text('Added to your day'), findsOneWidget);
+      // Never a dead end: what's next once it's in your day.
+      expect(
+        find.byKey(const ValueKey('buddy_after_add'), skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('buddy_step_hint_2')), findsOneWidget);
       final gym = (await tester.runAsync(
         () => db.select(db.taskTable).get(),
       ))!.single;

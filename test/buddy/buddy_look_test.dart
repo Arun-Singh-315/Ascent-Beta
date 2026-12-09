@@ -3,6 +3,8 @@ import 'package:ascent/app/theme/ascent_tokens.dart';
 import 'package:ascent/app/theme/buddy_palette.dart';
 import 'package:ascent/app/theme/glass_theme.dart';
 import 'package:ascent/core/buddy/buddy_invite.dart';
+import 'package:ascent/core/buddy/buddy_phone_session.dart';
+import 'package:ascent/core/buddy/local_planner.dart';
 import 'package:ascent/core/buddy/buddy_pulse.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/buddy/buddy_look.dart';
@@ -73,7 +75,7 @@ void main() {
 
   group('Buddy look', () {
     for (final dark in [false, true]) {
-      testWidgets('swaps in monochrome ink (${dark ? 'dark' : 'light'})', (
+      testWidgets('swaps in the sky look (${dark ? 'dark' : 'light'})', (
         t,
       ) async {
         late AscentTokens inside, outside;
@@ -98,18 +100,26 @@ void main() {
           ),
         );
         final ink = dark ? BuddyPalette.darkInk : BuddyPalette.ink;
-        expect(inside.action, ink);
+        final action = dark ? BuddyPalette.darkAction : BuddyPalette.action;
         expect(inside.label, ink);
+        // A friendly blue for what you can tap, not black and white.
+        expect(inside.action, action);
+        expect(inside.action, isNot(ink));
+        expect(
+          glass.primaryButtonBg,
+          dark ? BuddyPalette.darkActionFill : BuddyPalette.action,
+        );
         expect(
           inside.canvas,
           dark ? BuddyPalette.darkCanvas : BuddyPalette.canvas,
         );
-        expect(glass.primaryButtonBg, ink);
-        expect(glass.actionInk, ink);
+        // Cards are see-through with a clear border.
+        expect(inside.surface.a, lessThan(1));
+        expect(inside.separator.a, 1);
         // Meaning colours stay the app's own; the rest of the app is untouched.
         expect(inside.danger, outside.danger);
         expect(inside.success, outside.success);
-        expect(outside.action, isNot(ink));
+        expect(outside.surface, isNot(inside.surface));
       });
     }
   });
@@ -163,12 +173,17 @@ void main() {
       return opened;
     }
 
-    testWidgets('shows the day and starts planning with a tap', (t) async {
+    testWidgets('small by default; tap opens it and starts planning', (
+      t,
+    ) async {
       final opened = await pump(
         t,
         pulse: BuddyPulse(now: DateTime(2026, 12, 9, 19)),
       );
       expect(find.text('3 h free this evening'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_buddy_body')), findsNothing);
+      await t.tap(find.byKey(const ValueKey('home_buddy_toggle')));
+      await t.pumpAndSettle();
       expect(find.text('Want to plan tonight together?'), findsOneWidget);
       await t.tap(
         find.byKey(const ValueKey('home_buddy_start_Plan my evening')),
@@ -178,14 +193,56 @@ void main() {
       expect(opened.single.extra, isA<Rect>());
     });
 
-    testWidgets('the header opens Buddy without a prompt', (t) async {
+    testWidgets('lists what is next, and Open goes to Buddy with no prompt', (
+      t,
+    ) async {
       final opened = await pump(
         t,
-        pulse: BuddyPulse(now: DateTime(2026, 12, 9, 10)),
+        pulse: BuddyPulse(
+          now: DateTime(2026, 12, 9, 10),
+          tasks: [
+            _task(1, DateTime(2026, 12, 9, 12)),
+            _task(2, null),
+            _task(3, DateTime(2026, 12, 9, 11), done: true),
+          ],
+        ),
       );
-      await t.tap(find.byKey(const ValueKey('home_buddy_open')));
+      expect(find.text('Next: T1 · 1 more'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('home_buddy_toggle')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home_buddy_tick_1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_buddy_tick_2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_buddy_tick_3')), findsNothing);
+      final openBuddy = find.byKey(const ValueKey('home_buddy_open'));
+      await t.ensureVisible(openBuddy);
+      await t.tap(openBuddy);
       await t.pumpAndSettle();
       expect(opened.single.uri.queryParameters, isEmpty);
+    });
+
+    testWidgets('a plan you were shaping waits on Home until you add it', (
+      t,
+    ) async {
+      final opened = await pump(
+        t,
+        pulse: BuddyPulse(now: DateTime(2026, 12, 9, 18)),
+      );
+      final session = ProviderScope.containerOf(
+        t.element(find.byType(HomeBuddySection)),
+      ).read(buddyPhoneSessionProvider);
+      final planner = LocalPlanner(
+        now: DateTime(2026, 12, 9, 18),
+        request: 'Plan my evening: gym 45m',
+      );
+      session.start(planner);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Your plan is waiting'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('home_buddy_continue')));
+      await t.pumpAndSettle();
+      // Opens Buddy with no prompt, so the same plan picks up where it was.
+      expect(opened.single.uri.queryParameters, isEmpty);
+      session.markAdded(planner.planId, const {});
+      expect(session.openPlan, isNull);
     });
 
     testWidgets('fits at 320 px and text scale 2, in dark', (t) async {
@@ -199,7 +256,10 @@ void main() {
         scale: 2,
       );
       expect(t.takeException(), isNull);
-      expect(find.byKey(const ValueKey('home_buddy')), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('home_buddy_toggle')));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.byKey(const ValueKey('home_buddy_body')), findsOneWidget);
     });
   });
 }

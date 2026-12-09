@@ -118,20 +118,26 @@ class _BackdropPainter extends CustomPainter {
 
     final w = size.width, h = size.height;
     final a = dark ? .10 : .26;
-    // Buddy: pearl mist, no colour, so the conversation is the only thing
-    // that stands out.
+    // Buddy: a soft sky room. Sky light from the top, a breath of mint on
+    // the left and warm peach low down; quiet enough to read over.
     if (tone == BackdropTone.buddy) {
       cloud(
-        dark ? BuddyPalette.darkMist : BuddyPalette.mistWarm,
-        Offset(w * .1, h * .06),
-        w * .9,
-        dark ? .35 : .9,
+        dark ? BuddyPalette.darkGlowSky : BuddyPalette.glowSky,
+        Offset(w * .92, h * .04),
+        w * .95,
+        dark ? .30 : .55,
       );
       cloud(
-        dark ? BuddyPalette.darkMist : BuddyPalette.mistCool,
-        Offset(w * 1.05, h * .7),
-        w * .95,
-        dark ? .22 : .55,
+        dark ? BuddyPalette.darkGlowMint : BuddyPalette.glowMint,
+        Offset(-w * .05, h * .4),
+        w * .8,
+        dark ? .22 : .40,
+      );
+      cloud(
+        dark ? BuddyPalette.darkGlowPeach : BuddyPalette.glowPeach,
+        Offset(w * .85, h * .9),
+        w * .85,
+        dark ? .20 : .45,
       );
       return;
     }

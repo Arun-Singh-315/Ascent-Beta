@@ -14,14 +14,9 @@ import '../../core/buddy/buddy_plan_writer.dart';
 import '../../core/buddy/buddy_plans.dart';
 import '../../core/buddy/buddy_pulse.dart';
 import '../../core/buddy/claude_client.dart';
-import '../../core/features/feature_registry.dart';
-import '../../core/notifications/notification_service.dart';
-import '../../core/notifications/reminder_alert_sync.dart';
-import '../../core/services/quick_capture_service.dart';
 import '../../app/router.dart' show AscentRoutes;
-import '../capture/capture_card.dart' show cardDrafts;
-import '../capture/capture_sheet.dart' show allowedCaptureKinds;
 import 'package:go_router/go_router.dart';
+import '../../core/buddy/buddy_phone_session.dart';
 import '../../core/buddy/local_planner.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/habit_provider.dart';
@@ -35,6 +30,7 @@ import '../../shared/widgets/ascent_snack_bar.dart';
 import 'buddy_look.dart';
 import 'buddy_plan_views.dart';
 import 'buddy_pulse_card.dart';
+import 'buddy_quick_add.dart';
 
 /// Your buddy: an AI (with your own key) that reads your Ascent data, plans
 /// with you and remembers what matters. Plans arrive as cards you Apply;
@@ -56,26 +52,27 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
   BuddyError? _error;
   bool _sentInitial = false;
 
-  /// Planning on the phone (no key, or offline), when started.
-  LocalPlanner? _local;
-
-  /// What on-phone plans added, by plan id, for Undo.
-  final _localAdded = <String, Map<String, dynamic>>{};
+  /// The on-phone conversation (no key, or offline). It lives outside this
+  /// screen, so going back or switching tabs keeps the plan you're shaping.
+  late final BuddyPhoneSession _session = ref.read(buddyPhoneSessionProvider);
+  LocalPlanner? get _local => _session.planner;
 
   /// No key: show the key form instead of on-phone planning.
   bool _showConnect = false;
 
-  /// Quick commands said on the phone (no key), and their answers.
-  final _phoneTurns = <BuddyTurn>[];
+  void _changed() {
+    if (mounted) setState(() {});
+  }
 
-  /// "Plan my day", "help me plan tomorrow", "plan the evening"…
-  static final _planAsk = RegExp(
-    r'^\s*(help me\s+)?plan\b|\bplan (my|the|for)\b',
-    caseSensitive: false,
-  );
+  @override
+  void initState() {
+    super.initState();
+    _session.addListener(_changed);
+  }
 
   @override
   void dispose() {
+    _session.removeListener(_changed);
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -116,9 +113,9 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
   void _startLocal(String request) {
     final pulse = ref.read(buddyPulseProvider).value;
     final now = DateTime.now();
-    setState(() {
-      _error = null;
-      _local = LocalPlanner(
+    _error = null;
+    _session.start(
+      LocalPlanner(
         now: now,
         request: request,
         suggestions: [for (final p in ref.read(learnedPhrasesProvider)) p.text],
@@ -128,8 +125,8 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
             if (!t.done && t.at != null)
               (t.at!, t.at!.add(Duration(minutes: t.length))),
         ],
-      );
-    });
+      ),
+    );
     _toEnd();
   }
 
@@ -140,69 +137,35 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     final said = text.trim();
     if (said.isEmpty) return;
     _input.clear();
-    if (_planAsk.hasMatch(said)) {
+    if (buddyPlanAsk.hasMatch(said)) {
       _startLocal(said);
       return;
     }
     AscentHaptics.lightImpact();
-    setState(() => _phoneTurns.add(BuddyTurn.user(said)));
+    _session.say(BuddyTurn.user(said));
     _toEnd();
-    final db = ref.read(databaseProvider);
-    final now = DateTime.now();
-    final service = QuickCaptureService(db);
     try {
-      final drafts = cardDrafts(
-        said,
-        now,
-        allowed: allowedCaptureKinds(ref.read(unlockedFeaturesProvider)),
-      );
-      if (drafts.isEmpty) throw ArgumentError('Say what to add or plan.');
-      final receipt = await service.save(
-        drafts,
-        requestId: 'buddy:${now.microsecondsSinceEpoch}',
-      );
-      if (receipt.reminderIds.isNotEmpty) {
-        ReminderAlertSync.device(
-          db,
-        ).sync(ids: receipt.reminderIds, onlyPending: true).ignore();
-      }
+      final receipt = await buddyQuickAdd(ref, said);
       if (!mounted) return;
       final lines = [
         for (final i in receipt.items) '**${i.title}** → ${i.destination}',
       ];
-      setState(
-        () => _phoneTurns.add(
-          BuddyTurn.assistant('Done.\n\n${lines.join('\n\n')}'),
-        ),
-      );
+      _session.say(BuddyTurn.assistant('Done.\n\n${lines.join('\n\n')}'));
       final n = receipt.items.length;
       AscentSnackBar.undo(
         context,
         message: 'Added $n ${n == 1 ? 'thing' : 'things'}',
         onUndo: () async {
-          await service.undo(receipt);
-          for (final id in receipt.reminderIds) {
-            NotificationService.instance.cancelChecked(id).ignore();
-          }
-          if (mounted) {
-            setState(
-              () => _phoneTurns.add(const BuddyTurn.assistant('Undone.')),
-            );
-          }
+          await buddyQuickUndo(ref, receipt);
+          _session.say(const BuddyTurn.assistant('Undone.'));
         },
       );
     } on ArgumentError catch (e) {
-      if (mounted) {
-        setState(() => _phoneTurns.add(BuddyTurn.assistant('${e.message}')));
-      }
+      _session.say(BuddyTurn.assistant('${e.message}'));
     } catch (_) {
-      if (mounted) {
-        setState(
-          () => _phoneTurns.add(
-            const BuddyTurn.assistant('I couldn’t add that. Nothing changed.'),
-          ),
-        );
-      }
+      _session.say(
+        const BuddyTurn.assistant('I couldn’t add that. Nothing changed.'),
+      );
     }
     _toEnd();
   }
@@ -211,7 +174,8 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     if (text.trim().isEmpty) return;
     AscentHaptics.lightImpact();
     _input.clear();
-    setState(() => _local!.answer(text));
+    _local!.answer(text);
+    _session.touch();
     _toEnd();
   }
 
@@ -221,14 +185,14 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     final receipt = await writer.add(plan);
     if (!mounted) return;
     ref.invalidate(buddyUsualLengthsProvider);
-    setState(() => _localAdded[id] = receipt);
+    _session.markAdded(id, receipt);
     final n = BuddyPlanWriter.count(receipt);
     AscentSnackBar.undo(
       context,
       message: 'Added $n ${n == 1 ? 'thing' : 'things'} to your day',
       onUndo: () async {
         await writer.remove(receipt);
-        if (mounted) setState(() => _localAdded.remove(id));
+        _session.unmarkAdded(id);
       },
     );
   }
@@ -275,7 +239,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
       _sentInitial = true;
       final prompt = widget.prompt!;
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => c != null ? _send(c, prompt) : _startLocal(prompt),
+        (_) => c != null ? _send(c, prompt) : _phoneSay(prompt),
       );
     }
     return AscentScaffold(
@@ -296,7 +260,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
             key: const ValueKey('buddy_local_close'),
             icon: AppIcons.close,
             tooltip: 'End this plan',
-            onPressed: () => setState(() => _local = null),
+            onPressed: _endLocal,
           )
         else if (c != null) ...[
           AscentButton.icon(
@@ -331,7 +295,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
                 Expanded(
                   child: _PhoneWelcome(
                     name: name,
-                    turns: _phoneTurns,
+                    turns: _session.turns,
                     scroll: _scroll,
                     onPick: _startLocal,
                     onConnect: () => setState(() => _showConnect = true),
@@ -352,6 +316,14 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
             )
           : Column(
               children: [
+                if (_latestPlan(c.turns) case final BuddyTurn plan)
+                  BuddyPlanSteps(
+                    step: c.isApplied(plan.planId!)
+                        ? 2
+                        : plan.ready
+                        ? 1
+                        : 0,
+                  ),
                 if (_draft(c) case final Map<String, dynamic> draft)
                   BuddyDraftBar(plan: draft),
                 Expanded(child: _chat(c, name, t)),
@@ -422,7 +394,6 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
         plan: plan,
         applied: true,
         version: n + 1,
-        onSeeDay: () => context.go(AscentRoutes.things),
         onApply: onApply,
       );
     }
@@ -475,6 +446,29 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     );
   }
 
+  /// What's next once a plan is in your day.
+  Widget _afterAdd({
+    required VoidCallback onPlanTomorrow,
+    required VoidCallback onNewPlan,
+  }) => BuddyAfterAdd(
+    onSeeDay: () => context.go(AscentRoutes.things),
+    onPlanTomorrow: onPlanTomorrow,
+    onNewPlan: onNewPlan,
+    onHome: () => context.go(AscentRoutes.home),
+  );
+
+  /// Ends the on-phone plan, with Undo so a stray tap loses nothing.
+  void _endLocal() {
+    final was = _session.planner;
+    if (was == null) return;
+    _session.end();
+    AscentSnackBar.undo(
+      context,
+      message: 'Plan closed',
+      onUndo: () => _session.start(was),
+    );
+  }
+
   /// What the person last typed, to carry into on-phone planning.
   static String? _lastAsked(BuddyConversation c) {
     for (final t in c.turns.reversed) {
@@ -487,8 +481,16 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     final local = _local!;
     final turns = local.turns;
     final last = turns.lastWhere((x) => x.role != 'plan');
+    final added = _session.added.containsKey(local.planId);
     return Column(
       children: [
+        BuddyPlanSteps(
+          step: local.plan == null
+              ? 0
+              : added
+              ? 2
+              : 1,
+        ),
         if (!local.ready && local.plan != null)
           BuddyDraftBar(plan: local.plan!),
         Expanded(
@@ -505,13 +507,21 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
                   'plan' => _planTurn(
                     turns,
                     turn,
-                    isApplied: _localAdded.containsKey,
-                    onChanged: (plan) => setState(() => local.edit(plan)),
+                    isApplied: _session.added.containsKey,
+                    onChanged: (plan) {
+                      local.edit(plan);
+                      _session.touch();
+                    },
                     onApply: () => _applyLocal(turn.plan!, turn.planId!),
                   ),
                   _ => _Reply(text: turn.text),
                 },
-              if (last.role == 'assistant' && last.replies.isNotEmpty)
+              if (added)
+                _afterAdd(
+                  onPlanTomorrow: () => _startLocal('Plan tomorrow'),
+                  onNewPlan: _session.end,
+                )
+              else if (last.role == 'assistant' && last.replies.isNotEmpty)
                 BuddyQuickReplies(replies: last.replies, onPick: _answerLocal),
             ],
           ),
@@ -555,7 +565,15 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
           ),
           _ => _Reply(text: turn.text),
         },
-      if (!_busy &&
+      if (!_busy && latest != null && c.isApplied(latest.planId!))
+        _afterAdd(
+          onPlanTomorrow: () => _send(c, 'Plan tomorrow'),
+          onNewPlan: () async {
+            await c.reset();
+            if (mounted) setState(() => _error = null);
+          },
+        )
+      else if (!_busy &&
           last != null &&
           last.role == 'assistant' &&
           last.replies.isNotEmpty)
@@ -653,6 +671,7 @@ class _PhoneWelcome extends StatelessWidget {
         const SizedBox(height: 16),
         for (final (icon, label) in _starters)
           _Starter(icon: icon, label: label, onTap: () => onPick(label)),
+        const BuddyHowItWorks(),
         const SizedBox(height: 16),
         Text(
           'Want me to also chat, remember things and plan whole weeks? '
@@ -858,6 +877,7 @@ class _Welcome extends StatelessWidget {
           const SizedBox(height: 16),
           for (final (icon, label) in _starters)
             _Starter(icon: icon, label: label, onTap: () => onPick(label)),
+          const BuddyHowItWorks(),
         ],
       ),
     );
@@ -889,23 +909,55 @@ class _UserBubble extends StatelessWidget {
   }
 }
 
-class _Reply extends StatelessWidget {
+/// Buddy's answer: a see-through card with a clear border and a small
+/// name label, so it never floats loose on the sky.
+class _Reply extends ConsumerWidget {
   const _Reply({required this.text});
   final String text;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final base = AscentTextStyles.row.copyWith(color: t.label, height: 1.45);
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: MarkdownBody(
-        data: text,
-        styleSheet: MarkdownStyleSheet(
-          p: base,
-          listBullet: base,
-          strong: base.copyWith(fontWeight: FontWeight.w700),
-          blockSpacing: 8,
+      padding: const EdgeInsets.only(top: 12, right: 32),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: t.separator),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const BuddyMark(size: 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    ref.watch(assistantNameProvider),
+                    style: AscentTextStyles.eyebrow.copyWith(
+                      color: t.labelSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              MarkdownBody(
+                data: text,
+                styleSheet: MarkdownStyleSheet(
+                  p: base,
+                  listBullet: base,
+                  strong: base.copyWith(fontWeight: FontWeight.w700),
+                  blockSpacing: 8,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

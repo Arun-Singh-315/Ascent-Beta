@@ -17,7 +17,7 @@ void main() {
     expect(splitQuickReplies('Pick\n[[a|b|c|d|e]]').$2, ['a', 'b', 'c', 'd']);
   });
 
-  test('a plan reads as a count and when it ends', () {
+  test('a plan reads as a count, its length and when it ends', () {
     final plan = {
       'items': [
         {'title': 'DSA', 'date': '2026-12-09', 'time': '19:15', 'minutes': 60},
@@ -25,7 +25,11 @@ void main() {
         {'title': 'Call mom', 'date': '2026-12-09'},
       ],
     };
-    expect(planSummary(plan), '3 things · ends 8:15 pm');
+    expect(planSummary(plan), '3 things · 1 h 45 min · ends 8:15 pm');
+    expect(planUntilLabel(planItems(plan).first), 'until 6:45 pm');
+    expect(planUntilLabel({'title': 'Call mom'}), isNull);
+    expect(planLengthLabel(45), '45 min');
+    expect(planLengthLabel(120), '2 h');
     expect(planItems(plan).map((i) => i['title']), ['Gym', 'DSA', 'Call mom']);
     expect(planSummary({'items': const []}), '0 things');
     expect(planTimeLabel('7:05'), '7:05 am');
@@ -93,7 +97,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('buddy_draft_toggle')));
     await t.pump(const Duration(milliseconds: 400));
     expect(t.takeException(), isNull);
-    expect(find.text('Repeats on Mon, Wed and Fri'), findsWidgets);
+    expect(find.textContaining('repeats on Mon, Wed and Fri'), findsWidgets);
   });
 
   testWidgets('a new version morphs: old time fades, removed rows fold, '

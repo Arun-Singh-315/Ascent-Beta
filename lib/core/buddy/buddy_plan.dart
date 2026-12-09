@@ -58,6 +58,11 @@ String planSummary(Map<String, dynamic> plan) {
   final items = planItems(plan);
   final n = items.length;
   final parts = ['$n ${n == 1 ? 'thing' : 'things'}'];
+  final total = items.fold<int>(
+    0,
+    (sum, i) => sum + ((i['minutes'] as num?)?.toInt() ?? 0),
+  );
+  if (total > 0) parts.add(planLengthLabel(total));
   DateTime? end;
   for (final i in items) {
     final p = parseHm(i['time'] as String?);
@@ -76,6 +81,22 @@ String planSummary(Map<String, dynamic> plan) {
     parts.add('ends ${DateFormat('h:mm a').format(end).toLowerCase()}');
   }
   return parts.join(' · ');
+}
+
+/// "45 min", "1 h", "1 h 30 min".
+String planLengthLabel(int minutes) {
+  final h = minutes ~/ 60, m = minutes % 60;
+  if (h == 0) return '$m min';
+  return m == 0 ? '$h h' : '$h h $m min';
+}
+
+/// When [item] ends ("until 6:45 pm"), or null without a time and length.
+String? planUntilLabel(Map<String, dynamic> item) {
+  final p = parseHm(item['time'] as String?);
+  final minutes = (item['minutes'] as num?)?.toInt();
+  if (p == null || minutes == null || minutes <= 0) return null;
+  final end = DateTime(2000, 1, 1, p.$1, p.$2).add(Duration(minutes: minutes));
+  return 'until ${DateFormat('h:mm a').format(end).toLowerCase()}';
 }
 
 /// "every day", "on weekdays" or "on Mon and Wed" for weekdays 1–7.

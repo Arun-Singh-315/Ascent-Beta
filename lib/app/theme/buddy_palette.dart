@@ -4,56 +4,70 @@ import 'ascent_tokens.dart';
 import 'glass_theme.dart';
 import 'monochrome_surfaces.dart';
 
-/// Buddy's own look: off-white and ink by day, near-black and soft white by
-/// night, over a quiet pearl gradient. The one approved exception to the
-/// single Calm Blue palette (CLAUDE.md §3.1), used only inside Buddy so it
-/// feels like a different place, a friend's room, not another list.
+/// Buddy's own look: a soft sky room. A gentle sky-to-mint-to-peach
+/// gradient behind see-through cards, every card, chip and field outlined
+/// with a clear 1 px border so nothing floats loose, and a friendly blue for
+/// what you can tap. The one approved exception to the single Calm Blue
+/// palette (CLAUDE.md §3.1), used only inside Buddy so it feels like its own
+/// place, a friend's room, not another list. No purple anywhere.
 ///
 /// Meaning colours (done, due soon, overdue) stay the app's own.
 abstract final class BuddyPalette {
   // ── Light ──────────────────────────────────────────────────────────────────
-  static const canvas = Color(0xFFF7F6F3);
-  static const surface = Color(0xFFFFFFFF);
-  static const recessed = Color(0xFFEEEDEA);
-  static const separator = Color(0xFFE2E1DD);
-  static const ink = Color(0xFF111111);
-  static const inkSecondary = Color(0xFF55555A);
-  static const inkMuted = Color(0xFF6B6B70);
-  static const onInk = Color(0xFFFFFFFF);
-  static const tint = Color(0xFFEAE9E6);
-  static const outline = Color(0xFF8A8A8E);
+  static const canvas = Color(0xFFEEF4FB);
 
-  /// Top to bottom: warm paper to a cool pearl.
+  /// Cards are see-through so the sky shows; the border holds their shape.
+  static const surface = Color(0xC7FFFFFF);
+  static const raised = Color(0xFFFFFFFF);
+  static const recessed = Color(0xFFE3ECF6);
+  static const separator = Color(0xFFC6D5E8);
+  static const ink = Color(0xFF16233A);
+  static const inkSecondary = Color(0xFF46566E);
+  static const inkMuted = Color(0xFF56667E);
+  static const action = Color(0xFF2F68C8);
+  static const onAction = Color(0xFFFFFFFF);
+  static const tint = Color(0xFFE1EBFA);
+  static const outline = Color(0xFF6F8DBA);
+
+  /// Top to bottom: morning sky, a breath of mint, warm peach.
   static const backdropLight = [
-    Color(0xFFFCFBF9),
-    Color(0xFFF4F3F0),
-    Color(0xFFE8E9EC),
+    Color(0xFFDCEBFB),
+    Color(0xFFEAF5F3),
+    Color(0xFFFBEFE6),
   ];
-  static const mistWarm = Color(0xFFFFFFFF);
-  static const mistCool = Color(0xFFD5D8DE);
+  static const glowSky = Color(0xFF9CC7F2);
+  static const glowMint = Color(0xFF8FD8CF);
+  static const glowPeach = Color(0xFFFFC9A8);
+
+  /// Buddy's own mark: sky to mint to peach (Home card, avatar).
+  static const mark = [Color(0xFF3F7FD6), Color(0xFF2E9C8F), Color(0xFFE58A5C)];
 
   // ── Dark ───────────────────────────────────────────────────────────────────
-  static const darkCanvas = Color(0xFF0C0C0D);
-  static const darkSurface = Color(0xFF18181A);
-  static const darkRaised = Color(0xFF1F1F22);
-  static const darkRecessed = Color(0xFF232326);
-  static const darkSeparator = Color(0xFF2C2C30);
-  static const darkInk = Color(0xFFF2F2F0);
-  static const darkInkSecondary = Color(0xFFB4B4B8);
-  static const darkInkMuted = Color(0xFF8E8E93);
-  static const darkOnInk = Color(0xFF111111);
-  static const darkTint = Color(0xFF26262A);
-  static const darkOutline = Color(0xFF6E6E73);
+  static const darkCanvas = Color(0xFF0F1624);
+  static const darkSurface = Color(0xCC1A2334);
+  static const darkRaised = Color(0xFF1E2838);
+  static const darkRecessed = Color(0xFF222D40);
+  static const darkSeparator = Color(0xFF33425A);
+  static const darkInk = Color(0xFFE8EDF5);
+  static const darkInkSecondary = Color(0xFFAEB9CA);
+  static const darkInkMuted = Color(0xFF8C99AD);
+  static const darkAction = Color(0xFF8EB1EC);
+  static const darkActionFill = Color(0xFF3A66B8);
+  static const darkOnAction = Color(0xFFFFFFFF);
+  static const darkTint = Color(0xFF1B2A42);
+  static const darkOutline = Color(0xFF6E86AA);
 
   static const backdropDark = [
-    Color(0xFF19191C),
-    Color(0xFF111113),
-    Color(0xFF09090A),
+    Color(0xFF14213A),
+    Color(0xFF0F1A26),
+    Color(0xFF1A1620),
   ];
-  static const darkMist = Color(0xFF3A3A40);
+  static const darkGlowSky = Color(0xFF2C4E80);
+  static const darkGlowMint = Color(0xFF1F5C57);
+  static const darkGlowPeach = Color(0xFF5A3A2E);
 }
 
-/// Buddy's neutrals for the shared controls (composer, buttons, menus).
+/// Buddy's surfaces for the shared controls (composer, buttons, menus).
 class BuddySurfaces extends MonochromeSurfaces {
   const BuddySurfaces({required this.dark}) : super.level(dark ? 1 : 0);
   final bool dark;
@@ -63,7 +77,7 @@ class BuddySurfaces extends MonochromeSurfaces {
   @override
   Color get surface => dark ? BuddyPalette.darkSurface : BuddyPalette.surface;
   @override
-  Color get elevated => dark ? BuddyPalette.darkRaised : BuddyPalette.surface;
+  Color get elevated => dark ? BuddyPalette.darkRaised : BuddyPalette.raised;
   @override
   Color get groupedFill =>
       dark ? BuddyPalette.darkRecessed : BuddyPalette.recessed;
@@ -89,11 +103,13 @@ class BuddySurfaces extends MonochromeSurfaces {
   @override
   Color get disabledText => tertiaryText;
   @override
-  Color get actionInk => primaryText;
+  Color get actionInk => dark ? BuddyPalette.darkAction : BuddyPalette.action;
   @override
-  Color get actionFill => primaryText;
+  Color get actionFill =>
+      dark ? BuddyPalette.darkActionFill : BuddyPalette.action;
   @override
-  Color get onActionFill => dark ? BuddyPalette.darkOnInk : BuddyPalette.onInk;
+  Color get onActionFill =>
+      dark ? BuddyPalette.darkOnAction : BuddyPalette.onAction;
 
   @override
   BuddySurfaces copyWith({double? darkness}) =>
@@ -117,6 +133,7 @@ ThemeData buddyTheme(ThemeData base) {
       base.extension<AscentGlass>() ??
       (dark ? AscentGlass.dark : AscentGlass.light);
   final ink = surfaces.primaryText;
+  final action = surfaces.actionInk;
   final tokens = AscentTokens(
     canvas: surfaces.canvas,
     surface: surfaces.surface,
@@ -126,8 +143,8 @@ ThemeData buddyTheme(ThemeData base) {
     label: ink,
     labelSecondary: surfaces.secondaryText,
     labelTertiary: surfaces.tertiaryText,
-    action: ink,
-    actionFill: ink,
+    action: action,
+    actionFill: surfaces.actionFill,
     onAction: surfaces.onActionFill,
     actionTint: surfaces.neutralSelection,
     success: t.success,
@@ -156,9 +173,9 @@ ThemeData buddyTheme(ThemeData base) {
             edge: surfaces.separator,
             line: surfaces.separator,
             nav: surfaces.surface,
-            clay: ink,
+            clay: action,
             claySoft: surfaces.neutralSelection,
-            slate: ink,
+            slate: action,
             slateSoft: surfaces.neutralSelection,
             ink: ink,
             inkSecondary: surfaces.secondaryText,
@@ -168,7 +185,7 @@ ThemeData buddyTheme(ThemeData base) {
   return base.copyWith(
     scaffoldBackgroundColor: surfaces.canvas,
     colorScheme: base.colorScheme.copyWith(
-      primary: ink,
+      primary: action,
       onPrimary: surfaces.onActionFill,
       surface: surfaces.surface,
       onSurface: ink,
@@ -176,8 +193,8 @@ ThemeData buddyTheme(ThemeData base) {
       outlineVariant: surfaces.separator,
     ),
     textSelectionTheme: base.textSelectionTheme.copyWith(
-      cursorColor: ink,
-      selectionHandleColor: ink,
+      cursorColor: action,
+      selectionHandleColor: action,
       selectionColor: surfaces.neutralSelection,
     ),
     extensions: [
