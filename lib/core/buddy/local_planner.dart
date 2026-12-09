@@ -5,10 +5,14 @@ import 'buddy_agent.dart' show BuddyTurn;
 import 'buddy_plan.dart';
 import 'buddy_pulse.dart';
 
-/// Buddy's planner that runs on the phone: no key, no internet. It asks a
-/// few tap-to-answer questions (what has to happen, how long, when you
-/// think best), then fits everything into the free gaps of the day. Same
-/// plan shape as the AI's, so the same draft and Plan ready card show it.
+/// Buddy's planner that runs on the phone: no key, no internet.
+///
+/// Plan first, then refine, like chatting: as soon as it knows one thing to
+/// do it shows a plan, fitted into the free gaps of the day. Every message
+/// after that changes it ("move gym to 7", "drop dsa", "gym 1h", "add read
+/// 20m", "lighter", "start 30 min later") and a new version appears, with a
+/// short note of what changed. Same plan shape as the AI's, so the same
+/// living card shows it.
 ///
 /// Pure: give it the time, what's already booked and a few suggestions.
 class LocalPlanner {
@@ -34,92 +38,84 @@ class LocalPlanner {
       _label = 'today';
     }
     turns.add(BuddyTurn.user(request));
-    _say(
-      'Let’s plan $_label. What has to happen? Tap below or type a few '
-      'things, like “gym 45m, call mom at 7”.',
-      _pickReplies(),
-    );
+    // "Plan my evening: gym, dsa 1h" plans straight away.
+    final rest = request
+        .replaceFirst(_planWords, '')
+        .replaceAll(_filler, '')
+        .trim();
+    if (_planWords.hasMatch(request) &&
+        rest.isNotEmpty &&
+        _add(rest).isNotEmpty) {
+      _build('First go');
+      _say('Here’s $_label. Tell me what to change.', _tweaks());
+    } else {
+      _say(
+        'What has to happen $_label? Type a few things, like “gym 45m, '
+        'call mom at 7”.',
+        _pickReplies(),
+      );
+    }
   }
 
   final DateTime now;
   final List<String> _suggestions;
   final List<(DateTime, DateTime)> _busy;
-  late final DateTime _start;
+  late DateTime _start;
   late final String _label;
 
-  /// The conversation as the screen shows it; the plan joins it when ready.
+  /// The conversation as the screen shows it; each plan version joins it.
   final List<BuddyTurn> turns = [];
 
   final _items = <_Item>[];
-  _Step _step = _Step.pick;
-  final _lengthQueue = <_Item>[];
-  _Energy _energy = _Energy.any;
   Map<String, dynamic>? _plan;
   int _version = 0;
 
-  static const done = 'That’s all';
-  static const _lengths = ['15 min', '30 min', '1 h', '2 h'];
-  static const _early = 'Early on', _late = 'Later on', _any = 'Doesn’t matter';
+  static final _planWords = RegExp(
+    r'^\s*(help me\s+)?plan\s+(my\s+|the\s+)?(day|evening|tonight|tomorrow|morning)?\s*[:,-]?\s*',
+    caseSensitive: false,
+  );
 
-  /// The plan so far (a draft until [ready]), or null before anything.
+  /// Words around a plan request that aren't things to do.
+  static final _filler = RegExp(
+    r'^(with me|together|for me|please)\b\s*|\s*\b(with me|together|for me|please)$',
+    caseSensitive: false,
+  );
+
+  static const later = 'Start 30 min later';
+  static const addBreak = 'Add a break';
+  static const lighter = 'Lighter';
+
+  /// The newest plan, or null before there is one.
   Map<String, dynamic>? get plan => _plan;
-  bool get ready => _step == _Step.ready;
+  bool get ready => _plan != null;
 
-  /// Id of the current plan, new each time it changes (for adding/Undo).
+  /// Id of the newest version (for adding and Undo).
   String get planId => 'local-$_version';
 
   void answer(String text) {
     final said = text.trim();
     if (said.isEmpty) return;
     turns.add(BuddyTurn.user(said));
-    switch (_step) {
-      case _Step.pick:
-        if (_isDone(said)) {
-          if (_items.isEmpty) {
-            _say('Tell me at least one thing to plan.', _pickReplies());
-          } else {
-            _afterPick();
-          }
-          return;
-        }
-        final added = _add(said);
-        _draft();
-        _say(
-          added.isEmpty
-              ? 'Didn’t catch that. What has to happen?'
-              : 'Got it: ${added.map((i) => i.title).join(', ')}. Anything '
-                    'else?',
-          _pickReplies(),
-        );
-      case _Step.lengths:
-        final item = _lengthQueue.removeAt(0);
-        item.minutes = _minutesFrom(said) ?? 30;
-        _draft();
-        _askLength();
-      case _Step.energy:
-        _energy = switch (said) {
-          _early => _Energy.early,
-          _late => _Energy.late,
-          _ => _Energy.any,
-        };
-        _finish();
-      case _Step.ready:
-        final added = _add(said);
-        if (added.isEmpty) {
-          _say('Tap a row to change it, or type something to add.', const []);
-          return;
-        }
-        _build();
-        _say(
-          'Added ${added.map((i) => i.title).join(', ')}. Here’s the new '
-          'plan.',
-          const [],
-        );
-        _showPlan();
+    final change = _apply(said);
+    if (change == null) {
+      _say(
+        _items.isEmpty
+            ? 'Didn’t catch that. What has to happen?'
+            : 'Didn’t catch that. Try “move gym to 7”, “drop gym” or '
+                  '“add read 20m”.',
+        _items.isEmpty ? _pickReplies() : _tweaks(),
+      );
+      return;
     }
+    final first = _plan == null;
+    _build(change);
+    _say(first ? 'Here’s $_label. Tell me what to change.' : '$change.', [
+      ..._tweaks(),
+    ]);
   }
 
-  /// Keeps the person's own changes to the plan (from the card).
+  /// The person changed the plan on its card: keep it as the newest
+  /// version, in place (no new message).
   void edit(Map<String, dynamic> plan) {
     _items
       ..clear()
@@ -135,61 +131,118 @@ class LocalPlanner {
           ),
       ]);
     _plan = {...plan};
-    _version++;
-    _showPlan();
-  }
-
-  // -- Steps ------------------------------------------------------------------
-
-  void _afterPick() {
-    _step = _Step.lengths;
-    _lengthQueue
-      ..clear()
-      ..addAll(_items.where((i) => i.minutes == null && !i.fixed).take(3));
-    _askLength();
-  }
-
-  void _askLength() {
-    if (_lengthQueue.isNotEmpty) {
-      _say('How long for ${_lengthQueue.first.title}?', _lengths);
-      return;
+    final at = turns.lastIndexWhere((t) => t.role == 'plan');
+    // Same id: the card morphs from what it showed a moment ago.
+    if (at < 0) _version++;
+    final turn = BuddyTurn.plan(_plan!, planId);
+    if (at < 0) {
+      turns.add(turn);
+    } else {
+      turns[at] = turn;
     }
-    if (_items.where((i) => !i.fixed).length >= 2) {
-      _step = _Step.energy;
-      _say('When do you think best?', const [_early, _late, _any]);
-      return;
-    }
-    _finish();
   }
 
-  void _finish() {
-    _build();
-    _say(
-      'Here’s your plan. Tap any row to change it, then add it to your day.',
-      const [],
+  // -- Understanding a change -------------------------------------------------
+
+  /// Applies what they said to the items; returns the change note, or null
+  /// when nothing was understood.
+  String? _apply(String said) {
+    final lower = said.toLowerCase().replaceAll('’', "'");
+    if (_items.isNotEmpty) {
+      if (lower == later.toLowerCase() ||
+          RegExp(r'^start (\d+) ?min(ute)?s? later$').hasMatch(lower)) {
+        final m = RegExp(r'(\d+)').firstMatch(lower);
+        final by = int.tryParse(m?.group(1) ?? '') ?? 30;
+        _start = _start.add(Duration(minutes: by));
+        return 'Starting $by min later';
+      }
+      if (lower == addBreak.toLowerCase() || lower == 'break') {
+        _items.add(_Item(title: 'Break', minutes: 15));
+        return 'Added a 15 min break';
+      }
+      if (lower == lighter.toLowerCase() || lower.contains('tired')) {
+        for (final i in _items.where((i) => !i.fixed)) {
+          final m = i.minutes ?? 30;
+          i.minutes = ((m * .75) / 5).round().clamp(3, 999) * 5;
+        }
+        return 'Trimmed each block a little';
+      }
+      final remove = RegExp(
+        r'^(remove|delete|drop|skip|cancel|no)\s+(.+)$',
+      ).firstMatch(lower);
+      if (remove != null) {
+        final hit = _find(remove.group(2)!);
+        if (hit != null) {
+          _items.remove(hit);
+          return 'Removed ${hit.title}';
+        }
+      }
+      final move = RegExp(r'^move\s+(.+?)\s+to\s+(.+)$').firstMatch(lower);
+      if (move != null) {
+        final hit = _find(move.group(1)!);
+        final r = parseQuickAdd('x at ${move.group(2)}', now);
+        if (hit != null && r.hour != null) {
+          _setTime(hit, r.day, r.hour!, r.minute ?? 0);
+          return 'Moved ${hit.title} to ${planTimeLabel(hit.time)}';
+        }
+      }
+      // "gym 1h" or "gym at 7" changes a thing that's already there.
+      final r = parseQuickAdd(said, now);
+      final hit = _find(r.title, exact: true);
+      if (hit != null && (r.hour != null || r.durationMinutes != null)) {
+        if (r.durationMinutes != null) hit.minutes = r.durationMinutes;
+        if (r.hour != null) _setTime(hit, r.day, r.hour!, r.minute ?? 0);
+        return r.hour != null
+            ? 'Moved ${hit.title} to ${planTimeLabel(hit.time)}'
+            : '${hit.title} is now ${_lengthLabel(hit.minutes!)}';
+      }
+    }
+    final text = said.replaceFirst(
+      RegExp(r'^(add|also|plus)\s+', caseSensitive: false),
+      '',
     );
-    _showPlan();
+    final added = _add(text);
+    if (added.isEmpty) return null;
+    return 'Added ${added.map((i) => i.title).join(', ')}';
   }
+
+  _Item? _find(String words, {bool exact = false}) {
+    final w = words.trim().toLowerCase();
+    if (w.isEmpty) return null;
+    for (final i in _items) {
+      if (i.title.toLowerCase() == w) return i;
+    }
+    if (exact) return null;
+    for (final i in _items) {
+      if (i.title.toLowerCase().contains(w) ||
+          w.contains(i.title.toLowerCase())) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  void _setTime(_Item i, DateTime? day, int h, int m) {
+    i
+      ..fixed = true
+      ..day = day ?? i.day ?? DateTime(_start.year, _start.month, _start.day)
+      ..time = formatHm(h, m);
+  }
+
+  static String _lengthLabel(int m) =>
+      m >= 60 && m % 60 == 0 ? '${m ~/ 60} h' : '$m min';
 
   // -- Building ---------------------------------------------------------------
 
-  /// Fixed things keep their time; the rest go into the earliest free gaps
-  /// from the start of the window, the longest first or last by energy.
-  void _build() {
-    _step = _Step.ready;
+  /// Fixed things keep their time; the rest go, in order, into the earliest
+  /// free gaps from the start of the window.
+  void _build(String change) {
     final flexible = [
       for (final i in _items)
         if (!i.fixed) i,
     ];
     for (final i in flexible) {
       i.minutes ??= 30;
-    }
-    if (_energy != _Energy.any) {
-      flexible.sort(
-        (a, b) => _energy == _Energy.early
-            ? b.minutes!.compareTo(a.minutes!)
-            : a.minutes!.compareTo(b.minutes!),
-      );
     }
     final busy = [
       ..._busy,
@@ -213,23 +266,15 @@ class LocalPlanner {
       i.time = formatHm(at.hour, at.minute);
     }
     _version++;
-    _plan = _toPlan(ready: true);
-  }
-
-  void _draft() {
-    _version++;
-    _plan = _toPlan(ready: false);
-  }
-
-  Map<String, dynamic> _toPlan({required bool ready}) {
     final day = DateTime(_start.year, _start.month, _start.day);
-    return {
+    _plan = {
       'title': switch (_label) {
         'tomorrow' => 'Tomorrow',
         'your evening' => 'Your evening',
         _ => 'Today',
       },
-      'ready': ready,
+      'ready': true,
+      'change': change,
       'items': [
         for (final i in _items)
           {
@@ -242,12 +287,6 @@ class LocalPlanner {
           },
       ],
     };
-  }
-
-  /// The plan card sits right after the message that made it ready; when
-  /// the plan changes, the card moves to the newest message.
-  void _showPlan() {
-    turns.removeWhere((t) => t.role == 'plan');
     turns.add(BuddyTurn.plan(_plan!, planId));
   }
 
@@ -260,7 +299,8 @@ class LocalPlanner {
       if (part.trim().isEmpty) continue;
       final r = parseQuickAdd(part.trim(), now);
       final title = _tidy(r.title);
-      if (title.isEmpty) continue;
+      // Something to do has at least one letter or digit.
+      if (!RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(title)) continue;
       final item = _Item(
         title: title,
         day: r.day ?? day,
@@ -279,45 +319,30 @@ class LocalPlanner {
     return t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
   }
 
-  static int? _minutesFrom(String text) {
-    final m = RegExp(
-      r'(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minutes)\b',
-      caseSensitive: false,
-    ).firstMatch(text);
-    if (m == null) return int.tryParse(text.trim());
-    final n = double.parse(m.group(1)!);
-    return (m.group(2)!.toLowerCase().startsWith('h') ? n * 60 : n).round();
-  }
-
-  static bool _isDone(String said) {
-    final s = said.toLowerCase().replaceAll('’', "'");
-    return s == "that's all" ||
-        s == 'thats all' ||
-        s == 'done' ||
-        s == 'no' ||
-        s == 'nothing else' ||
-        s == "that's it";
-  }
-
-  List<String> _pickReplies() {
+  /// Your usual things not in the plan yet (up to [max]).
+  List<String> _pickReplies({int max = 3}) {
     final taken = {for (final i in _items) i.title.toLowerCase()};
     final picks = <String>[];
     for (final s in _suggestions) {
       final title = _tidy(parseQuickAdd(s, now).title);
       if (title.isEmpty || !taken.add(title.toLowerCase())) continue;
       picks.add(s);
-      if (picks.length == 3) break;
+      if (picks.length == max) break;
     }
-    return [...picks, if (_items.isNotEmpty) done];
+    return picks;
   }
+
+  /// Quick changes after a plan, then one of your usual things.
+  List<String> _tweaks() => [
+    later,
+    if (!_items.any((i) => i.title == 'Break')) addBreak,
+    lighter,
+    ..._pickReplies(max: 1),
+  ].take(4).toList();
 
   void _say(String text, List<String> replies) =>
       turns.add(BuddyTurn.assistant(text, replies: replies));
 }
-
-enum _Step { pick, lengths, energy, ready }
-
-enum _Energy { early, late, any }
 
 class _Item {
   _Item({
@@ -332,7 +357,7 @@ class _Item {
   DateTime? day;
   String? time;
   int? minutes;
-  final bool fixed;
+  bool fixed;
   final List<int> repeat;
 
   DateTime? get at {

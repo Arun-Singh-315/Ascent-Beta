@@ -7,6 +7,8 @@ import '../../core/buddy/buddy_plan.dart';
 import '../../core/services/haptics.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/ascent_dismissible.dart';
+import '../../shared/widgets/swipe_hint.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_date_sheet.dart';
 import '../../shared/widgets/ascent_press_feedback.dart';
@@ -213,9 +215,23 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
 
 /// One row of a plan: time, what, how long, and how it repeats.
 class _PlanRow extends StatelessWidget {
-  const _PlanRow({super.key, required this.item, this.onTap});
+  const _PlanRow({
+    super.key,
+    required this.item,
+    this.onTap,
+    this.was,
+    this.morph,
+    this.struck = false,
+  });
   final Map<String, dynamic> item;
   final VoidCallback? onTap;
+
+  /// The time it had before this version, fading out beside the new one.
+  final String? was;
+  final Animation<double>? morph;
+
+  /// A row that was removed, drawn crossed out while it folds away.
+  final bool struck;
 
   @override
   Widget build(BuildContext context) {
@@ -233,9 +249,28 @@ class _PlanRow extends StatelessWidget {
           children: [
             SizedBox(
               width: 70,
-              child: Text(
-                planTimeLabel(item['time'] as String?),
-                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    planTimeLabel(item['time'] as String?),
+                    style: AscentTextStyles.meta.copyWith(
+                      color: was != null ? t.label : t.labelTertiary,
+                      fontWeight: was != null ? FontWeight.w600 : null,
+                    ),
+                  ),
+                  if (was != null && morph != null)
+                    FadeTransition(
+                      opacity: ReverseAnimation(morph!),
+                      child: Text(
+                        planTimeLabel(was),
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelTertiary,
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             Padding(
@@ -257,7 +292,10 @@ class _PlanRow extends StatelessWidget {
                 children: [
                   Text(
                     [title, if (minutes != null) '$minutes min'].join(' · '),
-                    style: AscentTextStyles.row.copyWith(color: t.label),
+                    style: AscentTextStyles.row.copyWith(
+                      color: struck ? t.labelTertiary : t.label,
+                      decoration: struck ? TextDecoration.lineThrough : null,
+                    ),
                   ),
                   if (days.isNotEmpty)
                     Text(
@@ -290,15 +328,20 @@ class _PlanRow extends StatelessWidget {
   }
 }
 
-/// A finished plan (or a re-plan) in the chat. Rows of a plan that isn't
-/// added yet can be tapped to change; one button adds it all.
-class BuddyPlanCard extends StatelessWidget {
+/// The living plan: the newest version of what you and Buddy are shaping.
+/// When a new version arrives, or you change a row, it morphs rather than
+/// starting over: new rows slide in, changed rows glow (with the old time
+/// fading out), removed rows fold away. Rows can be tapped to change or
+/// swiped away. One button adds it all. Re-plans use the same card.
+class BuddyPlanCard extends StatefulWidget {
   const BuddyPlanCard({
     super.key,
     required this.plan,
     required this.applied,
     required this.onApply,
     this.onChanged,
+    this.previous,
+    this.version,
   });
   final Map<String, dynamic> plan;
   final bool applied;
@@ -307,8 +350,63 @@ class BuddyPlanCard extends StatelessWidget {
   /// The plan after the person changed or removed a row.
   final ValueChanged<Map<String, dynamic>>? onChanged;
 
+  /// The version before this one, to morph from on first show.
+  final Map<String, dynamic>? previous;
+
+  /// 1, 2, 3… shown in the header when there have been changes.
+  final int? version;
+
+  @override
+  State<BuddyPlanCard> createState() => _BuddyPlanCardState();
+}
+
+class _BuddyPlanCardState extends State<BuddyPlanCard>
+    with SingleTickerProviderStateMixin {
+  late final _morph = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+    value: 1,
+  );
+
+  /// The previous version's rows by key, while morphing from it.
+  Map<String, Map<String, dynamic>> _before = const {};
+
+  static String _key(Map<String, dynamic> i) =>
+      (i['title'] as String? ?? '').trim().toLowerCase();
+
+  void _morphFrom(Map<String, dynamic>? previous) {
+    if (previous == null) return;
+    _before = {for (final i in planItems(previous)) _key(i): i};
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
+    _morph.forward(from: 0);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_before.isEmpty && widget.previous != null && _morph.value == 1) {
+      _morphFrom(widget.previous);
+    }
+  }
+
+  @override
+  void didUpdateWidget(BuddyPlanCard old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.plan, widget.plan) &&
+        jsonish(old.plan) != jsonish(widget.plan)) {
+      _morphFrom(old.plan);
+    }
+  }
+
+  static String jsonish(Map<String, dynamic> p) => planItems(p).toString();
+
+  @override
+  void dispose() {
+    _morph.dispose();
+    super.dispose();
+  }
+
   Future<void> _edit(
-    BuildContext context,
     List<Map<String, dynamic>> items,
     int index,
     Rect? origin,
@@ -319,20 +417,40 @@ class BuddyPlanCard extends StatelessWidget {
       origin: origin,
     );
     if (result == null) return;
-    final next = [...items];
+    final title = items[index]['title'];
     if (result.isEmpty) {
-      next.removeAt(index);
-    } else {
-      next[index] = result;
+      _remove(items, index);
+      return;
     }
-    onChanged?.call(withItems(plan, next));
+    final next = [...items]..[index] = result;
+    widget.onChanged?.call({
+      ...withItems(widget.plan, next),
+      'change': 'You changed $title',
+    });
+  }
+
+  void _remove(List<Map<String, dynamic>> items, int index) {
+    final title = items[index]['title'];
+    final next = [...items]..removeAt(index);
+    widget.onChanged?.call({
+      ...withItems(widget.plan, next),
+      'change': 'You removed $title',
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final plan = widget.plan;
     final replan = plan['replan'] == true;
     final items = planItems(plan);
+    final keys = {for (final i in items) _key(i)};
+    final removed = [
+      for (final e in _before.entries)
+        if (!keys.contains(e.key)) e.value,
+    ];
+    final editable = !widget.applied && !replan && widget.onChanged != null;
+    final change = plan['change'] as String?;
     final byDay = <String, List<int>>{};
     for (final (i, item) in items.indexed) {
       byDay.putIfAbsent(item['date'] as String? ?? '', () => []).add(i);
@@ -342,7 +460,79 @@ class BuddyPlanCard extends StatelessWidget {
       return d == null ? ymd : DateFormat('EEE d MMM').format(d);
     }
 
-    final editable = !applied && !replan && onChanged != null;
+    var fresh = 0;
+    Widget row(int i) {
+      final item = items[i];
+      final was = _before[_key(item)];
+      final isNew = _before.isNotEmpty && was == null;
+      final moved =
+          was != null &&
+          (was['time'] != item['time'] || was['minutes'] != item['minutes']);
+      Widget child = Builder(
+        builder: (rowContext) => _PlanRow(
+          key: ValueKey('buddy_plan_row_$i'),
+          item: item,
+          was: moved && was['time'] != item['time']
+              ? was['time'] as String?
+              : null,
+          morph: _morph,
+          onTap: editable
+              ? () => _edit(items, i, panelOriginOf(rowContext))
+              : null,
+        ),
+      );
+      if (moved) {
+        child = AnimatedBuilder(
+          animation: _morph,
+          builder: (context, c) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: Color.lerp(
+                t.actionTint,
+                t.actionTint.withValues(alpha: 0),
+                Curves.easeIn.transform(_morph.value),
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: c,
+          ),
+          child: child,
+        );
+      }
+      if (isNew) {
+        final start = (fresh++ * .04).clamp(0.0, .3);
+        final curve = CurvedAnimation(
+          parent: _morph,
+          curve: Interval(start, start + .35, curve: Curves.easeOutCubic),
+        );
+        child = FadeTransition(
+          opacity: curve,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(.06, 0),
+              end: Offset.zero,
+            ).animate(curve),
+            child: child,
+          ),
+        );
+      }
+      if (editable) {
+        child = AscentDismissible(
+          key: ValueKey('buddy_plan_swipe_${_key(item)}'),
+          direction: DismissDirection.endToStart,
+          // One direction only: Flutter draws `background` for it.
+          background: SwipeHint(
+            leading: false,
+            color: t.danger,
+            icon: AppIcons.deleteOutline,
+            label: 'Remove',
+          ),
+          onDismissed: (_) => _remove(items, i),
+          child: child,
+        );
+      }
+      return child;
+    }
+
     return Container(
       key: const ValueKey('buddy_plan'),
       margin: const EdgeInsets.only(top: 12),
@@ -352,78 +542,250 @@ class BuddyPlanCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: t.separator),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            replan ? 'New times' : 'Plan ready',
-            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            plan['title'] as String? ?? 'Your plan',
-            style: AscentTextStyles.section.copyWith(color: t.label),
-          ),
-          Text(
-            planSummary(plan),
-            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-          ),
-          for (final entry in byDay.entries) ...[
-            if (byDay.length > 1)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  dayLabel(entry.key),
-                  style: AscentTextStyles.label.copyWith(color: t.label),
-                ),
-              ),
-            const SizedBox(height: 6),
-            for (final i in entry.value) ...[
-              Divider(height: 1, thickness: 1, color: t.separator),
-              Builder(
-                builder: (row) => _PlanRow(
-                  key: ValueKey('buddy_plan_row_$i'),
-                  item: items[i],
-                  onTap: editable
-                      ? () => _edit(context, items, i, panelOriginOf(row))
-                      : null,
-                ),
-              ),
-            ],
-          ],
-          const SizedBox(height: 14),
-          if (applied)
+      child: AnimatedSize(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Row(
               children: [
-                Icon(AppIcons.checkCircle, size: 18, color: t.success),
-                const SizedBox(width: 6),
-                Flexible(
+                Expanded(
                   child: Text(
-                    replan ? 'Moved to the new times' : 'Added to your day',
-                    style: AscentTextStyles.meta.copyWith(color: t.success),
+                    replan
+                        ? 'New times'
+                        : widget.version != null && widget.version! > 1
+                        ? 'Plan · v${widget.version}'
+                        : 'Plan ready',
+                    style: AscentTextStyles.eyebrow.copyWith(
+                      color: t.labelSecondary,
+                    ),
                   ),
                 ),
+                if (change != null && widget.version != null)
+                  Flexible(
+                    child: Text(
+                      change,
+                      key: const ValueKey('buddy_plan_change'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelTertiary,
+                      ),
+                    ),
+                  ),
               ],
-            )
-          else ...[
-            AscentButton.primary(
-              key: const ValueKey('buddy_apply'),
-              label: replan ? 'Move them' : 'Add to my day',
-              icon: AppIcons.check,
-              expanded: true,
-              onPressed: items.isEmpty ? null : onApply,
             ),
-            if (editable)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'Tap any row to change it',
-                  textAlign: TextAlign.center,
-                  style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+            const SizedBox(height: 2),
+            Text(
+              plan['title'] as String? ?? 'Your plan',
+              style: AscentTextStyles.section.copyWith(color: t.label),
+            ),
+            Text(
+              planSummary(plan),
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+            for (final entry in byDay.entries) ...[
+              if (byDay.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    dayLabel(entry.key),
+                    style: AscentTextStyles.label.copyWith(color: t.label),
+                  ),
+                ),
+              const SizedBox(height: 6),
+              for (final i in entry.value) ...[
+                Divider(height: 1, thickness: 1, color: t.separator),
+                row(i),
+              ],
+            ],
+            // What was taken out, folding away.
+            for (final gone in removed)
+              SizeTransition(
+                key: ValueKey('buddy_plan_gone_${_key(gone)}'),
+                sizeFactor: ReverseAnimation(
+                  CurvedAnimation(
+                    parent: _morph,
+                    curve: const Interval(.15, .45, curve: Curves.easeIn),
+                  ),
+                ),
+                child: FadeTransition(
+                  opacity: ReverseAnimation(
+                    CurvedAnimation(
+                      parent: _morph,
+                      curve: const Interval(0, .3),
+                    ),
+                  ),
+                  child: _PlanRow(item: gone, struck: true),
                 ),
               ),
+            const SizedBox(height: 14),
+            if (widget.applied)
+              Row(
+                children: [
+                  Icon(AppIcons.checkCircle, size: 18, color: t.success),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      replan ? 'Moved to the new times' : 'Added to your day',
+                      style: AscentTextStyles.meta.copyWith(color: t.success),
+                    ),
+                  ),
+                ],
+              )
+            else ...[
+              AscentButton.primary(
+                key: const ValueKey('buddy_apply'),
+                label: replan ? 'Move them' : 'Add to my day',
+                icon: AppIcons.check,
+                expanded: true,
+                onPressed: items.isEmpty ? null : widget.onApply,
+              ),
+              if (editable)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Tap a row to change it, swipe to remove, or just tell me',
+                    textAlign: TextAlign.center,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelTertiary,
+                    ),
+                  ),
+                ),
+            ],
           ],
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An earlier version of the plan, kept small in the chat. Tap to look at
+/// it again and, if you liked it better, go back to it.
+class BuddyPlanPill extends StatelessWidget {
+  const BuddyPlanPill({
+    super.key,
+    required this.plan,
+    required this.version,
+    this.onRestore,
+  });
+  final Map<String, dynamic> plan;
+  final int version;
+  final VoidCallback? onRestore;
+
+  Future<void> _open(BuildContext context, Rect? origin) async {
+    final restore = await showAscentSheet<bool>(
+      context: context,
+      origin: origin,
+      builder: (_) => BuddyLook(
+        backdrop: false,
+        child: Builder(
+          builder: (context) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    AscentButton.ghost(
+                      compact: true,
+                      label: 'Close',
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    Expanded(
+                      child: Text(
+                        'Version $version',
+                        textAlign: TextAlign.center,
+                        style: AscentTextStyles.label.copyWith(
+                          color: context.tokens.label,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 64),
+                  ],
+                ),
+                for (final i in planItems(plan)) _PlanRow(item: i),
+                if (onRestore != null) ...[
+                  const SizedBox(height: 12),
+                  AscentButton.tonal(
+                    key: const ValueKey('buddy_plan_restore'),
+                    label: 'Go back to this one',
+                    icon: AppIcons.undo,
+                    expanded: true,
+                    onPressed: () => Navigator.of(context).pop(true),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (restore == true) onRestore?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final change = plan['change'] as String?;
+    return Builder(
+      builder: (pill) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Semantics(
+            button: true,
+            label: 'Plan version $version. Open',
+            excludeSemantics: true,
+            child: AscentPressFeedback(
+              child: GestureDetector(
+                key: ValueKey('buddy_plan_pill_$version'),
+                onTap: () => _open(context, panelOriginOf(pill)),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.recessed,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        AppIcons.eventNote,
+                        size: 16,
+                        color: t.labelSecondary,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          [
+                            'v$version',
+                            change ?? planSummary(plan),
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

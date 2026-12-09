@@ -375,17 +375,72 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     return null;
   }
 
-  /// A plan shows as a card in the chat when it is a re-plan, was added, or
-  /// is the newest one and Buddy says it's ready. Drafts and replaced plans
-  /// don't clutter the chat.
-  static bool _showsCard(
-    BuddyConversation c,
-    BuddyTurn turn,
-    BuddyTurn? latest,
-  ) =>
-      turn.plan?['replan'] == true ||
-      c.isApplied(turn.planId!) ||
-      (identical(turn, latest) && turn.ready);
+  /// Plans already shown morphing in, so they don't morph again.
+  final _morphed = <String>{};
+
+  /// A plan turn as the chat shows it. Re-plans and added plans are cards;
+  /// the newest plan is the living card (morphing from the version before
+  /// it the first time); earlier versions are small pills you can go back
+  /// to; a draft still taking shape shows only in the bar above the chat.
+  Widget _planTurn(
+    List<BuddyTurn> turns,
+    BuddyTurn turn, {
+    required bool Function(String id) isApplied,
+    required ValueChanged<Map<String, dynamic>> onChanged,
+    required VoidCallback onApply,
+  }) {
+    final plan = turn.plan!;
+    final id = turn.planId!;
+    if (plan['replan'] == true) {
+      return BuddyPlanCard(
+        key: ValueKey('buddy_plan_$id'),
+        plan: plan,
+        applied: isApplied(id),
+        onApply: onApply,
+      );
+    }
+    final plans = [
+      for (final t in turns)
+        if (t.role == 'plan' && t.plan?['replan'] != true) t,
+    ];
+    // Drafts on the way don't count as versions; only the newest shows.
+    final versions = [
+      for (final t in plans)
+        if (t.ready || identical(t, plans.last)) t,
+    ];
+    final n = versions.indexWhere((t) => t.planId == id);
+    if (n < 0) return const SizedBox.shrink();
+    final latest = identical(versions.last, turn) || versions.last.planId == id;
+    if (isApplied(id)) {
+      return BuddyPlanCard(
+        key: ValueKey('buddy_plan_$id'),
+        plan: plan,
+        applied: true,
+        version: n + 1,
+        onApply: onApply,
+      );
+    }
+    if (!latest) {
+      return BuddyPlanPill(
+        key: ValueKey('buddy_pill_$id'),
+        plan: plan,
+        version: n + 1,
+        onRestore: () =>
+            onChanged({...plan, 'ready': true, 'change': 'Back to v${n + 1}'}),
+      );
+    }
+    if (!turn.ready) return const SizedBox.shrink();
+    final previous = n > 0 && _morphed.add(id) ? versions[n - 1].plan : null;
+    return BuddyPlanCard(
+      key: ValueKey('buddy_plan_$id'),
+      plan: plan,
+      applied: false,
+      previous: previous,
+      version: versions.length > 1 || plan['change'] != null ? n + 1 : null,
+      onChanged: onChanged,
+      onApply: onApply,
+    );
+  }
 
   /// The plan still taking shape, shown pinned above the chat.
   Map<String, dynamic>? _draft(BuddyConversation c) {
@@ -440,10 +495,10 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
               for (final turn in turns)
                 switch (turn.role) {
                   'user' => _UserBubble(text: turn.text),
-                  'plan' => BuddyPlanCard(
-                    key: ValueKey('buddy_plan_${turn.planId}'),
-                    plan: turn.plan!,
-                    applied: _localAdded.containsKey(turn.planId),
+                  'plan' => _planTurn(
+                    turns,
+                    turn,
+                    isApplied: _localAdded.containsKey,
                     onChanged: (plan) => setState(() => local.edit(plan)),
                     onApply: () => _applyLocal(turn.plan!, turn.planId!),
                   ),
@@ -461,8 +516,8 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
             child: AscentComposer(
               controller: _input,
               hint: local.ready
-                  ? 'Add something else…'
-                  : 'Type what has to happen…',
+                  ? 'Move gym to 7, drop dsa, add read 20m…'
+                  : 'Gym 45m, call mom at 7…',
               onSend: _answerLocal,
             ),
           ),
@@ -481,19 +536,16 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
       for (final turn in turns)
         switch (turn.role) {
           'user' => _UserBubble(text: turn.text),
-          'plan' when _showsCard(c, turn, latest) => BuddyPlanCard(
-            key: ValueKey('buddy_plan_${turn.planId}'),
-            plan: turn.plan!,
-            applied: c.isApplied(turn.planId!),
-            onChanged: identical(turn, latest)
-                ? (plan) async {
-                    await c.editPlan(turn.planId!, plan);
-                    if (mounted) setState(() {});
-                  }
-                : null,
+          'plan' => _planTurn(
+            turns,
+            turn,
+            isApplied: c.isApplied,
+            onChanged: (plan) async {
+              await c.editPlan(latest!.planId!, plan);
+              if (mounted) setState(() {});
+            },
             onApply: () => _apply(c, turn),
           ),
-          'plan' => const SizedBox.shrink(),
           _ => _Reply(text: turn.text),
         },
       if (!_busy &&

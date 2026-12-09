@@ -445,19 +445,22 @@ void main() {
       await tap('buddy_start_Plan my evening');
       expect(find.text('Planning on your phone'), findsOneWidget);
       await tap('buddy_reply_Gym');
-      expect(find.byKey(const ValueKey('buddy_draft')), findsOneWidget);
-      await tap('buddy_reply_That’s all');
-      expect(find.text('How long for Gym?'), findsOneWidget);
-      await tap('buddy_reply_1 h');
-      expect(find.byKey(const ValueKey('buddy_draft')), findsNothing);
+      // A plan right away; then a tweak makes version 2 and v1 a pill.
       expect(find.text('Plan ready'), findsOneWidget);
+      await tap('buddy_reply_Lighter');
+      expect(find.text('Plan · v2'), findsOneWidget);
+      expect(find.byKey(const ValueKey('buddy_plan_pill_1')), findsOneWidget);
+      // Going back to v1 brings its 30 minutes back.
+      await tap('buddy_plan_pill_1');
+      await tap('buddy_plan_restore');
+      expect(find.text('Back to v1'), findsOneWidget);
       await tap('buddy_apply');
       expect(find.text('Added to your day'), findsOneWidget);
       final gym = (await tester.runAsync(
         () => db.select(db.taskTable).get(),
       ))!.single;
       expect(gym.title, 'Gym');
-      expect(gym.estimatedMinutes, 60);
+      expect(gym.estimatedMinutes, 30);
       expect(gym.plannedDate?.hour, isNot(0));
     });
 
@@ -476,7 +479,7 @@ void main() {
       await tester.tap(phone);
       await tester.pump();
       expect(find.text('Planning on your phone'), findsOneWidget);
-      expect(find.textContaining('What has to happen?'), findsOneWidget);
+      expect(find.textContaining('What has to happen'), findsOneWidget);
     });
 
     testWidgets('on the phone, a quick command is added at once, with Undo', (
@@ -523,7 +526,7 @@ void main() {
       // Asking for a plan starts planning instead.
       await say('plan my evening');
       expect(find.text('Planning on your phone'), findsOneWidget);
-      expect(find.textContaining('What has to happen?'), findsOneWidget);
+      expect(find.textContaining('What has to happen'), findsOneWidget);
     });
 
     testWidgets('offline shows a calm message, nothing is lost', (

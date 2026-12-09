@@ -95,4 +95,61 @@ void main() {
     expect(t.takeException(), isNull);
     expect(find.text('Repeats on Mon, Wed and Fri'), findsWidgets);
   });
+
+  testWidgets('a new version morphs: old time fades, removed rows fold, '
+      'swipe removes', (t) async {
+    Map<String, dynamic> item(String title, String time) => {
+      'kind': 'todo',
+      'title': title,
+      'date': '2026-12-09',
+      'time': time,
+      'minutes': 30,
+    };
+    final before = {
+      'items': [item('Gym', '18:00'), item('Read', '19:00')],
+    };
+    final after = {
+      'title': 'Tonight',
+      'change': 'Moved gym to 7 pm',
+      'items': [item('Gym', '19:00'), item('DSA', '20:00')],
+    };
+    Map<String, dynamic>? changed;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: AscentTheme.light(),
+        home: BuddyLook(
+          child: Scaffold(
+            body: ListView(
+              children: [
+                BuddyPlanCard(
+                  plan: after,
+                  previous: before,
+                  version: 2,
+                  applied: false,
+                  onApply: () {},
+                  onChanged: (p) => changed = p,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 50));
+    expect(find.text('Plan · v2'), findsOneWidget);
+    expect(find.text('Moved gym to 7 pm'), findsOneWidget);
+    expect(find.text('6:00 pm'), findsOneWidget); // Gym's old time
+    final gone = find.byKey(const ValueKey('buddy_plan_gone_read'));
+    expect(gone, findsOneWidget);
+    await t.pump(const Duration(milliseconds: 1500));
+    expect(t.getSize(gone).height, 0);
+
+    await t.drag(
+      find.byKey(const ValueKey('buddy_plan_swipe_dsa')),
+      const Offset(-500, 0),
+    );
+    await t.pumpAndSettle();
+    expect(changed?['change'], 'You removed DSA');
+    expect(planItems(changed!).map((i) => i['title']), ['Gym']);
+  });
 }

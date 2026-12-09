@@ -124,6 +124,12 @@ const buddyTools = <Map<String, dynamic>>[
       'type': 'object',
       'properties': {
         'title': {'type': 'string', 'description': 'Short plan name'},
+        'change': {
+          'type': 'string',
+          'description':
+              'What changed from the previous plan, in a few words '
+              '("Moved gym to 7 pm"); leave out for the first plan',
+        },
         'ready': {
           'type': 'boolean',
           'description':

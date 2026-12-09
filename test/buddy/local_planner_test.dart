@@ -3,80 +3,89 @@ import 'package:ascent/core/buddy/local_planner.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 List<Map<String, dynamic>> _items(LocalPlanner p) => planItems(p.plan!);
+Map<String, dynamic> _item(LocalPlanner p, String title) =>
+    _items(p).firstWhere((i) => i['title'] == title);
 
 void main() {
-  test('evening: typed things fill the draft, fixed times are kept', () {
+  test('a plan comes first: things in the request plan straight away', () {
     final p = LocalPlanner(
       now: DateTime(2026, 12, 9, 16),
-      request: 'Plan my evening',
-      suggestions: const ['Read 20 min', 'Gym'],
+      request: 'Plan my evening: DSA 1h, call mom at 8pm',
       busy: [(DateTime(2026, 12, 9, 18), DateTime(2026, 12, 9, 18, 45))],
     );
-    expect(p.turns.last.text, contains('your evening'));
-    expect(p.turns.last.replies, ['Read 20 min', 'Gym']);
-
-    p.answer('DSA 1h, call mom at 8pm');
-    expect(p.ready, isFalse);
-    expect(_items(p).map((i) => i['title']), ['Call mom', 'DSA']);
-    expect(p.turns.last.text, startsWith('Got it: DSA, Call mom'));
-    expect(p.turns.last.replies.last, LocalPlanner.done);
-
-    p.answer(LocalPlanner.done);
     expect(p.ready, isTrue);
-    final items = _items(p);
-    // DSA goes into the first free gap from 5 pm, before the booked 6 pm.
-    expect(items.first, containsPair('time', '17:00'));
-    expect(items.first, containsPair('title', 'DSA'));
-    expect(items.last, containsPair('time', '20:00'));
-    expect(p.turns.last.role, 'plan');
+    // DSA takes the first free gap from 5 pm; call mom keeps 8 pm.
+    expect(_item(p, 'DSA'), containsPair('time', '17:00'));
+    expect(_item(p, 'Call mom'), containsPair('time', '20:00'));
+    expect(p.turns.last.text, contains('your evening'));
+    expect(p.turns.last.replies, contains(LocalPlanner.later));
+    expect(p.turns.where((t) => t.role == 'plan'), hasLength(1));
   });
 
-  test('asks how long, then when you think best; longest first early', () {
-    final p = LocalPlanner(
-      now: DateTime(2026, 12, 9, 10),
-      request: 'Plan tomorrow',
-    );
-    p.answer('gym and study');
-    p.answer('That’s all');
-    expect(p.turns.last.text, 'How long for Gym?');
-    p.answer('1 h');
-    expect(p.turns.last.text, 'How long for Study?');
-    p.answer('2 h');
-    expect(p.turns.last.text, 'When do you think best?');
-    p.answer('Early on');
-    final items = _items(p);
-    expect(items.map((i) => i['title']), ['Study', 'Gym']);
-    expect(items.first, containsPair('date', '2026-12-10'));
-    expect(items.first, containsPair('time', '09:00'));
-    expect(items.first, containsPair('minutes', 120));
-    expect(items.last, containsPair('time', '11:10'));
-  });
-
-  test('nothing to plan yet, picks drop away, later adds rebuild', () {
+  test('just "plan my day" asks once, then plans from the answer', () {
     final p = LocalPlanner(
       now: DateTime(2026, 12, 9, 9),
       request: 'Plan my day',
       suggestions: const ['Gym', 'Read'],
     );
-    p.answer('That’s all');
-    expect(p.turns.last.text, 'Tell me at least one thing to plan.');
-    p.answer('Gym 45m');
-    expect(p.turns.last.replies, ['Read', LocalPlanner.done]);
-    p.answer('done');
+    expect(p.ready, isFalse);
+    expect(p.turns.last.text, startsWith('What has to happen today?'));
+    expect(p.turns.last.replies, ['Gym', 'Read']);
+    p.answer('Gym');
     expect(p.ready, isTrue);
-    final firstId = p.planId;
+    expect(_item(p, 'Gym'), containsPair('minutes', 30));
+    // "Plan tomorrow with me" is not a thing to do.
+    final q = LocalPlanner(
+      now: DateTime(2026, 12, 9, 9),
+      request: 'Plan tomorrow with me',
+    );
+    expect(q.ready, isFalse);
+  });
 
-    p.answer('call bank 15m');
-    expect(_items(p).map((i) => i['title']), containsAll(['Gym', 'Call bank']));
-    expect(p.planId, isNot(firstId));
-    expect(p.turns.where((t) => t.role == 'plan'), hasLength(1));
+  test('chatting changes it: each change is a new version with a note', () {
+    final p = LocalPlanner(
+      now: DateTime(2026, 12, 9, 9),
+      request: 'Plan my day: gym 45m, dsa 1h, read',
+    );
+    String said(String text) {
+      p.answer(text);
+      return p.plan!['change'] as String;
+    }
 
-    // Changes from the card stick.
-    final edited = withItems(p.plan!, [
-      {..._items(p).first, 'minutes': 90},
-    ]);
-    p.edit(edited);
+    expect(said('move gym to 7pm'), 'Moved Gym to 7:00 pm');
+    expect(_item(p, 'Gym'), containsPair('time', '19:00'));
+    expect(said('dsa 2h'), 'Dsa is now 2 h');
+    expect(_item(p, 'Dsa'), containsPair('minutes', 120));
+    expect(said('drop read'), 'Removed Read');
+    expect(_items(p).map((i) => i['title']), isNot(contains('Read')));
+    expect(said('add call bank 15m'), 'Added Call bank');
+    expect(said(LocalPlanner.addBreak), 'Added a 15 min break');
+    final before = _item(p, 'Dsa')['minutes'] as int;
+    expect(said(LocalPlanner.lighter), 'Trimmed each block a little');
+    expect(_item(p, 'Dsa')['minutes'], lessThan(before));
+    final start = _item(p, 'Dsa')['time'];
+    expect(said(LocalPlanner.later), 'Starting 30 min later');
+    expect(_item(p, 'Dsa')['time'], isNot(start));
+    expect(p.turns.where((t) => t.role == 'plan').length, 8);
+    expect(p.turns.last.text, 'Starting 30 min later.');
+  });
+
+  test('nonsense is asked about, not added; card edits keep the version', () {
+    final p = LocalPlanner(
+      now: DateTime(2026, 12, 9, 9),
+      request: 'Plan my day: gym',
+    );
+    final id = p.planId;
+    p.answer('   ');
+    p.answer('!!!');
+    expect(p.turns.last.text, startsWith('Didn’t catch that'));
+    p.edit(
+      withItems(p.plan!, [
+        {..._items(p).single, 'minutes': 90},
+      ]),
+    );
     expect(_items(p).single['minutes'], 90);
-    expect(p.ready, isTrue);
+    expect(p.planId, id);
+    expect(p.turns.where((t) => t.role == 'plan'), hasLength(1));
   });
 }
