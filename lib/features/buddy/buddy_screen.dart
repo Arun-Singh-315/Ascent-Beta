@@ -10,7 +10,12 @@ import '../../app/theme/text_styles.dart';
 import '../../core/buddy/buddy_agent.dart';
 import '../../core/buddy/buddy_key.dart';
 import '../../core/buddy/buddy_tools.dart';
+import '../../core/buddy/buddy_plan_writer.dart';
+import '../../core/buddy/buddy_pulse.dart';
 import '../../core/buddy/claude_client.dart';
+import '../../core/buddy/local_planner.dart';
+import '../../core/providers/database_provider.dart';
+import '../../core/providers/habit_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
@@ -41,6 +46,15 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
   bool _busy = false;
   BuddyError? _error;
   bool _sentInitial = false;
+
+  /// Planning on the phone (no key, or offline), when started.
+  LocalPlanner? _local;
+
+  /// What on-phone plans added, by plan id, for Undo.
+  final _localAdded = <String, Map<String, dynamic>>{};
+
+  /// No key: show the key form instead of on-phone planning.
+  bool _showConnect = false;
 
   @override
   void dispose() {
@@ -80,6 +94,51 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     _toEnd();
   }
 
+  /// Starts planning on the phone for [request].
+  void _startLocal(String request) {
+    final pulse = ref.read(buddyPulseProvider).value;
+    final now = DateTime.now();
+    setState(() {
+      _error = null;
+      _local = LocalPlanner(
+        now: now,
+        request: request,
+        suggestions: [for (final p in ref.read(learnedPhrasesProvider)) p.text],
+        busy: [
+          for (final t in pulse?.today ?? const <PulseTask>[])
+            if (!t.done && t.at != null)
+              (t.at!, t.at!.add(Duration(minutes: t.length))),
+        ],
+      );
+    });
+    _toEnd();
+  }
+
+  void _answerLocal(String text) {
+    if (text.trim().isEmpty) return;
+    AscentHaptics.lightImpact();
+    _input.clear();
+    setState(() => _local!.answer(text));
+    _toEnd();
+  }
+
+  Future<void> _applyLocal(Map<String, dynamic> plan, String id) async {
+    AscentHaptics.lightImpact();
+    final writer = BuddyPlanWriter(ref.read(databaseProvider));
+    final receipt = await writer.add(plan);
+    if (!mounted) return;
+    setState(() => _localAdded[id] = receipt);
+    final n = BuddyPlanWriter.count(receipt);
+    AscentSnackBar.undo(
+      context,
+      message: 'Added $n ${n == 1 ? 'thing' : 'things'} to your day',
+      onUndo: () async {
+        await writer.remove(receipt);
+        if (mounted) setState(() => _localAdded.remove(id));
+      },
+    );
+  }
+
   Future<void> _menu(BuddyConversation c) async {
     final pick = await showAscentActionMenu<String>(
       context: context,
@@ -116,18 +175,28 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     final name = ref.watch(assistantNameProvider);
     final conv = ref.watch(buddyConversationProvider);
     final c = conv.value;
-    if (c != null && widget.prompt != null && !_sentInitial) {
+    if (!conv.isLoading && widget.prompt != null && !_sentInitial) {
       _sentInitial = true;
+      final prompt = widget.prompt!;
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _send(c, widget.prompt!),
+        (_) => c != null ? _send(c, prompt) : _startLocal(prompt),
       );
     }
     return AscentScaffold(
       title: name,
-      subtitle: 'Your buddy',
+      subtitle: _local != null || c == null
+          ? 'Planning on your phone'
+          : 'Your buddy',
       backgroundColor: Colors.transparent,
       actions: [
-        if (c != null) ...[
+        if (_local != null)
+          AscentButton.icon(
+            key: const ValueKey('buddy_local_close'),
+            icon: AppIcons.close,
+            tooltip: 'End this plan',
+            onPressed: () => setState(() => _local = null),
+          )
+        else if (c != null) ...[
           AscentButton.icon(
             key: const ValueKey('buddy_memory'),
             icon: AppIcons.psychology,
@@ -150,8 +219,16 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
       ],
       body: conv.isLoading && c == null
           ? const Center(child: CupertinoActivityIndicator())
-          : c == null
+          : _local != null
+          ? _localChat(name, t)
+          : c == null && _showConnect
           ? _Connect(name: name)
+          : c == null
+          ? _PhoneWelcome(
+              name: name,
+              onPick: _startLocal,
+              onConnect: () => setState(() => _showConnect = true),
+            )
           : Column(
               children: [
                 if (_draft(c) case final Map<String, dynamic> draft)
@@ -220,6 +297,64 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     );
   }
 
+  /// What the person last typed, to carry into on-phone planning.
+  static String? _lastAsked(BuddyConversation c) {
+    for (final t in c.turns.reversed) {
+      if (t.role == 'user') return t.text;
+    }
+    return null;
+  }
+
+  Widget _localChat(String name, AscentTokens t) {
+    final local = _local!;
+    final turns = local.turns;
+    final last = turns.lastWhere((x) => x.role != 'plan');
+    return Column(
+      children: [
+        if (!local.ready && local.plan != null)
+          BuddyDraftBar(plan: local.plan!),
+        Expanded(
+          child: ListView(
+            key: const ValueKey('buddy_local_chat'),
+            controller: _scroll,
+            physics: const BouncingScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            children: [
+              for (final turn in turns)
+                switch (turn.role) {
+                  'user' => _UserBubble(text: turn.text),
+                  'plan' => BuddyPlanCard(
+                    key: ValueKey('buddy_plan_${turn.planId}'),
+                    plan: turn.plan!,
+                    applied: _localAdded.containsKey(turn.planId),
+                    onChanged: (plan) => setState(() => local.edit(plan)),
+                    onApply: () => _applyLocal(turn.plan!, turn.planId!),
+                  ),
+                  _ => _Reply(text: turn.text),
+                },
+              if (last.role == 'assistant' && last.replies.isNotEmpty)
+                BuddyQuickReplies(replies: last.replies, onPick: _answerLocal),
+            ],
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+            child: AscentComposer(
+              controller: _input,
+              hint: local.ready
+                  ? 'Add something else…'
+                  : 'Type what has to happen…',
+              onSend: _answerLocal,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _chat(BuddyConversation c, String name, AscentTokens t) {
     final turns = c.turns;
     final latest = _latestPlan(turns);
@@ -270,6 +405,20 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
       if (!_busy && c.lastStop == 'max_tokens')
         _Note(text: 'That answer got long and was cut short. Ask me to go on.'),
       if (_error != null) _Note(text: _error!.message, danger: true),
+      if (_error is BuddyOffline)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: AscentButton.tonal(
+              key: const ValueKey('buddy_plan_on_phone'),
+              compact: true,
+              icon: AppIcons.eventNote,
+              label: 'Plan on my phone instead',
+              onPressed: () => _startLocal(_lastAsked(c) ?? 'Plan my day'),
+            ),
+          ),
+        ),
     ];
     return ListView(
       key: const ValueKey('buddy_chat'),
@@ -278,6 +427,68 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: children,
+    );
+  }
+}
+
+/// No key: Buddy still plans, on the phone. A key is an optional upgrade.
+class _PhoneWelcome extends StatelessWidget {
+  const _PhoneWelcome({
+    required this.name,
+    required this.onPick,
+    required this.onConnect,
+  });
+  final String name;
+  final ValueChanged<String> onPick;
+  final VoidCallback onConnect;
+
+  static const _starters = [
+    (AppIcons.wbSunny, 'Plan my day'),
+    (AppIcons.nightsStay, 'Plan my evening'),
+    (AppIcons.calendarToday, 'Plan tomorrow'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ListView(
+      key: const ValueKey('buddy_phone_welcome'),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        BuddyPulseCard(onPlan: () => onPick('Plan my day')),
+        const SizedBox(height: 12),
+        Text(
+          'Hey, I’m $name.',
+          style: AscentTextStyles.greeting.copyWith(color: t.label),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Tell me what has to happen and I’ll fit it into your free time. '
+          'This works right here on your phone, even offline.',
+          style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
+        ),
+        const SizedBox(height: 16),
+        for (final (icon, label) in _starters)
+          _Starter(icon: icon, label: label, onTap: () => onPick(label)),
+        const SizedBox(height: 16),
+        Text(
+          'Want me to also chat, remember things and plan whole weeks? '
+          'Connect your Claude key.',
+          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AscentButton.ghost(
+            key: const ValueKey('buddy_connect_open'),
+            compact: true,
+            icon: AppIcons.key,
+            label: 'Connect Claude',
+            onPressed: onConnect,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -460,46 +671,7 @@ class _Welcome extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           for (final (icon, label) in _starters)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                color: t.surface,
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: t.separator),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  key: ValueKey('buddy_start_$label'),
-                  onTap: () => onPick(label),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 52),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: Row(
-                        children: [
-                          Icon(icon, size: 20, color: t.action),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              label,
-                              style: AscentTextStyles.row.copyWith(
-                                color: t.label,
-                              ),
-                            ),
-                          ),
-                          Icon(
-                            AppIcons.arrowForward,
-                            size: 18,
-                            color: t.action,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            _Starter(icon: icon, label: label, onTap: () => onPick(label)),
         ],
       ),
     );
@@ -638,6 +810,57 @@ class _MemoryPageState extends State<_MemoryPage> {
                   ),
               ],
             ),
+    );
+  }
+}
+
+/// One starter row: an icon, what to ask, and an arrow.
+class _Starter extends StatelessWidget {
+  const _Starter({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: t.surface,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: t.separator),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('buddy_start_$label'),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  Icon(icon, size: 20, color: t.action),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: AscentTextStyles.row.copyWith(color: t.label),
+                    ),
+                  ),
+                  Icon(AppIcons.arrowForward, size: 18, color: t.action),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

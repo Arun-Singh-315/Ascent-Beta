@@ -1,18 +1,15 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/app_database.dart';
-import '../notifications/reminder_alert_sync.dart';
 import '../providers/database_provider.dart';
 import '../providers/settings_provider.dart';
-import '../services/habit_patterns.dart';
-import '../services/routine_from_habit.dart';
 import 'buddy_key.dart';
 import 'buddy_plan.dart';
+import 'buddy_plan_writer.dart';
 import 'buddy_tools.dart';
 import 'claude_client.dart';
 
@@ -376,86 +373,10 @@ class BuddyConversation {
       await prefs.setString(_appliedKey, jsonEncode(applied));
       return old.length;
     }
-    final taskIds = <int>[], reminderIds = <int>[];
-    final routines = <String>[];
-    final reminders = <Reminder>[];
-    // Repeating items become routines (their own plan, renewable).
-    final oneOffs = <Map<String, dynamic>>[];
-    for (final raw in (plan['items'] as List? ?? const [])) {
-      if (raw is! Map) continue;
-      final item = Map<String, dynamic>.from(raw);
-      final days = repeatDays(item);
-      final title = (item['title'] as String? ?? '').trim();
-      if (days.isEmpty || title.isEmpty || item['kind'] == 'reminder') {
-        oneOffs.add(item);
-        continue;
-      }
-      final (h, m) = parseHm(item['time'] as String?) ?? (9, 0);
-      final receipt = await RoutineFromHabit(db, clock: clock).create(
-        RoutineSuggestion(title: title, weekdays: days, hour: h, minute: m),
-      );
-      routines.add(receipt.collectionId);
-    }
-    await db.transaction(() async {
-      for (final item in oneOffs) {
-        final title = (item['title'] as String? ?? '').trim();
-        final day = DateTime.tryParse(item['date'] as String? ?? '');
-        if (title.isEmpty || day == null) continue;
-        final hm = RegExp(
-          r'^(\d{1,2}):(\d{2})$',
-        ).firstMatch((item['time'] as String? ?? '').trim());
-        final at = hm == null
-            ? DateTime(day.year, day.month, day.day)
-            : DateTime(
-                day.year,
-                day.month,
-                day.day,
-                int.parse(hm.group(1)!).clamp(0, 23),
-                int.parse(hm.group(2)!).clamp(0, 59),
-              );
-        if (item['kind'] == 'reminder') {
-          final when = hm == null ? at.add(const Duration(hours: 9)) : at;
-          final id = await db.reminderDao.insertReminder(
-            ReminderTableCompanion.insert(
-              title: title.length > 300 ? title.substring(0, 300) : title,
-              scheduledAt: when,
-              alertSyncPending: const Value(true),
-            ),
-          );
-          reminderIds.add(id);
-          final r = await db.reminderDao.getReminderById(id);
-          if (r != null) reminders.add(r);
-        } else {
-          final minutes = (item['minutes'] as num?)?.toInt();
-          taskIds.add(
-            await db.taskDao.insertTask(
-              TaskTableCompanion.insert(
-                title: title.length > 300 ? title.substring(0, 300) : title,
-                plannedDate: Value(at),
-                estimatedMinutes: Value(
-                  minutes != null && minutes > 0 ? minutes : null,
-                ),
-              ),
-            ),
-          );
-        }
-      }
-    });
-    for (final r in reminders) {
-      try {
-        await scheduleReminderOnDevice(db, r);
-      } catch (_) {
-        // Saved; it will be scheduled on the next sync.
-      }
-    }
-    final applied = _applied
-      ..[planId] = {
-        'tasks': taskIds,
-        'reminders': reminderIds,
-        'routines': routines,
-      };
+    final receipt = await BuddyPlanWriter(db, clock: clock).add(plan);
+    final applied = _applied..[planId] = receipt;
     await prefs.setString(_appliedKey, jsonEncode(applied));
-    return taskIds.length + reminderIds.length + routines.length;
+    return BuddyPlanWriter.count(receipt);
   }
 
   /// Takes an applied plan back out (Undo).
@@ -470,18 +391,7 @@ class BuddyConversation {
             if (DateTime.tryParse('${e.value}') case final DateTime at) id: at,
       });
     }
-    for (final id in (entry['tasks'] as List? ?? const [])) {
-      await db.taskDao.deleteTask(id as int);
-    }
-    for (final id in (entry['reminders'] as List? ?? const [])) {
-      await db.reminderDao.deleteReminder(id as int);
-    }
-    for (final id in (entry['routines'] as List? ?? const [])) {
-      await RoutineFromHabit(
-        db,
-        clock: clock,
-      ).undo((collectionId: id as String, reminderIds: const <int>[]));
-    }
+    await BuddyPlanWriter(db, clock: clock).remove(entry);
     final applied = _applied..remove(planId);
     await prefs.setString(_appliedKey, jsonEncode(applied));
   }

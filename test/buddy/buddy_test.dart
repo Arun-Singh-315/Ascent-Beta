@@ -7,6 +7,8 @@ import 'package:ascent/core/buddy/buddy_tools.dart';
 import 'package:ascent/core/buddy/claude_client.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
+import 'package:ascent/core/providers/habit_provider.dart';
+import 'package:ascent/core/services/habit_patterns.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/buddy/buddy_screen.dart';
 import 'package:drift/drift.dart' show Value;
@@ -270,6 +272,7 @@ void main() {
     Future<_FakeAi> pump(
       WidgetTester tester, {
       bool withKey = true,
+      List<LearnedPhrase> phrases = const [],
       List<Map<String, dynamic>>? replies,
     }) async {
       if (withKey)
@@ -284,6 +287,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            learnedPhrasesProvider.overrideWithValue(phrases),
             databaseProvider.overrideWithValue(db),
             sharedPreferencesProvider.overrideWithValue(prefs),
             secretBoxProvider.overrideWithValue(_PlainBox()),
@@ -304,8 +308,13 @@ void main() {
       return ai;
     }
 
-    testWidgets('without a key it asks for one and checks it', (tester) async {
+    testWidgets('without a key it plans on the phone; a key is optional', (
+      tester,
+    ) async {
       await pump(tester, withKey: false);
+      expect(find.byKey(const ValueKey('buddy_phone_welcome')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('buddy_connect_open')));
+      await tester.pump();
       expect(find.byKey(const ValueKey('buddy_connect')), findsOneWidget);
       await tester.enterText(
         find.descendant(
@@ -407,6 +416,67 @@ void main() {
         () => db.select(db.taskTable).get(),
       ))!.firstWhere((t) => t.title == 'DSA');
       expect(dsaTask.estimatedMinutes, 30);
+    });
+
+    testWidgets('on the phone: tap answers build a plan you can add', (
+      tester,
+    ) async {
+      Future<void> settle() async {
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 30)),
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+      }
+
+      Future<void> tap(String key) async {
+        final f = find.byKey(ValueKey(key));
+        await tester.ensureVisible(f);
+        await tester.tap(f);
+        await settle();
+      }
+
+      await pump(
+        tester,
+        withKey: false,
+        phrases: const [LearnedPhrase('Gym', 4)],
+      );
+      await tap('buddy_start_Plan my evening');
+      expect(find.text('Planning on your phone'), findsOneWidget);
+      await tap('buddy_reply_Gym');
+      expect(find.byKey(const ValueKey('buddy_draft')), findsOneWidget);
+      await tap('buddy_reply_That’s all');
+      expect(find.text('How long for Gym?'), findsOneWidget);
+      await tap('buddy_reply_1 h');
+      expect(find.byKey(const ValueKey('buddy_draft')), findsNothing);
+      expect(find.text('Plan ready'), findsOneWidget);
+      await tap('buddy_apply');
+      expect(find.text('Added to your day'), findsOneWidget);
+      final gym = (await tester.runAsync(
+        () => db.select(db.taskTable).get(),
+      ))!.single;
+      expect(gym.title, 'Gym');
+      expect(gym.estimatedMinutes, 60);
+      expect(gym.plannedDate?.hour, isNot(0));
+    });
+
+    testWidgets('offline AI offers to plan on the phone', (tester) async {
+      final ai = await pump(tester);
+      ai.fail = const BuddyOffline();
+      await tester.tap(find.byKey(const ValueKey('buddy_start_Plan my day')));
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final phone = find.byKey(const ValueKey('buddy_plan_on_phone'));
+      await tester.ensureVisible(phone);
+      await tester.tap(phone);
+      await tester.pump();
+      expect(find.text('Planning on your phone'), findsOneWidget);
+      expect(find.textContaining('What has to happen?'), findsOneWidget);
     });
 
     testWidgets('offline shows a calm message, nothing is lost', (

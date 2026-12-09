@@ -187,7 +187,7 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 - Action row under replies: Copy, Regenerate, Thumbs (icon-only, `labelTertiary`). At most 2 follow-ups, only under the latest reply.
 - Floating `AppComposer`: safe-area aware, mic when empty, spring-scaled send when there is text.
 - Action results render as live record cards (e.g. a created to-do) with inline edit/undo.
-- **Planning with Buddy is live.** Buddy asks one question at a time, each with up to 4 tap answers; after every answer the plan so far shows in a draft pinned above the chat (`BuddyDraftBar`). When nothing is left to ask, a **Plan ready** card (`BuddyPlanCard`) replaces the draft: tap any row to change it (Buddy sees the change), then **Add to my day** (with Undo). Repeating items become routines.
+- **Planning with Buddy is live.** Buddy asks one question at a time, each with up to 4 tap answers; after every answer the plan so far shows in a draft pinned above the chat (`BuddyDraftBar`). When nothing is left to ask, a **Plan ready** card (`BuddyPlanCard`) replaces the draft: tap any row to change it (Buddy sees the change), then **Add to my day** (with Undo). Repeating items become routines. With no key or no internet, Buddy plans **on the phone** (`LocalPlanner`): the same draft, tap answers and Plan ready card, from a few questions (what has to happen, how long, when you think best), fitted into the day's free gaps. A Claude key is an optional upgrade, never a wall.
 
 ---
 
@@ -241,7 +241,7 @@ All buttons: press scale 0.97 with spring, haptic, disabled = 40% opacity, a loa
 
 ## 7. Offline and online
 
-- **Always offline:** everything in Today, Plan, Think and Live, the local assistant commands, notifications, the Vault, backup/restore.
+- **Always offline:** everything in Today, Plan, Think and Live, the local assistant commands, Buddy's on-phone planner, notifications, the Vault, backup/restore.
 - **Online adds:** weather, the online assistant model, cloud sync/multi-device, calendar/health/email integrations. These are opt-in and show an "Offline · changes saved on this device" state when there is no connection.
 - A data feed that only one screen watches is `autoDispose` (it closes with the screen); hot lookups (by day, by time) have an index.
 - New tables must be sync-ready: a `uuid` text key, `createdAt`, `updatedAt`, a nullable `deletedAt` (soft delete), and writes recorded through a single DAO path (so an outbox can be added).
