@@ -342,7 +342,11 @@ class BuddyPlanCard extends StatefulWidget {
     this.onChanged,
     this.previous,
     this.version,
+    this.onSeeDay,
   });
+
+  /// After adding: opens the day it landed in.
+  final VoidCallback? onSeeDay;
   final Map<String, dynamic> plan;
   final bool applied;
   final VoidCallback onApply;
@@ -628,14 +632,35 @@ class _BuddyPlanCardState extends State<BuddyPlanCard>
             if (widget.applied)
               Row(
                 children: [
-                  Icon(AppIcons.checkCircle, size: 18, color: t.success),
+                  TweenAnimationBuilder<double>(
+                    key: const ValueKey('buddy_added'),
+                    tween: Tween(begin: .4, end: 1),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 420),
+                    curve: Curves.easeOutBack,
+                    builder: (context, v, c) =>
+                        Transform.scale(scale: v, child: c),
+                    child: Icon(
+                      AppIcons.checkCircle,
+                      size: 20,
+                      color: t.success,
+                    ),
+                  ),
                   const SizedBox(width: 6),
-                  Flexible(
+                  Expanded(
                     child: Text(
                       replan ? 'Moved to the new times' : 'Added to your day',
                       style: AscentTextStyles.meta.copyWith(color: t.success),
                     ),
                   ),
+                  if (widget.onSeeDay != null && !replan)
+                    AscentButton.ghost(
+                      key: const ValueKey('buddy_see_day'),
+                      compact: true,
+                      label: 'See it in Things',
+                      onPressed: widget.onSeeDay,
+                    ),
                 ],
               )
             else ...[

@@ -122,6 +122,7 @@ part 'daos/plan_dao.dart';
     PlanCollectionItemTable,
     PromiseTable,
     BuddyFollowUpTable,
+    BuddyPlanTable,
     PromiseCheckInTable,
     TripTable,
     TripPersonTable,
@@ -182,7 +183,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 38;
+  int get schemaVersion => 39;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -539,6 +540,11 @@ class AppDatabase extends _$AppDatabase {
         // Buddy: what the person said they'd do, to ask about later.
         await createTableSafely(buddyFollowUpTable);
       }
+      if (from < 39) {
+        // Plans made with Buddy and added to the day.
+        await createTableSafely(buddyPlanTable);
+        await _createLookupIndexes();
+      }
     },
   );
 
@@ -552,6 +558,7 @@ class AppDatabase extends _$AppDatabase {
       // The busiest everyday lookups: a day's things, upcoming reminders,
       // a day's water and doses, and the history timeline.
       'CREATE INDEX IF NOT EXISTS tasks_planned_date ON tasks(planned_date)',
+      'CREATE INDEX IF NOT EXISTS buddy_plans_starts_at ON buddy_plans(starts_at)',
       'CREATE INDEX IF NOT EXISTS reminders_scheduled_at ON reminders(scheduled_at)',
       'CREATE INDEX IF NOT EXISTS water_logs_date ON water_logs(date)',
       'CREATE INDEX IF NOT EXISTS medicine_logs_date ON medicine_logs(date_str)',

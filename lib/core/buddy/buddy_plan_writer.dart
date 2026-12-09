@@ -5,6 +5,7 @@ import '../notifications/reminder_alert_sync.dart';
 import '../services/habit_patterns.dart';
 import '../services/routine_from_habit.dart';
 import 'buddy_plan.dart';
+import 'buddy_plans.dart';
 
 /// Puts a Buddy plan into the day, and takes it back out (Undo). Shared by
 /// the AI chat and the planner that runs on the phone, so a plan is added
@@ -99,11 +100,23 @@ class BuddyPlanWriter {
         // Saved; it will be scheduled on the next sync.
       }
     }
-    return {'tasks': taskIds, 'reminders': reminderIds, 'routines': routines};
+    final receipt = <String, dynamic>{
+      'tasks': taskIds,
+      'reminders': reminderIds,
+      'routines': routines,
+    };
+    // Kept as a plan too, so Home can follow it and Things can mark it.
+    if (plan['replan'] != true) {
+      final id = await BuddyPlans(db, clock: clock).save(plan, receipt);
+      if (id != null) receipt['plan'] = id;
+    }
+    return receipt;
   }
 
   /// Removes everything [receipt] made.
   Future<void> remove(Map receipt) async {
+    final plan = receipt['plan'];
+    if (plan is String) await BuddyPlans(db, clock: clock).remove(plan);
     for (final id in (receipt['tasks'] as List? ?? const [])) {
       await db.taskDao.deleteTask(id as int);
     }

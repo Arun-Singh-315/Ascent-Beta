@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'models/week_load.dart';
 import '../../app/theme/surface_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/buddy/buddy_plans.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -594,6 +596,8 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
     bool anyTime = false,
     bool days = false,
   }) {
+    // To-dos that belong to a plan made with Buddy get a ring, not a dot.
+    final planned = ref.watch(buddyPlanTaskIdsProvider);
     return SliverList.builder(
       itemCount: entries.length,
       itemBuilder: (_, i) {
@@ -610,6 +614,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
           ThingEntry(:final item) => _TimeRow(
             time: label,
             dot: t.action,
+            plan: item.linkedTaskId == null ? null : planned[item.linkedTaskId],
             child: ThingsRow(
               key: ValueKey('things_item_${item.id}'),
               item: item,
@@ -1054,10 +1059,18 @@ class _Progress extends StatelessWidget {
 
 /// A time on the left, a kind dot, then the row.
 class _TimeRow extends StatelessWidget {
-  const _TimeRow({required this.time, required this.dot, required this.child});
+  const _TimeRow({
+    required this.time,
+    required this.dot,
+    required this.child,
+    this.plan,
+  });
   final String time;
   final Color dot;
   final Widget child;
+
+  /// The Buddy plan this row is part of, if any: drawn as a ring.
+  final String? plan;
 
   @override
   Widget build(BuildContext context) {
@@ -1080,11 +1093,26 @@ class _TimeRow extends StatelessWidget {
               ),
             ),
           ),
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
-          ),
+          if (plan == null)
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
+            )
+          else
+            Tooltip(
+              message: 'Part of $plan',
+              child: Container(
+                key: const ValueKey('things_plan_mark'),
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: t.actionTint,
+                  border: Border.all(color: dot, width: 2),
+                ),
+              ),
+            ),
           Expanded(child: child),
         ],
       ),

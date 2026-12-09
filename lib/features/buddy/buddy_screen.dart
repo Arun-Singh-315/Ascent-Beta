@@ -417,6 +417,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
         plan: plan,
         applied: true,
         version: n + 1,
+        onSeeDay: () => context.go(AscentRoutes.things),
         onApply: onApply,
       );
     }

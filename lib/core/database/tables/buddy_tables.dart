@@ -30,3 +30,33 @@ class BuddyFollowUpTable extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// A plan made with Buddy and added to the day: what it was, when it runs,
+/// and the things it made (a receipt of task, reminder and routine ids), so
+/// Home can show its progress and Things can mark its rows. Sync-ready per
+/// CLAUDE.md §7.
+@DataClassName('BuddyPlanRow')
+class BuddyPlanTable extends Table {
+  @override
+  String get tableName => 'buddy_plans';
+  TextColumn get id => text()();
+
+  /// "Your evening", "Tomorrow".
+  TextColumn get title => text()();
+
+  /// The first and the end of the last timed item.
+  DateTimeColumn get startsAt => dateTime()();
+  DateTimeColumn get endsAt => dateTime()();
+
+  /// The plan as added (JSON), for showing it again in Buddy.
+  TextColumn get plan => text()();
+
+  /// What adding it made (JSON: tasks, reminders, routines).
+  TextColumn get receipt => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

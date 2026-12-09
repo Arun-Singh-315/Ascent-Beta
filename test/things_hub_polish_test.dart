@@ -1,4 +1,5 @@
 import 'package:ascent/app/theme/app_theme.dart';
+import 'package:ascent/core/buddy/buddy_plan_writer.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
@@ -285,5 +286,33 @@ void main() {
       expect(find.textContaining('once that time arrives'), findsNothing);
       await unmount(tester);
     });
+  });
+
+  testWidgets('to-dos from a Buddy plan get a ring instead of a dot', (
+    tester,
+  ) async {
+    final today = _day(0);
+    final ymd =
+        '${today.year}-${today.month.toString().padLeft(2, '0')}-'
+        '${today.day.toString().padLeft(2, '0')}';
+    final receipt = await tester.runAsync(
+      () => BuddyPlanWriter(db).add({
+        'title': 'Your evening',
+        'items': [
+          {'kind': 'todo', 'title': 'Gym', 'date': ymd, 'time': '18:00'},
+        ],
+      }),
+    );
+    final planned = (receipt!['tasks'] as List).single as int;
+    final other = await tester.runAsync(
+      () => db.taskDao.insertTask(TaskTableCompanion.insert(title: 'Laundry')),
+    );
+    await pump(tester, [
+      _row(planned, 'Gym', planned: today.add(const Duration(hours: 18))),
+      _row(other!, 'Laundry', planned: today.add(const Duration(hours: 19))),
+    ]);
+    expect(find.byKey(const ValueKey('things_plan_mark')), findsOneWidget);
+    expect(find.byTooltip('Part of Your evening'), findsOneWidget);
+    await unmount(tester);
   });
 }

@@ -9,7 +9,11 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
+import '../../../app/router.dart' show AscentRoutes;
+import '../../../core/buddy/buddy_plans.dart';
 import '../../../core/providers/database_provider.dart';
+import '../../../shared/widgets/ascent_press_feedback.dart';
+import '../../../shared/icons/app_icons.dart';
 import '../../../core/providers/time_tracking_provider.dart';
 import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
@@ -170,13 +174,19 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
         ),
       ),
     );
-    if (widget.onNavy) return body;
+    final plan = _OnNavy(onNavy: widget.onNavy, child: const HomePlanStrip());
+    if (widget.onNavy) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [body, plan],
+      );
+    }
     return HomeRegion(
       soft: true,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [body, const SizedBox(height: 10), const _DayRail()],
+        children: [body, plan, const SizedBox(height: 10), const _DayRail()],
       ),
     );
   }
@@ -779,6 +789,119 @@ String _titleCase(String s) => s
     .where((w) => w.isNotEmpty)
     .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
     .join(' ');
+
+/// The plan made with Buddy that is under way (or next today): how far
+/// along it is and what's next. Tapping opens Buddy. Nothing when there's
+/// no plan.
+class HomePlanStrip extends ConsumerWidget {
+  const HomePlanStrip({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final plan = ref.watch(buddyNowPlanProvider);
+    final t = context.tokens;
+    final navy = _OnNavy.of(context);
+    final ink = navy ? CalmBluePalette.summaryInk : t.label;
+    final quiet = navy ? CalmBluePalette.summaryMuted : t.labelTertiary;
+    final fill = navy ? CalmBluePalette.summarySoft : t.action;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return AnimatedSize(
+      duration: Duration(milliseconds: reduce ? 0 : 320),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: plan == null
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Semantics(
+                button: true,
+                label: planStripLabel(plan, DateTime.now()),
+                excludeSemantics: true,
+                child: AscentPressFeedback(
+                  child: GestureDetector(
+                    key: const ValueKey('home_plan_strip'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => context.push(AscentRoutes.buddy),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(AppIcons.eventNote, size: 16, color: fill),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '${plan.title} · ${plan.done} of '
+                                  '${plan.total}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AscentTextStyles.label.copyWith(
+                                    color: ink,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                AppIcons.chevronRight,
+                                size: 18,
+                                color: quiet,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween(
+                                end: plan.total == 0
+                                    ? 0
+                                    : plan.done / plan.total,
+                              ),
+                              duration: Duration(
+                                milliseconds: reduce ? 0 : 450,
+                              ),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, v, _) =>
+                                  LinearProgressIndicator(
+                                    value: v,
+                                    minHeight: 4,
+                                    color: fill,
+                                    backgroundColor: quiet.withValues(
+                                      alpha: .22,
+                                    ),
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            planStripLine(plan),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AscentTextStyles.meta.copyWith(color: quiet),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// "Next: DSA · 8:00 pm", or "All done. Nice." when it's finished.
+String planStripLine(LivePlan plan) {
+  if (plan.finished) return 'All done. Nice.';
+  final s = plan.current!;
+  final at = s.at == null ? null : DateFormat('h:mm a').format(s.at!);
+  return ['Next: ${s.title}', ?at?.toLowerCase()].join(' · ');
+}
+
+String planStripLabel(LivePlan plan, DateTime now) =>
+    '${plan.title}, ${plan.done} of ${plan.total} done. '
+    '${planStripLine(plan)} Open Buddy.';
 
 /// Marks Now content that sits on the navy summary card.
 class _OnNavy extends InheritedWidget {

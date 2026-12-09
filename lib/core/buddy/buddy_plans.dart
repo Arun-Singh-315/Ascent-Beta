@@ -1,0 +1,251 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../database/app_database.dart';
+import '../providers/database_provider.dart';
+import '../utils/uuid.dart';
+import 'buddy_plan.dart';
+
+/// One step of an added plan as it stands now.
+class PlanStep {
+  const PlanStep({
+    required this.title,
+    this.at,
+    this.minutes,
+    this.taskId,
+    this.done = false,
+  });
+  final String title;
+  final DateTime? at;
+  final int? minutes;
+  final int? taskId;
+  final bool done;
+}
+
+/// A plan made with Buddy that is in the day, with how far along it is.
+class LivePlan {
+  const LivePlan({required this.row, required this.steps});
+  final BuddyPlanRow row;
+  final List<PlanStep> steps;
+
+  String get id => row.id;
+  String get title => row.title;
+  int get done => steps.where((s) => s.done).length;
+  int get total => steps.length;
+  bool get finished => total > 0 && done == total;
+
+  /// The step to do now: the first one not done.
+  PlanStep? get current {
+    for (final s in steps) {
+      if (!s.done) return s;
+    }
+    return null;
+  }
+
+  /// The one after [current].
+  PlanStep? get next {
+    var seen = false;
+    for (final s in steps) {
+      if (s.done) continue;
+      if (seen) return s;
+      seen = true;
+    }
+    return null;
+  }
+
+  Map<String, dynamic> get plan =>
+      Map<String, dynamic>.from(jsonDecode(row.plan) as Map);
+  Map<String, dynamic> get receipt =>
+      Map<String, dynamic>.from(jsonDecode(row.receipt) as Map);
+}
+
+/// The one write path for added plans (CLAUDE.md §2.10, §7).
+class BuddyPlans {
+  BuddyPlans(this.db, {DateTime Function()? clock})
+    : clock = clock ?? DateTime.now;
+  final AppDatabase db;
+  final DateTime Function() clock;
+
+  $BuddyPlanTableTable get _t => db.buddyPlanTable;
+
+  /// When [plan]'s timed items start and end (or its day, when none are
+  /// timed).
+  static (DateTime, DateTime)? span(Map<String, dynamic> plan) {
+    DateTime? first, last;
+    for (final i in planItems(plan)) {
+      final day = DateTime.tryParse(i['date'] as String? ?? '');
+      if (day == null) continue;
+      final hm = parseHm(i['time'] as String?);
+      final at = hm == null
+          ? DateTime(day.year, day.month, day.day)
+          : DateTime(day.year, day.month, day.day, hm.$1, hm.$2);
+      final end = hm == null
+          ? at.add(const Duration(days: 1))
+          : at.add(Duration(minutes: (i['minutes'] as num?)?.toInt() ?? 30));
+      if (first == null || at.isBefore(first)) first = at;
+      if (last == null || end.isAfter(last)) last = end;
+    }
+    return first == null ? null : (first, last!);
+  }
+
+  /// Saves an added plan; returns its id, or null when it has no dated item.
+  Future<String?> save(
+    Map<String, dynamic> plan,
+    Map<String, dynamic> receipt,
+  ) async {
+    final when = span(plan);
+    if (when == null) return null;
+    final now = clock();
+    final id = newUuid();
+    await db
+        .into(_t)
+        .insert(
+          BuddyPlanRow(
+            id: id,
+            title: (plan['title'] as String?)?.trim().isNotEmpty == true
+                ? (plan['title'] as String).trim()
+                : 'Your plan',
+            startsAt: when.$1,
+            endsAt: when.$2,
+            plan: jsonEncode(plan),
+            receipt: jsonEncode(receipt),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    return id;
+  }
+
+  /// Takes a plan out (Undo of adding it). Soft delete, so sync sees it.
+  Future<void> remove(String id) async {
+    final now = clock();
+    await (db.update(_t)..where((p) => p.id.equals(id))).write(
+      BuddyPlanTableCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+  }
+
+  /// Plans touching [from]..[to], earliest first.
+  Stream<List<BuddyPlanRow>> watchBetween(DateTime from, DateTime to) =>
+      (db.select(_t)
+            ..where(
+              (p) =>
+                  p.deletedAt.isNull() &
+                  p.endsAt.isBiggerThanValue(from) &
+                  p.startsAt.isSmallerThanValue(to),
+            )
+            ..orderBy([(p) => OrderingTerm.asc(p.startsAt)]))
+          .watch();
+
+  Future<List<BuddyPlanRow>> between(DateTime from, DateTime to) =>
+      watchBetween(from, to).first;
+
+  /// [row] with its steps read from the to-dos it made. Steps whose to-do
+  /// was deleted drop out; routines count as steps that are never "done"
+  /// here (they live in their own plan).
+  Future<LivePlan> live(BuddyPlanRow row) async {
+    final receipt = jsonDecode(row.receipt) as Map;
+    final ids = [
+      for (final id in (receipt['tasks'] as List? ?? const [])) id as int,
+    ];
+    final tasks = ids.isEmpty
+        ? const <Task>[]
+        : await (db.select(db.taskTable)..where((t) => t.id.isIn(ids))).get();
+    final steps =
+        [
+          for (final t in tasks)
+            PlanStep(
+              title: t.title,
+              at:
+                  t.plannedDate != null &&
+                      (t.plannedDate!.hour != 0 || t.plannedDate!.minute != 0)
+                  ? t.plannedDate
+                  : null,
+              minutes: t.estimatedMinutes,
+              taskId: t.id,
+              done: t.actualCompletedDate != null,
+            ),
+        ]..sort((a, b) {
+          if (a.at == null) return b.at == null ? 0 : 1;
+          if (b.at == null) return -1;
+          return a.at!.compareTo(b.at!);
+        });
+    return LivePlan(row: row, steps: steps);
+  }
+}
+
+final buddyPlansProvider = Provider<BuddyPlans>(
+  (ref) => BuddyPlans(ref.watch(databaseProvider)),
+);
+
+/// Plans in today and tomorrow, kept fresh as plans and to-dos change.
+final buddyLivePlansProvider = StreamProvider.autoDispose<List<LivePlan>>((
+  ref,
+) async* {
+  final db = ref.watch(databaseProvider);
+  final store = ref.watch(buddyPlansProvider);
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final rows = store.watchBetween(today, today.add(const Duration(days: 2)));
+  // Re-read when to-dos change too (a step ticked off in Things).
+  final tasks = db.tableUpdates(
+    TableUpdateQuery.onTableName(db.taskTable.actualTableName),
+  );
+  var latest = const <BuddyPlanRow>[];
+  Future<List<LivePlan>> read() async => [
+    for (final r in latest) await store.live(r),
+  ];
+  await for (final event in _merge(rows, tasks)) {
+    if (event is List<BuddyPlanRow>) latest = event;
+    yield await read();
+  }
+});
+
+/// The plan for right now: one that is under way, else the next one today.
+/// Null when there is none or it's all done and over.
+final buddyNowPlanProvider = Provider.autoDispose<LivePlan?>((ref) {
+  final plans = ref.watch(buddyLivePlansProvider).value ?? const [];
+  return nowPlan(plans, DateTime.now());
+});
+
+/// Pure: which of [plans] Home shows at [now].
+LivePlan? nowPlan(List<LivePlan> plans, DateTime now) {
+  final endOfDay = DateTime(now.year, now.month, now.day + 1);
+  for (final p in plans) {
+    if (p.total == 0) continue;
+    final over = p.row.endsAt.isBefore(now);
+    if (over && p.finished) continue;
+    // Over by more than an hour and not touched: let it go quietly.
+    if (over && now.difference(p.row.endsAt).inMinutes > 60) continue;
+    if (p.row.startsAt.isBefore(endOfDay)) return p;
+  }
+  return null;
+}
+
+/// Ids of to-dos that belong to a plan, for the plan mark in Things.
+final buddyPlanTaskIdsProvider = Provider.autoDispose<Map<int, String>>((ref) {
+  final plans = ref.watch(buddyLivePlansProvider).value ?? const [];
+  return {
+    for (final p in plans)
+      for (final s in p.steps)
+        if (s.taskId != null) s.taskId!: p.title,
+  };
+});
+
+Stream<Object> _merge(Stream<Object> a, Stream<Object> b) async* {
+  final controller = StreamController<Object>();
+  final subs = [
+    a.listen(controller.add, onError: controller.addError),
+    b.listen(controller.add, onError: controller.addError),
+  ];
+  try {
+    yield* controller.stream;
+  } finally {
+    for (final s in subs) {
+      await s.cancel();
+    }
+    await controller.close();
+  }
+}
