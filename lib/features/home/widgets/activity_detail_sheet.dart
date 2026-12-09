@@ -20,8 +20,9 @@ import 'package:intl/intl.dart';
 void showActivityDetailDialog(
   BuildContext context,
   WidgetRef ref,
-  TodayActivityItem activity,
-) {
+  TodayActivityItem activity, {
+  Rect? origin,
+}) {
   // A dose's details are its menu: take, skip, snooze, open Your care.
   if (activity.isDose) {
     showActivityActions(context, ref, activity);
@@ -31,6 +32,7 @@ void showActivityDetailDialog(
   final isDone = activity.status == TodayActivityStatus.done;
   showAscentSheet<void>(
     context: context,
+    origin: origin,
     builder: (ctx) => SingleChildScrollView(
       key: const ValueKey('activity_detail_sheet'),
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),

@@ -1,3 +1,4 @@
+import '../../../shared/widgets/panel_origin.dart';
 import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
@@ -304,7 +305,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
             MediaQuery.textScalerOf(context).scale(1) < 1.45,
         showCheck: !_isArchive,
         onToggle: () => toggleThoughtDone(context, ref, t),
-        onOpen: () => ThoughtDetailSheet.show(context, t),
+        onOpen: (origin) => ThoughtDetailSheet.show(context, t, origin: origin),
       );
     }
 
@@ -496,7 +497,8 @@ class _SpaceEntry extends StatelessWidget {
   final bool grid;
   final bool showCheck;
   final VoidCallback onToggle;
-  final VoidCallback onOpen;
+  /// Opens the thought, growing out of [origin] (this card).
+  final ValueChanged<Rect?> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -584,8 +586,8 @@ class _SpaceEntry extends StatelessWidget {
       opacity: done ? .7 : 1,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onOpen,
-        onLongPress: onOpen,
+        onTap: () => onOpen(panelOriginOf(context)),
+        onLongPress: () => onOpen(panelOriginOf(context)),
         child: Container(
           decoration: shape,
           padding: grid

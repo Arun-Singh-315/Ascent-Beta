@@ -1,3 +1,4 @@
+import 'panel_origin.dart';
 import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:math' as math;
@@ -20,6 +21,9 @@ Future<T?> showAscentFrostedDialog<T>({
   double blurSigma = 16.0,
   Duration transitionDuration = const Duration(milliseconds: 280),
   bool useRootNavigator = true,
+
+  /// The tapped card ([panelOriginOf]); the dialog grows out of it.
+  Rect? origin,
 }) {
   AscentHaptics.lightImpact();
   final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -52,12 +56,11 @@ Future<T?> showAscentFrostedDialog<T>({
             child: child,
           );
         },
-        child: FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
-            child: child,
-          ),
+        child: panelEntrance(
+          context: dialogContext,
+          curved: curved,
+          origin: origin,
+          child: child,
         ),
       );
     },
@@ -71,9 +74,11 @@ Future<T?> showAscentCenteredForm<T>({
   required WidgetBuilder builder,
   double maxWidth = 440,
   bool barrierDismissible = true,
+  Rect? origin,
 }) => showAscentFrostedDialog<T>(
   context: context,
   barrierDismissible: barrierDismissible,
+  origin: origin,
   builder: (dialogContext) {
     final media = MediaQuery.of(dialogContext);
     final keyboard = media.viewInsets.bottom;

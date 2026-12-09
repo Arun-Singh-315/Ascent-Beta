@@ -40,23 +40,27 @@ class ThoughtDetailSheet extends ConsumerWidget {
 
   final Thought initial;
 
-  static Future<void> show(BuildContext context, Thought thought) =>
-      showAscentCenteredForm<void>(
-        context: context,
-        maxWidth: 440,
-        builder: (_) => Material(
-          color: context.glass.elevated,
+  static Future<void> show(
+    BuildContext context,
+    Thought thought, {
+    Rect? origin,
+  }) => showAscentCenteredForm<void>(
+    context: context,
+    origin: origin,
+    maxWidth: 440,
+    builder: (_) => Material(
+      color: context.glass.elevated,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
-          clipBehavior: Clip.antiAlias,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: context.glass.line, width: 1.0),
-            ),
-            child: ThoughtDetailSheet(initial: thought),
-          ),
+          border: Border.all(color: context.glass.line, width: 1.0),
         ),
-      );
+        child: ThoughtDetailSheet(initial: thought),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

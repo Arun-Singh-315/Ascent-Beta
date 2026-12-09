@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/glass_theme.dart';
+import 'panel_origin.dart';
 
 /// Shows a create/edit/pick panel as a card in the middle of the screen
 /// (never a half-height sheet from the bottom). It fades and scales in,
@@ -18,6 +19,9 @@ Future<T?> showAscentSheet<T>({
   bool enableDrag = true,
   bool fullScreen = false,
   bool closeButton = false,
+
+  /// The tapped card ([panelOriginOf]); the panel grows out of it.
+  Rect? origin,
 }) {
   if (fullScreen) {
     // Forms where you type details get the whole screen.
@@ -43,20 +47,16 @@ Future<T?> showAscentSheet<T>({
       framed: framed,
       child: Builder(builder: builder),
     ),
-    transitionBuilder: (ctx, animation, _, child) {
-      final curved = CurvedAnimation(
+    transitionBuilder: (ctx, animation, _, child) => panelEntrance(
+      context: ctx,
+      curved: CurvedAnimation(
         parent: animation,
         curve: Curves.easeOutCubic,
         reverseCurve: Curves.easeInCubic,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(
-          scale: Tween(begin: .96, end: 1.0).animate(curved),
-          child: child,
-        ),
-      );
-    },
+      ),
+      origin: origin,
+      child: child,
+    ),
   );
 }
 

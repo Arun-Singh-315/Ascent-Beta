@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../app/theme/color_tokens.dart';
+import 'ascent_dismissible.dart';
 
 /// What a row says while it is swiped ("Complete", "To-do", "Archive"):
 /// a soft tint of [color] with the icon and label on the side the swipe
@@ -26,8 +27,25 @@ class SwipeHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Inside an AscentDismissible: the icon grows toward the point where
+    // letting go acts, then pops, and the tint deepens once it is reached.
+    final swipe = SwipeProgressScope.maybeOf(context);
+    final mine =
+        swipe != null &&
+        swipe.direction ==
+            (leading
+                ? DismissDirection.startToEnd
+                : DismissDirection.endToStart);
+    final reached = mine && swipe.reached;
+    final toward = mine ? (swipe.progress / 0.35).clamp(0.0, 1.0) : 1.0;
+    final still = MediaQuery.disableAnimationsOf(context);
     final content = [
-      Icon(icon, color: color, size: 20),
+      AnimatedScale(
+        scale: still ? 1 : (reached ? 1.18 : 0.8 + 0.2 * toward),
+        duration: const Duration(milliseconds: 220),
+        curve: reached ? Curves.easeOutBack : Curves.easeOut,
+        child: Icon(icon, color: color, size: 20),
+      ),
       const SizedBox(width: AppSpace.s6),
       Text(label, style: AscentTextStyles.labelMedium.copyWith(color: color)),
     ];
@@ -39,7 +57,11 @@ class SwipeHint extends StatelessWidget {
         right: leading ? 0 : AppSpace.s16,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: context.isDark ? 0.20 : 0.12),
+        color: color.withValues(
+          alpha: reached
+              ? (context.isDark ? 0.30 : 0.20)
+              : (context.isDark ? 0.20 : 0.12),
+        ),
         borderRadius: BorderRadius.circular(radius),
       ),
       child: FittedBox(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ascent/shared/widgets/ascent_dismissible.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
@@ -241,7 +242,7 @@ void main() {
         );
         expect(dismissibleFinder, findsOneWidget);
 
-        final dismissible = tester.widget<Dismissible>(dismissibleFinder);
+        final dismissible = tester.widget<AscentDismissible>(dismissibleFinder);
         // Right completes, left moves or deletes (CLAUDE.md §5.2).
         expect(dismissible.direction, DismissDirection.horizontal);
 

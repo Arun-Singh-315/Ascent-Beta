@@ -2,6 +2,7 @@ import '../../../core/services/haptics.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_navigation.dart';
@@ -11,7 +12,9 @@ import '../../../app/theme/chat_palette.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/features/feature_registry.dart';
+import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_card.dart';
 import '../../../shared/widgets/ascent_icon.dart';
@@ -489,19 +492,29 @@ class HomeRingCards extends ConsumerWidget {
     final lines = ref.watch(homeSummaryProvider.select((s) => s.lines));
     final colors = [t.action, t.water, t.focus];
     final narrow = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final cards = [
-      for (final (i, l) in lines.take(3).indexed)
+    Widget card(int i, SummaryLine l, {double? progress, String? badge}) =>
         _RingCard(
           key: ValueKey('home_ring_$i'),
           label: l.label,
           value: l.value,
           unit: l.unit,
-          progress: l.progress,
+          progress: progress ?? l.progress,
           color: colors[i],
           glyph: _glyphs[i],
           start: _starts[i],
+          badge: badge,
           onTap: () => context.open(_routes[i]),
-        ),
+        );
+    final cards = [
+      for (final (i, l) in lines.take(3).indexed)
+        // Water: slide sideways to add a glass at a time.
+        if (i == 1)
+          _WaterScrub(
+            builder: (progress, badge) =>
+                card(i, l, progress: progress, badge: badge),
+          )
+        else
+          card(i, l),
     ];
     if (narrow) {
       return Column(
@@ -533,8 +546,12 @@ class _RingCard extends StatelessWidget {
     required this.glyph,
     required this.start,
     required this.onTap,
+    this.badge,
   });
   final String label, value, unit, start;
+
+  /// A small pill over the card ("+500 ml" while scrubbing water).
+  final String? badge;
   final double progress;
   final Color color;
   final AscentGlyph glyph;
@@ -556,70 +573,184 @@ class _RingCard extends StatelessWidget {
         radius: 20,
         hasBorder: false,
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        child: Column(
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            SizedBox(
-              width: 46,
-              height: 46,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: progress.clamp(0.0, 1.0)),
-                duration: Duration(milliseconds: still ? 0 : 600),
-                curve: Curves.easeOutCubic,
-                builder: (context, v, _) => CustomPaint(
-                  painter: _RingPainter(v, color),
-                  child: _empty
-                      ? Center(child: AscentIcon(glyph, size: 20, color: color))
-                      : null,
+            _content(context, t, still),
+            if (badge case final b?)
+              Positioned(
+                top: -6,
+                right: 0,
+                child: Container(
+                  key: const ValueKey('home_ring_badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    b,
+                    style: AscentTextStyles.eyebrow.copyWith(color: t.onAction),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            if (_empty)
-              Text(
-                start,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AscentTextStyles.label.copyWith(
-                  color: color,
-                  fontSize: 14,
-                ),
-              )
-            else
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: value),
-                    TextSpan(
-                      text: unit,
-                      style: AscentTextStyles.meta.copyWith(
-                        color: t.labelTertiary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AscentTextStyles.value.copyWith(
-                  color: t.label,
-                  fontSize: 17,
-                ),
-              ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AscentTextStyles.meta.copyWith(
-                color: t.labelTertiary,
-                fontSize: 12,
-              ),
-            ),
           ],
         ),
       ),
     );
   }
+
+  Widget _content(BuildContext context, AscentTokens t, bool still) => Column(
+    children: [
+      SizedBox(
+        width: 46,
+        height: 46,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: progress.clamp(0.0, 1.0)),
+          duration: Duration(milliseconds: still ? 0 : 600),
+          curve: Curves.easeOutCubic,
+          builder: (context, v, _) => CustomPaint(
+            painter: _RingPainter(v, color),
+            child: _empty
+                ? Center(child: AscentIcon(glyph, size: 20, color: color))
+                : null,
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      if (_empty)
+        Text(
+          start,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AscentTextStyles.label.copyWith(color: color, fontSize: 14),
+        )
+      else
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: value),
+              TextSpan(
+                text: unit,
+                style: AscentTextStyles.meta.copyWith(
+                  color: t.labelTertiary,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AscentTextStyles.value.copyWith(color: t.label, fontSize: 17),
+        ),
+      const SizedBox(height: 2),
+      Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AscentTextStyles.meta.copyWith(
+          color: t.labelTertiary,
+          fontSize: 12,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Slide a finger sideways across the water card to add water a glass
+/// (250 ml) at a time: a tick per glass, the ring previews the new total
+/// and a pill shows how much. Letting go logs it once, with Undo. A tap
+/// still opens Water.
+class _WaterScrub extends ConsumerStatefulWidget {
+  const _WaterScrub({required this.builder});
+
+  /// Builds the card with the previewed ring progress and badge text.
+  final Widget Function(double? progress, String? badge) builder;
+
+  @override
+  ConsumerState<_WaterScrub> createState() => _WaterScrubState();
+}
+
+class _WaterScrubState extends ConsumerState<_WaterScrub> {
+  double _dx = 0;
+  int _pending = 0;
+
+  void _update(DragUpdateDetails d, double width) {
+    _dx += d.delta.dx;
+    final ml = waterScrubMl(_dx, width);
+    if (ml != _pending) {
+      AscentHaptics.selectionClick();
+      setState(() => _pending = ml);
+    }
+  }
+
+  Future<void> _log(int ml) async {
+    if (ml <= 0) return;
+    AscentHaptics.lightImpact();
+    final dao = ref.read(waterDaoProvider);
+    try {
+      final id = await dao.addWater(ml);
+      if (!mounted) return;
+      AscentSnackBar.show(
+        context,
+        message: '$ml ml water logged',
+        actionLabel: 'Undo',
+        onAction: () => dao.deleteWater(id),
+      );
+    } catch (_) {
+      if (mounted) {
+        AscentSnackBar.error(context, message: 'Could not log water.');
+      }
+    }
+  }
+
+  void _end() {
+    final ml = _pending;
+    setState(() {
+      _dx = 0;
+      _pending = 0;
+    });
+    _log(ml);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final drank = ref.watch(todayWaterMlStreamProvider).value ?? 0;
+    final goal = ref.watch(dailyWaterGoalStreamProvider).value ?? 2000;
+    return LayoutBuilder(
+      builder: (context, box) => Semantics(
+        customSemanticsActions: {
+          const CustomSemanticsAction(label: 'Log 250 ml water'): () =>
+              _log(250),
+        },
+        child: GestureDetector(
+          key: const ValueKey('home_water_scrub'),
+          onHorizontalDragStart: (_) => _dx = 0,
+          onHorizontalDragUpdate: (d) => _update(d, box.maxWidth),
+          onHorizontalDragEnd: (_) => _end(),
+          onHorizontalDragCancel: _end,
+          child: widget.builder(
+            _pending == 0 || goal <= 0
+                ? null
+                : ((drank + _pending) / goal).clamp(0.0, 1.0),
+            _pending == 0 ? null : '+$_pending ml',
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Water a sideways slide of [dx] adds on a card [width] wide: a glass
+/// (250 ml) for every quarter of the card, up to 2 litres. Sliding left
+/// adds nothing.
+int waterScrubMl(double dx, double width) {
+  if (width <= 0 || dx <= 0) return 0;
+  final glasses = (dx / (width / 4)).floor().clamp(0, 8);
+  return glasses * 250;
 }
 
 class _RingPainter extends CustomPainter {

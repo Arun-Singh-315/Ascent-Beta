@@ -1,3 +1,5 @@
+import '../../../shared/widgets/panel_origin.dart';
+import '../../../shared/widgets/ascent_dismissible.dart';
 import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
@@ -79,7 +81,12 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
     BuildContext context,
     WidgetRef ref,
     TodayActivityItem activity,
-  ) => showActivityDetailDialog(context, ref, activity);
+  ) => showActivityDetailDialog(
+    context,
+    ref,
+    activity,
+    origin: panelOriginOf(context),
+  );
 
   @override
   void didUpdateWidget(covariant ActivityRowItem oldWidget) {
@@ -112,7 +119,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
         : _canComplete
         ? DismissDirection.horizontal
         : DismissDirection.endToStart;
-    return Dismissible(
+    return AscentDismissible(
       key: key,
       direction: direction,
       dismissThresholds: const {

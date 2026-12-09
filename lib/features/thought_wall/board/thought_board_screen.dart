@@ -1,3 +1,4 @@
+import '../../../shared/widgets/ascent_dismissible.dart';
 import '../../../core/services/haptics.dart';
 import '../../promises/promise_sheet.dart';
 import '../../../shared/utils/thought_format.dart';
@@ -1158,7 +1159,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         t.isArchived || placeOf(t, now) == ThoughtPlace.archivedToday;
     if (_selecting || archived || _anyLocked([t])) return card;
     final tokens = context.tokens;
-    return Dismissible(
+    return AscentDismissible(
       key: ValueKey('thought_swipe_${t.id}'),
       direction: t.isCompleted
           ? DismissDirection.endToStart

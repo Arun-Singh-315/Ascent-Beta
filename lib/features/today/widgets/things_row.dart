@@ -1,3 +1,5 @@
+import '../../../shared/widgets/panel_origin.dart';
+import '../../../shared/widgets/ascent_dismissible.dart';
 import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
@@ -160,7 +162,12 @@ class ThingsRow extends ConsumerWidget {
       type: MaterialType.transparency,
       child: InkWell(
         key: ValueKey('things_row_${item.id}'),
-        onTap: () => showActivityDetailDialog(context, ref, item),
+        onTap: () => showActivityDetailDialog(
+          context,
+          ref,
+          item,
+          origin: panelOriginOf(context),
+        ),
         onLongPress: () => showActivityActions(context, ref, item),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 52),
@@ -267,7 +274,7 @@ class ThingsRow extends ConsumerWidget {
     );
 
     if (done) return row;
-    return Dismissible(
+    return AscentDismissible(
       key: ValueKey('activity_dismiss_${item.id}'),
       direction: !item.canComplete || locked
           ? DismissDirection.endToStart
