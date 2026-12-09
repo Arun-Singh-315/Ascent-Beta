@@ -2,7 +2,6 @@ import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../app/theme/chat_palette.dart';
 import '../../core/services/voice_input.dart';
-import '../buddy/buddy_pulse_card.dart';
 import 'assistant_suggestions.dart';
 import '../../app/theme/brand_palette.dart';
 import '../../core/utils/human_time.dart';
@@ -2147,13 +2146,6 @@ class _SoftChatWelcomeState extends State<_SoftChatWelcome> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    AscentButton.primary(
-                      key: const ValueKey('assistant_buddy'),
-                      label: 'Plan with Buddy',
-                      icon: AppIcons.psychology,
-                      compact: true,
-                      onPressed: () => context.push('/buddy'),
-                    ),
                     AscentButton.secondary(
                       key: const ValueKey('assistant_hear_day'),
                       label: 'Hear my day',
@@ -2164,16 +2156,6 @@ class _SoftChatWelcomeState extends State<_SoftChatWelcome> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                // What needs you right now, from the device: follow-ups,
-                // slipped to-dos, doses, water. Works offline.
-                BuddyPulseCard(
-                  onPlan: () => context.push(
-                    Uri(
-                      path: '/buddy',
-                      queryParameters: {'prompt': 'Plan my day'},
-                    ).toString(),
-                  ),
-                ),
                 const SizedBox(height: 16),
 
                 // Four suggestion tiles in a 2x2 grid (CLAUDE.md §5.4); one

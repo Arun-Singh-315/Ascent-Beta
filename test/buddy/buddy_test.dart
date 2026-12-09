@@ -10,6 +10,7 @@ import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/habit_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/buddy/buddy_screen.dart';
+import 'package:ascent/shared/widgets/ascent_composer.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -474,6 +475,53 @@ void main() {
       await tester.ensureVisible(phone);
       await tester.tap(phone);
       await tester.pump();
+      expect(find.text('Planning on your phone'), findsOneWidget);
+      expect(find.textContaining('What has to happen?'), findsOneWidget);
+    });
+
+    testWidgets('on the phone, a quick command is added at once, with Undo', (
+      tester,
+    ) async {
+      Future<void> settle() async {
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 30)),
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+      }
+
+      Future<void> say(String text) async {
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(AscentComposer),
+            matching: find.byType(EditableText),
+          ),
+          text,
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('composer_send')));
+        await settle();
+      }
+
+      await pump(tester, withKey: false);
+      expect(find.byKey(const ValueKey('buddy_commands')), findsOneWidget);
+      await say('todo: call the bank');
+      expect(find.textContaining('Done.'), findsOneWidget);
+      final tasks = (await tester.runAsync(
+        () => db.select(db.taskTable).get(),
+      ))!;
+      expect(tasks.single.title.toLowerCase(), contains('call the bank'));
+      await tester.tap(find.text('Undo'));
+      await settle();
+      expect(
+        await tester.runAsync(() => db.select(db.taskTable).get()),
+        isEmpty,
+      );
+      expect(find.text('Undone.'), findsOneWidget);
+
+      // Asking for a plan starts planning instead.
+      await say('plan my evening');
       expect(find.text('Planning on your phone'), findsOneWidget);
       expect(find.textContaining('What has to happen?'), findsOneWidget);
     });

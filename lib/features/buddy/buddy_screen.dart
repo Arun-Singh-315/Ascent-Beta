@@ -13,6 +13,14 @@ import '../../core/buddy/buddy_tools.dart';
 import '../../core/buddy/buddy_plan_writer.dart';
 import '../../core/buddy/buddy_pulse.dart';
 import '../../core/buddy/claude_client.dart';
+import '../../core/features/feature_registry.dart';
+import '../../core/notifications/notification_service.dart';
+import '../../core/notifications/reminder_alert_sync.dart';
+import '../../core/services/quick_capture_service.dart';
+import '../../app/router.dart' show AscentRoutes;
+import '../capture/capture_card.dart' show cardDrafts;
+import '../capture/capture_sheet.dart' show allowedCaptureKinds;
+import 'package:go_router/go_router.dart';
 import '../../core/buddy/local_planner.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/habit_provider.dart';
@@ -55,6 +63,15 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
 
   /// No key: show the key form instead of on-phone planning.
   bool _showConnect = false;
+
+  /// Quick commands said on the phone (no key), and their answers.
+  final _phoneTurns = <BuddyTurn>[];
+
+  /// "Plan my day", "help me plan tomorrow", "plan the evening"…
+  static final _planAsk = RegExp(
+    r'^\s*(help me\s+)?plan\b|\bplan (my|the|for)\b',
+    caseSensitive: false,
+  );
 
   @override
   void dispose() {
@@ -111,6 +128,80 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
         ],
       );
     });
+    _toEnd();
+  }
+
+  /// On the phone: a plan request starts planning; anything else is a quick
+  /// command added straight away ("call mom at 6", "spent 250 on lunch"),
+  /// through the same capture as Home's +, with Undo.
+  Future<void> _phoneSay(String text) async {
+    final said = text.trim();
+    if (said.isEmpty) return;
+    _input.clear();
+    if (_planAsk.hasMatch(said)) {
+      _startLocal(said);
+      return;
+    }
+    AscentHaptics.lightImpact();
+    setState(() => _phoneTurns.add(BuddyTurn.user(said)));
+    _toEnd();
+    final db = ref.read(databaseProvider);
+    final now = DateTime.now();
+    final service = QuickCaptureService(db);
+    try {
+      final drafts = cardDrafts(
+        said,
+        now,
+        allowed: allowedCaptureKinds(ref.read(unlockedFeaturesProvider)),
+      );
+      if (drafts.isEmpty) throw ArgumentError('Say what to add or plan.');
+      final receipt = await service.save(
+        drafts,
+        requestId: 'buddy:${now.microsecondsSinceEpoch}',
+      );
+      if (receipt.reminderIds.isNotEmpty) {
+        ReminderAlertSync.device(
+          db,
+        ).sync(ids: receipt.reminderIds, onlyPending: true).ignore();
+      }
+      if (!mounted) return;
+      final lines = [
+        for (final i in receipt.items) '**${i.title}** → ${i.destination}',
+      ];
+      setState(
+        () => _phoneTurns.add(
+          BuddyTurn.assistant('Done.\n\n${lines.join('\n\n')}'),
+        ),
+      );
+      final n = receipt.items.length;
+      AscentSnackBar.undo(
+        context,
+        message: 'Added $n ${n == 1 ? 'thing' : 'things'}',
+        onUndo: () async {
+          await service.undo(receipt);
+          for (final id in receipt.reminderIds) {
+            NotificationService.instance.cancelChecked(id).ignore();
+          }
+          if (mounted) {
+            setState(
+              () => _phoneTurns.add(const BuddyTurn.assistant('Undone.')),
+            );
+          }
+        },
+      );
+    } on ArgumentError catch (e) {
+      if (mounted) {
+        setState(() => _phoneTurns.add(BuddyTurn.assistant('${e.message}')));
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _phoneTurns.add(
+            const BuddyTurn.assistant('I couldn’t add that. Nothing changed.'),
+          ),
+        );
+      }
+    }
     _toEnd();
   }
 
@@ -189,6 +280,12 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
           : 'Your buddy',
       backgroundColor: Colors.transparent,
       actions: [
+        AscentButton.icon(
+          key: const ValueKey('buddy_commands'),
+          icon: AppIcons.bolt,
+          tooltip: 'Quick commands',
+          onPressed: () => context.push(AscentRoutes.quickCommands),
+        ),
         if (_local != null)
           AscentButton.icon(
             key: const ValueKey('buddy_local_close'),
@@ -224,10 +321,29 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
           : c == null && _showConnect
           ? _Connect(name: name)
           : c == null
-          ? _PhoneWelcome(
-              name: name,
-              onPick: _startLocal,
-              onConnect: () => setState(() => _showConnect = true),
+          ? Column(
+              children: [
+                Expanded(
+                  child: _PhoneWelcome(
+                    name: name,
+                    turns: _phoneTurns,
+                    scroll: _scroll,
+                    onPick: _startLocal,
+                    onConnect: () => setState(() => _showConnect = true),
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    child: AscentComposer(
+                      controller: _input,
+                      hint: 'Plan my day, or call mom at 6…',
+                      onSend: _phoneSay,
+                    ),
+                  ),
+                ),
+              ],
             )
           : Column(
               children: [
@@ -435,10 +551,14 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
 class _PhoneWelcome extends StatelessWidget {
   const _PhoneWelcome({
     required this.name,
+    required this.turns,
+    required this.scroll,
     required this.onPick,
     required this.onConnect,
   });
   final String name;
+  final List<BuddyTurn> turns;
+  final ScrollController scroll;
   final ValueChanged<String> onPick;
   final VoidCallback onConnect;
 
@@ -453,6 +573,8 @@ class _PhoneWelcome extends StatelessWidget {
     final t = context.tokens;
     return ListView(
       key: const ValueKey('buddy_phone_welcome'),
+      controller: scroll,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
@@ -464,7 +586,8 @@ class _PhoneWelcome extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Tell me what has to happen and I’ll fit it into your free time. '
+          'Tell me what has to happen and I’ll fit it into your free time, '
+          'or just say what to add: “call mom at 6”, “spent 250 on lunch”. '
           'This works right here on your phone, even offline.',
           style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
         ),
@@ -488,6 +611,10 @@ class _PhoneWelcome extends StatelessWidget {
             onPressed: onConnect,
           ),
         ),
+        for (final turn in turns)
+          turn.role == 'user'
+              ? _UserBubble(text: turn.text)
+              : _Reply(text: turn.text),
       ],
     );
   }

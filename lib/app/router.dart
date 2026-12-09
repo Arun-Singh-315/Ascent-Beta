@@ -75,6 +75,9 @@ class AscentRoutes {
   static const library = '/library';
   static const briefing = '/briefing';
   static const buddy = '/buddy';
+
+  /// The quick-commands chat (voice, history, reviews), opened from Buddy.
+  static const quickCommands = '/quick-commands';
   static const widgets = '/widgets';
   static const trip = '/travel/trip';
   static const focus = '/focus';
@@ -159,20 +162,16 @@ final ascentRouter = GoRouter(
           routes: [
             GoRoute(
               path: AscentRoutes.aiAssistant,
+              // The centre tab is Buddy: one helper that plans with you and
+              // takes quick commands. A thought sent here to be turned into
+              // something still opens the quick-commands chat.
               pageBuilder: (context, state) => NoTransitionPage(
-                child: Theme(
-                  data: AscentTheme.assistant(Theme.of(context)),
-                  child: FeatureGuideHost(
-                    feature: 'Riya',
-                    child: AiAssistantScreen(
-                      key: ValueKey('assistant:${state.uri.query}'),
-                      initialPrompt: state.uri.queryParameters['prompt'],
-                      sourceThoughtId: int.tryParse(
-                        state.uri.queryParameters['thought'] ?? '',
+                child: state.uri.queryParameters.containsKey('thought')
+                    ? _quickCommands(context, state)
+                    : BuddyScreen(
+                        key: ValueKey('buddy-tab:${state.uri.query}'),
+                        prompt: state.uri.queryParameters['prompt'],
                       ),
-                    ),
-                  ),
-                ),
               ),
             ),
           ],
@@ -360,6 +359,11 @@ final ascentRouter = GoRouter(
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.quickCommands,
+      builder: _quickCommands,
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.buddy,
       // Grows out of the card that opened it (Home's Buddy card passes its
       // place as `extra`), else rises gently from the centre.
@@ -422,4 +426,18 @@ final ascentRouter = GoRouter(
       builder: (context, state) => const MoneyScreen(),
     ),
   ],
+);
+
+/// The quick-commands chat: the assistant's offline commands, voice input,
+/// chat history and reviews, one tap from Buddy.
+Widget _quickCommands(BuildContext context, GoRouterState state) => Theme(
+  data: AscentTheme.assistant(Theme.of(context)),
+  child: FeatureGuideHost(
+    feature: 'Riya',
+    child: AiAssistantScreen(
+      key: ValueKey('assistant:${state.uri.query}'),
+      initialPrompt: state.uri.queryParameters['prompt'],
+      sourceThoughtId: int.tryParse(state.uri.queryParameters['thought'] ?? ''),
+    ),
+  ),
 );

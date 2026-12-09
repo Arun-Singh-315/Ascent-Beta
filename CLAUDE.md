@@ -17,7 +17,7 @@
 | **Think** | **Thought Wall / Mind Space** (hero product) | Thoughts, spaces, boards, checklists, conversions to Things |
 | **Live** | Life shelf | Hydration, medicine, walk, money, breaks (Chai), focus |
 | **Grow** | Growth hub | Learning/courses, momentum challenges, analytics, optional career tools (pipeline, DSA, interview prep, resume) |
-| **Glue** | **Assistant** | Chat, commands and briefings across all pillars |
+| **Glue** | **Buddy** (the assistant, under its configured name) | Planning together, quick commands and briefings across all pillars |
 
 Modules in *Live* and *Grow* can be switched on or off by the user. Career tools are **off by default** and are just another optional module.
 
@@ -131,7 +131,7 @@ Use the shared widgets: `AscentSwitch` / `AscentSwitchRow` (iOS-style, `success`
 
 ## 4. Navigation
 
-- **Tab bar (glass):** Home · Things · *Assistant (centre)* · Mind · You. "You" holds Life & Grow modules, Vault, Analytics, History and Settings as an inset grouped list. Reminders live inside Things (no duplicate tab).
+- **Tab bar (glass):** Home · Things · *Buddy (centre, shown with the configured assistant name)* · Mind · You. There is one helper: Buddy plans with you (AI with a key, `LocalPlanner` on the phone without) and, on the phone, adds quick commands at once ("call mom at 6", "spent 250 on lunch") through the same capture as Home's +, with Undo. The full quick-commands chat (voice, history, reviews; `AiAssistantScreen`) is one tap away at `/quick-commands` (Buddy's bolt button), and `?thought=` links still open it. "You" holds Life & Grow modules, Vault, Analytics, History and Settings as an inset grouped list. Reminders live inside Things (no duplicate tab).
 - Large collapsing titles on every root tab; standard back chevron + title on pushed screens.
 - Back from a non-Home tab goes to Home; double back on Home exits.
 - Global capture button is reachable on Home, Things and Mind.
@@ -179,7 +179,9 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 - Board view lets thoughts be dragged and grouped with spring physics; list view for quick scanning; search across all spaces.
 - Opening a thought uses a Hero expand into the detail sheet.
 
-### 5.4 Assistant chat
+### 5.4 Buddy and the quick-commands chat
+
+Buddy (`BuddyScreen`, §3.1 exception for its look) is the centre tab. The rules below describe the quick-commands chat it opens.
 
 - App bar: back, centred assistant name, opaque overflow menu.
 - Empty state: sparkle tile + "How can I help?" + 2×2 suggestion grid (`surfaceRecessed`), contextual to the time of day; it disappears after the first message.

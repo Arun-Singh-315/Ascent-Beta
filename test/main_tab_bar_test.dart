@@ -163,6 +163,8 @@ void main() {
   test('old tab locations still resolve as routes', () {
     final top = ascentRouter.configuration.routes.whereType<GoRoute>();
     GoRoute route(String path) => top.firstWhere((r) => r.path == path);
+    // Buddy is the centre tab; the quick-commands chat is one tap away.
+    expect(route(AscentRoutes.quickCommands).builder, isNotNull);
     expect(route(AscentRoutes.reminders).builder, isNotNull);
     // Old "?view=calendar" links go to the one shared calendar.
     expect(route(AscentRoutes.reminders).redirect, isNotNull);
