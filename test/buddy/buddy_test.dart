@@ -351,7 +351,11 @@ void main() {
       tester,
     ) async {
       final ai = await pump(tester);
-      expect(find.text('Plan my day'), findsOneWidget);
+      // The starter (the "Right now" card may offer the same words).
+      expect(
+        find.byKey(const ValueKey('buddy_start_Plan my day')),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const ValueKey('buddy_start_Plan my day')));
       for (var i = 0; i < 5; i++) {
         await tester.runAsync(
