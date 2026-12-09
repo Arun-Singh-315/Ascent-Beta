@@ -11,6 +11,7 @@ import '../../core/features/feature_registry.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/notifications/reminder_alert_sync.dart';
 import '../../core/providers/database_provider.dart';
+import '../../core/providers/habit_provider.dart';
 import '../../core/services/plan_collection_service.dart';
 import '../../core/services/quick_capture_service.dart';
 import '../../core/utils/human_time.dart';
@@ -552,8 +553,9 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// Shown while the field is empty: what you can type, each one tappable.
-class _Hints extends StatelessWidget {
+/// Shown while the field is empty: the person's own frequent phrases
+/// first ("Yours"), then examples of what you can type, each tappable.
+class _Hints extends ConsumerWidget {
   const _Hints({required this.onPick});
   final ValueChanged<String> onPick;
 
@@ -567,11 +569,34 @@ class _Hints extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final g = context.glass;
+    final yours = ref.watch(learnedPhrasesProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (yours.isNotEmpty) ...[
+          Text(
+            'Yours',
+            style: AscentTextStyles.caption.copyWith(color: g.inkMuted),
+          ),
+          const SizedBox(height: AppSpace.s8),
+          Wrap(
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.s8,
+            children: [
+              for (final p in yours)
+                AppChip(
+                  key: ValueKey('capture_yours_${p.text}'),
+                  label: p.text,
+                  icon: AppIcons.history,
+                  iconColor: BrandPalette.pillarTint('things', dark: g.isDark),
+                  onTap: () => onPick(p.text),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.s12),
+        ],
         Text(
           'Type naturally, one thing per line. Try:',
           style: AscentTextStyles.caption.copyWith(color: g.inkMuted),
@@ -581,7 +606,8 @@ class _Hints extends StatelessWidget {
           spacing: AppSpace.s8,
           runSpacing: AppSpace.s8,
           children: [
-            for (final (text, kind) in examples)
+            // Fewer examples once the person has phrases of their own.
+            for (final (text, kind) in examples.take(yours.isEmpty ? 6 : 3))
               AppChip(
                 key: ValueKey('capture_hint_$text'),
                 label: text,

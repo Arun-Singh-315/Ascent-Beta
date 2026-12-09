@@ -3,6 +3,7 @@ import '../../../shared/icons/app_icons.dart';
 import '../../../core/database/app_database.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import '../widgets/routine_suggestion_row.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -387,6 +388,7 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
                 ],
               ),
             ),
+          if (!_selecting) const RoutineSuggestionRow(),
           const SizedBox(height: 12),
           const ActivityComposer(),
         ],

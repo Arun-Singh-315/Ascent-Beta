@@ -22,8 +22,12 @@ class PlanItemDraft {
     this.endDate,
     this.checkIn = false,
     this.dateOnly = false,
+    this.customDays,
   });
   final String title, notes, alert, recurrence;
+
+  /// Weekdays (1 = Mon … 7 = Sun) for a 'custom_days' routine.
+  final List<int>? customDays;
   final DateTime? at, endDate;
   final int? minutes;
   final bool checkIn, dateOnly;
@@ -219,7 +223,16 @@ class PlanCollectionService {
       );
     }
     if (!['none', 'reminder', 'alarm'].contains(item.alert) ||
-        !['once', 'daily', 'weekdays'].contains(item.recurrence) ||
+        ![
+          'once',
+          'daily',
+          'weekdays',
+          'custom_days',
+        ].contains(item.recurrence) ||
+        (item.recurrence == 'custom_days' &&
+            (item.customDays == null ||
+                item.customDays!.isEmpty ||
+                item.customDays!.any((d) => d < 1 || d > 7))) ||
         (item.minutes != null && (item.minutes! < 1 || item.minutes! > 1440))) {
       throw ArgumentError('Choose valid alert, repeat and duration settings.');
     }
@@ -355,6 +368,7 @@ class PlanCollectionService {
         localTime:
             '${item.at!.hour.toString().padLeft(2, '0')}:${item.at!.minute.toString().padLeft(2, '0')}',
         recurrenceRule: item.recurrence,
+        customDays: item.customDays,
         activityType: item.minutes == null ? 'todo' : 'timer',
         targetMinutes: item.minutes,
         reminderPolicy: item.alert == 'none' ? 'none' : 'at_start',
