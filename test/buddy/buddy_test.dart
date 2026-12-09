@@ -8,7 +8,6 @@ import 'package:ascent/core/buddy/claude_client.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/habit_provider.dart';
-import 'package:ascent/core/services/habit_patterns.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/buddy/buddy_screen.dart';
 import 'package:drift/drift.dart' show Value;
