@@ -3,11 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/buddy_palette.dart';
 import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/glass_theme.dart';
 
 /// Which screen a backdrop belongs to. Each has its own colours and doodle.
-enum BackdropTone { home, mind, riya, things, money, calm, care }
+enum BackdropTone { home, mind, riya, things, money, calm, care, buddy }
 
 /// A soft gradient backdrop with two faint colour clouds and, for Mind and
 /// Things,
@@ -47,6 +48,8 @@ class AscentBackdrop extends StatelessWidget {
       dark ? CalmBluePalette.calmDark : CalmBluePalette.calmLight,
     BackdropTone.care =>
       dark ? CalmBluePalette.careDark : CalmBluePalette.careLight,
+    BackdropTone.buddy =>
+      dark ? BuddyPalette.backdropDark : BuddyPalette.backdropLight,
   };
 
   @override
@@ -115,6 +118,23 @@ class _BackdropPainter extends CustomPainter {
 
     final w = size.width, h = size.height;
     final a = dark ? .10 : .26;
+    // Buddy: pearl mist, no colour, so the conversation is the only thing
+    // that stands out.
+    if (tone == BackdropTone.buddy) {
+      cloud(
+        dark ? BuddyPalette.darkMist : BuddyPalette.mistWarm,
+        Offset(w * .1, h * .06),
+        w * .9,
+        dark ? .35 : .9,
+      );
+      cloud(
+        dark ? BuddyPalette.darkMist : BuddyPalette.mistCool,
+        Offset(w * 1.05, h * .7),
+        w * .95,
+        dark ? .22 : .55,
+      );
+      return;
+    }
     // Home: a white-to-sky blend with two soft glows (sky and aqua), no
     // doodle, nothing loud behind the text.
     if (tone == BackdropTone.home) {
@@ -194,7 +214,8 @@ class _BackdropPainter extends CustomPainter {
       BackdropTone.things ||
       BackdropTone.money ||
       BackdropTone.calm ||
-      BackdropTone.care => (
+      BackdropTone.care ||
+      BackdropTone.buddy => (
         CalmBluePalette.thingsCloudA,
         CalmBluePalette.thingsCloudB,
       ),

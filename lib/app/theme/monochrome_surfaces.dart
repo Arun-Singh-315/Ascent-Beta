@@ -32,6 +32,12 @@ class MonochromeSurfaces extends ThemeExtension<MonochromeSurfaces> {
   Color get pressedFill => _pair(0xFFE5E5EA, 0xFF3A3A3C);
   Color get disabledText => _pair(0xFF8E8E93, 0xFF757579);
 
+  /// A scoped palette may replace the action colour (links, focus, filled
+  /// buttons). Null keeps the app's Calm Blue action.
+  Color? get actionInk => null;
+  Color? get actionFill => null;
+  Color? get onActionFill => null;
+
   @override
   MonochromeSurfaces copyWith({double? darkness}) =>
       MonochromeSurfaces._(darkness ?? this.darkness);

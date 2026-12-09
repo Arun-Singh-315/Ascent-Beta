@@ -64,7 +64,7 @@ The look is **iOS system design**: grouped backgrounds, clean white/graphite car
 
 ### 3.1 Color roles: one palette, Calm Blue
 
-Ascent has **exactly one palette, Calm Blue** (`lib/app/theme/calm_blue_palette.dart`), mirrored for light and dark. There are no theme presets. Never add a second palette, a preset picker or per-screen colour overrides (`Theme(data: …)` wrappers that swap colours). Widgets only ever use roles. When a palette, preset or theme variant is retired, delete its files, enum values, providers, pickers, tests and docs in the same change.
+Ascent has **exactly one palette, Calm Blue** (`lib/app/theme/calm_blue_palette.dart`), mirrored for light and dark. There are no theme presets. Never add a second palette, a preset picker or per-screen colour overrides (`Theme(data: …)` wrappers that swap colours). Widgets only ever use roles. **One approved exception (the user's call, Dec 2026): Buddy.** Its pages wear `BuddyLook` (`lib/features/buddy/buddy_look.dart`), which swaps the same roles for the monochrome `BuddyPalette` (`lib/app/theme/buddy_palette.dart`: off-white and ink by day, near-black and soft white by night, over a pearl gradient) so Buddy feels like its own place; meaning colours (success, warning, danger) stay Calm Blue's. No other screen gets a look of its own. When a palette, preset or theme variant is retired, delete its files, enum values, providers, pickers, tests and docs in the same change.
 
 Widgets read colours from `context.tokens` (`AscentTokens`, `lib/app/theme/ascent_tokens.dart`), which also holds the pillar kinds (think, commit, care, water, money) and the Home zone tints. Dark mode is a neutral charcoal, designed on its own rather than inverted navy.
 
@@ -156,7 +156,7 @@ Order (users may reorder/hide everything below the Now card from *Customize Home
 4. **Today timeline.** At most 4 rows for Things today, with "Show all".
 5. **Mind preview.** The latest 2–3 thoughts plus an inline "What's on your mind?" capture field (one container).
 6. **Life shelf.** Compact rings/tiles for enabled Live modules (water, medicine, walk, money), each with a one-tap log action.
-7. **Assistant card.** "Ask {assistantName}" with a slow rotating gradient border (8 s, paused off-screen and under reduce-motion) and two contextual suggestions.
+7. **Buddy card** (`HomeBuddySection`, logic in the pure `buddyInvite`). Sits right under the Now block by default: the configured assistant name, one line about the day ("3 h free this evening", "2 things slipped by"), a question and two starts ("Plan my evening", "Plan tomorrow"). Tapping it opens Buddy, which grows out of the card.
 
 Home is never a wall of cards: at most 7 sections visible by default, 28 px between sections, one heading style.
 

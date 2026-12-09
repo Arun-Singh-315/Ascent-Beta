@@ -92,15 +92,20 @@ class AscentGlass extends ThemeExtension<AscentGlass> {
 
   /// Action ink (links/active icons/focus)
   Color get actionInk =>
-      isDark ? CalmBluePalette.darkAction : CalmBluePalette.action;
+      monochrome?.actionInk ??
+      (isDark ? CalmBluePalette.darkAction : CalmBluePalette.action);
 
   /// Filled primary button background
   Color get primaryButtonBg =>
-      isDark ? CalmBluePalette.darkActionFill : CalmBluePalette.action;
-  Color get primaryButtonFg => CalmBluePalette.onAction;
-  Color get primaryButtonPressed => isDark
-      ? CalmBluePalette.darkActionPressed
-      : CalmBluePalette.actionPressed;
+      monochrome?.actionFill ??
+      (isDark ? CalmBluePalette.darkActionFill : CalmBluePalette.action);
+  Color get primaryButtonFg =>
+      monochrome?.onActionFill ?? CalmBluePalette.onAction;
+  Color get primaryButtonPressed =>
+      monochrome?.actionFill?.withValues(alpha: .86) ??
+      (isDark
+          ? CalmBluePalette.darkActionPressed
+          : CalmBluePalette.actionPressed);
 
   /// Tonal/selection background
   Color get tonalBg =>

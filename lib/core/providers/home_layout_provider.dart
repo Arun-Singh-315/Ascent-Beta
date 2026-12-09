@@ -8,6 +8,7 @@ const homeLayoutPreferenceKey = 'ascent_home_layout_v1';
 /// and Now (which always stay at the top), in the default order.
 const homeSections = <String, String>{
   'apps': 'Your apps',
+  'buddy': 'Buddy',
   'wrapup': 'Evening wrap-up',
   'things': 'Things',
   'thoughts': 'Thoughts',
@@ -21,6 +22,7 @@ const homeSections = <String, String>{
 /// One line on what each card shows, for Customize Home.
 const homeSectionHints = <String, String>{
   'apps': 'A row of shortcuts to the features you use',
+  'buddy': 'Plan with your buddy: what’s free, and a tap to start',
   'wrapup': 'After 9 pm: how the day went and a start on tomorrow',
   'things': 'Today’s to-dos, activities and reminders',
   'thoughts': 'Your latest thoughts and a place to write',
@@ -49,6 +51,7 @@ String? homeSectionId(String name) {
 /// Cards Home shows until the person chooses otherwise.
 const _defaultVisible = {
   'apps',
+  'buddy',
   'wrapup',
   'things',
   'thoughts',

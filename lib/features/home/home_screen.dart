@@ -34,6 +34,7 @@ import 'v7/home_life_v7.dart';
 import 'v7/home_promise_v7.dart';
 import 'v7/home_things_v7.dart';
 import 'v7/home_thoughts_v7.dart';
+import 'v7/home_buddy_v7.dart';
 import 'v7/home_wrap_up_v7.dart';
 import 'widgets/home_section_menu.dart';
 import 'widgets/home_pull_actions.dart';
@@ -503,6 +504,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
     );
     final jumpKey = _sectionKeys[id];
     final Widget? card = switch (id) {
+      'buddy' => entrance(const HomeBuddySection()),
       'wrapup' => entrance(const HomeWrapUpSection()),
       'things' => entrance(const HomeThingsSection()),
       'thoughts' => entrance(const HomeThoughtsSection()),

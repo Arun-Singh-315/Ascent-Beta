@@ -26,6 +26,7 @@ void main() {
     expect(d.order, homeSections.keys.toList());
     expect(d.shown, [
       'apps',
+      'buddy',
       'wrapup',
       'things',
       'thoughts',
@@ -50,6 +51,7 @@ void main() {
     final back = HomeLayout.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     expect(back.shown, [
       'apps',
+      'buddy',
       'wrapup',
       'things',
       'life',
@@ -60,17 +62,19 @@ void main() {
 
   test('move skips hidden cards and stops at the ends', () {
     final layout = HomeLayout.defaults().show('thoughts', false);
-    expect(layout.move('life', -1).shown.take(4), [
+    expect(layout.move('life', -1).shown.take(5), [
       'apps',
+      'buddy',
       'wrapup',
       'life',
       'things',
     ]);
     // Stepping over a card that is empty right now.
-    expect(layout.move('things', -1, skip: {'wrapup'}).shown.take(3), [
+    expect(layout.move('things', -1, skip: {'wrapup'}).shown.take(4), [
+      'apps',
       'things',
       'wrapup',
-      'apps',
+      'buddy',
     ]);
     expect(layout.move('apps', -1).order, layout.order);
     expect(layout.move('travel', 1).order, layout.order);

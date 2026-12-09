@@ -15,11 +15,11 @@ import '../../core/buddy/claude_client.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
-import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import 'buddy_look.dart';
 import 'buddy_pulse_card.dart';
 
 /// Your buddy: an AI (with your own key) that reads your Ascent data, plans
@@ -108,7 +108,10 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      BuddyLook(child: Builder(builder: _page));
+
+  Widget _page(BuildContext context) {
     final t = context.tokens;
     final name = ref.watch(assistantNameProvider);
     final conv = ref.watch(buddyConversationProvider);
@@ -119,54 +122,53 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
         (_) => _send(c, widget.prompt!),
       );
     }
-    return AscentBackdrop(
-      tone: BackdropTone.riya,
-      child: AscentScaffold(
-        title: name,
-        subtitle: 'Your buddy',
-        backgroundColor: Colors.transparent,
-        actions: [
-          if (c != null) ...[
-            AscentButton.icon(
-              key: const ValueKey('buddy_memory'),
-              icon: AppIcons.psychology,
-              tooltip: 'What $name remembers',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => _MemoryPage(name: name, memory: c.memory),
+    return AscentScaffold(
+      title: name,
+      subtitle: 'Your buddy',
+      backgroundColor: Colors.transparent,
+      actions: [
+        if (c != null) ...[
+          AscentButton.icon(
+            key: const ValueKey('buddy_memory'),
+            icon: AppIcons.psychology,
+            tooltip: 'What $name remembers',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => BuddyLook(
+                  child: _MemoryPage(name: name, memory: c.memory),
                 ),
               ),
             ),
-            AscentButton.icon(
-              key: const ValueKey('buddy_menu'),
-              icon: AppIcons.moreHoriz,
-              tooltip: 'More',
-              onPressed: () => _menu(c),
-            ),
-          ],
+          ),
+          AscentButton.icon(
+            key: const ValueKey('buddy_menu'),
+            icon: AppIcons.moreHoriz,
+            tooltip: 'More',
+            onPressed: () => _menu(c),
+          ),
         ],
-        body: conv.isLoading && c == null
-            ? const Center(child: CupertinoActivityIndicator())
-            : c == null
-            ? _Connect(name: name)
-            : Column(
-                children: [
-                  Expanded(child: _chat(c, name, t)),
-                  SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                      child: AscentComposer(
-                        controller: _input,
-                        hint: 'Ask $name or say what to plan…',
-                        busy: _busy,
-                        onSend: (text) => _send(c, text),
-                      ),
+      ],
+      body: conv.isLoading && c == null
+          ? const Center(child: CupertinoActivityIndicator())
+          : c == null
+          ? _Connect(name: name)
+          : Column(
+              children: [
+                Expanded(child: _chat(c, name, t)),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    child: AscentComposer(
+                      controller: _input,
+                      hint: 'Ask $name or say what to plan…',
+                      busy: _busy,
+                      onSend: (text) => _send(c, text),
                     ),
                   ),
-                ],
-              ),
-      ),
+                ),
+              ],
+            ),
     );
   }
 
@@ -468,10 +470,13 @@ class _UserBubble extends StatelessWidget {
         margin: const EdgeInsets.only(top: 12, left: 48),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: t.actionTint,
-          borderRadius: BorderRadius.circular(18),
+          color: t.actionFill,
+          borderRadius: BorderRadius.circular(20),
         ),
-        child: Text(text, style: AscentTextStyles.row.copyWith(color: t.label)),
+        child: Text(
+          text,
+          style: AscentTextStyles.row.copyWith(color: t.onAction),
+        ),
       ),
     );
   }

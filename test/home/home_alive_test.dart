@@ -190,8 +190,8 @@ void main() {
         ],
         'visible': ['apps', 'things'],
       });
-      expect(saved.order.take(3), ['apps', 'wrapup', 'things']);
-      expect(saved.visible, {'apps', 'wrapup', 'things'});
+      expect(saved.order.take(4), ['apps', 'buddy', 'wrapup', 'things']);
+      expect(saved.visible, {'apps', 'buddy', 'wrapup', 'things'});
       // Once known, hiding it sticks.
       final hidden = HomeLayout.fromJson(saved.show('wrapup', false).toJson());
       expect(hidden.visible, isNot(contains('wrapup')));

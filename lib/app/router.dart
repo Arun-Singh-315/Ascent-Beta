@@ -1,6 +1,7 @@
 import '../features/library/library_screen.dart';
 import '../features/briefing/briefing_screen.dart';
 import '../features/buddy/buddy_screen.dart';
+import '../shared/widgets/panel_origin.dart';
 import '../features/home_widgets/home_widgets_screen.dart';
 import '../features/calendar/your_days.dart';
 import '../features/history/history_screen.dart';
@@ -360,8 +361,29 @@ final ascentRouter = GoRouter(
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.buddy,
-      builder: (context, state) =>
-          BuddyScreen(prompt: state.uri.queryParameters['prompt']),
+      // Grows out of the card that opened it (Home's Buddy card passes its
+      // place as `extra`), else rises gently from the centre.
+      pageBuilder: (context, state) => CustomTransitionPage(
+        child: BuddyScreen(prompt: state.uri.queryParameters['prompt']),
+        transitionDuration: const Duration(milliseconds: 380),
+        reverseTransitionDuration: const Duration(milliseconds: 240),
+        transitionsBuilder: (context, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          if (MediaQuery.disableAnimationsOf(context)) {
+            return FadeTransition(opacity: curved, child: child);
+          }
+          return panelEntrance(
+            context: context,
+            curved: curved,
+            origin: state.extra is Rect ? state.extra as Rect : null,
+            child: child,
+          );
+        },
+      ),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
