@@ -8,6 +8,7 @@ const homeLayoutPreferenceKey = 'ascent_home_layout_v1';
 /// and Now (which always stay at the top), in the default order.
 const homeSections = <String, String>{
   'apps': 'Your apps',
+  'wrapup': 'Evening wrap-up',
   'things': 'Things',
   'thoughts': 'Thoughts',
   'life': 'Life',
@@ -20,6 +21,7 @@ const homeSections = <String, String>{
 /// One line on what each card shows, for Customize Home.
 const homeSectionHints = <String, String>{
   'apps': 'A row of shortcuts to the features you use',
+  'wrapup': 'After 9 pm: how the day went and a start on tomorrow',
   'things': 'Today’s to-dos, activities and reminders',
   'thoughts': 'Your latest thoughts and a place to write',
   'life': 'Water, medicine, money and the rest of your day',
@@ -44,6 +46,17 @@ String? homeSectionId(String name) {
   return homeSections.containsKey(id) ? id : null;
 }
 
+/// Cards Home shows until the person chooses otherwise.
+const _defaultVisible = {
+  'apps',
+  'wrapup',
+  'things',
+  'thoughts',
+  'life',
+  'promises',
+  'travel',
+};
+
 class HomeLayout {
   HomeLayout({required List<String> order, required Set<String> visible})
     : order = List.unmodifiable(_complete(order)),
@@ -66,10 +79,8 @@ class HomeLayout {
     ];
   }
 
-  factory HomeLayout.defaults() => HomeLayout(
-    order: homeSections.keys.toList(),
-    visible: const {'apps', 'things', 'thoughts', 'life', 'promises', 'travel'},
-  );
+  factory HomeLayout.defaults() =>
+      HomeLayout(order: homeSections.keys.toList(), visible: _defaultVisible);
 
   HomeLayout copyWith({List<String>? order, Set<String>? visible}) =>
       HomeLayout(order: order ?? this.order, visible: visible ?? this.visible);
@@ -79,8 +90,11 @@ class HomeLayout {
 
   /// Moves [id] one place up (-1) or down (+1) among the shown sections,
   /// so a hidden one in between never makes a move look like nothing.
-  HomeLayout move(String id, int by) {
-    final shownNow = shown;
+  ///
+  /// [skip] leaves out cards that are shown but empty right now (the
+  /// evening wrap-up before 9 pm).
+  HomeLayout move(String id, int by, {Set<String> skip = const {}}) {
+    final shownNow = shown.where((s) => !skip.contains(s)).toList();
     final at = shownNow.indexOf(id);
     final to = at + by;
     if (at < 0 || to < 0 || to >= shownNow.length) return this;
@@ -96,6 +110,9 @@ class HomeLayout {
     'version': 3,
     'order': order,
     'visible': visible.toList(),
+    // Cards that existed when this was saved; ones added later get their
+    // default visibility instead of starting hidden.
+    'known': homeSections.keys.toList(),
   };
 
   factory HomeLayout.fromJson(Map<String, dynamic> json) {
@@ -109,9 +126,35 @@ class HomeLayout {
     }
     final order = rawOrder.cast<String>();
     final visible = rawVisible.cast<String>().toSet();
-    if (version == 3) return HomeLayout(order: order, visible: visible);
+    if (version == 3) {
+      final known = json['known'] is List
+          ? (json['known'] as List).whereType<String>().toSet()
+          : order.toSet();
+      return HomeLayout(
+        order: _withNew(order, known),
+        visible: {
+          ...visible,
+          for (final id in _defaultVisible)
+            if (!known.contains(id)) id,
+        },
+      );
+    }
     if (version == 1 || version == 2) return _fromOld(json, visible);
     throw const FormatException('Invalid Home layout');
+  }
+
+  /// [order] with cards added since it was saved slotted in at their
+  /// default place (after the card they follow by default).
+  static List<String> _withNew(List<String> order, Set<String> known) {
+    final next = [...order];
+    final defaults = homeSections.keys.toList();
+    for (final (i, id) in defaults.indexed) {
+      if (known.contains(id) || next.contains(id)) continue;
+      final before = i == 0 ? null : defaults[i - 1];
+      final at = before == null ? -1 : next.indexOf(before);
+      next.insert(at + 1, id);
+    }
+    return next;
   }
 
   /// Layouts saved before v3. Only Promises, the check-in and Vault were
@@ -126,6 +169,7 @@ class HomeLayout {
       order: homeSections.keys.toList(),
       visible: {
         'apps',
+        'wrapup',
         'things',
         'thoughts',
         'life',

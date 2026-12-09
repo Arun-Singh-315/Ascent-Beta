@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/home_layout_provider.dart';
 import '../../../core/services/haptics.dart';
+import '../model/evening_wrap.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/undo_snackbar.dart';
@@ -23,7 +24,9 @@ class HomeSectionMenu extends ConsumerWidget {
   Future<void> _open(BuildContext context, WidgetRef ref) async {
     AscentHaptics.mediumImpact();
     final layout = ref.read(homeLayoutProvider);
-    final shown = layout.shown;
+    // The wrap-up is empty before 9 pm, so moves step over it then.
+    final skip = isWrapUpTime(DateTime.now()) ? <String>{} : {'wrapup'};
+    final shown = layout.shown.where((s) => !skip.contains(s)).toList();
     final at = shown.indexOf(id);
     final name = homeSections[id]!;
     final picked = await showAscentActionMenu<_SectionAction>(
@@ -58,9 +61,9 @@ class HomeSectionMenu extends ConsumerWidget {
     final notifier = ref.read(homeLayoutProvider.notifier);
     switch (picked) {
       case _SectionAction.up:
-        await notifier.save(layout.move(id, -1));
+        await notifier.save(layout.move(id, -1, skip: skip));
       case _SectionAction.down:
-        await notifier.save(layout.move(id, 1));
+        await notifier.save(layout.move(id, 1, skip: skip));
       case _SectionAction.hide:
         await notifier.save(layout.show(id, false));
         if (context.mounted) {

@@ -152,3 +152,35 @@ NowFocus resolveNowFocus({
   if (activities.any(isOnTodayList)) return const NowFocus.allDone();
   return const NowFocus.empty();
 }
+
+/// How far through its time block [a] is at [now]: the share done (0–1)
+/// and whole minutes left, or null outside a block (no time, no duration,
+/// not started yet or already over).
+({double progress, int minutesLeft})? nowBlockProgress(
+  TodayActivityItem a,
+  DateTime now,
+) {
+  final at = a.scheduledTime, length = a.targetMinutes ?? 0;
+  if (at == null || length <= 0 || now.isBefore(at)) return null;
+  final end = at.add(Duration(minutes: length));
+  if (!now.isBefore(end)) return null;
+  final done = now.difference(at).inSeconds / (length * 60);
+  final left = (end.difference(now).inSeconds / 60).ceil();
+  return (progress: done.clamp(0.0, 1.0), minutesLeft: left);
+}
+
+/// The quiet "Then …" line: "Then Gym · in 12 min" when it starts within
+/// three hours, else "Then Gym, 6:30 PM", or just "Then Gym" with no time.
+String thenLabel(
+  TodayActivityItem next,
+  DateTime now,
+  String Function(DateTime) clock,
+) {
+  final at = next.scheduledTime;
+  if (at == null) return 'Then ${next.title}';
+  final mins = (at.difference(now).inSeconds / 60).ceil();
+  if (mins <= 0 || mins > 180) return 'Then ${next.title}, ${clock(at)}';
+  if (mins < 60) return 'Then ${next.title} · in $mins min';
+  final h = mins ~/ 60, m = mins % 60;
+  return 'Then ${next.title} · in ${m == 0 ? '$h h' : '$h h $m min'}';
+}

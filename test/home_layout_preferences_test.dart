@@ -26,6 +26,7 @@ void main() {
     expect(d.order, homeSections.keys.toList());
     expect(d.shown, [
       'apps',
+      'wrapup',
       'things',
       'thoughts',
       'life',
@@ -47,12 +48,30 @@ void main() {
         .read(sharedPreferencesProvider)
         .getString(homeLayoutPreferenceKey)!;
     final back = HomeLayout.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    expect(back.shown, ['apps', 'things', 'life', 'thoughts', 'promises']);
+    expect(back.shown, [
+      'apps',
+      'wrapup',
+      'things',
+      'life',
+      'thoughts',
+      'promises',
+    ]);
   });
 
   test('move skips hidden cards and stops at the ends', () {
     final layout = HomeLayout.defaults().show('thoughts', false);
-    expect(layout.move('life', -1).shown.take(3), ['apps', 'life', 'things']);
+    expect(layout.move('life', -1).shown.take(4), [
+      'apps',
+      'wrapup',
+      'life',
+      'things',
+    ]);
+    // Stepping over a card that is empty right now.
+    expect(layout.move('things', -1, skip: {'wrapup'}).shown.take(3), [
+      'things',
+      'wrapup',
+      'apps',
+    ]);
     expect(layout.move('apps', -1).order, layout.order);
     expect(layout.move('travel', 1).order, layout.order);
   });
@@ -62,6 +81,7 @@ void main() {
       'version': 3,
       'order': ['life', 'bad', 'life'],
       'visible': ['life', 'bad'],
+      'known': homeSections.keys.toList(),
     });
     expect(layout.order.first, 'life');
     expect(layout.order.toSet(), homeSections.keys.toSet());

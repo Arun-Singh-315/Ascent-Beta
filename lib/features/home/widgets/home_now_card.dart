@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +33,35 @@ class HomeNowCard extends ConsumerStatefulWidget {
 
 class _HomeNowCardState extends ConsumerState<HomeNowCard> {
   bool _busy = false;
+
+  /// Redraws on each minute boundary so countdowns, the block ring and
+  /// "Then · in 12 min" stay true. Skips while Home is off-screen.
+  Timer? _minute;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleMinute();
+  }
+
+  void _scheduleMinute() {
+    final now = DateTime.now();
+    final wait = Duration(
+      seconds: 60 - now.second,
+      milliseconds: -now.millisecond,
+    );
+    _minute = Timer(wait, () {
+      if (!mounted) return;
+      if (TickerMode.valuesOf(context).enabled) setState(() {});
+      _scheduleMinute();
+    });
+  }
+
+  @override
+  void dispose() {
+    _minute?.cancel();
+    super.dispose();
+  }
 
   Widget _main(String label, VoidCallback? onPressed) => AscentSmallButton(
     label: label,
@@ -273,6 +304,8 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
       );
     }
 
+    // Inside its time block: a ring fills and the minutes left count down.
+    final block = timed && !focus.isLater ? nowBlockProgress(a, now) : null;
     return _NowShell(
       eyebrow: at == null ? head : '$head · ${_time(at)}',
       tone: a.isOverdue
@@ -282,7 +315,12 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
           : _Tone.action,
       title: a.title,
       meta: metaParts.isEmpty ? null : metaParts.join(' · '),
-      countdown: at != null && at.isAfter(now) ? _countdown(at, now) : null,
+      countdown: block != null
+          ? (_minutes(block.minutesLeft), 'left')
+          : at != null && at.isAfter(now)
+          ? _countdown(at, now)
+          : null,
+      progress: block?.progress,
       next: focus.next,
       primary: primary,
       secondary: _quiet(
@@ -344,10 +382,15 @@ class _NowShell extends StatelessWidget {
     this.secondary,
     this.meta,
     this.countdown,
+    this.progress,
     this.next,
   });
 
   final String eyebrow;
+
+  /// How far through its time block the focus is (0–1), drawn as a ring
+  /// around the countdown; null when it isn't in one.
+  final double? progress;
   final _Tone tone;
   final String title;
   final String? meta;
@@ -414,20 +457,32 @@ class _NowShell extends StatelessWidget {
               ),
               if (countdown case (final value, final unit)) ...[
                 const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      value,
-                      key: const ValueKey('home_now_countdown'),
-                      style: AscentTextStyles.bigNumber.copyWith(color: accent),
-                    ),
-                    Text(
-                      unit.toUpperCase(),
-                      style: AscentTextStyles.eyebrow.copyWith(color: quiet),
-                    ),
-                  ],
-                ),
+                if (progress case final p?)
+                  _BlockRing(
+                    progress: p,
+                    color: accent,
+                    track: quiet.withValues(alpha: .25),
+                    value: value,
+                    unit: unit,
+                    unitColor: quiet,
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        value,
+                        key: const ValueKey('home_now_countdown'),
+                        style: AscentTextStyles.bigNumber.copyWith(
+                          color: accent,
+                        ),
+                      ),
+                      Text(
+                        unit.toUpperCase(),
+                        style: AscentTextStyles.eyebrow.copyWith(color: quiet),
+                      ),
+                    ],
+                  ),
               ],
             ],
           ),
@@ -441,8 +496,8 @@ class _NowShell extends StatelessWidget {
                 child: next == null
                     ? const SizedBox.shrink()
                     : Text(
-                        'Then ${next!.title}'
-                        '${next!.scheduledTime != null ? ', ${_time(next!.scheduledTime!)}' : ''}',
+                        thenLabel(next!, DateTime.now(), _time),
+                        key: const ValueKey('home_now_then'),
                         maxLines: 1,
                         textAlign: TextAlign.end,
                         overflow: TextOverflow.ellipsis,
@@ -617,11 +672,106 @@ String _duration(int minutes) {
 }
 
 /// "42m" or "1h 20m" to go, with its unit line.
-(String, String) _countdown(DateTime at, DateTime now) {
-  final mins = at.difference(now).inMinutes.clamp(1, 1 << 20);
-  if (mins < 60) return ('${mins}m', 'to go');
+(String, String) _countdown(DateTime at, DateTime now) =>
+    (_minutes(at.difference(now).inMinutes.clamp(1, 1 << 20)), 'to go');
+
+/// "42m" or "1h 20m".
+String _minutes(int mins) {
+  if (mins < 60) return '${mins}m';
   final h = mins ~/ 60, m = mins % 60;
-  return (m == 0 ? '${h}h' : '${h}h ${m}m', 'to go');
+  return m == 0 ? '${h}h' : '${h}h ${m}m';
+}
+
+/// The minutes left in a time block inside a ring that fills as the block
+/// runs. The fill eases to each new minute (instantly under reduce-motion).
+class _BlockRing extends StatelessWidget {
+  const _BlockRing({
+    required this.progress,
+    required this.color,
+    required this.track,
+    required this.value,
+    required this.unit,
+    required this.unitColor,
+  });
+
+  final double progress;
+  final Color color, track, unitColor;
+  final String value, unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      label: '$value $unit, ${(progress * 100).round()} percent through',
+      child: ExcludeSemantics(
+        child: TweenAnimationBuilder<double>(
+          key: const ValueKey('home_now_block_ring'),
+          tween: Tween(end: progress),
+          duration: still ? Duration.zero : const Duration(milliseconds: 600),
+          curve: Curves.easeOutCubic,
+          builder: (context, p, child) =>
+              CustomPaint(painter: _RingPainter(p, color, track), child: child),
+          child: SizedBox.square(
+            dimension: 64,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        value,
+                        key: const ValueKey('home_now_countdown'),
+                        style: AscentTextStyles.value.copyWith(color: color),
+                      ),
+                      Text(
+                        unit.toUpperCase(),
+                        style: AscentTextStyles.eyebrow.copyWith(
+                          color: unitColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.progress, this.color, this.track);
+  final double progress;
+  final Color color, track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 3.5;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, 0, 6.2832, false, paint..color = track);
+    if (progress > 0) {
+      canvas.drawArc(
+        rect,
+        -1.5708,
+        6.2832 * progress,
+        false,
+        paint..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.progress != progress || old.color != color || old.track != track;
 }
 
 String _titleCase(String s) => s

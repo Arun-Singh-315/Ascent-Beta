@@ -34,7 +34,9 @@ import 'v7/home_life_v7.dart';
 import 'v7/home_promise_v7.dart';
 import 'v7/home_things_v7.dart';
 import 'v7/home_thoughts_v7.dart';
+import 'v7/home_wrap_up_v7.dart';
 import 'widgets/home_section_menu.dart';
+import 'widgets/home_pull_actions.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
 import 'widgets/home_feed_entrance.dart';
 import '../vault/widgets/vault_home_preview.dart';
@@ -303,7 +305,8 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                       );
                     }
 
-                    return RefreshIndicator(
+                    return HomePullActions(
+                      onCapture: () => showCaptureSheet(context),
                       onRefresh: () async {
                         ref.invalidate(userProfileStreamProvider);
                         ref.invalidate(todayFocusTaskProvider);
@@ -314,8 +317,10 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                         ref.invalidate(studyStreakProvider);
                         ref.invalidate(allRemindersProvider);
                         ref.invalidate(dismissedTodayReminderIdsProvider);
+                        await Future<void>.delayed(
+                          const Duration(milliseconds: 500),
+                        );
                       },
-                      color: c.accent,
                       child: ListView(
                         key: const ValueKey('home_scroll'),
                         controller: _homeScroll,
@@ -498,6 +503,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
     );
     final jumpKey = _sectionKeys[id];
     final Widget? card = switch (id) {
+      'wrapup' => entrance(const HomeWrapUpSection()),
       'things' => entrance(const HomeThingsSection()),
       'thoughts' => entrance(const HomeThoughtsSection()),
       'life' => entrance(const HomeLifeSection()),

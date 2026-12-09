@@ -145,7 +145,8 @@ void main() {
 
     await t.tap(find.text('Move up'));
     await t.pumpAndSettle();
-    expect(_c.read(homeLayoutProvider).shown.take(2), ['apps', 'thoughts']);
+    final shown = _c.read(homeLayoutProvider).shown;
+    expect(shown.indexOf('thoughts'), lessThan(shown.indexOf('things')));
 
     await t.longPress(find.text('Thoughts card'));
     await t.pumpAndSettle();
