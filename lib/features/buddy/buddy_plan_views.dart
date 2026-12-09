@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/buddy/buddy_plan.dart';
+import '../../core/buddy/plan_checks.dart';
 import '../../core/services/haptics.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/app_text_field.dart';
@@ -611,6 +612,16 @@ class _BuddyPlanCardState extends State<BuddyPlanCard>
               planSummary(plan),
               style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
             ),
+            if (!widget.applied && !replan)
+              BuddyPlanBrief(
+                plan: plan,
+                onFix: editable
+                    ? (fixed) {
+                        AscentHaptics.lightImpact();
+                        widget.onChanged!(fixed);
+                      }
+                    : null,
+              ),
             for (final entry in byDay.entries) ...[
               if (byDay.length > 1)
                 Padding(
@@ -1303,6 +1314,213 @@ class BuddyAfterAdd extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The plan at a glance, like a coach's brief: how much time it takes, the
+/// window it fills and how full that is, a timeline of the blocks, and
+/// Buddy's checks (overlaps, long stretches, wind-down, already late), each
+/// problem with a one-tap fix.
+class BuddyPlanBrief extends StatelessWidget {
+  const BuddyPlanBrief({super.key, required this.plan, this.onFix, this.now});
+  final Map<String, dynamic> plan;
+
+  /// Applies a fix to the plan; null when the plan can't be changed here.
+  final ValueChanged<Map<String, dynamic>>? onFix;
+
+  /// For tests; the clock otherwise.
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final at = now ?? DateTime.now();
+    final rows = timedRows(plan);
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final (busy, window) = planLoad(plan);
+    final start = rows.first.$2;
+    final end = rows.map((r) => r.$3).reduce((a, b) => a.isAfter(b) ? a : b);
+    String hm(DateTime d) => DateFormat('h:mm a').format(d).toLowerCase();
+    final full = window == 0 ? 0 : (busy * 100 / window).round().clamp(0, 100);
+    final checks = planChecks(plan, at);
+
+    Widget stat(String value, String label) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(value, style: AscentTextStyles.value.copyWith(color: t.label)),
+        Text(
+          label.toUpperCase(),
+          style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+        ),
+      ],
+    );
+
+    return Padding(
+      key: const ValueKey('buddy_brief'),
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, box) => Wrap(
+              spacing: 24,
+              runSpacing: 10,
+              children: [
+                for (final (v, l) in [
+                  (planLengthLabel(busy), 'Planned'),
+                  ('$full%', 'Full'),
+                  ('${hm(start)} – ${hm(end)}', 'Window'),
+                ])
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth),
+                    child: stat(v, l),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _PlanTimeline(rows: rows, start: start, end: end),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Text(
+                hm(start),
+                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+              ),
+              const Spacer(),
+              Text(
+                hm(end),
+                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+              ),
+            ],
+          ),
+          if (checks.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              '${checks.where((c) => c.level == CheckLevel.warn).isEmpty ? 'LOOKS GOOD' : 'WORTH A LOOK'} · BUDDY’S CHECKS',
+              style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+            ),
+            const SizedBox(height: 4),
+            for (final c in checks)
+              _CheckRow(check: c, plan: plan, now: at, onFix: onFix),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The plan as blocks on one line, sized by how long each takes, with the
+/// free gaps between them showing through.
+class _PlanTimeline extends StatelessWidget {
+  const _PlanTimeline({
+    required this.rows,
+    required this.start,
+    required this.end,
+  });
+  final List<(Map<String, dynamic>, DateTime, DateTime)> rows;
+  final DateTime start, end;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final total = end.difference(start).inMinutes.clamp(1, 100000);
+    return Semantics(
+      label: 'Timeline of ${rows.length} blocks',
+      excludeSemantics: true,
+      child: LayoutBuilder(
+        builder: (context, box) => Container(
+          height: 14,
+          decoration: BoxDecoration(
+            color: t.recessed,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: t.separator),
+          ),
+          child: Stack(
+            children: [
+              for (final (i, s, e) in rows)
+                Positioned(
+                  left: box.maxWidth * s.difference(start).inMinutes / total,
+                  width: (box.maxWidth * e.difference(s).inMinutes / total - 2)
+                      .clamp(2, box.maxWidth),
+                  top: 2,
+                  bottom: 2,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color:
+                          (i['title'] as String).toLowerCase().contains('break')
+                          ? t.success
+                          : i['kind'] == 'reminder'
+                          ? t.warning
+                          : t.action,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CheckRow extends StatelessWidget {
+  const _CheckRow({
+    required this.check,
+    required this.plan,
+    required this.now,
+    this.onFix,
+  });
+  final PlanCheck check;
+  final Map<String, dynamic> plan;
+  final DateTime now;
+  final ValueChanged<Map<String, dynamic>>? onFix;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final warn = check.level == CheckLevel.warn;
+    final fixed = warn && check.fix != null && onFix != null
+        ? planFixed(plan, check.fix!, now)
+        : null;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 36),
+      child: Row(
+        children: [
+          Icon(
+            warn ? AppIcons.warningAmber : AppIcons.checkCircle,
+            size: 18,
+            color: warn ? t.warning : t.success,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  check.text,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: warn ? t.label : t.labelSecondary,
+                    fontWeight: warn ? FontWeight.w600 : null,
+                  ),
+                ),
+                if (fixed != null)
+                  AscentButton.outlined(
+                    key: ValueKey('buddy_fix_${check.fix!.name}'),
+                    compact: true,
+                    label: check.fixLabel ?? 'Fix',
+                    onPressed: () => onFix!(fixed),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

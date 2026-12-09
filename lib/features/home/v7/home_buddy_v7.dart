@@ -7,7 +7,9 @@ import '../../../app/theme/text_styles.dart';
 import '../../../core/buddy/buddy_invite.dart';
 import '../../../core/buddy/buddy_phone_session.dart';
 import '../../../core/buddy/buddy_plan.dart';
+import '../../../core/buddy/buddy_plans.dart';
 import '../../../core/buddy/buddy_pulse.dart';
+import '../../../core/buddy/plan_record.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/local_day_provider.dart';
 import '../../../core/providers/settings_provider.dart';
@@ -17,6 +19,7 @@ import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_composer.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../../../shared/widgets/live_rotator.dart';
 import '../../../shared/widgets/panel_origin.dart';
 import '../../buddy/buddy_look.dart';
 import '../../buddy/buddy_pulse_card.dart';
@@ -139,7 +142,6 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
   @override
   Widget build(BuildContext context) {
     ref.watch(localHourProvider);
-    final t = context.tokens;
     final name = ref.watch(assistantNameProvider);
     final pulse = ref.watch(buddyPulseProvider).value;
     final open = ref.watch(homeBuddyOpenProvider);
@@ -153,6 +155,20 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
         ]..sort(
           (a, b) => (a.at ?? DateTime(9999)).compareTo(b.at ?? DateTime(9999)),
         );
+    final live = ref.watch(buddyNowPlanProvider);
+    final record = ref.watch(planRecordProvider).value;
+    final facts = pulse == null
+        ? const <BuddyFact>[]
+        : buddyFacts(
+            pulse,
+            planLine: live == null
+                ? null
+                : '${live.title} · ${live.done} of ${live.total} done',
+            planDetail: live?.current == null
+                ? null
+                : 'Now: ${live!.current!.title}',
+            record: record?.lines ?? const [],
+          );
     return HomeRegion(
       key: const ValueKey('home_buddy'),
       child: Builder(
@@ -167,7 +183,7 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                   name: name,
                   line: draft != null
                       ? 'Your plan is waiting · ${planSummary(draft)}'
-                      : invite?.line ?? 'Plan your day together',
+                      : invite?.ask ?? 'Want to plan your day together?',
                   open: open,
                   onTap: () {
                     AscentHaptics.selectionClick();
@@ -185,6 +201,10 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                     onPressed: () => HomeBuddySection.open(card),
                   ),
                 ],
+                if (draft == null && facts.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  BuddyTicker(facts: facts),
+                ],
                 AnimatedSize(
                   duration: reduce
                       ? Duration.zero
@@ -194,7 +214,6 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                   child: open
                       ? _Body(
                           card: card,
-                          ask: invite?.ask ?? 'Want to plan your day together?',
                           starts:
                               invite?.starts ??
                               const [('Plan my day', 'Plan my day')],
@@ -208,19 +227,6 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                         )
                       : const SizedBox(width: double.infinity),
                 ),
-                if (!open && draft == null && next.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Next: ${next.first.title}'
-                    '${next.length > 1 ? ' · ${next.length - 1} more' : ''}',
-                    key: const ValueKey('home_buddy_next_line'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.labelSecondary,
-                    ),
-                  ),
-                ],
               ],
             );
           },
@@ -314,7 +320,6 @@ class _Header extends StatelessWidget {
 class _Body extends StatelessWidget {
   const _Body({
     required this.card,
-    required this.ask,
     required this.starts,
     required this.draft,
     required this.next,
@@ -325,7 +330,6 @@ class _Body extends StatelessWidget {
     required this.onTick,
   });
   final BuildContext card;
-  final String ask;
   final List<(String, String)> starts;
   final Map<String, dynamic>? draft;
   final List<PulseTask> next;
@@ -354,8 +358,6 @@ class _Body extends StatelessWidget {
               onPressed: () => HomeBuddySection.open(card),
             )
           else ...[
-            Text(ask, style: AscentTextStyles.row.copyWith(color: t.label)),
-            const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -472,6 +474,64 @@ class _TickRow extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Buddy's live ticker: a small screen inside the card that turns through
+/// what matters right now (a plan under way, what slipped, what's next,
+/// free time, water, how your plans have been going). Tap to flip.
+class BuddyTicker extends StatelessWidget {
+  const BuddyTicker({super.key, required this.facts});
+  final List<BuddyFact> facts;
+
+  static (IconData, Color) look(AscentTokens t, FactKind k) => switch (k) {
+    FactKind.plan => (AppIcons.timeline, t.action),
+    FactKind.slipped => (AppIcons.eventRepeat, t.warning),
+    FactKind.dose => (AppIcons.medication, t.care),
+    FactKind.next => (AppIcons.schedule, t.action),
+    FactKind.done => (AppIcons.checkCircle, t.success),
+    FactKind.free => (AppIcons.eventAvailable, t.think),
+    FactKind.water => (AppIcons.waterDrop, t.water),
+    FactKind.record => (AppIcons.localFireDepartment, t.warning),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      key: const ValueKey('home_buddy_ticker'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: t.recessed.withValues(alpha: .5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.separator),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'RIGHT NOW',
+            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+          ),
+          const SizedBox(height: 6),
+          LiveRotator(
+            children: [
+              for (final f in facts)
+                LiveFact(
+                  icon: look(t, f.kind).$1,
+                  tint: look(t, f.kind).$2,
+                  text: f.text,
+                  detail: f.detail,
+                  style: AscentTextStyles.label.copyWith(color: t.label),
+                  detailStyle: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

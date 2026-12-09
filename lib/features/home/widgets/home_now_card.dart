@@ -795,12 +795,15 @@ String _titleCase(String s) => s
 /// along it is and what's next. Tapping opens Buddy. Nothing when there's
 /// no plan.
 class HomePlanStrip extends ConsumerWidget {
-  const HomePlanStrip({super.key});
+  const HomePlanStrip({super.key, this.clock});
+
+  /// For tests; the real time otherwise.
+  final DateTime? clock;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = ref.watch(buddyNowPlanProvider);
-    final now = DateTime.now();
+    final now = clock ?? DateTime.now();
     final recap = plan != null && isRecap(plan, now);
     final t = context.tokens;
     final navy = _OnNavy.of(context);

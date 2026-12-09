@@ -5,6 +5,8 @@ import 'package:ascent/app/theme/glass_theme.dart';
 import 'package:ascent/core/buddy/buddy_invite.dart';
 import 'package:ascent/core/buddy/buddy_phone_session.dart';
 import 'package:ascent/core/buddy/local_planner.dart';
+import 'package:ascent/core/buddy/buddy_plans.dart';
+import 'package:ascent/core/buddy/plan_record.dart';
 import 'package:ascent/core/buddy/buddy_pulse.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/buddy/buddy_look.dart';
@@ -156,6 +158,10 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
             buddyPulseProvider.overrideWith((ref) async => pulse),
+            buddyNowPlanProvider.overrideWith((ref) => null),
+            planRecordProvider.overrideWith(
+              (ref) async => const PlanRecord(plans: 3, kept: 2),
+            ),
           ],
           child: MaterialApp.router(
             routerConfig: router,
@@ -207,7 +213,8 @@ void main() {
           ],
         ),
       );
-      expect(find.text('Next: T1 · 1 more'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_buddy_ticker')), findsOneWidget);
+      expect(find.text('Next: T1'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('home_buddy_toggle')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('home_buddy_tick_1')), findsOneWidget);

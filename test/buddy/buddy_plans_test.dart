@@ -117,7 +117,7 @@ void main() {
               ).copyWith(textScaler: const TextScaler.linear(2)),
               child: c!,
             ),
-            home: const Scaffold(body: HomePlanStrip()),
+            home: Scaffold(body: HomePlanStrip(clock: now)),
           ),
         ),
       );

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 
 import 'buddy_pulse.dart';
 
@@ -96,4 +97,106 @@ BuddyInvite buddyInvite(BuddyPulse p) {
     ask: 'Want me to look for some room?',
     starts: [rest, tomorrow],
   );
+}
+
+/// What a live fact is about (the card picks its icon and colour).
+enum FactKind { free, next, plan, record, water, dose, slipped, done }
+
+/// One fact for Buddy's live card on Home.
+@immutable
+class BuddyFact {
+  const BuddyFact(this.kind, this.text, {this.detail});
+  final FactKind kind;
+  final String text;
+  final String? detail;
+}
+
+/// The facts Buddy's Home card turns through, most urgent first: a plan
+/// under way, what slipped, a dose waiting, what's next, free time, water,
+/// and how your plans have been going ([record] lines). Pure.
+List<BuddyFact> buddyFacts(
+  BuddyPulse p, {
+  String? planLine,
+  String? planDetail,
+  List<String> record = const [],
+}) {
+  final out = <BuddyFact>[];
+  if (planLine != null) {
+    out.add(BuddyFact(FactKind.plan, planLine, detail: planDetail));
+  }
+  final slipped = p.slipped.length;
+  if (slipped > 0) {
+    out.add(
+      BuddyFact(
+        FactKind.slipped,
+        '$slipped ${slipped == 1 ? 'thing' : 'things'} slipped by',
+        detail: p.slipped.first.title,
+      ),
+    );
+  }
+  final doses = p.dosesWaiting;
+  if (doses.isNotEmpty) {
+    out.add(
+      BuddyFact(
+        FactKind.dose,
+        doses.length == 1
+            ? '${doses.first.name} is waiting'
+            : '${doses.length} doses waiting',
+      ),
+    );
+  }
+  final open = [
+    for (final t in p.today)
+      if (!t.done) t,
+  ]..sort((a, b) => (a.at ?? DateTime(9999)).compareTo(b.at ?? DateTime(9999)));
+  if (open.isNotEmpty) {
+    final n = open.first;
+    out.add(
+      BuddyFact(
+        FactKind.next,
+        'Next: ${n.title}',
+        detail: [
+          if (n.at != null)
+            DateFormat('h:mm a').format(n.at!).toLowerCase()
+          else
+            'any time',
+          if (open.length > 1) '${open.length - 1} more today',
+        ].join(' · '),
+      ),
+    );
+  } else if (p.today.isNotEmpty) {
+    out.add(
+      BuddyFact(
+        FactKind.done,
+        'All ${p.today.length} done today',
+        detail: 'Nice work',
+      ),
+    );
+  }
+  final free = buddyFreeMinutes(p);
+  if (free >= 30 && p.now.hour < 21) {
+    out.add(
+      BuddyFact(
+        FactKind.free,
+        '${freeLabel(free)} free ${p.now.hour >= 17 ? 'this evening' : 'today'}',
+        detail: 'Room to plan something',
+      ),
+    );
+  }
+  if (p.waterGoal > 0 && p.waterMl < p.waterGoal && p.now.hour >= 10) {
+    final left = p.waterGoal - p.waterMl;
+    out.add(
+      BuddyFact(
+        FactKind.water,
+        '${(left / 1000).toStringAsFixed(1)} L of water to go',
+        detail: p.waterMl == 0
+            ? null
+            : '${(p.waterMl / 1000).toStringAsFixed(1)} L so far',
+      ),
+    );
+  }
+  for (final line in record.take(2)) {
+    out.add(BuddyFact(FactKind.record, line));
+  }
+  return out;
 }

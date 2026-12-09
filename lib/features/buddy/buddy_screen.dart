@@ -19,6 +19,7 @@ import '../../app/router.dart' show AscentRoutes;
 import 'package:go_router/go_router.dart';
 import '../../core/buddy/buddy_phone_session.dart';
 import '../../core/buddy/local_planner.dart';
+import '../../core/buddy/plan_record.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/habit_provider.dart';
 import '../../core/providers/settings_provider.dart';
@@ -28,6 +29,7 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/live_rotator.dart';
 import 'buddy_look.dart';
 import 'buddy_plan_views.dart';
 import 'buddy_pulse_card.dart';
@@ -692,6 +694,7 @@ class _PhoneWelcome extends StatelessWidget {
           'This works right here on your phone, even offline.',
           style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
         ),
+        const _RecordStrip(),
         const SizedBox(height: 16),
         for (final (icon, label) in _starters)
           _Starter(icon: icon, label: label, onTap: () => onPick(label)),
@@ -898,6 +901,7 @@ class _Welcome extends StatelessWidget {
             'around them.',
             style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
           ),
+          const _RecordStrip(),
           const SizedBox(height: 16),
           for (final (icon, label) in _starters)
             _Starter(icon: icon, label: label, onTap: () => onPick(label)),
@@ -1122,6 +1126,51 @@ class _Starter extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// How your plans with Buddy have been going, turning like a ticker:
+/// a streak, plans kept, your best time of day, what tends to slip.
+/// Hidden until there's a finished plan to learn from.
+class _RecordStrip extends ConsumerWidget {
+  const _RecordStrip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final lines = ref.watch(planRecordProvider).value?.lines ?? const [];
+    if (lines.isEmpty) return const SizedBox.shrink();
+    return Container(
+      key: const ValueKey('buddy_record'),
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: t.separator),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'YOUR RECORD',
+            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+          ),
+          const SizedBox(height: 8),
+          LiveRotator(
+            children: [
+              for (final l in lines)
+                LiveFact(
+                  icon: AppIcons.insights,
+                  tint: t.warning,
+                  text: l,
+                  style: AscentTextStyles.label.copyWith(color: t.label),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
