@@ -20,12 +20,16 @@ class LiveRotator extends StatefulWidget {
     this.hold = const Duration(seconds: 5),
     this.dots = true,
     this.alignment = Alignment.centerLeft,
+    this.tappable = true,
   });
 
   final List<Widget> children;
   final Duration hold;
   final bool dots;
   final AlignmentGeometry alignment;
+
+  /// False inside something that is itself a button (the tap goes to it).
+  final bool tappable;
 
   @override
   State<LiveRotator> createState() => _LiveRotatorState();
@@ -106,7 +110,9 @@ class _LiveRotatorState extends State<LiveRotator> {
         child: widget.children[_at],
       ),
     );
-    if (n < 2) return view;
+    if (n < 2 || (!widget.tappable && !widget.dots)) {
+      return ClipRect(child: view);
+    }
     return Semantics(
       button: true,
       hint: 'Tap for the next one',

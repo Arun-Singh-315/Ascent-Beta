@@ -6,6 +6,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/buddy_palette.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/buddy/buddy_agent.dart';
 import '../../core/buddy/buddy_key.dart';
@@ -310,6 +311,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                     child: AscentComposer(
                       controller: _input,
+                      edge: BuddyPalette.mark,
                       hint: 'Plan my day, or call mom at 6…',
                       onSend: _phoneSay,
                     ),
@@ -336,6 +338,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                     child: AscentComposer(
                       controller: _input,
+                      edge: BuddyPalette.mark,
                       hint: 'Ask $name or say what to plan…',
                       busy: _busy,
                       onSend: (text) => _send(c, text),
@@ -1166,7 +1169,10 @@ class _RecordStrip extends ConsumerWidget {
                   icon: AppIcons.insights,
                   tint: t.warning,
                   text: l,
-                  style: AscentTextStyles.label.copyWith(color: t.label),
+                  style: AscentTextStyles.label.copyWith(
+                    color: t.label,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
             ],
           ),

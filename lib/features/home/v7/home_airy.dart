@@ -7,159 +7,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_navigation.dart';
 import '../../../app/theme/ascent_tokens.dart';
-import '../../../app/theme/brand_palette.dart';
-import '../../../app/theme/chat_palette.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/features/feature_registry.dart';
 import '../../../core/providers/database_provider.dart';
-import '../../../core/providers/settings_provider.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_card.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
-import '../../capture/capture_sheet.dart';
+import '../../../shared/widgets/live_rotator.dart';
 import '../model/home_day_provider.dart';
 import '../widgets/home_now_card.dart';
-
-/// Home's capture box: tap anywhere to add a to-do, thought or spend
-/// (quick capture), or the Riya button to ask the assistant.
-class HomeAskPill extends ConsumerWidget {
-  const HomeAskPill({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.tokens;
-    final dark = _dark(context);
-    final name = ref.watch(assistantNameProvider);
-    const radius = BorderRadius.all(Radius.circular(24));
-    return Semantics(
-      button: true,
-      label: 'Add anything',
-      child: AscentPressFeedback(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            boxShadow: ChatPalette.of(context).cardShadow(dark),
-          ),
-          child: Material(
-            color: t.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: radius,
-              side: BorderSide(color: t.separator),
-            ),
-            child: InkWell(
-              key: const ValueKey('home_ask'),
-              borderRadius: radius,
-              onTap: () {
-                AscentHaptics.selectionClick();
-                showCaptureSheet(context);
-              },
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: t.actionTint,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(AppIcons.add, size: 20, color: t.action),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Add anything',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AscentTextStyles.label.copyWith(
-                              color: t.label,
-                            ),
-                          ),
-                          Text(
-                            'e.g. Call mom at 6',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AscentTextStyles.meta.copyWith(
-                              color: t.labelTertiary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Tooltip(
-                      message: 'Ask $name',
-                      child: Semantics(
-                        button: true,
-                        label: 'Ask $name',
-                        child: GestureDetector(
-                          key: const ValueKey('home_ask_assistant'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            AscentHaptics.selectionClick();
-                            context.open(AscentTabs.assistant);
-                          },
-                          child: Container(
-                            height: 44,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            decoration: const BoxDecoration(
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(999),
-                              ),
-                              gradient: LinearGradient(
-                                colors: [
-                                  BrandPalette.assistantIndigo,
-                                  BrandPalette.assistantViolet,
-                                  BrandPalette.assistantPink,
-                                ],
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  AppIcons.sparkleFill,
-                                  size: 18,
-                                  color: t.onAction,
-                                ),
-                                const SizedBox(width: 6),
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 80,
-                                  ),
-                                  child: Text(
-                                    name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AscentTextStyles.label.copyWith(
-                                      color: t.onAction,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 bool _dark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
@@ -496,6 +355,8 @@ class HomeRingCards extends ConsumerWidget {
         _RingCard(
           key: ValueKey('home_ring_$i'),
           label: l.label,
+          notes: l.notes,
+          hold: Duration(seconds: 5 + i),
           value: l.value,
           unit: l.unit,
           progress: progress ?? l.progress,
@@ -547,8 +408,14 @@ class _RingCard extends StatelessWidget {
     required this.start,
     required this.onTap,
     this.badge,
+    this.notes = const [],
+    this.hold = const Duration(seconds: 5),
   });
   final String label, value, unit, start;
+
+  /// Turned through with [label] on the card's live line.
+  final List<String> notes;
+  final Duration hold;
 
   /// A small pill over the card ("+500 ml" while scrubbing water).
   final String? badge;
@@ -647,14 +514,27 @@ class _RingCard extends StatelessWidget {
           style: AscentTextStyles.value.copyWith(color: t.label, fontSize: 17),
         ),
       const SizedBox(height: 2),
-      Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AscentTextStyles.meta.copyWith(
-          color: t.labelTertiary,
-          fontSize: 12,
-        ),
+      // A live line: the card's name, then what else it knows, in turn.
+      LiveRotator(
+        key: ValueKey('home_ring_live_$label'),
+        hold: hold,
+        dots: false,
+        tappable: false,
+        alignment: Alignment.center,
+        children: [
+          for (final line in [label, ...notes])
+            Text(
+              line,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AscentTextStyles.meta.copyWith(
+                color: line == label ? t.labelTertiary : color,
+                fontSize: 12,
+                fontWeight: line == label ? null : FontWeight.w600,
+              ),
+            ),
+        ],
       ),
     ],
   );

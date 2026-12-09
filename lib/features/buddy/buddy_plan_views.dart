@@ -1372,7 +1372,7 @@ class BuddyPlanBrief extends StatelessWidget {
                 for (final (v, l) in [
                   (planLengthLabel(busy), 'Planned'),
                   ('$full%', 'Full'),
-                  ('${hm(start)} – ${hm(end)}', 'Window'),
+                  (hm(end), 'Ends'),
                 ])
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: box.maxWidth),
@@ -1441,7 +1441,7 @@ class _PlanTimeline extends StatelessWidget {
           ),
           child: Stack(
             children: [
-              for (final (i, s, e) in rows)
+              for (final (n, (i, s, e)) in rows.indexed)
                 Positioned(
                   left: box.maxWidth * s.difference(start).inMinutes / total,
                   width: (box.maxWidth * e.difference(s).inMinutes / total - 2)
@@ -1455,7 +1455,8 @@ class _PlanTimeline extends StatelessWidget {
                           ? t.success
                           : i['kind'] == 'reminder'
                           ? t.warning
-                          : t.action,
+                          // Neighbours alternate shade, so blocks read apart.
+                          : t.action.withValues(alpha: n.isEven ? 1 : .55),
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -1487,36 +1488,41 @@ class _CheckRow extends StatelessWidget {
     final fixed = warn && check.fix != null && onFix != null
         ? planFixed(plan, check.fix!, now)
         : null;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 36),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            warn ? AppIcons.warningAmber : AppIcons.checkCircle,
-            size: 18,
-            color: warn ? t.warning : t.success,
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              warn ? AppIcons.warningAmber : AppIcons.checkCircle,
+              size: 18,
+              color: warn ? t.warning : t.success,
+            ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   check.text,
                   style: AscentTextStyles.meta.copyWith(
                     color: warn ? t.label : t.labelSecondary,
-                    fontWeight: warn ? FontWeight.w600 : null,
+                    fontWeight: warn ? FontWeight.w500 : null,
                   ),
                 ),
-                if (fixed != null)
+                if (fixed != null) ...[
+                  const SizedBox(height: 6),
                   AscentButton.outlined(
                     key: ValueKey('buddy_fix_${check.fix!.name}'),
                     compact: true,
+                    icon: AppIcons.autoAwesome,
                     label: check.fixLabel ?? 'Fix',
                     onPressed: () => onFix!(fixed),
                   ),
+                ],
               ],
             ),
           ),

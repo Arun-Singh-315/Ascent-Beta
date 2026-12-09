@@ -52,6 +52,7 @@ class AscentComposer extends StatefulWidget {
     this.inputFormatters,
     this.glass = false,
     this.formatting = false,
+    this.edge,
   });
 
   final TextEditingController controller;
@@ -89,6 +90,10 @@ class AscentComposer extends StatefulWidget {
 
   /// Docked over scrolling content: render the field as glass chrome.
   final bool glass;
+
+  /// The assistant's field (Gemini-like): a 1 px border in these colours,
+  /// left to right, with a soft glow of the first one while typing.
+  final List<Color>? edge;
 
   /// Thought fields: a formatting bar (bullet, checklist, highlight, bold,
   /// heading) under the field while typing. Replaces the checklist button.
@@ -175,6 +180,32 @@ class _AscentComposerState extends State<AscentComposer> {
       ? GlassChrome(borderRadius: BorderRadius.circular(24), child: field)
       : field;
 
+  /// The coloured edge: a 1 px gradient ring around the field, glowing
+  /// softly while it has focus.
+  Widget _maybeEdge(Widget field, bool focused) {
+    final edge = widget.edge;
+    if (edge == null || edge.isEmpty) return field;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return AnimatedContainer(
+      duration: Duration(milliseconds: reduce ? 0 : 220),
+      padding: const EdgeInsets.all(1),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(25),
+        gradient: LinearGradient(
+          colors: edge.length == 1 ? [edge.first, edge.first] : edge,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: edge.first.withValues(alpha: focused ? .28 : .12),
+            blurRadius: focused ? 18 : 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: field,
+    );
+  }
+
   void _checklist() {
     AscentHaptics.selectionClick();
     AscentComposer.insertChecklistItem(widget.controller);
@@ -221,127 +252,135 @@ class _AscentComposerState extends State<AscentComposer> {
                 onTap: () {
                   if (!_focus.hasFocus) _focus.requestFocus();
                 },
-                child: _maybeGlass(
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    constraints: BoxConstraints(minHeight: widget.minHeight),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.s4,
-                      vertical: AppSpace.s4,
-                    ),
-                    decoration: BoxDecoration(
-                      // The same surface as the screen's cards (white by
-                      // day, graphite at night) with a hairline, so the input
-                      // reads as one more card on the page, never a slab.
-                      color: widget.glass ? Colors.transparent : g.surface,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: focused
-                            ? g.actionInk
-                            : (widget.glass ? Colors.transparent : g.line),
+                child: _maybeEdge(
+                  _maybeGlass(
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      constraints: BoxConstraints(minHeight: widget.minHeight),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.s4,
+                        vertical: AppSpace.s4,
+                      ),
+                      decoration: BoxDecoration(
+                        // The same surface as the screen's cards (white by
+                        // day, graphite at night) with a hairline, so the input
+                        // reads as one more card on the page, never a slab.
+                        color: widget.glass ? Colors.transparent : g.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        border: widget.edge != null
+                            ? null
+                            : Border.all(
+                                color: focused
+                                    ? g.actionInk
+                                    : (widget.glass
+                                          ? Colors.transparent
+                                          : g.line),
+                              ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (widget.leading != null)
+                            widget.leading!
+                          else if (widget.checklist && !widget.formatting)
+                            _RoundIcon(
+                              key: const ValueKey('composer_checklist'),
+                              icon: AppIcons.checklist,
+                              tooltip: 'Add a checklist item',
+                              color: g.inkSecondary,
+                              onPressed: widget.busy ? null : _checklist,
+                            )
+                          else
+                            const SizedBox(width: AppSpace.s12),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpace.s12,
+                              ),
+                              child: TextField(
+                                key: widget.fieldKey ?? _fieldKey,
+                                controller: widget.controller,
+                                focusNode: _focus,
+                                autofocus: widget.autofocus,
+                                minLines: widget.submitOnEnter
+                                    ? 1
+                                    : widget.minLines,
+                                maxLines: widget.submitOnEnter
+                                    ? 1
+                                    : widget.maxLines,
+                                keyboardType: widget.submitOnEnter
+                                    ? TextInputType.text
+                                    : TextInputType.multiline,
+                                textInputAction: widget.submitOnEnter
+                                    ? TextInputAction.done
+                                    : TextInputAction.newline,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
+                                inputFormatters:
+                                    widget.inputFormatters ??
+                                    const [SmartListInputFormatter()],
+                                onChanged: widget.onChanged,
+                                // Tapping anywhere else closes the keyboard, so
+                                // it doesn't pop back after another screen.
+                                onTapOutside: (_) => _focus.unfocus(),
+                                onSubmitted: widget.submitOnEnter
+                                    ? (_) => _send()
+                                    : null,
+                                cursorColor: g.actionInk,
+                                style: AscentTextStyles.interfaceBody.copyWith(
+                                  color: g.ink,
+                                  height: 1.3,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: widget.hint,
+                                  hintStyle: AscentTextStyles.interfaceBody
+                                      .copyWith(color: g.inkMuted),
+                                  hintMaxLines: 1,
+                                  isDense: true,
+                                  filled: false,
+                                  contentPadding: EdgeInsets.zero,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
+                                  errorBorder: InputBorder.none,
+                                  focusedErrorBorder: InputBorder.none,
+                                ),
+                              ),
+                            ),
+                          ),
+                          ?widget.trailing,
+                          if (showMic)
+                            _RoundIcon(
+                              key: widget.micKey,
+                              icon: widget.listening
+                                  ? AppIcons.stop
+                                  : AppIcons.micNone,
+                              tooltip: widget.listening
+                                  ? 'Stop dictation'
+                                  : 'Dictate',
+                              color: widget.listening
+                                  ? g.tonalFg
+                                  : g.inkSecondary,
+                              fill: widget.listening ? g.tonalBg : null,
+                              onPressed: () {
+                                AscentHaptics.selectionClick();
+                                widget.onMic!();
+                              },
+                            )
+                          else
+                            _SendButton(
+                              key: widget.sendKey,
+                              tooltip: widget.sendTooltip,
+                              visible: _canSend || widget.busy,
+                              busy: widget.busy,
+                              onPressed: _canSend ? _send : null,
+                            ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        if (widget.leading != null)
-                          widget.leading!
-                        else if (widget.checklist && !widget.formatting)
-                          _RoundIcon(
-                            key: const ValueKey('composer_checklist'),
-                            icon: AppIcons.checklist,
-                            tooltip: 'Add a checklist item',
-                            color: g.inkSecondary,
-                            onPressed: widget.busy ? null : _checklist,
-                          )
-                        else
-                          const SizedBox(width: AppSpace.s12),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: AppSpace.s12,
-                            ),
-                            child: TextField(
-                              key: widget.fieldKey ?? _fieldKey,
-                              controller: widget.controller,
-                              focusNode: _focus,
-                              autofocus: widget.autofocus,
-                              minLines: widget.submitOnEnter
-                                  ? 1
-                                  : widget.minLines,
-                              maxLines: widget.submitOnEnter
-                                  ? 1
-                                  : widget.maxLines,
-                              keyboardType: widget.submitOnEnter
-                                  ? TextInputType.text
-                                  : TextInputType.multiline,
-                              textInputAction: widget.submitOnEnter
-                                  ? TextInputAction.done
-                                  : TextInputAction.newline,
-                              textCapitalization: TextCapitalization.sentences,
-                              inputFormatters:
-                                  widget.inputFormatters ??
-                                  const [SmartListInputFormatter()],
-                              onChanged: widget.onChanged,
-                              // Tapping anywhere else closes the keyboard, so
-                              // it doesn't pop back after another screen.
-                              onTapOutside: (_) => _focus.unfocus(),
-                              onSubmitted: widget.submitOnEnter
-                                  ? (_) => _send()
-                                  : null,
-                              cursorColor: g.actionInk,
-                              style: AscentTextStyles.interfaceBody.copyWith(
-                                color: g.ink,
-                                height: 1.3,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: widget.hint,
-                                hintStyle: AscentTextStyles.interfaceBody
-                                    .copyWith(color: g.inkMuted),
-                                hintMaxLines: 1,
-                                isDense: true,
-                                filled: false,
-                                contentPadding: EdgeInsets.zero,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                disabledBorder: InputBorder.none,
-                                errorBorder: InputBorder.none,
-                                focusedErrorBorder: InputBorder.none,
-                              ),
-                            ),
-                          ),
-                        ),
-                        ?widget.trailing,
-                        if (showMic)
-                          _RoundIcon(
-                            key: widget.micKey,
-                            icon: widget.listening
-                                ? AppIcons.stop
-                                : AppIcons.micNone,
-                            tooltip: widget.listening
-                                ? 'Stop dictation'
-                                : 'Dictate',
-                            color: widget.listening
-                                ? g.tonalFg
-                                : g.inkSecondary,
-                            fill: widget.listening ? g.tonalBg : null,
-                            onPressed: () {
-                              AscentHaptics.selectionClick();
-                              widget.onMic!();
-                            },
-                          )
-                        else
-                          _SendButton(
-                            key: widget.sendKey,
-                            tooltip: widget.sendTooltip,
-                            visible: _canSend || widget.busy,
-                            busy: widget.busy,
-                            onPressed: _canSend ? _send : null,
-                          ),
-                      ],
-                    ),
                   ),
+                  focused,
                 ),
               ),
             ],

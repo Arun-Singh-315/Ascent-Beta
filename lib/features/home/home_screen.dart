@@ -25,7 +25,6 @@ import 'widgets/home_unlock_next_card.dart';
 import 'daily_checkin_card.dart';
 import '../../core/providers/time_tracking_provider.dart';
 import '../../core/streak/study_streak_provider.dart';
-import '../capture/capture_card.dart';
 import '../capture/capture_sheet.dart';
 import '../rituals/home_ritual_row.dart';
 import 'v7/home_airy.dart';
@@ -87,9 +86,6 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
 
   /// The tabs shown now: Now, then the jumpable sections in Home's order.
   List<String> _tabIds = const ['now', 'things', 'thoughts', 'life'];
-
-  /// Home's quick capture bar, hidden until its place is decided.
-  static const _showCapture = false;
 
   final _sectionKeys = {for (final id in _tabTitles.keys) id: GlobalKey()};
   final _sectionTops = <String, double>{};
@@ -344,12 +340,6 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   HomeMasthead(name: profile?.name ?? ''),
-                                  const SizedBox(height: AppSpace.s16),
-                                  // One pill to add anything or ask.
-                                  if (_showCapture)
-                                    const CaptureCard(bar: true)
-                                  else
-                                    const HomeAskPill(),
                                   const SizedBox(height: AppSpace.s24),
                                   // Your features as soft 3D icons.
                                   if (shown.contains('apps')) ...[

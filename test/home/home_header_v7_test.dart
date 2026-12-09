@@ -176,7 +176,7 @@ void main() {
               textScaler: TextScaler.linear(2),
             ),
             child: Scaffold(
-              body: Column(children: [HomeAskPill(), HomeAppRow()]),
+              body: Column(children: [HomeAppRow()]),
             ),
           ),
         ),

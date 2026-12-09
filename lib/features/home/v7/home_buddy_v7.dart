@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/ascent_tokens.dart';
+import '../../../app/theme/buddy_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/buddy/buddy_invite.dart';
 import '../../../core/buddy/buddy_phone_session.dart';
@@ -205,6 +206,26 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                   const SizedBox(height: 12),
                   BuddyTicker(facts: facts),
                 ],
+                const SizedBox(height: 14),
+                // One place on Home to say anything: added at once ("call
+                // mom at 6", "spent 250 on lunch") or, to plan, Buddy opens.
+                AscentComposer(
+                  key: const ValueKey('home_buddy_composer'),
+                  controller: _text,
+                  hint: 'Ask or add anything',
+                  busy: _saving,
+                  minHeight: 60,
+                  submitOnEnter: true,
+                  edge: BuddyPalette.mark,
+                  leading: const Padding(
+                    padding: EdgeInsets.fromLTRB(10, 10, 4, 10),
+                    child: BuddyMark(size: 28),
+                  ),
+                  fieldKey: const ValueKey('home_buddy_field'),
+                  sendKey: const ValueKey('home_buddy_send'),
+                  sendTooltip: 'Send to $name',
+                  onSend: (s) => _tell(card, s),
+                ),
                 AnimatedSize(
                   duration: reduce
                       ? Duration.zero
@@ -220,9 +241,6 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                           draft: draft,
                           next: next.take(3).toList(),
                           name: name,
-                          text: _text,
-                          saving: _saving,
-                          onTell: (s) => _tell(card, s),
                           onTick: _tick,
                         )
                       : const SizedBox(width: double.infinity),
@@ -324,9 +342,6 @@ class _Body extends StatelessWidget {
     required this.draft,
     required this.next,
     required this.name,
-    required this.text,
-    required this.saving,
-    required this.onTell,
     required this.onTick,
   });
   final BuildContext card;
@@ -334,9 +349,6 @@ class _Body extends StatelessWidget {
   final Map<String, dynamic>? draft;
   final List<PulseTask> next;
   final String name;
-  final TextEditingController text;
-  final bool saving;
-  final ValueChanged<String> onTell;
   final ValueChanged<PulseTask> onTick;
 
   @override
@@ -391,19 +403,6 @@ class _Body extends StatelessWidget {
             const SizedBox(height: 6),
             for (final task in next) _TickRow(task: task, onTick: onTick),
           ],
-          const SizedBox(height: 12),
-          AscentComposer(
-            key: const ValueKey('home_buddy_composer'),
-            controller: text,
-            hint: 'Tell $name: call mom at 6…',
-            busy: saving,
-            maxLines: 2,
-            submitOnEnter: true,
-            fieldKey: const ValueKey('home_buddy_field'),
-            sendKey: const ValueKey('home_buddy_send'),
-            sendTooltip: 'Add',
-            onSend: onTell,
-          ),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
@@ -524,7 +523,10 @@ class BuddyTicker extends StatelessWidget {
                   tint: look(t, f.kind).$2,
                   text: f.text,
                   detail: f.detail,
-                  style: AscentTextStyles.label.copyWith(color: t.label),
+                  style: AscentTextStyles.label.copyWith(
+                    color: t.label,
+                    fontWeight: FontWeight.w500,
+                  ),
                   detailStyle: AscentTextStyles.meta.copyWith(
                     color: t.labelSecondary,
                   ),

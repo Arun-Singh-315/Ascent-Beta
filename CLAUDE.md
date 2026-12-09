@@ -31,7 +31,7 @@ The user must never think *"I'll fill this in later."* Every rule below serves t
 2. **Minimal required setup.** Onboarding has 5 short swipeable screens (welcome, name, birthday, look and starting features, done). **Name and birthday are required** (the user's call); everything else has a default. Never block entry behind goals, permissions or data import, and ask for permissions only as an optional button.
 3. **Ask at the moment of need.** Request permissions (notifications, location, health, biometrics) only when the user turns on the feature that needs them, with a one-line reason. If they refuse, the feature still works in a reduced form.
 4. **Smart defaults everywhere.** Time = next free 30-min slot, date = today, reminder = 10 min before, category = inferred from text, water goal = 2,000 ml, etc. Defaults are visible and editable in place.
-5. **Capture from anywhere.** One global capture entry (Home + / long-press / share sheet / Assistant) that accepts natural language ("call mom at 6", "idea: …", "spent 250 on lunch") and routes it to the right pillar, with Undo.
+5. **Capture from anywhere.** One global capture entry (on Home, Buddy's "Ask or add anything" field; long-press / share sheet / Buddy elsewhere; Home has no separate capture bar, the user's call, Dec 2026) that accepts natural language ("call mom at 6", "idea: …", "spent 250 on lunch") and routes it to the right pillar, with Undo.
 6. **No dead ends.** Every card, tile, badge and preview row has a journey: view → edit → act → delete (with cascade cleanup and Undo). No dummy tiles, no "Coming soon" on visible primary surfaces.
 7. **Empty never means blank.** Every empty state follows §6.1: it teaches, offers a one-tap start, and gives tappable examples or templates that create real (editable) items right away.
 8. **Forgiving.** Destructive actions use Undo snackbars first; confirm dialogs only when the action can't be undone. Missed streak days are forgiven (grace day) and never shamed.
@@ -134,7 +134,7 @@ Use the shared widgets: `AscentSwitch` / `AscentSwitchRow` (iOS-style, `success`
 - **Tab bar (glass):** Home · Things · *Buddy (centre, shown with the configured assistant name)* · Mind · You. There is one helper: Buddy plans with you (AI with a key, `LocalPlanner` on the phone without) and, on the phone, adds quick commands at once ("call mom at 6", "spent 250 on lunch") through the same capture as Home's +, with Undo. The full quick-commands chat (voice, history, reviews; `AiAssistantScreen`) is one tap away at `/quick-commands` (Buddy's bolt button), and `?thought=` links still open it. "You" holds Life & Grow modules, Vault, Analytics, History and Settings as an inset grouped list. Reminders live inside Things (no duplicate tab).
 - Large collapsing titles on every root tab; standard back chevron + title on pushed screens.
 - Back from a non-Home tab goes to Home; double back on Home exits.
-- Global capture button is reachable on Home, Things and Mind.
+- Global capture is reachable on Home (Buddy's field), Things and Mind.
 
 ---
 
@@ -212,7 +212,7 @@ Section-level (inline) empty states inside Home cards use the compact variant: a
 
 ### 6.1a Live cards (`LiveRotator` / `LiveFact`)
 
-Cards that show data are never frozen: when a card has several facts, it shows them one at a time on a small live "screen" that turns by itself every 5 s (rise and fade), with dots and tap-to-flip. One shared widget, `LiveRotator` (`lib/shared/widgets/live_rotator.dart`), with `LiveFact` rows (tinted icon tile, `label` line, `meta` detail). It runs on a quiet timer (no animation loop), never turns while off screen, and never turns by itself with reduce-motion on. Most urgent fact first.
+Cards that show data are never frozen (Home's ring cards turn their label with notes like "2 left" and "0.5 L to go"): when a card has several facts, it shows them one at a time on a small live "screen" that turns by itself every 5 s (rise and fade), with dots and tap-to-flip. One shared widget, `LiveRotator` (`lib/shared/widgets/live_rotator.dart`), with `LiveFact` rows (tinted icon tile, `label` line, `meta` detail). It runs on a quiet timer (no animation loop), never turns while off screen, and never turns by itself with reduce-motion on. Most urgent fact first.
 
 ### 6.2 Placeholders and hints
 
@@ -232,7 +232,7 @@ Cards that show data are never frozen: when a card has several facts, it shows t
 | `icon` | 44 px hit area, 22 px glyph, `labelSecondary` or `action` | Toolbar and row actions |
 | `fab` / capture | 56 px circle, filled `action`, plus glyph, soft shadow | Global capture |
 
-All buttons: press scale 0.97 with spring, haptic, disabled = 40% opacity, a loading state that swaps the label for an activity indicator while keeping the width, minimum 44 px height, labels in sentence case and verb-first ("Add thing", "Start focus").
+All buttons: press scale 0.97 with spring, haptic, disabled = 40% opacity, a loading state that swaps the label for an activity indicator while keeping the width, minimum 44 px height, labels in sentence case and verb-first ("Add thing", "Start focus"). Labels are soft, never loud: Inter 500 at 13 (compact) / 14.5, and 600 only on the filled `primary`; no 17 pt or bold labels in chips or secondary buttons.
 
 ### 6.4 Cards (`AscentCard` / `AppCard`)
 
@@ -240,7 +240,7 @@ All buttons: press scale 0.97 with spring, haptic, disabled = 40% opacity, a loa
 
 ### 6.5 Inputs
 
-`AppTextField` (single-line and multi-line forms) and `AppComposer` (chat/capture). Input bars on a page (quick add, capture, chat) use the **same `surface` as the cards** with a 1 px `separator` border, so they read as one more card on the screen. Form fields inside a card or sheet have **no fill of their own** and take that surface's colour. Never put an input on a strip or slab of its own colour: docks are transparent, and a list that scrolls under a bar fades out (`ScrollEdgeFade`) instead of ending in a hard cut. Focus is a 1 px `action` border; radius 12 (composer 24); a clear button when there is text; an error line in Footnote `danger` below.
+`AppTextField` (single-line and multi-line forms) and `AppComposer` (chat/capture). Input bars on a page (quick add, capture, chat) use the **same `surface` as the cards** with a 1 px `separator` border, so they read as one more card on the screen. Form fields inside a card or sheet have **no fill of their own** and take that surface's colour. Never put an input on a strip or slab of its own colour: docks are transparent, and a list that scrolls under a bar fades out (`ScrollEdgeFade`) instead of ending in a hard cut. Focus is a 1 px `action` border; radius 12 (composer 24). The assistant's field (Buddy on Home and in Buddy) is Gemini-like: `AscentComposer(edge: BuddyPalette.mark)` draws a 1 px sky → mint → peach gradient border with a soft glow that grows on focus, 60 px tall with Buddy's mark leading; a clear button when there is text; an error line in Footnote `danger` below.
 
 ### 6.6 Panels and dialogs
 

@@ -375,11 +375,14 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
       );
     } else {
       // Regular button with text and optional icon / spinner
-      final textStyle = isNavigation || g.monochrome != null
+      // Soft labels: medium weight for chips and secondary buttons, a touch
+      // firmer only on the one filled main action. Never loud.
+      final textStyle = isNavigation
           ? AscentTextStyles.interfaceNavigation.copyWith(color: fg)
           : AscentTextStyles.buttonLabel.copyWith(
               color: fg,
-              fontSize: widget.compact ? 13.5 : 14.5,
+              fontSize: widget.compact ? 13 : 14.5,
+              fontWeight: isPrimary ? FontWeight.w600 : FontWeight.w500,
             );
 
       buttonContent = Container(
