@@ -10,6 +10,7 @@ import '../../app/theme/text_styles.dart';
 import '../../core/buddy/buddy_agent.dart';
 import '../../core/buddy/buddy_key.dart';
 import '../../core/buddy/buddy_tools.dart';
+import '../../core/buddy/buddy_plan.dart';
 import '../../core/buddy/buddy_plan_writer.dart';
 import '../../core/buddy/buddy_plans.dart';
 import '../../core/buddy/buddy_pulse.dart';
@@ -446,6 +447,20 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     );
   }
 
+  /// A tap answer. Quick changes ("Start 30 min later", "Lighter"…) change
+  /// the times on the living card at once; anything else is said to Buddy.
+  Future<void> _pick(BuddyConversation c, String r) async {
+    final latest = _latestPlan(c.turns);
+    if (latest != null && latest.ready && !c.isApplied(latest.planId!)) {
+      if (planTweaked(latest.plan!, r) case final tweaked?) {
+        await c.editPlan(latest.planId!, tweaked);
+        if (mounted) setState(() {});
+        return;
+      }
+    }
+    await _send(c, r);
+  }
+
   /// What's next once a plan is in your day.
   Widget _afterAdd({
     required VoidCallback onPlanTomorrow,
@@ -577,7 +592,16 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
           last != null &&
           last.role == 'assistant' &&
           last.replies.isNotEmpty)
-        BuddyQuickReplies(replies: last.replies, onPick: (r) => _send(c, r)),
+        BuddyQuickReplies(replies: last.replies, onPick: (r) => _pick(c, r))
+      else if (!_busy &&
+          latest != null &&
+          latest.ready &&
+          identical(last, latest))
+        // A fresh plan always offers the quick changes, applied on the card.
+        BuddyQuickReplies(
+          replies: const [planTweakLater, planTweakBreak, planTweakLighter],
+          onPick: (r) => _pick(c, r),
+        ),
       if (_busy)
         Padding(
           key: const ValueKey('buddy_thinking'),

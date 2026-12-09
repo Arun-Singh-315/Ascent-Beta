@@ -6,6 +6,46 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('quick tweaks change the times on the card', () {
+    Map<String, dynamic> row(String title, String time, int minutes) => {
+      'kind': 'todo',
+      'title': title,
+      'date': '2026-12-09',
+      'time': time,
+      'minutes': minutes,
+    };
+    final plan = {
+      'items': [row('Gym', '18:00', 60), row('DSA', '19:00', 60)],
+    };
+    String at(Map<String, dynamic> p, String title) =>
+        planItems(p).firstWhere((i) => i['title'] == title)['time'] as String;
+
+    test('later moves every row, fixed times too', () {
+      final p = planTweaked(plan, planTweakLater)!;
+      expect(at(p, 'Gym'), '18:30');
+      expect(at(p, 'DSA'), '19:30');
+      expect(p['change'], 'Starting 30 min later');
+      expect(
+        planTweaked(plan, 'Start 45 min later')!['change'],
+        contains('45'),
+      );
+    });
+
+    test('lighter trims and pulls back-to-back rows up', () {
+      final p = planTweaked(plan, planTweakLighter)!;
+      expect(planItems(p).first['minutes'], 45);
+      expect(at(p, 'DSA'), '18:45');
+      expect(planSummary(p), contains('ends 7:30 pm'));
+    });
+
+    test('a break goes in the middle and pushes the rest back', () {
+      final p = planTweaked(plan, planTweakBreak)!;
+      expect(at(p, 'Break'), '19:00');
+      expect(at(p, 'DSA'), '19:15');
+      expect(planTweaked(plan, 'Gym'), isNull);
+    });
+  });
+
   test('tap answers come off the last line', () {
     final (body, replies) = splitQuickReplies(
       'When do you want DSA?\n[[Before 9 | After dinner||Not sure]]',

@@ -87,9 +87,9 @@ class LocalPlanner {
     caseSensitive: false,
   );
 
-  static const later = 'Start 30 min later';
-  static const addBreak = 'Add a break';
-  static const lighter = 'Lighter';
+  static const later = planTweakLater;
+  static const addBreak = planTweakBreak;
+  static const lighter = planTweakLighter;
 
   /// The newest plan, or null before there is one.
   Map<String, dynamic>? get plan => _plan;
@@ -123,6 +123,21 @@ class LocalPlanner {
   /// The person changed the plan on its card: keep it as the newest
   /// version, in place (no new message).
   void edit(Map<String, dynamic> plan) {
+    _load(plan);
+    _plan = {...plan};
+    final at = turns.lastIndexWhere((t) => t.role == 'plan');
+    // Same id: the card morphs from what it showed a moment ago.
+    if (at < 0) _version++;
+    final turn = BuddyTurn.plan(_plan!, planId);
+    if (at < 0) {
+      turns.add(turn);
+    } else {
+      turns[at] = turn;
+    }
+  }
+
+  /// Takes [plan]'s rows as they are: every row keeps its time.
+  void _load(Map<String, dynamic> plan) {
     _items
       ..clear()
       ..addAll([
@@ -136,16 +151,6 @@ class LocalPlanner {
             repeat: repeatDays(i),
           ),
       ]);
-    _plan = {...plan};
-    final at = turns.lastIndexWhere((t) => t.role == 'plan');
-    // Same id: the card morphs from what it showed a moment ago.
-    if (at < 0) _version++;
-    final turn = BuddyTurn.plan(_plan!, planId);
-    if (at < 0) {
-      turns.add(turn);
-    } else {
-      turns[at] = turn;
-    }
   }
 
   // -- Understanding a change -------------------------------------------------
@@ -155,23 +160,26 @@ class LocalPlanner {
   String? _apply(String said) {
     final lower = said.toLowerCase().replaceAll('’', "'");
     if (_items.isNotEmpty) {
-      if (lower == later.toLowerCase() ||
-          RegExp(r'^start (\d+) ?min(ute)?s? later$').hasMatch(lower)) {
-        final m = RegExp(r'(\d+)').firstMatch(lower);
-        final by = int.tryParse(m?.group(1) ?? '') ?? 30;
-        _start = _start.add(Duration(minutes: by));
-        return 'Starting $by min later';
+      // Tap answers change the times on the card itself, fixed rows too.
+      if (_plan != null) {
+        if (planTweaked(_plan!, said) case final tweaked?) {
+          final later = RegExp(r'(\d+)').firstMatch(lower);
+          if (later != null && !lower.contains('break')) {
+            _start = _start.add(Duration(minutes: int.parse(later.group(1)!)));
+          }
+          _load(tweaked);
+          return tweaked['change'] as String;
+        }
       }
-      if (lower == addBreak.toLowerCase() || lower == 'break') {
+      if (lower == 'break') {
         _items.add(_Item(title: 'Break', minutes: 15));
         return 'Added a 15 min break';
       }
-      if (lower == lighter.toLowerCase() || lower.contains('tired')) {
-        for (final i in _items.where((i) => !i.fixed)) {
-          final m = i.minutes ?? 30;
-          i.minutes = ((m * .75) / 5).round().clamp(3, 999) * 5;
+      if (lower.contains('tired') && _plan != null) {
+        if (planTweaked(_plan!, planTweakLighter) case final tweaked?) {
+          _load(tweaked);
+          return tweaked['change'] as String;
         }
-        return 'Trimmed each block a little';
       }
       final remove = RegExp(
         r'^(remove|delete|drop|skip|cancel|no)\s+(.+)$',

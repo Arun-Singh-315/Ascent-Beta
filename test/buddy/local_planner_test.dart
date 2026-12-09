@@ -88,4 +88,19 @@ void main() {
     expect(p.planId, id);
     expect(p.turns.where((t) => t.role == 'plan'), hasLength(1));
   });
+
+  test('quick changes still move rows after you edit the card', () {
+    final p = LocalPlanner(
+      now: DateTime(2026, 12, 9, 16),
+      request: 'Plan my evening: gym 1h, call mom at 8pm',
+    );
+    // A card edit pins every row to its time.
+    p.edit(p.plan!);
+    final gym = _item(p, 'Gym')['time'];
+    p.answer(LocalPlanner.later);
+    expect(_item(p, 'Gym')['time'], isNot(gym));
+    expect(_item(p, 'Call mom'), containsPair('time', '20:30'));
+    p.answer(LocalPlanner.lighter);
+    expect(_item(p, 'Gym')['minutes'], 45);
+  });
 }

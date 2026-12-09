@@ -26,6 +26,14 @@ class BuddyQuickReplies extends StatelessWidget {
   final List<String> replies;
   final ValueChanged<String> onPick;
 
+  /// An icon for the answers that change the plan, so they read as tools.
+  static IconData? iconFor(String r) => switch (r) {
+    planTweakLater => AppIcons.schedule,
+    planTweakBreak => AppIcons.coffee,
+    planTweakLighter => AppIcons.removeCircleOutline,
+    _ => null,
+  };
+
   @override
   Widget build(BuildContext context) => Padding(
     key: const ValueKey('buddy_replies'),
@@ -40,6 +48,7 @@ class BuddyQuickReplies extends StatelessWidget {
           AscentButton.outlined(
             key: ValueKey('buddy_reply_$r'),
             compact: true,
+            icon: iconFor(r),
             label: r,
             onPressed: () {
               AscentHaptics.selectionClick();
