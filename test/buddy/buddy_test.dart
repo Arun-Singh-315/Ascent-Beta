@@ -179,6 +179,93 @@ void main() {
     expect(again.turns.first.text, 'Plan my day');
   });
 
+  test('a plan builds live: drafts, changes Buddy sees, routines', () async {
+    final ai = _FakeAi([
+      _tool('d1', 'propose_plan', {
+        'title': 'Tonight',
+        'ready': false,
+        'items': [
+          {
+            'kind': 'todo',
+            'title': 'Gym',
+            'date': ymd,
+            'time': '18:00',
+            'minutes': 45,
+          },
+        ],
+      }),
+      _text('When do you want DSA?\n[[Before 9|After dinner]]'),
+      _tool('d2', 'propose_plan', {
+        'title': 'Tonight',
+        'ready': true,
+        'items': [
+          {
+            'kind': 'todo',
+            'title': 'Gym',
+            'date': ymd,
+            'time': '18:00',
+            'repeat': [1, 3, 5],
+          },
+          {
+            'kind': 'todo',
+            'title': 'DSA',
+            'date': ymd,
+            'time': '19:15',
+            'minutes': 60,
+          },
+        ],
+      }),
+      _text('Ready to add.'),
+    ]);
+    final c = BuddyConversation(
+      prefs: prefs,
+      db: db,
+      transport: ai,
+      assistantName: 'Riya',
+      userName: 'Arun',
+    );
+    await c.send('Plan my evening');
+    final draft = c.turns.firstWhere((t) => t.role == 'plan');
+    expect(draft.ready, isFalse);
+    expect(c.turns.last.text, 'When do you want DSA?');
+    expect(c.turns.last.replies, ['Before 9', 'After dinner']);
+    // The model is told the draft is on screen, not added.
+    final result = (ai.sent[1]['messages'] as List)[2]['content'][0];
+    expect(result['content'], contains('draft'));
+
+    // A change made on screen sticks and reaches Buddy next time.
+    final items = [
+      for (final i in draft.plan!['items'] as List)
+        {...Map<String, dynamic>.from(i as Map), 'minutes': 60},
+    ];
+    await c.editPlan(draft.planId!, {...draft.plan!, 'items': items});
+    expect(
+      (c.turns.firstWhere((t) => t.role == 'plan').plan!['items'] as List)
+          .single['minutes'],
+      60,
+    );
+    await c.send('After dinner');
+    expect(
+      (ai.sent[2]['system'] as List).last['text'],
+      contains('They changed your latest plan'),
+    );
+
+    // Adding the ready plan: the repeating item becomes a routine.
+    final ready = c.turns.lastWhere((t) => t.role == 'plan');
+    expect(ready.ready, isTrue);
+    expect(await c.apply(ready.planId!, ready.plan!), 2);
+    final tasks = await db.select(db.taskTable).get();
+    expect(tasks.map((t) => t.title), contains('DSA'));
+    final rule = await db.select(db.planDefinitionTable).getSingle();
+    expect(rule.recurrenceRule, 'custom_days');
+    await c.undo(ready.planId!);
+    expect(await db.select(db.planCollectionTable).get(), isEmpty);
+    expect(
+      (await db.select(db.taskTable).get()).map((t) => t.title),
+      isNot(contains('DSA')),
+    );
+  });
+
   group('screen', () {
     Future<_FakeAi> pump(
       WidgetTester tester, {
@@ -247,6 +334,79 @@ void main() {
       }
       expect(ai.sent.single['messages'][0]['content'], 'Plan my day');
       expect(find.text('You have a calm day, Arun.'), findsOneWidget);
+    });
+
+    testWidgets('the plan fills in as you chat, then you change and add it', (
+      tester,
+    ) async {
+      Future<void> settle() async {
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 30)),
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+      }
+
+      Map<String, dynamic> item(String title, String time, int minutes) => {
+        'kind': 'todo',
+        'title': title,
+        'date': ymd,
+        'time': time,
+        'minutes': minutes,
+      };
+      await pump(
+        tester,
+        replies: [
+          _tool('d1', 'propose_plan', {
+            'title': 'Tonight',
+            'ready': false,
+            'items': [item('Gym', '18:00', 45)],
+          }),
+          _text('When do you want DSA?\n[[Before 9|After dinner]]'),
+          _tool('d2', 'propose_plan', {
+            'title': 'Tonight',
+            'ready': true,
+            'items': [item('Gym', '18:00', 45), item('DSA', '21:00', 60)],
+          }),
+          _text('Ready to add.'),
+        ],
+      );
+      await tester.tap(find.byKey(const ValueKey('buddy_start_Plan my day')));
+      await settle();
+      // A draft, pinned; the question with tap answers, marker hidden.
+      expect(find.byKey(const ValueKey('buddy_draft')), findsOneWidget);
+      expect(find.byKey(const ValueKey('buddy_plan')), findsNothing);
+      expect(find.text('When do you want DSA?'), findsOneWidget);
+      expect(find.textContaining('[['), findsNothing);
+
+      final answer = find.byKey(const ValueKey('buddy_reply_After dinner'));
+      await tester.ensureVisible(answer);
+      await tester.tap(answer);
+      await settle();
+      expect(find.byKey(const ValueKey('buddy_draft')), findsNothing);
+      expect(find.byKey(const ValueKey('buddy_replies')), findsNothing);
+      expect(find.text('Plan ready'), findsOneWidget);
+
+      // Change DSA to 30 minutes.
+      final dsa = find.byKey(const ValueKey('buddy_plan_row_1'));
+      await tester.ensureVisible(dsa);
+      await tester.tap(dsa);
+      await settle();
+      await tester.tap(find.byKey(const ValueKey('buddy_edit_len_30')));
+      await tester.tap(find.byKey(const ValueKey('buddy_edit_save')));
+      await settle();
+      expect(find.text('DSA · 30 min'), findsOneWidget);
+
+      final add = find.byKey(const ValueKey('buddy_apply'));
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await settle();
+      expect(find.text('Added to your day'), findsOneWidget);
+      final dsaTask = (await tester.runAsync(
+        () => db.select(db.taskTable).get(),
+      ))!.firstWhere((t) => t.title == 'DSA');
+      expect(dsaTask.estimatedMinutes, 30);
     });
 
     testWidgets('offline shows a calm message, nothing is lost', (

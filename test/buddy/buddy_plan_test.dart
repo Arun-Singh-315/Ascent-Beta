@@ -1,0 +1,98 @@
+import 'package:ascent/core/buddy/buddy_plan.dart';
+import 'package:ascent/app/theme/app_theme.dart';
+import 'package:ascent/features/buddy/buddy_look.dart';
+import 'package:ascent/features/buddy/buddy_plan_views.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('tap answers come off the last line', () {
+    final (body, replies) = splitQuickReplies(
+      'When do you want DSA?\n[[Before 9 | After dinner||Not sure]]',
+    );
+    expect(body, 'When do you want DSA?');
+    expect(replies, ['Before 9', 'After dinner', 'Not sure']);
+    // Only a trailing marker counts, and at most four answers.
+    expect(splitQuickReplies('Use [[x]] here, ok?').$2, isEmpty);
+    expect(splitQuickReplies('Pick\n[[a|b|c|d|e]]').$2, ['a', 'b', 'c', 'd']);
+  });
+
+  test('a plan reads as a count and when it ends', () {
+    final plan = {
+      'items': [
+        {'title': 'DSA', 'date': '2026-12-09', 'time': '19:15', 'minutes': 60},
+        {'title': 'Gym', 'date': '2026-12-09', 'time': '18:00', 'minutes': 45},
+        {'title': 'Call mom', 'date': '2026-12-09'},
+      ],
+    };
+    expect(planSummary(plan), '3 things · ends 8:15 pm');
+    expect(planItems(plan).map((i) => i['title']), ['Gym', 'DSA', 'Call mom']);
+    expect(planSummary({'items': const []}), '0 things');
+    expect(planTimeLabel('7:05'), '7:05 am');
+    expect(planTimeLabel(null), 'Any time');
+    expect(parseHm('25:00'), isNull);
+  });
+
+  test('repeats read naturally', () {
+    expect(repeatLabel([1, 2, 3, 4, 5, 6, 7]), 'every day');
+    expect(repeatLabel([5, 4, 3, 2, 1]), 'on weekdays');
+    expect(repeatLabel([1, 3, 5]), 'on Mon, Wed and Fri');
+    expect(
+      repeatDays({
+        'repeat': [5, 1, 9, 'x'],
+      }),
+      [1, 5],
+    );
+  });
+
+  testWidgets('plan card and draft fit at 320 px, text 2.0, dark', (t) async {
+    t.view.physicalSize = const Size(320, 1400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final plan = {
+      'title': 'A long evening plan with a long name',
+      'items': [
+        for (var i = 0; i < 6; i++)
+          {
+            'kind': i == 5 ? 'reminder' : 'todo',
+            'title': 'Something with quite a long title $i',
+            'date': '2026-12-09',
+            'time': '1${i + 2}:30',
+            'minutes': 45,
+            if (i == 0) 'repeat': [1, 3, 5],
+          },
+      ],
+    };
+    await t.pumpWidget(
+      MaterialApp(
+        theme: AscentTheme.dark(),
+        builder: (context, c) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(2)),
+          child: c!,
+        ),
+        home: BuddyLook(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: ListView(
+              children: [
+                BuddyDraftBar(plan: plan),
+                BuddyPlanCard(
+                  plan: plan,
+                  applied: false,
+                  onApply: () {},
+                  onChanged: (_) {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.byKey(const ValueKey('buddy_draft_toggle')));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(t.takeException(), isNull);
+    expect(find.text('Repeats on Mon, Wed and Fri'), findsWidgets);
+  });
+}

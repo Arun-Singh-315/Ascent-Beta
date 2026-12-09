@@ -187,6 +187,7 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 - Action row under replies: Copy, Regenerate, Thumbs (icon-only, `labelTertiary`). At most 2 follow-ups, only under the latest reply.
 - Floating `AppComposer`: safe-area aware, mic when empty, spring-scaled send when there is text.
 - Action results render as live record cards (e.g. a created to-do) with inline edit/undo.
+- **Planning with Buddy is live.** Buddy asks one question at a time, each with up to 4 tap answers; after every answer the plan so far shows in a draft pinned above the chat (`BuddyDraftBar`). When nothing is left to ask, a **Plan ready** card (`BuddyPlanCard`) replaces the draft: tap any row to change it (Buddy sees the change), then **Add to my day** (with Undo). Repeating items become routines.
 
 ---
 

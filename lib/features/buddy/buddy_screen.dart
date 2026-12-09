@@ -4,7 +4,6 @@ import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
@@ -20,6 +19,7 @@ import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'buddy_look.dart';
+import 'buddy_plan_views.dart';
 import 'buddy_pulse_card.dart';
 
 /// Your buddy: an AI (with your own key) that reads your Ascent data, plans
@@ -154,6 +154,8 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
           ? _Connect(name: name)
           : Column(
               children: [
+                if (_draft(c) case final Map<String, dynamic> draft)
+                  BuddyDraftBar(plan: draft),
                 Expanded(child: _chat(c, name, t)),
                 SafeArea(
                   top: false,
@@ -172,35 +174,82 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     );
   }
 
+  /// The newest plan Buddy is building (re-plans are separate cards).
+  static BuddyTurn? _latestPlan(List<BuddyTurn> turns) {
+    for (final t in turns.reversed) {
+      if (t.role == 'plan' && t.plan?['replan'] != true) return t;
+    }
+    return null;
+  }
+
+  /// A plan shows as a card in the chat when it is a re-plan, was added, or
+  /// is the newest one and Buddy says it's ready. Drafts and replaced plans
+  /// don't clutter the chat.
+  static bool _showsCard(
+    BuddyConversation c,
+    BuddyTurn turn,
+    BuddyTurn? latest,
+  ) =>
+      turn.plan?['replan'] == true ||
+      c.isApplied(turn.planId!) ||
+      (identical(turn, latest) && turn.ready);
+
+  /// The plan still taking shape, shown pinned above the chat.
+  Map<String, dynamic>? _draft(BuddyConversation c) {
+    final latest = _latestPlan(c.turns);
+    if (latest == null || latest.ready || c.isApplied(latest.planId!)) {
+      return null;
+    }
+    return latest.plan;
+  }
+
+  Future<void> _apply(BuddyConversation c, BuddyTurn turn) async {
+    AscentHaptics.lightImpact();
+    final n = await c.apply(turn.planId!, turn.plan!);
+    if (!mounted) return;
+    setState(() {});
+    AscentSnackBar.undo(
+      context,
+      message: turn.plan!['replan'] == true
+          ? 'Moved $n ${n == 1 ? 'to-do' : 'to-dos'}'
+          : 'Added $n ${n == 1 ? 'thing' : 'things'} to your day',
+      onUndo: () async {
+        await c.undo(turn.planId!);
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
   Widget _chat(BuddyConversation c, String name, AscentTokens t) {
     final turns = c.turns;
+    final latest = _latestPlan(turns);
+    final last = turns.isEmpty ? null : turns.last;
     final children = <Widget>[
       BuddyPulseCard(onPlan: () => _send(c, 'Plan my day')),
       if (turns.isEmpty) _Welcome(name: name, onPick: (p) => _send(c, p)),
       for (final turn in turns)
         switch (turn.role) {
           'user' => _UserBubble(text: turn.text),
-          'plan' => _PlanCard(
+          'plan' when _showsCard(c, turn, latest) => BuddyPlanCard(
+            key: ValueKey('buddy_plan_${turn.planId}'),
             plan: turn.plan!,
             applied: c.isApplied(turn.planId!),
-            onApply: () async {
-              final n = await c.apply(turn.planId!, turn.plan!);
-              if (!mounted) return;
-              setState(() {});
-              AscentSnackBar.undo(
-                context,
-                message: turn.plan!['replan'] == true
-                    ? 'Moved $n ${n == 1 ? 'to-do' : 'to-dos'}'
-                    : 'Added $n ${n == 1 ? 'item' : 'items'}',
-                onUndo: () async {
-                  await c.undo(turn.planId!);
-                  if (mounted) setState(() {});
-                },
-              );
-            },
+            onChanged: identical(turn, latest)
+                ? (plan) async {
+                    await c.editPlan(turn.planId!, plan);
+                    if (mounted) setState(() {});
+                  }
+                : null,
+            onApply: () => _apply(c, turn),
           ),
+          'plan' => const SizedBox.shrink(),
           _ => _Reply(text: turn.text),
         },
+      if (!_busy &&
+          last != null &&
+          last.role == 'assistant' &&
+          last.replies.isNotEmpty)
+        BuddyQuickReplies(replies: last.replies, onPick: (r) => _send(c, r)),
       if (_busy)
         Padding(
           key: const ValueKey('buddy_thinking'),
@@ -521,162 +570,6 @@ class _Note extends StatelessWidget {
         style: AscentTextStyles.meta.copyWith(
           color: danger ? t.danger : t.labelSecondary,
         ),
-      ),
-    );
-  }
-}
-
-/// A plan the buddy proposed: items by day, then Apply.
-class _PlanCard extends StatelessWidget {
-  const _PlanCard({
-    required this.plan,
-    required this.applied,
-    required this.onApply,
-  });
-  final Map<String, dynamic> plan;
-  final bool applied;
-  final VoidCallback onApply;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final replan = plan['replan'] == true;
-    final items =
-        [
-          for (final i in (plan['items'] as List? ?? const []))
-            Map<String, dynamic>.from(i as Map),
-        ]..sort(
-          (a, b) => '${a['date']} ${a['time'] ?? ''}'.compareTo(
-            '${b['date']} ${b['time'] ?? ''}',
-          ),
-        );
-    final byDay = <String, List<Map<String, dynamic>>>{};
-    for (final i in items) {
-      byDay.putIfAbsent(i['date'] as String? ?? '', () => []).add(i);
-    }
-    String dayLabel(String ymd) {
-      final d = DateTime.tryParse(ymd);
-      return d == null ? ymd : DateFormat('EEE d MMM').format(d);
-    }
-
-    String timeLabel(String? hm) {
-      if (hm == null) return 'Any time';
-      final p = hm.split(':');
-      if (p.length != 2) return hm;
-      final d = DateTime(
-        2000,
-        1,
-        1,
-        int.tryParse(p[0]) ?? 0,
-        int.tryParse(p[1]) ?? 0,
-      );
-      return DateFormat('h:mm a').format(d).toLowerCase();
-    }
-
-    return Container(
-      key: const ValueKey('buddy_plan'),
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: t.separator),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                replan ? AppIcons.eventRepeat : AppIcons.eventNote,
-                size: 20,
-                color: t.action,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  plan['title'] as String? ?? 'Plan',
-                  style: AscentTextStyles.label.copyWith(color: t.label),
-                ),
-              ),
-              Text(
-                '${items.length} ${items.length == 1 ? 'item' : 'items'}',
-                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-              ),
-            ],
-          ),
-          for (final entry in byDay.entries) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 4),
-              child: Text(
-                dayLabel(entry.key),
-                style: AscentTextStyles.meta.copyWith(
-                  color: t.action,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            for (final i in entry.value)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 66,
-                      child: Text(
-                        timeLabel(i['time'] as String?),
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.labelTertiary,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      i['kind'] == 'reminder'
-                          ? AppIcons.notificationsNone
-                          : AppIcons.checkCircleOutline,
-                      size: 16,
-                      color: i['kind'] == 'reminder' ? t.warning : t.action,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        [
-                          i['title'] as String? ?? '',
-                          if ((i['minutes'] as num?) != null)
-                            '${i['minutes']} min',
-                        ].join(' · '),
-                        style: AscentTextStyles.row.copyWith(color: t.label),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-          const SizedBox(height: 12),
-          applied
-              ? Row(
-                  children: [
-                    Icon(AppIcons.checkCircle, size: 18, color: t.success),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        replan
-                            ? 'Moved to the new times'
-                            : 'Added to your Things and Reminders',
-                        style: AscentTextStyles.meta.copyWith(color: t.success),
-                      ),
-                    ),
-                  ],
-                )
-              : AscentButton.primary(
-                  key: const ValueKey('buddy_apply'),
-                  label: replan ? 'Move them' : 'Apply plan',
-                  icon: AppIcons.check,
-                  expanded: true,
-                  onPressed: onApply,
-                ),
-        ],
       ),
     );
   }

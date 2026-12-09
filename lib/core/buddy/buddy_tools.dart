@@ -113,15 +113,23 @@ const buddyTools = <Map<String, dynamic>>[
   {
     'name': 'propose_plan',
     'description':
-        'Show the user a plan as a card they can apply with one tap: to-dos '
-        '(optionally timed, with a length) and reminders. Use for any plan '
-        '(a day, a week of workouts, work broken into steps, a trip). The '
-        'plan is NOT added until the user taps Apply; never say it was '
-        'added.',
+        'Show the plan you are building together: to-dos (optionally timed, '
+        'with a length, optionally repeating) and reminders. While you are '
+        'still asking questions, send it with ready: false and it updates '
+        'the draft at the top of the chat. When nothing is left to ask, send '
+        'the whole plan with ready: true; it shows with Add to my day. Each '
+        'call replaces the previous plan. Nothing is added until the user '
+        'taps; never say it was added.',
     'input_schema': {
       'type': 'object',
       'properties': {
         'title': {'type': 'string', 'description': 'Short plan name'},
+        'ready': {
+          'type': 'boolean',
+          'description':
+              'false while still asking questions (a draft); true when '
+              'complete',
+        },
         'items': {
           'type': 'array',
           'minItems': 1,
@@ -142,6 +150,13 @@ const buddyTools = <Map<String, dynamic>>[
               'minutes': {
                 'type': 'integer',
                 'description': 'Length for timed activities',
+              },
+              'repeat': {
+                'type': 'array',
+                'description':
+                    'Weekdays it repeats on (1 = Monday … 7 = Sunday), for '
+                    'routines; leave out for one-offs',
+                'items': {'type': 'integer', 'minimum': 1, 'maximum': 7},
               },
             },
             'required': ['kind', 'title', 'date'],
