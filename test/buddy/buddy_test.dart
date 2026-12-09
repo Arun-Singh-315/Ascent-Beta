@@ -130,6 +130,7 @@ void main() {
         ],
       }),
       _text('Here is your day. Tap Apply when it looks right.'),
+      _text('Got it.'),
     ]);
     final c = BuddyConversation(
       prefs: prefs,
@@ -166,6 +167,12 @@ void main() {
     expect(reminders.single.scheduledAt, d0.add(const Duration(hours: 15)));
     // Applying twice adds nothing.
     expect(await c.apply(plan.planId!, plan.plan!), 0);
+    // Next time, Buddy knows the lengths they kept.
+    await c.send('Thanks');
+    expect(
+      (ai.sent.last['system'] as List).last['text'],
+      contains('deep work 90 min'),
+    );
 
     await c.undo(plan.planId!);
     expect(c.isApplied(plan.planId!), isFalse);

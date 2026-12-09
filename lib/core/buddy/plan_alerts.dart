@@ -7,6 +7,16 @@ const planActionStart = 'plan_start';
 const planActionLater = 'plan_later';
 const planActionSkip = 'plan_skip';
 
+/// Buttons on a plan's recap.
+const planActionTomorrow = 'plan_tomorrow';
+const planActionCarry = 'plan_carry';
+
+/// Where "Plan tomorrow" goes: Buddy, already asked.
+final planTomorrowRoute = Uri(
+  path: '/buddy',
+  queryParameters: {'prompt': 'Plan tomorrow'},
+).toString();
+
 /// How long before a step its heads-up comes.
 const planHeadsUp = Duration(minutes: 10);
 
@@ -154,5 +164,66 @@ PlanShift? replanRest(
     note: moved == null
         ? 'Skipped ${step.title}. It’s on tomorrow.'
         : 'Skipped ${step.title}. ${first!.title} moved to ${_clock(moved)}.',
+  );
+}
+
+/// The recap a little after [plan] ends: how it went, in words, with "Plan
+/// tomorrow" and (when something is left) "Move the rest". Null when its
+/// time has passed or it has no steps.
+PlanAlert? planRecap(LivePlan plan, DateTime now, {bool redact = false}) {
+  if (plan.total == 0) return null;
+  final at = plan.endsAt.add(const Duration(minutes: 15));
+  if (!at.isAfter(now)) return null;
+  final left = [
+    for (final s in plan.steps)
+      if (!s.done) s.title,
+  ];
+  final title = redact
+      ? 'How your plan went'
+      : '${plan.title}: ${plan.done} of ${plan.total} done';
+  final body = redact
+      ? 'Open Ascent to see it.'
+      : left.isEmpty
+      ? 'All of it. Nice work. Want to plan tomorrow?'
+      : '${_list(left)} ${left.length == 1 ? 'is' : 'are'} still open. '
+            'Move ${left.length == 1 ? 'it' : 'them'} to tomorrow, or plan '
+            'tomorrow fresh.';
+  return PlanAlert(
+    at: at,
+    title: title,
+    body: body,
+    payload: '/buddy?plan=${plan.id}',
+    actions: [planActionTomorrow, if (left.isNotEmpty) planActionCarry],
+  );
+}
+
+String _list(List<String> xs) => xs.length <= 1
+    ? xs.join()
+    : '${xs.sublist(0, xs.length - 1).join(', ')} and ${xs.last}';
+
+/// "Move the rest": every open step of [plan] to the same time tomorrow
+/// (undated ones to tomorrow, still undated in time). [now] says which day
+/// tomorrow is.
+PlanShift? carryRest(LivePlan plan, DateTime now) {
+  final open = [
+    for (final s in plan.steps)
+      if (!s.done && s.taskId != null) s,
+  ];
+  if (open.isEmpty) return null;
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+  return PlanShift(
+    times: {
+      for (final s in open)
+        s.taskId!: s.at == null
+            ? tomorrow
+            : DateTime(
+                tomorrow.year,
+                tomorrow.month,
+                tomorrow.day,
+                s.at!.hour,
+                s.at!.minute,
+              ),
+    },
+    note: 'Moved ${_list([for (final s in open) s.title])} to tomorrow.',
   );
 }

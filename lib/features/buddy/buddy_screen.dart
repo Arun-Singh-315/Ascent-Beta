@@ -11,6 +11,7 @@ import '../../core/buddy/buddy_agent.dart';
 import '../../core/buddy/buddy_key.dart';
 import '../../core/buddy/buddy_tools.dart';
 import '../../core/buddy/buddy_plan_writer.dart';
+import '../../core/buddy/buddy_plans.dart';
 import '../../core/buddy/buddy_pulse.dart';
 import '../../core/buddy/claude_client.dart';
 import '../../core/features/feature_registry.dart';
@@ -121,6 +122,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
         now: now,
         request: request,
         suggestions: [for (final p in ref.read(learnedPhrasesProvider)) p.text],
+        lengths: ref.read(buddyUsualLengthsProvider).value ?? const {},
         busy: [
           for (final t in pulse?.today ?? const <PulseTask>[])
             if (!t.done && t.at != null)
@@ -218,6 +220,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     final writer = BuddyPlanWriter(ref.read(databaseProvider));
     final receipt = await writer.add(plan);
     if (!mounted) return;
+    ref.invalidate(buddyUsualLengthsProvider);
     setState(() => _localAdded[id] = receipt);
     final n = BuddyPlanWriter.count(receipt);
     AscentSnackBar.undo(
@@ -265,6 +268,8 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     final t = context.tokens;
     final name = ref.watch(assistantNameProvider);
     final conv = ref.watch(buddyConversationProvider);
+    // Loaded ahead, so on-phone plans use the lengths they usually pick.
+    ref.watch(buddyUsualLengthsProvider);
     final c = conv.value;
     if (!conv.isLoading && widget.prompt != null && !_sentInitial) {
       _sentInitial = true;
@@ -456,6 +461,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     AscentHaptics.lightImpact();
     final n = await c.apply(turn.planId!, turn.plan!);
     if (!mounted) return;
+    ref.invalidate(buddyUsualLengthsProvider);
     setState(() {});
     AscentSnackBar.undo(
       context,

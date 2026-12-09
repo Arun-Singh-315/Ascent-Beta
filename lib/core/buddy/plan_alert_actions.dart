@@ -18,13 +18,18 @@ import 'plan_alerts.dart';
 const planAlertIdBase = 830300;
 const _noteId = planAlertIdBase + 39;
 
+/// Recaps after plans end (5 slots).
+const _recapIdBase = planAlertIdBase + 40;
+
 const _channel = 'ascent_plan_v1';
 const _channelName = 'Plan heads-ups';
 const _group = 'ascent.plan';
 
 /// Whether [actionId] is a button on a plan heads-up.
 bool isPlanAction(String actionId) =>
-    actionId == planActionLater || actionId == planActionSkip;
+    actionId == planActionLater ||
+    actionId == planActionSkip ||
+    actionId == planActionCarry;
 
 /// Applies +15 min or Skip from a plan heads-up: moves the step and re-plans
 /// the rest. Returns the one-line note to tell the person, or null when the
@@ -37,11 +42,21 @@ Future<String?> applyPlanAction(
 }) async {
   final q = Uri.tryParse(payload ?? '')?.queryParameters ?? const {};
   final planId = q['plan'];
-  final taskId = int.tryParse(q['focus'] ?? '');
-  if (planId == null || taskId == null) return null;
+  if (planId == null) return null;
   final store = BuddyPlans(db, clock: clock);
   final plan = await store.byId(planId);
   if (plan == null) return null;
+  if (actionId == planActionCarry) {
+    final shift = carryRest(plan, (clock ?? DateTime.now)());
+    if (shift == null) return null;
+    await store.moveSteps(shift.times);
+    for (final id in shift.times.keys) {
+      await store.skipStep(planId, id);
+    }
+    return shift.note;
+  }
+  final taskId = int.tryParse(q['focus'] ?? '');
+  if (taskId == null) return null;
   final now = (clock ?? DateTime.now)();
   final shift = replanRest(plan, taskId, actionId, now);
   if (shift == null) return null;
@@ -63,6 +78,7 @@ Future<void> schedulePlanAlerts(
   final today = DateTime(now.year, now.month, now.day);
   final rows = await store.between(today, today.add(const Duration(days: 2)));
   final plans = [for (final r in rows) await store.live(r)];
+  await _scheduleRecaps(service, plans, now, redact: redact);
   final alerts = planAlerts(
     plans,
     now,
@@ -92,9 +108,45 @@ Future<void> schedulePlanAlerts(
   }
 }
 
+Future<void> _scheduleRecaps(
+  NotificationService service,
+  List<LivePlan> plans,
+  DateTime now, {
+  required bool redact,
+}) async {
+  final recaps = [
+    for (final p in plans) ?planRecap(p, now, redact: redact),
+  ].take(5);
+  for (final (i, r) in recaps.indexed) {
+    await service.scheduleThingsCheckIn(
+      id: _recapIdBase + i,
+      at: r.at,
+      title: r.title,
+      body: r.body,
+      payload: r.payload,
+      channelId: _channel,
+      channelName: _channelName,
+      summary: 'Your plan',
+      group: _group,
+      actions: [
+        const AndroidNotificationAction(
+          planActionTomorrow,
+          'Plan tomorrow',
+          showsUserInterface: true,
+        ),
+        if (r.actions.contains(planActionCarry))
+          const AndroidNotificationAction(planActionCarry, 'Move the rest'),
+      ],
+    );
+  }
+}
+
 /// Takes back every scheduled plan heads-up (not the last note).
 Future<void> cancelPlanAlerts(NotificationService service) async {
   for (var id = planAlertIdBase; id < _noteId; id++) {
+    await service.cancel(id);
+  }
+  for (var id = _recapIdBase; id < _recapIdBase + 5; id++) {
     await service.cancel(id);
   }
 }

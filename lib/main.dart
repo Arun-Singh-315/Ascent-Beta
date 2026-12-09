@@ -151,6 +151,10 @@ Future<void> main() async {
       );
       return;
     }
+    if (actionId == planActionTomorrow) {
+      NotificationService.onNotificationNavigate?.call(planTomorrowRoute);
+      return;
+    }
     if (actionId == planActionStart && effectivePayload != null) {
       NotificationService.onNotificationNavigate?.call(effectivePayload);
       return;

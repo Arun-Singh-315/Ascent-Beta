@@ -21,8 +21,10 @@ class LocalPlanner {
     required String request,
     List<String> suggestions = const [],
     List<(DateTime, DateTime)> busy = const [],
+    Map<String, int> lengths = const {},
   }) : _suggestions = suggestions,
-       _busy = busy {
+       _busy = busy,
+       _lengths = lengths {
     final r = request.toLowerCase();
     final today = DateTime(now.year, now.month, now.day);
     if (r.contains('tomorrow') || now.hour >= 21) {
@@ -60,6 +62,10 @@ class LocalPlanner {
   final DateTime now;
   final List<String> _suggestions;
   final List<(DateTime, DateTime)> _busy;
+
+  /// How long they usually make things (lowercase title → minutes),
+  /// learned from plans they added.
+  final Map<String, int> _lengths;
   late DateTime _start;
   late final String _label;
 
@@ -242,7 +248,7 @@ class LocalPlanner {
         if (!i.fixed) i,
     ];
     for (final i in flexible) {
-      i.minutes ??= 30;
+      i.minutes ??= _lengths[i.title.toLowerCase()] ?? 30;
     }
     final busy = [
       ..._busy,

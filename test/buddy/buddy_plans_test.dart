@@ -55,7 +55,7 @@ void main() {
     var live = await store.live(rows.single);
     expect(live.steps.map((s) => s.title), ['Gym', 'DSA']);
     expect(live.current?.title, 'Gym');
-    expect(planStripLine(live), 'Next: Gym · 6:00 pm');
+    expect(planStripLine(live, now), 'Next: Gym · 6:00 pm');
 
     await _done(db, live.steps.first.taskId!);
     live = await store.live(rows.single);
@@ -66,28 +66,27 @@ void main() {
     expect(await store.between(day, day.add(const Duration(days: 1))), isEmpty);
   });
 
-  test(
-    'Home shows the plan under way or next; lets it go when long over',
-    () async {
-      final now = DateTime(2026, 12, 9, 17);
-      await BuddyPlanWriter(db, clock: () => now).add(_plan());
-      final store = BuddyPlans(db, clock: () => now);
-      final rows = await store.between(
-        DateTime(2026, 12, 9),
-        DateTime(2026, 12, 11),
-      );
-      final live = [for (final r in rows) await store.live(r)];
-      expect(nowPlan(live, DateTime(2026, 12, 9, 17))?.title, 'Your evening');
-      expect(nowPlan(live, DateTime(2026, 12, 9, 20, 30)), isNotNull);
-      expect(nowPlan(live, DateTime(2026, 12, 9, 22)), isNull);
-      for (final s in live.single.steps) {
-        await _done(db, s.taskId!);
-      }
-      final done = await store.live(rows.single);
-      expect(planStripLine(done), 'All done. Nice.');
-      expect(nowPlan([done], DateTime(2026, 12, 9, 20, 5)), isNull);
-    },
-  );
+  test('Home shows the plan under way, then a recap until midnight', () async {
+    final now = DateTime(2026, 12, 9, 17);
+    await BuddyPlanWriter(db, clock: () => now).add(_plan());
+    final store = BuddyPlans(db, clock: () => now);
+    final rows = await store.between(
+      DateTime(2026, 12, 9),
+      DateTime(2026, 12, 11),
+    );
+    final live = [for (final r in rows) await store.live(r)];
+    expect(nowPlan(live, DateTime(2026, 12, 9, 17))?.title, 'Your evening');
+    final late = DateTime(2026, 12, 9, 22);
+    expect(isRecap(nowPlan(live, late)!, late), isTrue);
+    expect(planStripLine(live.single, late), '2 still open: Gym, DSA.');
+    expect(nowPlan(live, DateTime(2026, 12, 10, 8)), isNull);
+    await _done(db, live.single.steps.first.taskId!);
+    final half = await store.live(rows.single);
+    expect(planStripLine(half, late), 'DSA is still open.');
+    await _done(db, half.steps.last.taskId!);
+    final done = await store.live(rows.single);
+    expect(planStripLine(done, late), 'All done. Nice.');
+  });
 
   for (final dark in [false, true]) {
     testWidgets('Home strip: plan, progress and what is next '

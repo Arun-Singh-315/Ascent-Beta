@@ -10,6 +10,7 @@ import '../providers/settings_provider.dart';
 import 'buddy_key.dart';
 import 'buddy_plan.dart';
 import 'buddy_plan_writer.dart';
+import 'buddy_plans.dart';
 import 'buddy_tools.dart';
 import 'claude_client.dart';
 
@@ -104,7 +105,10 @@ class BuddyConversation {
   late final BuddyToolRunner _tools = BuddyToolRunner(db, memory, clock: clock);
 
   /// The volatile context: now, their name and what is remembered.
-  String _context() {
+  String _context({
+    Map<String, int> lengths = const {},
+    List<String> lessons = const [],
+  }) {
     final now = clock();
     final facts = memory.facts;
     return [
@@ -118,6 +122,14 @@ class BuddyConversation {
       ],
       if (_latestEdited() case final String plan)
         'They changed your latest plan on screen; it is now: $plan',
+      if (lengths.isNotEmpty)
+        'Lengths they settled on in recent plans (use them unless they say '
+            'otherwise): '
+            '${lengths.entries.take(12).map((e) => '${e.key} ${e.value} min').join(', ')}.',
+      if (lessons.isNotEmpty) ...[
+        'How their recent plans went (plan lighter if they keep skipping):',
+        for (final l in lessons) '- $l',
+      ],
     ].join('\n');
   }
 
@@ -139,6 +151,9 @@ class BuddyConversation {
   Future<void> send(String text) async {
     messages.add({'role': 'user', 'content': text.trim()});
     await _save();
+    final plans = BuddyPlans(db, clock: clock);
+    final lengths = await plans.usualLengths();
+    final lessons = await plans.lessons();
     for (var round = 0; round < 8; round++) {
       final res = await transport.send({
         'output_config': {'effort': 'medium'},
@@ -148,7 +163,10 @@ class BuddyConversation {
             'text': buddySystemPrompt(assistantName),
             'cache_control': {'type': 'ephemeral'},
           },
-          {'type': 'text', 'text': _context()},
+          {
+            'type': 'text',
+            'text': _context(lengths: lengths, lessons: lessons),
+          },
         ],
         'tools': buddyTools,
         'messages': messages,

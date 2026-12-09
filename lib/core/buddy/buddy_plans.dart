@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/app_database.dart';
 import '../providers/database_provider.dart';
+import 'package:intl/intl.dart';
+
 import '../utils/uuid.dart';
 import 'buddy_plan.dart';
 
@@ -222,6 +224,64 @@ extension PlanMoves on BuddyPlans {
     );
   }
 
+  /// The lengths they settled on in recent plans (lowercase title →
+  /// minutes; the latest plan wins). Learned from what they actually added,
+  /// so their changes on the card count.
+  Future<Map<String, int>> usualLengths({int plans = 20}) async {
+    final rows =
+        await (db.select(db.buddyPlanTable)
+              ..where((p) => p.deletedAt.isNull())
+              ..orderBy([(p) => OrderingTerm.desc(p.createdAt)])
+              ..limit(plans))
+            .get();
+    final out = <String, int>{};
+    for (final r in rows) {
+      final plan = Map<String, dynamic>.from(jsonDecode(r.plan) as Map);
+      for (final i in planItems(plan)) {
+        final title = (i['title'] as String? ?? '').trim().toLowerCase();
+        final m = (i['minutes'] as num?)?.toInt();
+        if (title.isEmpty || m == null || m <= 0) continue;
+        out.putIfAbsent(title, () => m);
+      }
+    }
+    return out;
+  }
+
+  /// How their last few finished plans went, one line each, for Buddy to
+  /// learn from ("Your evening (Tue 9 Dec): 2 of 3 done; skipped Gym").
+  Future<List<String>> lessons({int plans = 3}) async {
+    final now = clock();
+    final rows =
+        await (db.select(db.buddyPlanTable)
+              ..where(
+                (p) => p.deletedAt.isNull() & p.endsAt.isSmallerThanValue(now),
+              )
+              ..orderBy([(p) => OrderingTerm.desc(p.endsAt)])
+              ..limit(plans))
+            .get();
+    final out = <String>[];
+    for (final r in rows) {
+      final live = await this.live(r);
+      final receipt = live.receipt;
+      final skipped = {
+        for (final id in (receipt['skipped'] as List? ?? const [])) id as int,
+      };
+      final skippedNames = skipped.isEmpty
+          ? const <String>[]
+          : (await (db.select(
+              db.taskTable,
+            )..where((t) => t.id.isIn(skipped))).get()).map((t) => t.title);
+      out.add(
+        [
+          '${r.title} (${DateFormat('EEE d MMM').format(r.startsAt)}): '
+              '${live.done} of ${live.total} done',
+          if (skippedNames.isNotEmpty) 'skipped ${skippedNames.join(', ')}',
+        ].join('; '),
+      );
+    }
+    return out;
+  }
+
   /// The plan [id] as it is now, or null when it's gone.
   Future<LivePlan?> byId(String id) async {
     final row = await (db.select(
@@ -233,6 +293,11 @@ extension PlanMoves on BuddyPlans {
 
 final buddyPlansProvider = Provider<BuddyPlans>(
   (ref) => BuddyPlans(ref.watch(databaseProvider)),
+);
+
+/// The lengths they usually choose, for the on-phone planner.
+final buddyUsualLengthsProvider = FutureProvider.autoDispose<Map<String, int>>(
+  (ref) => ref.watch(buddyPlansProvider).usualLengths(),
 );
 
 /// Plans in today and tomorrow, kept fresh as plans and to-dos change.
@@ -265,19 +330,31 @@ final buddyNowPlanProvider = Provider.autoDispose<LivePlan?>((ref) {
   return nowPlan(plans, DateTime.now());
 });
 
-/// Pure: which of [plans] Home shows at [now].
+/// Pure: which of [plans] Home shows at [now]: one under way or still to
+/// come today; else, for the rest of the day, the last one that ended (as a
+/// recap with "Plan tomorrow").
 LivePlan? nowPlan(List<LivePlan> plans, DateTime now) {
   final endOfDay = DateTime(now.year, now.month, now.day + 1);
+  final today = DateTime(now.year, now.month, now.day);
+  LivePlan? recap;
   for (final p in plans) {
     if (p.total == 0) continue;
-    final over = p.endsAt.isBefore(now);
-    if (over && p.finished) continue;
-    // Over by more than an hour and not touched: let it go quietly.
-    if (over && now.difference(p.endsAt).inMinutes > 60) continue;
-    if (p.row.startsAt.isBefore(endOfDay)) return p;
+    final over = !p.endsAt.isAfter(now) || p.finished;
+    if (!over) {
+      if (p.row.startsAt.isBefore(endOfDay)) return p;
+      continue;
+    }
+    if (!p.endsAt.isBefore(today) &&
+        (recap == null || p.endsAt.isAfter(recap.endsAt))) {
+      recap = p;
+    }
   }
-  return null;
+  return recap;
 }
+
+/// Whether Home shows [plan] as a recap (done, or its time is up).
+bool isRecap(LivePlan plan, DateTime now) =>
+    plan.finished || !plan.endsAt.isAfter(now);
 
 /// Ids of to-dos that belong to a plan, for the plan mark in Things.
 final buddyPlanTaskIdsProvider = Provider.autoDispose<Map<int, String>>((ref) {

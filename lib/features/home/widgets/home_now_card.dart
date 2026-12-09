@@ -11,6 +11,7 @@ import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../app/router.dart' show AscentRoutes;
 import '../../../core/buddy/buddy_plans.dart';
+import '../v7/home_buddy_v7.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
 import '../../../shared/icons/app_icons.dart';
@@ -799,6 +800,8 @@ class HomePlanStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = ref.watch(buddyNowPlanProvider);
+    final now = DateTime.now();
+    final recap = plan != null && isRecap(plan, now);
     final t = context.tokens;
     final navy = _OnNavy.of(context);
     final ink = navy ? CalmBluePalette.summaryInk : t.label;
@@ -815,7 +818,7 @@ class HomePlanStrip extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 12),
               child: Semantics(
                 button: true,
-                label: planStripLabel(plan, DateTime.now()),
+                label: planStripLabel(plan, now),
                 excludeSemantics: true,
                 child: AscentPressFeedback(
                   child: GestureDetector(
@@ -874,11 +877,33 @@ class HomePlanStrip extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            planStripLine(plan),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AscentTextStyles.meta.copyWith(color: quiet),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  planStripLine(plan, now),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: quiet,
+                                  ),
+                                ),
+                              ),
+                              if (recap) ...[
+                                const SizedBox(width: 8),
+                                AscentSmallButton(
+                                  key: const ValueKey('home_plan_tomorrow'),
+                                  label: 'Plan tomorrow',
+                                  style: navy
+                                      ? AscentSmallButtonStyle.inverse
+                                      : AscentSmallButtonStyle.filled,
+                                  onPressed: () => HomeBuddySection.open(
+                                    context,
+                                    prompt: 'Plan tomorrow',
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ],
                       ),
@@ -892,8 +917,17 @@ class HomePlanStrip extends ConsumerWidget {
 }
 
 /// "Next: DSA · 8:00 pm", or "All done. Nice." when it's finished.
-String planStripLine(LivePlan plan) {
+String planStripLine(LivePlan plan, DateTime now) {
   if (plan.finished) return 'All done. Nice.';
+  if (isRecap(plan, now)) {
+    final left = [
+      for (final s in plan.steps)
+        if (!s.done) s.title,
+    ];
+    return left.length == 1
+        ? '${left.single} is still open.'
+        : '${left.length} still open: ${left.join(', ')}.';
+  }
   final s = plan.current!;
   final at = s.at == null ? null : DateFormat('h:mm a').format(s.at!);
   return ['Next: ${s.title}', ?at?.toLowerCase()].join(' · ');
@@ -901,7 +935,7 @@ String planStripLine(LivePlan plan) {
 
 String planStripLabel(LivePlan plan, DateTime now) =>
     '${plan.title}, ${plan.done} of ${plan.total} done. '
-    '${planStripLine(plan)} Open Buddy.';
+    '${planStripLine(plan, now)} Open Buddy.';
 
 /// Marks Now content that sits on the navy summary card.
 class _OnNavy extends InheritedWidget {
