@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/buddy/buddy_answer.dart';
 import '../../core/features/feature_registry.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/notifications/reminder_alert_sync.dart';
@@ -43,4 +44,24 @@ Future<void> buddyQuickUndo(WidgetRef ref, CaptureReceipt receipt) async {
   for (final id in receipt.reminderIds) {
     NotificationService.instance.cancelChecked(id).ignore();
   }
+}
+
+/// What sending [said] will do, shown under the field as it is typed
+/// ("To-do · today 6:00 pm · Things"). Null for nothing to say yet.
+String? buddyQuickPreview(WidgetRef ref, String said, String name) {
+  final text = said.trim();
+  if (text.length < 3) return null;
+  if (buddyPlanAsk.hasMatch(text)) return 'Opens $name to plan it together';
+  if (isBuddyQuestion(text)) return 'Ask $name';
+  final now = DateTime.now();
+  final drafts = cardDrafts(
+    text,
+    now,
+    allowed: allowedCaptureKinds(ref.read(unlockedFeaturesProvider)),
+  );
+  if (drafts.isEmpty) return null;
+  if (drafts.length > 1) return 'Adds ${drafts.length} things';
+  final d = drafts.single;
+  if (d.validate(now) case final problem?) return problem;
+  return 'Adds ${draftPreview(d, now)}';
 }

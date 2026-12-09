@@ -18,6 +18,7 @@ import '../../core/buddy/buddy_pulse.dart';
 import '../../core/buddy/claude_client.dart';
 import '../../app/router.dart' show AscentRoutes;
 import 'package:go_router/go_router.dart';
+import '../../core/buddy/buddy_answer.dart';
 import '../../core/buddy/buddy_phone_session.dart';
 import '../../core/buddy/local_planner.dart';
 import '../../core/buddy/plan_record.dart';
@@ -148,6 +149,27 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     AscentHaptics.lightImpact();
     _session.say(BuddyTurn.user(said));
     _toEnd();
+    if (isBuddyQuestion(said)) {
+      // On the phone, Buddy answers about today; it never files a question
+      // away as a thought.
+      final pulse = await ref.read(buddyPulseProvider.future);
+      if (!mounted) return;
+      final answer = buddyAnswer(pulse, said);
+      _session.say(
+        BuddyTurn.assistant(
+          answer == null
+              ? 'On the phone I can answer about your day: what’s next, '
+                    'what’s left, what slipped, water, medicine and free '
+                    'time. Add a Claude key for anything else.'
+              : [
+                  '**${answer.text}**',
+                  if (answer.detail != null) answer.detail!,
+                ].join('\n\n'),
+        ),
+      );
+      _toEnd();
+      return;
+    }
     try {
       final receipt = await buddyQuickAdd(ref, said);
       if (!mounted) return;

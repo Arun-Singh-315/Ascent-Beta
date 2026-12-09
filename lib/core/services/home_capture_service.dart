@@ -51,10 +51,12 @@ class HomeCaptureProposal {
       }
     }
 
-    final scheduled = isRecurring || RegExp(
-      r'\b(remind me|reminder|schedule|add (?:it |this )?to (?:my )?todo|ask (?:me )?(?:after(?:wards)?|latter|later)|check in)\b',
-      caseSensitive: false,
-    ).hasMatch(text);
+    final scheduled =
+        isRecurring ||
+        RegExp(
+          r'\b(remind me|reminder|schedule|add (?:it |this )?to (?:my )?todo|ask (?:me )?(?:after(?:wards)?|latter|later)|check in)\b',
+          caseSensitive: false,
+        ).hasMatch(text);
 
     final keepAsking = RegExp(
       r'\b(keep asking|ask repeatedly|nudge me|keep reminding)\b',
@@ -128,21 +130,34 @@ class HomeCaptureProposal {
     // End date extraction: "until YYYY-MM-DD" or "until 31 October" or "until Nov 15"
     String? resolvedEndDate;
     bool needsEndClarification = false;
-    final isoEnd = RegExp(r'\buntil\s+(\d{4})-(\d{2})-(\d{2})\b', caseSensitive: false)
-        .firstMatch(text);
+    final isoEnd = RegExp(
+      r'\buntil\s+(\d{4})-(\d{2})-(\d{2})\b',
+      caseSensitive: false,
+    ).firstMatch(text);
     final monthNames = {
-      'jan': 1, 'january': 1,
-      'feb': 2, 'february': 2,
-      'mar': 3, 'march': 3,
-      'apr': 4, 'april': 4,
+      'jan': 1,
+      'january': 1,
+      'feb': 2,
+      'february': 2,
+      'mar': 3,
+      'march': 3,
+      'apr': 4,
+      'april': 4,
       'may': 5,
-      'jun': 6, 'june': 6,
-      'jul': 7, 'july': 7,
-      'aug': 8, 'august': 8,
-      'sep': 9, 'september': 9,
-      'oct': 10, 'october': 10,
-      'nov': 11, 'november': 11,
-      'dec': 12, 'december': 12,
+      'jun': 6,
+      'june': 6,
+      'jul': 7,
+      'july': 7,
+      'aug': 8,
+      'august': 8,
+      'sep': 9,
+      'september': 9,
+      'oct': 10,
+      'october': 10,
+      'nov': 11,
+      'november': 11,
+      'dec': 12,
+      'december': 12,
     };
     final namedEndDayFirst = RegExp(
       r'\buntil\s+(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)\b',
@@ -194,15 +209,35 @@ class HomeCaptureProposal {
       day = DateTime(now.year, now.month, now.day);
     }
 
-    DateTime? at;
-    if (day != null && resolvedHour != null && resolvedMinute != null) {
-      at = DateTime(
-        day.year,
-        day.month,
-        day.day,
+    // A clear time with no day ("call mom at 6pm") means today, or
+    // tomorrow when that time has already gone by.
+    // A day that was written but not understood ("on 2030-02-31", "next
+    // friday") is never swapped for today.
+    final namesADay = RegExp(
+      r'\d{4}-\d{2}-\d{2}|\b(?:on|next|this)\s+\w|\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*day\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d',
+      caseSensitive: false,
+    ).hasMatch(text);
+    if (day == null &&
+        !namesADay &&
+        resolvedHour != null &&
+        resolvedMinute != null &&
+        !needsTimeClarification) {
+      final today = DateTime(now.year, now.month, now.day);
+      final atToday = DateTime(
+        today.year,
+        today.month,
+        today.day,
         resolvedHour,
         resolvedMinute,
       );
+      day = atToday.isAfter(now)
+          ? today
+          : DateTime(now.year, now.month, now.day + 1);
+    }
+
+    DateTime? at;
+    if (day != null && resolvedHour != null && resolvedMinute != null) {
+      at = DateTime(day.year, day.month, day.day, resolvedHour, resolvedMinute);
     }
 
     // Only strip known framing from explicit planning requests.
@@ -267,7 +302,8 @@ class HomeCaptureProposal {
       at: at,
       minutes: minutes != null && minutes > 0 ? minutes : null,
       followUp: follow,
-      scheduledIntent: scheduled || (day != null && resolvedHour != null && action),
+      scheduledIntent:
+          scheduled || (day != null && resolvedHour != null && action),
       isRecurring: isRecurring,
       recurrenceRule: recurrenceRule,
       localTime: localTime,
@@ -279,7 +315,6 @@ class HomeCaptureProposal {
     );
   }
 }
-
 
 class HomePlan {
   const HomePlan(this.requestId, this.task, this.reminder, this.checkIn);
@@ -329,12 +364,18 @@ class HomeCaptureService {
       final oldRemId = saved['reminderId'] as int?;
       final oldCheckId = saved['checkInId'] as int?;
       if (oldRemId != null) {
-        await (db.delete(db.reminderTable)..where((r) => r.id.equals(oldRemId))).go();
+        await (db.delete(
+          db.reminderTable,
+        )..where((r) => r.id.equals(oldRemId))).go();
       }
       if (oldCheckId != null) {
-        await (db.delete(db.reminderTable)..where((r) => r.id.equals(oldCheckId))).go();
+        await (db.delete(
+          db.reminderTable,
+        )..where((r) => r.id.equals(oldCheckId))).go();
       }
-      await (db.delete(db.aiCommandTable)..where((r) => r.requestId.equals(requestId))).go();
+      await (db.delete(
+        db.aiCommandTable,
+      )..where((r) => r.requestId.equals(requestId))).go();
     }
     final current = await db.thoughtDao.getThoughtById(source.id);
     if (current == null ||
@@ -357,7 +398,9 @@ class HomeCaptureService {
     }
     if (linkedTodo) {
       if (task != null) {
-        await (db.update(db.taskTable)..where((t) => t.id.equals(task!.id))).write(
+        await (db.update(
+          db.taskTable,
+        )..where((t) => t.id.equals(task!.id))).write(
           TaskTableCompanion(
             title: Value(title.trim()),
             plannedDate: Value(at),

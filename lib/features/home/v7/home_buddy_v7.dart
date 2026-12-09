@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/buddy_palette.dart';
 import '../../../app/theme/text_styles.dart';
+import '../../../core/buddy/buddy_answer.dart';
 import '../../../core/buddy/buddy_invite.dart';
 import '../../../core/buddy/buddy_phone_session.dart';
 import '../../../core/buddy/buddy_plan.dart';
@@ -15,6 +16,7 @@ import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/local_day_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/haptics.dart';
+import '../../../core/services/quick_capture_service.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_composer.dart';
@@ -63,9 +65,38 @@ class HomeBuddySection extends ConsumerStatefulWidget {
   ConsumerState<HomeBuddySection> createState() => _HomeBuddySectionState();
 }
 
+/// Buddy's reply inside the card: an answer, or what was just added.
+typedef _CardReply = ({
+  String text,
+  String? detail,
+  String? route,
+  CaptureReceipt? receipt,
+});
+
 class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
   final _text = TextEditingController();
   bool _saving = false;
+
+  /// The last reply, shown under the field until the next one or a close.
+  _CardReply? _reply;
+
+  /// What sending the typed text will do.
+  String? _preview;
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(_onTyping);
+  }
+
+  void _onTyping() {
+    final next = buddyQuickPreview(
+      ref,
+      _text.text,
+      ref.read(assistantNameProvider),
+    );
+    if (next != _preview && mounted) setState(() => _preview = next);
+  }
 
   /// Ticked here, hidden at once while the pulse reloads.
   final _ticked = <int>{};
@@ -85,36 +116,92 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
       return;
     }
     AscentHaptics.lightImpact();
+    if (isBuddyQuestion(text)) {
+      setState(() => _saving = true);
+      final pulse = await ref.read(buddyPulseProvider.future);
+      if (!mounted) return;
+      final answer = buddyAnswer(pulse, text);
+      setState(() => _saving = false);
+      if (answer == null) {
+        // Not about today: Buddy takes it from here.
+        _text.clear();
+        if (card.mounted) HomeBuddySection.open(card, prompt: text);
+        return;
+      }
+      _text.clear();
+      setState(
+        () => _reply = (
+          text: answer.text,
+          detail: answer.detail,
+          route: answer.route,
+          receipt: null,
+        ),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
+      final preview = _preview;
       final receipt = await buddyQuickAdd(ref, text);
       _text.clear();
       ref.invalidate(buddyPulseProvider);
       if (!mounted) return;
-      final where = receipt.items.isEmpty
-          ? ''
-          : ' to ${receipt.items.first.destination}';
-      AscentSnackBar.undo(
-        context,
-        message: receipt.items.length == 1
-            ? 'Added “${receipt.items.first.title}”$where'
-            : 'Added ${receipt.items.length} things',
-        onUndo: () async {
-          await buddyQuickUndo(ref, receipt);
-          ref.invalidate(buddyPulseProvider);
-        },
+      final first = receipt.items.isEmpty ? null : receipt.items.first;
+      setState(
+        () => _reply = (
+          text: receipt.items.length == 1
+              ? 'Added “${first!.title}”'
+              : 'Added ${receipt.items.length} things',
+          detail: receipt.items.length == 1
+              ? preview?.replaceFirst(RegExp(r'^Adds '), '') ??
+                    first!.destination
+              : receipt.items.map((i) => i.title).take(3).join(', '),
+          route: first?.route,
+          receipt: receipt,
+        ),
       );
     } on ArgumentError catch (e) {
-      if (mounted) AscentSnackBar.show(context, message: '${e.message}');
+      if (mounted) {
+        setState(
+          () => _reply = (
+            text: 'Not added yet',
+            detail: '${e.message}',
+            route: null,
+            receipt: null,
+          ),
+        );
+      }
     } catch (_) {
       if (mounted) {
-        AscentSnackBar.show(
-          context,
-          message: 'Couldn’t add that. Nothing changed.',
+        setState(
+          () => _reply = (
+            text: 'Couldn’t add that',
+            detail: 'Nothing changed. Try again in a moment.',
+            route: null,
+            receipt: null,
+          ),
         );
       }
     }
     if (mounted) setState(() => _saving = false);
+  }
+
+  Future<void> _undoReply() async {
+    final receipt = _reply?.receipt;
+    if (receipt == null) return;
+    AscentHaptics.selectionClick();
+    await buddyQuickUndo(ref, receipt);
+    ref.invalidate(buddyPulseProvider);
+    if (mounted) {
+      setState(
+        () => _reply = (
+          text: 'Undone',
+          detail: 'Nothing was added.',
+          route: null,
+          receipt: null,
+        ),
+      );
+    }
   }
 
   Future<void> _tick(PulseTask task) async {
@@ -225,6 +312,48 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                   sendKey: const ValueKey('home_buddy_send'),
                   sendTooltip: 'Send to $name',
                   onSend: (s) => _tell(card, s),
+                ),
+                AnimatedSize(
+                  duration: reduce
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: _preview == null || _text.text.trim().isEmpty
+                      ? const SizedBox(width: double.infinity)
+                      : _Preview(text: _preview!),
+                ),
+                AnimatedSwitcher(
+                  duration: reduce
+                      ? Duration.zero
+                      : const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SizeTransition(
+                      sizeFactor: a,
+                      alignment: Alignment.topCenter,
+                      child: child,
+                    ),
+                  ),
+                  child: _reply == null
+                      ? const SizedBox(width: double.infinity)
+                      : _ReplyCard(
+                          key: ValueKey(_reply),
+                          name: name,
+                          reply: _reply!,
+                          onUndo: _reply!.receipt == null ? null : _undoReply,
+                          onOpen: _reply!.route == null
+                              ? null
+                              : () {
+                                  AscentHaptics.selectionClick();
+                                  context.push(_reply!.route!);
+                                },
+                          onClose: () {
+                            AscentHaptics.selectionClick();
+                            setState(() => _reply = null);
+                          },
+                        ),
                 ),
                 AnimatedSize(
                   duration: reduce
@@ -534,6 +663,143 @@ class BuddyTicker extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// What sending will do, under the field while typing.
+class _Preview extends StatelessWidget {
+  const _Preview({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      key: const ValueKey('home_buddy_preview'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          Icon(AppIcons.arrowForward, size: 14, color: t.action),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Buddy's reply in the card: an answer about the day or what was added,
+/// with Undo and Open when they apply.
+class _ReplyCard extends StatelessWidget {
+  const _ReplyCard({
+    super.key,
+    required this.name,
+    required this.reply,
+    required this.onClose,
+    this.onUndo,
+    this.onOpen,
+  });
+  final String name;
+  final _CardReply reply;
+  final VoidCallback onClose;
+  final VoidCallback? onUndo, onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        key: const ValueKey('home_buddy_reply'),
+        padding: const EdgeInsets.fromLTRB(12, 10, 4, 6),
+        decoration: BoxDecoration(
+          color: t.recessed.withValues(alpha: .5),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: t.separator),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: BuddyMark(size: 24),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          reply.text,
+                          style: AscentTextStyles.label.copyWith(
+                            color: t.label,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        if (reply.detail != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            reply.detail!,
+                            style: AscentTextStyles.meta.copyWith(
+                              color: t.labelSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                AscentButton.icon(
+                  key: const ValueKey('home_buddy_reply_close'),
+                  icon: AppIcons.close,
+                  compact: true,
+                  tooltip: 'Close $name’s reply',
+                  onPressed: onClose,
+                ),
+              ],
+            ),
+            if (onUndo != null || onOpen != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 30),
+                child: Wrap(
+                  spacing: 4,
+                  children: [
+                    if (onUndo != null)
+                      AscentButton.ghost(
+                        key: const ValueKey('home_buddy_reply_undo'),
+                        compact: true,
+                        icon: AppIcons.undo,
+                        label: 'Undo',
+                        onPressed: onUndo,
+                      ),
+                    if (onOpen != null)
+                      AscentButton.ghost(
+                        key: const ValueKey('home_buddy_reply_open'),
+                        compact: true,
+                        icon: AppIcons.arrowForward,
+                        iconAtEnd: true,
+                        label: 'Open',
+                        onPressed: onOpen,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
