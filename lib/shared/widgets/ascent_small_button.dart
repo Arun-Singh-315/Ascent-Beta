@@ -85,6 +85,20 @@ class AscentSmallButton extends StatefulWidget {
 class _AscentSmallButtonState extends State<AscentSmallButton> {
   bool _down = false;
 
+  /// Soft labels: medium weight, semi-bold only on the filled main action.
+  TextStyle _labelStyle(Color fg) {
+    final main =
+        widget.style == AscentSmallButtonStyle.filled ||
+        widget.style == AscentSmallButtonStyle.inverse;
+    return (widget.expanded
+            ? AscentTextStyles.label.copyWith(fontSize: 15)
+            : AscentTextStyles.button.copyWith(fontSize: 13.5))
+        .copyWith(
+          color: fg,
+          fontWeight: main ? FontWeight.w600 : FontWeight.w500,
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -178,13 +192,7 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
                                   widget.label,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style:
-                                      (widget.expanded
-                                              ? AscentTextStyles.label.copyWith(
-                                                  fontSize: 15,
-                                                )
-                                              : AscentTextStyles.button)
-                                          .copyWith(color: fg),
+                                  style: _labelStyle(fg),
                                 ),
                               ),
                             ],
@@ -229,13 +237,7 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
                                 widget.label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style:
-                                    (widget.expanded
-                                            ? AscentTextStyles.label.copyWith(
-                                                fontSize: 15,
-                                              )
-                                            : AscentTextStyles.button)
-                                        .copyWith(color: fg),
+                                style: _labelStyle(fg),
                               ),
                             ),
                           ],
