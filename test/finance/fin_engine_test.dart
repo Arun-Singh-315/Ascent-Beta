@@ -547,6 +547,16 @@ void main() {
         "INSERT INTO finance_transactions (title, amount, type, category, date, account, is_recurring, created_at) VALUES ('Salary', 85000, 'income', 'Other', 1764700000, 'Bank Account', 0, 1764700000)",
       );
       // Turn it back into a version 32 database.
+      // Its history triggers came later and name the newer columns.
+      final triggers = await old
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'trigger' "
+            "AND name LIKE 'history_finance_transactions%'",
+          )
+          .get();
+      for (final t in triggers) {
+        await old.customStatement('DROP TRIGGER ${t.read<String>('name')}');
+      }
       for (final c in [
         'uuid',
         'amount_minor',
