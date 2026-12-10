@@ -1010,7 +1010,7 @@ class HomePlanStrip extends ConsumerWidget {
   }
 }
 
-/// "Next: DSA · 8:00 pm", or "All done. Nice." when it's finished.
+/// "1 missed · Next: DSA at 8:00 pm", or "All done. Nice." when it's finished.
 String planStripLine(LivePlan plan, DateTime now) {
   if (plan.finished) return 'All done. Nice.';
   if (isRecap(plan, now)) {
@@ -1022,14 +1022,12 @@ String planStripLine(LivePlan plan, DateTime now) {
         ? '${left.single} is still open.'
         : '${left.length} still open: ${left.join(', ')}.';
   }
-  final s = plan.current!;
-  final at = s.at == null ? null : DateFormat('h:mm a').format(s.at!);
-  return ['Next: ${s.title}', ?at?.toLowerCase()].join(' · ');
+  return planNowLine(plan, now);
 }
 
 String planStripLabel(LivePlan plan, DateTime now) =>
     '${plan.title}, ${plan.done} of ${plan.total} done. '
-    '${planStripLine(plan, now)} Open Buddy.';
+    '${planStripLine(plan, now)} Open the plan.';
 
 /// Marks Now content that sits on the navy summary card.
 class _OnNavy extends InheritedWidget {

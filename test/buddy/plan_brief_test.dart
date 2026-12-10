@@ -133,8 +133,26 @@ void main() {
       FactKind.water,
       FactKind.record,
     ]);
+    // Gym was missed at 5, so Read is what's next.
+    expect((f[1].detail, f[2].text), ('Gym', 'Next: Read'));
+    expect(f[2].detail, '8:00 pm');
     expect(f[3].text, '3 h 30 min free this evening');
     expect(f[4].text, '1.5 L of water to go');
+  });
+
+  test('with everything missed, nothing is called next or done', () {
+    final f = buddyFacts(
+      BuddyPulse(
+        now: DateTime(2026, 12, 9, 12, 43),
+        tasks: [
+          PulseTask(id: 1, title: 'Grilling', at: DateTime(2026, 12, 9, 7)),
+        ],
+      ),
+    );
+    final kinds = f.map((x) => x.kind);
+    expect(kinds, contains(FactKind.slipped));
+    expect(kinds, isNot(contains(FactKind.next)));
+    expect(kinds, isNot(contains(FactKind.done)));
   });
 
   testWidgets('the ticker turns by itself and on a tap, and holds still '

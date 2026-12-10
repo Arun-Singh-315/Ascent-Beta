@@ -6,6 +6,9 @@ import '../database/app_database.dart';
 import '../occurrences/occurrence.dart' as occ;
 import 'buddy_follow_ups.dart';
 
+/// How long after its time a thing counts as missed.
+const slipGrace = Duration(minutes: 15);
+
 /// A to-do as the buddy sees it.
 @immutable
 class PulseTask {
@@ -67,10 +70,7 @@ class BuddyPulse {
   /// Timed to-dos whose time passed (15 minutes' grace) without being done.
   List<PulseTask> get slipped => [
     for (final t in today)
-      if (!t.done &&
-          t.at != null &&
-          now.isAfter(t.at!.add(const Duration(minutes: 15))))
-        t,
+      if (!t.done && t.at != null && now.isAfter(t.at!.add(slipGrace))) t,
   ];
 
   /// Open to-dos from earlier days.

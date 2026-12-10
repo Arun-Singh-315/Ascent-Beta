@@ -123,9 +123,6 @@ class DaySlip {
   }
 }
 
-/// How long after its time a thing counts as missed.
-const slipGrace = Duration(minutes: 15);
-
 List<PulseTask> _unanswered(Iterable<PulseTask> day, DateTime? lastSign) => [
   for (final t in day)
     if (!t.done &&

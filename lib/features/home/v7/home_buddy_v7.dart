@@ -237,9 +237,9 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
             planLine: live == null
                 ? null
                 : '${live.title} · ${live.done} of ${live.total} done',
-            planDetail: live?.current == null
+            planDetail: live == null || live.finished
                 ? null
-                : 'Now: ${live!.current!.title}',
+                : planNowLine(live, DateTime.now()),
             planRoute: live == null ? null : planRoute(live.id),
             record: record?.lines ?? const [],
           );

@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 
 import '../utils/uuid.dart';
 import 'buddy_plan.dart';
+import 'buddy_pulse.dart';
 
 /// One step of an added plan as it stands now.
 class PlanStep {
@@ -64,23 +65,31 @@ class LivePlan {
     return end;
   }
 
-  /// The step to do now: the first one not done.
-  PlanStep? get current {
-    for (final s in steps) {
-      if (!s.done) return s;
-    }
-    return null;
+  /// Open steps whose time is over (their length, at least [slipGrace]).
+  List<PlanStep> missed(DateTime now) => [
+    for (final s in steps)
+      if (!s.done && s.at != null && now.isAfter(_over(s))) s,
+  ];
+
+  static DateTime _over(PlanStep s) {
+    final length = Duration(minutes: s.minutes ?? 0);
+    return s.at!.add(length > slipGrace ? length : slipGrace);
   }
 
-  /// The one after [current].
-  PlanStep? get next {
-    var seen = false;
+  /// The step to do now or the one coming up: never one already missed.
+  /// Timed steps come first, then any without a time.
+  PlanStep? upNext(DateTime now) {
+    PlanStep? timed, anyTime;
     for (final s in steps) {
       if (s.done) continue;
-      if (seen) return s;
-      seen = true;
+      if (s.at == null) {
+        anyTime ??= s;
+      } else if (!now.isAfter(_over(s)) &&
+          (timed == null || s.at!.isBefore(timed.at!))) {
+        timed = s;
+      }
     }
-    return null;
+    return timed ?? anyTime;
   }
 
   /// How long before each step its heads-up comes (10 min unless changed on
@@ -398,6 +407,22 @@ LivePlan? nowPlan(List<LivePlan> plans, DateTime now) {
 /// Whether Home shows [plan] as a recap (done, or its time is up).
 bool isRecap(LivePlan plan, DateTime now) =>
     plan.finished || !plan.endsAt.isAfter(now);
+
+/// Where an unfinished plan stands: "2 missed · Next: DSA at 7:00 pm", or
+/// "Now: Gym" while its time is on.
+String planNowLine(LivePlan plan, DateTime now) {
+  final missed = plan.missed(now).length;
+  final s = plan.upNext(now);
+  return [
+    if (missed > 0) '$missed missed',
+    if (s != null)
+      s.at == null
+          ? 'Next: ${s.title}'
+          : s.at!.isAfter(now)
+          ? 'Next: ${s.title} at ${DateFormat('h:mm a').format(s.at!).toLowerCase()}'
+          : 'Now: ${s.title}',
+  ].join(' · ');
+}
 
 /// Titles of to-dos that belong to a plan, for the plan mark in Things.
 final buddyPlanTaskIdsProvider = Provider.autoDispose<Map<int, String>>((ref) {

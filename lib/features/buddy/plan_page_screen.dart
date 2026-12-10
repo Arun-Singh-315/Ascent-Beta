@@ -572,16 +572,13 @@ class _Summary extends StatelessWidget {
         ? null
         : rows.map((r) => r.$3).reduce((a, b) => a.isAfter(b) ? a : b);
     final left = live.total - live.done;
-    final next = live.current;
     final line = live.total == 0
         ? 'No steps left here'
         : live.finished
         ? 'All done. Nice.'
         : isRecap(live, now)
         ? '$left still open'
-        : next?.at == null
-        ? 'Next: ${next!.title}'
-        : 'Next: ${next!.title} at ${_clock(next.at!)}';
+        : planNowLine(live, now);
     return AscentCard.solid(
       padding: const EdgeInsets.all(18),
       child: Column(

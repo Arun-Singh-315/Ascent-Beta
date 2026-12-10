@@ -166,23 +166,30 @@ List<BuddyFact> buddyFacts(
     for (final t in p.today)
       if (!t.done) t,
   ]..sort((a, b) => (a.at ?? DateTime(9999)).compareTo(b.at ?? DateTime(9999)));
-  if (open.isNotEmpty) {
-    final n = open.first;
+  // What's still ahead; anything missed has its own line above.
+  final missed = {for (final t in p.slipped) t.id};
+  final ahead = [
+    for (final t in open)
+      if (!missed.contains(t.id)) t,
+  ];
+  if (ahead.isNotEmpty) {
+    final n = ahead.first;
+    final started = n.at != null && !n.at!.isAfter(p.now);
     out.add(
       BuddyFact(
         FactKind.next,
-        'Next: ${n.title}',
+        '${started ? 'Now' : 'Next'}: ${n.title}',
         detail: [
           if (n.at != null)
             DateFormat('h:mm a').format(n.at!).toLowerCase()
           else
             'any time',
-          if (open.length > 1) '${open.length - 1} more today',
+          if (ahead.length > 1) '${ahead.length - 1} more today',
         ].join(' · '),
         route: '/things?focus=${n.id}',
       ),
     );
-  } else if (p.today.isNotEmpty) {
+  } else if (open.isEmpty && p.today.isNotEmpty) {
     out.add(
       BuddyFact(
         FactKind.done,
