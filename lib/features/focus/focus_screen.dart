@@ -463,7 +463,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                     key: const ValueKey('focus_done'),
                     expanded: true,
                     label: 'Done',
-                    icon: AppIcons.check,
                     onPressed: _done,
                   ),
                 ),
@@ -521,7 +520,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         AscentButton.primary(
           key: const ValueKey('focus_save'),
           label: 'Save to log',
-          icon: AppIcons.check,
           expanded: true,
           loading: _saving,
           onPressed: () => _save(s, seconds),

@@ -3,13 +3,25 @@ import 'package:ascent/core/notifications/notification_service.dart';
 
 void main() {
   group('NotificationService.destinationForPayload', () {
+    test('a plan heads-up or recap opens that plan, at its step', () {
+      for (final (payload, to) in [
+        ('/things?focus=7&plan=abc', '/your-plans/plan?id=abc&focus=7'),
+        ('/buddy?plan=abc', '/your-plans/plan?id=abc'),
+      ]) {
+        final destination = NotificationService.destinationForPayload(payload);
+        expect(destination, to);
+        // A tap before unlock is resolved twice.
+        expect(NotificationService.destinationForPayload(destination), to);
+      }
+    });
+
     test('routes standard screens directly without falling back to /home', () {
       expect(
         NotificationService.destinationForPayload('/ai-assistant'),
         '/ai-assistant',
       );
       expect(NotificationService.destinationForPayload('/vault'), '/vault');
-      expect(NotificationService.destinationForPayload('/today'), '/today');
+      expect(NotificationService.destinationForPayload('/today'), '/things');
       expect(NotificationService.destinationForPayload('/things'), '/things');
       expect(NotificationService.destinationForPayload('/history'), '/history');
       expect(NotificationService.destinationForPayload('/plans'), '/plans');
@@ -54,7 +66,7 @@ void main() {
       );
       expect(
         NotificationService.destinationForPayload('/today?task=108'),
-        '/today?task=108',
+        '/things?focus=108',
       );
       expect(
         NotificationService.destinationForPayload('/plans?id=77'),
@@ -99,7 +111,7 @@ void main() {
       );
       expect(
         NotificationService.destinationForPayload('ascent://today?task=12'),
-        '/today?task=12',
+        '/things?focus=12',
       );
     });
 

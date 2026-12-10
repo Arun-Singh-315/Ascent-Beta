@@ -473,9 +473,7 @@ class _CompactPromise extends ConsumerWidget {
                 label: view.kind == PromiseKind.weekly
                     ? '+1 today'
                     : promiseKindCopy(view.kind).kept,
-                icon: view.kind == PromiseKind.weekly
-                    ? AppIcons.add
-                    : AppIcons.check,
+                icon: view.kind == PromiseKind.weekly ? AppIcons.add : null,
                 compact: true,
                 onPressed: () => answerPromise(context, ref, view, 'kept'),
               ),

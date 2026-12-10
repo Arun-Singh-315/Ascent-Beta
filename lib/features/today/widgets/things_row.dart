@@ -1,3 +1,4 @@
+import '../../../shared/widgets/ascent_tick.dart';
 import '../../../shared/widgets/panel_origin.dart';
 import '../../../shared/widgets/ascent_dismissible.dart';
 import '../../../core/services/haptics.dart';
@@ -134,25 +135,7 @@ class ThingsRow extends ConsumerWidget {
           child: Center(
             child: locked && !done
                 ? Icon(AppIcons.schedule, size: 20, color: g.inkMuted)
-                : Container(
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: done ? g.actionInk : null,
-                      border: Border.all(
-                        color: done ? g.actionInk : g.inkMuted,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: done
-                        ? Icon(
-                            AppIcons.check,
-                            size: 15,
-                            color: g.primaryButtonFg,
-                          )
-                        : null,
-                  ),
+                : AscentTick(done: done),
           ),
         ),
       ),

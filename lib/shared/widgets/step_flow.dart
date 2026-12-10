@@ -204,7 +204,7 @@ class _StepFlowState extends State<StepFlow> {
                     child: AscentButton.primary(
                       key: const ValueKey('step_flow_next'),
                       label: _last ? widget.finishLabel : 'Next',
-                      icon: _last ? AppIcons.check : AppIcons.arrowForward,
+                      icon: _last ? null : AppIcons.arrowForward,
                       iconAtEnd: !_last,
                       expanded: true,
                       loading: widget.busy,

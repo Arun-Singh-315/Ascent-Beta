@@ -102,11 +102,7 @@ class _FeatureGuideHostState extends State<FeatureGuideHost> {
 /// Ambient inline hint displayed in empty states showing key feature tips
 /// without interrupting or modal popups.
 class FeatureEmptyStateHint extends StatelessWidget {
-  const FeatureEmptyStateHint({
-    super.key,
-    required this.feature,
-    this.title,
-  });
+  const FeatureEmptyStateHint({super.key, required this.feature, this.title});
 
   final String feature;
   final String? title;
@@ -163,11 +159,7 @@ class FeatureEmptyStateHint extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
                 tip,
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 12,
-                  height: 1.35,
-                ),
+                style: TextStyle(color: muted, fontSize: 12, height: 1.35),
               ),
             );
           }),
@@ -186,7 +178,7 @@ final _tour = <(String, String, String)>[
   (
     'Plan your work',
     'Add a quick Todo or a timed activity. Quick tasks use checkboxes; timed activities use Focus sessions.',
-    '/today',
+    '/things',
   ),
   (
     'Give thoughts a place',

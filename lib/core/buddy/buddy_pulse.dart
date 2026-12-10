@@ -300,7 +300,7 @@ class BuddyBrain {
       d != null && (d.hour != 0 || d.minute != 0);
 
   /// Ids of the hidden to-dos older doses kept: never the buddy's business.
-  Future<Set<int>> _doseTasks() async {
+  Future<Set<int>> doseTasks() async {
     final q = db.selectOnly(db.medicineLogTable)
       ..addColumns([db.medicineLogTable.linkedTaskId])
       ..where(db.medicineLogTable.linkedTaskId.isNotNull());
@@ -314,7 +314,7 @@ class BuddyBrain {
     final now = clock();
     final today = DateTime(now.year, now.month, now.day);
     final tomorrow = today.add(const Duration(days: 1));
-    final hidden = await _doseTasks();
+    final hidden = await doseTasks();
     final rows =
         await (db.select(db.taskTable)..where(
               (t) =>

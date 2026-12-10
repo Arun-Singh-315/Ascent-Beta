@@ -79,7 +79,7 @@ const riyaWorkspaceCapabilities = <RiyaCapability>[
     required: ['noteIds', 'mode'],
     write: true,
   ),
-  RiyaCapability('tasks.list', 'Read tasks for a selected day', '/today', {
+  RiyaCapability('tasks.list', 'Read tasks for a selected day', '/things', {
     'scope': RiyaValue.text,
     'day': RiyaValue.date,
     'offset': RiyaValue.offset,
@@ -87,7 +87,7 @@ const riyaWorkspaceCapabilities = <RiyaCapability>[
   RiyaCapability(
     'tasks.edit',
     'Edit a selected task',
-    '/today',
+    '/things',
     {
       'id': RiyaValue.integer,
       'title': RiyaValue.text,
@@ -99,7 +99,7 @@ const riyaWorkspaceCapabilities = <RiyaCapability>[
   RiyaCapability(
     'tasks.complete',
     'Complete an eligible task',
-    '/today',
+    '/things',
     {'id': RiyaValue.integer, 'expectedTitle': RiyaValue.text},
     required: ['id'],
     write: true,
@@ -107,7 +107,7 @@ const riyaWorkspaceCapabilities = <RiyaCapability>[
   RiyaCapability(
     'tasks.delete',
     'Delete a task and its dependent records',
-    '/today',
+    '/things',
     {'id': RiyaValue.integer, 'expectedTitle': RiyaValue.text},
     required: ['id'],
     write: true,
@@ -368,7 +368,7 @@ class RiyaWorkspaceActions {
         }
         return RiyaResult(
           'Saved ${result.taskIds.length} Todos and ${result.reminders.length} reminders.',
-          result.taskIds.isNotEmpty ? '/today' : '/reminders',
+          result.taskIds.isNotEmpty ? '/things' : '/reminders',
           entityType: result.taskIds.isNotEmpty ? 'tasks' : 'reminders',
           entityId: result.taskIds.isNotEmpty
               ? result.taskIds.first

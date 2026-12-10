@@ -1,3 +1,5 @@
+import '../../../shared/widgets/ascent_spotlight.dart';
+import '../../../shared/widgets/ascent_tick.dart';
 import '../../../shared/widgets/panel_origin.dart';
 import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
@@ -292,7 +294,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
 
     Widget entryFor(Thought t, int index) {
       const locked = false;
-      return _SpaceEntry(
+      final entry = _SpaceEntry(
         key: ValueKey('space_entry_${t.id}'),
         thought: t,
         index: index,
@@ -307,6 +309,9 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
         onToggle: () => toggleThoughtDone(context, ref, t),
         onOpen: (origin) => ThoughtDetailSheet.show(context, t, origin: origin),
       );
+      return t.id == widget.initialThoughtId
+          ? AscentSpotlight(on: true, child: entry)
+          : entry;
     }
 
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -497,6 +502,7 @@ class _SpaceEntry extends StatelessWidget {
   final bool grid;
   final bool showCheck;
   final VoidCallback onToggle;
+
   /// Opens the thought, growing out of [origin] (this card).
   final ValueChanged<Rect?> onOpen;
 
@@ -530,24 +536,7 @@ class _SpaceEntry extends StatelessWidget {
                 width: 44,
                 height: 44,
                 child: Center(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: done ? accent : Colors.transparent,
-                      border: Border.all(
-                        color: done
-                            ? accent
-                            : g.inkMuted.withValues(alpha: .45),
-                        width: 1.4,
-                      ),
-                    ),
-                    child: done
-                        ? Icon(AppIcons.check, size: 18, color: g.bg)
-                        : null,
-                  ),
+                  child: AscentTick(done: done, color: accent),
                 ),
               ),
             ),

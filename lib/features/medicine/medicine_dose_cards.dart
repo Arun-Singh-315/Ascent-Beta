@@ -1,3 +1,4 @@
+import '../../shared/widgets/ascent_tick.dart';
 import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
@@ -380,7 +381,6 @@ class _DoseCard extends StatelessWidget {
                                 label: due.length > 1
                                     ? 'Take all ${due.length}'
                                     : 'Take',
-                                icon: AppIcons.check,
                                 expanded: true,
                                 onPressed: () => onTakeAll(due),
                               );
@@ -541,25 +541,13 @@ class _PillRow extends StatelessWidget {
                     width: 44,
                     height: 44,
                     child: Center(
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: done ? t.success : Colors.transparent,
-                          border: Border.all(
-                            color: done
-                                ? t.success
-                                : state == DoseState.later
-                                ? t.separator
-                                : t.labelSecondary,
-                            width: 1.5,
-                          ),
-                        ),
-                        child: done
-                            ? Icon(AppIcons.check, size: 15, color: t.onAction)
-                            : state == DoseState.later
+                      child: AscentTick(
+                        done: done,
+                        size: 24,
+                        idleColor: state == DoseState.later
+                            ? t.separator
+                            : t.labelSecondary,
+                        child: state == DoseState.later
                             ? Icon(
                                 AppIcons.schedule,
                                 size: 13,

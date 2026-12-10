@@ -127,12 +127,7 @@ class AscentSnackBar {
     BuildContext context, {
     required String message,
     Duration duration = const Duration(milliseconds: 2500),
-  }) => show(
-    context,
-    message: message,
-    icon: AppIcons.checkCircle,
-    duration: duration,
-  );
+  }) => show(context, message: message, duration: duration);
 
   static void error(
     BuildContext context, {

@@ -13,7 +13,6 @@ import '../features/splash/splash_screen.dart';
 
 import '../features/onboarding/onboarding_shell.dart';
 import '../features/home/home_screen.dart';
-import '../features/today/task_board_screen.dart';
 import '../features/you/you_screen.dart';
 import 'app_navigation.dart';
 import '../features/settings/phone_access_screen.dart';
@@ -35,6 +34,8 @@ import '../features/thought_wall/board/board_routes.dart';
 import '../features/thought_wall/board/thought_board_screen.dart';
 import '../features/thought_wall/board/thought_space_screen.dart';
 import '../features/hydration/hydration_screen.dart';
+import '../features/buddy/plan_page_screen.dart';
+import '../features/buddy/your_plans_screen.dart';
 import '../features/plans/plans_screen.dart';
 import '../features/plans/screens/plan_creator_screen.dart';
 import '../features/plans/screens/plan_detail_screen.dart';
@@ -75,6 +76,7 @@ class AscentRoutes {
   static const library = '/library';
   static const briefing = '/briefing';
   static const buddy = '/buddy';
+  static const yourPlans = yourPlansRoute;
 
   /// The quick-commands chat (voice, history, reviews), opened from Buddy.
   static const quickCommands = '/quick-commands';
@@ -149,7 +151,7 @@ final ascentRouter = GoRouter(
               // to the tab keeps the same location and so keeps its state.
               pageBuilder: (context, state) => NoTransitionPage(
                 child: ThingsHubScreen(
-                  key: ValueKey('things:${state.uri.query}'),
+                  key: ValueKey('things:${state.uri.query}:${state.extra}'),
                   initialTab: state.uri.queryParameters['tab'],
                   initialFocusId: state.uri.queryParameters['focus'],
                   initialMode: state.uri.queryParameters['mode'],
@@ -182,7 +184,7 @@ final ascentRouter = GoRouter(
               path: AscentRoutes.thoughtWall,
               pageBuilder: (context, state) => NoTransitionPage(
                 child: ThoughtBoardScreen(
-                  key: ValueKey('mind:${state.uri.query}'),
+                  key: ValueKey('mind:${state.uri.query}:${state.extra}'),
                   initialThoughtId: int.tryParse(
                     state.uri.queryParameters['thought'] ?? '',
                   ),
@@ -308,9 +310,30 @@ final ascentRouter = GoRouter(
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.today,
-      builder: (context, state) => TaskBoardScreen(
-        initialTaskId: int.tryParse(state.uri.queryParameters['task'] ?? ''),
-      ),
+      // The old task board is gone; its links open Things at the same item.
+      redirect: (context, state) => currentLocation(state.uri.toString()),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.yourPlans,
+      builder: (context, state) => const YourPlansScreen(),
+      routes: [
+        GoRoute(
+          parentNavigatorKey: rootNavigatorKey,
+          path: 'plan',
+          pageBuilder: (context, state) {
+            final q = state.uri.queryParameters;
+            return MaterialPage(
+              key: state.pageKey,
+              child: PlanPageScreen(
+                key: ValueKey('plan:${state.uri.query}'),
+                id: q['id'] ?? '',
+                focus: int.tryParse(q['focus'] ?? ''),
+              ),
+            );
+          },
+        ),
+      ],
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

@@ -6,6 +6,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../buddy/buddy_check_ins.dart';
 import '../database/app_database.dart';
 import '../buddy/buddy_follow_ups.dart';
+import '../buddy/day_alarms.dart';
+import '../buddy/day_state.dart';
 import '../buddy/plan_alert_actions.dart';
 import '../providers/database_provider.dart';
 import '../providers/settings_provider.dart';
@@ -43,6 +45,8 @@ final thingsCheckInsProvider = Provider<void>((ref) {
         // the general check-ins off.
         if (muted) {
           await cancelPlanAlerts(service);
+          // Nobody can be told why, so nothing is kept silent.
+          await holdReminders(db, service, const {});
         } else {
           await schedulePlanAlerts(
             db,
@@ -57,6 +61,7 @@ final thingsCheckInsProvider = Provider<void>((ref) {
         final tasks = await db.select(db.taskTable).get();
         final reminders = await db.select(db.reminderTable).get();
         if (disposed || dirty) continue;
+        final days = await dayPictures(db, DateTime.now());
         final plan = ThingsCheckIn.plan(
           now: DateTime.now(),
           tasks: tasks,
@@ -64,7 +69,7 @@ final thingsCheckInsProvider = Provider<void>((ref) {
           privateThoughtIds: const <int>{},
           redact: lock.isEnabled && lock.redactNotificationContent,
           horizonDays: 7,
-        );
+        ).where((c) => !dayHolds(days, c.at)).toList();
         for (var i = 0; i < plan.length && !disposed && !dirty; i++) {
           final item = plan[i];
           final actions = <AndroidNotificationAction>[];
@@ -138,6 +143,7 @@ final thingsCheckInsProvider = Provider<void>((ref) {
         await _scheduleBuddy(
           db,
           service,
+          days,
           redact: lock.isEnabled && lock.redactNotificationContent,
         );
       } while (dirty && !disposed);
@@ -174,6 +180,13 @@ final thingsCheckInsProvider = Provider<void>((ref) {
       .watch()
       .listen((_) => refresh());
   final plans = db.select(db.buddyPlanTable).watch().listen((_) => refresh());
+  final rest = db.select(db.dayStateTable).watch().listen((_) => refresh());
+  final sessions = db
+      .select(db.timeSessionTable)
+      .watch()
+      .map((rows) => rows.where((s) => s.status == 'running').length)
+      .distinct()
+      .listen((_) => refresh());
   ref.listen(thingsCheckInsEnabledProvider, (_, _) => refresh());
   ref.listen(appLockProvider, (_, _) => refresh());
   final lifecycle = AppLifecycleListener(onResume: refresh);
@@ -187,6 +200,8 @@ final thingsCheckInsProvider = Provider<void>((ref) {
     unawaited(followUps.cancel());
     unawaited(reminders.cancel());
     unawaited(plans.cancel());
+    unawaited(rest.cancel());
+    unawaited(sessions.cancel());
   });
 });
 
@@ -195,14 +210,15 @@ final thingsCheckInsProvider = Provider<void>((ref) {
 /// today and tomorrow.
 Future<void> _scheduleBuddy(
   AppDatabase db,
-  NotificationService service, {
+  NotificationService service,
+  List<DayPicture> days, {
   required bool redact,
 }) async {
   final now = DateTime.now();
   final open = await BuddyFollowUps(db).open();
   final notices = <(int, BuddyNotice)>[
     for (final (i, n) in followUpNotices(open, now, redact: redact).indexed)
-      (830200 + i, n),
+      if (!dayHolds(days, n.at)) (830200 + i, n),
   ];
   final q = db.selectOnly(db.medicineLogTable)
     ..addColumns([db.medicineLogTable.linkedTaskId])
@@ -233,8 +249,10 @@ Future<void> _scheduleBuddy(
       ],
       now,
       redact: redact,
+      afterSick:
+          (days[d].before?.resting ?? false) && days[d].before!.what.isSick,
     );
-    if (n != null) notices.add((830240 + d, n));
+    if (n != null && !dayHolds(days, n.at)) notices.add((830240 + d, n));
   }
   for (final (id, n) in notices) {
     await service.scheduleThingsCheckIn(

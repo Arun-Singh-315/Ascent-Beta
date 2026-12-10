@@ -125,19 +125,19 @@ class _BackdropPainter extends CustomPainter {
         dark ? BuddyPalette.darkGlowSky : BuddyPalette.glowSky,
         Offset(w * .92, h * .04),
         w * .95,
-        dark ? .30 : .55,
+        dark ? .16 : .30,
       );
       cloud(
         dark ? BuddyPalette.darkGlowMint : BuddyPalette.glowMint,
         Offset(-w * .05, h * .4),
         w * .8,
-        dark ? .22 : .40,
+        dark ? .12 : .22,
       );
       cloud(
         dark ? BuddyPalette.darkGlowPeach : BuddyPalette.glowPeach,
         Offset(w * .85, h * .9),
         w * .85,
-        dark ? .20 : .45,
+        dark ? .10 : .24,
       );
       return;
     }

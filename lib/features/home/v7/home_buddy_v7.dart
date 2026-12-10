@@ -10,7 +10,9 @@ import '../../../core/buddy/buddy_invite.dart';
 import '../../../core/buddy/buddy_phone_session.dart';
 import '../../../core/buddy/buddy_plan.dart';
 import '../../../core/buddy/buddy_plans.dart';
-import '../../../core/buddy/buddy_pulse.dart';
+import '../../../core/buddy/day_state.dart';
+import '../../../core/database/app_database.dart';
+import '../../buddy/day_check.dart';
 import '../../../core/buddy/plan_record.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/local_day_provider.dart';
@@ -21,30 +23,19 @@ import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_composer.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
-import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/widgets/live_rotator.dart';
 import '../../../shared/widgets/panel_origin.dart';
 import '../../buddy/buddy_look.dart';
 import '../../buddy/buddy_pulse_card.dart';
 import '../../buddy/buddy_quick_add.dart';
+import '../../buddy/your_plans_screen.dart';
+import '../../../app/app_navigation.dart';
 import 'home_region.dart';
 
-/// Whether Buddy's Home card is open. Small by default; remembered while the
-/// app runs.
-final homeBuddyOpenProvider = NotifierProvider<_OpenNotifier, bool>(
-  _OpenNotifier.new,
-);
-
-class _OpenNotifier extends Notifier<bool> {
-  @override
-  bool build() => false;
-  void toggle() => state = !state;
-}
-
-/// Buddy on Home. Small, it is one line about the day and, when you were
-/// shaping a plan, a way back to it. Tap it and it opens up right here: the
-/// question, ways to start planning, the next few things to tick off, and a
-/// field to tell Buddy something ("call mom at 6") that is added at once.
+/// Buddy on Home: one line about the day, what matters right now, a way to
+/// start (or go back to) a plan, and a field to tell Buddy something ("call
+/// mom at 6") that is added at once. Nothing unfolds here: a tap on any part
+/// opens the screen it is about.
 class HomeBuddySection extends ConsumerStatefulWidget {
   const HomeBuddySection({super.key});
 
@@ -71,6 +62,7 @@ typedef _CardReply = ({
   String? detail,
   String? route,
   CaptureReceipt? receipt,
+  DayStateRow? rest,
 });
 
 class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
@@ -98,9 +90,6 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
     if (next != _preview && mounted) setState(() => _preview = next);
   }
 
-  /// Ticked here, hidden at once while the pulse reloads.
-  final _ticked = <int>{};
-
   @override
   void dispose() {
     _text.dispose();
@@ -113,6 +102,24 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
     if (buddyPlanAsk.hasMatch(text)) {
       _text.clear();
       HomeBuddySection.open(card, prompt: text);
+      return;
+    }
+    if (feelingIn(text) case final kind?) {
+      _text.clear();
+      final row = await takeDayOff(context, kind, tell: false);
+      if (!mounted) return;
+      setState(
+        () => _reply = (
+          text: restTitle(
+            kind,
+            ref.read(userProfileStreamProvider).value?.name ?? '',
+          ),
+          detail: restDetail(kind, row.movedTasks.length),
+          route: null,
+          receipt: null,
+          rest: row,
+        ),
+      );
       return;
     }
     AscentHaptics.lightImpact();
@@ -135,6 +142,7 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
           detail: answer.detail,
           route: answer.route,
           receipt: null,
+          rest: null,
         ),
       );
       return;
@@ -158,6 +166,7 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
               : receipt.items.map((i) => i.title).take(3).join(', '),
           route: first?.route,
           receipt: receipt,
+          rest: null,
         ),
       );
     } on ArgumentError catch (e) {
@@ -168,6 +177,7 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
             detail: '${e.message}',
             route: null,
             receipt: null,
+            rest: null,
           ),
         );
       }
@@ -179,6 +189,7 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
             detail: 'Nothing changed. Try again in a moment.',
             route: null,
             receipt: null,
+            rest: null,
           ),
         );
       }
@@ -187,44 +198,23 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
   }
 
   Future<void> _undoReply() async {
-    final receipt = _reply?.receipt;
-    if (receipt == null) return;
+    final receipt = _reply?.receipt, rest = _reply?.rest;
+    if (receipt == null && rest == null) return;
     AscentHaptics.selectionClick();
-    await buddyQuickUndo(ref, receipt);
+    if (receipt != null) await buddyQuickUndo(ref, receipt);
+    if (rest != null) await ref.read(dayStatesProvider).remove(rest);
     ref.invalidate(buddyPulseProvider);
     if (mounted) {
       setState(
         () => _reply = (
           text: 'Undone',
-          detail: 'Nothing was added.',
+          detail: rest == null ? 'Nothing was added.' : 'Your day is back.',
           route: null,
           receipt: null,
+          rest: null,
         ),
       );
     }
-  }
-
-  Future<void> _tick(PulseTask task) async {
-    AscentHaptics.lightImpact();
-    setState(() => _ticked.add(task.id));
-    final dao = ref.read(databaseProvider).taskDao;
-    final undo = await dao.completeWithUndo(task.id);
-    if (!mounted) return;
-    if (undo == null) {
-      setState(() => _ticked.remove(task.id));
-      AscentSnackBar.show(context, message: 'Open it in Things to finish it.');
-      return;
-    }
-    ref.invalidate(buddyPulseProvider);
-    AscentSnackBar.undo(
-      context,
-      message: '“${task.title}” done',
-      onUndo: () async {
-        await dao.undoCompletion(undo);
-        if (mounted) setState(() => _ticked.remove(task.id));
-        ref.invalidate(buddyPulseProvider);
-      },
-    );
   }
 
   @override
@@ -232,20 +222,15 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
     ref.watch(localHourProvider);
     final name = ref.watch(assistantNameProvider);
     final pulse = ref.watch(buddyPulseProvider).value;
-    final open = ref.watch(homeBuddyOpenProvider);
     final session = ref.watch(buddyPhoneSessionProvider);
     final invite = pulse == null ? null : buddyInvite(pulse);
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final next =
-        [
-          for (final p in pulse?.today ?? const <PulseTask>[])
-            if (!p.done && !_ticked.contains(p.id)) p,
-        ]..sort(
-          (a, b) => (a.at ?? DateTime(9999)).compareTo(b.at ?? DateTime(9999)),
-        );
     final live = ref.watch(buddyNowPlanProvider);
     final record = ref.watch(planRecordProvider).value;
-    final facts = pulse == null
+    final day = ref.watch(dayPictureProvider).value;
+    final resting = day?.resting ?? false;
+    final slip = day?.slip(DateTime.now());
+    final allFacts = pulse == null
         ? const <BuddyFact>[]
         : buddyFacts(
             pulse,
@@ -255,8 +240,14 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
             planDetail: live?.current == null
                 ? null
                 : 'Now: ${live!.current!.title}',
+            planRoute: live == null ? null : planRoute(live.id),
             record: record?.lines ?? const [],
           );
+    // On a rest day only looking after yourself is worth a mention.
+    final facts = [
+      for (final f in allFacts)
+        if (!resting || f.kind == FactKind.dose || f.kind == FactKind.water) f,
+    ];
     return HomeRegion(
       key: const ValueKey('home_buddy'),
       child: Builder(
@@ -269,16 +260,16 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
               children: [
                 _Header(
                   name: name,
-                  line: draft != null
+                  line: resting
+                      ? 'Rest. I’ve got your plan; it can wait.'
+                      : slip != null
+                      ? 'Not your usual day? Tell me and I’ll adjust.'
+                      : draft != null
                       ? 'Your plan is waiting · ${planSummary(draft)}'
                       : invite?.ask ?? 'Want to plan your day together?',
-                  open: open,
-                  onTap: () {
-                    AscentHaptics.selectionClick();
-                    ref.read(homeBuddyOpenProvider.notifier).toggle();
-                  },
+                  onTap: () => HomeBuddySection.open(card),
                 ),
-                if (draft != null && !open) ...[
+                if (draft != null) ...[
                   const SizedBox(height: 10),
                   AscentButton.tonal(
                     key: const ValueKey('home_buddy_continue'),
@@ -292,6 +283,16 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                 if (draft == null && facts.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   BuddyTicker(facts: facts),
+                ],
+                // The question's answers, one tap from a plan.
+                if (draft == null && !resting && slip == null) ...[
+                  const SizedBox(height: 12),
+                  _Starts(
+                    card: card,
+                    starts:
+                        invite?.starts ??
+                        const [('Plan my day', 'Plan my day')],
+                  ),
                 ],
                 const SizedBox(height: 14),
                 // One place on Home to say anything: added at once ("call
@@ -342,37 +343,21 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                           key: ValueKey(_reply),
                           name: name,
                           reply: _reply!,
-                          onUndo: _reply!.receipt == null ? null : _undoReply,
+                          onUndo:
+                              _reply!.receipt == null && _reply!.rest == null
+                              ? null
+                              : _undoReply,
                           onOpen: _reply!.route == null
                               ? null
                               : () {
                                   AscentHaptics.selectionClick();
-                                  context.push(_reply!.route!);
+                                  context.open(_reply!.route!);
                                 },
                           onClose: () {
                             AscentHaptics.selectionClick();
                             setState(() => _reply = null);
                           },
                         ),
-                ),
-                AnimatedSize(
-                  duration: reduce
-                      ? Duration.zero
-                      : const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: open
-                      ? _Body(
-                          card: card,
-                          starts:
-                              invite?.starts ??
-                              const [('Plan my day', 'Plan my day')],
-                          draft: draft,
-                          next: next.take(3).toList(),
-                          name: name,
-                          onTick: _tick,
-                        )
-                      : const SizedBox(width: double.infinity),
                 ),
               ],
             );
@@ -383,17 +368,11 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
   }
 }
 
-/// Buddy's mark, its name and one line; tap to open or close the card.
+/// Buddy's mark, its name and one line; tap to open Buddy.
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.name,
-    required this.line,
-    required this.open,
-    required this.onTap,
-  });
+  const _Header({required this.name, required this.line, required this.onTap});
   final String name;
   final String line;
-  final bool open;
   final VoidCallback onTap;
 
   @override
@@ -401,12 +380,11 @@ class _Header extends StatelessWidget {
     final t = context.tokens;
     return Semantics(
       button: true,
-      expanded: open,
       label: '$name. $line',
       excludeSemantics: true,
       child: AscentPressFeedback(
         child: GestureDetector(
-          key: const ValueKey('home_buddy_toggle'),
+          key: const ValueKey('home_buddy_open'),
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: ConstrainedBox(
@@ -435,25 +413,7 @@ class _Header extends StatelessWidget {
                     ],
                   ),
                 ),
-                AnimatedRotation(
-                  turns: open ? .5 : 0,
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 240),
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: t.separator),
-                    ),
-                    child: Icon(
-                      AppIcons.expandMore,
-                      size: 20,
-                      color: t.labelSecondary,
-                    ),
-                  ),
-                ),
+                Icon(AppIcons.chevronRight, size: 20, color: t.labelTertiary),
               ],
             ),
           ),
@@ -463,153 +423,32 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// The open card: ask, starts, next things to tick off, and a field.
-class _Body extends StatelessWidget {
-  const _Body({
-    required this.card,
-    required this.starts,
-    required this.draft,
-    required this.next,
-    required this.name,
-    required this.onTick,
-  });
+/// Ways to start planning, as chips that open Buddy already asked.
+class _Starts extends StatelessWidget {
+  const _Starts({required this.card, required this.starts});
   final BuildContext card;
   final List<(String, String)> starts;
-  final Map<String, dynamic>? draft;
-  final List<PulseTask> next;
-  final String name;
-  final ValueChanged<PulseTask> onTick;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Padding(
-      key: const ValueKey('home_buddy_body'),
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (draft != null)
-            AscentButton.primary(
-              key: const ValueKey('home_buddy_continue'),
-              compact: true,
-              expanded: true,
-              icon: AppIcons.arrowForward,
-              label: 'Continue your plan',
-              onPressed: () => HomeBuddySection.open(card),
-            )
-          else ...[
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (i, (label, prompt)) in starts.indexed)
-                  i == 0
-                      ? AscentButton.primary(
-                          key: ValueKey('home_buddy_start_$label'),
-                          compact: true,
-                          icon: AppIcons.autoAwesome,
-                          label: label,
-                          onPressed: () =>
-                              HomeBuddySection.open(card, prompt: prompt),
-                        )
-                      : AscentButton.outlined(
-                          key: ValueKey('home_buddy_start_$label'),
-                          compact: true,
-                          label: label,
-                          onPressed: () =>
-                              HomeBuddySection.open(card, prompt: prompt),
-                        ),
-              ],
-            ),
-          ],
-          if (next.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              'NEXT UP',
-              style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
-            ),
-            const SizedBox(height: 6),
-            for (final task in next) _TickRow(task: task, onTick: onTick),
-          ],
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AscentButton.ghost(
-              key: const ValueKey('home_buddy_open'),
-              compact: true,
-              icon: AppIcons.arrowForward,
-              iconAtEnd: true,
-              label: 'Open $name',
-              onPressed: () => HomeBuddySection.open(card),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One open thing with a circle to tick it off right here.
-class _TickRow extends StatelessWidget {
-  const _TickRow({required this.task, required this.onTick});
-  final PulseTask task;
-  final ValueChanged<PulseTask> onTick;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final at = task.at;
-    final when = at == null
-        ? 'Any time'
-        : planTimeLabel('${at.hour}:${at.minute.toString().padLeft(2, '0')}');
-    return Semantics(
-      button: true,
-      label: 'Mark ${task.title} done',
-      excludeSemantics: true,
-      child: AscentPressFeedback(
-        child: GestureDetector(
-          key: ValueKey('home_buddy_tick_${task.id}'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onTick(task),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Row(
-              children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: t.labelTertiary),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    task.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.row.copyWith(color: t.label),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  when,
-                  style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
-                ),
-              ],
-            ),
-          ),
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final (label, prompt) in starts)
+        AscentButton.outlined(
+          key: ValueKey('home_buddy_start_$label'),
+          compact: true,
+          label: label,
+          onPressed: () => HomeBuddySection.open(card, prompt: prompt),
         ),
-      ),
-    );
-  }
+    ],
+  );
 }
 
 /// Buddy's live ticker: a small screen inside the card that turns through
 /// what matters right now (a plan under way, what slipped, what's next,
-/// free time, water, how your plans have been going). Tap to flip.
+/// free time, water, how your plans have been going). Tap to open what it
+/// is about, swipe to turn.
 class BuddyTicker extends StatelessWidget {
   const BuddyTicker({super.key, required this.facts});
   final List<BuddyFact> facts;
@@ -645,6 +484,7 @@ class BuddyTicker extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           LiveRotator(
+            onOpen: (i) => context.open(facts[i].route),
             children: [
               for (final f in facts)
                 LiveFact(

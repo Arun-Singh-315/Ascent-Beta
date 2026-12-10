@@ -1,3 +1,5 @@
+import '../../../shared/widgets/selection_tick.dart';
+import '../../../shared/widgets/ascent_tick.dart';
 import '../../../core/services/haptics.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../core/database/app_database.dart';
@@ -411,7 +413,15 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
       AscentHaptics.lightImpact();
       completeActivityWithUndo(context, ref, a);
     },
-    onTap: () => _selecting ? _pick(a) : showActivityActions(context, ref, a),
+    // Forward to the thing itself, lit in its day.
+    onTap: () => _selecting
+        ? _pick(a)
+        : context.open(
+            Uri(
+              path: '/things',
+              queryParameters: {'focus': '${a.linkedTaskId ?? a.id}'},
+            ).toString(),
+          ),
     onLongPress: _selecting ? null : () => _startSelect(a),
   );
 }
@@ -469,13 +479,13 @@ class _ThingRow extends ConsumerWidget {
       multiLine: true,
     ).allMatches(item.notes ?? '').length;
     final meta = [
+      // Late ones say only the day they were for: the title needs the room.
       ?label,
-      if (at != null) DateFormat('h:mm a').format(at),
-      if (minutes > 0) '$minutes min',
+      if (label == null && at != null) DateFormat('h:mm a').format(at),
+      if (label == null && minutes > 0) '$minutes min',
       if (steps > 0) '$steps ${steps == 1 ? 'step' : 'steps'}',
     ].join(' · ');
     final filled = selecting ? picked : done;
-    final fill = selecting ? t.actionFill : t.success;
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -502,34 +512,18 @@ class _ThingRow extends ConsumerWidget {
                     width: 32,
                     height: 44,
                     child: Center(
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 19,
-                        height: 19,
-                        decoration: BoxDecoration(
-                          color: filled ? fill : Colors.transparent,
-                          borderRadius: BorderRadius.circular(
-                            selecting ? 5 : 10,
-                          ),
-                          border: Border.all(
-                            color: filled ? fill : t.labelTertiary,
-                            width: 2,
-                          ),
-                        ),
-                        child: filled
-                            ? AscentIcon(
-                                AscentGlyph.check,
-                                size: 11,
-                                color: t.onAction,
-                              )
-                            : null,
-                      ),
+                      child: selecting
+                          ? SelectionTick(
+                              selected: picked,
+                              size: 20,
+                              color: t.actionFill,
+                            )
+                          : AscentTick(done: done, size: 20),
                     ),
                   ),
                 ),
               ),
               Expanded(
-                flex: 3,
                 child: Text(
                   item.title,
                   maxLines: 1,
@@ -541,22 +535,6 @@ class _ThingRow extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (meta.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                // The date or time gives way before the title does.
-                Flexible(
-                  flex: 2,
-                  child: Text(
-                    meta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: AscentTextStyles.meta.copyWith(
-                      color: item.isOverdue ? t.danger : t.labelTertiary,
-                    ),
-                  ),
-                ),
-              ],
               // Timed activities get a play button (to-dos never do).
               if (timed && !done && !selecting && item.linkedTaskId != null)
                 IconButton(
@@ -572,6 +550,26 @@ class _ThingRow extends ConsumerWidget {
                   ),
                   onPressed: () => _toggleTimer(context, ref),
                 ),
+              if (meta.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                // As wide as its words and no wider, so it always sits at
+                // the right edge; it gives way before the title does.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * .38,
+                  ),
+                  child: Text(
+                    meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: AscentTextStyles.meta.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: item.isOverdue ? t.danger : t.labelTertiary,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

@@ -17,9 +17,6 @@ final planTomorrowRoute = Uri(
   queryParameters: {'prompt': 'Plan tomorrow'},
 ).toString();
 
-/// How long before a step its heads-up comes.
-const planHeadsUp = Duration(minutes: 10);
-
 /// One notification for a plan made with Buddy.
 class PlanAlert {
   const PlanAlert({
@@ -33,17 +30,19 @@ class PlanAlert {
   final String title;
   final String body;
 
-  /// `/things?focus=<task>&plan=<plan>`: opens the step; buttons read it.
+  /// `/things?focus=<task>&plan=<plan>`: opens the plan's page with the
+  /// step lit; buttons read it.
   final String payload;
   final List<String> actions;
 }
 
 String _clock(DateTime t) => DateFormat('h:mm a').format(t).toLowerCase();
 
-/// The heads-ups for [plans] after [now]: one per open timed step, a little
-/// before it starts, with Start, +15 min and Skip. The body says what comes
-/// after, so the whole evening is in view from the lock screen. [redact]
-/// hides titles (app lock).
+/// The heads-ups for [plans] after [now]: one per open timed step, as long
+/// before it as the plan asks (none when the plan or the step is quiet),
+/// with Start, +15 min and Skip. The body says what comes after, so the
+/// whole evening is in view from the lock screen. [redact] hides titles
+/// (app lock).
 List<PlanAlert> planAlerts(
   List<LivePlan> plans,
   DateTime now, {
@@ -51,13 +50,17 @@ List<PlanAlert> planAlerts(
 }) {
   final out = <PlanAlert>[];
   for (final p in plans) {
+    final before = p.lead;
+    if (before == null) continue;
+    final quiet = p.quiet;
     final open = [
       for (final s in p.steps)
         if (!s.done && s.at != null && s.taskId != null) s,
     ];
     for (final (i, s) in open.indexed) {
-      final lead = s.at!.subtract(planHeadsUp);
-      // Starting in under 10 minutes: tell them now-ish rather than never.
+      if (quiet.contains(s.taskId)) continue;
+      final lead = s.at!.subtract(before);
+      // Starting sooner than that: tell them now-ish rather than never.
       final at = lead.isAfter(now) ? lead : now.add(const Duration(minutes: 1));
       if (!s.at!.isAfter(now)) continue;
       final next = i + 1 < open.length ? open[i + 1] : null;

@@ -20,6 +20,8 @@ import '../../app/router.dart' show AscentRoutes;
 import 'package:go_router/go_router.dart';
 import '../../core/buddy/buddy_answer.dart';
 import '../../core/buddy/buddy_phone_session.dart';
+import '../../core/buddy/day_state.dart';
+import 'day_check.dart';
 import '../../core/buddy/local_planner.dart';
 import '../../core/buddy/plan_record.dart';
 import '../../core/providers/database_provider.dart';
@@ -34,6 +36,7 @@ import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/live_rotator.dart';
 import 'buddy_look.dart';
 import 'buddy_plan_views.dart';
+import 'your_plans_screen.dart';
 import 'buddy_pulse_card.dart';
 import 'buddy_quick_add.dart';
 
@@ -95,6 +98,11 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
 
   Future<void> _send(BuddyConversation c, String text) async {
     if (text.trim().isEmpty || _busy) return;
+    // "Down with fever" clears the day first, then Buddy answers.
+    if (feelingIn(text) case final kind?) {
+      await takeDayOff(context, kind);
+      if (!mounted) return;
+    }
     AscentHaptics.lightImpact();
     _input.clear();
     setState(() {
@@ -149,6 +157,19 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     AscentHaptics.lightImpact();
     _session.say(BuddyTurn.user(said));
     _toEnd();
+    if (feelingIn(said) case final kind?) {
+      final row = await takeDayOff(context, kind);
+      if (!mounted) return;
+      _session.say(
+        BuddyTurn.assistant(
+          '**${restTitle(kind, ref.read(userProfileStreamProvider).value?.name ?? '')}**'
+          '\n\n${restDetail(kind, row.movedTasks.length)} '
+          'Tell me on Home when you feel better and I’ll replan.',
+        ),
+      );
+      _toEnd();
+      return;
+    }
     if (isBuddyQuestion(said)) {
       // On the phone, Buddy answers about today; it never files a question
       // away as a thought.
@@ -275,6 +296,12 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
           : 'Your buddy',
       backgroundColor: Colors.transparent,
       actions: [
+        AscentButton.icon(
+          key: const ValueKey('buddy_plans'),
+          icon: AppIcons.eventNote,
+          tooltip: 'Your plans',
+          onPressed: () => context.push(yourPlansRoute),
+        ),
         AscentButton.icon(
           key: const ValueKey('buddy_commands'),
           icon: AppIcons.bolt,
@@ -490,9 +517,11 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
 
   /// What's next once a plan is in your day.
   Widget _afterAdd({
+    required String? plan,
     required VoidCallback onPlanTomorrow,
     required VoidCallback onNewPlan,
   }) => BuddyAfterAdd(
+    onSeePlan: plan == null ? null : () => context.push(planRoute(plan)),
     onSeeDay: () => context.go(AscentRoutes.things),
     onPlanTomorrow: onPlanTomorrow,
     onNewPlan: onNewPlan,
@@ -560,6 +589,10 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
                 },
               if (added)
                 _afterAdd(
+                  plan: switch (_session.added[_session.lastAdded]) {
+                    {'plan': final String id} => id,
+                    _ => null,
+                  },
                   onPlanTomorrow: () => _startLocal('Plan tomorrow'),
                   onNewPlan: _session.end,
                 )
@@ -609,6 +642,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
         },
       if (!_busy && latest != null && c.isApplied(latest.planId!))
         _afterAdd(
+          plan: c.savedPlan(latest.planId!),
           onPlanTomorrow: () => _send(c, 'Plan tomorrow'),
           onNewPlan: () async {
             await c.reset();
@@ -885,7 +919,6 @@ class _ConnectState extends ConsumerState<_Connect> {
         AscentButton.primary(
           key: const ValueKey('buddy_connect_save'),
           label: 'Connect',
-          icon: AppIcons.check,
           expanded: true,
           loading: _saving,
           onPressed: _saving ? null : _save,
@@ -1185,6 +1218,7 @@ class _RecordStrip extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           LiveRotator(
+            onOpen: (_) => context.push(yourPlansRoute),
             children: [
               for (final l in lines)
                 LiveFact(

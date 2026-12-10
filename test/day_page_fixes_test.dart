@@ -33,7 +33,7 @@ void main() {
       for (final path in [
         '/home',
         '/things',
-        '/today',
+        '/your-plans',
         '/reminders',
         '/calendar',
         '/plans',

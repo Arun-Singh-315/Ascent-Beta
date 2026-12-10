@@ -124,7 +124,6 @@ class HomePromiseSection extends ConsumerWidget {
               AscentButton.tonal(
                 key: const ValueKey('promise_check_all'),
                 label: 'Check in all $open',
-                icon: AppIcons.doneAll,
                 expanded: true,
                 onPressed: () => showCheckInAll(context),
               ),

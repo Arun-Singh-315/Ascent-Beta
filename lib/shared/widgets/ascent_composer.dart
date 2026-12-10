@@ -180,8 +180,8 @@ class _AscentComposerState extends State<AscentComposer> {
       ? GlassChrome(borderRadius: BorderRadius.circular(24), child: field)
       : field;
 
-  /// The coloured edge: a 1 px gradient ring around the field, glowing
-  /// softly while it has focus.
+  /// The coloured edge: a matte 1 px ring around the field, at half strength
+  /// until it has focus. No glow.
   Widget _maybeEdge(Widget field, bool focused) {
     final edge = widget.edge;
     if (edge == null || edge.isEmpty) return field;
@@ -192,15 +192,11 @@ class _AscentComposerState extends State<AscentComposer> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(25),
         gradient: LinearGradient(
-          colors: edge.length == 1 ? [edge.first, edge.first] : edge,
+          colors: [
+            for (final c in edge.length == 1 ? [edge.first, edge.first] : edge)
+              c.withValues(alpha: focused ? 1 : .55),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: edge.first.withValues(alpha: focused ? .28 : .12),
-            blurRadius: focused ? 18 : 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: field,
     );

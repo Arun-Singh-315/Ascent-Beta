@@ -20,7 +20,7 @@ class ReminderNotificationCopy {
 
   String bodyFor(String destination) {
     if (redacted) return 'Ascent is locked · Tap to unlock';
-    if (destination.startsWith('/today')) {
+    if (destination.startsWith('/things')) {
       return '🎯 Time to focus · Tap to start this activity';
     }
     if (destination.startsWith('/hydration')) {

@@ -72,6 +72,19 @@ class LivePlan {
     return null;
   }
 
+  /// How long before each step its heads-up comes (10 min unless changed on
+  /// the plan's page); null when they're off.
+  Duration? get lead => switch (receipt['lead']) {
+    final int m when m < 0 => null,
+    final int m => Duration(minutes: m),
+    _ => const Duration(minutes: 10),
+  };
+
+  /// Steps that get no heads-up.
+  Set<int> get quiet => {
+    for (final id in (receipt['quiet'] as List? ?? const [])) id as int,
+  };
+
   Map<String, dynamic> get plan =>
       Map<String, dynamic>.from(jsonDecode(row.plan) as Map);
   Map<String, dynamic> get receipt =>
@@ -224,6 +237,25 @@ extension PlanMoves on BuddyPlans {
     );
   }
 
+  /// Takes the skip off [ids] in plan [id] (a rest day that was undone).
+  Future<void> unskipSteps(String id, Set<int> ids) async {
+    final row = await (db.select(
+      db.buddyPlanTable,
+    )..where((p) => p.id.equals(id))).getSingleOrNull();
+    if (row == null || ids.isEmpty) return;
+    final receipt = Map<String, dynamic>.from(jsonDecode(row.receipt) as Map);
+    receipt['skipped'] = [
+      for (final s in (receipt['skipped'] as List? ?? const []))
+        if (!ids.contains(s)) s,
+    ];
+    await (db.update(db.buddyPlanTable)..where((p) => p.id.equals(id))).write(
+      BuddyPlanTableCompanion(
+        receipt: Value(jsonEncode(receipt)),
+        updatedAt: Value(clock()),
+      ),
+    );
+  }
+
   /// The lengths they settled on in recent plans (lowercase title →
   /// minutes; the latest plan wins). Learned from what they actually added,
   /// so their changes on the card count.
@@ -356,7 +388,7 @@ LivePlan? nowPlan(List<LivePlan> plans, DateTime now) {
 bool isRecap(LivePlan plan, DateTime now) =>
     plan.finished || !plan.endsAt.isAfter(now);
 
-/// Ids of to-dos that belong to a plan, for the plan mark in Things.
+/// Titles of to-dos that belong to a plan, for the plan mark in Things.
 final buddyPlanTaskIdsProvider = Provider.autoDispose<Map<int, String>>((ref) {
   final plans = ref.watch(buddyLivePlansProvider).value ?? const [];
   return {

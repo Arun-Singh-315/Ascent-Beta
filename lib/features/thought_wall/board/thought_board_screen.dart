@@ -612,8 +612,14 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   }
 
   /// The "More" menu. [single] adds the actions that only make sense for one
-  /// thought (pin, copy, bullet style).
-  Future<void> _more(List<Thought> picked, {bool single = false}) async {
+  /// thought (pin, copy, bullet style). [onCard] means it was opened from a
+  /// card that already shows To-do, so the menu leaves it out: it only holds
+  /// what isn't on the card.
+  Future<void> _more(
+    List<Thought> picked, {
+    bool single = false,
+    bool onCard = false,
+  }) async {
     final db = ref.read(databaseProvider);
     if (_anyLocked(picked)) {
       AscentSnackBar.error(
@@ -628,6 +634,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         ? parseThoughtLines(displayContent(t.content).trim())
         : const <ThoughtLine>[];
     final ticks = lines.where((l) => l.isItem).length;
+    final todoOnCard = onCard && PalaceCard.offersTodo(t, DateTime.now());
     final action = await showAscentActionMenu<String>(
       context: context,
       title: single ? 'This thought' : '${picked.length} thoughts',
@@ -637,16 +644,12 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             'pin',
             t.isPinned ? 'Unpin' : 'Pin to top',
             AppIcons.pushPin,
-            group: 'Keep',
+            quick: true,
           ),
         if (single)
-          const AscentAction('copy', 'Copy text', AppIcons.copy, group: 'Keep'),
-        const AscentAction(
-          'move',
-          'Move to space',
-          AppIcons.folder,
-          group: 'Organise',
-        ),
+          const AscentAction('copy', 'Copy', AppIcons.copy, quick: true),
+        const AscentAction('move', 'Move', AppIcons.folder, quick: true),
+        const AscentAction('share', 'Share', AppIcons.share, quick: true),
         if (picked.length > 1)
           const AscentAction(
             'merge',
@@ -668,12 +671,13 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             AppIcons.contentPaste,
             group: 'Organise',
           ),
-        const AscentAction(
-          'todo',
-          'To-do',
-          AppIcons.addTask,
-          group: 'Turn into',
-        ),
+        if (!todoOnCard)
+          const AscentAction(
+            'todo',
+            'To-do',
+            AppIcons.addTask,
+            group: 'Turn into',
+          ),
         const AscentAction(
           'reminder',
           'Reminder',
@@ -694,19 +698,23 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             AppIcons.playlistAdd,
             group: 'Turn into',
           ),
-        if (single) ...[
-          const AscentAction(
-            'bullets_todo',
-            'Every line as a checklist',
-            AppIcons.radioButtonUnchecked,
-            group: 'Look',
-          ),
-          const AscentAction(
-            'bullets_plain',
-            'A plain list',
-            AppIcons.formatListBulleted,
-            group: 'Look',
-          ),
+        // How its lines look: only the looks it doesn't have already, and
+        // only when there is more than one line.
+        if (single && (lines.length >= 2 || t.bulletStyle != null)) ...[
+          if (t.bulletStyle != BulletStyle.todo.storage)
+            const AscentAction(
+              'bullets_todo',
+              'Every line as a checklist',
+              AppIcons.radioButtonUnchecked,
+              group: 'Look',
+            ),
+          if (t.bulletStyle != BulletStyle.bullet.storage)
+            const AscentAction(
+              'bullets_plain',
+              'A plain list',
+              AppIcons.formatListBulleted,
+              group: 'Look',
+            ),
           if (t.bulletStyle != null)
             const AscentAction(
               'bullets_default',
@@ -715,7 +723,6 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
               group: 'Look',
             ),
         ],
-        const AscentAction('share', 'Share', AppIcons.share, group: 'Share'),
         const AscentAction(
           'delete',
           'Delete',
@@ -1098,7 +1105,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         onDone: () => toggleThoughtDone(context, ref, t),
         onEdit: () => DropThoughtSheet.show(context, existingThought: t),
         onArchive: () => archiveThoughtsWithUndo(context, ref, [t]),
-        onMore: () => _more([t], single: true),
+        onMore: () => _more([t], single: true, onCard: true),
         onBring: earlier ? () => _bring([t]) : null,
         onMakeTodo: () => convertThoughtWithQuickAdd(context, ref, t),
       );

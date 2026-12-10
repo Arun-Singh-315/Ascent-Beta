@@ -9,8 +9,9 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
-import '../../../app/router.dart' show AscentRoutes;
 import '../../../core/buddy/buddy_plans.dart';
+import '../../../core/buddy/day_state.dart';
+import '../../buddy/day_check.dart';
 import '../v7/home_buddy_v7.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
@@ -20,6 +21,7 @@ import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../model/home_day_provider.dart';
 import '../v7/home_region.dart';
+import '../../buddy/your_plans_screen.dart';
 import '../../today/add_activity_sheet.dart';
 import 'activity_row_item.dart';
 export '../model/now_focus.dart';
@@ -121,6 +123,8 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
     );
 
     final now = DateTime.now();
+    final day = ref.watch(dayPictureProvider).value;
+    final check = day == null ? null : _dayCheck(context, day, focus, now);
     final body = _OnNavy(
       onNavy: widget.onNavy,
       child: AnimatedSwitcher(
@@ -145,33 +149,36 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
         ),
         child: KeyedSubtree(
           key: ValueKey(
-            '${focus.kind}-${focus.activity?.id}-${focus.reminder?.id}',
+            check?.$1 ??
+                '${focus.kind}-${focus.activity?.id}-${focus.reminder?.id}',
           ),
-          child: switch (focus.kind) {
-            NowFocusKind.session => _SessionNow(onNavy: widget.onNavy),
-            NowFocusKind.overdueReminder => _reminderNow(context, focus),
-            NowFocusKind.activity => _activityNow(context, focus, now),
-            NowFocusKind.allDone => _NowShell(
-              eyebrow: 'All done',
-              tone: _Tone.success,
-              title: 'Everything for today is done',
-              meta: 'Add something else, or enjoy the time.',
-              primary: _quiet(
-                'Add something',
-                () => AddActivitySheet.show(context),
-              ),
-            ),
-            NowFocusKind.empty => _NowShell(
-              eyebrow: 'Now',
-              tone: _Tone.action,
-              title: 'Your day is wide open',
-              meta: 'Add one thing and it waits here for you.',
-              primary: _main(
-                'Plan your day',
-                () => AddActivitySheet.show(context),
-              ),
-            ),
-          },
+          child:
+              check?.$2 ??
+              switch (focus.kind) {
+                NowFocusKind.session => _SessionNow(onNavy: widget.onNavy),
+                NowFocusKind.overdueReminder => _reminderNow(context, focus),
+                NowFocusKind.activity => _activityNow(context, focus, now),
+                NowFocusKind.allDone => _NowShell(
+                  eyebrow: 'All done',
+                  tone: _Tone.success,
+                  title: 'Everything for today is done',
+                  meta: 'Add something else, or enjoy the time.',
+                  primary: _quiet(
+                    'Add something',
+                    () => AddActivitySheet.show(context),
+                  ),
+                ),
+                NowFocusKind.empty => _NowShell(
+                  eyebrow: 'Now',
+                  tone: _Tone.action,
+                  title: 'Your day is wide open',
+                  meta: 'Add one thing and it waits here for you.',
+                  primary: _main(
+                    'Plan your day',
+                    () => AddActivitySheet.show(context),
+                  ),
+                ),
+              },
         ),
       ),
     );
@@ -188,6 +195,84 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [body, plan, const SizedBox(height: 10), const _DayRail()],
+      ),
+    );
+  }
+
+  /// When the day isn't going to plan, Now stops pointing at what's overdue
+  /// and asks about the person instead: a rest day, a run of missed things,
+  /// or the morning after a sick day. A running session and medicine that is
+  /// due still come first.
+  (String, Widget)? _dayCheck(
+    BuildContext context,
+    DayPicture day,
+    NowFocus focus,
+    DateTime now,
+  ) {
+    if (focus.kind == NowFocusKind.session) return null;
+    if (focus.activity?.sourceType == 'medicine' && !focus.isLater) return null;
+    final name = ref.watch(userProfileStreamProvider).value?.name ?? '';
+    if (day.resting) {
+      final kind = day.state!.what;
+      final n = day.state!.movedTasks.length;
+      return (
+        'rest-${kind.name}',
+        _NowShell(
+          eyebrow: 'Rest day',
+          tone: _Tone.success,
+          title: restTitle(kind, name),
+          meta: [kind.label, if (n > 0) '$n moved to tomorrow'].join(' · '),
+          primary: _main(
+            kind.isSick || kind == DayKind.tired
+                ? 'I feel better'
+                : 'Start my day',
+            _busy ? null : () => _run(() => replanDay(context, better: true)),
+          ),
+        ),
+      );
+    }
+    if (day.askBetter(now)) {
+      final kind = day.before!.what;
+      return (
+        'better',
+        _NowShell(
+          eyebrow: 'Checking in',
+          tone: _Tone.action,
+          title: 'Feeling better today?',
+          meta: 'Take it slow. Anything can wait.',
+          primary: _main(
+            'Much better',
+            _busy
+                ? null
+                : () => _run(() => ref.read(dayStatesProvider).answer()),
+          ),
+          secondary: _quiet(
+            'Still unwell',
+            _busy ? null : () => _run(() => takeDayOff(context, kind)),
+          ),
+        ),
+      );
+    }
+    final slip = day.slip(now);
+    if (slip == null) return null;
+    return (
+      'slip',
+      _NowShell(
+        eyebrow: 'Checking in',
+        tone: _Tone.soon,
+        title: day.lastSign == null && now.hour < 14
+            ? 'Slow start today?'
+            : 'Is everything okay?',
+        meta: '${slip.line} Plan reminders are paused.',
+        metaLines: 2,
+        primary: _main(
+          'Replan from now',
+          _busy ? null : () => _run(() => replanDay(context)),
+        ),
+        secondary: _quiet(
+          'Not today',
+          _busy ? null : () => _run(() => askAboutDay(context)),
+        ),
       ),
     );
   }
@@ -392,6 +477,7 @@ class _NowShell extends StatelessWidget {
     required this.primary,
     this.secondary,
     this.meta,
+    this.metaLines = 1,
     this.countdown,
     this.progress,
     this.next,
@@ -405,6 +491,7 @@ class _NowShell extends StatelessWidget {
   final _Tone tone;
   final String title;
   final String? meta;
+  final int metaLines;
   final (String, String)? countdown;
   final TodayActivityItem? next;
   final Widget primary;
@@ -458,7 +545,7 @@ class _NowShell extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         meta!,
-                        maxLines: 1,
+                        maxLines: metaLines,
                         overflow: TextOverflow.ellipsis,
                         style: AscentTextStyles.meta.copyWith(color: quiet),
                       ),
@@ -498,25 +585,29 @@ class _NowShell extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              primary,
-              if (secondary != null) ...[const SizedBox(width: 6), secondary!],
-              const SizedBox(width: 8),
-              Expanded(
-                child: next == null
-                    ? const SizedBox.shrink()
-                    : Text(
-                        thenLabel(next!, DateTime.now(), _time),
-                        key: const ValueKey('home_now_then'),
-                        maxLines: 1,
-                        textAlign: TextAlign.end,
-                        overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.meta.copyWith(color: quiet),
-                      ),
-              ),
-            ],
-          ),
+          if (next == null)
+            Wrap(spacing: 6, children: [primary, ?secondary])
+          else
+            Row(
+              children: [
+                primary,
+                if (secondary != null) ...[
+                  const SizedBox(width: 6),
+                  secondary!,
+                ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    thenLabel(next!, DateTime.now(), _time),
+                    key: const ValueKey('home_now_then'),
+                    maxLines: 1,
+                    textAlign: TextAlign.end,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.meta.copyWith(color: quiet),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
@@ -792,8 +883,8 @@ String _titleCase(String s) => s
     .join(' ');
 
 /// The plan made with Buddy that is under way (or next today): how far
-/// along it is and what's next. Tapping opens Buddy. Nothing when there's
-/// no plan.
+/// along it is and what's next. Tapping opens the plan's own page. Nothing
+/// when there's no plan.
 class HomePlanStrip extends ConsumerWidget {
   const HomePlanStrip({super.key, this.clock});
 
@@ -827,7 +918,7 @@ class HomePlanStrip extends ConsumerWidget {
                   child: GestureDetector(
                     key: const ValueKey('home_plan_strip'),
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => context.push(AscentRoutes.buddy),
+                    onTap: () => context.push(planRoute(plan.id)),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 44),
                       child: Column(

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/buddy/buddy_answer.dart';
+import '../../core/buddy/day_state.dart';
 import '../../core/features/feature_registry.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/notifications/reminder_alert_sync.dart';
@@ -52,6 +53,7 @@ String? buddyQuickPreview(WidgetRef ref, String said, String name) {
   final text = said.trim();
   if (text.length < 3) return null;
   if (buddyPlanAsk.hasMatch(text)) return 'Opens $name to plan it together';
+  if (feelingIn(text) != null) return 'Makes today a rest day';
   if (isBuddyQuestion(text)) return 'Ask $name';
   final now = DateTime.now();
   final drafts = cardDrafts(

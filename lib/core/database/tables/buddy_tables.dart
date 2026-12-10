@@ -60,3 +60,32 @@ class BuddyPlanTable extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// How one day went when it didn't go to plan: a rest day (fever, tired,
+/// something came up) or "I'm on it". One row per day, kept so the calendar
+/// remembers. Sync-ready per CLAUDE.md §7.
+@DataClassName('DayStateRow')
+class DayStateTable extends Table {
+  @override
+  String get tableName => 'day_states';
+  TextColumn get id => text()();
+
+  /// Local midnight of the day it is about.
+  DateTimeColumn get day => dateTime()();
+
+  /// A `DayKind` name: fever, unwell, tired, busy, off or ok.
+  TextColumn get kind => text()();
+
+  /// What was moved off the day (JSON: tasks as id → original time, plans as
+  /// plan id → step ids), so it can come back.
+  TextColumn get moved => text().withDefault(const Constant('{}'))();
+
+  /// When they said they feel better and started the day again.
+  DateTimeColumn get endedAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

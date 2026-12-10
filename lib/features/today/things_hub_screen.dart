@@ -25,6 +25,7 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/ascent_spotlight.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/glass_surface.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
@@ -85,6 +86,27 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
   /// The list as last built, for "Share this day".
   ThingsDay? _lastView;
 
+  /// The item a tap elsewhere asked for, until it has been lit.
+  String? _lit;
+  final _dayScroll = ScrollController();
+
+  /// Set once the lit row is built (it may be far down a lazy list).
+  bool _litBuilt = false;
+
+  bool _isLit(TodayActivityItem a) =>
+      _lit != null && (a.id == _lit || '${a.linkedTaskId}' == _lit);
+
+  Widget _spot(TodayActivityItem a, Widget child) {
+    if (!_isLit(a)) return child;
+    _litBuilt = true;
+    return AscentSpotlight(
+      key: ValueKey('things_lit_${a.id}'),
+      on: true,
+      onDone: () => setState(() => _lit = null),
+      child: child,
+    );
+  }
+
   /// Medicine times opened to show each dose.
   final _openMedicine = <String>{};
 
@@ -120,12 +142,15 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
 
   @override
   void dispose() {
+    _dayScroll.dispose();
     _searchController.dispose();
     _composerFocusNode.dispose();
     _weeks.dispose();
     super.dispose();
   }
 
+  /// A tap elsewhere asked for one item: go to the day it is on, scroll to
+  /// it and light it for a second. Undated ones are lit in Someday.
   void _checkInitialFocus() {
     final focusId = widget.initialFocusId;
     if (focusId == null || focusId.isEmpty) return;
@@ -133,14 +158,43 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       if (!mounted) return;
       final activities = await ref.read(todayActivitiesProvider.future);
       if (!mounted) return;
-      if (!activities.any(
-        (a) => a.id == focusId || a.linkedTaskId.toString() == focusId,
-      )) {
-        AscentSnackBar.show(
-          context,
-          message: 'This activity is no longer pending. Here are your Things.',
-        );
+      final here = activities
+          .where((a) => a.id == focusId || '${a.linkedTaskId}' == focusId)
+          .firstOrNull;
+      if (here != null && isAnytimeThing(here)) {
+        if (here.status != TodayActivityStatus.done) {
+          return _openSomeday(light: here.id);
+        }
       }
+      if (here == null) {
+        final id = int.tryParse(focusId);
+        final task = id == null
+            ? null
+            : await ref.read(taskDaoProvider).getTaskById(id);
+        if (!mounted) return;
+        final day = task?.plannedDate;
+        if (task == null || task.isArchived || day == null) {
+          AscentSnackBar.show(
+            context,
+            message: task == null
+                ? 'This one was deleted. Here are your Things.'
+                : 'This one is finished. Here are your Things.',
+          );
+          return;
+        }
+        setState(() => _day = _d0(day));
+        if (_weeks.hasClients) _weeks.jumpToPage(_origin + _weekOffset(_day));
+      }
+      if (here?.sourceType == 'medicine') {
+        final at = here!.scheduledTime ?? here.plannedDate;
+        _openMedicine.add(MedicineEntry([here], at).slot);
+      }
+      setState(() => _lit = focusId);
+      // The day's list may still be loading.
+      for (var i = 0; i < 60 && mounted && _lastView == null; i++) {
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      if (mounted) await AscentSpotlight.reveal(_dayScroll, () => _litBuilt);
     });
   }
 
@@ -280,9 +334,9 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       MediaQuery.textScalerOf(context).scale(1) >= 1.45 ||
       MediaQuery.sizeOf(context).height < 600;
 
-  void _openSomeday() => Navigator.of(
+  void _openSomeday({String? light}) => Navigator.of(
     context,
-  ).push(MaterialPageRoute<void>(builder: (_) => const SomedayScreen()));
+  ).push(MaterialPageRoute<void>(builder: (_) => SomedayScreen(light: light)));
 
   void _openRoutines() => Navigator.of(
     context,
@@ -293,8 +347,9 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       context: context,
       title: 'Things',
       actions: const [
+        AscentAction('plans', 'Your plans', AppIcons.eventNote),
         AscentAction('share', 'Share this day', AppIcons.share),
-        AscentAction('routines', 'Routines and plans', AppIcons.repeat),
+        AscentAction('routines', 'Routines', AppIcons.repeat),
         AscentAction('calendar', 'Calendar', AppIcons.calendarMonth),
         AscentAction('reminders', 'Reminders', AppIcons.notificationsNone),
         AscentAction('history', 'History', AppIcons.history),
@@ -314,6 +369,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       return;
     }
     context.push(switch (pick) {
+      'plans' => '/your-plans',
       'calendar' => '/calendar',
       'reminders' => '/reminders',
       _ => '/history',
@@ -394,8 +450,9 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
           AscentButton.icon(
             key: const ValueKey('things_more_button'),
             icon: AppIcons.moreHoriz,
-            tooltip: 'Routines, calendar, reminders, history',
-            semanticLabel: 'More: routines, calendar, reminders and history',
+            tooltip: 'Plans, routines, calendar, reminders, history',
+            semanticLabel:
+                'More: plans, routines, calendar, reminders and history',
             onPressed: _moreMenu,
           ),
         ],
@@ -440,6 +497,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
                 extent: 20,
                 child: CustomScrollView(
                   key: const ValueKey('things_list'),
+                  controller: _dayScroll,
                   physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics(),
                   ),
@@ -611,14 +669,19 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
             : _time.format(e.at!).toLowerCase();
         return switch (e) {
           NowEntry() => _NowLine(at: e.at!),
-          ThingEntry(:final item) => _TimeRow(
-            time: label,
-            dot: t.action,
-            plan: item.linkedTaskId == null ? null : planned[item.linkedTaskId],
-            child: ThingsRow(
-              key: ValueKey('things_item_${item.id}'),
-              item: item,
-              showTime: false,
+          ThingEntry(:final item) => _spot(
+            item,
+            _TimeRow(
+              time: label,
+              dot: t.action,
+              plan: item.linkedTaskId == null
+                  ? null
+                  : planned[item.linkedTaskId],
+              child: ThingsRow(
+                key: ValueKey('things_item_${item.id}'),
+                item: item,
+                showTime: false,
+              ),
             ),
           ),
           ReminderEntry(:final reminder) => _TimeRow(
@@ -642,14 +705,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
           dot: t.care,
           child: InkWell(
             key: ValueKey('things_medicine_${e.slot}'),
-            onTap: () {
-              AscentHaptics.selectionClick();
-              setState(
-                () => open
-                    ? _openMedicine.remove(e.slot)
-                    : _openMedicine.add(e.slot),
-              );
-            },
+            onTap: () => context.push('/medicine'),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52),
               child: Row(
@@ -689,13 +745,19 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
                       ],
                     ),
                   ),
-                  Icon(
-                    open
+                  // The arrow shows the doses here, to tick them in place.
+                  AscentButton.icon(
+                    key: ValueKey('things_doses_${e.slot}'),
+                    icon: open
                         ? AppIcons.keyboardArrowUp
                         : AppIcons.keyboardArrowDown,
-                    color: t.labelTertiary,
+                    tooltip: open ? 'Hide doses' : 'Show doses',
+                    onPressed: () => setState(
+                      () => open
+                          ? _openMedicine.remove(e.slot)
+                          : _openMedicine.add(e.slot),
+                    ),
                   ),
-                  const SizedBox(width: 8),
                 ],
               ),
             ),
@@ -703,13 +765,16 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
         ),
         if (open)
           for (final d in e.doses)
-            _TimeRow(
-              time: '',
-              dot: Colors.transparent,
-              child: ThingsRow(
-                key: ValueKey('things_item_${d.id}'),
-                item: d,
-                showTime: false,
+            _spot(
+              d,
+              _TimeRow(
+                time: '',
+                dot: Colors.transparent,
+                child: ThingsRow(
+                  key: ValueKey('things_item_${d.id}'),
+                  item: d,
+                  showTime: false,
+                ),
               ),
             ),
       ],
@@ -1187,7 +1252,10 @@ class _NowLine extends StatelessWidget {
 
 /// To-dos with no date: pick them up when you have a moment.
 class SomedayScreen extends ConsumerStatefulWidget {
-  const SomedayScreen({super.key});
+  const SomedayScreen({super.key, this.light});
+
+  /// The item a tap elsewhere asked for; lit on arrival.
+  final String? light;
 
   @override
   ConsumerState<SomedayScreen> createState() => _SomedayScreenState();
@@ -1196,10 +1264,31 @@ class SomedayScreen extends ConsumerStatefulWidget {
 class _SomedayScreenState extends ConsumerState<SomedayScreen> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
+  final _scroll = ScrollController();
   bool _saving = false;
+  late String? _lit = widget.light;
+  bool _litBuilt = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_lit != null) AscentSpotlight.reveal(_scroll, () => _litBuilt);
+  }
+
+  Widget _row(TodayActivityItem a) {
+    final row = ThingsRow(key: ValueKey('things_item_${a.id}'), item: a);
+    if (a.id != _lit) return row;
+    _litBuilt = true;
+    return AscentSpotlight(
+      on: true,
+      onDone: () => setState(() => _lit = null),
+      child: row,
+    );
+  }
 
   @override
   void dispose() {
+    _scroll.dispose();
     _controller.dispose();
     _focus.dispose();
     super.dispose();
@@ -1264,12 +1353,10 @@ class _SomedayScreenState extends ConsumerState<SomedayScreen> {
                     )
                   : ListView.builder(
                       key: const ValueKey('things_someday_list'),
+                      controller: _scroll,
                       padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
                       itemCount: list.length,
-                      itemBuilder: (_, i) => ThingsRow(
-                        key: ValueKey('things_item_${list[i].id}'),
-                        item: list[i],
-                      ),
+                      itemBuilder: (_, i) => _row(list[i]),
                     ),
             ),
             SafeArea(

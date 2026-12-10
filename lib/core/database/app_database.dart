@@ -123,6 +123,7 @@ part 'daos/plan_dao.dart';
     PromiseTable,
     BuddyFollowUpTable,
     BuddyPlanTable,
+    DayStateTable,
     PromiseCheckInTable,
     TripTable,
     TripPersonTable,
@@ -183,7 +184,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 39;
+  int get schemaVersion => 40;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -496,7 +497,7 @@ class AppDatabase extends _$AppDatabase {
         ]) {
           await createTableSafely(t);
         }
-        await _createLookupIndexes();
+        // Indexes come once every table exists (the last step below).
       }
       if (from < 34) {
         // Automatic payments go into History on the day they happened.
@@ -543,6 +544,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 39) {
         // Plans made with Buddy and added to the day.
         await createTableSafely(buddyPlanTable);
+      }
+      if (from < 40) {
+        // Rest days: what a day was when it didn't go to plan.
+        await createTableSafely(dayStateTable);
         await _createLookupIndexes();
       }
     },
@@ -559,6 +564,7 @@ class AppDatabase extends _$AppDatabase {
       // a day's water and doses, and the history timeline.
       'CREATE INDEX IF NOT EXISTS tasks_planned_date ON tasks(planned_date)',
       'CREATE INDEX IF NOT EXISTS buddy_plans_starts_at ON buddy_plans(starts_at)',
+      'CREATE INDEX IF NOT EXISTS day_states_day ON day_states(day)',
       'CREATE INDEX IF NOT EXISTS reminders_scheduled_at ON reminders(scheduled_at)',
       'CREATE INDEX IF NOT EXISTS water_logs_date ON water_logs(date)',
       'CREATE INDEX IF NOT EXISTS medicine_logs_date ON medicine_logs(date_str)',

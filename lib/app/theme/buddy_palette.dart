@@ -31,16 +31,19 @@ abstract final class BuddyPalette {
 
   /// Top to bottom: morning sky, a breath of mint, warm peach.
   static const backdropLight = [
-    Color(0xFFDCEBFB),
-    Color(0xFFEAF5F3),
-    Color(0xFFFBEFE6),
+    Color(0xFFE6EDF5),
+    Color(0xFFEEF3F2),
+    Color(0xFFF5F0EB),
   ];
-  static const glowSky = Color(0xFF9CC7F2);
-  static const glowMint = Color(0xFF8FD8CF);
-  static const glowPeach = Color(0xFFFFC9A8);
+  static const glowSky = Color(0xFFB4CBE2);
+  static const glowMint = Color(0xFFB2D0CB);
+  static const glowPeach = Color(0xFFE6CDBD);
 
-  /// Buddy's own mark: sky to mint to peach (Home card, avatar).
-  static const mark = [Color(0xFF3F7FD6), Color(0xFF2E9C8F), Color(0xFFE58A5C)];
+  /// Buddy's field edge: dusty sky, sage and clay. Coloured but matte.
+  static const mark = [Color(0xFF6C8DB8), Color(0xFF6F9D96), Color(0xFFC39A84)];
+
+  /// Buddy's round mark: one flat, dusty blue. No gradient, no shine.
+  static const markFill = Color(0xFF5878A3);
 
   // ── Dark ───────────────────────────────────────────────────────────────────
   static const darkCanvas = Color(0xFF0F1624);

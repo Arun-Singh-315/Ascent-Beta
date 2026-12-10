@@ -167,6 +167,31 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('a card’s menu leaves out what the card already shows', (
+    tester,
+  ) async {
+    await setUpWith(_FakeVoice());
+    final id = await add('Call the bank');
+    await pump(tester);
+    await tester.tap(find.text('Call the bank'));
+    await settle(tester);
+    expect(find.byKey(ValueKey('card_todo_$id')), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('card_more_$id')));
+    await settle(tester);
+    final menu = find.byType(Dialog);
+    Finder inMenu(String s) =>
+        find.descendant(of: menu, matching: find.text(s));
+    for (final s in ['To-do', 'Done', 'Edit', 'Archive']) {
+      expect(inMenu(s), findsNothing, reason: s);
+    }
+    // One line has no list look to change.
+    expect(inMenu('A plain list'), findsNothing);
+    for (final s in ['Pin to top', 'Copy', 'Move', 'Share', 'Reminder']) {
+      expect(inMenu(s), findsOneWidget, reason: s);
+    }
+    await unmount(tester);
+  });
+
   testWidgets('split turns each line into its own thought, with Undo', (
     tester,
   ) async {

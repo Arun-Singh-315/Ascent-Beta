@@ -1067,9 +1067,9 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                                               ),
                                           onRecover: () =>
                                               _recoverMessage(actionData),
-                                          onOpenHub: () => context.push(
+                                          onOpenHub: () => context.open(
                                             actionData?['route'] as String? ??
-                                                '/today',
+                                                '/things',
                                           ),
                                         ),
                                       ),

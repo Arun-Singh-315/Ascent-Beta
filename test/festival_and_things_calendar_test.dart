@@ -114,7 +114,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Calendar'), findsOneWidget);
       expect(find.text('Reminders'), findsOneWidget);
-      expect(find.text('Routines and plans'), findsOneWidget);
+      expect(find.text('Routines'), findsOneWidget);
+      expect(find.text('Your plans'), findsOneWidget);
     });
 
     testWidgets('Reminders opens the one shared Calendar', (tester) async {

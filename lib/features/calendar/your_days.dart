@@ -7,7 +7,10 @@ import 'package:intl/intl.dart';
 import '../../app/app_navigation.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
+import '../../core/buddy/day_state.dart';
 import '../../core/database/app_database.dart';
+import '../../shared/widgets/ascent_snack_bar.dart';
+import '../buddy/day_check.dart';
 import '../../core/medicine/medicine_service.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/utils/human_time.dart';
@@ -270,6 +273,7 @@ class _YourDaysScreenState extends ConsumerState<YourDaysScreen> {
     final thoughts =
         ref.watch(calendarThoughtsProvider).value ?? const <Thought>[];
     final extras = ref.watch(dayExtrasProvider(_day)).value;
+    final rest = ref.watch(restDaysProvider).value ?? const {};
     final medicine = extras?.medicineTaskIds ?? const <int>{};
     _index(tasks, reminders, thoughts, medicine);
 
@@ -392,6 +396,7 @@ class _YourDaysScreenState extends ConsumerState<YourDaysScreen> {
                       selected: _day,
                       picked: _multi ? _picked : null,
                       marks: _marks,
+                      rest: rest,
                       onPick: _pick,
                     ),
                   ),
@@ -417,6 +422,7 @@ class _YourDaysScreenState extends ConsumerState<YourDaysScreen> {
                 reminders: reminders,
                 thoughts: thoughts,
                 extras: extras,
+                rest: rest[_key(_day)],
               ),
             ),
           ],
@@ -449,6 +455,7 @@ class _Grid extends StatelessWidget {
     required this.today,
     required this.selected,
     required this.marks,
+    required this.rest,
     required this.onPick,
     this.picked,
   });
@@ -458,6 +465,7 @@ class _Grid extends StatelessWidget {
   final int? month;
   final double cellH;
   final Map<int, _Marks> marks;
+  final Map<int, DayStateRow> rest;
   final ValueChanged<DateTime> onPick;
 
   @override
@@ -494,6 +502,7 @@ class _Grid extends StatelessWidget {
                             today: _same(d, today),
                             outside: month != null && d.month != month,
                             marks: marks[_key(d)],
+                            rest: rest[_key(d)]?.what,
                             onTap: () => onPick(d),
                           );
                         }(),
@@ -516,10 +525,14 @@ class _DayCell extends StatelessWidget {
     required this.outside,
     required this.marks,
     required this.onTap,
+    this.rest,
   });
   final DateTime day;
   final bool selected, today, outside;
   final _Marks? marks;
+
+  /// Why this was a rest day, when it was one.
+  final DayKind? rest;
   final VoidCallback onTap;
 
   @override
@@ -548,6 +561,7 @@ class _DayCell extends StatelessWidget {
           '${m.things} ${m.things == 1 ? 'thing' : 'things'}',
         if (m != null && m.reminders > 0)
           '${m.reminders} ${m.reminders == 1 ? 'reminder' : 'reminders'}',
+        if (rest != null) 'Rest day, ${rest!.label}',
       ].join(', '),
       excludeSemantics: true,
       child: InkWell(
@@ -564,7 +578,14 @@ class _DayCell extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: selected ? t.actionFill : Colors.transparent,
+                  // A rest day keeps a soft wash of its own.
+                  color: selected
+                      ? t.actionFill
+                      : rest == null
+                      ? Colors.transparent
+                      : (rest!.isSick ? t.care : t.think).withValues(
+                          alpha: .16,
+                        ),
                   shape: BoxShape.circle,
                   border: today && !selected
                       ? Border.all(color: t.action, width: 1.5)
@@ -617,12 +638,14 @@ class _DayAgenda extends StatelessWidget {
     required this.reminders,
     required this.thoughts,
     required this.extras,
+    this.rest,
   });
   final DateTime day;
   final List<Task> tasks;
   final List<Reminder> reminders;
   final List<Thought> thoughts;
   final DayExtras? extras;
+  final DayStateRow? rest;
 
   @override
   Widget build(BuildContext context) {
@@ -729,7 +752,7 @@ class _DayAgenda extends StatelessWidget {
                     : AppIcons.checkCircleOutline,
                 title: x.title,
                 done: x.actualCompletedDate != null,
-                onTap: () => context.open('/today?task=${x.id}'),
+                onTap: () => context.open('/things?focus=${x.id}'),
               ),
             ),
           for (final r in dayReminders)
@@ -807,12 +830,16 @@ class _DayAgenda extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        if (tiles.isEmpty)
+        if (rest != null) ...[
+          _RestRow(rest: rest!),
+          const SizedBox(height: 12),
+        ],
+        if (tiles.isEmpty && rest == null)
           Text(
             'Nothing on this day yet.',
             style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
           )
-        else
+        else if (tiles.isNotEmpty)
           Wrap(
             key: const ValueKey('days_summary'),
             spacing: 8,
@@ -979,15 +1006,117 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// Add to a day: a thing, an event (one or many days) or a reminder.
+/// The day's rest record ("Down with fever"): tap to change or remove it.
+class _RestRow extends ConsumerWidget {
+  const _RestRow({required this.rest});
+  final DayStateRow rest;
+
+  Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    final days = ref.read(dayStatesProvider);
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: rest.what.label,
+      actions: const [
+        AscentAction('change', 'Change the reason', AppIcons.edit),
+        AscentAction(
+          'remove',
+          'Not a rest day',
+          AppIcons.deleteOutline,
+          destructive: true,
+        ),
+      ],
+    );
+    if (pick == null || !context.mounted) return;
+    if (pick == 'change') {
+      final kind = await pickRestReason(context);
+      if (kind != null) await days.rename(rest.id, kind);
+      return;
+    }
+    final today = _same(rest.day, DateTime.now()) && rest.endedAt == null;
+    await days.remove(rest);
+    if (!context.mounted) return;
+    AscentSnackBar.undo(
+      context,
+      message: 'Rest day removed',
+      onUndo: () => today ? days.takeOff(rest.what) : days.restore(rest),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final kind = rest.what;
+    final n = rest.movedTasks.length;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: const ValueKey('days_rest'),
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _edit(context, ref),
+        child: Ink(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: t.separator),
+          ),
+          child: Row(
+            children: [
+              IconTile(
+                icon: restIcon(kind),
+                tint: kind.isSick ? t.care : t.think,
+                size: 30,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      kind.label,
+                      style: AscentTextStyles.label.copyWith(color: t.label),
+                    ),
+                    Text(
+                      [
+                        'Rest day',
+                        if (n > 0) '$n moved to the next day',
+                        if (rest.endedAt != null)
+                          'felt better at ${DateFormat('h:mm a').format(rest.endedAt!).toLowerCase()}',
+                      ].join(' · '),
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const RowChevron(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Add to a day: a thing, an event (one or many days), a reminder or a rest
+/// day.
 Future<void> _addOn(BuildContext context, DateTime day) async {
+  final today = _d0(DateTime.now());
   final pick = await showAscentActionMenu<String>(
     context: context,
     title: 'Add to ${DateFormat('EEE d MMM').format(day)}',
-    actions: const [
-      AscentAction('thing', 'Thing or activity', AppIcons.checkCircleOutline),
-      AscentAction('event', 'Event, one or more days', AppIcons.eventAvailable),
-      AscentAction('reminder', 'Reminder', AppIcons.notificationsNone),
+    actions: [
+      const AscentAction('thing', 'Thing or activity', AppIcons.addTask),
+      const AscentAction(
+        'event',
+        'Event, one or more days',
+        AppIcons.eventAvailable,
+      ),
+      const AscentAction('reminder', 'Reminder', AppIcons.notificationsNone),
+      // Today can be cleared; a past day is only noted.
+      if (!day.isAfter(today))
+        const AscentAction('rest', 'Rest day', AppIcons.spa),
     ],
   );
   if (!context.mounted || pick == null) return;
@@ -996,6 +1125,18 @@ Future<void> _addOn(BuildContext context, DateTime day) async {
       await AddActivitySheet.show(context, initialDate: day);
     case 'event':
       await showCalendarEventSheet(context, day);
+    case 'rest':
+      final days = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(dayStatesProvider);
+      final kind = await pickRestReason(context);
+      if (kind == null || !context.mounted) return;
+      if (_same(day, today)) {
+        await takeDayOff(context, kind);
+      } else {
+        await days.record(day, kind);
+      }
     case 'reminder':
       await showIOSReminderDialog(
         context,

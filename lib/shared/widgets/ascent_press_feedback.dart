@@ -110,24 +110,11 @@ class AscentDepth extends StatelessWidget {
             color: Color.alphaBlend(
               Colors.black.withValues(alpha: .35),
               color,
-            ).withValues(alpha: dark ? (down ? .30 : .55) : (down ? .18 : .34)),
-            blurRadius: down ? 3 : 12,
-            offset: Offset(0, down ? 1 : 5),
+            ).withValues(alpha: dark ? (down ? .20 : .35) : (down ? .10 : .18)),
+            blurRadius: down ? 2 : 8,
+            offset: Offset(0, down ? 1 : 3),
           ),
         ],
-      ),
-      foregroundDecoration: BoxDecoration(
-        shape: shape,
-        borderRadius: circle ? null : radius,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: down ? .04 : .16),
-            Colors.white.withValues(alpha: 0),
-          ],
-          stops: const [0, .55],
-        ),
       ),
       child: child,
     );

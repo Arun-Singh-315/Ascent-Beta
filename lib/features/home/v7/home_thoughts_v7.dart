@@ -1,3 +1,4 @@
+import '../../../shared/widgets/ascent_tick.dart';
 import '../../../core/services/haptics.dart';
 import '../../../shared/widgets/thought_rich_text.dart';
 import 'package:flutter/material.dart';
@@ -223,26 +224,7 @@ class _ThoughtText extends StatelessWidget {
                 ] else if (l.isItem) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
-                    child: Container(
-                      width: 12,
-                      height: 12,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: l.isDone ? t.success : Colors.transparent,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: l.isDone ? t.success : t.labelTertiary,
-                          width: 1.4,
-                        ),
-                      ),
-                      child: l.isDone
-                          ? AscentIcon(
-                              AscentGlyph.check,
-                              size: 8,
-                              color: t.onAction,
-                            )
-                          : null,
-                    ),
+                    child: AscentTick(done: l.isDone, size: 13),
                   ),
                   const SizedBox(width: 6),
                 ],

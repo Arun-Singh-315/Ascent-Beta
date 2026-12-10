@@ -105,10 +105,23 @@ enum FactKind { free, next, plan, record, water, dose, slipped, done }
 /// One fact for Buddy's live card on Home.
 @immutable
 class BuddyFact {
-  const BuddyFact(this.kind, this.text, {this.detail});
+  const BuddyFact(this.kind, this.text, {this.detail, String? route})
+    : _route = route;
   final FactKind kind;
   final String text;
   final String? detail;
+  final String? _route;
+
+  /// The screen it is about, at the very item when there is one.
+  String get route =>
+      _route ??
+      switch (kind) {
+        FactKind.dose => '/medicine',
+        FactKind.water => '/hydration',
+        FactKind.free => '/buddy',
+        FactKind.plan || FactKind.record => '/your-plans',
+        FactKind.slipped || FactKind.next || FactKind.done => '/things',
+      };
 }
 
 /// The facts Buddy's Home card turns through, most urgent first: a plan
@@ -118,11 +131,14 @@ List<BuddyFact> buddyFacts(
   BuddyPulse p, {
   String? planLine,
   String? planDetail,
+  String? planRoute,
   List<String> record = const [],
 }) {
   final out = <BuddyFact>[];
   if (planLine != null) {
-    out.add(BuddyFact(FactKind.plan, planLine, detail: planDetail));
+    out.add(
+      BuddyFact(FactKind.plan, planLine, detail: planDetail, route: planRoute),
+    );
   }
   final slipped = p.slipped.length;
   if (slipped > 0) {
@@ -131,6 +147,7 @@ List<BuddyFact> buddyFacts(
         FactKind.slipped,
         '$slipped ${slipped == 1 ? 'thing' : 'things'} slipped by',
         detail: p.slipped.first.title,
+        route: '/things?focus=${p.slipped.first.id}',
       ),
     );
   }
@@ -162,6 +179,7 @@ List<BuddyFact> buddyFacts(
             'any time',
           if (open.length > 1) '${open.length - 1} more today',
         ].join(' · '),
+        route: '/things?focus=${n.id}',
       ),
     );
   } else if (p.today.isNotEmpty) {
