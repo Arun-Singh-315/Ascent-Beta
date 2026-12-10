@@ -124,7 +124,13 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
 
     final now = DateTime.now();
     final day = ref.watch(dayPictureProvider).value;
-    final check = day == null ? null : _dayCheck(context, day, focus, now);
+    // A running session comes first. Medicine that is due does too, with
+    // the question about the day right under it.
+    final medicine = focus.activity?.sourceType == 'medicine' && !focus.isLater;
+    final asked = day == null || focus.kind == NowFocusKind.session
+        ? null
+        : _dayCheck(context, day, now, under: medicine);
+    final check = medicine ? null : asked;
     final body = _OnNavy(
       onNavy: widget.onNavy,
       child: AnimatedSwitcher(
@@ -182,11 +188,24 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
         ),
       ),
     );
+    final under = _OnNavy(
+      onNavy: widget.onNavy,
+      child: AnimatedSize(
+        duration: Duration(
+          milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 320,
+        ),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: medicine && asked != null
+            ? asked.$2
+            : const SizedBox(width: double.infinity),
+      ),
+    );
     final plan = _OnNavy(onNavy: widget.onNavy, child: const HomePlanStrip());
     if (widget.onNavy) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [body, plan],
+        children: [body, under, plan],
       );
     }
     return HomeRegion(
@@ -194,23 +213,28 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [body, plan, const SizedBox(height: 10), const _DayRail()],
+        children: [
+          body,
+          under,
+          plan,
+          const SizedBox(height: 10),
+          const _DayRail(),
+        ],
       ),
     );
   }
 
   /// When the day isn't going to plan, Now stops pointing at what's overdue
   /// and asks about the person instead: a rest day, a run of missed things,
-  /// or the morning after a sick day. A running session and medicine that is
-  /// due still come first.
+  /// or the morning after a sick day. With [under] it is the smaller block
+  /// below medicine that is due, whose button stays the main one.
   (String, Widget)? _dayCheck(
     BuildContext context,
     DayPicture day,
-    NowFocus focus,
-    DateTime now,
-  ) {
-    if (focus.kind == NowFocusKind.session) return null;
-    if (focus.activity?.sourceType == 'medicine' && !focus.isLater) return null;
+    DateTime now, {
+    required bool under,
+  }) {
+    final main = under ? _quiet : _main;
     final name = ref.watch(userProfileStreamProvider).value?.name ?? '';
     if (day.resting) {
       final kind = day.state!.what;
@@ -218,11 +242,12 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
       return (
         'rest-${kind.name}',
         _NowShell(
+          under: under,
           eyebrow: 'Rest day',
           tone: _Tone.success,
           title: restTitle(kind, name),
           meta: [kind.label, if (n > 0) '$n moved to tomorrow'].join(' · '),
-          primary: _main(
+          primary: main(
             kind.isSick || kind == DayKind.tired
                 ? 'I feel better'
                 : 'Start my day',
@@ -236,11 +261,12 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
       return (
         'better',
         _NowShell(
+          under: under,
           eyebrow: 'Checking in',
           tone: _Tone.action,
           title: 'Feeling better today?',
           meta: 'Take it slow. Anything can wait.',
-          primary: _main(
+          primary: main(
             'Much better',
             _busy
                 ? null
@@ -258,14 +284,15 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
     return (
       'slip',
       _NowShell(
+        under: under,
         eyebrow: 'Checking in',
         tone: _Tone.soon,
         title: day.lastSign == null && now.hour < 14
             ? 'Slow start today?'
             : 'Is everything okay?',
         meta: '${slip.line} Plan reminders are paused.',
-        metaLines: 2,
-        primary: _main(
+        metaLines: 4,
+        primary: main(
           'Replan from now',
           _busy ? null : () => _run(() => replanDay(context)),
         ),
@@ -481,8 +508,12 @@ class _NowShell extends StatelessWidget {
     this.countdown,
     this.progress,
     this.next,
+    this.under = false,
   });
 
+  /// The smaller block below the main one: a hairline, then no eyebrow and
+  /// a quieter title.
+  final bool under;
   final String eyebrow;
 
   /// How far through its time block the focus is (0–1), drawn as a ring
@@ -520,9 +551,14 @@ class _NowShell extends StatelessWidget {
       container: true,
       label: '$eyebrow: $title',
       child: Column(
-        key: const ValueKey('home_now_card'),
+        key: ValueKey(under ? 'home_day_check' : 'home_now_card'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (under) ...[
+            const SizedBox(height: 12),
+            Container(height: 1, color: quiet.withValues(alpha: .22)),
+            const SizedBox(height: 12),
+          ],
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -530,16 +566,22 @@ class _NowShell extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      eyebrow.toUpperCase(),
-                      style: AscentTextStyles.eyebrow.copyWith(color: accent),
-                    ),
-                    const SizedBox(height: 3),
+                    if (!under) ...[
+                      Text(
+                        eyebrow.toUpperCase(),
+                        style: AscentTextStyles.eyebrow.copyWith(color: accent),
+                      ),
+                      const SizedBox(height: 3),
+                    ],
                     Text(
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AscentTextStyles.nowTitle.copyWith(color: ink),
+                      style:
+                          (under
+                                  ? AscentTextStyles.label
+                                  : AscentTextStyles.nowTitle)
+                              .copyWith(color: ink),
                     ),
                     if (meta != null) ...[
                       const SizedBox(height: 2),

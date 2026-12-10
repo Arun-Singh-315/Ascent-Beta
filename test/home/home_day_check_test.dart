@@ -28,6 +28,7 @@ void main() {
     bool dark = false,
     double width = 390,
     double scale = 1,
+    bool medicine = false,
   }) async {
     t.view.physicalSize = Size(width, 900);
     t.view.devicePixelRatio = 1;
@@ -44,7 +45,21 @@ void main() {
           databaseProvider.overrideWithValue(db),
           sharedPreferencesProvider.overrideWithValue(prefs),
           timeTrackingProvider.overrideWith(_Idle.new),
-          todayActivitiesProvider.overrideWith((ref) => Stream.value(const [])),
+          todayActivitiesProvider.overrideWith(
+            (ref) => Stream.value([
+              if (medicine)
+                TodayActivityItem(
+                  id: 'med',
+                  title: 'Vitamin D',
+                  categoryTag: 'Medicine',
+                  status: TodayActivityStatus.notStarted,
+                  elapsedSecondsToday: 0,
+                  sourceType: 'medicine',
+                  scheduledTime: now.subtract(const Duration(minutes: 5)),
+                  plannedDate: today,
+                ),
+            ]),
+          ),
           homeVisibleRemindersProvider.overrideWith((ref) => const []),
           userProfileStreamProvider.overrideWith((ref) => Stream.value(null)),
           buddyNowPlanProvider.overrideWith((ref) => null),
@@ -105,6 +120,45 @@ void main() {
       await unmount(t);
     });
   }
+
+  for (final (dark, width, scale) in [
+    (false, 390.0, 1.0),
+    (true, 320.0, 2.0),
+  ]) {
+    testWidgets('due medicine stays first, with the question under it, at '
+        '$width px × $scale', (t) async {
+      await pump(
+        t,
+        slipped,
+        dark: dark,
+        width: width,
+        scale: scale,
+        medicine: true,
+      );
+      final ask = find.byKey(const ValueKey('home_day_check'));
+      expect(ask, findsOneWidget);
+      expect(
+        t.getTopLeft(find.text('Vitamin D')).dy,
+        lessThan(t.getTopLeft(ask).dy),
+      );
+      expect(
+        find.descendant(of: ask, matching: find.text('Replan from now')),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Not today'));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('Down with fever'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await unmount(t);
+    });
+  }
+
+  testWidgets('medicine alone on a normal day asks nothing', (t) async {
+    await pump(t, DayPicture(day: today), medicine: true);
+    expect(find.text('Vitamin D'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_day_check')), findsNothing);
+    await unmount(t);
+  });
 
   testWidgets('a sick day wishes them well', (t) async {
     await pump(t, DayPicture(day: today, state: state(today, DayKind.fever)));
