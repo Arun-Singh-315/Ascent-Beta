@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,8 +9,7 @@ import 'package:ascent/features/vault/models/vault_item_model.dart';
 import 'package:ascent/features/vault/providers/vault_providers.dart';
 import 'package:ascent/features/vault/widgets/vault_home_preview.dart';
 import 'package:ascent/features/vault/widgets/vault_lock_view.dart';
-import 'package:ascent/features/vault/widgets/vault_item_card.dart';
-import 'package:ascent/features/vault/widgets/vault_item_editor_sheet.dart';
+import 'package:ascent/features/vault/widgets/vault_item_editor.dart';
 import 'package:ascent/features/vault/vault_screen.dart';
 import 'package:ascent/shared/widgets/glass_surface.dart';
 
@@ -146,8 +146,8 @@ void main() {
       await tester.pump();
 
       // Tap backspace
-      expect(find.byIcon(Icons.backspace_outlined), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.backspace_outlined));
+      expect(find.byIcon(AppIcons.backspace), findsOneWidget);
+      await tester.tap(find.byIcon(AppIcons.backspace));
       await tester.pump();
 
       // Enter remaining to reach 4 digits
@@ -192,45 +192,6 @@ void main() {
         }
       },
     );
-
-    testWidgets('VaultItemCard displays virtual card and ID styling', (
-      tester,
-    ) async {
-      final cardItem = VaultItem(
-        id: 1,
-        title: 'HDFC Regalia Gold',
-        subtitle: 'Visa · **** 4242',
-        category: VaultCategory.card,
-        fields: {
-          'cardholderName': 'ARUN VISEN',
-          'cardNumber': '4111424242424242',
-          'expiry': '12/28',
-          'cardBrand': 'Visa',
-        },
-        createdAt: DateTime(2026, 1, 1),
-        updatedAt: DateTime(2026, 1, 1),
-      );
-
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-          child: VaultItemCard(item: cardItem, onTap: () {}),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('HDFC Regalia Gold'), findsOneWidget);
-      expect(find.text('ARUN VISEN'), findsOneWidget);
-      expect(find.text('•••• •••• •••• 4242'), findsOneWidget);
-      expect(find.text('EXP: 12/28'), findsOneWidget);
-
-      // Tap reveal eye icon
-      await tester.tap(find.byIcon(Icons.visibility_outlined));
-      await tester.pump();
-
-      // Now revealed with spaced 4-digit formatting
-      expect(find.text('4111 4242 4242 4242'), findsOneWidget);
-    });
 
     testWidgets('VaultScreen displays locked view when session is locked', (
       tester,
@@ -281,37 +242,24 @@ void main() {
       },
     );
 
-    testWidgets(
-      'VaultItemEditorSheet validates inputs and rejects empty fields',
-      (tester) async {
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-            child: MaterialApp(
-              theme: AscentTheme.light(),
-              home: const Scaffold(
-                body: SingleChildScrollView(
-                  child: VaultItemEditorSheet(
-                    initialCategory: VaultCategory.card,
-                  ),
-                ),
-              ),
-            ),
+    testWidgets('Vault editor asks for the card number, not a title', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: MaterialApp(
+            theme: AscentTheme.light(),
+            home: const VaultItemEditor(initialCategory: VaultCategory.card),
           ),
-        );
-        await tester.pumpAndSettle();
-
-        // Tap Secure & Save to Vault with empty form
-        final saveBtn = find.text('Secure & Save to Vault');
-        expect(saveBtn, findsOneWidget);
-        await tester.ensureVisible(saveBtn);
-        await tester.tap(saveBtn);
-        await tester.pumpAndSettle();
-
-        // Both title and card number errors should trigger
-        expect(find.text('Title cannot be left empty'), findsOneWidget);
-        expect(find.text('Card number cannot be left empty'), findsOneWidget);
-      },
-    );
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('vault_save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter the card number'), findsOneWidget);
+      // The name is optional: it is made from what you type.
+      expect(find.textContaining('cannot be left empty'), findsNothing);
+    });
   });
 }

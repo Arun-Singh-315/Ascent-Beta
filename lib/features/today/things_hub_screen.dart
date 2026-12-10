@@ -1,40 +1,58 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
-import 'widgets/things_row.dart';
+import 'models/week_load.dart';
 import '../../app/theme/surface_tokens.dart';
-import '../../shared/widgets/scroll_edge_fade.dart';
-import '../../app/theme/home_design.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../app/theme/brand_palette.dart';
-import '../../app/theme/glass_theme.dart';
-import '../../app/theme/shared_control_tokens.dart';
+import '../../core/buddy/buddy_plans.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
+import '../../core/features/feature_registry.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/time_tracking_provider.dart';
+import '../../core/travel/travel_providers.dart';
+import '../../core/travel/travel_service.dart';
 import '../../shared/widgets/app_text_field.dart';
-import '../../shared/widgets/ascent_composer.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
+import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
-import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/ascent_spotlight.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/glass_surface.dart';
+import '../../shared/widgets/scroll_edge_fade.dart';
 import '../../shared/widgets/skeleton_shimmer.dart';
 import '../../shared/widgets/undo_snackbar.dart';
+import '../capture/capture_button.dart';
 import '../home/widgets/activity_composer.dart';
 import '../plans/widgets/home_plans_preview.dart';
-import 'add_activity_sheet.dart';
+import 'models/things_day.dart';
+import '../medicine/missed_doses.dart';
 import 'models/things_sections.dart';
 import 'screens/add_activity_screen.dart';
 import 'things_providers.dart';
-import '../../shared/widgets/group_header.dart';
-import '../capture/capture_button.dart';
+import 'widgets/things_row.dart';
+import '../../shared/share/share_out.dart';
 
-/// The planning hero (CLAUDE.md §5.2): Today · Upcoming · Anytime · Routines.
+DateTime _d0(DateTime t) => DateTime(t.year, t.month, t.day);
+bool _same(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+final _time = DateFormat('h:mm a');
+final _dueDay = DateFormat('d MMM');
+
+/// The planning hero (CLAUDE.md §5.2), kept simple: a strip of days and one
+/// list for the chosen day with everything that has a time (to-dos, timed
+/// activities, medicine, reminders) in time order, a Now line, "any time"
+/// things after it, and one add bar. Someday (no date) and Routines are a
+/// tap away; nothing else competes for the screen.
 class ThingsHubScreen extends ConsumerStatefulWidget {
   const ThingsHubScreen({
     super.key,
@@ -43,8 +61,8 @@ class ThingsHubScreen extends ConsumerStatefulWidget {
     this.initialMode,
   });
 
-  /// `today` (or legacy `now` / `done`), `upcoming`, `anytime`, `routines`
-  /// (or legacy `plans`).
+  /// Deep links: `upcoming` opens tomorrow, `anytime` opens Someday,
+  /// `routines` (or legacy `plans`) opens Routines; anything else is today.
   final String? initialTab;
   final String? initialFocusId;
   final String? initialMode;
@@ -54,16 +72,46 @@ class ThingsHubScreen extends ConsumerStatefulWidget {
 }
 
 class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
-  late ThingsSegment _segment = thingsSegmentForTab(widget.initialTab);
-  late bool _showCompleted = widget.initialTab == 'done';
+  final DateTime _today = _d0(DateTime.now());
+  late DateTime _day = widget.initialTab == 'upcoming'
+      ? _today.add(const Duration(days: 1))
+      : _today;
   late bool _wrapupMode = widget.initialMode == 'wrapup';
   String _query = '';
   bool _showSearch = false;
   bool _moving = false;
-  final FocusNode _composerFocusNode = FocusNode();
-  final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _anytimeController = TextEditingController();
-  bool _savingAnytime = false;
+  final _composerFocusNode = FocusNode();
+  final _searchController = TextEditingController();
+
+  /// The list as last built, for "Share this day".
+  ThingsDay? _lastView;
+
+  /// The item a tap elsewhere asked for, until it has been lit.
+  String? _lit;
+  final _dayScroll = ScrollController();
+
+  /// Set once the lit row is built (it may be far down a lazy list).
+  bool _litBuilt = false;
+
+  bool _isLit(TodayActivityItem a) =>
+      _lit != null && (a.id == _lit || '${a.linkedTaskId}' == _lit);
+
+  Widget _spot(TodayActivityItem a, Widget child) {
+    if (!_isLit(a)) return child;
+    _litBuilt = true;
+    return AscentSpotlight(
+      key: ValueKey('things_lit_${a.id}'),
+      on: true,
+      onDone: () => setState(() => _lit = null),
+      child: child,
+    );
+  }
+
+  /// Medicine times opened to show each dose.
+  final _openMedicine = <String>{};
+
+  static const _origin = 500;
+  late final _weeks = PageController(initialPage: _origin + _weekOffset(_day));
 
   static const _starters = [
     'Drink a glass of water',
@@ -71,20 +119,38 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
     'Plan tomorrow',
   ];
 
+  static DateTime _monday(DateTime d) =>
+      _d0(d).subtract(Duration(days: d.weekday - DateTime.monday));
+
+  int _weekOffset(DateTime d) =>
+      _monday(d).difference(_monday(_today)).inDays ~/ 7;
+
   @override
   void initState() {
     super.initState();
     _checkInitialFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      switch (widget.initialTab) {
+        case 'anytime':
+          _openSomeday();
+        case 'routines' || 'plans':
+          _openRoutines();
+      }
+    });
   }
 
   @override
   void dispose() {
+    _dayScroll.dispose();
     _searchController.dispose();
-    _anytimeController.dispose();
     _composerFocusNode.dispose();
+    _weeks.dispose();
     super.dispose();
   }
 
+  /// A tap elsewhere asked for one item: go to the day it is on, scroll to
+  /// it and light it for a second. Undated ones are lit in Someday.
   void _checkInitialFocus() {
     final focusId = widget.initialFocusId;
     if (focusId == null || focusId.isEmpty) return;
@@ -92,27 +158,61 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       if (!mounted) return;
       final activities = await ref.read(todayActivitiesProvider.future);
       if (!mounted) return;
-      if (!activities.any(
-        (a) => a.id == focusId || a.linkedTaskId.toString() == focusId,
-      )) {
-        AscentSnackBar.show(
-          context,
-          message: 'This activity is no longer pending. Here are your Things.',
-        );
+      final here = activities
+          .where((a) => a.id == focusId || '${a.linkedTaskId}' == focusId)
+          .firstOrNull;
+      if (here != null && isAnytimeThing(here)) {
+        if (here.status != TodayActivityStatus.done) {
+          return _openSomeday(light: here.id);
+        }
       }
+      if (here == null) {
+        final id = int.tryParse(focusId);
+        final task = id == null
+            ? null
+            : await ref.read(taskDaoProvider).getTaskById(id);
+        if (!mounted) return;
+        final day = task?.plannedDate;
+        if (task == null || task.isArchived || day == null) {
+          AscentSnackBar.show(
+            context,
+            message: task == null
+                ? 'This one was deleted. Here are your Things.'
+                : 'This one is finished. Here are your Things.',
+          );
+          return;
+        }
+        setState(() => _day = _d0(day));
+        if (_weeks.hasClients) _weeks.jumpToPage(_origin + _weekOffset(_day));
+      }
+      if (here?.sourceType == 'medicine') {
+        final at = here!.scheduledTime ?? here.plannedDate;
+        _openMedicine.add(MedicineEntry([here], at).slot);
+      }
+      setState(() => _lit = focusId);
+      // The day's list may still be loading.
+      for (var i = 0; i < 60 && mounted && _lastView == null; i++) {
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      if (mounted) await AscentSpotlight.reveal(_dayScroll, () => _litBuilt);
     });
   }
-
-  Color get _dueColor => context.glass.isDark
-      ? SharedControlColors.dueRedDark
-      : SharedControlColors.dueRed;
 
   // ---------------------------------------------------------------------------
   // Actions
   // ---------------------------------------------------------------------------
 
-  void _selectSegment(ThingsSegment segment) {
-    setState(() => _segment = segment);
+  void _pick(DateTime d) {
+    AscentHaptics.selectionClick();
+    setState(() => _day = _d0(d));
+    final page = _origin + _weekOffset(_day);
+    if (_weeks.hasClients && _weeks.page?.round() != page) {
+      _weeks.animateToPage(
+        page,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   void _toggleSearch() => setState(() {
@@ -136,7 +236,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
   }) async {
     if (_moving) return;
     setState(() => _moving = true);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final dao = ref.read(taskDaoProvider);
     try {
       final moved = await dao.moveManyToDay(taskIds, day);
@@ -162,20 +262,37 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
     }
   }
 
-  DateTime get _today {
-    final now = DateTime.now();
-    return DateTime(now.year, now.month, now.day);
+  /// "Let go" of an overdue pile: the to-dos move to Someday (no date),
+  /// out of today's way but not deleted. Undo puts every date back.
+  Future<void> _letGo(Iterable<int> taskIds) async {
+    if (_moving) return;
+    setState(() => _moving = true);
+    AscentHaptics.lightImpact();
+    final dao = ref.read(taskDaoProvider);
+    try {
+      final moved = await dao.letGoMany(taskIds);
+      if (!mounted || moved.isEmpty) return;
+      final n = moved.length;
+      showUndoSnackbar(
+        context,
+        message: 'Moved $n ${n == 1 ? 'thing' : 'things'} to Someday',
+        onUndo: () => dao.restoreExactDates(moved),
+      );
+    } catch (_) {
+      if (mounted) {
+        AscentSnackBar.error(
+          context,
+          message: 'Could not move. Nothing changed.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _moving = false);
+    }
   }
 
-  Future<void> _moveOverdueToToday(ThingsTodayView view) => _moveTasks(
-    view.movableOverdueTaskIds,
-    _today,
-    message: (n) => 'Moved $n ${n == 1 ? 'thing' : 'things'} to today',
-  );
-
-  Future<void> _carryOverToTomorrow(ThingsTodayView view) async {
+  Future<void> _carryOverToTomorrow(List<TodayActivityItem> pending) async {
     final ids = [
-      for (final a in [...view.overdue, ...view.today])
+      for (final a in pending)
         if (a.linkedTaskId != null && !a.isDailyStanding) a.linkedTaskId!,
     ];
     await _moveTasks(
@@ -186,51 +303,19 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
     if (mounted) setState(() => _wrapupMode = false);
   }
 
-  /// Empty-state starter: creates a real to-do for today, with Undo.
+  /// Empty-state starter: creates a real to-do for the day, with Undo.
   Future<void> _addStarter(String title) async {
     final dao = ref.read(taskDaoProvider);
     final id = await dao.insertTask(
-      TaskTableCompanion.insert(title: title, plannedDate: Value(_today)),
+      TaskTableCompanion.insert(title: title, plannedDate: Value(_day)),
     );
     if (!mounted) return;
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     showUndoSnackbar(
       context,
-      message: 'Added “$title” to today',
+      message: 'Added “$title”',
       onUndo: () => dao.deleteTask(id),
     );
-  }
-
-  /// Saves an undated thing for the Anytime list, with Undo.
-  Future<void> _addAnytime() async {
-    final title = _anytimeController.text.trim();
-    if (title.isEmpty || _savingAnytime) return;
-    if (title.length > 300) {
-      AscentSnackBar.error(context, message: 'Keep it under 300 characters.');
-      return;
-    }
-    setState(() => _savingAnytime = true);
-    final dao = ref.read(taskDaoProvider);
-    try {
-      final id = await dao.insertTask(TaskTableCompanion.insert(title: title));
-      if (!mounted) return;
-      HapticFeedback.lightImpact();
-      _anytimeController.clear();
-      showUndoSnackbar(
-        context,
-        message: 'Added “$title” to Anytime',
-        onUndo: () => dao.deleteTask(id),
-      );
-    } catch (_) {
-      if (mounted) {
-        AscentSnackBar.error(
-          context,
-          message: 'Could not save. Your text is still here.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _savingAnytime = false);
-    }
   }
 
   void _focusComposer() {
@@ -249,643 +334,786 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       MediaQuery.textScalerOf(context).scale(1) >= 1.45 ||
       MediaQuery.sizeOf(context).height < 600;
 
-  // ---------------------------------------------------------------------------
-  // Building blocks
-  // ---------------------------------------------------------------------------
+  void _openSomeday({String? light}) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => SomedayScreen(light: light)));
 
-  // The light list row: thousands of things scroll smoothly.
-  Widget _row(TodayActivityItem item) =>
-      ThingsRow(key: ValueKey('things_item_${item.id}'), item: item);
+  void _openRoutines() => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const RoutinesScreen()));
 
-  Widget _sectionHeader(
-    String title, {
-    Color? color,
-    int? count,
-    Widget? trailing,
-    Key? key,
-  }) {
-    final g = context.glass;
-    return Padding(
-      key: key,
-      padding: const EdgeInsets.fromLTRB(20, 20, 12, 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                count == null ? title : '$title · $count',
-                style: AscentTextStyles.sectionHeading.copyWith(
-                  color: color ?? g.ink,
-                ),
-              ),
-            ),
-          ),
-          ?trailing,
-        ],
-      ),
-    );
-  }
-
-  /// A grouped, rounded list of rows (CLAUDE.md §3.3).
-  Widget _group(List<TodayActivityItem> items, {Key? key}) {
-    final g = context.glass;
-    return SliverPadding(
-      key: key,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      sliver: SliverList.separated(
-        itemCount: items.length,
-        itemBuilder: (_, i) => _row(items[i]),
-        separatorBuilder: (_, _) => Divider(
-          height: 1,
-          thickness: .5,
-          indent: 46,
-          color: g.line.withValues(alpha: .6),
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _section(
-    String title,
-    List<TodayActivityItem> items, {
-    required String id,
-    Color? color,
-    Widget? trailing,
-  }) {
-    if (items.isEmpty) return const [];
-    return [
-      SliverToBoxAdapter(
-        child: _sectionHeader(
-          title,
-          color: color,
-          count: items.length,
-          trailing: trailing,
-          key: ValueKey('things_section_$id'),
-        ),
-      ),
-      _group(items, key: ValueKey('things_group_$id')),
-    ];
-  }
-
-  /// Today as one big card: sections by part of the day (and medicine
-  /// together), each with a tinted icon header and hairlines between, so
-  /// long lists stay readable and you can see at a glance what is where.
-  Widget _dayBoard(List<TodayActivityItem> items) {
-    final g = context.glass;
-    final parts = groupByDayPart(items);
-    Color tint(DayPart p) => switch (p) {
-      DayPart.morning => g.amber,
-      DayPart.afternoon => g.actionInk,
-      DayPart.evening => BrandPalette.pillarTint('mind', dark: g.isDark),
-      DayPart.anytime => g.inkMuted,
-      DayPart.medicine => BrandPalette.pillarTint('medicine', dark: g.isDark),
-    };
-    IconData icon(DayPart p) => switch (p) {
-      DayPart.morning => Icons.wb_twilight_rounded,
-      DayPart.afternoon => Icons.wb_sunny_outlined,
-      DayPart.evening => Icons.nightlight_outlined,
-      DayPart.anytime => Icons.all_inclusive_rounded,
-      DayPart.medicine => Icons.medication_outlined,
-    };
-    // Flat data, widgets built only for rows on screen (thousands of things
-    // stay smooth). The list card around the whole screen frames it.
-    final entries = <Object>[];
-    for (var i = 0; i < parts.length; i++) {
-      entries.add(parts[i]);
-      entries.addAll(parts[i].$2);
-    }
-    return SliverPadding(
-      key: const ValueKey('things_day_board'),
-      padding: const EdgeInsets.only(top: 4, bottom: 8),
-      sliver: SliverList.builder(
-        itemCount: entries.length,
-        itemBuilder: (context, i) {
-          final e = entries[i];
-          if (e is (DayPart, List<TodayActivityItem>)) {
-            return Padding(
-              key: ValueKey('things_part_${e.$1.name}'),
-              padding: EdgeInsets.fromLTRB(16, i == 0 ? 8 : 16, 12, 4),
-              child: GroupHeader(
-                icon: icon(e.$1),
-                tint: tint(e.$1),
-                title: e.$1.label,
-                count: e.$2.length,
-              ),
-            );
-          }
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: _row(e as TodayActivityItem),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _box(Widget child) => SliverToBoxAdapter(
-    child: Padding(padding: const EdgeInsets.all(16), child: child),
-  );
-
-  Widget _fill(Widget child) =>
-      SliverFillRemaining(hasScrollBody: false, child: child);
-
-  Widget _noMatches() => _box(
-    EmptyState.inline(
-      icon: Icons.search_off_rounded,
-      title: 'No things match “$_query”',
-      actionLabel: 'Clear search',
-      onAction: _clearSearch,
-    ),
-  );
-
-  Widget _summary(List<TodayActivityItem> items) {
-    final g = context.glass;
-    final done = items.where((a) => a.status == TodayActivityStatus.done);
-    final total = items.length;
-    if (total == 0) return const SizedBox.shrink();
-    final progress = (done.length / total).clamp(0.0, 1.0);
-    final left = total - done.length;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            left == 0
-                ? 'All done · ${done.length} completed'
-                : '$left left · ${done.length} done',
-            style: AscentTextStyles.supportingText.copyWith(color: g.inkMuted),
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 4,
-              backgroundColor: g.line.withValues(alpha: g.isDark ? .35 : .20),
-              color: progress == 1 ? context.doneInk : g.actionInk,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Segments
-  // ---------------------------------------------------------------------------
-
-  List<Widget> _todaySlivers(List<TodayActivityItem> items) {
-    final all = groupToday(items);
-    final view = ThingsTodayView(
-      overdue: all.overdue.where((a) => matchesThingsQuery(a, _query)).toList(),
-      today: all.today.where((a) => matchesThingsQuery(a, _query)).toList(),
-      completed: all.completed
-          .where((a) => matchesThingsQuery(a, _query))
-          .toList(),
-    );
-    final hasPending = all.overdue.isNotEmpty || all.today.isNotEmpty;
-
-    if (all.isEmpty && !items.any(isAnytimeThing)) {
-      return [
-        _fill(
-          EmptyState(
-            icon: Icons.check_circle_outline_rounded,
-            title: 'Your day is wide open',
-            subtitle:
-                'Add one thing you want to get done today. You can add a time or reminder whenever you like.',
-            actionLabel: 'Add your first thing',
-            onAction: _focusComposer,
-            starters: [
-              for (final title in _starters)
-                EmptyStarter(label: title, onTap: () => _addStarter(title)),
-            ],
-          ),
-        ),
-      ];
-    }
-    if (_query.isNotEmpty && view.isEmpty) return [_noMatches()];
-
-    return [
-      // Progress counts only what belongs to today, not Anytime things.
-      if (_query.isEmpty)
-        SliverToBoxAdapter(
-          child: _summary([...all.overdue, ...all.today, ...all.completed]),
-        ),
-      if (_wrapupMode && hasPending)
-        SliverToBoxAdapter(child: _buildWrapup(all)),
-      ..._section(
-        'Overdue',
-        view.overdue,
-        id: 'overdue',
-        color: _dueColor,
-        trailing: view.movableOverdueTaskIds.isEmpty
-            ? null
-            : AscentButton.ghost(
-                key: const ValueKey('things_move_overdue'),
-                label: 'Move all to today',
-                compact: true,
-                loading: _moving,
-                onPressed: () => _moveOverdueToToday(view),
-              ),
-      ),
-      if (view.today.isNotEmpty)
-        _dayBoard(view.today)
-      else if (_query.isEmpty && view.overdue.isEmpty)
-        _box(
-          EmptyState.inline(
-            icon: Icons.done_all_rounded,
-            title: all.completed.isEmpty
-                ? 'Nothing planned for today yet'
-                : 'All done for today',
-            actionLabel: 'Add a thing',
-            onAction: _focusComposer,
-          ),
-        ),
-      if (view.completed.isNotEmpty) ...[
-        SliverToBoxAdapter(child: _completedHeader(view.completed.length)),
-        if (_showCompleted || _query.isNotEmpty) ...[
-          _group(view.completed, key: const ValueKey('things_group_completed')),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: AscentButton.ghost(
-                label: 'Browse all history',
-                icon: Icons.history_rounded,
-                compact: true,
-                onPressed: () => context.push('/history'),
-              ),
-            ),
-          ),
-        ],
+  Future<void> _moreMenu() async {
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Things',
+      actions: const [
+        AscentAction('plans', 'Your plans', AppIcons.eventNote),
+        AscentAction('share', 'Share this day', AppIcons.share),
+        AscentAction('routines', 'Routines', AppIcons.repeat),
+        AscentAction('calendar', 'Calendar', AppIcons.calendarMonth),
+        AscentAction('reminders', 'Reminders', AppIcons.notificationsNone),
+        AscentAction('history', 'History', AppIcons.history),
       ],
-    ];
-  }
-
-  Widget _completedHeader(int count) {
-    final g = context.glass;
-    final open = _showCompleted || _query.isNotEmpty;
-    return Semantics(
-      button: true,
-      expanded: open,
-      excludeSemantics: true,
-      label: 'Completed, $count ${count == 1 ? 'thing' : 'things'}',
-      child: InkWell(
-        key: const ValueKey('things_completed_toggle'),
-        onTap: _query.isNotEmpty
-            ? null
-            : () {
-                HapticFeedback.selectionClick();
-                setState(() => _showCompleted = !_showCompleted);
-              },
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 16, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Completed · $count',
-                    style: AscentTextStyles.sectionHeading.copyWith(
-                      color: g.inkMuted,
-                    ),
-                  ),
-                ),
-                AnimatedRotation(
-                  turns: open ? .5 : 0,
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-                  child: Icon(
-                    Icons.expand_more_rounded,
-                    color: g.inkMuted,
-                    size: 22,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
-  }
-
-  List<Widget> _upcomingSlivers() {
-    final async = ref.watch(upcomingThingsProvider);
-    final items = async.value;
-    if (items == null) return [_loadingSliver()];
-    final now = DateTime.now();
-    final days = groupUpcoming(
-      items.where((a) => matchesThingsQuery(a, _query)),
-      now,
-    );
-    if (days.isEmpty) {
-      if (_query.isNotEmpty) return [_noMatches()];
-      return [
-        _fill(
-          EmptyState(
-            icon: Icons.event_outlined,
-            title: 'Nothing coming up',
-            subtitle:
-                'Things you plan for later days show up here, grouped by day.',
-            actionLabel: 'Plan something',
-            onAction: () => AddActivitySheet.show(
-              context,
-              initialDate: _today.add(const Duration(days: 1)),
-            ),
-          ),
-        ),
-      ];
+    if (!mounted || pick == null) return;
+    if (pick == 'routines') return _openRoutines();
+    if (pick == 'share') {
+      final view = _lastView;
+      if (view != null) {
+        await showShareMenu(
+          context,
+          thingsDayShareText(_day, view),
+          title: 'Share this day',
+        );
+      }
+      return;
     }
-    return [
-      for (final day in days)
-        ..._section(
-          upcomingDayLabel(day.day, now),
-          day.items,
-          id: 'day_${day.day.toIso8601String().substring(0, 10)}',
-        ),
-    ];
+    context.push(switch (pick) {
+      'plans' => '/your-plans',
+      'calendar' => '/calendar',
+      'reminders' => '/reminders',
+      _ => '/history',
+    });
   }
 
-  List<Widget> _anytimeSlivers(List<TodayActivityItem> items) {
-    final anytime = anytimeThings(
-      items,
-    ).where((a) => matchesThingsQuery(a, _query)).toList();
-    if (anytime.isEmpty) {
-      if (_query.isNotEmpty) return [_noMatches()];
-      return [
-        _fill(
-          EmptyState(
-            icon: Icons.inbox_outlined,
-            title: 'Nothing waiting for anytime',
-            subtitle:
-                'Keep things without a date here and pick them up when you have a moment.',
-            actionLabel: 'Add an anytime thing',
-            onAction: _composerFocusNode.requestFocus,
-          ),
-        ),
-      ];
+  // ---------------------------------------------------------------------------
+  // Data
+  // ---------------------------------------------------------------------------
+
+  /// The chosen day's items: today's live list, the upcoming window, or (for
+  /// past and far days) the saved tasks with their done state.
+  List<TodayActivityItem>? _itemsFor(DateTime day) {
+    if (_same(day, _today)) return ref.watch(todayActivitiesProvider).value;
+    if (day.isAfter(_today) &&
+        day.difference(_today).inDays <= upcomingWindowDays) {
+      final up = ref.watch(upcomingThingsProvider).value;
+      return up
+          ?.where((a) => a.plannedDate != null && _same(a.plannedDate!, day))
+          .toList();
     }
-    return _section('No date', anytime, id: 'anytime');
-  }
-
-  List<Widget> _routineSlivers(List<TodayActivityItem> items) {
-    final daily = dailyRoutines(
-      items,
-    ).where((a) => matchesThingsQuery(a, _query)).toList();
-    return [
-      ..._section('Every day', daily, id: 'daily'),
-      SliverToBoxAdapter(child: _sectionHeader('Plans and routines')),
-      const SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: 16),
-        sliver: SliverToBoxAdapter(child: HomePlansPreview()),
-      ),
-    ];
-  }
-
-  Widget _loadingSliver() => SliverPadding(
-    padding: const EdgeInsets.all(16),
-    sliver: SliverList.list(
-      children: [
-        SkeletonShimmer(height: 160),
-        const SizedBox(height: 12),
-        SkeletonShimmer(height: 120),
-      ],
-    ),
-  );
-
-  Widget _errorSliver() => _fill(
-    Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Unable to load your things. Your tasks and history are preserved.',
-              textAlign: TextAlign.center,
-              style: AscentTextStyles.supportingText.copyWith(
-                color: context.glass.inkMuted,
-              ),
-            ),
-            const SizedBox(height: 12),
-            AscentButton.tonal(
-              label: 'Retry',
-              icon: Icons.refresh_rounded,
-              onPressed: () => ref.invalidate(todayActivitiesProvider),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  Widget _buildWrapup(ThingsTodayView view) {
-    final g = context.glass;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(16),
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.nightlight_round, size: 16, color: g.actionInk),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Evening wrap-up',
-                    style: AscentTextStyles.listRowTitle.copyWith(color: g.ink),
-                  ),
+    final tasks = ref.watch(allTasksStreamProvider).value;
+    return tasks == null
+        ? null
+        : [
+            for (final t in tasks)
+              if (t.plannedDate != null && _same(t.plannedDate!, day))
+                upcomingItemFromTask(t).copyWith(
+                  status: t.actualCompletedDate != null
+                      ? TodayActivityStatus.done
+                      : TodayActivityStatus.notStarted,
                 ),
-                AscentButton.icon(
-                  icon: Icons.close_rounded,
-                  tooltip: 'Dismiss wrap-up',
-                  semanticLabel: 'Dismiss wrap-up',
-                  onPressed: () => setState(() => _wrapupMode = false),
-                ),
-              ],
-            ),
-            Text(
-              'Ready to close out today? Move what’s left to tomorrow in one tap.',
-              style: AscentTextStyles.supportingText.copyWith(
-                color: g.inkMuted,
-              ),
-            ),
-            const SizedBox(height: 10),
-            AscentButton.primary(
-              key: const ValueKey('things_carry_over'),
-              compact: true,
-              expanded: true,
-              label: 'Move to tomorrow',
-              icon: Icons.next_plan_outlined,
-              loading: _moving,
-              onPressed: () => _carryOverToTomorrow(view),
-            ),
-          ],
-        ),
-      ),
-    );
+          ];
   }
 
-  Widget _buildSearch() => AppTextField(
-    controller: _searchController,
-    autofocus: true,
-    hintText: 'Search your things',
-    prefixIcon: const Icon(Icons.search_rounded, size: 20),
-    suffixIcon: _query.isNotEmpty
-        ? AscentButton.icon(
-            icon: Icons.clear_rounded,
-            tooltip: 'Clear search',
-            semanticLabel: 'Clear search',
-            onPressed: _clearSearch,
-          )
-        : null,
-    onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
-  );
-
-  Widget _buildComposer(BuildContext context) {
-    // Anytime things have no date, so that segment gets a one-field capture
-    // that saves without one.
-    if (_segment == ThingsSegment.anytime) {
-      return AscentComposer(
-        key: const ValueKey('things_anytime_composer'),
-        controller: _anytimeController,
-        focusNode: _composerFocusNode,
-        hint: 'e.g. Read that article',
-        maxLines: 1,
-        submitOnEnter: true,
-        busy: _savingAnytime,
-        fieldKey: const ValueKey('things_anytime_field'),
-        sendKey: const ValueKey('things_anytime_send'),
-        sendTooltip: 'Add to Anytime',
-        onSend: (_) => _addAnytime(),
-      );
-    }
-    if (!_usesScrollingControls(context)) {
-      return ActivityComposer(
-        key: ValueKey('things_composer_${_segment.name}'),
-        focusNode: _composerFocusNode,
-        defaultDay: _segment == ThingsSegment.upcoming
-            ? _today.add(const Duration(days: 1))
-            : null,
-      );
-    }
-    return AscentButton.primary(
-      label: 'Add a thing',
-      icon: Icons.add_rounded,
-      onPressed: _openAddScreen,
-    );
-  }
+  // ---------------------------------------------------------------------------
+  // UI
+  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
-    final activities = ref.watch(todayActivitiesProvider);
-    final items = activities.value;
-    final List<Widget> content;
-    if (_segment == ThingsSegment.upcoming) {
-      content = _upcomingSlivers();
-    } else if (items == null) {
-      content = [activities.hasError ? _errorSliver() : _loadingSliver()];
-    } else {
-      content = switch (_segment) {
-        ThingsSegment.today => _todaySlivers(items),
-        ThingsSegment.anytime => _anytimeSlivers(items),
-        ThingsSegment.routines => _routineSlivers(items),
-        ThingsSegment.upcoming => const [],
-      };
-    }
+    final t = context.tokens;
+    final todayItems = ref.watch(todayActivitiesProvider).value;
+    final items = _itemsFor(_day);
+    final reminders =
+        ref.watch(allRemindersProvider).value ?? const <Reminder>[];
+    final view = _lastView = items == null
+        ? null
+        : buildThingsDay(
+            day: _day,
+            now: DateTime.now(),
+            items: items,
+            reminders: reminders,
+            query: _query,
+          );
+    final someday = todayItems == null ? 0 : anytimeThings(todayItems).length;
+    // Trips only when Travel is switched on (it is an optional module).
+    final trips =
+        ref.watch(unlockedFeaturesProvider).contains(AscentFeature.travel)
+        ? ref.watch(tripsProvider).value ?? const <TripView>[]
+        : const <TripView>[];
 
-    return AscentScaffold(
-      title: 'Things',
-      largeTitle: true,
-      showBackButton: false,
-      // Grouped canvas behind white cards, like Home (CLAUDE.md §3.1).
-      backgroundColor: HomeDesign.of(context).canvas,
-      actions: [
-        const CaptureButton.nav(),
-        AscentButton.icon(
-          icon: _showSearch ? Icons.search_off_rounded : Icons.search_rounded,
-          tooltip: _showSearch ? 'Close search' : 'Search things',
-          semanticLabel: _showSearch ? 'Close search' : 'Search things',
-          onPressed: _toggleSearch,
-        ),
-        AscentButton.icon(
-          key: const ValueKey('things_calendar_button'),
-          icon: Icons.calendar_month_rounded,
-          tooltip: 'Things calendar',
-          semanticLabel: 'Things calendar',
-          onPressed: () => context.push('/calendar?scope=things'),
-        ),
-        AscentButton.icon(
-          key: const ValueKey('things_reminders_button'),
-          icon: Icons.notifications_none_rounded,
-          tooltip: 'Reminders',
-          semanticLabel: 'Reminders',
-          onPressed: () => context.push('/reminders'),
-        ),
-        AscentButton.icon(
-          icon: Icons.history_rounded,
-          tooltip: 'All history',
-          semanticLabel: 'All history',
-          onPressed: () => context.push('/history'),
-        ),
-      ],
-      body: Column(
-        children: [
-          // Fixed: segments and search stay put; only the list card scrolls.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: AscentSegmentedControl<ThingsSegment>(
-              key: const ValueKey('things_segments'),
-              segments: [
-                for (final s in ThingsSegment.values)
-                  AscentSegment(
-                    key: ValueKey('things_segment_${s.name}'),
-                    value: s,
-                    label: s.label,
-                  ),
-              ],
-              selected: _segment,
-              onChanged: _selectSegment,
-            ),
+    return AscentBackdrop(
+      tone: BackdropTone.things,
+      child: AscentScaffold(
+        title: 'Things',
+        largeTitle: true,
+        showBackButton: false,
+        backgroundColor: Colors.transparent,
+        actions: [
+          const CaptureButton.nav(),
+          AscentButton.icon(
+            icon: _showSearch ? AppIcons.searchOff : AppIcons.search,
+            tooltip: _showSearch ? 'Close search' : 'Search things',
+            semanticLabel: _showSearch ? 'Close search' : 'Search things',
+            onPressed: _toggleSearch,
           ),
-          if (_showSearch)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: _buildSearch(),
+          AscentButton.icon(
+            key: const ValueKey('things_more_button'),
+            icon: AppIcons.moreHoriz,
+            tooltip: 'Plans, routines, calendar, reminders, history',
+            semanticLabel:
+                'More: plans, routines, calendar, reminders and history',
+            onPressed: _moreMenu,
+          ),
+        ],
+        body: Column(
+          children: [
+            _DayStrip(
+              controller: _weeks,
+              origin: _origin,
+              today: _today,
+              selected: _day,
+              onPick: _pick,
             ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _ListCard(
+            if (_showSearch)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: AppTextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  hintText: 'Search this day',
+                  prefixIcon: const Icon(AppIcons.search, size: 20),
+                  suffixIcon: _query.isNotEmpty
+                      ? AscentButton.icon(
+                          icon: AppIcons.clear,
+                          tooltip: 'Clear search',
+                          semanticLabel: 'Clear search',
+                          onPressed: _clearSearch,
+                        )
+                      : null,
+                  onChanged: (v) =>
+                      setState(() => _query = v.trim().toLowerCase()),
+                ),
+              ),
+            if (view != null)
+              _Progress(
+                left: view.left,
+                done: view.done,
+                someday: someday,
+                onSomeday: _openSomeday,
+              ),
+            Expanded(
+              child: ScrollEdgeFade(
+                extent: 20,
                 child: CustomScrollView(
-                  key: ValueKey('things_list_${_segment.name}'),
+                  key: const ValueKey('things_list'),
+                  controller: _dayScroll,
                   physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics(),
                   ),
                   slivers: [
-                    ...content,
+                    if (view == null)
+                      const SliverPadding(
+                        padding: EdgeInsets.all(16),
+                        sliver: SliverToBoxAdapter(child: ListSkeleton()),
+                      )
+                    else
+                      ..._list(view, trips, t),
                     const SliverToBoxAdapter(child: SizedBox(height: 24)),
                   ],
                 ),
               ),
             ),
-          ),
-          // Quick add on every list segment; Routines has its own plan
-          // controls.
-          if (_segment != ThingsSegment.routines)
             SafeArea(
               top: false,
-              // No strip of its own: the field sits straight on the page,
-              // like Mindspace's composer.
-              child: Container(
+              child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                child: _buildComposer(context),
+                child: _usesScrollingControls(context)
+                    ? AscentButton.primary(
+                        label: 'Add a thing',
+                        icon: AppIcons.add,
+                        onPressed: _openAddScreen,
+                      )
+                    : ActivityComposer(
+                        key: ValueKey(
+                          'things_composer_${_day.toIso8601String()}',
+                        ),
+                        focusNode: _composerFocusNode,
+                        defaultDay: _same(_day, _today) ? null : _day,
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _list(ThingsDay view, List<TripView> trips, AscentTokens t) {
+    final isToday = _same(_day, _today);
+    final trip = _tripLine(trips);
+    if (view.isEmpty) {
+      return [
+        if (trip != null) SliverToBoxAdapter(child: trip),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: _query.isNotEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: EmptyState.inline(
+                    icon: AppIcons.searchOff,
+                    title: 'No things match “$_query”',
+                    actionLabel: 'Clear search',
+                    onAction: _clearSearch,
+                  ),
+                )
+              : EmptyState(
+                  icon: AppIcons.checkCircleOutline,
+                  title: isToday
+                      ? 'Your day is wide open'
+                      : 'Nothing planned for ${DateFormat('EEE d MMM').format(_day)}',
+                  subtitle:
+                      'Add one thing you want to get done. You can add a time or reminder whenever you like.',
+                  actionLabel: 'Add a thing',
+                  onAction: _focusComposer,
+                  starters: [
+                    for (final title in _starters)
+                      EmptyStarter(
+                        label: title,
+                        onTap: () => _addStarter(title),
+                      ),
+                  ],
+                ),
+        ),
+      ];
+    }
+    final pending = [
+      ...view.overdue,
+      for (final e in [...view.timed, ...view.anytime])
+        if (e is ThingEntry && e.item.status != TodayActivityStatus.done)
+          e.item,
+    ];
+    return [
+      if (trip != null) SliverToBoxAdapter(child: trip),
+      if (_wrapupMode && isToday && pending.isNotEmpty)
+        SliverToBoxAdapter(child: _wrapup(pending, t)),
+      // Medicine missed on earlier days: one line, never a to-do each.
+      if (isToday)
+        const SliverToBoxAdapter(
+          child: MissedDosesRow(padding: EdgeInsets.fromLTRB(16, 4, 16, 8)),
+        ),
+      if (view.overdue.isNotEmpty) ...[
+        SliverToBoxAdapter(
+          child: Padding(
+            key: const ValueKey('things_overdue_header'),
+            padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.s8,
+              children: [
+                Text(
+                  'Overdue · ${view.overdue.length}',
+                  style: AscentTextStyles.label.copyWith(color: t.danger),
+                ),
+                if (view.movableOverdueTaskIds.isNotEmpty)
+                  Wrap(
+                    children: [
+                      AscentButton.ghost(
+                        key: const ValueKey('things_let_go_overdue'),
+                        label: 'Let go',
+                        compact: true,
+                        onPressed: () => _letGo(view.movableOverdueTaskIds),
+                      ),
+                      AscentButton.ghost(
+                        key: const ValueKey('things_move_overdue'),
+                        label: 'Move all to today',
+                        compact: true,
+                        loading: _moving,
+                        onPressed: () => _moveTasks(
+                          view.movableOverdueTaskIds,
+                          _today,
+                          message: (n) =>
+                              'Moved $n ${n == 1 ? 'thing' : 'things'} to today',
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+        // The rail shows the day each one was due, so it's clear how late.
+        _rows(
+          [
+            for (final a in view.overdue)
+              ThingEntry(a, a.scheduledTime ?? a.plannedDate),
+          ],
+          t,
+          days: true,
+        ),
+      ],
+      if (view.timed.isNotEmpty) _rows(view.timed, t),
+      if (view.anytime.isNotEmpty) _rows(view.anytime, t, anyTime: true),
+    ];
+  }
+
+  Widget _rows(
+    List<DayEntry> entries,
+    AscentTokens t, {
+    bool anyTime = false,
+    bool days = false,
+  }) {
+    // To-dos that belong to a plan made with Buddy get a ring, not a dot.
+    final planned = ref.watch(buddyPlanTaskIdsProvider);
+    return SliverList.builder(
+      itemCount: entries.length,
+      itemBuilder: (_, i) {
+        final e = entries[i];
+        final label = anyTime
+            ? (i == 0 ? 'Any time' : '')
+            : e.at == null
+            ? ''
+            : days
+            ? _dueDay.format(e.at!)
+            : _time.format(e.at!).toLowerCase();
+        return switch (e) {
+          NowEntry() => _NowLine(at: e.at!),
+          ThingEntry(:final item) => _spot(
+            item,
+            _TimeRow(
+              time: label,
+              dot: t.action,
+              plan: item.linkedTaskId == null
+                  ? null
+                  : planned[item.linkedTaskId],
+              child: ThingsRow(
+                key: ValueKey('things_item_${item.id}'),
+                item: item,
+                showTime: false,
+              ),
+            ),
+          ),
+          ReminderEntry(:final reminder) => _TimeRow(
+            time: label,
+            dot: t.warning,
+            child: _ReminderRow(reminder: reminder),
+          ),
+          MedicineEntry() => _medicine(e, label, t),
+        };
+      },
+    );
+  }
+
+  Widget _medicine(MedicineEntry e, String time, AscentTokens t) {
+    final open = _openMedicine.contains(e.slot);
+    final names = e.doses.map((d) => d.title).join(', ');
+    return Column(
+      children: [
+        _TimeRow(
+          time: time,
+          dot: t.care,
+          child: InkWell(
+            key: ValueKey('things_medicine_${e.slot}'),
+            onTap: () => context.push('/medicine'),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 44,
+                    child: Icon(AppIcons.medication, size: 20, color: t.care),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          e.doses.length == 1
+                              ? e.doses.single.title
+                              : 'Medicine · ${e.doses.length} doses',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.body.copyWith(
+                            color: e.taken == e.doses.length
+                                ? t.labelSecondary
+                                : t.label,
+                          ),
+                        ),
+                        Text(
+                          e.doses.length == 1
+                              ? (e.taken == 1 ? 'Taken' : 'Medicine')
+                              : '${e.taken}/${e.doses.length} taken · $names',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.caption.copyWith(
+                            color: t.labelTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // The arrow shows the doses here, to tick them in place.
+                  AscentButton.icon(
+                    key: ValueKey('things_doses_${e.slot}'),
+                    icon: open
+                        ? AppIcons.keyboardArrowUp
+                        : AppIcons.keyboardArrowDown,
+                    tooltip: open ? 'Hide doses' : 'Show doses',
+                    onPressed: () => setState(
+                      () => open
+                          ? _openMedicine.remove(e.slot)
+                          : _openMedicine.add(e.slot),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (open)
+          for (final d in e.doses)
+            _spot(
+              d,
+              _TimeRow(
+                time: '',
+                dot: Colors.transparent,
+                child: ThingsRow(
+                  key: ValueKey('things_item_${d.id}'),
+                  item: d,
+                  showTime: false,
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+
+  /// A trip in progress on this day, or (today) the next trip coming up.
+  Widget? _tripLine(List<TripView> trips) {
+    final t = context.tokens;
+    String? text;
+    String? id;
+    for (final v in trips) {
+      final s = v.trip.startDay, e = v.trip.endDay;
+      if (s == null || v.trip.endedAt != null) continue;
+      final start = _d0(s), end = _d0(e ?? s);
+      if (!_day.isBefore(start) && !_day.isAfter(end)) {
+        text =
+            '${v.trip.name} · day ${_day.difference(start).inDays + 1}'
+            '${e == null ? '' : ' of ${end.difference(start).inDays + 1}'}';
+        id = v.trip.id;
+        break;
+      }
+      final days = start.difference(_day).inDays;
+      if (_same(_day, _today) && days > 0 && days <= 60) {
+        text = '${v.trip.name} in $days ${days == 1 ? 'day' : 'days'}';
+        id = v.trip.id;
+      }
+    }
+    if (text == null) return null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Material(
+        color: t.surface,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: t.separator),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('things_trip'),
+          onTap: () => context.push('/travel/trip?id=$id'),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  Icon(AppIcons.flightTakeoff, size: 18, color: t.think),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelSecondary,
+                      ),
+                    ),
+                  ),
+                  Icon(AppIcons.chevronRight, size: 18, color: t.labelTertiary),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _wrapup(List<TodayActivityItem> pending, AscentTokens t) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    child: GlassSurface(
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(AppIcons.nightlightRound, size: 16, color: t.action),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Evening wrap-up',
+                  style: AscentTextStyles.label.copyWith(color: t.label),
+                ),
+              ),
+              AscentButton.icon(
+                icon: AppIcons.close,
+                tooltip: 'Dismiss wrap-up',
+                semanticLabel: 'Dismiss wrap-up',
+                onPressed: () => setState(() => _wrapupMode = false),
+              ),
+            ],
+          ),
+          Text(
+            'Ready to close out today? Move what’s left to tomorrow in one tap.',
+            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+          ),
+          const SizedBox(height: 10),
+          AscentButton.primary(
+            key: const ValueKey('things_carry_over'),
+            compact: true,
+            expanded: true,
+            label: 'Move to tomorrow',
+            icon: AppIcons.nextPlan,
+            loading: _moving,
+            onPressed: () => _carryOverToTomorrow(pending),
+          ),
+          Center(
+            child: AscentButton.ghost(
+              key: const ValueKey('things_review_day'),
+              label: 'Review your day',
+              compact: true,
+              onPressed: () => context.push('/review'),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Seven days you can tap; swipe for the next or previous week.
+class _DayStrip extends StatelessWidget {
+  const _DayStrip({
+    required this.controller,
+    required this.origin,
+    required this.today,
+    required this.selected,
+    required this.onPick,
+  });
+  final PageController controller;
+  final int origin;
+  final DateTime today, selected;
+  final ValueChanged<DateTime> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+    final h = 64 + 10 * (MediaQuery.textScalerOf(context).scale(1) - 1);
+    return SizedBox(
+      height: h.clamp(64, 86),
+      child: PageView.builder(
+        key: const ValueKey('things_day_strip'),
+        controller: controller,
+        itemBuilder: (_, page) {
+          final start = monday.add(Duration(days: (page - origin) * 7));
+          return Consumer(
+            builder: (context, ref, _) {
+              final load =
+                  ref.watch(weekLoadProvider(start)).value ??
+                  const <String, int>{};
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < 7; i++)
+                      Expanded(
+                        child: () {
+                          final d = DateTime(
+                            start.year,
+                            start.month,
+                            start.day + i,
+                          );
+                          final on = _same(d, selected);
+                          final isToday = _same(d, today);
+                          final open =
+                              load[DateFormat('yyyy-MM-dd').format(d)] ?? 0;
+                          final dots = loadDots(open);
+                          return Semantics(
+                            button: true,
+                            selected: on,
+                            label: [
+                              DateFormat('EEEE d MMMM').format(d),
+                              if (open > 0)
+                                '$open ${open == 1 ? 'thing' : 'things'}',
+                            ].join(', '),
+                            excludeSemantics: true,
+                            child: InkWell(
+                              key: ValueKey(
+                                'things_day_${DateFormat('yyyy-MM-dd').format(d)}',
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => onPick(d),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: on ? t.actionFill : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        DateFormat('EEE').format(d),
+                                        style: AscentTextStyles.caption
+                                            .copyWith(
+                                              color: on
+                                                  ? t.onAction
+                                                  : isToday
+                                                  ? t.action
+                                                  : t.labelTertiary,
+                                            ),
+                                      ),
+                                      Text(
+                                        '${d.day}',
+                                        style: AscentTextStyles.label.copyWith(
+                                          color: on
+                                              ? t.onAction
+                                              : isToday
+                                              ? t.action
+                                              : t.label,
+                                          fontWeight: on || isToday
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                        ),
+                                      ),
+                                      // How full the day is; space kept even
+                                      // when empty so dates never jump.
+                                      SizedBox(
+                                        height: 6,
+                                        child: Row(
+                                          key: ValueKey(
+                                            'things_day_dots_${DateFormat('yyyy-MM-dd').format(d)}_$dots',
+                                          ),
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            for (var k = 0; k < dots; k++)
+                                              Container(
+                                                width: 4,
+                                                height: 4,
+                                                margin:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 1,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: on
+                                                      ? t.onAction
+                                                      : t.labelTertiary,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }(),
+                      ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// "4 left · 2 done", a thin bar, and the Someday pile on the right.
+class _Progress extends StatelessWidget {
+  const _Progress({
+    required this.left,
+    required this.done,
+    required this.someday,
+    required this.onSomeday,
+  });
+  final int left, done, someday;
+  final VoidCallback onSomeday;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final total = left + done;
+    return Padding(
+      key: const ValueKey('things_progress'),
+      padding: const EdgeInsets.fromLTRB(20, 2, 8, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: total == 0
+                            ? 'Nothing yet'
+                            : left == 0
+                            ? 'All done'
+                            : '$left left',
+                        style: AscentTextStyles.label.copyWith(color: t.label),
+                      ),
+                      if (done > 0)
+                        TextSpan(
+                          text: ' · $done done',
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              AscentButton.ghost(
+                key: const ValueKey('things_someday'),
+                label: someday == 0 ? 'Someday' : 'Someday $someday',
+                icon: AppIcons.chevronRight,
+                iconAtEnd: true,
+                compact: true,
+                onPressed: onSomeday,
+              ),
+            ],
+          ),
+          if (total > 0)
+            Padding(
+              padding: const EdgeInsets.only(right: 12, top: 2),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: done / total,
+                  minHeight: 4,
+                  backgroundColor: t.separator,
+                  color: left == 0 ? t.success : t.action,
+                ),
               ),
             ),
         ],
@@ -894,33 +1122,335 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
   }
 }
 
-/// The one card a list lives in: it fills the space it is given and the
-/// list scrolls inside it (thin rounded scrollbar, soft fade at the bottom),
-/// so the screen around it stays still.
-class _ListCard extends StatelessWidget {
-  const _ListCard({required this.child});
+/// A time on the left, a kind dot, then the row.
+class _TimeRow extends StatelessWidget {
+  const _TimeRow({
+    required this.time,
+    required this.dot,
+    required this.child,
+    this.plan,
+  });
+  final String time;
+  final Color dot;
   final Widget child;
+
+  /// The Buddy plan this row is part of, if any: drawn as a ring.
+  final String? plan;
 
   @override
   Widget build(BuildContext context) {
-    final g = context.glass;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: g.surface,
-        borderRadius: AppGeometry.roundedr20,
-        border: Border.all(color: g.line),
-      ),
-      child: ClipRRect(
-        borderRadius: AppGeometry.roundedr20,
-        child: ScrollEdgeFade(
-          extent: 20,
-          child: Scrollbar(
-            thickness: 3,
-            radius: const Radius.circular(999),
-            child: child,
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(left: 16, right: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 58,
+            child: Text(
+              time,
+              maxLines: 1,
+              overflow: TextOverflow.fade,
+              softWrap: false,
+              style: AscentTextStyles.caption.copyWith(
+                color: t.labelTertiary,
+                fontWeight: FontWeight.w500,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
+          if (plan == null)
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
+            )
+          else
+            Tooltip(
+              message: 'Part of $plan',
+              child: Container(
+                key: const ValueKey('things_plan_mark'),
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: t.actionTint,
+                  border: Border.all(color: dot, width: 2),
+                ),
+              ),
+            ),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReminderRow extends StatelessWidget {
+  const _ReminderRow({required this.reminder});
+  final Reminder reminder;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return InkWell(
+      key: ValueKey('things_reminder_${reminder.id}'),
+      onTap: () => context.push('/reminders?reminder=${reminder.id}'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 44,
+              child: Icon(
+                AppIcons.notificationsNone,
+                size: 20,
+                color: t.warning,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                reminder.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.body.copyWith(color: t.label),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+class _NowLine extends StatelessWidget {
+  const _NowLine({required this.at});
+  final DateTime at;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      key: const ValueKey('things_now_line'),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Row(
+        children: [
+          Text(
+            'Now ${_time.format(at).toLowerCase()}',
+            style: AscentTextStyles.caption.copyWith(
+              color: t.danger,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Container(height: 1.5, color: t.danger)),
+        ],
+      ),
+    );
+  }
+}
+
+/// To-dos with no date: pick them up when you have a moment.
+class SomedayScreen extends ConsumerStatefulWidget {
+  const SomedayScreen({super.key, this.light});
+
+  /// The item a tap elsewhere asked for; lit on arrival.
+  final String? light;
+
+  @override
+  ConsumerState<SomedayScreen> createState() => _SomedayScreenState();
+}
+
+class _SomedayScreenState extends ConsumerState<SomedayScreen> {
+  final _controller = TextEditingController();
+  final _focus = FocusNode();
+  final _scroll = ScrollController();
+  bool _saving = false;
+  late String? _lit = widget.light;
+  bool _litBuilt = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_lit != null) AscentSpotlight.reveal(_scroll, () => _litBuilt);
+  }
+
+  Widget _row(TodayActivityItem a) {
+    final row = ThingsRow(key: ValueKey('things_item_${a.id}'), item: a);
+    if (a.id != _lit) return row;
+    _litBuilt = true;
+    return AscentSpotlight(
+      on: true,
+      onDone: () => setState(() => _lit = null),
+      child: row,
+    );
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final title = _controller.text.trim();
+    if (title.isEmpty || _saving) return;
+    if (title.length > 300) {
+      AscentSnackBar.error(context, message: 'Keep it under 300 characters.');
+      return;
+    }
+    setState(() => _saving = true);
+    final dao = ref.read(taskDaoProvider);
+    try {
+      final id = await dao.insertTask(TaskTableCompanion.insert(title: title));
+      if (!mounted) return;
+      AscentHaptics.lightImpact();
+      _controller.clear();
+      showUndoSnackbar(
+        context,
+        message: 'Added “$title” to Someday',
+        onUndo: () => dao.deleteTask(id),
+      );
+    } catch (_) {
+      if (mounted) {
+        AscentSnackBar.error(
+          context,
+          message: 'Could not save. Your text is still here.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = ref.watch(todayActivitiesProvider).value;
+    final list = items == null ? null : anytimeThings(items);
+    return AscentBackdrop(
+      tone: BackdropTone.things,
+      child: AscentScaffold(
+        title: 'Someday',
+        backgroundColor: Colors.transparent,
+        body: Column(
+          children: [
+            Expanded(
+              child: list == null
+                  ? const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: ListSkeleton(),
+                    )
+                  : list.isEmpty
+                  ? EmptyState(
+                      icon: AppIcons.inbox,
+                      title: 'Nothing waiting for someday',
+                      subtitle:
+                          'Keep things without a date here and pick them up when you have a moment.',
+                      actionLabel: 'Add a thing',
+                      onAction: _focus.requestFocus,
+                    )
+                  : ListView.builder(
+                      key: const ValueKey('things_someday_list'),
+                      controller: _scroll,
+                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
+                      itemCount: list.length,
+                      itemBuilder: (_, i) => _row(list[i]),
+                    ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                child: AscentComposer(
+                  key: const ValueKey('things_anytime_composer'),
+                  controller: _controller,
+                  focusNode: _focus,
+                  hint: 'e.g. Read that article',
+                  maxLines: 1,
+                  submitOnEnter: true,
+                  busy: _saving,
+                  fieldKey: const ValueKey('things_anytime_field'),
+                  sendKey: const ValueKey('things_anytime_send'),
+                  sendTooltip: 'Add to Someday',
+                  onSend: (_) => _add(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Daily routines and plans, in one place.
+class RoutinesScreen extends ConsumerWidget {
+  const RoutinesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final items = ref.watch(todayActivitiesProvider).value ?? const [];
+    final daily = dailyRoutines(items);
+    return AscentBackdrop(
+      tone: BackdropTone.things,
+      child: AscentScaffold(
+        title: 'Routines and plans',
+        backgroundColor: Colors.transparent,
+        body: ListView(
+          key: const ValueKey('things_routines'),
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 32),
+          children: [
+            if (daily.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: Text(
+                  'Every day · ${daily.length}',
+                  style: AscentTextStyles.label.copyWith(color: t.label),
+                ),
+              ),
+              for (final a in daily)
+                ThingsRow(key: ValueKey('things_item_${a.id}'), item: a),
+            ],
+            const Padding(
+              padding: EdgeInsets.fromLTRB(8, 16, 8, 0),
+              child: HomePlansPreview(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A day as a short message: ticks, times, then any-time things.
+String thingsDayShareText(DateTime day, ThingsDay view) {
+  String time(DateTime? at) =>
+      at == null ? '' : '${_time.format(at).toLowerCase()} ';
+  String line(DayEntry e) => switch (e) {
+    ThingEntry(:final item) =>
+      '${item.status == TodayActivityStatus.done ? '✓' : '○'} '
+          '${time(e.at)}${item.title}'
+          '${(item.targetMinutes ?? 0) > 0 ? ' · ${item.targetMinutes} min' : ''}',
+    MedicineEntry() =>
+      '💊 ${time(e.at)}${e.doses.map((d) => d.title).join(', ')} '
+          '(${e.taken}/${e.doses.length})',
+    ReminderEntry(:final reminder) => '🔔 ${time(e.at)}${reminder.title}',
+    NowEntry() => '',
+  };
+  final b = StringBuffer(
+    '📋 ${DateFormat('EEE d MMM').format(day)} · '
+    '${view.left} left, ${view.done} done\n\n',
+  );
+  for (final a in view.overdue) {
+    b.writeln('⚠ ${a.title} (overdue)');
+  }
+  for (final e in [...view.timed, ...view.anytime]) {
+    final l = line(e);
+    if (l.isNotEmpty) b.writeln(l);
+  }
+  b.write('\n— shared from Ascent');
+  return b.toString();
 }

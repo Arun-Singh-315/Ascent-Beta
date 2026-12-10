@@ -1,3 +1,7 @@
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
+import '../../../shared/utils/thought_format.dart';
+import '../../../shared/widgets/thought_rich_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,10 +18,11 @@ import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../home/widgets/home_schedule_sheet.dart';
 import '../drop_thought_sheet.dart';
 import '../thought_action_ui.dart';
-import '../thought_share.dart' show shareThought;
+import '../thought_share.dart' show formatThoughtForShare;
 import 'board_actions.dart';
 import 'board_logic.dart';
 import 'space_style.dart';
+import '../../../shared/share/share_out.dart';
 
 final boardThoughtRecordProvider = StreamProvider.autoDispose
     .family<Thought?, int>((ref, id) {
@@ -35,23 +40,27 @@ class ThoughtDetailSheet extends ConsumerWidget {
 
   final Thought initial;
 
-  static Future<void> show(BuildContext context, Thought thought) =>
-      showAscentCenteredForm<void>(
-        context: context,
-        maxWidth: 440,
-        builder: (_) => Material(
-          color: context.glass.elevated,
+  static Future<void> show(
+    BuildContext context,
+    Thought thought, {
+    Rect? origin,
+  }) => showAscentCenteredForm<void>(
+    context: context,
+    origin: origin,
+    maxWidth: 440,
+    builder: (_) => Material(
+      color: context.glass.elevated,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
-          clipBehavior: Clip.antiAlias,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: context.glass.line, width: 1.0),
-            ),
-            child: ThoughtDetailSheet(initial: thought),
-          ),
+          border: Border.all(color: context.glass.line, width: 1.0),
         ),
-      );
+        child: ThoughtDetailSheet(initial: thought),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -105,9 +114,11 @@ class ThoughtDetailSheet extends ConsumerWidget {
     }
 
     Future<void> copy() async {
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       await Clipboard.setData(
-        ClipboardData(text: displayContent(thought.content)),
+        ClipboardData(
+          text: ThoughtFormat.plain(displayContent(thought.content)),
+        ),
       );
       if (context.mounted) {
         AscentSnackBar.success(context, message: 'Copied to clipboard');
@@ -115,7 +126,7 @@ class ThoughtDetailSheet extends ConsumerWidget {
     }
 
     Future<void> togglePriority() async {
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       try {
         await dao.setContent(
           thought.id,
@@ -155,7 +166,7 @@ class ThoughtDetailSheet extends ConsumerWidget {
                 children: [
                   ChoicePill(
                     key: const ValueKey('detail_space'),
-                    icon: inWall ? Icons.bubble_chart_rounded : style.icon,
+                    icon: inWall ? AppIcons.bubbleChart : style.icon,
                     label: spaceName,
                     onTap: move,
                   ),
@@ -168,11 +179,14 @@ class ThoughtDetailSheet extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: AppSpace.s16),
-              SelectableText(
-                displayContent(thought.content).trim(),
-                style: AppTypography.thoughtContent(
-                  color: g.ink,
-                ).copyWith(fontSize: AscentTextStyles.interfaceBody.fontSize),
+              SelectableText.rich(
+                thoughtSpan(
+                  context,
+                  displayContent(thought.content).trim(),
+                  AppTypography.thoughtContent(
+                    color: g.ink,
+                  ).copyWith(fontSize: AscentTextStyles.interfaceBody.fontSize),
+                ),
               ),
               if (showPrompt) ...[
                 const SizedBox(height: AppSpace.s12),
@@ -191,8 +205,8 @@ class ThoughtDetailSheet extends ConsumerWidget {
                     _PrimaryAction(
                       key: const ValueKey('detail_done'),
                       icon: thought.isCompleted
-                          ? Icons.replay_rounded
-                          : Icons.check_rounded,
+                          ? AppIcons.replay
+                          : AppIcons.check,
                       label: thought.isCompleted
                           ? 'Reopen'
                           : (inWall ? 'Done' : style.doneLabel),
@@ -201,7 +215,7 @@ class ThoughtDetailSheet extends ConsumerWidget {
                     if (!locked)
                       _PrimaryAction(
                         key: const ValueKey('detail_edit'),
-                        icon: Icons.edit_outlined,
+                        icon: AppIcons.edit,
                         label: 'Edit',
                         onTap: () => DropThoughtSheet.show(
                           context,
@@ -211,9 +225,7 @@ class ThoughtDetailSheet extends ConsumerWidget {
                     if (!locked)
                       _PrimaryAction(
                         key: const ValueKey('detail_priority'),
-                        icon: high
-                            ? Icons.star_rounded
-                            : Icons.star_border_rounded,
+                        icon: high ? AppIcons.star : AppIcons.starBorder,
                         label: high ? 'Unstar' : 'Star',
                         onTap: togglePriority,
                       ),
@@ -246,31 +258,31 @@ class ThoughtDetailSheet extends ConsumerWidget {
                   children: [
                     _DetailAction(
                       key: const ValueKey('detail_pin'),
-                      icon: Icons.push_pin_outlined,
+                      icon: AppIcons.pushPin,
                       label: thought.isPinned ? 'Unpin' : 'Pin',
                       onTap: () => dao.togglePin(thought.id),
                     ),
                     _DetailAction(
-                      icon: Icons.drive_file_move_outlined,
+                      icon: AppIcons.driveFileMove,
                       label: 'Move to space',
                       onTap: move,
                     ),
                     if (!locked && !isPromise) ...[
                       _DetailAction(
                         key: const ValueKey('detail_todo'),
-                        icon: Icons.add_task_rounded,
+                        icon: AppIcons.addTask,
                         label: 'Create todo',
                         onTap: () => convert('todo'),
                       ),
                       _DetailAction(
                         key: const ValueKey('detail_reminder'),
-                        icon: Icons.notifications_none_rounded,
+                        icon: AppIcons.notificationsNone,
                         label: 'Set reminder',
                         onTap: () => convert('reminder'),
                       ),
                       _DetailAction(
                         key: const ValueKey('detail_plan'),
-                        icon: Icons.event_outlined,
+                        icon: AppIcons.event,
                         label: 'Add to plan',
                         onTap: plan,
                       ),
@@ -278,13 +290,17 @@ class ThoughtDetailSheet extends ConsumerWidget {
                     if (!locked) ...[
                       _DetailAction(
                         key: const ValueKey('detail_share'),
-                        icon: Icons.ios_share_rounded,
+                        icon: AppIcons.iosShare,
                         label: 'Share',
-                        onTap: () => shareThought(thought),
+                        onTap: () => showShareMenu(
+                          context,
+                          formatThoughtForShare(thought),
+                          title: 'Share thought',
+                        ),
                       ),
                       _DetailAction(
                         key: const ValueKey('detail_copy'),
-                        icon: Icons.copy_outlined,
+                        icon: AppIcons.copy,
                         label: 'Copy text',
                         onTap: copy,
                       ),
@@ -292,7 +308,7 @@ class ThoughtDetailSheet extends ConsumerWidget {
                     const Divider(height: 24),
                     _DetailAction(
                       key: const ValueKey('detail_archive'),
-                      icon: Icons.archive_outlined,
+                      icon: AppIcons.archive,
                       label: thought.isArchived ? 'Unarchive' : 'Archive',
                       onTap: () async {
                         await archiveThoughtsWithUndo(context, ref, [thought]);
@@ -301,7 +317,7 @@ class ThoughtDetailSheet extends ConsumerWidget {
                     ),
                     _DetailAction(
                       key: const ValueKey('detail_delete'),
-                      icon: Icons.delete_outline_rounded,
+                      icon: AppIcons.deleteOutline,
                       label: 'Delete',
                       color: g.errorInk,
                       onTap: () async {

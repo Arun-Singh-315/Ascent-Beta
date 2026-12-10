@@ -7,7 +7,7 @@ android {
     namespace = "com.arun.ascent"
 
     // API 36 required for new Play Store submissions from August 31, 2026 onward.
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -46,6 +46,13 @@ android {
             applicationIdSuffix = if (providers.gradleProperty("ascentDeviceQa").orNull == "true") ".qa" else ".debug"
             versionNameSuffix = "-debug"
         }
+        // Profile: compiled ahead of time (smooth like release) but still
+        // debuggable, with the same package and key as debug, so it
+        // replaces the phone's install in place and keeps its data.
+        maybeCreate("profile").apply {
+            applicationIdSuffix = if (providers.gradleProperty("ascentDeviceQa").orNull == "true") ".qa" else ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     // Ensure 64-bit support (Flutter default already produces this; explicitly state it)
@@ -71,6 +78,9 @@ dependencies {
     // Required for java.time API desugaring on Android < 26
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("androidx.multidex:multidex:2.0.1")
+    // Health Connect (steps, sleep, water); used only when turned on.
+    implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 }
 
 flutter {

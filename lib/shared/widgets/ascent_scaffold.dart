@@ -1,7 +1,10 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'package:flutter/material.dart';
+import 'ascent_backdrop.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -29,6 +32,10 @@ class AscentScaffold extends StatelessWidget {
 
   /// A flat canvas shared by the page and app bar when supplied.
   final Color? backgroundColor;
+
+  /// The backdrop painted behind the screen when [backgroundColor] is not
+  /// set: [BackdropTone.calm] by default, so no screen sits on flat grey.
+  final BackdropTone? backdrop;
   final PreferredSizeWidget? bottom;
   final bool showFeatureHelp;
   final bool safeAreaTop;
@@ -52,6 +59,7 @@ class AscentScaffold extends StatelessWidget {
     this.floatingActionButtonLocation,
     this.bottomNavigationBar,
     this.backgroundColor,
+    this.backdrop,
     this.bottom,
     this.showFeatureHelp = true,
     this.safeAreaTop = true,
@@ -72,12 +80,14 @@ class AscentScaffold extends StatelessWidget {
     Widget? collapsedTitle,
     Widget? bodyOverride,
   }) {
-    final g = context.glass;
     final titleWidget = collapsedTitle ?? this.titleWidget;
     final body = bodyOverride ?? this.body;
+    // Without a colour of its own, the screen sits on a soft backdrop.
+    final painted = backgroundColor == null;
+    final bg = painted ? Colors.transparent : backgroundColor!;
 
-    return Scaffold(
-      backgroundColor: backgroundColor ?? g.bg,
+    final scaffold = Scaffold(
+      backgroundColor: bg,
       extendBodyBehindAppBar: false,
       floatingActionButton: floatingActionButton,
       floatingActionButtonLocation: floatingActionButtonLocation,
@@ -88,7 +98,7 @@ class AscentScaffold extends StatelessWidget {
               leading != null ||
               (actions != null && actions!.isNotEmpty))
           ? AscentAppBar(
-              backgroundColor: backgroundColor,
+              backgroundColor: painted ? Colors.transparent : backgroundColor,
               title: title,
               titleWidget: titleWidget,
               subtitle: subtitle,
@@ -98,13 +108,13 @@ class AscentScaffold extends StatelessWidget {
                 if (title == 'Settings')
                   IconButton(
                     tooltip: 'Replay guided tour',
-                    icon: const Icon(Icons.tour_outlined),
+                    icon: const Icon(AppIcons.tour),
                     onPressed: () => showAscentTour(context),
                   ),
                 if (showFeatureHelp && guideFor(title) != null)
                   IconButton(
                     tooltip: 'How this works',
-                    icon: const Icon(Icons.help_outline_rounded),
+                    icon: const Icon(AppIcons.helpOutline),
                     onPressed: () => showFeatureGuide(context, title!),
                   ),
               ],
@@ -116,13 +126,14 @@ class AscentScaffold extends StatelessWidget {
       body: SafeArea(
         top: safeAreaTop && (title == null && titleWidget == null),
         bottom: safeAreaBottom,
-        // Plain canvas on every screen: no glows or tinted washes.
         child: ColoredBox(
-          color: backgroundColor ?? context.glass.bg,
+          color: bg,
           child: FeatureGuideHost(feature: title, child: body),
         ),
       ),
     );
+    if (!painted) return scaffold;
+    return AscentBackdrop(tone: backdrop ?? BackdropTone.calm, child: scaffold);
   }
 }
 
@@ -353,7 +364,7 @@ class _LiquidBackButton extends StatelessWidget {
           child: AppTapArea(
             customBorder: const CircleBorder(),
             onTap: () {
-              HapticFeedback.lightImpact();
+              AscentHaptics.lightImpact();
               if (onPressed != null) {
                 onPressed!();
               } else if (context.canPop()) {
@@ -363,7 +374,7 @@ class _LiquidBackButton extends StatelessWidget {
               }
             },
             child: Center(
-              child: Icon(Icons.arrow_back_rounded, size: 18, color: g.ink),
+              child: Icon(AppIcons.arrowBack, size: 18, color: g.ink),
             ),
           ),
         ),

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/features/home/widgets/activity_composer.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -110,7 +111,7 @@ void main() {
       final input = find.byKey(const ValueKey('activity_quick_input'));
       await t.enterText(input, 'First task');
       await t.pump();
-      await t.tap(find.byIcon(Icons.add));
+      await t.tap(find.byIcon(AppIcons.add));
       await t.pump();
       expect(t.widget<TextField>(input).controller!.text, 'First task\n• ');
       await t.enterText(input, 'First task\n→ Second task');

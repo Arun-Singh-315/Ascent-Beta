@@ -23,6 +23,16 @@ class PromiseTable extends Table {
 
   /// 'active', 'done' (ran its full length) or 'released' (ended early).
   TextColumn get status => text().withDefault(const Constant('active'))();
+
+  /// daily (do it every day), avoid (stay clean of it), weekly (X times a
+  /// week) or byTime (by a time each day). Null reads as daily.
+  TextColumn get kind => text().nullable()();
+
+  /// Times a week, for a weekly promise.
+  IntColumn get target => integer().nullable()();
+
+  /// Forgiven days per week (0–2); null keeps the default of one a week.
+  IntColumn get gracePerWeek => integer().nullable()();
   DateTimeColumn get endedAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
@@ -45,6 +55,9 @@ class PromiseCheckInTable extends Table {
 
   /// 'kept' or 'missed'.
   TextColumn get result => text()();
+
+  /// Why a day was missed (tired, busy, forgot, social, other), if given.
+  TextColumn get reason => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();

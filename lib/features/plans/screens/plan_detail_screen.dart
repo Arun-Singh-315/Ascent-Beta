@@ -1,5 +1,7 @@
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -45,7 +47,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
     final text = _quickAddController.text.trim();
     if (text.isEmpty || _isAdding) return;
 
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() => _isAdding = true);
 
     try {
@@ -66,9 +68,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
       _quickAddController.clear();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error adding item: $e')),
-        );
+        AscentSnackBar.show(context, message: 'Error adding item: $e');
       }
     } finally {
       if (mounted) setState(() => _isAdding = false);
@@ -76,7 +76,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
   }
 
   Future<void> _toggleItemStatus(PlanItemView item) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     try {
       if (item.taskId != null) {
         final db = ref.read(planCollectionServiceProvider).db;
@@ -96,7 +96,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
     );
 
     if (confirm == true && mounted) {
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
       final service = ref.read(planCollectionServiceProvider);
       await service.deleteCollection(widget.collectionId);
       if (mounted) {
@@ -168,7 +168,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                         border: Border.all(color: c.border, width: 1.0),
                       ),
                       child: Icon(
-                        Icons.arrow_back_rounded,
+                        AppIcons.arrowBack,
                         size: 20,
                         color: c.textPrimary,
                       ),
@@ -183,7 +183,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                         ? const Color(0xFF16181E)
                         : const Color(0xFFFFFDF9),
                     icon: Icon(
-                      Icons.more_horiz_rounded,
+                      AppIcons.moreHoriz,
                       color: c.textSecondary,
                     ),
                     onSelected: (val) {
@@ -321,7 +321,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                     onSubmitted: (_) => _handleQuickAdd(),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        Icons.add_circle_rounded,
+                        AppIcons.addCircle,
                         color: colorScheme.primary,
                         size: 24,
                       ),
@@ -455,7 +455,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
               ),
               child: isDone
                   ? Icon(
-                      Icons.check_rounded,
+                      AppIcons.check,
                       size: 14,
                       color: colorScheme.onPrimary,
                     )
@@ -536,7 +536,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
               ),
               const SizedBox(width: 4),
               Icon(
-                Icons.chevron_right_rounded,
+                AppIcons.chevronRight,
                 size: 18,
                 color: c.textTertiary,
               ),

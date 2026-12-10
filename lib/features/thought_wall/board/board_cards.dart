@@ -1,7 +1,8 @@
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/selection_tick.dart';
 import 'package:flutter/material.dart';
 import '../../../app/theme/mindspace_palette.dart';
-import 'package:flutter/services.dart';
 
 import '../../../app/theme/color_tokens.dart';
 import '../../../app/theme/shared_control_tokens.dart';
@@ -43,11 +44,11 @@ Color spaceAccentFor(AscentGlass g, String key) =>
 
 /// Small glyph for non-plain moods, so colour is never the only signal.
 IconData? boardMoodIcon(String mood) => switch (mood) {
-  'idea' => Icons.lightbulb_outline_rounded,
-  'win' => Icons.emoji_events_outlined,
-  'future' => Icons.schedule_rounded,
-  'me_to_me' => Icons.person_outline_rounded,
-  'promise' => Icons.handshake_rounded,
+  'idea' => AppIcons.lightbulbOutline,
+  'win' => AppIcons.emojiEvents,
+  'future' => AppIcons.schedule,
+  'me_to_me' => AppIcons.personOutline,
+  'promise' => AppIcons.handshake,
   _ => null,
 };
 
@@ -285,7 +286,7 @@ class _BoardCardState extends State<BoardCard>
                 if (moodIcon != null) Icon(moodIcon, size: 15, color: accent),
                 if (high)
                   Icon(
-                    Icons.star_rounded,
+                    AppIcons.star,
                     size: 15,
                     color: dark
                         ? SharedControlColors.actionBlueDark
@@ -312,13 +313,13 @@ class _BoardCardState extends State<BoardCard>
               if (thought.isPinned)
                 Padding(
                   padding: const EdgeInsets.only(left: AppSpace.s4),
-                  child: Icon(Icons.push_pin_rounded, size: 14, color: accent),
+                  child: Icon(AppIcons.pushPin, size: 14, color: accent),
                 ),
               if (thought.isCompleted)
                 Padding(
                   padding: const EdgeInsets.only(left: AppSpace.s4),
                   child: Icon(
-                    Icons.check_circle_rounded,
+                    AppIcons.checkCircle,
                     size: 16,
                     color: context.doneInk,
                   ),
@@ -381,7 +382,7 @@ class _BoardCardState extends State<BoardCard>
     if (isLocked) {
       return Row(
         children: [
-          Icon(Icons.lock_rounded, size: 16, color: g.clay),
+          Icon(AppIcons.lock, size: 16, color: g.clay),
           const SizedBox(width: AppSpace.s8),
           Expanded(
             child: Text(
@@ -421,7 +422,7 @@ class _BoardCardState extends State<BoardCard>
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: AppSpace.s6),
-                      child: Icon(Icons.circle, size: 5, color: g.inkMuted),
+                      child: Icon(AppIcons.circle, size: 5, color: g.inkMuted),
                     ),
                     const SizedBox(width: AppSpace.s8),
                     Expanded(
@@ -487,7 +488,7 @@ class _BoardCardState extends State<BoardCard>
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   setState(() => _expanded = !_expanded);
                 },
                 child: Container(
@@ -516,8 +517,8 @@ class _BoardCardState extends State<BoardCard>
                       const SizedBox(width: 4),
                       Icon(
                         _expanded
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
+                            ? AppIcons.keyboardArrowUp
+                            : AppIcons.keyboardArrowDown,
                         size: 13,
                         color: g.clay,
                       ),

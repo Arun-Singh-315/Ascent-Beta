@@ -123,7 +123,7 @@ void main() {
         await t.tap(find.text('Time ${i + 1}'));
         await t.pumpAndSettle();
         Navigator.of(
-          t.element(find.byType(TimePickerDialog)),
+          t.element(find.byKey(const ValueKey('date_sheet_done'))),
         ).pop(TimeOfDay(hour: 8 + i * 4, minute: 15));
         await t.pumpAndSettle();
       }
@@ -131,7 +131,7 @@ void main() {
       await t.tap(find.text('Choose end date'));
       await t.pumpAndSettle();
       Navigator.of(
-        t.element(find.byType(DatePickerDialog)),
+        t.element(find.byKey(const ValueKey('date_sheet_done'))),
       ).pop(DateTime.now().add(const Duration(days: 7)));
       await t.pumpAndSettle();
       await t.tap(find.text('Use these times'));
@@ -157,9 +157,9 @@ void main() {
       await mount(t);
       await open(t);
       await select(t, 'Reminder');
-      expect(find.byType(DatePickerDialog), findsOneWidget);
+      expect(find.byKey(const ValueKey('date_sheet_done')), findsOneWidget);
       expect(find.text('Reminder date'), findsOneWidget);
-      await t.tap(find.text('Cancel').last);
+      await t.tap(find.byKey(const ValueKey('date_sheet_cancel')));
       await t.pumpAndSettle();
       expect(
         t
@@ -177,15 +177,15 @@ void main() {
     await mount(t);
     await open(t);
     await select(t, 'Every day');
-    expect(find.byType(DatePickerDialog), findsOneWidget);
-    await t.tap(find.text('OK').last);
+    expect(find.byKey(const ValueKey('date_sheet_done')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('date_sheet_done')));
     await t.pumpAndSettle();
-    expect(find.byType(TimePickerDialog), findsOneWidget);
-    await t.tap(find.text('OK').last);
+    expect(find.byKey(const ValueKey('date_sheet_done')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('date_sheet_done')));
     await t.pumpAndSettle();
-    expect(find.byType(DatePickerDialog), findsOneWidget);
+    expect(find.byKey(const ValueKey('date_sheet_done')), findsOneWidget);
     expect(find.text('Repeat until'), findsOneWidget);
-    await t.tap(find.text('Cancel').last);
+    await t.tap(find.byKey(const ValueKey('date_sheet_cancel')));
     await t.pumpAndSettle();
     expect(
       t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Once')).selected,
@@ -199,11 +199,11 @@ void main() {
     await mount(t);
     await open(t);
     await select(t, 'Every day');
-    await t.tap(find.text('OK').last);
+    await t.tap(find.byKey(const ValueKey('date_sheet_done')));
     await t.pumpAndSettle();
-    await t.tap(find.text('OK').last);
+    await t.tap(find.byKey(const ValueKey('date_sheet_done')));
     await t.pumpAndSettle();
-    await t.tap(find.text('OK').last);
+    await t.tap(find.byKey(const ValueKey('date_sheet_done')));
     await t.pumpAndSettle();
     expect(
       t
@@ -220,8 +220,8 @@ void main() {
     await open(t);
     await t.tap(find.widgetWithText(FilterChip, 'Date only · no alert'));
     await t.pumpAndSettle();
-    expect(find.byType(DatePickerDialog), findsOneWidget);
-    await t.tap(find.text('Cancel').last);
+    expect(find.byKey(const ValueKey('date_sheet_done')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('date_sheet_cancel')));
     await t.pumpAndSettle();
     expect(
       t
@@ -252,9 +252,9 @@ void main() {
       await mount(t);
       await t.tap(find.widgetWithText(ChoiceChip, 'Custom'));
       await t.pumpAndSettle();
-      expect(find.byType(DatePickerDialog), findsOneWidget);
+      expect(find.byKey(const ValueKey('date_sheet_done')), findsOneWidget);
       expect(find.text('Schedule date'), findsOneWidget);
-      await t.tap(find.text('Cancel').last);
+      await t.tap(find.byKey(const ValueKey('date_sheet_cancel')));
       await t.pumpAndSettle();
       expect(
         t

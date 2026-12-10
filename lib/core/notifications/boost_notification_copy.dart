@@ -1,11 +1,6 @@
 import 'dart:math';
 
-enum ReminderIntent {
-  payment,
-  medicine,
-  communication,
-  studyOrTask,
-}
+enum ReminderIntent { payment, medicine, communication, studyOrTask }
 
 /// Curated, raw, brotherly motivation and accountability copy.
 /// Designed to cut through hesitation, dismantle friction, and boost the user
@@ -22,7 +17,10 @@ class BoostNotificationCopy {
         if (kw.contains(' ')) {
           if (lower.contains(kw)) return true;
         } else {
-          final regex = RegExp(r'\b' + RegExp.escape(kw) + r'\b', caseSensitive: false);
+          final regex = RegExp(
+            r'\b' + RegExp.escape(kw) + r'\b',
+            caseSensitive: false,
+          );
           if (regex.hasMatch(lower)) return true;
         }
       }
@@ -31,25 +29,69 @@ class BoostNotificationCopy {
 
     // 1. Payment & Finance intent
     final paymentWords = [
-      'sip', 'hdfc', 'emi', 'pay', 'payment', 'bill', 'rent', 'recharge',
-      'fee', 'fees', 'due', 'card', 'transfer', 'credit', 'debit',
-      'investment', 'mutual fund', 'tax', 'premium', 'invoice',
-      'electricity', 'broadband', 'water bill',
+      'sip',
+      'hdfc',
+      'emi',
+      'pay',
+      'payment',
+      'bill',
+      'rent',
+      'recharge',
+      'fee',
+      'fees',
+      'due',
+      'card',
+      'transfer',
+      'credit',
+      'debit',
+      'investment',
+      'mutual fund',
+      'tax',
+      'premium',
+      'invoice',
+      'electricity',
+      'broadband',
+      'water bill',
     ];
     if (matchesAny(paymentWords)) return ReminderIntent.payment;
 
     // 2. Health & Medicine intent
     final medicineWords = [
-      'medicine', 'pill', 'pills', 'tablet', 'tablets', 'capsule', 'capsules',
-      'syrup', 'drops', 'dose', 'vitamin', 'vitamins', 'bp', 'thyroid',
-      'insulin', 'ointment', 'injection', 'medication', 'doctor', 'clinic', 'hospital',
+      'medicine',
+      'pill',
+      'pills',
+      'tablet',
+      'tablets',
+      'capsule',
+      'capsules',
+      'syrup',
+      'drops',
+      'dose',
+      'vitamin',
+      'vitamins',
+      'bp',
+      'thyroid',
+      'insulin',
+      'ointment',
+      'injection',
+      'medication',
+      'doctor',
+      'clinic',
+      'hospital',
     ];
     if (matchesAny(medicineWords)) return ReminderIntent.medicine;
 
     // 3. Communication / Meetings
     final commWords = [
-      'call', 'ring', 'reach out', 'meet', 'meeting', 'zoom',
-      'talk to', 'appointment', 'connect with',
+      'call',
+      'ring',
+      'reach out',
+      'meet',
+      'meeting',
+      'zoom',
+      'talk to',
+      'appointment',
+      'connect with',
     ];
     if (matchesAny(commWords)) return ReminderIntent.communication;
 
@@ -65,17 +107,20 @@ class BoostNotificationCopy {
         final paymentList = [
           NotificationMessage(
             title: 'Payment Due: $taskTitle 💳',
-            body: 'Hey, please pay $taskTitle. Clear this payment now to keep your finances stress-free and on track.',
+            body:
+                'Hey, please pay $taskTitle. Clear this payment now to keep your finances stress-free and on track.',
             summary: '💳 Payment Reminder',
           ),
           NotificationMessage(
             title: 'Action Required: $taskTitle 💸',
-            body: 'Hey! A quick reminder to complete your payment for "$taskTitle". Knock it out in a minute.',
+            body:
+                'Hey! A quick reminder to complete your payment for "$taskTitle". Knock it out in a minute.',
             summary: '💳 Payment Due',
           ),
           NotificationMessage(
             title: 'Scheduled Payment: $taskTitle 🏦',
-            body: 'Please pay $taskTitle today. Taking care of bills early keeps your momentum unbroken.',
+            body:
+                'Please pay $taskTitle today. Taking care of bills early keeps your momentum unbroken.',
             summary: '💳 Bill & SIP Alert',
           ),
         ];
@@ -85,12 +130,14 @@ class BoostNotificationCopy {
         final medList = [
           NotificationMessage(
             title: 'Time for your medicine: $taskTitle',
-            body: 'Hey, please take your $taskTitle now. Consistency with your health comes first.',
+            body:
+                'Hey, please take your $taskTitle now. Consistency with your health comes first.',
             summary: 'Health Reminder',
           ),
           NotificationMessage(
             title: 'Health Dose: $taskTitle',
-            body: 'Hey! Reminder to take $taskTitle. Stay on schedule and take care of yourself.',
+            body:
+                'Hey! Reminder to take $taskTitle. Stay on schedule and take care of yourself.',
             summary: 'Medicine Check',
           ),
         ];
@@ -100,12 +147,14 @@ class BoostNotificationCopy {
         final commList = [
           NotificationMessage(
             title: 'Reminder to Connect: $taskTitle 📞',
-            body: 'Hey, reminder to connect: $taskTitle. Take a minute and get in touch now.',
+            body:
+                'Hey, reminder to connect: $taskTitle. Take a minute and get in touch now.',
             summary: '📞 Call & Connect',
           ),
           NotificationMessage(
             title: 'Connect & Follow Up: $taskTitle 🤝',
-            body: 'Time to connect and follow up on "$taskTitle". Make the call or send the message.',
+            body:
+                'Time to connect and follow up on "$taskTitle". Make the call or send the message.',
             summary: '📞 Quick Connect',
           ),
         ];
@@ -150,21 +199,24 @@ class BoostNotificationCopy {
       case ReminderIntent.payment:
         return NotificationMessage(
           title: 'Pending Payment: $taskTitle 💳',
-          body: 'Hey bro, "$taskTitle" is still pending. Don\'t let dues pile up — pay it now and stay relaxed.',
+          body:
+              'Hey bro, "$taskTitle" is still pending. Don\'t let dues pile up — pay it now and stay relaxed.',
           summary: '💳 Payment Pending',
         );
 
       case ReminderIntent.medicine:
         return NotificationMessage(
           title: 'Health Check: $taskTitle',
-          body: 'Hey bro, checking in — did you take your $taskTitle? Please take it now if you haven\'t yet.',
+          body:
+              'Hey bro, checking in — did you take your $taskTitle? Please take it now if you haven\'t yet.',
           summary: 'Medicine Pending',
         );
 
       case ReminderIntent.communication:
         return NotificationMessage(
           title: 'Follow-up: $taskTitle 📞',
-          body: 'Hey, don\'t forget to connect for "$taskTitle". A quick ping takes 30 seconds.',
+          body:
+              'Hey, don\'t forget to connect for "$taskTitle". A quick ping takes 30 seconds.',
           summary: '📞 Call Pending',
         );
 

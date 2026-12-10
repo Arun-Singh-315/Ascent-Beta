@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
@@ -101,13 +102,15 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify quick action sheet options are presented
-        expect(find.text('Mark as done'), findsOneWidget);
-        expect(find.text('Move to tomorrow'), findsOneWidget);
-        expect(find.text('Edit activity'), findsOneWidget);
-        expect(find.text('Delete activity'), findsOneWidget);
+        expect(find.byKey(const ValueKey('action_quick_done')), findsOneWidget);
+        expect(find.text('Tomorrow'), findsOneWidget);
+        expect(find.text('Edit'), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
 
         // Delete is Undo-first: no confirmation dialog, Undo in the snackbar.
-        await tester.tap(find.text('Delete activity'));
+        await tester.ensureVisible(find.text('Delete'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete'));
         await tester.pumpAndSettle();
 
         expect(find.text('Delete activity?'), findsNothing);
@@ -150,15 +153,15 @@ void main() {
         await tester.pumpAndSettle();
 
         // In-front ⋯ button exists
-        final moreButton = find.byIcon(Icons.more_horiz_rounded);
+        final moreButton = find.byIcon(AppIcons.moreHoriz);
         expect(moreButton, findsOneWidget);
 
         // Tap ⋯ button -> opens actions sheet directly in front
         await tester.tap(moreButton);
         await tester.pumpAndSettle();
 
-        expect(find.text('Mark as done'), findsOneWidget);
-        expect(find.text('Delete activity'), findsOneWidget);
+        expect(find.byKey(const ValueKey('action_quick_done')), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
       },
     );
   });

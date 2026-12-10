@@ -1,5 +1,6 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/glass_theme.dart';
@@ -23,6 +24,7 @@ import 'medicine_editor_sheet.dart';
 /// open so a whole shelf goes in one sitting. Returns the last new id.
 Future<int?> showMedicineQuickAdd(BuildContext context) => showAscentSheet<int>(
   context: context,
+  fullScreen: true,
   builder: (_) => const MedicineQuickAddSheet(),
 );
 
@@ -47,6 +49,14 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
 
   /// Who the medicine is for. "Me" keeps it outside any care plan.
   String _person = 'Me';
+
+  /// The course it belongs to ("Fever"), so a whole prescription reads as
+  /// one group. Null keeps it on its own.
+  String? _course;
+  final List<String> _newCourses = [];
+
+  /// Several lines typed or pasted: one medicine per line, saved together.
+  List<MedicineDraft> _batch = const [];
   final List<String> _extraPeople = [];
   MedicineDraft? _draft;
   bool _picked = false;
@@ -73,6 +83,41 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
     _text.addListener(_onType);
   }
 
+  /// The one-tap words: label, the phrase the parser reads, and its group
+  /// (a new time replaces the line's old time; same for food and length).
+  static const _quickWords = [
+    ('Morning', 'in the morning', 'time'),
+    ('Night', 'at night', 'time'),
+    ('Morning & night', 'twice a day', 'time'),
+    ('3 times', '3 times a day', 'time'),
+    ('Weekly', 'once a week', 'time'),
+    ('After food', 'after food', 'food'),
+    ('Before food', 'before food', 'food'),
+    ('Empty stomach', 'empty stomach', 'food'),
+    ('5 days', 'for 5 days', 'days'),
+    ('7 days', 'for 7 days', 'days'),
+    ('30 days', 'for 30 days', 'days'),
+  ];
+
+  /// Adds the phrase for [label] to the line being written (the last
+  /// line), replacing that line's earlier choice from the same group.
+  void _addWord(String label) {
+    AscentHaptics.selectionClick();
+    final (_, phrase, group) = _quickWords.firstWhere((w) => w.$1 == label);
+    final lines = _text.text.split('\n');
+    var line = lines.last;
+    for (final (_, p, g) in _quickWords) {
+      if (g == group) line = line.replaceAll(' $p', '');
+    }
+    line = line.trimRight();
+    lines[lines.length - 1] = line.isEmpty ? phrase : '$line $phrase';
+    final next = lines.join('\n');
+    _text.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+  }
+
   @override
   void dispose() {
     _text.dispose();
@@ -87,7 +132,8 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
     if (_picked) return;
     final t = _text.text.trim();
     setState(() {
-      if (t.isEmpty) {
+      _batch = medicineBatch(t, _system);
+      if (t.isEmpty || _batch.isNotEmpty) {
         _draft = null;
         return;
       }
@@ -104,7 +150,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
   }
 
   void _chooseSystem(MedicineSystem s) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       _system = s;
       if (_draft != null) {
@@ -115,7 +161,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
   }
 
   void _pick(KnownMedicine m) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     FocusScope.of(context).unfocus();
     setState(() {
       _picked = true;
@@ -141,7 +187,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
   }
 
   void _set(MedicineDraft Function(MedicineDraft d) change) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() => _draft = change(_draft!));
   }
 
@@ -166,7 +212,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
     final service = ref.read(medicineServiceProvider);
     int? carePlanId;
     try {
-      carePlanId = await _planFor(_person);
+      carePlanId = await _planFor(_person, _course);
     } catch (_) {
       carePlanId = null;
     }
@@ -187,7 +233,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
         everyDays: d.everyDays,
       );
       if (!mounted) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       _lastId = id;
       _addedCount++;
       showUndoSnackbar(
@@ -212,22 +258,95 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
     }
   }
 
-  /// The care plan that holds [person]'s medicines, created when needed.
-  Future<int?> _planFor(String person) async {
-    if (person == 'Me') return null;
+  /// The care plan that holds [person]'s medicines (or the [course] they
+  /// are on), created when needed.
+  Future<int?> _planFor(String person, [String? course]) async {
+    final owner = person == 'Me' ? 'My care' : person;
+    if (person == 'Me' && course == null) return null;
     final plans = await ref.read(careRepositoryProvider).watchPlans().first;
+    final title = course ?? 'Medicines for $person';
     final existing = plans
-        .where((p) => !p.isArchived && p.person == person)
+        .where((p) => !p.isArchived && p.person == owner && p.title == title)
         .firstOrNull;
     if (existing != null) return existing.id;
     return ref
         .read(careRepositoryProvider)
-        .savePlan(
-          title: 'Medicines for $person',
-          person: person,
-          clinician: '',
-          notes: '',
+        .savePlan(title: title, person: owner, clinician: '', notes: '');
+  }
+
+  Future<void> _addCourse() async {
+    final name = await showAscentFrostedDialog<String>(
+      context: context,
+      builder: (_) => const _PersonDialog(
+        title: 'What is it for?',
+        hint: 'e.g. Fever, Back pain',
+      ),
+    );
+    if (name == null || name.trim().isEmpty || !mounted) return;
+    setState(() {
+      final n = name.trim();
+      if (!_newCourses.contains(n)) _newCourses.add(n);
+      _course = n;
+    });
+  }
+
+  /// Saves every line of [_batch] into the chosen course, with one Undo.
+  Future<void> _saveBatch() async {
+    if (_saving || _batch.isEmpty) return;
+    setState(() => _saving = true);
+    final service = ref.read(medicineServiceProvider);
+    int? plan;
+    try {
+      plan = await _planFor(_person, _course);
+    } catch (_) {
+      plan = null;
+    }
+    final now = (widget.clock ?? DateTime.now)();
+    final ids = <int>[];
+    try {
+      for (final d in _batch) {
+        ids.add(
+          await service.addMedicine(
+            name: d.name,
+            dosage: d.dosage,
+            scheduledTimes: d.frequency.times,
+            durationDays: d.days,
+            startDate: now,
+            instructions: d.food == FoodTiming.any ? '' : d.food.label,
+            type: d.form,
+            purpose: d.purpose,
+            carePlanId: plan,
+            system: d.system.name,
+            everyDays: d.everyDays,
+          ),
         );
+      }
+      if (!mounted) return;
+      AscentHaptics.lightImpact();
+      showUndoSnackbar(
+        context,
+        message:
+            '${ids.length} medicines added${_course == null ? '' : ' to $_course'}',
+        onUndo: () async {
+          for (final id in ids) {
+            await service.deleteMedicine(id);
+          }
+        },
+      );
+      Navigator.of(context).pop(ids.last);
+    } catch (e) {
+      for (final id in ids) {
+        await service.deleteMedicine(id);
+      }
+      if (!mounted) return;
+      setState(() => _saving = false);
+      AscentSnackBar.error(
+        context,
+        message: e is ArgumentError
+            ? '${e.message}'
+            : 'Could not add these medicines. Nothing was saved.',
+      );
+    }
   }
 
   Future<void> _addPerson() async {
@@ -255,7 +374,21 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
           .map((p) => p.person),
       ..._extraPeople,
     }.toList();
-    final suggestions = _picked
+    final owner = _person == 'Me' ? 'My care' : _person;
+    final courses = <String>{
+      ...?ref
+          .watch(carePlansProvider)
+          .value
+          ?.where(
+            (p) =>
+                !p.isArchived &&
+                p.person == owner &&
+                !p.title.startsWith('Medicines for '),
+          )
+          .map((p) => p.title),
+      ..._newCourses,
+    }.toList();
+    final suggestions = _picked || _batch.isNotEmpty
         ? const <KnownMedicine>[]
         : searchKnownMedicines(_text.text);
     Widget label(String text) => Padding(
@@ -338,7 +471,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
             ),
           ),
           const SizedBox(height: AppSpace.s12),
-          if (_draft == null)
+          if (_draft == null && _batch.isEmpty)
             Align(
               alignment: Alignment.centerLeft,
               child: AscentButton.ghost(
@@ -358,10 +491,89 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
               key: const ValueKey('medicine_quick_text'),
               controller: _text,
               autofocus: true,
-              hintText: _hint(_system),
+              hintText: '${_hint(_system)}\nOne per line to add several',
+              minLines: 1,
+              maxLines: 6,
+              keyboardType: TextInputType.multiline,
               textCapitalization: TextCapitalization.sentences,
             ),
-          if (_draft == null) ...[
+          // One tap adds the usual words to the line you're on, so a whole
+          // prescription is a name and a few taps.
+          if (!_picked) ...[
+            const SizedBox(height: AppSpace.s8),
+            Wrap(
+              key: const ValueKey('medicine_quick_words'),
+              spacing: AppSpace.s6,
+              runSpacing: AppSpace.s6,
+              children: [
+                for (final (label, _, _) in _quickWords)
+                  AppChip(
+                    key: ValueKey('medicine_word_$label'),
+                    label: label,
+                    onTap: () => _addWord(label),
+                  ),
+              ],
+            ),
+          ],
+          label('What is it for? (optional)'),
+          Wrap(
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.s8,
+            children: [
+              for (final c in courses)
+                AppChip(
+                  key: ValueKey('medicine_course_$c'),
+                  label: c,
+                  isSelected: _course == c,
+                  onTap: () =>
+                      setState(() => _course = _course == c ? null : c),
+                ),
+              AppChip(
+                key: const ValueKey('medicine_course_add'),
+                label: 'New, e.g. Fever',
+                icon: AppIcons.add,
+                onTap: _addCourse,
+              ),
+            ],
+          ),
+          if (_batch.isNotEmpty) ...[
+            label(
+              '${_batch.length} medicines${_course == null ? '' : ' for $_course'}',
+            ),
+            for (final b in _batch)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                child: Row(
+                  children: [
+                    Icon(b.system.icon, size: 18, color: g.actionInk),
+                    const SizedBox(width: AppSpace.s8),
+                    Expanded(
+                      child: Text(
+                        batchLabel(b),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.body.copyWith(color: g.ink),
+                      ),
+                    ),
+                    Text(
+                      '${b.frequency.label.toLowerCase()} · ${b.days == 90 ? 'ongoing' : '${b.days} days'}',
+                      style: AscentTextStyles.caption.copyWith(
+                        color: g.inkSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: AppSpace.s8),
+            AscentButton.primary(
+              key: const ValueKey('medicine_batch_save'),
+              label: 'Add ${_batch.length} medicines',
+              expanded: true,
+              loading: _saving,
+              onPressed: _saving ? null : _saveBatch,
+            ),
+          ],
+          if (_draft == null && _batch.isEmpty) ...[
             label(
               'Popular ${_system == MedicineSystem.allopathy ? 'medicines' : _system.label.toLowerCase()}',
             ),
@@ -539,7 +751,7 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
                 AppChip(
                   key: const ValueKey('medicine_person_add'),
                   label: 'Someone else',
-                  icon: Icons.add_rounded,
+                  icon: AppIcons.add,
                   onTap: _addPerson,
                 ),
               ],
@@ -582,7 +794,8 @@ class _MedicineQuickAddSheetState extends ConsumerState<MedicineQuickAddSheet> {
 }
 
 class _PersonDialog extends StatefulWidget {
-  const _PersonDialog();
+  const _PersonDialog({this.title = 'Who is it for?', this.hint = 'e.g. Mum'});
+  final String title, hint;
   @override
   State<_PersonDialog> createState() => _PersonDialogState();
 }
@@ -598,12 +811,12 @@ class _PersonDialogState extends State<_PersonDialog> {
 
   @override
   Widget build(BuildContext context) => AscentDialog(
-    title: 'Who is it for?',
+    title: widget.title,
     contentWidget: AppTextField(
       key: const ValueKey('medicine_person_name'),
       controller: _c,
       autofocus: true,
-      hintText: 'e.g. Mum',
+      hintText: widget.hint,
       textCapitalization: TextCapitalization.words,
       onChanged: (_) => setState(() {}),
       onSubmitted: (v) {
@@ -631,4 +844,25 @@ class _PersonDialogState extends State<_PersonDialog> {
       ),
     ],
   );
+}
+
+/// Two or more non-empty lines become one draft each (a whole prescription
+/// pasted at once). One line, or none, returns an empty list.
+List<MedicineDraft> medicineBatch(String text, MedicineSystem hint) {
+  final lines = [
+    for (final l in text.split('\n'))
+      if (l.trim().isNotEmpty) l.trim(),
+  ];
+  if (lines.length < 2) return const [];
+  return [for (final l in lines) parseMedicineText(l, hint: hint)];
+}
+
+/// "Dolo 650" rather than "Dolo 650 650 mg": the strength only when the
+/// name does not already say it.
+String batchLabel(MedicineDraft d) {
+  final number = RegExp(r'\d+').firstMatch(d.strength)?.group(0);
+  if (d.strength.isEmpty || (number != null && d.name.contains(number))) {
+    return d.name;
+  }
+  return '${d.name} ${d.strength}';
 }

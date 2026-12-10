@@ -1,5 +1,10 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../../app/router.dart' show rootNavigatorKey;
+import '../tour/feature_tour.dart';
+import '../../core/providers/settings_provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_navigation.dart';
@@ -8,6 +13,7 @@ import '../../app/theme/shared_control_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/providers/database_provider.dart';
+import '../../shared/widgets/ascent_press_feedback.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 
 /// One row in the You list.
@@ -35,109 +41,155 @@ class YouGroup {
   final List<YouEntry> entries;
 }
 
-/// Every destination the You tab offers. It keeps every entry point the old
-/// More tab and side drawer had (CLAUDE.md §9).
+/// Every destination the You tab offers, as app icons grouped like a phone
+/// home screen. It keeps every entry point the old More tab and side drawer
+/// had (CLAUDE.md §9); Backup, Phone access and the tour live in Settings.
 const youGroups = [
-  YouGroup('Daily Rhythm', [
+  YouGroup('Your day', [
     YouEntry(
-      icon: Icons.water_drop_outlined,
+      icon: AppIcons.waterDrop,
       tint: PillarTints.water,
       title: 'Water',
       subtitle: 'Daily goal and quick logs',
       route: '/hydration',
     ),
     YouEntry(
-      icon: Icons.medication_outlined,
+      icon: AppIcons.medication,
       tint: PillarTints.live,
       title: 'Medicines',
       subtitle: 'Doses, care plans and reports',
       route: '/medicine',
     ),
     YouEntry(
-      icon: Icons.account_balance_wallet_outlined,
+      icon: AppIcons.accountBalanceWallet,
       tint: PillarTints.money,
       title: 'Money',
       subtitle: 'Spending, bills and budgets',
       route: '/money',
     ),
     YouEntry(
-      icon: Icons.timer_outlined,
+      icon: AppIcons.timer,
       tint: PillarTints.plan,
       title: 'Focus',
       subtitle: 'Focus sessions',
       route: '/focus',
     ),
   ]),
-  YouGroup('Plan', [
+  YouGroup('Plan and grow', [
     YouEntry(
-      icon: Icons.handshake_outlined,
+      icon: AppIcons.psychology,
+      tint: PillarTints.assistant,
+      title: 'Buddy',
+      subtitle: 'Plans with you and follows up',
+      route: '/buddy',
+    ),
+    YouEntry(
+      icon: AppIcons.eventNote,
+      tint: PillarTints.plan,
+      title: 'Your plans',
+      subtitle: 'Every plan you made, now and past',
+      route: '/your-plans',
+    ),
+    YouEntry(
+      icon: AppIcons.handshake,
       tint: PillarTints.promise,
       title: 'Promises',
       subtitle: 'Daily promises to yourself',
       route: '/promises',
     ),
     YouEntry(
-      icon: Icons.luggage_outlined,
+      icon: AppIcons.luggage,
       tint: PillarTints.plan,
       title: 'Travel',
       subtitle: 'Trips, places, bills and photos',
       route: '/travel',
     ),
     YouEntry(
-      icon: Icons.notifications_none_rounded,
-      tint: PillarTints.plan,
-      title: 'Reminders',
-      subtitle: 'Alerts and recurring prompts',
-      route: '/reminders',
-    ),
-    YouEntry(
-      icon: Icons.calendar_month_outlined,
-      tint: PillarTints.plan,
-      title: 'Calendar',
-      route: '/calendar',
-    ),
-    YouEntry(
-      icon: Icons.event_note_outlined,
-      tint: PillarTints.plan,
-      title: 'Plans',
-      subtitle: 'Study and meal plans',
-      route: '/plans',
+      icon: AppIcons.menuBook,
+      tint: PillarTints.grow,
+      title: 'Library',
+      subtitle: 'Notes, PDFs and Word files, with progress',
+      route: '/library',
     ),
   ]),
-  YouGroup('Private', [
+  YouGroup('Insights and vault', [
     YouEntry(
-      icon: Icons.shield_outlined,
-      tint: PillarTints.money,
-      title: 'Vault',
-      subtitle: 'Cards, IDs and secure notes',
-      route: '/vault',
+      icon: AppIcons.insights,
+      tint: PillarTints.plan,
+      title: 'Your week',
+      subtitle: 'This week next to the last one',
+      route: '/week',
     ),
     YouEntry(
-      icon: Icons.history_rounded,
+      icon: AppIcons.favoriteOutline,
+      tint: PillarTints.live,
+      title: 'Health',
+      subtitle: 'Steps and sleep in, water out',
+      route: '/health',
+    ),
+    YouEntry(
+      icon: AppIcons.history,
       tint: PillarTints.neutral,
       title: 'History',
       subtitle: 'Search everything you did',
       route: '/history',
     ),
     YouEntry(
-      icon: Icons.backup_outlined,
-      tint: PillarTints.plan,
-      title: 'Backup & restore',
-      subtitle: 'Keep a copy of everything safe',
-      route: '/backup',
-    ),
-    YouEntry(
-      icon: Icons.settings_outlined,
-      tint: PillarTints.neutral,
-      title: 'Settings',
-      subtitle: 'Theme, notifications and preferences',
-      route: '/settings',
+      icon: AppIcons.shield,
+      tint: PillarTints.money,
+      title: 'Vault',
+      subtitle: 'Cards, IDs and secure notes',
+      route: '/vault',
     ),
   ]),
 ];
 
-/// The You tab: profile, Life and Grow modules, Vault, Analytics, History and
-/// Settings as an inset grouped list (CLAUDE.md §4).
+/// Tools under the app grid.
+const youTidy = YouEntry(
+  icon: AppIcons.autoFixHigh,
+  tint: PillarTints.plan,
+  title: 'Tidy up',
+  subtitle: 'Late piles, old reminders and names typed twice',
+  route: '/tidy',
+);
+
+const youSettings = YouEntry(
+  icon: AppIcons.settings,
+  tint: PillarTints.neutral,
+  title: 'Settings',
+  subtitle: 'Profile, look, notifications, privacy and data',
+  route: '/settings',
+);
+
+/// Put Ascent widgets on the phone's home screen.
+const youWidgets = YouEntry(
+  icon: AppIcons.dashboardCustomize,
+  tint: PillarTints.plan,
+  title: 'Home screen widgets',
+  subtitle: 'Now, Today, Water and Capture',
+  route: '/widgets',
+);
+
+/// The rows under the app grid.
+const youTools = [youTidy, youWidgets, youSettings];
+
+/// Starts the quick tour over Home ("Show me around").
+void showMeAround(BuildContext context) {
+  context.go('/home');
+  Future<void>.delayed(const Duration(milliseconds: 500), () {
+    final root = rootNavigatorKey.currentContext;
+    if (root == null || !root.mounted) return;
+    startFeatureTour(
+      root,
+      steps: ascentTourSteps(
+        ProviderScope.containerOf(root).read(assistantNameProvider),
+      ),
+    );
+  });
+}
+
+/// The You tab: your profile, then every module as app icons in a few
+/// groups (tap to open), then Settings (CLAUDE.md §4).
 class YouScreen extends ConsumerWidget {
   const YouScreen({super.key});
 
@@ -167,10 +219,10 @@ class YouScreen extends ConsumerWidget {
             children: [
               _Row(
                 entry: YouEntry(
-                  icon: Icons.person_outline_rounded,
+                  icon: AppIcons.personOutline,
                   tint: PillarTints.plan,
                   title: name.isEmpty ? 'Your profile' : _titleCase(name),
-                  subtitle: 'Name, theme and preferences',
+                  subtitle: 'Name, birthday and assistant',
                   route: '/settings',
                 ),
                 leading: _Initial(name: name),
@@ -180,18 +232,114 @@ class YouScreen extends ConsumerWidget {
           for (final group in youGroups) ...[
             const SizedBox(height: AppSpace.s28),
             _GroupHeader(group.title),
-            _Group(
-              children: [for (final entry in group.entries) _Row(entry: entry)],
-            ),
+            _AppGrid(entries: group.entries),
           ],
+          const SizedBox(height: AppSpace.s28),
+          _Group(children: [for (final e in youTools) _Row(entry: e)]),
         ],
       ),
     );
   }
 }
 
+/// A card of app icons, four to a row (three when narrow or text is big),
+/// like a phone home screen.
+class _AppGrid extends StatelessWidget {
+  const _AppGrid({required this.entries});
+
+  final List<YouEntry> entries;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: AppGeometry.roundedr20,
+    child: ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.s8,
+          vertical: AppSpace.s12,
+        ),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final scale = MediaQuery.textScalerOf(context).scale(1);
+            final cols = c.maxWidth < 300 || scale > 1.3 ? 3 : 4;
+            final w = c.maxWidth / cols;
+            return Wrap(
+              runSpacing: AppSpace.s12,
+              children: [
+                for (final e in entries)
+                  SizedBox(
+                    width: w,
+                    child: _AppIcon(entry: e),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+class _AppIcon extends StatelessWidget {
+  const _AppIcon({required this.entry});
+
+  final YouEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final c = PillarTints.adapt(entry.tint, dark: dark);
+    return Semantics(
+      button: true,
+      label: entry.title,
+      hint: entry.subtitle,
+      excludeSemantics: true,
+      child: AscentPressFeedback(
+        child: InkWell(
+          key: ValueKey('you_row_${entry.route}'),
+          borderRadius: AppGeometry.roundedr12,
+          onTap: () {
+            AscentHaptics.selectionClick();
+            context.open(entry.route);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.s4,
+              vertical: AppSpace.s4,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: c.withValues(alpha: dark ? .2 : .14),
+                    borderRadius: AppGeometry.roundedr16,
+                  ),
+                  child: Icon(entry.icon, size: 28, color: c),
+                ),
+                const SizedBox(height: AppSpace.s6),
+                Text(
+                  entry.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.meta.copyWith(color: g.ink),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Icon tile edge (CLAUDE.md §3.3: 30 px tiles in grouped lists).
-const _tileSize = 30.0;
+const _tileSize = 34.0;
 
 String _titleCase(String value) => value
     .split(RegExp(r'\s+'))
@@ -269,7 +417,7 @@ class _Row extends StatelessWidget {
       child: InkWell(
         key: ValueKey('you_row_${entry.route}'),
         onTap: () {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           context.open(entry.route);
         },
         child: ConstrainedBox(
@@ -309,7 +457,7 @@ class _Row extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpace.s8),
-                Icon(Icons.chevron_right_rounded, size: 20, color: g.inkMuted),
+                Icon(AppIcons.chevronRight, size: 20, color: g.inkMuted),
               ],
             ),
           ),
@@ -326,15 +474,19 @@ class _IconTile extends StatelessWidget {
   final Color tint;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: _tileSize,
-    height: _tileSize,
-    decoration: BoxDecoration(
-      color: tint.withValues(alpha: .14),
-      borderRadius: AppGeometry.roundedr8,
-    ),
-    child: Icon(icon, size: 18, color: tint),
-  );
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final c = PillarTints.adapt(tint, dark: dark);
+    return Container(
+      width: _tileSize,
+      height: _tileSize,
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: dark ? .18 : .14),
+        borderRadius: AppGeometry.roundedr8,
+      ),
+      child: Icon(icon, size: 18, color: c),
+    );
+  }
 }
 
 class _Initial extends StatelessWidget {
@@ -343,25 +495,25 @@ class _Initial extends StatelessWidget {
   final String name;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: _tileSize,
-    height: _tileSize,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: PillarTints.plan.withValues(alpha: .14),
-      shape: BoxShape.circle,
-    ),
-    child: name.isEmpty
-        ? const Icon(
-            Icons.person_outline_rounded,
-            size: 18,
-            color: PillarTints.plan,
-          )
-        : Text(
-            name[0].toUpperCase(),
-            style: AscentTextStyles.listRowTitle.copyWith(
-              color: PillarTints.plan,
+  Widget build(BuildContext context) {
+    final c = PillarTints.adapt(
+      PillarTints.plan,
+      dark: Theme.of(context).brightness == Brightness.dark,
+    );
+    return Container(
+      width: _tileSize,
+      height: _tileSize,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: .16),
+        shape: BoxShape.circle,
+      ),
+      child: name.isEmpty
+          ? Icon(AppIcons.personOutline, size: 18, color: c)
+          : Text(
+              name[0].toUpperCase(),
+              style: AscentTextStyles.listRowTitle.copyWith(color: c),
             ),
-          ),
-  );
+    );
+  }
 }

@@ -1,4 +1,5 @@
 import 'package:ascent/app/theme/app_theme.dart';
+import 'package:ascent/core/buddy/buddy_plan_writer.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
@@ -83,8 +84,9 @@ void main() {
     WidgetTester tester,
     List<TodayActivityItem> rows, {
     String? tab,
+    double height = 844,
   }) async {
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = Size(390, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -124,7 +126,7 @@ void main() {
         minutes: 30,
       ),
     ]);
-    final play = find.byKey(const ValueKey('activity_action_task_2'));
+    final play = find.byKey(const ValueKey('activity_play_task_2'));
     expect(play, findsOneWidget);
     expect(find.bySemanticsLabel('Start Morning run'), findsOneWidget);
     // The old pill said "Start" on its own line below the title.
@@ -132,6 +134,45 @@ void main() {
     // Inline: the play button sits on the same row as the title.
     final titleY = tester.getCenter(find.text('Morning run')).dy;
     expect((tester.getCenter(play).dy - titleY).abs(), lessThan(24));
+    await unmount(tester);
+  });
+
+  testWidgets('medicine at one time folds into one row', (tester) async {
+    TodayActivityItem dose(int i) => TodayActivityItem(
+      id: 'task_${100 + i}',
+      title: 'Dose $i',
+      sourceType: 'medicine',
+      status: TodayActivityStatus.notStarted,
+      elapsedSecondsToday: 0,
+      categoryTag: 'Medicine',
+      linkedTaskId: 100 + i,
+      plannedDate: _day(0),
+    );
+    await pump(tester, [
+      for (var i = 0; i < 9; i++) _row(1 + i, 'Errand $i', planned: _day(0)),
+      for (var i = 0; i < 6; i++) dose(i),
+    ], height: 1400);
+    // Six doses with no time fold into one row; the errands all show.
+    expect(find.text('Dose 0'), findsNothing);
+    expect(find.text('Medicine · 6 doses'), findsOneWidget);
+    expect(find.textContaining('0/6 taken'), findsOneWidget);
+    expect(find.text('Errand 8'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('things_doses_any')));
+    await tester.pumpAndSettle();
+    expect(find.text('Dose 0'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('rows stay quiet: no star unless starred; one More menu', (
+    tester,
+  ) async {
+    await pump(tester, [_row(1, 'Buy groceries', planned: _day(0))]);
+    expect(
+      find.byKey(const ValueKey('activity_priority_task_1')),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('things_more_button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('things_calendar_button')), findsNothing);
     await unmount(tester);
   });
 
@@ -146,7 +187,8 @@ void main() {
       ),
       _row(3, 'Renew passport'),
     ]);
-    expect(find.text('1 left · 1 done'), findsOneWidget);
+    expect(find.textContaining('1 left', findRichText: true), findsOneWidget);
+    expect(find.textContaining('1 done', findRichText: true), findsOneWidget);
     await unmount(tester);
   });
 
@@ -244,5 +286,33 @@ void main() {
       expect(find.textContaining('once that time arrives'), findsNothing);
       await unmount(tester);
     });
+  });
+
+  testWidgets('to-dos from a Buddy plan get a ring instead of a dot', (
+    tester,
+  ) async {
+    final today = _day(0);
+    final ymd =
+        '${today.year}-${today.month.toString().padLeft(2, '0')}-'
+        '${today.day.toString().padLeft(2, '0')}';
+    final receipt = await tester.runAsync(
+      () => BuddyPlanWriter(db).add({
+        'title': 'Your evening',
+        'items': [
+          {'kind': 'todo', 'title': 'Gym', 'date': ymd, 'time': '18:00'},
+        ],
+      }),
+    );
+    final planned = (receipt!['tasks'] as List).single as int;
+    final other = await tester.runAsync(
+      () => db.taskDao.insertTask(TaskTableCompanion.insert(title: 'Laundry')),
+    );
+    await pump(tester, [
+      _row(planned, 'Gym', planned: today.add(const Duration(hours: 18))),
+      _row(other!, 'Laundry', planned: today.add(const Duration(hours: 19))),
+    ]);
+    expect(find.byKey(const ValueKey('things_plan_mark')), findsOneWidget);
+    expect(find.byTooltip('Part of Your evening'), findsOneWidget);
+    await unmount(tester);
   });
 }

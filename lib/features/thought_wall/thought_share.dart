@@ -1,5 +1,4 @@
-import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
+import '../../shared/utils/thought_format.dart';
 
 import '../../core/database/app_database.dart';
 
@@ -12,7 +11,7 @@ String formatThoughtForShare(Thought thought) {
           thought.content.trim().toLowerCase()) {
     buffer.writeln('💭 Prompt: ${thought.promptQuestion!.trim()}\n');
   }
-  buffer.writeln('"${thought.content.trim()}"');
+  buffer.writeln('"${ThoughtFormat.plain(thought.content.trim())}"');
   buffer.writeln('\n— Mindspace · Ascent');
   return buffer.toString();
 }
@@ -42,26 +41,4 @@ String formatMultipleThoughtsForShare(List<Thought> thoughts) {
   }
   buffer.writeln('— Shared from Mindspace · Ascent');
   return buffer.toString().trim();
-}
-
-/// Triggers system share sheet to share thought directly to WhatsApp or any installed app.
-Future<void> shareThought(Thought thought) async {
-  HapticFeedback.lightImpact();
-  final text = formatThoughtForShare(thought);
-  await SharePlus.instance.share(
-    ShareParams(text: text, subject: 'Mindspace Reflection'),
-  );
-}
-
-/// Triggers system share sheet to batch-share thoughts directly to WhatsApp or any installed app.
-Future<void> shareMultipleThoughts(List<Thought> thoughts) async {
-  if (thoughts.isEmpty) return;
-  HapticFeedback.lightImpact();
-  final text = formatMultipleThoughtsForShare(thoughts);
-  await SharePlus.instance.share(
-    ShareParams(
-      text: text,
-      subject: 'Mindspace Reflections (${thoughts.length} notes)',
-    ),
-  );
 }

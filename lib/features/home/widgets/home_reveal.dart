@@ -4,7 +4,11 @@ import 'package:flutter/material.dart';
 /// Plays once when the module is first built and is skipped entirely when the
 /// system asks for reduced motion.
 class HomeReveal extends StatelessWidget {
-  const HomeReveal({super.key, required this.child, this.delay = Duration.zero});
+  const HomeReveal({
+    super.key,
+    required this.child,
+    this.delay = Duration.zero,
+  });
   final Widget child;
   final Duration delay;
 
@@ -21,7 +25,10 @@ class HomeReveal extends StatelessWidget {
       ),
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child),
+        child: Transform.translate(
+          offset: Offset(0, 8 * (1 - t)),
+          child: child,
+        ),
       ),
       child: child,
     );

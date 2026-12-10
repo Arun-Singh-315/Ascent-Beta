@@ -192,7 +192,7 @@ void main() {
                   padding: const EdgeInsets.all(12),
                   child: RiyaParagraphText(
                     text: longComplexResponse,
-                    baseStyle: GoogleFonts.plusJakartaSans(
+                    baseStyle: GoogleFonts.inter(
                       fontSize: 14.0,
                       color: Colors.black87,
                     ),

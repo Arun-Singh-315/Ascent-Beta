@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_theme.dart';
@@ -62,11 +63,7 @@ class AppComposer extends StatelessWidget {
                     key: const ValueKey('chat_plus_button'),
                     tooltip: 'Actions',
                     onPressed: onPlusPressed,
-                    icon: Icon(
-                      Icons.add_rounded,
-                      size: 24,
-                      color: g.inkSecondary,
-                    ),
+                    icon: Icon(AppIcons.add, size: 24, color: g.inkSecondary),
                   ),
                 ),
         ),

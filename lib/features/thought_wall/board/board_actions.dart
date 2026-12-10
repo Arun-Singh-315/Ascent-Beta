@@ -1,5 +1,6 @@
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/glass_theme.dart';
@@ -69,11 +70,7 @@ Future<SpacePick?> showSpacePicker(
                       IconButton(
                         tooltip: 'Close',
                         onPressed: () => Navigator.pop(sheetContext),
-                        icon: Icon(
-                          Icons.close_rounded,
-                          color: g.inkMuted,
-                          size: 20,
-                        ),
+                        icon: Icon(AppIcons.close, color: g.inkMuted, size: 20),
                       ),
                     ],
                   ),
@@ -86,7 +83,7 @@ Future<SpacePick?> showSpacePicker(
                         ChoicePill(
                           key: ValueKey('space_pick_$key'),
                           icon: key == wallCategoryKey
-                              ? Icons.bubble_chart_rounded
+                              ? AppIcons.bubbleChart
                               : spaceStyleFor(categories[key] ?? '').icon,
                           label: _spaceLabel(key, categories[key] ?? ''),
                           selected: key == current,
@@ -97,7 +94,7 @@ Future<SpacePick?> showSpacePicker(
                         ),
                       ChoicePill(
                         key: const ValueKey('space_pick_new'),
-                        icon: Icons.add_rounded,
+                        icon: AppIcons.add,
                         label: 'New space',
                         onTap: () async {
                           final name = await showCreateSpaceDialog(
@@ -157,7 +154,7 @@ class ChoicePill extends StatelessWidget {
         onTap: onTap == null
             ? null
             : () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 onTap!();
               },
         child: Container(
@@ -226,7 +223,7 @@ Future<bool> moveThoughtsToSpace(
       message: thoughts.length == 1
           ? 'Moved to $label'
           : '${thoughts.length} moved to $label',
-      icon: Icons.folder_outlined,
+      icon: AppIcons.folder,
       actionLabel: 'Undo',
       onAction: () async {
         await db.transaction(() async {
@@ -260,7 +257,7 @@ Future<int> deleteThoughtsWithUndo(
   List<Thought> thoughts,
 ) async {
   if (thoughts.isEmpty) return 0;
-  HapticFeedback.mediumImpact();
+  AscentHaptics.mediumImpact();
   final dao = ref.read(thoughtDaoProvider);
   try {
     final snapshots = <ThoughtDeletion>[];
@@ -315,7 +312,7 @@ Future<void> archiveThoughtsWithUndo(
   List<Thought> thoughts,
 ) async {
   if (thoughts.isEmpty) return;
-  HapticFeedback.lightImpact();
+  AscentHaptics.lightImpact();
   final dao = ref.read(thoughtDaoProvider);
   final archive = thoughts.any((t) => !t.isArchived);
   // Only thoughts that actually change state are touched, so an already
@@ -350,7 +347,7 @@ Future<void> archiveThoughtsWithUndo(
                   ? 'Thought restored'
                   : '${targets.length} thoughts restored'),
       ),
-      icon: archive ? Icons.archive_outlined : Icons.unarchive_outlined,
+      icon: archive ? AppIcons.archive : AppIcons.unarchive,
       actionLabel: 'Undo',
       onAction: () async {
         if (db.workspaceRevision != revision) return;
@@ -381,7 +378,7 @@ Future<void> toggleThoughtDone(
   WidgetRef ref,
   Thought thought,
 ) async {
-  HapticFeedback.selectionClick();
+  AscentHaptics.selectionClick();
   try {
     await ref.read(thoughtDaoProvider).toggleCompleted(thought.id);
   } catch (_) {

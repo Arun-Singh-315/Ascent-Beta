@@ -10,6 +10,7 @@ import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
+import 'package:ascent/features/money/budgets_goals_screen.dart';
 import 'package:ascent/features/money/money_screen.dart';
 import 'package:ascent/features/money/add_transaction_sheet.dart';
 
@@ -22,7 +23,7 @@ void main() {
       FontWeight.w700,
       FontWeight.w800,
     ]) {
-      GoogleFonts.plusJakartaSans(fontWeight: weight);
+      GoogleFonts.inter(fontWeight: weight);
       GoogleFonts.jetBrainsMono(fontWeight: weight);
     }
     await GoogleFonts.pendingFonts();
@@ -73,7 +74,7 @@ void main() {
         // Verify that title and amount fields are pre-filled
         expect(find.text('Grocery Store Trip'), findsOneWidget);
         expect(find.text('850'), findsOneWidget);
-        expect(find.text('Update Transaction'), findsOneWidget);
+        expect(find.text('Save changes'), findsOneWidget);
 
         // Modify the title
         await tester.enterText(
@@ -83,7 +84,7 @@ void main() {
         await tester.pump();
 
         // Tap update button
-        await tester.tap(find.text('Update Transaction'));
+        await tester.tap(find.text('Save changes'));
         for (var i = 0; i < 5; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
@@ -102,7 +103,7 @@ void main() {
     );
 
     testWidgets(
-      'MoneyScreen displays Edit option for transactions and Category Spending breakdown',
+      'Money lists categories and each row opens Edit and Change category',
       (tester) async {
         tester.view.physicalSize = const Size(320, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -166,6 +167,18 @@ void main() {
 
         expect(tester.takeException(), isNull);
 
+        // Payments live under Activity in the Money list card.
+        await tester.scrollUntilVisible(
+          find.text('Activity'),
+          200,
+          scrollable: find
+              .byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+              )
+              .first,
+        );
+        await tester.tap(find.text('Activity').last);
+        await tester.pump(const Duration(milliseconds: 300));
         final scrollable = find
             .byWidgetPredicate(
               (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
@@ -178,10 +191,26 @@ void main() {
           scrollable: scrollable,
         );
 
-        // Verify category spending breakdown or recent transactions
+        // The row opens Edit / Change category / Delete.
         expect(itemFinder, findsWidgets);
-        // Verify edit icon button is present on the transaction card
-        expect(find.byTooltip('Edit transaction'), findsWidgets);
+        // Clear of the floating Add button before tapping.
+        final row = find.ancestor(
+          of: itemFinder.first,
+          matching: find.byType(InkWell),
+        );
+        await tester.runAsync(
+          () => Scrollable.ensureVisible(
+            tester.element(row.first),
+            alignment: .3,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(row.first);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('Edit'), findsOneWidget);
+        expect(find.text('Change category'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox());
         for (var i = 0; i < 3; i++) {
@@ -225,17 +254,11 @@ void main() {
                 ).copyWith(textScaler: const TextScaler.linear(2.0)),
                 child: child!,
               ),
-              home: const MoneyScreen(),
+              home: const BudgetsGoalsScreen(),
             ),
           ),
         );
 
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 100));
-        }
-
-        // Go to Tab 1 (Budgets & Goals)
-        await tester.tap(find.text('Budgets & Goals'));
         for (var i = 0; i < 5; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
@@ -253,8 +276,13 @@ void main() {
         );
 
         expect(goalFinder, findsOneWidget);
-        expect(find.byTooltip('Edit goal'), findsOneWidget);
-        expect(find.byTooltip('Deposit or withdraw funds'), findsOneWidget);
+        expect(find.text('₹12,000 of ₹50,000'), findsOneWidget);
+        expect(find.text('₹38,000'), findsOneWidget);
+        expect(
+          find.text('24'),
+          findsOneWidget,
+          reason: 'the ring shows the percent',
+        );
 
         expect(tester.takeException(), isNull);
 

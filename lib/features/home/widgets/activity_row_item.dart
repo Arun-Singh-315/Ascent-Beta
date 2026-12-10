@@ -1,4 +1,11 @@
+import '../../../shared/widgets/ascent_tick.dart';
+import '../../../shared/widgets/panel_origin.dart';
+import '../../../shared/widgets/ascent_dismissible.dart';
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
+import '../../../app/theme/ascent_tokens.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import 'activity_timer_progress.dart';
 import 'activity_actions.dart';
@@ -18,7 +25,7 @@ import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../../../shared/widgets/swipe_hint.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -75,7 +82,12 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
     BuildContext context,
     WidgetRef ref,
     TodayActivityItem activity,
-  ) => showActivityDetailDialog(context, ref, activity);
+  ) => showActivityDetailDialog(
+    context,
+    ref,
+    activity,
+    origin: panelOriginOf(context),
+  );
 
   @override
   void didUpdateWidget(covariant ActivityRowItem oldWidget) {
@@ -91,10 +103,10 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
   // Both are Undo-first; nothing asks for confirmation.
   // ---------------------------------------------------------------------------
 
-  bool get _canComplete => activity.linkedTaskId != null;
+  bool get _canComplete => activity.canComplete;
 
   bool get _canReschedule =>
-      _canComplete &&
+      activity.linkedTaskId != null &&
       !activity.isDailyStanding &&
       activity.sourceType != 'medicine';
 
@@ -108,7 +120,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
         : _canComplete
         ? DismissDirection.horizontal
         : DismissDirection.endToStart;
-    return Dismissible(
+    return AscentDismissible(
       key: key,
       direction: direction,
       dismissThresholds: const {
@@ -117,27 +129,25 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
       },
       confirmDismiss: (dir) async {
         if (dir == DismissDirection.startToEnd) {
-          HapticFeedback.lightImpact();
+          AscentHaptics.lightImpact();
           await completeActivityWithUndo(context, ref, activity);
           return false; // The row updates from the data stream.
         }
         return _onSwipeLeft();
       },
       onDismissed: (_) => _deleteWithUndo(),
-      background: _swipeBackground(
-        context,
-        alignment: Alignment.centerLeft,
+      background: SwipeHint(
+        leading: true,
         color: context.doneInk,
-        icon: Icons.check_circle_rounded,
+        icon: AppIcons.checkCircle,
         label: 'Complete',
       ),
-      secondaryBackground: _swipeBackground(
-        context,
-        alignment: Alignment.centerRight,
+      secondaryBackground: SwipeHint(
+        leading: false,
         color: context.isDark
             ? SharedControlColors.actionBlueDark
             : SharedControlColors.actionBlue,
-        icon: Icons.more_horiz_rounded,
+        icon: AppIcons.moreHoriz,
         label: _canReschedule ? 'Move or delete' : 'Remove',
       ),
       child: child,
@@ -146,12 +156,17 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
 
   /// Returns true only when the row should be dismissed (i.e. deleted).
   Future<bool> _onSwipeLeft() async {
+    // A dose has its own menu (skip, snooze); it is never deleted from here.
+    if (activity.isDose) {
+      await showActivityActions(context, ref, activity);
+      return false;
+    }
     if (activity.linkedTaskId != null) {
       final protection = await ref
           .read(taskDaoProvider)
           .getTaskProtection(activity.linkedTaskId!);
       if (protection != null) {
-        HapticFeedback.mediumImpact();
+        AscentHaptics.mediumImpact();
         if (mounted) await showPlanProtectionDialog(context, ref, protection);
         return false;
       }
@@ -163,17 +178,13 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
       title: activity.title,
       actions: [
         if (_canReschedule) ...[
-          const AscentAction(
-            'tomorrow',
-            'Move to tomorrow',
-            Icons.next_plan_outlined,
-          ),
-          const AscentAction('pick', 'Pick a day', Icons.event_outlined),
+          const AscentAction('tomorrow', 'Move to tomorrow', AppIcons.nextPlan),
+          const AscentAction('pick', 'Pick a day', AppIcons.event),
         ],
         AscentAction(
           'delete',
           todayOnly ? 'Remove from today' : 'Delete',
-          Icons.delete_outline_rounded,
+          AppIcons.deleteOutline,
           destructive: true,
         ),
       ],
@@ -187,7 +198,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
     } else {
       final current = activity.plannedDate;
       final today = DateTime(now.year, now.month, now.day);
-      day = await showDatePicker(
+      day = await showAscentDatePicker(
         context: context,
         initialDate: current != null && !current.isBefore(today)
             ? current
@@ -216,7 +227,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
         );
         return;
       }
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       final now = DateTime.now();
       final tomorrow = DateTime(now.year, now.month, now.day + 1);
       final when = DateUtils.isSameDay(day, tomorrow)
@@ -251,7 +262,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
   }
 
   Future<void> _deleteWithUndo() async {
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     // Capture dependencies before the row disappears from its parent stream.
     final container = ProviderScope.containerOf(context, listen: false);
     final removed = activity;
@@ -301,40 +312,6 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
     }
   }
 
-  static Widget _swipeBackground(
-    BuildContext context, {
-    required Alignment alignment,
-    required Color color,
-    required IconData icon,
-    required String label,
-  }) {
-    final leading = alignment == Alignment.centerLeft;
-    final content = [
-      Icon(icon, color: color, size: 20),
-      const SizedBox(width: 6),
-      Text(label, style: AscentTextStyles.labelMedium.copyWith(color: color)),
-    ];
-    return Container(
-      alignment: alignment,
-      padding: EdgeInsets.only(
-        left: leading ? AppSpace.s16 : 0,
-        right: leading ? 0 : AppSpace.s16,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: context.isDark ? 0.20 : 0.12),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: alignment,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: leading ? content : content.reversed.toList(),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (_removed) return const SizedBox.shrink();
@@ -377,10 +354,8 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                     : (isPaused
                           ? (context.isDark
                                 ? ((AppPalette.white.withValues(alpha: 0.12)))
-                                : ((const Color(0xFFFAFAFA))))
-                          : (context.isDark
-                                ? ((g.fill))
-                                : ((const Color(0xFFFAFAFA))))),
+                                : context.tokens.surface)
+                          : (context.isDark ? g.fill : context.tokens.surface)),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: isDone
@@ -423,7 +398,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                 return;
                               }
                               if (activity.isLockedUntilScheduled) {
-                                HapticFeedback.lightImpact();
+                                AscentHaptics.lightImpact();
                                 final timeStr = activity.scheduledTime != null
                                     ? DateFormat(
                                         'h:mm a',
@@ -436,7 +411,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                 );
                                 return;
                               }
-                              HapticFeedback.mediumImpact();
+                              AscentHaptics.mediumImpact();
                               if (isTimed) {
                                 AscentSnackBar.show(
                                   context,
@@ -527,14 +502,14 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                     : activity.isLockedUntilScheduled
                                     ? Center(
                                         child: Icon(
-                                          Icons.schedule_rounded,
+                                          AppIcons.schedule,
                                           size: 13,
                                           color: g.inkMuted,
                                         ),
                                       )
                                     : (isTimed
                                           ? Icon(
-                                              Icons.timer_outlined,
+                                              AppIcons.timer,
                                               size: 13,
                                               color: isRunning
                                                   ? g.clay
@@ -557,7 +532,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                           onTap: isDone
                               ? null
                               : () async {
-                                  HapticFeedback.lightImpact();
+                                  AscentHaptics.lightImpact();
                                   if (isRunning || isPaused) {
                                     context.push('/focus');
                                     return;
@@ -577,7 +552,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                   Expanded(
                                     child: Text(
                                       activity.title,
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.w600,
                                         height: 1.30,
@@ -646,7 +621,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                   if (activity.isDailyStanding) ...[
                                     const SizedBox(width: 6),
                                     Icon(
-                                      Icons.repeat_rounded,
+                                      AppIcons.repeat,
                                       size: 12,
                                       color: isDone ? g.inkMuted : g.clay,
                                     ),
@@ -654,7 +629,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                   if (activity.hasReminder) ...[
                                     const SizedBox(width: 6),
                                     Icon(
-                                      Icons.alarm_rounded,
+                                      AppIcons.alarm,
                                       size: 12,
                                       color: isDone ? g.inkMuted : g.clay,
                                     ),
@@ -679,12 +654,12 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                           child: IconButton(
                             tooltip: 'Edit activity',
                             icon: Icon(
-                              Icons.edit_outlined,
+                              AppIcons.edit,
                               size: 18,
                               color: g.inkMuted,
                             ),
                             onPressed: () async {
-                              HapticFeedback.lightImpact();
+                              AscentHaptics.lightImpact();
                               Task? task;
                               if (activity.linkedTaskId != null) {
                                 task = await ref
@@ -712,7 +687,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                             color: AppPalette.transparent,
                             child: AppTapArea(
                               onTap: () async {
-                                HapticFeedback.lightImpact();
+                                AscentHaptics.lightImpact();
                                 if (isRunning) {
                                   ref
                                       .read(timeTrackingProvider.notifier)
@@ -750,8 +725,8 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                 child: Center(
                                   child: Icon(
                                     isRunning
-                                        ? Icons.pause_rounded
-                                        : Icons.play_arrow_rounded,
+                                        ? AppIcons.pause
+                                        : AppIcons.playArrow,
                                     size: 26,
                                     color: isRunning
                                         ? AppPalette.white
@@ -882,7 +857,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
       final target = activity;
       if (done || _completing) return;
       if (target.isLockedUntilScheduled) {
-        HapticFeedback.lightImpact();
+        AscentHaptics.lightImpact();
         final timeStr = target.scheduledTime != null
             ? DateFormat('h:mm a').format(target.scheduledTime!)
             : 'later';
@@ -897,7 +872,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
       final dao = ref.read(taskDaoProvider);
       final animate = !MediaQuery.disableAnimationsOf(context);
       setState(() => _completing = true);
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
       try {
         if (animate) {
           await Future<void>.delayed(const Duration(milliseconds: 180));
@@ -909,7 +884,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
             AscentSnackBar.show(
               context,
               message: 'Task completed',
-              icon: Icons.check_circle_rounded,
+              icon: AppIcons.checkCircle,
               actionLabel: 'View completed',
               onAction: () => widget.onViewCompleted?.call(),
             );
@@ -967,14 +942,14 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
       Widget content;
       if (timed) {
         content = Icon(
-          running ? Icons.timer_rounded : Icons.timer_outlined,
+          running ? AppIcons.timer : AppIcons.timer,
           size: 20,
           color: running
               ? SharedControlColors.actionBlue
               : (paused ? g.clay : g.inkMuted),
         );
       } else if (activity.isLockedUntilScheduled) {
-        content = Icon(Icons.schedule_rounded, size: 20, color: g.inkMuted);
+        content = Icon(AppIcons.schedule, size: 20, color: g.inkMuted);
       } else {
         content = Semantics(
           button: true,
@@ -985,36 +960,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
             key: ValueKey('activity_action_${activity.id}'),
             onTap: visualDone ? null : completeTask,
             radius: 18,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutBack,
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: visualDone
-                    ? SharedControlColors.actionBlue
-                    : Colors.transparent,
-                border: Border.all(
-                  color: visualDone
-                      ? SharedControlColors.actionBlue
-                      : (context.isDark
-                            ? g.inkMuted.withValues(alpha: 0.6)
-                            : g.ink.withValues(alpha: 0.35)),
-                  width: 1.6,
-                ),
-              ),
-              child: AnimatedScale(
-                scale: visualDone ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.elasticOut,
-                child: const Icon(
-                  Icons.check_rounded,
-                  size: 13,
-                  color: Colors.white,
-                ),
-              ),
-            ),
+            child: AscentTick(done: visualDone),
           ),
         );
       }
@@ -1029,7 +975,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
     }
 
     Future<void> toggleTimer() async {
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       if (_timerActionBusy) return;
       setState(() => _timerActionBusy = true);
       try {
@@ -1085,7 +1031,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                   child: InkWell(
                     key: ValueKey('activity_scheduled_${activity.id}'),
                     onTap: () {
-                      HapticFeedback.lightImpact();
+                      AscentHaptics.lightImpact();
                       final timeStr = activity.scheduledTime != null
                           ? DateFormat('h:mm a').format(activity.scheduledTime!)
                           : 'later';
@@ -1112,7 +1058,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.schedule_rounded, size: 12, color: g.clay),
+                          Icon(AppIcons.schedule, size: 12, color: g.clay),
                           const SizedBox(width: 4),
                           Text(
                             widget.hubStyle
@@ -1177,9 +1123,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                         ),
                       ),
                       icon: Icon(
-                        running
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
+                        running ? AppIcons.pause : AppIcons.playArrow,
                         size: 13,
                       ),
                       label: Text(actionLabel),
@@ -1197,7 +1141,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
             child: InkWell(
               key: ValueKey('activity_scheduled_${activity.id}'),
               onTap: () {
-                HapticFeedback.lightImpact();
+                AscentHaptics.lightImpact();
                 final timeStr = activity.scheduledTime != null
                     ? DateFormat('h:mm a').format(activity.scheduledTime!)
                     : 'later';
@@ -1219,7 +1163,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.schedule_rounded, size: 12, color: g.clay),
+                    Icon(AppIcons.schedule, size: 12, color: g.clay),
                     const SizedBox(width: 4),
                     Text(
                       activity.scheduledTime != null
@@ -1320,10 +1264,10 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                 children: [
                                   Icon(
                                     visualDone
-                                        ? Icons.check_circle_outline_rounded
+                                        ? AppIcons.checkCircleOutline
                                         : (activity.scheduledTime != null
-                                              ? Icons.schedule_rounded
-                                              : Icons.access_time_rounded),
+                                              ? AppIcons.schedule
+                                              : AppIcons.accessTime),
                                     size: 11.5,
                                     color: visualDone
                                         ? context.doneInk
@@ -1372,7 +1316,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                                   color: g.tonalBg,
                                 ),
                                 child: Icon(
-                                  Icons.play_arrow_rounded,
+                                  AppIcons.playArrow,
                                   size: 20,
                                   color: g.actionInk,
                                 ),
@@ -1403,7 +1347,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                           fit: BoxFit.scaleDown,
                           child: GlassChip(
                             label: 'Done',
-                            icon: Icons.check_rounded,
+                            icon: AppIcons.check,
                             selected: true,
                             success: true,
                             tooltip: 'Completed',
@@ -1420,7 +1364,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                           width: 32,
                           height: 44,
                           child: Icon(
-                            Icons.more_horiz_rounded,
+                            AppIcons.moreHoriz,
                             size: 18,
                             color: g.inkMuted,
                           ),
@@ -1457,7 +1401,6 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                   const SizedBox(height: 16),
                   AscentButton.primary(
                     label: 'Mark complete',
-                    icon: Icons.check_rounded,
                     loading: _completing,
                     onPressed: completeTask,
                   ),
@@ -1578,7 +1521,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
         children: [
           Row(
             children: [
-              Icon(Icons.help_outline_rounded, size: 14, color: g.clay),
+              Icon(AppIcons.helpOutline, size: 14, color: g.clay),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -1599,7 +1542,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
               AppPill.action(
                 label: const Text('Done'),
                 onPressed: () async {
-                  HapticFeedback.mediumImpact();
+                  AscentHaptics.mediumImpact();
                   if (dueCheckIn.isRoutine) {
                     await ref
                         .read(planServiceProvider)
@@ -1629,14 +1572,14 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
               AppPill.action(
                 label: const Text('Later'),
                 onPressed: () async {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   final minutes = await showAscentActionMenu<int>(
                     context: context,
                     title: 'Ask me again in…',
                     actions: const [
-                      AscentAction(15, '15 minutes', Icons.schedule_rounded),
-                      AscentAction(30, '30 minutes', Icons.schedule_rounded),
-                      AscentAction(60, '1 hour', Icons.schedule_rounded),
+                      AscentAction(15, '15 minutes', AppIcons.schedule),
+                      AscentAction(30, '30 minutes', AppIcons.schedule),
+                      AscentAction(60, '1 hour', AppIcons.schedule),
                     ],
                   );
                   final delay = minutes == null
@@ -1679,7 +1622,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
               AppPill.action(
                 label: const Text('Skip this time'),
                 onPressed: () async {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   if (dueCheckIn.isRoutine) {
                     await ref
                         .read(planServiceProvider)
@@ -1712,7 +1655,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
               AppPill.action(
                 label: const Text('Skip check-in'),
                 onPressed: () async {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   if (dueCheckIn.isRoutine) {
                     await ref
                         .read(planServiceProvider)

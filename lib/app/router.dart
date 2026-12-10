@@ -1,3 +1,9 @@
+import '../features/library/library_screen.dart';
+import '../features/briefing/briefing_screen.dart';
+import '../features/buddy/buddy_screen.dart';
+import '../shared/widgets/panel_origin.dart';
+import '../features/home_widgets/home_widgets_screen.dart';
+import '../features/calendar/your_days.dart';
 import '../features/history/history_screen.dart';
 import '../features/today/things_hub_screen.dart';
 import 'theme/app_theme.dart';
@@ -7,13 +13,19 @@ import '../features/splash/splash_screen.dart';
 
 import '../features/onboarding/onboarding_shell.dart';
 import '../features/home/home_screen.dart';
-import '../features/today/task_board_screen.dart';
 import '../features/you/you_screen.dart';
 import 'app_navigation.dart';
+import '../features/settings/phone_access_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/settings/make_it_yours_screen.dart';
+import '../features/home/home_layout_screen.dart';
 import '../features/settings/backup_screen.dart';
 import '../features/focus/focus_screen.dart';
 import '../features/reminders/reminders_screen.dart';
+import '../features/tidy/tidy_up_screen.dart';
+import '../features/health/health_connect_screen.dart';
+import '../features/insights/your_week_screen.dart';
+import '../features/rituals/day_review_screen.dart';
 import '../features/money/money_screen.dart';
 import '../features/ai_assistant/ai_assistant_screen.dart';
 import '../features/medicine/medicine_screen.dart';
@@ -22,6 +34,8 @@ import '../features/thought_wall/board/board_routes.dart';
 import '../features/thought_wall/board/thought_board_screen.dart';
 import '../features/thought_wall/board/thought_space_screen.dart';
 import '../features/hydration/hydration_screen.dart';
+import '../features/buddy/plan_page_screen.dart';
+import '../features/buddy/your_plans_screen.dart';
 import '../features/plans/plans_screen.dart';
 import '../features/plans/screens/plan_creator_screen.dart';
 import '../features/plans/screens/plan_detail_screen.dart';
@@ -53,14 +67,29 @@ class AscentRoutes {
   static const more = '/more';
   static const you = AscentTabs.you;
   static const settings = '/settings';
+  static const appearance = '/appearance';
+  static const homeLayout = '/home-layout';
   static const backup = '/backup';
+  static const phoneAccess = '/phone-access';
   static const promises = '/promises';
   static const travel = '/travel';
+  static const library = '/library';
+  static const briefing = '/briefing';
+  static const buddy = '/buddy';
+  static const yourPlans = yourPlansRoute;
+
+  /// The quick-commands chat (voice, history, reviews), opened from Buddy.
+  static const quickCommands = '/quick-commands';
+  static const widgets = '/widgets';
   static const trip = '/travel/trip';
   static const focus = '/focus';
   static const reminders = '/reminders';
   static const calendar = '/calendar';
   static const plans = '/plans';
+  static const tidy = '/tidy';
+  static const review = '/review';
+  static const week = '/week';
+  static const health = '/health';
   static const createPlan = '/create-plan';
   static const addActivity = '/add-activity';
   static const planDetail = '/plan-detail/:id';
@@ -94,13 +123,9 @@ final ascentRouter = GoRouter(
 
     GoRoute(
       path: AscentRoutes.calendar,
-      builder: (context, state) => RemindersScreen(
-        calendarOnly: true,
-        openCalendar: true,
-        thingsOnly: state.uri.queryParameters['scope'] == 'things',
-        initialCalendarDate: DateTime.tryParse(
-          state.uri.queryParameters['date'] ?? '',
-        ),
+      // One calendar everywhere (Home's date, You, Things, Riya).
+      builder: (context, state) => YourDaysScreen(
+        initial: DateTime.tryParse(state.uri.queryParameters['date'] ?? ''),
       ),
     ),
 
@@ -126,7 +151,7 @@ final ascentRouter = GoRouter(
               // to the tab keeps the same location and so keeps its state.
               pageBuilder: (context, state) => NoTransitionPage(
                 child: ThingsHubScreen(
-                  key: ValueKey('things:${state.uri.query}'),
+                  key: ValueKey('things:${state.uri.query}:${state.extra}'),
                   initialTab: state.uri.queryParameters['tab'],
                   initialFocusId: state.uri.queryParameters['focus'],
                   initialMode: state.uri.queryParameters['mode'],
@@ -139,20 +164,16 @@ final ascentRouter = GoRouter(
           routes: [
             GoRoute(
               path: AscentRoutes.aiAssistant,
+              // The centre tab is Buddy: one helper that plans with you and
+              // takes quick commands. A thought sent here to be turned into
+              // something still opens the quick-commands chat.
               pageBuilder: (context, state) => NoTransitionPage(
-                child: Theme(
-                  data: AscentTheme.assistant(Theme.of(context)),
-                  child: FeatureGuideHost(
-                    feature: 'Riya',
-                    child: AiAssistantScreen(
-                      key: ValueKey('assistant:${state.uri.query}'),
-                      initialPrompt: state.uri.queryParameters['prompt'],
-                      sourceThoughtId: int.tryParse(
-                        state.uri.queryParameters['thought'] ?? '',
+                child: state.uri.queryParameters.containsKey('thought')
+                    ? _quickCommands(context, state)
+                    : BuddyScreen(
+                        key: ValueKey('buddy-tab:${state.uri.query}'),
+                        prompt: state.uri.queryParameters['prompt'],
                       ),
-                    ),
-                  ),
-                ),
               ),
             ),
           ],
@@ -163,7 +184,7 @@ final ascentRouter = GoRouter(
               path: AscentRoutes.thoughtWall,
               pageBuilder: (context, state) => NoTransitionPage(
                 child: ThoughtBoardScreen(
-                  key: ValueKey('mind:${state.uri.query}'),
+                  key: ValueKey('mind:${state.uri.query}:${state.extra}'),
                   initialThoughtId: int.tryParse(
                     state.uri.queryParameters['thought'] ?? '',
                   ),
@@ -189,15 +210,41 @@ final ascentRouter = GoRouter(
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.reminders,
+      // Old "?view=calendar" links open the one shared calendar.
+      redirect: (context, state) {
+        final q = state.uri.queryParameters;
+        if (q['view'] != 'calendar') return null;
+        final date = q['date'];
+        return Uri(
+          path: AscentRoutes.calendar,
+          queryParameters: date == null ? null : {'date': date},
+        ).toString();
+      },
       builder: (context, state) => RemindersScreen(
-        openCalendar: state.uri.queryParameters['view'] == 'calendar',
-        initialCalendarDate: DateTime.tryParse(
-          state.uri.queryParameters['date'] ?? '',
-        ),
         initialReminderId: int.tryParse(
           state.uri.queryParameters['reminder'] ?? '',
         ),
       ),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.review,
+      builder: (context, state) => const DayReviewScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.week,
+      builder: (context, state) => const YourWeekScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.health,
+      builder: (context, state) => const HealthConnectScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.tidy,
+      builder: (context, state) => const TidyUpScreen(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
@@ -263,14 +310,50 @@ final ascentRouter = GoRouter(
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.today,
-      builder: (context, state) => TaskBoardScreen(
-        initialTaskId: int.tryParse(state.uri.queryParameters['task'] ?? ''),
-      ),
+      // The old task board is gone; its links open Things at the same item.
+      redirect: (context, state) => currentLocation(state.uri.toString()),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.yourPlans,
+      builder: (context, state) => const YourPlansScreen(),
+      routes: [
+        GoRoute(
+          parentNavigatorKey: rootNavigatorKey,
+          path: 'plan',
+          pageBuilder: (context, state) {
+            final q = state.uri.queryParameters;
+            return MaterialPage(
+              key: state.pageKey,
+              child: PlanPageScreen(
+                key: ValueKey('plan:${state.uri.query}'),
+                id: q['id'] ?? '',
+                focus: int.tryParse(q['focus'] ?? ''),
+              ),
+            );
+          },
+        ),
+      ],
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.settings,
       builder: (context, state) => const SettingsScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.appearance,
+      builder: (context, state) => const MakeItYoursScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.homeLayout,
+      builder: (context, state) => const HomeLayoutScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.phoneAccess,
+      builder: (context, state) => const PhoneAccessScreen(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
@@ -286,6 +369,64 @@ final ascentRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.travel,
       builder: (context, state) => const TravelScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.library,
+      builder: (context, state) => const LibraryScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.widgets,
+      builder: (context, state) => const HomeWidgetsScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.quickCommands,
+      builder: _quickCommands,
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.buddy,
+      // Grows out of the card that opened it (Home's Buddy card passes its
+      // place as `extra`), else rises gently from the centre.
+      pageBuilder: (context, state) => CustomTransitionPage(
+        child: BuddyScreen(prompt: state.uri.queryParameters['prompt']),
+        transitionDuration: const Duration(milliseconds: 380),
+        reverseTransitionDuration: const Duration(milliseconds: 240),
+        transitionsBuilder: (context, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          if (MediaQuery.disableAnimationsOf(context)) {
+            return FadeTransition(opacity: curved, child: child);
+          }
+          return panelEntrance(
+            context: context,
+            curved: curved,
+            origin: state.extra is Rect ? state.extra as Rect : null,
+            child: child,
+          );
+        },
+      ),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.briefing,
+      pageBuilder: (context, state) => CustomTransitionPage(
+        child: const BriefingScreen(),
+        transitionsBuilder: (context, animation, _, child) => FadeTransition(
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          child: ScaleTransition(
+            scale: Tween(begin: .96, end: 1.0).animate(
+              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+            ),
+            child: child,
+          ),
+        ),
+      ),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
@@ -308,4 +449,18 @@ final ascentRouter = GoRouter(
       builder: (context, state) => const MoneyScreen(),
     ),
   ],
+);
+
+/// The quick-commands chat: the assistant's offline commands, voice input,
+/// chat history and reviews, one tap from Buddy.
+Widget _quickCommands(BuildContext context, GoRouterState state) => Theme(
+  data: AscentTheme.assistant(Theme.of(context)),
+  child: FeatureGuideHost(
+    feature: 'Riya',
+    child: AiAssistantScreen(
+      key: ValueKey('assistant:${state.uri.query}'),
+      initialPrompt: state.uri.queryParameters['prompt'],
+      sourceThoughtId: int.tryParse(state.uri.queryParameters['thought'] ?? ''),
+    ),
+  ),
 );

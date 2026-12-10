@@ -1,3 +1,4 @@
+import '../finance/fin_merchants.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -347,58 +348,8 @@ class LocalDeterministicAiEngine implements AiEngineInterface {
         .trim();
     if (cleanTitle.isEmpty) cleanTitle = 'Quick Expense';
 
-    String category = 'Other';
-    final tLower = cleanTitle.toLowerCase();
-    if (tLower.contains('tea') ||
-        tLower.contains('chai') ||
-        tLower.contains('coffee') ||
-        tLower.contains('lunch') ||
-        tLower.contains('dinner') ||
-        tLower.contains('food') ||
-        tLower.contains('grocer') ||
-        tLower.contains('snack') ||
-        tLower.contains('swiggy') ||
-        tLower.contains('zomato')) {
-      category = 'Food & Groceries';
-    } else if (tLower.contains('uber') ||
-        tLower.contains('ola') ||
-        tLower.contains('metro') ||
-        tLower.contains('bus') ||
-        tLower.contains('auto') ||
-        tLower.contains('fuel') ||
-        tLower.contains('petrol') ||
-        tLower.contains('cab')) {
-      category = 'Transport';
-    } else if (tLower.contains('book') ||
-        tLower.contains('course') ||
-        tLower.contains('exam') ||
-        tLower.contains('tutor') ||
-        tLower.contains('study')) {
-      category = 'Education';
-    } else if (tLower.contains('movie') ||
-        tLower.contains('netflix') ||
-        tLower.contains('game') ||
-        tLower.contains('hotstar') ||
-        tLower.contains('show')) {
-      category = 'Entertainment';
-    } else if (tLower.contains('recharge') ||
-        tLower.contains('wifi') ||
-        tLower.contains('electric') ||
-        tLower.contains('rent') ||
-        tLower.contains('bill')) {
-      category = 'Bills & Subscriptions';
-    } else if (tLower.contains('doctor') ||
-        tLower.contains('medicine') ||
-        tLower.contains('gym') ||
-        tLower.contains('health')) {
-      category = 'Health';
-    } else if (tLower.contains('shirt') ||
-        tLower.contains('shoes') ||
-        tLower.contains('amazon') ||
-        tLower.contains('myntra') ||
-        tLower.contains('flipkart')) {
-      category = 'Shopping';
-    }
+    // One guesser for the whole app (brands and everyday words).
+    final category = guessCategory(cleanTitle);
 
     return {
       'amount': amount,

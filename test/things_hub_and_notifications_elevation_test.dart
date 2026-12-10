@@ -219,7 +219,7 @@ void main() {
 
   group('Caring Notifications & Deep Linking', () {
     test(
-      'Task linked reminder routes to /today?task=id instead of /reminders',
+      'A reminder keeps the to-do it belongs to',
       () async {
         final taskId = await db.taskDao.insertTask(
           TaskTableCompanion.insert(
@@ -249,7 +249,7 @@ void main() {
 
       // Smart body depending on destination
       expect(
-        copy.bodyFor('/today?task=10'),
+        copy.bodyFor('/things?focus=10'),
         '🎯 Time to focus · Tap to start this activity',
       );
       expect(
@@ -264,11 +264,11 @@ void main() {
     });
 
     test(
-      'NotificationService destination routes recognize /today and /hydration',
+      'NotificationService destination routes recognize old task links and /hydration',
       () {
         expect(
           NotificationService.destinationForPayload('/today?task=12'),
-          '/today?task=12',
+          '/things?focus=12',
         );
         expect(
           NotificationService.destinationForPayload('/hydration'),

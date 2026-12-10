@@ -1,3 +1,6 @@
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,7 +13,7 @@ import '../../../app/theme/text_styles.dart';
 import '../../../shared/widgets/glass_surface.dart';
 import '../models/vault_item_model.dart';
 import '../providers/vault_providers.dart';
-import 'vault_item_editor_sheet.dart';
+import 'vault_item_editor.dart';
 import 'cred_card_visual.dart';
 import 'package:ascent/shared/widgets/ascent_dialog.dart';
 import 'package:ascent/shared/widgets/ascent_sheet.dart';
@@ -39,15 +42,9 @@ class _VaultItemDetailSheetState extends State<VaultItemDetailSheet> {
   bool _revealSecrets = false;
 
   void _copy(BuildContext context, String text, String label) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$label copied to clipboard'),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    AscentSnackBar.show(context, message: '$label copied to clipboard', duration: const Duration(seconds: 2));
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -150,15 +147,15 @@ class _VaultItemDetailSheetState extends State<VaultItemDetailSheet> {
                     builder: (ctx, ref, _) => Wrap(
                       children: [
                         IconButton(
-                          icon: Icon(Icons.edit_outlined, color: g.inkMuted, size: 20),
+                          icon: Icon(AppIcons.edit, color: g.inkMuted, size: 20),
                           onPressed: () {
                             Navigator.of(context).pop();
-                            VaultItemEditorSheet.show(context, item: item);
+                            VaultItemEditor.show(context, item: item);
                           },
                           tooltip: 'Edit item',
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
+                          icon: const Icon(AppIcons.deleteOutline, color: Colors.redAccent, size: 20),
                           onPressed: () => _confirmDelete(context, ref),
                           tooltip: 'Delete item',
                         ),
@@ -212,7 +209,7 @@ class _VaultItemDetailSheetState extends State<VaultItemDetailSheet> {
                   TextButton.icon(
                     onPressed: () => setState(() => _revealSecrets = !_revealSecrets),
                     icon: Icon(
-                      _revealSecrets ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      _revealSecrets ? AppIcons.visibilityOff : AppIcons.visibility,
                       size: 16,
                       color: g.clay,
                     ),
@@ -255,7 +252,7 @@ class _VaultItemDetailSheetState extends State<VaultItemDetailSheet> {
                             width: 90,
                             height: 90,
                             color: g.line,
-                            child: const Icon(Icons.broken_image, size: 24),
+                            child: const Icon(AppIcons.brokenImage, size: 24),
                           ),
                         ),
                       );
@@ -274,15 +271,15 @@ class _VaultItemDetailSheetState extends State<VaultItemDetailSheet> {
   IconData _getCategoryIcon(VaultCategory category) {
     switch (category) {
       case VaultCategory.card:
-        return Icons.credit_card_rounded;
+        return AppIcons.creditCard;
       case VaultCategory.idDoc:
-        return Icons.badge_outlined;
+        return AppIcons.badge;
       case VaultCategory.login:
-        return Icons.key_outlined;
+        return AppIcons.key;
       case VaultCategory.document:
-        return Icons.folder_special_outlined;
+        return AppIcons.folderSpecial;
       case VaultCategory.note:
-        return Icons.lock_outline_rounded;
+        return AppIcons.lockOutline;
     }
   }
 
@@ -327,7 +324,7 @@ class _VaultItemDetailSheetState extends State<VaultItemDetailSheet> {
                   ),
                 ),
                 IconButton(
-                  icon: Icon(Icons.copy_rounded, size: 18, color: g.clay),
+                  icon: Icon(AppIcons.copy, size: 18, color: g.clay),
                   onPressed: () => _copy(context, value, label),
                   tooltip: 'Copy $label',
                 ),

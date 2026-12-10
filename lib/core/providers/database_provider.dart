@@ -301,12 +301,6 @@ final currentMonthSpendingStreamProvider = StreamProvider<double>((ref) {
   return dao.watchMonthSpending(now.year, now.month);
 });
 
-final currentMonthIncomeStreamProvider = StreamProvider<double>((ref) {
-  final dao = ref.watch(financeDaoProvider);
-  final now = DateTime.now();
-  return dao.watchMonthIncome(now.year, now.month);
-});
-
 final overallBudgetStreamProvider = StreamProvider<FinanceBudget?>((ref) {
   final dao = ref.watch(financeDaoProvider);
   return dao.watchOverallBudget();
@@ -319,12 +313,7 @@ final recentTransactionsStreamProvider =
       return dao.watchRecentTransactions(limit: 200);
     });
 
-/// Total number of transactions (not just the loaded window).
-final transactionCountProvider = StreamProvider<int>(
-  (ref) => ref.watch(financeDaoProvider).watchTransactionCount(),
-);
-
-final savingsGoalsStreamProvider = StreamProvider<List<SavingsGoal>>((ref) {
+final savingsGoalsStreamProvider = StreamProvider.autoDispose<List<SavingsGoal>>((ref) {
   final dao = ref.watch(financeDaoProvider);
   return dao.watchSavingsGoals();
 });
@@ -379,18 +368,18 @@ final past7DaysHydrationStreamProvider =
 
 // ── Mindspace & Mindspace Stream Providers ────────────────────────────────
 
-final thoughtCategoriesStreamProvider = StreamProvider<Map<String, String>>((
+final thoughtCategoriesStreamProvider = StreamProvider.autoDispose<Map<String, String>>((
   ref,
 ) {
   return ref.watch(thoughtDaoProvider).watchCategories();
 });
 
-final allThoughtsStreamProvider = StreamProvider<List<Thought>>((ref) {
+final allThoughtsStreamProvider = StreamProvider.autoDispose<List<Thought>>((ref) {
   final dao = ref.watch(thoughtDaoProvider);
   return dao.watchAllThoughts();
 });
 
-final archivedThoughtsStreamProvider = StreamProvider<List<Thought>>((ref) {
+final archivedThoughtsStreamProvider = StreamProvider.autoDispose<List<Thought>>((ref) {
   final dao = ref.watch(thoughtDaoProvider);
   return dao.watchArchivedThoughts();
 });
@@ -566,6 +555,16 @@ class TodayActivityItem {
   final DateTime? scheduledTime;
   final bool isDailyStanding;
 
+  /// The medicine log behind a dose item (the dose's only record). Doses are
+  /// taken, skipped and snoozed through it, never through a to-do.
+  final int? doseLogId;
+
+  /// True for a medicine dose read from its log.
+  bool get isDose => doseLogId != null;
+
+  /// Whether a tap on the circle can complete it (a to-do or a dose).
+  bool get canComplete => linkedTaskId != null || doseLogId != null;
+
   const TodayActivityItem({
     required this.id,
     required this.title,
@@ -590,6 +589,7 @@ class TodayActivityItem {
     this.timeSlot,
     this.scheduledTime,
     this.isDailyStanding = false,
+    this.doseLogId,
   });
 
   bool get isScheduledInFuture {
@@ -629,6 +629,7 @@ class TodayActivityItem {
     String? timeSlot,
     DateTime? scheduledTime,
     bool? isDailyStanding,
+    int? doseLogId,
   }) {
     return TodayActivityItem(
       id: id ?? this.id,
@@ -654,6 +655,7 @@ class TodayActivityItem {
       timeSlot: timeSlot ?? this.timeSlot,
       scheduledTime: scheduledTime ?? this.scheduledTime,
       isDailyStanding: isDailyStanding ?? this.isDailyStanding,
+      doseLogId: doseLogId ?? this.doseLogId,
     );
   }
 }

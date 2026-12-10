@@ -1,5 +1,12 @@
+import '../../../shared/widgets/ascent_spotlight.dart';
+import '../../../shared/widgets/ascent_tick.dart';
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
+import '../../../shared/widgets/ascent_icon.dart';
+import '../../../shared/widgets/ascent_small_button.dart';
+import '../../../shared/utils/thought_format.dart';
+import '../../../shared/widgets/thought_rich_text.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../app/theme/color_tokens.dart';
 import '../../../app/theme/glass_theme.dart';
@@ -12,6 +19,7 @@ import 'board_cards.dart' show boardAccentFor, boardMoodIcon;
 import 'board_logic.dart';
 import 'thought_lifecycle.dart';
 import 'thought_lines.dart';
+import '../utils/task_hint.dart';
 
 /// One thought in the Mindspace.
 ///
@@ -40,6 +48,7 @@ class PalaceCard extends StatefulWidget {
     this.onArchive,
     this.onMore,
     this.onBring,
+    this.onMakeTodo,
     this.note,
   });
 
@@ -71,8 +80,17 @@ class PalaceCard extends StatefulWidget {
   /// Present only in the Earlier row: brings this thought to Today.
   final VoidCallback? onBring;
 
+  /// Turns the thought into a to-do; offered only when it reads like one.
+  final VoidCallback? onMakeTodo;
+
   /// Pointer shown in History, e.g. "finished 20 Nov".
   final String? note;
+
+  /// Whether an open card shows To-do among its own buttons.
+  static bool offersTodo(Thought t, DateTime now) =>
+      !t.isCompleted &&
+      !t.isArchived &&
+      looksLikeTask(displayContent(t.content), now: now);
 
   @override
   State<PalaceCard> createState() => _PalaceCardState();
@@ -94,7 +112,7 @@ class _PalaceCardState extends State<PalaceCard> {
   }
 
   void _toggleExpanded() {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     setState(() => _expanded = !_expanded);
   }
 
@@ -136,7 +154,7 @@ class _PalaceCardState extends State<PalaceCard> {
   ) {
     if (width <= 0) return false;
     final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
+      text: TextSpan(text: ThoughtFormat.plain(text), style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: maxLines,
@@ -159,7 +177,7 @@ class _PalaceCardState extends State<PalaceCard> {
         behavior: HitTestBehavior.opaque,
         onTap: enabled && !widget.isSelectionMode
             ? () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 widget.onToggleItem?.call(line.itemIndex!);
               }
             : null,
@@ -167,21 +185,11 @@ class _PalaceCardState extends State<PalaceCard> {
           width: 44,
           height: 36,
           child: Center(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: done ? context.doneInk : Colors.transparent,
-                border: Border.all(
-                  color: done ? context.doneInk : g.inkMuted,
-                  width: 1.4,
-                ),
-              ),
-              child: done
-                  ? Icon(Icons.check_rounded, size: 14, color: g.bg)
-                  : null,
+            child: AscentTick(
+              done: done,
+              size: 20,
+              color: context.doneInk,
+              idleColor: g.inkMuted,
             ),
           ),
         ),
@@ -210,7 +218,7 @@ class _PalaceCardState extends State<PalaceCard> {
     if (widget.isLocked) {
       return Row(
         children: [
-          Icon(Icons.lock_rounded, size: 16, color: g.clay),
+          Icon(AppIcons.lock, size: 16, color: g.clay),
           const SizedBox(width: AppSpace.s8),
           Expanded(
             child: Text(
@@ -234,7 +242,7 @@ class _PalaceCardState extends State<PalaceCard> {
     if (!isList) {
       final text = lines.map((l) => l.text).join('\n');
       final textWidget = _expanded || !overflow
-          ? Text(text, style: body)
+          ? ThoughtRichText(text, style: body)
           : ShaderMask(
               shaderCallback: (rect) => const LinearGradient(
                 begin: Alignment.topCenter,
@@ -243,7 +251,7 @@ class _PalaceCardState extends State<PalaceCard> {
                 stops: [0.0, 0.72, 1.0],
               ).createShader(rect),
               blendMode: BlendMode.dstIn,
-              child: Text(
+              child: ThoughtRichText(
                 text,
                 maxLines: _collapsedTextLines,
                 overflow: TextOverflow.clip,
@@ -268,19 +276,17 @@ class _PalaceCardState extends State<PalaceCard> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Text(
+                    child: ThoughtRichText(
                       line.text,
+                      highlightAll: line.isHighlighted,
                       maxLines: _expanded ? null : 2,
                       overflow: _expanded ? null : TextOverflow.ellipsis,
                       style: body.copyWith(
-                        fontWeight: line.isHighlighted
-                            ? FontWeight.w600
-                            : null,
+                        fontWeight: line.isHighlighted ? FontWeight.w600 : null,
                         color: style.showsCircle(line) && line.isDone
                             ? g.inkMuted
                             : g.ink,
-                        decoration:
-                            style.showsCircle(line) && line.isDone
+                        decoration: style.showsCircle(line) && line.isDone
                             ? TextDecoration.lineThrough
                             : null,
                       ),
@@ -292,7 +298,7 @@ class _PalaceCardState extends State<PalaceCard> {
           else
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(
+              child: ThoughtRichText(
                 line.text,
                 maxLines: _expanded ? null : 2,
                 overflow: _expanded ? null : TextOverflow.ellipsis,
@@ -336,7 +342,11 @@ class _PalaceCardState extends State<PalaceCard> {
         ],
       ),
       if (origin != null)
-        Text(origin, key: ValueKey('tag_origin_${thought.id}'), style: tagStyle),
+        Text(
+          origin,
+          key: ValueKey('tag_origin_${thought.id}'),
+          style: tagStyle,
+        ),
       if (widget.place == ThoughtPlace.archivedToday)
         Text(
           'Archived',
@@ -344,9 +354,17 @@ class _PalaceCardState extends State<PalaceCard> {
           style: tagStyle.copyWith(color: g.clay, fontWeight: FontWeight.w600),
         ),
       if (progress != null)
-        Text(progress, key: ValueKey('tag_progress_${thought.id}'), style: tagStyle),
+        Text(
+          progress,
+          key: ValueKey('tag_progress_${thought.id}'),
+          style: tagStyle,
+        ),
       if (widget.note != null)
-        Text(widget.note!, key: ValueKey('tag_note_${thought.id}'), style: tagStyle),
+        Text(
+          widget.note!,
+          key: ValueKey('tag_note_${thought.id}'),
+          style: tagStyle,
+        ),
       if (widget.spaceName != null)
         Text('#${widget.spaceName}', style: tagStyle),
     ];
@@ -360,13 +378,9 @@ class _PalaceCardState extends State<PalaceCard> {
             children: [
               ...tags,
               if (thought.isPinned)
-                Icon(Icons.push_pin_rounded, size: 13, color: accent),
+                Icon(AppIcons.pushPin, size: 13, color: accent),
               if (thought.isCompleted)
-                Icon(
-                  Icons.check_circle_rounded,
-                  size: 15,
-                  color: context.doneInk,
-                ),
+                AscentTick(done: true, size: 16, color: context.doneInk),
             ],
           ),
         ),
@@ -382,8 +396,8 @@ class _PalaceCardState extends State<PalaceCard> {
                 alignment: Alignment.centerRight,
                 child: Icon(
                   _expanded
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
+                      ? AppIcons.keyboardArrowUp
+                      : AppIcons.keyboardArrowDown,
                   size: 20,
                   color: g.inkSecondary,
                 ),
@@ -397,7 +411,7 @@ class _PalaceCardState extends State<PalaceCard> {
   Widget _action(
     AscentGlass g, {
     required Key key,
-    required IconData icon,
+    IconData? icon,
     required String label,
     required VoidCallback? onTap,
     Color? color,
@@ -412,7 +426,7 @@ class _PalaceCardState extends State<PalaceCard> {
         onTap: onTap == null
             ? null
             : () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 onTap();
               },
         child: Container(
@@ -428,8 +442,10 @@ class _PalaceCardState extends State<PalaceCard> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 17, color: ink),
-              const SizedBox(width: 6),
+              if (icon != null) ...[
+                Icon(icon, size: 17, color: ink),
+                const SizedBox(width: 6),
+              ],
               Text(
                 label,
                 style: AscentTextStyles.interfaceLabel.copyWith(color: ink),
@@ -454,37 +470,44 @@ class _PalaceCardState extends State<PalaceCard> {
             _action(
               g,
               key: ValueKey('card_bring_${thought.id}'),
-              icon: Icons.today_rounded,
+              icon: AppIcons.today,
               label: 'Bring to Today',
               onTap: widget.onBring,
+            ),
+          if (widget.onMakeTodo != null &&
+              PalaceCard.offersTodo(thought, widget.now))
+            _action(
+              g,
+              key: ValueKey('card_todo_${thought.id}'),
+              icon: AppIcons.addTask,
+              label: 'To-do',
+              onTap: widget.onMakeTodo,
             ),
           _action(
             g,
             key: ValueKey('card_done_${thought.id}'),
-            icon: thought.isCompleted
-                ? Icons.replay_rounded
-                : Icons.check_rounded,
+            icon: thought.isCompleted ? AppIcons.replay : null,
             label: thought.isCompleted ? 'Reopen' : 'Done',
             onTap: widget.onDone,
           ),
           _action(
             g,
             key: ValueKey('card_edit_${thought.id}'),
-            icon: Icons.edit_outlined,
+            icon: AppIcons.edit,
             label: 'Edit',
             onTap: widget.onEdit,
           ),
           _action(
             g,
             key: ValueKey('card_archive_${thought.id}'),
-            icon: archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+            icon: archived ? AppIcons.unarchive : AppIcons.archive,
             label: archived ? 'Restore' : 'Archive',
             onTap: widget.onArchive,
           ),
           _action(
             g,
             key: ValueKey('card_more_${thought.id}'),
-            icon: Icons.more_horiz_rounded,
+            icon: AppIcons.moreHoriz,
             label: 'More',
             onTap: widget.onMore,
           ),
@@ -509,7 +532,7 @@ class _PalaceCardState extends State<PalaceCard> {
         : (dark ? Colors.transparent : g.elevated.withValues(alpha: .55));
     final dimmed =
         thought.isCompleted || widget.place == ThoughtPlace.archivedToday;
-    final borderColor = widget.isSelected || widget.highlight
+    final borderColor = widget.isSelected
         ? g.clay
         : thought.isCompleted
         ? context.doneInk.withValues(alpha: dark ? .35 : .25)
@@ -540,9 +563,9 @@ class _PalaceCardState extends State<PalaceCard> {
             !thought.isArchived &&
             allItemsDone(displayContent(thought.content));
         // CLAUDE.md §3.3: light cards are a soft paper with a shadow and no
-        // outline; dark cards are a fill with a hairline. Selection and the
-        // opened-from-Home highlight keep their accent border.
-        final accentBorder = widget.isSelected || widget.highlight;
+        // outline; dark cards are a fill with a hairline. Selection keeps an
+        // accent border.
+        final accentBorder = widget.isSelected;
         // A thought bubble carries its hue: a soft wash in the fill, a
         // tinted shadow by day and a tinted hairline by night.
         final base = dark ? g.surface : (filled ? fill : g.elevated);
@@ -588,7 +611,7 @@ class _PalaceCardState extends State<PalaceCard> {
                         Icon(moodIcon, size: 15, color: accentColor),
                       if (high) ...[
                         const SizedBox(width: AppSpace.s6),
-                        Icon(Icons.star_rounded, size: 15, color: g.clay),
+                        Icon(AppIcons.star, size: 15, color: g.clay),
                       ],
                     ],
                   ),
@@ -600,21 +623,11 @@ class _PalaceCardState extends State<PalaceCard> {
                 if (offerDone)
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: GestureDetector(
+                    child: AscentSmallButton(
                       key: ValueKey('card_all_done_${thought.id}'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: widget.onDone,
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'All done. Mark thought done?',
-                          style: AscentTextStyles.labelLarge.copyWith(
-                            color: g.clay,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                      label: 'All done · Mark thought done',
+                      glyph: AscentGlyph.check,
+                      onPressed: widget.onDone,
                     ),
                   ),
                 if (showStrip) _actionStrip(g),
@@ -645,13 +658,18 @@ class _PalaceCardState extends State<PalaceCard> {
       expanded: _expanded,
       label: widget.isLocked
           ? 'Private commitment'
-          : displayContent(thought.content),
+          : ThoughtFormat.plain(displayContent(thought.content)),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _onTap,
         onLongPress: widget.onLongPress,
         onDoubleTap: widget.isSelectionMode ? null : widget.onDoubleTap,
-        child: Opacity(opacity: dimmed ? .66 : 1, child: out),
+        // Opened from elsewhere: lit for a second, then just a card.
+        child: AscentSpotlight(
+          on: widget.highlight,
+          radius: 20,
+          child: Opacity(opacity: dimmed ? .66 : 1, child: out),
+        ),
       ),
     );
   }

@@ -1,5 +1,7 @@
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -121,7 +123,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
   }
 
   void _spreadEvenly() {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final spanDays = _getSpanDays();
     final times = ['morning', 'afternoon', 'evening'];
 
@@ -140,7 +142,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
   void _addTask(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
 
     setState(() {
       final newIndex = _tasks.length;
@@ -158,7 +160,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
   }
 
   void _removeTask(int index) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     setState(() {
       _tasks.removeAt(index);
       _placements.remove(index);
@@ -203,7 +205,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
 
   Future<void> _handleCreatePlan() async {
     if (_tasks.isEmpty || _isCreating) return;
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() => _isCreating = true);
 
     try {
@@ -281,9 +283,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error creating plan: $e')),
-        );
+        AscentSnackBar.show(context, message: 'Error creating plan: $e');
         setState(() => _isCreating = false);
       }
     }
@@ -333,7 +333,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
           // Close (✕ on Step 1) or Back arrow on Steps 2-4
           InkWell(
             onTap: () {
-              HapticFeedback.selectionClick();
+              AscentHaptics.selectionClick();
               if (_currentStep == 0) {
                 Navigator.of(context).pop();
               } else {
@@ -351,8 +351,8 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
               ),
               child: Icon(
                 _currentStep == 0
-                    ? Icons.close_rounded
-                    : Icons.arrow_back_rounded,
+                    ? AppIcons.close
+                    : AppIcons.arrowBack,
                 size: 20,
                 color: c.textPrimary,
               ),
@@ -447,7 +447,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
       ('3d', '3 days', threeDayStr, null),
       ('7d', 'This week', weekStr, null),
       ('14d', '2 weeks', twoWeeksStr, null),
-      ('repeating', 'Repeating', 'Daily or on days you choose', Icons.repeat_rounded),
+      ('repeating', 'Repeating', 'Daily or on days you choose', AppIcons.repeat),
     ];
 
     return KeyedSubtree(
@@ -483,7 +483,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
               icon: opt.$4,
               isSelected: _selectedSpan == opt.$1,
               onTap: () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 setState(() {
                   _selectedSpan = opt.$1;
                   _initializePlacements();
@@ -500,7 +500,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.shield_outlined, size: 16, color: c.textTertiary),
+              Icon(AppIcons.shield, size: 16, color: c.textTertiary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -621,7 +621,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                   color: colorScheme.primary,
                 ),
                 child: Icon(
-                  Icons.check_rounded,
+                  AppIcons.check,
                   size: 16,
                   color: colorScheme.onPrimary,
                 ),
@@ -678,7 +678,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                   onSubmitted: (val) => _addTask(val),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      Icons.add_circle_rounded,
+                      AppIcons.addCircle,
                       color: colorScheme.primary,
                       size: 26,
                     ),
@@ -775,7 +775,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                     itemCount: _tasks.length,
                     // ignore: deprecated_member_use
                     onReorder: (oldIndex, newIndex) {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       setState(() {
                         if (oldIndex < newIndex) newIndex -= 1;
                         final item = _tasks.removeAt(oldIndex);
@@ -808,7 +808,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                         child: Row(
                           children: [
                             Icon(
-                              Icons.drag_indicator_rounded,
+                              AppIcons.dragIndicator,
                               size: 18,
                               color: c.textTertiary,
                             ),
@@ -825,7 +825,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                             ),
                             IconButton(
                               icon: Icon(
-                                Icons.close_rounded,
+                                AppIcons.close,
                                 size: 18,
                                 color: c.textSecondary,
                               ),
@@ -904,7 +904,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                     TextButton.icon(
                       onPressed: _spreadEvenly,
                       icon: Icon(
-                        Icons.auto_fix_high_rounded,
+                        AppIcons.autoFixHigh,
                         size: 16,
                         color: colorScheme.primary,
                       ),
@@ -982,7 +982,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                                   label: dayLabels[dayIdx],
                                   isSelected: placement.days.contains(dayIdx),
                                   onTap: () {
-                                    HapticFeedback.selectionClick();
+                                    AscentHaptics.selectionClick();
                                     setState(() {
                                       if (placement.days.contains(dayIdx)) {
                                         if (placement.days.length > 1) {
@@ -1013,7 +1013,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                             dotColor: const Color(0xFFC99A3C), // soft gold
                             isSelected: placement.timeOfDay == 'morning',
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              AscentHaptics.selectionClick();
                               setState(() => placement.timeOfDay = 'morning');
                             },
                             c: c,
@@ -1027,7 +1027,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                             dotColor: const Color(0xFF3563E9), // dusk blue
                             isSelected: placement.timeOfDay == 'afternoon',
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              AscentHaptics.selectionClick();
                               setState(() => placement.timeOfDay = 'afternoon');
                             },
                             c: c,
@@ -1038,10 +1038,10 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                           _buildTimeSlotPill(
                             slot: 'evening',
                             label: 'Evening',
-                            dotColor: const Color(0xFF6B5BD6), // twilight
+                            dotColor: const Color(0xFF3E6DB5), // twilight blue
                             isSelected: placement.timeOfDay == 'evening',
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              AscentHaptics.selectionClick();
                               setState(() => placement.timeOfDay = 'evening');
                             },
                             c: c,
@@ -1260,7 +1260,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
     return Expanded(
       child: InkWell(
         onTap: () {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           setState(() => _reminderMode = mode);
         },
         borderRadius: BorderRadius.circular(10),
@@ -1353,7 +1353,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                           ? const Color(0xFFC99A3C)
                           : timeOfDay == 'afternoon'
                               ? const Color(0xFF3563E9)
-                              : const Color(0xFF6B5BD6),
+                              : const Color(0xFF3E6DB5),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1402,7 +1402,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
             // Quiet "Back" button
             TextButton(
               onPressed: () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 setState(() => _currentStep--);
               },
               child: Text(
@@ -1424,7 +1424,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
             onPressed: _currentStep == 3
                 ? (_isCreating ? null : _handleCreatePlan)
                 : () {
-                    HapticFeedback.selectionClick();
+                    AscentHaptics.selectionClick();
                     setState(() => _currentStep++);
                   },
             style: FilledButton.styleFrom(

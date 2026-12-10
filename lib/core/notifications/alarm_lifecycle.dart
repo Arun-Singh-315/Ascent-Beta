@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/ascent_button.dart';
@@ -94,7 +95,7 @@ class _RingingDialogState extends State<_RingingDialog> {
     canPop: false,
     child: AscentDialog(
       title: 'Reminder alarm',
-      icon: Icons.alarm_rounded,
+      icon: AppIcons.alarm,
       contentWidget: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -113,14 +114,13 @@ class _RingingDialogState extends State<_RingingDialog> {
         AscentButton.outlined(
           expanded: true,
           label: 'Snooze 10 min',
-          icon: Icons.snooze_rounded,
+          icon: AppIcons.snooze,
           onPressed: _busy ? null : () => act('snooze'),
         ),
         const SizedBox(height: 10),
         AscentButton.primary(
           expanded: true,
           label: 'Done',
-          icon: Icons.check_rounded,
           onPressed: _busy ? null : () => act('done'),
         ),
       ],

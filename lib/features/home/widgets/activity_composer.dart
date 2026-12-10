@@ -1,4 +1,7 @@
-import '../../../core/theme/app_colors.dart';
+import '../../../core/services/haptics.dart';
+import '../../../app/theme/ascent_tokens.dart';
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/app_input_bar.dart';
 import '../../../shared/widgets/note_list_button.dart';
 import '../../../core/services/note_draft_binding.dart';
@@ -10,7 +13,6 @@ import '../../../app/theme/shared_control_tokens.dart';
 import '../../../shared/widgets/schedule_picker.dart';
 import '../../../core/services/plan_collection_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../app/theme/glass_theme.dart';
@@ -197,19 +199,18 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
         QuickAddField.star => 'Star',
       },
       actions: [
-        if (canChange)
-          const AscentAction('change', 'Change', Icons.edit_outlined),
+        if (canChange) const AscentAction('change', 'Change', AppIcons.edit),
         const AscentAction(
           'remove',
           'Remove',
-          Icons.close_rounded,
+          AppIcons.close,
           destructive: true,
         ),
       ],
     );
     if (!mounted || action == null) return;
     if (action == 'remove') {
-      HapticFeedback.selectionClick();
+      AscentHaptics.selectionClick();
       setState(() {
         _ignored.add(field);
         switch (field) {
@@ -231,7 +232,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
       case QuickAddField.day:
         await _pickDate('date');
       case QuickAddField.time:
-        final picked = await showTimePicker(
+        final picked = await showAscentTimePicker(
           context: context,
           initialTime: _effectiveTime(_parse()) ?? TimeOfDay.now(),
         );
@@ -263,23 +264,19 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
     );
     return [
       if (_date != null || fields.contains(QuickAddField.day))
-        chip(QuickAddField.day, _dayLabel(day), Icons.calendar_today_outlined),
+        chip(QuickAddField.day, _dayLabel(day), AppIcons.calendarToday),
       if (time != null)
-        chip(QuickAddField.time, time.format(context), Icons.schedule_rounded),
+        chip(QuickAddField.time, time.format(context), AppIcons.schedule),
       if (minutes != null)
-        chip(
-          QuickAddField.duration,
-          _minutesLabel(minutes),
-          Icons.timer_outlined,
-        ),
+        chip(QuickAddField.duration, _minutesLabel(minutes), AppIcons.timer),
       if (reminder != null)
         chip(
           QuickAddField.reminder,
           'Remind ${TimeOfDay.fromDateTime(reminder).format(context)}',
-          Icons.notifications_none_rounded,
+          AppIcons.notificationsNone,
         ),
       if (_effectiveStar(parsed))
-        chip(QuickAddField.star, 'Starred', Icons.star_rounded),
+        chip(QuickAddField.star, 'Starred', AppIcons.star),
     ];
   }
 
@@ -316,7 +313,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
       setState(() => _date = DateTime(now.year, now.month, now.day + 1));
       return;
     }
-    final picked = await showDatePicker(
+    final picked = await showAscentDatePicker(
       context: context,
       initialDate: _day.isBefore(DateTime(now.year, now.month, now.day))
           ? now
@@ -361,7 +358,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
     final entries = PlanItemDraft.parseList(_text.text);
     if (entries.isEmpty) {
       setState(() => _error = 'Please enter an activity title');
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       return;
     }
     if (_saving) return;
@@ -373,26 +370,50 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
     final parsed = _parse();
     final day = _effectiveDay(parsed);
     final time = _effectiveTime(parsed);
-    final minutes = _effectiveMinutes(parsed);
-    final reminderAt = _effectiveReminder(parsed);
-    final titles = parsed == null ? entries : [parsed.title];
+    // Several lines: each is read on its own ("Call mom at 6pm", "Gym 45m"),
+    // so every to-do keeps its own time and length.
+    // A bulleted list ("- eggs tomorrow") is kept exactly as written, like
+    // a shopping list; plain separate lines are each read for time/length.
+    final bulleted = RegExp(
+      r'^\s*([-*•☐☑]|\d{1,3}[.)])\s',
+      multiLine: true,
+    ).hasMatch(_text.text);
+    final lines = parsed != null
+        ? [parsed]
+        : [
+            for (final e in entries)
+              bulleted
+                  ? QuickAddResult(title: e)
+                  : parseQuickAdd(e, DateTime.now(), ignore: _ignored),
+          ];
+    final titles = [for (final l in lines) l.title];
     try {
-      final results = await ActivityEntryService(db).saveMany(
-        titles: titles,
-        date: time == null
-            ? day
-            : DateTime(day.year, day.month, day.day, time.hour, time.minute),
-        priority: _effectiveStar(parsed) ? 'high' : 'low',
-        isDailyStanding: _isDailyStanding,
-        estimatedMinutes: _kind == ActivityKind.flexible ? -1 : minutes,
-        reminderAt: reminderAt,
-        notes: widget.notes,
-        linkedThoughtId: widget.linkedThoughtId,
-      );
+      final service = ActivityEntryService(db);
+      final results = <ActivityEntryResult>[];
+      for (final l in lines) {
+        final d = _effectiveDay(l);
+        final tm = _effectiveTime(l);
+        results.addAll(
+          await service.saveMany(
+            titles: [l.title],
+            date: tm == null
+                ? d
+                : DateTime(d.year, d.month, d.day, tm.hour, tm.minute),
+            priority: _effectiveStar(l) ? 'high' : 'low',
+            isDailyStanding: _isDailyStanding,
+            estimatedMinutes: _kind == ActivityKind.flexible
+                ? -1
+                : _effectiveMinutes(l),
+            reminderAt: _effectiveReminder(l),
+            notes: widget.notes,
+            linkedThoughtId: widget.linkedThoughtId,
+          ),
+        );
+      }
       final reminderIds = results.expand((r) => r.reminderIds).toList();
       // Persistence succeeded. Never repeat creation because device alerts fail.
       if (!mounted) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       _text.clear();
       _effectiveFocus.unfocus();
       setState(() {
@@ -474,9 +495,9 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
               context: ctx,
               title: 'Day',
               actions: const [
-                AscentAction('today', 'Today', Icons.today_outlined),
-                AscentAction('tomorrow', 'Tomorrow', Icons.next_plan_outlined),
-                AscentAction('date', 'Pick a day', Icons.event_outlined),
+                AscentAction('today', 'Today', AppIcons.today),
+                AscentAction('tomorrow', 'Tomorrow', AppIcons.nextPlan),
+                AscentAction('date', 'Pick a day', AppIcons.event),
               ],
             );
             if (choice != null) await _pickDate(choice);
@@ -487,12 +508,8 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
               context: ctx,
               title: 'Reminder',
               actions: const [
-                AscentAction(
-                  'time',
-                  'Choose time',
-                  Icons.notifications_none_rounded,
-                ),
-                AscentAction('off', 'Off', Icons.notifications_off_outlined),
+                AscentAction('time', 'Choose time', AppIcons.notificationsNone),
+                AscentAction('off', 'Off', AppIcons.notificationsOff),
               ],
             );
             if (choice != null) await _pickReminder(choice);
@@ -550,7 +567,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
                 ListTile(
                   key: const ValueKey('activity_option_day'),
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.calendar_today_outlined, size: 20),
+                  leading: const Icon(AppIcons.calendarToday, size: 20),
                   title: const Text('Day'),
                   trailing: Text(
                     _date == null && widget.defaultDay == null
@@ -563,10 +580,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
                 ListTile(
                   key: const ValueKey('activity_option_reminder'),
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.notifications_none_rounded,
-                    size: 20,
-                  ),
+                  leading: const Icon(AppIcons.notificationsNone, size: 20),
                   title: const Text('Reminder'),
                   trailing: Text(
                     _reminder?.format(ctx) ?? 'Off',
@@ -746,10 +760,10 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
           submitTooltip: 'Add activity',
           controller: _text,
           focusNode: _effectiveFocus,
-          hint: 'e.g. Gym 7am tomorrow 45m',
-          leadingIcon: Icons.add,
+          hint: 'Add a thing',
+          leadingIcon: AppIcons.add,
           onLeadingTap: () {
-            HapticFeedback.lightImpact();
+            AscentHaptics.lightImpact();
             NoteListButton.insertNextItem(_text);
             _effectiveFocus.requestFocus();
           },
@@ -770,20 +784,54 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
                   onTap: _saving
                       ? null
                       : () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(() => _isDailyStanding = !_isDailyStanding);
                         },
+                  // A labelled chip, not a bare icon: "Daily" says what
+                  // it does and lights up when on.
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
-                    ),
-                    child: Icon(
-                      Icons.repeat_rounded,
-                      size: 20,
-                      color: _isDailyStanding
-                          ? context.c.accent
-                          : context.c.textSecondary,
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _isDailyStanding
+                              ? context.tokens.actionTint
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: _isDailyStanding
+                                ? context.tokens.actionTint
+                                : context.tokens.separator,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              AppIcons.repeat,
+                              size: 15,
+                              color: _isDailyStanding
+                                  ? context.tokens.action
+                                  : context.tokens.labelSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Daily',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: _isDailyStanding
+                                    ? context.tokens.action
+                                    : context.tokens.labelSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -798,7 +846,7 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
             child: AscentButton.ghost(
               key: const ValueKey('activity_options'),
               label: summary.isEmpty ? 'Options' : 'Options · $summary',
-              icon: Icons.settings_outlined,
+              icon: AppIcons.settings,
               compact: true,
               onPressed: _saving ? null : _options,
             ),
@@ -852,7 +900,7 @@ class _MinutesDialogState extends State<_MinutesDialog> {
   @override
   Widget build(BuildContext context) => AscentDialog(
     title: 'Timer length',
-    icon: Icons.timer_outlined,
+    icon: AppIcons.timer,
     contentWidget: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,

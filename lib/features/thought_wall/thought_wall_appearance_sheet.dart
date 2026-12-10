@@ -1,5 +1,6 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/color_tokens.dart';
@@ -22,7 +23,7 @@ class _ThoughtWallAppearanceSheetState
   String? _error;
 
   Future<void> _save(ThoughtWallAppearance appearance) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       _saving = true;
       _error = null;
@@ -57,10 +58,7 @@ class _ThoughtWallAppearanceSheetState
               width: isSelected ? 1.8 : 1.0,
             );
           }),
-          labelStyle: TextStyle(
-            color: g.ink,
-            fontWeight: FontWeight.w500,
-          ),
+          labelStyle: TextStyle(color: g.ink, fontWeight: FontWeight.w500),
         ),
       ),
       child: Container(
@@ -90,7 +88,7 @@ class _ThoughtWallAppearanceSheetState
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Icon(Icons.tune_rounded, size: 20, color: g.clay),
+                    Icon(AppIcons.tune, size: 20, color: g.clay),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
@@ -115,7 +113,7 @@ class _ThoughtWallAppearanceSheetState
                     IconButton(
                       tooltip: 'Close appearance',
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded, size: 20),
+                      icon: const Icon(AppIcons.close, size: 20),
                     ),
                   ],
                 ),
@@ -136,8 +134,8 @@ class _ThoughtWallAppearanceSheetState
                     ChoiceChip(
                       avatar: Icon(
                         appearance.bubbleFilled
-                            ? Icons.check_circle_rounded
-                            : Icons.circle_outlined,
+                            ? AppIcons.checkCircle
+                            : AppIcons.circle,
                         size: 16,
                         color: appearance.bubbleFilled
                             ? g.clay
@@ -155,13 +153,14 @@ class _ThoughtWallAppearanceSheetState
                       selected: appearance.bubbleFilled,
                       onSelected: _saving
                           ? null
-                          : (_) => _save(appearance.copyWith(bubbleFilled: true)),
+                          : (_) =>
+                                _save(appearance.copyWith(bubbleFilled: true)),
                     ),
                     ChoiceChip(
                       avatar: Icon(
                         !appearance.bubbleFilled
-                            ? Icons.check_circle_rounded
-                            : Icons.circle_outlined,
+                            ? AppIcons.checkCircle
+                            : AppIcons.circle,
                         size: 16,
                         color: !appearance.bubbleFilled
                             ? g.clay
@@ -179,7 +178,8 @@ class _ThoughtWallAppearanceSheetState
                       selected: !appearance.bubbleFilled,
                       onSelected: _saving
                           ? null
-                          : (_) => _save(appearance.copyWith(bubbleFilled: false)),
+                          : (_) =>
+                                _save(appearance.copyWith(bubbleFilled: false)),
                     ),
                   ],
                 ),
@@ -198,21 +198,29 @@ class _ThoughtWallAppearanceSheetState
                   runSpacing: 8,
                   children: [
                     for (final (label, icon, style) in [
-                      ('As written', Icons.checklist_rounded, BulletStyle.asWritten),
-                      ('All checklist', Icons.radio_button_unchecked_rounded, BulletStyle.todo),
-                      ('All plain', Icons.circle, BulletStyle.bullet),
+                      ('As written', AppIcons.checklist, BulletStyle.asWritten),
+                      (
+                        'All checklist',
+                        AppIcons.radioButtonUnchecked,
+                        BulletStyle.todo,
+                      ),
+                      ('All plain', AppIcons.circle, BulletStyle.bullet),
                     ])
                       ChoiceChip(
                         key: ValueKey('default_bullets_${style.name}'),
                         avatar: Icon(
                           icon,
                           size: style == BulletStyle.bullet ? 8 : 18,
-                          color: appearance.defaultBullets == style ? g.clay : g.ink,
+                          color: appearance.defaultBullets == style
+                              ? g.clay
+                              : g.ink,
                         ),
                         label: Text(
                           label,
                           style: TextStyle(
-                            color: appearance.defaultBullets == style ? g.clay : g.ink,
+                            color: appearance.defaultBullets == style
+                                ? g.clay
+                                : g.ink,
                             fontWeight: appearance.defaultBullets == style
                                 ? FontWeight.w600
                                 : FontWeight.w500,
@@ -221,7 +229,9 @@ class _ThoughtWallAppearanceSheetState
                         selected: appearance.defaultBullets == style,
                         onSelected: _saving
                             ? null
-                            : (_) => _save(appearance.copyWith(defaultBullets: style)),
+                            : (_) => _save(
+                                appearance.copyWith(defaultBullets: style),
+                              ),
                       ),
                   ],
                 ),
@@ -250,14 +260,14 @@ class _ThoughtWallAppearanceSheetState
                           style: TextStyle(
                             color:
                                 (appearance.bubbleBorderWidth - width).abs() <
-                                        0.1
-                                    ? g.clay
-                                    : g.ink,
+                                    0.1
+                                ? g.clay
+                                : g.ink,
                             fontWeight:
                                 (appearance.bubbleBorderWidth - width).abs() <
-                                        0.1
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
+                                    0.1
+                                ? FontWeight.w600
+                                : FontWeight.w500,
                           ),
                         ),
                         selected:
@@ -265,8 +275,8 @@ class _ThoughtWallAppearanceSheetState
                         onSelected: _saving
                             ? null
                             : (_) => _save(
-                                  appearance.copyWith(bubbleBorderWidth: width),
-                                ),
+                                appearance.copyWith(bubbleBorderWidth: width),
+                              ),
                       ),
                   ],
                 ),
@@ -327,7 +337,9 @@ class _ThoughtWallAppearanceSheetState
                               ? 'Compact'
                               : 'Comfortable',
                           style: TextStyle(
-                            color: appearance.density == density ? g.clay : g.ink,
+                            color: appearance.density == density
+                                ? g.clay
+                                : g.ink,
                             fontWeight: appearance.density == density
                                 ? FontWeight.w600
                                 : FontWeight.w500,
@@ -336,7 +348,8 @@ class _ThoughtWallAppearanceSheetState
                         selected: appearance.density == density,
                         onSelected: _saving
                             ? null
-                            : (_) => _save(appearance.copyWith(density: density)),
+                            : (_) =>
+                                  _save(appearance.copyWith(density: density)),
                       ),
                   ],
                 ),
@@ -350,7 +363,9 @@ class _ThoughtWallAppearanceSheetState
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(
                       _error!,
-                      style: TextStyle(color: Theme.of(context).colorScheme.error),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
               ],

@@ -1,5 +1,6 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -26,7 +27,7 @@ import 'widgets/plan_detail_sheet.dart';
 import 'widgets/plan_generator_sheet.dart';
 import 'widgets/plan_template_sheet.dart';
 
-final allPlansStreamProvider = StreamProvider<List<PlanDefinition>>(
+final allPlansStreamProvider = StreamProvider.autoDispose<List<PlanDefinition>>(
   (ref) => ref.watch(databaseProvider).planDao.watchAllPlans(),
 );
 
@@ -55,7 +56,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     if (text.trim().isEmpty) return;
     FocusScope.of(context).unfocus();
     final template = planFromSentence(text.trim(), DateTime.now());
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final id = await showPlanTemplateSheet(context, template);
     if (id == null || !mounted) return;
     _describe.clear();
@@ -75,7 +76,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
   }
 
   Future<void> _generate(PlanKind kind) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final id = await showPlanGeneratorSheet(context, kind);
     if (id == null || !mounted) return;
     setState(() => _status = 'active');
@@ -83,7 +84,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
   }
 
   Future<void> _startTemplate(PlanTemplate template) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final id = await showPlanTemplateSheet(context, template);
     if (id == null || !mounted) return;
     setState(() => _status = 'active');
@@ -122,7 +123,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
               AscentButton.tonal(
                 key: const ValueKey('plans_blank'),
                 label: 'Blank plan',
-                icon: Icons.add_rounded,
+                icon: AppIcons.add,
                 compact: true,
                 onPressed: () => context.push(AscentRoutes.createPlan),
               ),
@@ -255,7 +256,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                           ],
                         ),
                       ),
-                      Icon(Icons.auto_awesome_rounded, color: g.actionInk),
+                      Icon(AppIcons.autoAwesome, color: g.actionInk),
                     ],
                   ),
                 ),
@@ -282,13 +283,13 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
           ),
           row(
             PlanKind.study,
-            Icons.school_outlined,
+            AppIcons.school,
             'Study plan',
             'Pick a subject, get a topic for every day',
           ),
           row(
             PlanKind.meals,
-            Icons.restaurant_outlined,
+            AppIcons.restaurant,
             'Meal plan',
             'Pick a goal, get a week of meals',
           ),
@@ -369,7 +370,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
       return [
         SliverToBoxAdapter(
           child: EmptyState(
-            icon: Icons.cloud_off_outlined,
+            icon: AppIcons.cloudOff,
             title: 'Could not load your plans',
             subtitle: 'Your plans have not been changed.',
             actionLabel: 'Retry',
@@ -386,13 +387,13 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
         SliverToBoxAdapter(
           child: _status == 'active'
               ? EmptyState(
-                  icon: Icons.event_repeat_rounded,
+                  icon: AppIcons.eventRepeat,
                   title: 'Plan anything, one tap to start',
                   subtitle:
                       'Pick a routine above. Its steps show up in Things each day.',
                 )
               : EmptyState(
-                  icon: Icons.inventory_2_outlined,
+                  icon: AppIcons.inventory2,
                   title: _status == 'paused'
                       ? 'No paused plans'
                       : 'Nothing archived',
@@ -495,12 +496,12 @@ class _PlanCard extends StatelessWidget {
       if (text.contains('${t.id} template')) return t.icon;
     }
     if (text.contains('study') || text.contains('dsa')) {
-      return Icons.school_outlined;
+      return AppIcons.school;
     }
-    if (text.contains('meal')) return Icons.restaurant_outlined;
+    if (text.contains('meal')) return AppIcons.restaurant;
     return plan.routines > 0
-        ? Icons.event_repeat_rounded
-        : Icons.checklist_rounded;
+        ? AppIcons.eventRepeat
+        : AppIcons.checklist;
   }
 
   String _status(BuildContext context) {
@@ -562,7 +563,7 @@ class _PlanCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: g.inkMuted),
+                  Icon(AppIcons.chevronRight, color: g.inkMuted),
                 ],
               ),
               const SizedBox(height: AppSpace.s12),

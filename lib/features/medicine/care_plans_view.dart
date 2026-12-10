@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 import 'care_design.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../../core/database/app_database.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'care_forms.dart';
 import 'medicine_editor_sheet.dart';
@@ -40,7 +42,7 @@ class CarePlansView extends ConsumerWidget {
                   : 'A space for every concern. A story that stays together.',
               child: AscentButton.primary(
                 label: 'Create care plan',
-                icon: Icons.add_rounded,
+                icon: AppIcons.add,
                 onPressed: () => showCareForm(context),
               ),
             ),
@@ -60,10 +62,10 @@ class CarePlansView extends ConsumerWidget {
 Widget _heading(BuildContext context, String title) => CareSectionHeading(
   title,
   icon: title.contains('journal')
-      ? Icons.history_edu_outlined
+      ? AppIcons.historyEdu
       : title.contains('Medicines')
-      ? Icons.medication_outlined
-      : Icons.favorite_border_rounded,
+      ? AppIcons.medication
+      : AppIcons.favoriteBorder,
 );
 
 class _PlanCard extends ConsumerWidget {
@@ -94,14 +96,14 @@ class _PlanCard extends ConsumerWidget {
               children: [
                 CareIcon(
                   plan.isArchived
-                      ? Icons.inventory_2_outlined
-                      : Icons.favorite_border_rounded,
+                      ? AppIcons.inventory2
+                      : AppIcons.favoriteBorder,
                   muted: plan.isArchived,
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: CareEyebrow(plan.person)),
                 Icon(
-                  Icons.arrow_outward_rounded,
+                  AppIcons.arrowOutward,
                   size: 20,
                   color: context.glass.inkMuted,
                 ),
@@ -124,7 +126,7 @@ class _PlanCard extends ConsumerWidget {
               children: [
                 CarePill(
                   '$medicines medicine${medicines == 1 ? '' : 's'}',
-                  icon: Icons.medication_outlined,
+                  icon: AppIcons.medication,
                 ),
                 if (plan.isArchived) const CarePill('Archived'),
               ],
@@ -136,7 +138,7 @@ class _PlanCard extends ConsumerWidget {
               Row(
                 children: [
                   Icon(
-                    Icons.event_outlined,
+                    AppIcons.event,
                     size: 17,
                     color: context.glass.inkSecondary,
                   ),
@@ -190,6 +192,7 @@ class CarePlanScreen extends ConsumerWidget {
     final medicines = ref.watch(allMedicinesStreamProvider);
     final records = ref.watch(careRecordsProvider(planId));
     return AscentScaffold(
+      backdrop: BackdropTone.care,
       title: plan?.title ?? 'Care plan',
       subtitle: plan?.person,
       showFeatureHelp: false,
@@ -197,7 +200,7 @@ class CarePlanScreen extends ConsumerWidget {
         if (plan != null)
           IconButton(
             tooltip: 'Edit care plan',
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(AppIcons.edit),
             onPressed: () => showCareForm(context, plan: plan),
           ),
       ],
@@ -226,7 +229,7 @@ class CarePlanScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
-                              Icons.medical_services_outlined,
+                              AppIcons.medicalServices,
                               size: 19,
                               color: context.glass.inkSecondary,
                             ),
@@ -380,7 +383,7 @@ class CarePlanScreen extends ConsumerWidget {
                                       ),
                                       const SizedBox(width: 8),
                                       Icon(
-                                        Icons.arrow_outward_rounded,
+                                        AppIcons.arrowOutward,
                                         size: 18,
                                         color: context.glass.inkMuted,
                                       ),
@@ -422,7 +425,7 @@ class CarePlanScreen extends ConsumerWidget {
                         const SizedBox(height: 8),
                         AscentButton.outlined(
                           label: 'Add medicine',
-                          icon: Icons.add_rounded,
+                          icon: AppIcons.add,
                           onPressed: () =>
                               showMedicineEditor(context, carePlanId: planId),
                         ),
@@ -459,7 +462,7 @@ class CarePlanScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
                 AscentButton.primary(
                   label: 'Add report or note',
-                  icon: Icons.note_add_outlined,
+                  icon: AppIcons.noteAdd,
                   onPressed: () => showCareForm(context, recordPlanId: planId),
                 ),
                 const SizedBox(height: 16),
@@ -495,8 +498,8 @@ class CarePlanScreen extends ConsumerWidget {
                                   children: [
                                     CareIcon(
                                       record.filePath == null
-                                          ? Icons.history_edu_outlined
-                                          : Icons.description_outlined,
+                                          ? AppIcons.historyEdu
+                                          : AppIcons.description,
                                       size: 36,
                                     ),
                                     const SizedBox(width: 10),
@@ -536,9 +539,7 @@ class CarePlanScreen extends ConsumerWidget {
                                     padding: const EdgeInsets.only(top: 12),
                                     child: OutlinedButton.icon(
                                       onPressed: () => _open(context, record),
-                                      icon: const Icon(
-                                        Icons.description_outlined,
-                                      ),
+                                      icon: const Icon(AppIcons.description),
                                       label: Text(
                                         record.fileName ?? 'Open report',
                                       ),
@@ -555,14 +556,12 @@ class CarePlanScreen extends ConsumerWidget {
                                         recordPlanId: planId,
                                         record: record,
                                       ),
-                                      icon: const Icon(Icons.edit_outlined),
+                                      icon: const Icon(AppIcons.edit),
                                       label: const Text('Edit record'),
                                     ),
                                     IconButton(
                                       tooltip: 'Remove care record',
-                                      icon: const Icon(
-                                        Icons.delete_outline_rounded,
-                                      ),
+                                      icon: const Icon(AppIcons.deleteOutline),
                                       onPressed: () async {
                                         final repo = ref.read(
                                           careRepositoryProvider,
@@ -612,9 +611,7 @@ class CarePlanScreen extends ConsumerWidget {
                 const SizedBox(height: 20),
                 TextButton.icon(
                   icon: Icon(
-                    plan.isArchived
-                        ? Icons.unarchive_outlined
-                        : Icons.archive_outlined,
+                    plan.isArchived ? AppIcons.unarchive : AppIcons.archive,
                   ),
                   label: Text(
                     plan.isArchived ? 'Restore care plan' : 'Archive care plan',

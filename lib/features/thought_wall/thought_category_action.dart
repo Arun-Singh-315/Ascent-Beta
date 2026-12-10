@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/dimension_tokens.dart';
@@ -50,7 +51,7 @@ class _CreateThoughtCategoryDialogState
   @override
   Widget build(BuildContext context) => AscentDialog(
     title: 'New space',
-    icon: Icons.create_new_folder_outlined,
+    icon: AppIcons.createNewFolder,
     contentWidget: Form(
       key: _form,
       child: AppTextField(

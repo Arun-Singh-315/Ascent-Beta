@@ -1,5 +1,5 @@
+import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -16,7 +16,7 @@ import '../../shared/widgets/ascent_snack_bar.dart';
 
 /// Thoughts that belong on a calendar day: the day they were written, or
 /// the day they were carried on to.
-final calendarThoughtsProvider = StreamProvider<List<Thought>>(
+final calendarThoughtsProvider = StreamProvider.autoDispose<List<Thought>>(
   (ref) => ref.watch(thoughtDaoProvider).watchActiveThoughts(),
 );
 
@@ -90,7 +90,7 @@ class _MultiDayTodoSheetState extends ConsumerState<MultiDayTodoSheet> {
       }
       return;
     }
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     if (!mounted) return;
     final root = Navigator.of(context, rootNavigator: true).context;
     Navigator.of(context).pop(true);

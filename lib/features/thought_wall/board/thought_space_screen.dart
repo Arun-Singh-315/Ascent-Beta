@@ -1,6 +1,10 @@
+import '../../../shared/widgets/ascent_spotlight.dart';
+import '../../../shared/widgets/ascent_tick.dart';
+import '../../../shared/widgets/panel_origin.dart';
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -26,6 +30,7 @@ import 'board_cards.dart';
 import 'board_background.dart';
 import 'board_logic.dart';
 import 'space_style.dart';
+import '../../../shared/share/share_out.dart';
 import 'thought_detail_sheet.dart';
 
 enum SpaceViewMode { list, grid }
@@ -87,7 +92,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
       return;
     }
     setState(() => _saving = true);
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     try {
       await ref
           .read(thoughtDaoProvider)
@@ -155,23 +160,33 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
     }
   }
 
-  Future<void> _menu(String name, bool custom) async {
-    if (!custom) return;
+  Future<void> _menu(String name, bool custom, List<Thought> all) async {
     final choice = await showAscentActionMenu<String>(
       context: context,
       title: name,
-      actions: const [
-        AscentAction('rename', 'Rename', Icons.edit_outlined),
-        AscentAction(
-          'delete',
-          'Delete space',
-          Icons.delete_outline_rounded,
-          destructive: true,
-        ),
+      actions: [
+        if (all.isNotEmpty)
+          const AscentAction('share', 'Share space', AppIcons.iosShare),
+        if (custom) ...const [
+          AscentAction('rename', 'Rename', AppIcons.edit),
+          AscentAction(
+            'delete',
+            'Delete space',
+            AppIcons.deleteOutline,
+            destructive: true,
+          ),
+        ],
       ],
     );
     if (!mounted) return;
     switch (choice) {
+      case 'share':
+        await showShareMenu(
+          context,
+          spaceShareText(name, all),
+          title: 'Share $name',
+          subject: name,
+        );
       case 'rename':
         await _rename(name);
       case 'delete':
@@ -218,7 +233,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
         title: 'Space',
         showFeatureHelp: false,
         body: EmptyState(
-          icon: Icons.cloud_off_outlined,
+          icon: AppIcons.cloudOff,
           title: 'Could not load these entries',
           subtitle: 'Your records have not been changed.',
           actionLabel: 'Retry',
@@ -242,7 +257,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
         : (categories[widget.spaceKey] ?? 'Space');
     final style = _isArchive
         ? const SpaceStyle(
-            icon: Icons.archive_outlined,
+            icon: AppIcons.archive,
             noun: 'entry',
             doneLabel: 'Done',
             openLabel: 'Open',
@@ -270,7 +285,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
         title: 'Space',
         showFeatureHelp: false,
         body: const EmptyState(
-          icon: Icons.folder_off_outlined,
+          icon: AppIcons.folderOff,
           title: 'This space is gone',
           subtitle: 'Its entries are safe on the wall.',
         ),
@@ -279,7 +294,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
 
     Widget entryFor(Thought t, int index) {
       const locked = false;
-      return _SpaceEntry(
+      final entry = _SpaceEntry(
         key: ValueKey('space_entry_${t.id}'),
         thought: t,
         index: index,
@@ -292,8 +307,11 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
             MediaQuery.textScalerOf(context).scale(1) < 1.45,
         showCheck: !_isArchive,
         onToggle: () => toggleThoughtDone(context, ref, t),
-        onOpen: () => ThoughtDetailSheet.show(context, t),
+        onOpen: (origin) => ThoughtDetailSheet.show(context, t, origin: origin),
       );
+      return t.id == widget.initialThoughtId
+          ? AscentSpotlight(on: true, child: entry)
+          : entry;
     }
 
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -309,8 +327,9 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
           IconButton(
             key: const ValueKey('space_menu'),
             tooltip: 'Space options',
-            icon: const Icon(Icons.more_horiz_rounded),
-            onPressed: () => _menu(name, widget.spaceKey.startsWith('custom_')),
+            icon: const Icon(AppIcons.moreHoriz),
+            onPressed: () =>
+                _menu(name, widget.spaceKey.startsWith('custom_'), all),
           ),
       ],
       body: BoardBackground(
@@ -410,7 +429,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
                           key: const ValueKey('space_paste_button'),
                           tooltip: 'Add several at once',
                           onPressed: () => _pasteList(style),
-                          icon: Icon(Icons.add_rounded, color: g.inkSecondary),
+                          icon: Icon(AppIcons.add, color: g.inkSecondary),
                         ),
                         Expanded(
                           child: TextField(
@@ -445,10 +464,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
                                   radius: 9,
                                   color: g.bg,
                                 )
-                              : const Icon(
-                                  Icons.arrow_upward_rounded,
-                                  size: 22,
-                                ),
+                              : const Icon(AppIcons.arrowUpward, size: 22),
                         ),
                       ],
                     ),
@@ -486,7 +502,9 @@ class _SpaceEntry extends StatelessWidget {
   final bool grid;
   final bool showCheck;
   final VoidCallback onToggle;
-  final VoidCallback onOpen;
+
+  /// Opens the thought, growing out of [origin] (this card).
+  final ValueChanged<Rect?> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -518,24 +536,7 @@ class _SpaceEntry extends StatelessWidget {
                 width: 44,
                 height: 44,
                 child: Center(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: done ? accent : Colors.transparent,
-                      border: Border.all(
-                        color: done
-                            ? accent
-                            : g.inkMuted.withValues(alpha: .45),
-                        width: 1.4,
-                      ),
-                    ),
-                    child: done
-                        ? Icon(Icons.check_rounded, size: 18, color: g.bg)
-                        : null,
-                  ),
+                  child: AscentTick(done: done, color: accent),
                 ),
               ),
             ),
@@ -574,8 +575,8 @@ class _SpaceEntry extends StatelessWidget {
       opacity: done ? .7 : 1,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onOpen,
-        onLongPress: onOpen,
+        onTap: () => onOpen(panelOriginOf(context)),
+        onLongPress: () => onOpen(panelOriginOf(context)),
         child: Container(
           decoration: shape,
           padding: grid
@@ -595,7 +596,7 @@ class _SpaceEntry extends StatelessWidget {
                         Icon(style.icon, size: 20, color: accent),
                         const Spacer(),
                         if (thought.isPinned)
-                          Icon(Icons.push_pin_rounded, size: 14, color: accent),
+                          Icon(AppIcons.pushPin, size: 14, color: accent),
                         ?check,
                       ],
                     ),
@@ -618,7 +619,7 @@ class _SpaceEntry extends StatelessWidget {
                       ),
                     ),
                     if (thought.isPinned)
-                      Icon(Icons.push_pin_rounded, size: 14, color: accent),
+                      Icon(AppIcons.pushPin, size: 14, color: accent),
                   ],
                 ),
         ),
@@ -708,4 +709,20 @@ class _SpaceTextDialogState extends State<_SpaceTextDialog> {
       ],
     );
   }
+}
+
+/// A space as one message: its name, then each entry as a line, open ones
+/// first; done ones ticked.
+String spaceShareText(String name, List<Thought> thoughts) {
+  final sorted = [...thoughts]
+    ..sort((a, b) {
+      if (a.isCompleted != b.isCompleted) return a.isCompleted ? 1 : -1;
+      return a.createdAt.compareTo(b.createdAt);
+    });
+  return [
+    name,
+    '',
+    for (final t in sorted)
+      '${t.isCompleted ? '✓' : '•'} ${t.content.trim().replaceAll('\n', '\n   ')}',
+  ].join('\n');
 }

@@ -1,5 +1,7 @@
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -119,7 +121,7 @@ class _PlanGeneratorSheetState extends ConsumerState<PlanGeneratorSheet> {
                 'generated_${widget.kind.name}_${_now.microsecondsSinceEpoch}',
           );
       if (!mounted) return;
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       Navigator.of(context).pop(id);
     } catch (e) {
       if (!mounted) return;
@@ -134,7 +136,7 @@ class _PlanGeneratorSheetState extends ConsumerState<PlanGeneratorSheet> {
   }
 
   Future<void> _pickTime() async {
-    final t = await showTimePicker(context: context, initialTime: _time);
+    final t = await showAscentTimePicker(context: context, initialTime: _time);
     if (t != null && mounted) setState(() => _time = t);
   }
 
@@ -219,7 +221,7 @@ class _PlanGeneratorSheetState extends ConsumerState<PlanGeneratorSheet> {
                 AscentButton.secondary(
                   key: const ValueKey('plan_generator_time'),
                   label: _time.format(context),
-                  icon: Icons.schedule_rounded,
+                  icon: AppIcons.schedule,
                   onPressed: _pickTime,
                 ),
               ],

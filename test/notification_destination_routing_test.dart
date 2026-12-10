@@ -3,13 +3,25 @@ import 'package:ascent/core/notifications/notification_service.dart';
 
 void main() {
   group('NotificationService.destinationForPayload', () {
+    test('a plan heads-up or recap opens that plan, at its step', () {
+      for (final (payload, to) in [
+        ('/things?focus=7&plan=abc', '/your-plans/plan?id=abc&focus=7'),
+        ('/buddy?plan=abc', '/your-plans/plan?id=abc'),
+      ]) {
+        final destination = NotificationService.destinationForPayload(payload);
+        expect(destination, to);
+        // A tap before unlock is resolved twice.
+        expect(NotificationService.destinationForPayload(destination), to);
+      }
+    });
+
     test('routes standard screens directly without falling back to /home', () {
       expect(
         NotificationService.destinationForPayload('/ai-assistant'),
         '/ai-assistant',
       );
       expect(NotificationService.destinationForPayload('/vault'), '/vault');
-      expect(NotificationService.destinationForPayload('/today'), '/today');
+      expect(NotificationService.destinationForPayload('/today'), '/things');
       expect(NotificationService.destinationForPayload('/things'), '/things');
       expect(NotificationService.destinationForPayload('/history'), '/history');
       expect(NotificationService.destinationForPayload('/plans'), '/plans');
@@ -20,11 +32,6 @@ void main() {
       expect(
         NotificationService.destinationForPayload('/medicine'),
         '/medicine',
-      );
-      expect(NotificationService.destinationForPayload('/walk'), '/walk');
-      expect(
-        NotificationService.destinationForPayload('/chai-break'),
-        '/chai-break',
       );
       expect(
         NotificationService.destinationForPayload('/hydration'),
@@ -39,21 +46,11 @@ void main() {
         '/reminders',
       );
       expect(
-        NotificationService.destinationForPayload('/book-reader'),
-        '/book-reader',
+        NotificationService.destinationForPayload('/calendar'),
+        '/calendar',
       );
-      expect(
-        NotificationService.destinationForPayload('/momentum'),
-        '/momentum',
-      );
-      expect(
-        NotificationService.destinationForPayload('/momentum-onboarding'),
-        '/momentum-onboarding',
-      );
-      expect(
-        NotificationService.destinationForPayload('/momentum/onboarding'),
-        '/momentum/onboarding',
-      );
+      expect(NotificationService.destinationForPayload('/travel'), '/travel');
+      expect(NotificationService.destinationForPayload('/you'), '/you');
     });
 
     test('preserves query parameters on valid destination routes', () {
@@ -69,7 +66,7 @@ void main() {
       );
       expect(
         NotificationService.destinationForPayload('/today?task=108'),
-        '/today?task=108',
+        '/things?focus=108',
       );
       expect(
         NotificationService.destinationForPayload('/plans?id=77'),
@@ -114,23 +111,36 @@ void main() {
       );
       expect(
         NotificationService.destinationForPayload('ascent://today?task=12'),
-        '/today?task=12',
+        '/things?focus=12',
       );
     });
 
-    test('supports recognized sub-paths', () {
-      expect(
-        NotificationService.destinationForPayload('/pipeline/101'),
+    test('retired screens open Home instead of a dead page', () {
+      for (final dead in [
+        '/learning',
+        '/walk',
+        '/chai-break',
+        '/momentum',
+        '/momentum-onboarding',
+        '/momentum/onboarding',
+        '/book-reader',
+        '/pipeline',
         '/pipeline/101',
-      );
-      expect(
-        NotificationService.destinationForPayload('/analytics/series/24'),
+        '/analytics',
         '/analytics/series/24',
-      );
-      expect(
-        NotificationService.destinationForPayload('/study-plan/course/dsa101'),
+        '/study-plan',
         '/study-plan/course/dsa101',
-      );
+        '/dsa',
+        '/interview-prep',
+        '/consistency',
+        '/resume-vault',
+      ]) {
+        expect(
+          NotificationService.destinationForPayload(dead),
+          '/home',
+          reason: dead,
+        );
+      }
     });
 
     test(

@@ -1,9 +1,13 @@
+import '../buddy/day_alarms.dart';
 import '../database/app_database.dart';
 import '../services/home_capture_service.dart';
 import 'notification_service.dart';
+import '../contacts/phone_contacts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<bool> scheduleReminderOnDevice(AppDatabase db, Reminder r) async {
+  // Silent while its day is off or slipped; it's set again when that ends.
+  if (await isReminderHeld(r.id)) return true;
   if (!r.alarmEnabled) {
     final dose =
         await (db.select(db.medicineLogTable)
@@ -35,12 +39,14 @@ Future<bool> scheduleReminderOnDevice(AppDatabase db, Reminder r) async {
             : '/home?session=${routineAlertLink.occurrenceId}&reminder=${r.id}&at=${r.scheduledAt.millisecondsSinceEpoch}')
       : plan == null
       ? (r.linkedTaskId != null
-            ? '/today?task=${r.linkedTaskId}'
+            ? '/things?focus=${r.linkedTaskId}'
             : NotificationService.remindersDestination)
       : checkIn
       ? '/home?checkin=${r.id}&at=${r.scheduledAt.millisecondsSinceEpoch}'
-      : (r.linkedTaskId != null ? '/today?task=${r.linkedTaskId}' : '/home');
+      : (r.linkedTaskId != null ? '/things?focus=${r.linkedTaskId}' : '/home');
+  final call = checkIn ? null : await _callFor(db, r);
   return NotificationService.instance.scheduleReminderNotificationChecked(
+    call: call,
     id: r.id,
     title: r.title,
     scheduledAt: r.scheduledAt,
@@ -137,4 +143,37 @@ Future<String> finishRestoredAlerts(
   final message = 'Workspace restored. ${result.message}';
   await prefs.setString('ascent_restore_notice_v1', message);
   return message;
+}
+
+/// "Call mom" reminders get a Call button: the saved person, or the one
+/// contact that clearly matches (when contacts are allowed).
+Future<({int taskId, String name})?> _callFor(
+  AppDatabase db,
+  Reminder r,
+) async {
+  final taskId = r.linkedTaskId;
+  if (taskId == null) return null;
+  final task = await db.taskDao.getTaskById(taskId);
+  if (task == null) return null;
+  final target = callTarget(task.title);
+  var who = await db.taskDao.contactFor(taskId);
+  if (who == null && target != null) {
+    try {
+      const phone = PhoneContacts();
+      if (await phone.granted()) {
+        final found = await phone.search(target, limit: 2);
+        if (found.length == 1) {
+          await db.taskDao.setContact(
+            taskId,
+            found.single.name,
+            found.single.phone,
+          );
+          who = await db.taskDao.contactFor(taskId);
+        }
+      }
+    } catch (_) {}
+  }
+  if (who == null) return null;
+  final first = who.name.trim().split(RegExp(r'\s+')).first;
+  return (taskId: taskId, name: first.isEmpty ? 'now' : first);
 }

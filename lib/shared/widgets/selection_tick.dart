@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_theme.dart';
+import 'ascent_tick.dart';
 
 /// Round select indicator for multi-select lists.
 ///
@@ -58,10 +59,10 @@ class SelectionTick extends StatelessWidget {
               opacity: selected ? 1 : 0,
               duration: duration,
               curve: Curves.easeOutCubic,
-              child: Icon(
-                Icons.check_rounded,
-                size: size * .68,
-                color: onAccent,
+              child: Center(
+                child: selected
+                    ? TickStroke(size: size * .54, color: onAccent)
+                    : null,
               ),
             ),
           ),

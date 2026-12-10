@@ -147,7 +147,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('select_more')));
     await settle(tester);
-    await tester.tap(find.text('Convert to to-do'));
+    await tester.tap(find.text('To-do'));
     await settle(tester);
 
     expect(find.byKey(const ValueKey('thought_quick_add')), findsOneWidget);
@@ -164,6 +164,55 @@ void main() {
     expect(task, isNotNull);
     expect(task!.title, 'Call the bank');
     expect(task.notes, contains('card fee'));
+    await unmount(tester);
+  });
+
+  testWidgets('a card’s menu leaves out what the card already shows', (
+    tester,
+  ) async {
+    await setUpWith(_FakeVoice());
+    final id = await add('Call the bank');
+    await pump(tester);
+    await tester.tap(find.text('Call the bank'));
+    await settle(tester);
+    expect(find.byKey(ValueKey('card_todo_$id')), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('card_more_$id')));
+    await settle(tester);
+    final menu = find.byType(Dialog);
+    Finder inMenu(String s) =>
+        find.descendant(of: menu, matching: find.text(s));
+    for (final s in ['To-do', 'Done', 'Edit', 'Archive']) {
+      expect(inMenu(s), findsNothing, reason: s);
+    }
+    // One line has no list look to change.
+    expect(inMenu('A plain list'), findsNothing);
+    for (final s in ['Pin to top', 'Copy', 'Move', 'Share', 'Reminder']) {
+      expect(inMenu(s), findsOneWidget, reason: s);
+    }
+    await unmount(tester);
+  });
+
+  testWidgets('split turns each line into its own thought, with Undo', (
+    tester,
+  ) async {
+    await setUpWith(_FakeVoice());
+    await add('Pack list\n- Charger\n- Passport');
+    await pump(tester);
+    await tester.longPress(find.textContaining('Pack list'));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('select_more')));
+    await settle(tester);
+    expect(find.text('Organise'), findsOneWidget);
+    await tester.ensureVisible(find.text('Split into 3 thoughts'));
+    await settle(tester);
+    await tester.tap(find.text('Split into 3 thoughts'));
+    await settle(tester);
+    final all = await db.select(db.thoughtTable).get();
+    expect(all.map((t) => t.content).toSet(), {
+      'Pack list',
+      'Charger',
+      'Passport',
+    });
     await unmount(tester);
   });
 
@@ -189,6 +238,37 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('message_composer_mic')));
     await settle(tester);
     expect(find.textContaining('Voice isn’t available'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a card flicked at Archive flies there, with Undo', (
+    tester,
+  ) async {
+    await setUpWith(_FakeVoice());
+    final id = await add('Watch Dune');
+    await add('Another one');
+    await pump(tester);
+
+    final start = tester.getCenter(find.text('Watch Dune'));
+    final gesture = await tester.startGesture(start);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    await gesture.moveBy(const Offset(0, 4));
+    await tester.pump();
+    final to = tester.getCenter(find.byKey(const ValueKey('drop_archive')));
+    final way = to - start;
+    for (var i = 1; i <= 5; i++) {
+      await gesture.moveBy(
+        way / way.distance * 14,
+        timeStamp: Duration(milliseconds: 1000 + i * 8),
+      );
+    }
+    await gesture.up(timeStamp: const Duration(milliseconds: 1042));
+    await settle(tester);
+
+    expect((await db.thoughtDao.getThoughtById(id))!.isArchived, isTrue);
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect((await db.thoughtDao.getThoughtById(id))!.isArchived, isFalse);
     await unmount(tester);
   });
 

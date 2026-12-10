@@ -1,5 +1,6 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/dimension_tokens.dart';
 import '../../app/theme/glass_theme.dart';
@@ -65,13 +66,20 @@ class AscentSnackBar {
     VoidCallback? onAction,
     bool isError = false,
   }) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final messenger = ScaffoldMessenger.of(context);
-    // Queue feedback so a later message cannot erase an available Undo action.
+    // Queue feedback so a later message cannot erase an available Undo
+    // action; but a new Undo replaces a plain message at once, so it is
+    // never left waiting behind "Saved".
+    final hasAction = actionLabel != null && onAction != null;
+    final undoShowing =
+        identical(_actionOn, messenger) &&
+        (_actionUntil?.isAfter(DateTime.now()) ?? false);
+    if (hasAction && !undoShowing) messenger.hideCurrentSnackBar();
 
     final g = context.glass;
 
-    messenger.showSnackBar(
+    final controller = messenger.showSnackBar(
       build(
         context,
         isError: isError,
@@ -95,25 +103,31 @@ class AscentSnackBar {
                 label: actionLabel,
                 textColor: g.actionInk,
                 onPressed: () {
-                  HapticFeedback.mediumImpact();
+                  AscentHaptics.mediumImpact();
                   onAction();
                 },
               )
             : null,
       ),
     );
+    if (hasAction) {
+      _actionOn = messenger;
+      _actionUntil = DateTime.now().add(duration);
+      controller.closed.whenComplete(() {
+        if (identical(_actionOn, messenger)) _actionUntil = null;
+      });
+    }
   }
+
+  /// Where and until when a snackbar with an action (Undo) is showing.
+  static ScaffoldMessengerState? _actionOn;
+  static DateTime? _actionUntil;
 
   static void success(
     BuildContext context, {
     required String message,
     Duration duration = const Duration(milliseconds: 2500),
-  }) => show(
-    context,
-    message: message,
-    icon: Icons.check_circle_rounded,
-    duration: duration,
-  );
+  }) => show(context, message: message, duration: duration);
 
   static void error(
     BuildContext context, {
@@ -122,7 +136,7 @@ class AscentSnackBar {
   }) => show(
     context,
     message: message,
-    icon: Icons.error_outline_rounded,
+    icon: AppIcons.errorOutline,
     duration: duration,
     isError: true,
   );
@@ -135,7 +149,7 @@ class AscentSnackBar {
   }) => show(
     context,
     message: message,
-    icon: Icons.undo_rounded,
+    icon: AppIcons.undo,
     duration: duration,
     actionLabel: 'Undo',
     onAction: onUndo,
@@ -149,9 +163,9 @@ class AscentSnackBar {
     VoidCallback? onUndo,
     Duration duration = const Duration(milliseconds: 2800),
   }) {
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     Future<void>.delayed(const Duration(milliseconds: 140), () {
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
     });
 
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -196,7 +210,7 @@ class AscentSnackBar {
                 label: 'Undo',
                 textColor: g.actionInk,
                 onPressed: () {
-                  HapticFeedback.mediumImpact();
+                  AscentHaptics.mediumImpact();
                   onUndo();
                 },
               )

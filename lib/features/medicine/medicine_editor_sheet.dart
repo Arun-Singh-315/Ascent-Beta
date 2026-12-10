@@ -1,3 +1,6 @@
+import '../../shared/widgets/app_text_field.dart';
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:intl/intl.dart';
@@ -202,35 +205,37 @@ class _MedicineEditorSheetState extends ConsumerState<MedicineEditorSheet> {
     int? maxLength,
   }) => Padding(
     padding: const EdgeInsets.only(top: 12),
-    child: TextField(
-      key: ValueKey(
-        'medicine_${label == 'Medicine name'
-            ? 'name'
-            : label == 'Dose'
-            ? 'dosage'
-            : label == 'Instructions (optional)'
-            ? 'instructions'
-            : label == 'What is it for? (optional)'
-            ? 'purpose'
-            : label == 'Form (optional)'
-            ? 'type'
-            : 'duration'}',
-      ),
-      controller: controller,
-      enabled: !_saving,
-      keyboardType: keyboard,
-      textCapitalization: TextCapitalization.sentences,
-      textInputAction: TextInputAction.next,
-      maxLength: maxLength,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        counterText: '',
-        filled: true,
-        fillColor: context.glass.ink.withValues(alpha: .035),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 12,
+    child: FieldLabel(
+      label: label,
+      child: TextField(
+        key: ValueKey(
+          'medicine_${label == 'Medicine name'
+              ? 'name'
+              : label == 'Dose'
+              ? 'dosage'
+              : label == 'Instructions (optional)'
+              ? 'instructions'
+              : label == 'What is it for? (optional)'
+              ? 'purpose'
+              : label == 'Form (optional)'
+              ? 'type'
+              : 'duration'}',
+        ),
+        controller: controller,
+        enabled: !_saving,
+        keyboardType: keyboard,
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.next,
+        maxLength: maxLength,
+        decoration: InputDecoration(
+          hintText: hint,
+          counterText: '',
+          filled: true,
+          fillColor: context.glass.ink.withValues(alpha: .035),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 12,
+          ),
         ),
       ),
     ),
@@ -269,7 +274,7 @@ class _MedicineEditorSheetState extends ConsumerState<MedicineEditorSheet> {
                   IconButton(
                     tooltip: 'Close',
                     onPressed: _saving ? null : () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded, size: 20),
+                    icon: const Icon(AppIcons.close, size: 20),
                   ),
                 ],
               ),
@@ -375,7 +380,7 @@ class _MedicineEditorSheetState extends ConsumerState<MedicineEditorSheet> {
                       ),
                     AscentButton.ghost(
                       label: 'Add time',
-                      icon: Icons.add_rounded,
+                      icon: AppIcons.add,
                       compact: true,
                       onPressed: _saving
                           ? null
@@ -430,13 +435,13 @@ class _MedicineEditorSheetState extends ConsumerState<MedicineEditorSheet> {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.event_outlined),
+                  leading: const Icon(AppIcons.event),
                   title: const Text('Course starts'),
                   subtitle: Text(DateFormat.yMMMd().format(_start)),
                   onTap: _saving
                       ? null
                       : () async {
-                          final date = await showDatePicker(
+                          final date = await showAscentDatePicker(
                             context: context,
                             initialDate: _start,
                             firstDate: DateTime(1900),

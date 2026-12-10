@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart'
     show CupertinoPageTransitionsBuilder, CupertinoThemeData;
+import 'home_design.dart';
+import 'ascent_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -51,6 +53,8 @@ class AscentTheme {
           shadow: material.shadow,
         ),
         AppColors.light,
+        AscentTokens.light,
+        const HomeDesign.day(),
       ],
     );
   }
@@ -151,7 +155,7 @@ class AscentTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: canvas,
       canvasColor: canvas,
-      fontFamily: GoogleFonts.dmSans().fontFamily,
+      fontFamily: GoogleFonts.inter().fontFamily,
       textTheme: textTheme,
       cupertinoOverrideTheme: CupertinoThemeData(
         primaryColor: action,
@@ -194,6 +198,9 @@ class AscentTheme {
         unselectedLabelStyle: AscentTextStyles.labelSmall,
       ),
       inputDecorationTheme: InputDecorationTheme(
+        // Labels never ride on a field's border; they sit above it
+        // (FieldLabel) or the hint says it.
+        floatingLabelBehavior: FloatingLabelBehavior.never,
         filled: true,
         fillColor: recessed,
         border: inputBorder(Colors.transparent),
@@ -243,9 +250,18 @@ class AscentTheme {
           ),
         ),
       ),
+      // Text buttons are soft pills (action tint), never bare words, so
+      // users always see what is tappable.
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
-          foregroundColor: WidgetStatePropertyAll(action),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled) ? glass.disabledFg : action,
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled)
+                ? glass.disabledBg
+                : (isDark ? AscentTokens.dark : AscentTokens.light).actionTint,
+          ),
           overlayColor: WidgetStatePropertyAll(action.withValues(alpha: .08)),
           textStyle: WidgetStatePropertyAll(AscentTextStyles.labelMedium),
           shape: buttonShape,
@@ -397,6 +413,8 @@ class AscentTheme {
         isDark ? AppColors.dark : AppColors.light,
         glass,
         isDark ? AppSurfaces.night : AppSurfaces.legacyLight,
+        isDark ? AscentTokens.dark : AscentTokens.light,
+        isDark ? const HomeDesign.night() : const HomeDesign.day(),
       ],
     );
   }

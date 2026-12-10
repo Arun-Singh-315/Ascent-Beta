@@ -10,6 +10,7 @@ import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
+import 'package:ascent/features/money/budgets_goals_screen.dart';
 import 'package:ascent/features/money/money_screen.dart';
 
 void main() {
@@ -21,7 +22,7 @@ void main() {
       FontWeight.w700,
       FontWeight.w800,
     ]) {
-      GoogleFonts.plusJakartaSans(fontWeight: weight);
+      GoogleFonts.inter(fontWeight: weight);
       GoogleFonts.jetBrainsMono(fontWeight: weight);
     }
     await GoogleFonts.pendingFonts();
@@ -29,7 +30,7 @@ void main() {
 
   group('Mindful Money Management & Safe-to-Spend Tests', () {
     testWidgets(
-      'MoneyScreen displays Safe-to-Spend Today velocity card and is overflow immune at 320px & 2x text scale',
+      'Money shows a daily allowance and fits 320px at 2x text scale',
       (tester) async {
         tester.view.physicalSize = const Size(320, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -112,9 +113,28 @@ void main() {
 
         expect(tester.takeException(), isNull);
 
-        // Verify safe-to-spend velocity elements render
-        expect(find.textContaining('Safe to Spend Today'), findsOneWidget);
+        // The daily allowance that keeps the month on budget.
+        expect(find.byKey(const ValueKey('money_per_day')), findsOneWidget);
 
+        // Payments live under Activity in the Money list card.
+        await tester.scrollUntilVisible(
+          find.text('Activity'),
+          200,
+          scrollable: find
+              .byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+              )
+              .first,
+        );
+        await tester.runAsync(
+          () => Scrollable.ensureVisible(
+            tester.element(find.text('Activity').last),
+            alignment: .3,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text('Activity').last);
+        await tester.pump(const Duration(milliseconds: 300));
         final scrollable = find
             .byWidgetPredicate(
               (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
@@ -149,15 +169,11 @@ void main() {
             ],
             child: MaterialApp(
               theme: AscentTheme.light(),
-              home: const MoneyScreen(),
+              home: const BudgetsGoalsScreen(),
             ),
           ),
         );
 
-        await tester.pumpAndSettle();
-
-        // Switch to Tab 1 (Budgets & Goals)
-        await tester.tap(find.text('Budgets & Goals'));
         await tester.pumpAndSettle();
 
         // Find switch

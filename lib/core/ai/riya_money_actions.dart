@@ -1,4 +1,5 @@
 import '../utils/human_time.dart';
+import '../finance/fin_merchants.dart';
 import 'package:drift/drift.dart';
 import '../database/app_database.dart';
 import 'riya_capabilities.dart';
@@ -65,16 +66,10 @@ class RiyaMoneyActions {
   final AppDatabase db;
   final DateTime Function() clock;
   bool handles(String id) => riyaMoneyCapabilities.any((c) => c.id == id);
-  static const categories = [
-    'Food & Groceries',
-    'Transport',
-    'Shopping',
-    'Education',
-    'Bills & Subscriptions',
-    'Health',
-    'Entertainment',
-    'Savings',
-    'Other',
+  /// The Money categories Riya can use (older names are understood too).
+  static final categories = [
+    for (final c in FinCategory.all)
+      if (c != FinCategory.refunds) c,
   ];
   static const accounts = ['UPI', 'Cash', 'Bank Account', 'Credit Card'];
   String _choice(String value, List<String> choices) => choices.firstWhere(
@@ -190,7 +185,7 @@ class RiyaMoneyActions {
     final type = a['type'] == null ? null : _type(a['type']);
     final category = a['category'] == null
         ? null
-        : _choice(a['category'], categories);
+        : _choice(FinCategory.fromLegacy('${a['category']}'.trim()), categories);
     final account = a['account'] == null
         ? null
         : _choice(a['account'], accounts);

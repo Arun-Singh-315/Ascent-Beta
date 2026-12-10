@@ -1,9 +1,10 @@
+import '../../core/services/haptics.dart';
+import 'ascent_press_feedback.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/dimension_tokens.dart';
 import '../../app/theme/glass_theme.dart';
-import '../../app/theme/shared_control_tokens.dart';
 import '../../app/theme/text_styles.dart';
 
 /// The core button variants in the Ascent design system.
@@ -235,15 +236,15 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
   void _triggerTap() {
     if (!_isEnabled) return;
     if (widget.type == AscentButtonType.destructive) {
-      HapticFeedback.mediumImpact();
-    } else {
-      HapticFeedback.lightImpact();
+      AscentHaptics.mediumImpact();
     }
     widget.onPressed?.call();
   }
 
   void _onTapDown(TapDownDetails _) {
     if (!_isEnabled) return;
+    // The click is felt as the button goes down, like a real key.
+    AscentHaptics.lightImpact();
     setState(() => _pressed = true);
   }
 
@@ -281,9 +282,7 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
     Border? border;
 
     if (!_isEnabled) {
-      bg = isGhost || isIcon || isNavigation
-          ? Colors.transparent
-          : g.disabledBg;
+      bg = isNavigation ? Colors.transparent : g.disabledBg;
       fg = g.disabledFg;
       border = isOutlined
           ? Border.all(
@@ -295,24 +294,21 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
       bg = _pressed ? g.recessed : Colors.transparent;
       fg = g.ink;
     } else if (isPrimary) {
-      final blue = Theme.of(context).brightness == Brightness.dark
-          ? SharedControlColors.actionBlueDark
-          : SharedControlColors.actionBlue;
-      bg = Color.alphaBlend(
-        blue.withValues(
-          alpha: _pressed ? (g.monochrome != null ? .14 : .18) : .10,
-        ),
-        Theme.of(context).colorScheme.surface,
-      );
-      fg =
-          g.monochrome != null &&
-              Theme.of(context).brightness == Brightness.light
-          ? SharedControlColors.actionBlueInkLight
-          : blue;
-      border = Border.all(color: blue.withValues(alpha: .18), width: .8);
+      // The one main action: filled navy with a white label (CLAUDE.md
+      // §6.3), so it always reads as the button to press.
+      final t = context.tokens;
+      bg = _pressed
+          ? Color.alphaBlend(Colors.black.withValues(alpha: .14), t.actionFill)
+          : t.actionFill;
+      fg = t.onAction;
     } else if (isDestructive) {
-      bg = _pressed ? g.destructivePressed : g.destructiveBg;
-      fg = g.destructiveFg;
+      // Destructive is a quiet red label on a neutral fill: never the loudest
+      // thing on a screen. Confirm dialogs carry the strong red.
+      final t = context.tokens;
+      bg = _pressed
+          ? Color.alphaBlend(t.danger.withValues(alpha: .12), t.recessed)
+          : t.recessed;
+      fg = t.danger;
     } else if (isTonal) {
       final baseBg = g.tonalBg;
       bg = _pressed
@@ -330,11 +326,17 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
         width: AscentDimensions.controlOutlineWidth,
       );
     } else if (isGhost) {
-      bg = _pressed ? g.ink.withValues(alpha: 0.06) : Colors.transparent;
-      fg = g.primaryButtonBg;
+      // Soft: a light action-tint pill, so a tappable word always looks like
+      // a button (never bare text). Link ink keeps dark-mode contrast.
+      final base = context.tokens.actionTint;
+      bg = _pressed
+          ? Color.alphaBlend(g.ink.withValues(alpha: 0.06), base)
+          : base;
+      fg = g.actionInk;
     } else {
-      // isIcon
-      bg = _pressed ? g.ink.withValues(alpha: 0.06) : Colors.transparent;
+      // isIcon: a faint circle behind the glyph so it reads as a button.
+      final base = g.ink.withValues(alpha: 0.06);
+      bg = _pressed ? g.ink.withValues(alpha: 0.12) : base;
       fg = g.actionInk;
     }
 
@@ -351,31 +353,36 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
     Widget buttonContent;
 
     if (widget.type == AscentButtonType.fab) {
-      buttonContent = Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-        alignment: Alignment.center,
-        child: Icon(widget.icon, size: 24, color: fg),
+      buttonContent = AscentDepth(
+        pressed: _pressed,
+        color: bg,
+        circle: true,
+        child: Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: Icon(widget.icon, size: 24, color: fg),
+        ),
       );
     } else if (isIcon) {
       buttonContent = Container(
         width: AscentDimensions.minTouchTarget,
         height: AscentDimensions.minTouchTarget,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(AscentDimensions.radiusMd),
-        ),
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
         alignment: Alignment.center,
         child: Icon(widget.icon, size: 20, color: fg),
       );
     } else {
       // Regular button with text and optional icon / spinner
-      final textStyle = isNavigation || g.monochrome != null
+      // Soft labels: medium weight for chips and secondary buttons, a touch
+      // firmer only on the one filled main action. Never loud.
+      final textStyle = isNavigation
           ? AscentTextStyles.interfaceNavigation.copyWith(color: fg)
           : AscentTextStyles.buttonLabel.copyWith(
               color: fg,
-              fontSize: widget.compact ? 13.5 : 14.5,
+              fontSize: widget.compact ? 13 : 14.5,
+              fontWeight: isPrimary ? FontWeight.w600 : FontWeight.w500,
             );
 
       buttonContent = Container(
@@ -431,6 +438,16 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
       );
     }
 
+    // Filled main buttons stand up off the page (3D) and sink when pressed.
+    if (isPrimary && _isEnabled && widget.type != AscentButtonType.fab) {
+      buttonContent = AscentDepth(
+        pressed: _pressed,
+        color: bg,
+        radius: BorderRadius.circular(AscentDimensions.radiusMd),
+        child: buttonContent,
+      );
+    }
+
     // Outer hit region wrapper: minimum 48x48
     Widget interactiveWidget = Container(
       constraints: const BoxConstraints(
@@ -441,9 +458,9 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
         widthFactor: 1,
         heightFactor: 1,
         child: AnimatedScale(
-          scale: (!disableAnimations && _pressed) ? 0.98 : 1.0,
-          duration: Duration(milliseconds: _pressed ? 100 : 140),
-          curve: Curves.easeOutCubic,
+          scale: (!disableAnimations && _pressed) ? 0.96 : 1.0,
+          duration: Duration(milliseconds: _pressed ? 90 : 280),
+          curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
           child: buttonContent,
         ),
       ),

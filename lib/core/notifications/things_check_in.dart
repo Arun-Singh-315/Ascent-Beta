@@ -1,11 +1,7 @@
 import '../database/app_database.dart';
 import 'boost_notification_copy.dart';
 
-enum ThingsNotificationType {
-  morningPlan,
-  middayCheckIn,
-  eveningWrapUp,
-}
+enum ThingsNotificationType { morningPlan, middayCheckIn, eveningWrapUp }
 
 /// One bundle per slot. A short horizon prevents stale, indefinitely repeating copy.
 class ThingsCheckIn {
@@ -104,7 +100,8 @@ class ThingsCheckIn {
             ? '“$short”$rest Close it out or carry it over to tomorrow.'
             : '“$short”$rest ${task.estimatedMinutes != null ? 'Got 5 minutes to start?' : 'One small step is enough.'}';
 
-        final payload = '/things?focus=${task.id}${notifType == ThingsNotificationType.eveningWrapUp ? '&mode=wrapup' : ''}';
+        final payload =
+            '/things?focus=${task.id}${notifType == ThingsNotificationType.eveningWrapUp ? '&mode=wrapup' : ''}';
         final actions = notifType == ThingsNotificationType.eveningWrapUp
             ? const ['things_carry', 'things_review']
             : const ['things_start', 'things_done', 'things_snooze'];

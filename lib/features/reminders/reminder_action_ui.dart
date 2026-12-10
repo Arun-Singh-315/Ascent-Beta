@@ -69,15 +69,7 @@ Future<bool> runReminderAction(
       if (row.scheduledAt.isAfter(DateTime.now())) {
         final timeStr = DateFormat('h:mm a').format(row.scheduledAt);
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Scheduled for $timeStr. You can mark it done once that time arrives.',
-              ),
-              duration: const Duration(seconds: 2),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          AscentSnackBar.show(context, message: 'Scheduled for $timeStr. You can mark it done once that time arrives.', duration: const Duration(seconds: 2));
         }
         return false;
       }

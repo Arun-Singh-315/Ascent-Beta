@@ -6,7 +6,7 @@ Current source map · reviewed 12 October 2026. Route definitions in `lib/app/ro
 | --- | --- | --- |
 | Workspace entry | `/`, `/onboarding`; local Quick Start/profile rules | `splash/`, `onboarding/` |
 | Home | `/home`; inline notes, activity/learning previews, everyday tools, assistant gateway | `home/` |
-| Today | `/today`; activities and task board | `today/` |
+| Things | `/things` (old `/today` links redirect here); `/your-plans` for plans made with Buddy | `today/`, `buddy/` |
 | Reminders | `/reminders`; upcoming/overdue records, notifications and optional alarms | `reminders/` |
 | Money | `/money`; transactions, budgets and savings goals | `money/` |
 | More | `/more`; additional tool destinations | `more/` |

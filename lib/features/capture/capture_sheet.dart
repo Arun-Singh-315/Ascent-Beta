@@ -1,5 +1,6 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/brand_palette.dart';
@@ -10,6 +11,7 @@ import '../../core/features/feature_registry.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/notifications/reminder_alert_sync.dart';
 import '../../core/providers/database_provider.dart';
+import '../../core/providers/habit_provider.dart';
 import '../../core/services/plan_collection_service.dart';
 import '../../core/services/quick_capture_service.dart';
 import '../../core/utils/human_time.dart';
@@ -28,7 +30,7 @@ import '../../shared/widgets/schedule_picker.dart';
 /// at 6 pm) and shown as a live preview the user can adjust before saving.
 /// Saving shows "N saved" with Undo, which removes exactly what was created.
 Future<void> showCaptureSheet(BuildContext context, {String initial = ''}) {
-  HapticFeedback.selectionClick();
+  AscentHaptics.selectionClick();
   return showAscentSheet<void>(
     context: context,
     builder: (_) => CaptureSheet(initial: initial),
@@ -50,14 +52,14 @@ Set<CaptureKind> allowedCaptureKinds(Set<AscentFeature> unlocked) => {
 };
 
 IconData captureIcon(CaptureKind kind) => switch (kind) {
-  CaptureKind.todo => Icons.check_circle_outline_rounded,
-  CaptureKind.reminder => Icons.notifications_none_rounded,
-  CaptureKind.timer => Icons.timer_outlined,
-  CaptureKind.thought => Icons.lightbulb_outline_rounded,
-  CaptureKind.routine => Icons.repeat_rounded,
-  CaptureKind.expense => Icons.payments_outlined,
-  CaptureKind.income => Icons.savings_outlined,
-  CaptureKind.water => Icons.water_drop_outlined,
+  CaptureKind.todo => AppIcons.checkCircleOutline,
+  CaptureKind.reminder => AppIcons.notificationsNone,
+  CaptureKind.timer => AppIcons.timer,
+  CaptureKind.thought => AppIcons.lightbulbOutline,
+  CaptureKind.routine => AppIcons.repeat,
+  CaptureKind.expense => AppIcons.payments,
+  CaptureKind.income => AppIcons.savings,
+  CaptureKind.water => AppIcons.waterDrop,
 };
 
 String _pillar(CaptureKind kind) => switch (kind) {
@@ -170,7 +172,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
       ],
     );
     if (kind == null || kind == draft.kind || !mounted) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     _kindOverrides[_lines[index]] = kind;
     _reparse();
   }
@@ -178,7 +180,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
   void _useAlternative(int index) {
     final alt = _drafts[index].alternative;
     if (alt == null) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     _kindOverrides[_lines[index]] = alt;
     _reparse();
   }
@@ -212,7 +214,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
         _drafts,
         requestId: '${DateTime.now().microsecondsSinceEpoch}',
       );
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       if (receipt.reminderIds.isNotEmpty) {
         ReminderAlertSync.device(
           db,
@@ -248,7 +250,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
     AscentSnackBar.show(
       context,
       message: message,
-      icon: Icons.check_circle_rounded,
+      icon: AppIcons.checkCircle,
       duration: const Duration(seconds: 6),
       actionLabel: 'Undo',
       onAction: () async {
@@ -458,7 +460,7 @@ class _PreviewRow extends StatelessWidget {
                           '${captureDestination(draft.kind)}',
                       color: tint,
                       onTap: onKind,
-                      trailing: Icons.expand_more_rounded,
+                      trailing: AppIcons.expandMore,
                     ),
                     if (meta != null)
                       _Pill(
@@ -551,8 +553,9 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// Shown while the field is empty: what you can type, each one tappable.
-class _Hints extends StatelessWidget {
+/// Shown while the field is empty: the person's own frequent phrases
+/// first ("Yours"), then examples of what you can type, each tappable.
+class _Hints extends ConsumerWidget {
   const _Hints({required this.onPick});
   final ValueChanged<String> onPick;
 
@@ -566,11 +569,34 @@ class _Hints extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final g = context.glass;
+    final yours = ref.watch(learnedPhrasesProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (yours.isNotEmpty) ...[
+          Text(
+            'Yours',
+            style: AscentTextStyles.caption.copyWith(color: g.inkMuted),
+          ),
+          const SizedBox(height: AppSpace.s8),
+          Wrap(
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.s8,
+            children: [
+              for (final p in yours)
+                AppChip(
+                  key: ValueKey('capture_yours_${p.text}'),
+                  label: p.text,
+                  icon: AppIcons.history,
+                  iconColor: BrandPalette.pillarTint('things', dark: g.isDark),
+                  onTap: () => onPick(p.text),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.s12),
+        ],
         Text(
           'Type naturally, one thing per line. Try:',
           style: AscentTextStyles.caption.copyWith(color: g.inkMuted),
@@ -580,7 +606,8 @@ class _Hints extends StatelessWidget {
           spacing: AppSpace.s8,
           runSpacing: AppSpace.s8,
           children: [
-            for (final (text, kind) in examples)
+            // Fewer examples once the person has phrases of their own.
+            for (final (text, kind) in examples.take(yours.isEmpty ? 6 : 3))
               AppChip(
                 key: ValueKey('capture_hint_$text'),
                 label: text,

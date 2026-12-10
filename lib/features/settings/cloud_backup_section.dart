@@ -1,3 +1,5 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -77,7 +79,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
       throw const CloudException('Enter your email, e.g. name@example.com.');
     }
     await _cloud.sendCode(email);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     if (mounted) setState(() => _codeSentTo = email);
   });
 
@@ -87,7 +89,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
       throw const CloudException('Enter the 6-digit code from the email.');
     }
     await _cloud.verifyCode(_codeSentTo!, code);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     if (!mounted) return;
     setState(() {
       _codeSentTo = null;
@@ -98,7 +100,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
 
   Future<void> _upload() => _run(() async {
     await ref.read(cloudBackupServiceProvider).upload(_password.text);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     ref
       ..invalidate(cloudBackupsProvider)
       ..invalidate(backupListProvider);
@@ -120,12 +122,12 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
         AscentAction(
           'restore',
           'Restore this backup',
-          Icons.settings_backup_restore_rounded,
+          AppIcons.settingsBackupRestore,
         ),
         AscentAction(
           'delete',
           'Delete from the cloud',
-          Icons.delete_outline_rounded,
+          AppIcons.deleteOutline,
           destructive: true,
         ),
       ],
@@ -164,7 +166,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
     final children = <Widget>[
       Row(
         children: [
-          Icon(Icons.cloud_outlined, size: 20, color: g.inkSecondary),
+          Icon(AppIcons.cloud, size: 20, color: g.inkSecondary),
           const SizedBox(width: AppSpace.s8),
           Expanded(
             child: Text(
@@ -206,7 +208,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
         AscentButton.tonal(
           key: const ValueKey('cloud_send_code'),
           label: 'Email me a sign-in code',
-          icon: Icons.mail_outline_rounded,
+          icon: AppIcons.mailOutline,
           expanded: true,
           loading: _busy,
           onPressed: _busy ? null : _sendCode,
@@ -260,7 +262,7 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
         AscentButton.tonal(
           key: const ValueKey('cloud_upload'),
           label: 'Back up to the cloud',
-          icon: Icons.cloud_upload_outlined,
+          icon: AppIcons.cloudUpload,
           expanded: true,
           loading: _busy,
           onPressed: _busy ? null : _upload,
@@ -332,7 +334,7 @@ class _CloudList extends ConsumerWidget {
               child: Row(
                 children: [
                   Icon(
-                    Icons.lock_outline_rounded,
+                    AppIcons.lockOutline,
                     size: 18,
                     color: g.inkSecondary,
                   ),
@@ -354,7 +356,7 @@ class _CloudList extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpace.s4),
-                  Icon(Icons.more_horiz_rounded, size: 20, color: g.inkMuted),
+                  Icon(AppIcons.moreHoriz, size: 20, color: g.inkMuted),
                 ],
               ),
             ),

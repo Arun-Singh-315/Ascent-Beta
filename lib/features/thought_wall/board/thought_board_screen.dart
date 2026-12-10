@@ -1,7 +1,18 @@
+import '../../../shared/widgets/ascent_throwable.dart';
+import '../../../shared/widgets/ascent_dismissible.dart';
+import '../../../core/services/haptics.dart';
+import '../../promises/promise_sheet.dart';
+import '../../../shared/utils/thought_format.dart';
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/swipe_hint.dart';
+import '../../../app/theme/ascent_tokens.dart';
+import '../writer/thought_writer_screen.dart';
+import '../../../shared/share/share_out.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,7 +48,7 @@ import '../thought_category_action.dart';
 import '../thought_wall_appearance_sheet.dart';
 import '../thought_wall_preferences.dart';
 import '../thought_quick_add.dart';
-import '../thought_share.dart' show shareMultipleThoughts;
+import '../thought_share.dart' show formatMultipleThoughtsForShare;
 import '../utils/thought_checklist_helper.dart';
 import 'board_actions.dart';
 import 'board_background.dart';
@@ -85,7 +96,10 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   bool _saving = false;
   bool _applying = false;
   bool _searching = false;
-  bool _earlierOpen = false;
+
+  /// Earlier thoughts shown under today's; null means automatic (open when
+  /// today is quiet).
+  bool? _earlierOpen;
   bool _listening = false;
 
   /// The clipboard has text the user could save as a thought. Only whether
@@ -95,6 +109,14 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 
   /// The thought being dragged toward a space, if any.
   Thought? _dragging;
+
+  /// Where the finger is while a card is dragged, the card it was dropped
+  /// on, and the dock chips it can be thrown at.
+  Offset _dragAt = Offset.zero;
+  Thought? _droppedOn;
+  ({Offset velocity, Offset to, Future<void> Function(Thought) run})? _thrown;
+  final _dockKeys = <String, GlobalKey>{};
+  final _dock = <(GlobalKey, Future<void> Function(Thought))>[];
   VoiceInput? _voice;
   PalaceTab _tab = PalaceTab.today;
   int _doneLimit = palacePageSize;
@@ -161,7 +183,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         NextStep(
           id: 'remind',
           label: 'Remind me $when',
-          icon: Icons.notifications_active_outlined,
+          icon: AppIcons.notificationsActive,
           onTap: () => _runNextStep(id, (t) async {
             await convertThoughtWithQuickAdd(context, ref, t, remind: true);
           }),
@@ -176,7 +198,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         NextStep(
           id: 'todos',
           label: 'Make these $ticks to-dos',
-          icon: Icons.add_task_rounded,
+          icon: AppIcons.addTask,
           onTap: () => _runNextStep(id, (t) async {
             await applyThoughtAction(context, ref.read(databaseProvider), [
               t,
@@ -226,7 +248,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 
   /// Saves the clipboard text as a thought in one tap, with Undo.
   Future<void> _pasteAsThought() async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
     if (!mounted) return;
     if (text == null || text.isEmpty) {
@@ -234,7 +256,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       AscentSnackBar.show(
         context,
         message: 'Nothing to paste',
-        icon: Icons.content_paste_off_rounded,
+        icon: AppIcons.contentPasteOff,
       );
       return;
     }
@@ -353,10 +375,23 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  Future<void> _send() async {
+  /// The full-page writer: carries over what you typed, saves through
+  /// [_send] (spaces and #tags still work) and pins if you asked.
+  Future<void> _writeMore() async {
+    AscentHaptics.selectionClick();
+    final r = await showThoughtWriter(context, initial: _input.text);
+    if (r == null || !mounted) return;
+    _input.text = r.text;
+    final id = await _send();
+    if (id != null && r.pinned) {
+      await ref.read(thoughtDaoProvider).togglePin(id);
+    }
+  }
+
+  Future<int?> _send() async {
     final raw = _input.text.trim();
-    if (raw.isEmpty || _saving) return;
-    HapticFeedback.mediumImpact();
+    if (raw.isEmpty || _saving) return null;
+    AscentHaptics.mediumImpact();
     final categories =
         ref.read(thoughtCategoriesStreamProvider).value ??
         ThoughtDao.builtInCategories;
@@ -373,7 +408,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             ),
           );
       if (_input.text.trim() == raw) _input.clear();
-      if (!mounted) return;
+      if (!mounted) return id;
       // A space filter that would hide the new thought is dropped.
       final filter = ref.read(palaceFilterProvider);
       final landed = tag?.key ?? wallCategoryKey;
@@ -386,7 +421,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         AscentSnackBar.show(
           context,
           message: 'Added to ${categories[tag.key]}',
-          icon: Icons.folder_outlined,
+          icon: AppIcons.folder,
         );
       }
       if (_scroll.hasClients) {
@@ -396,6 +431,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           curve: Curves.easeOutCubic,
         );
       }
+      return id;
     } catch (_) {
       if (mounted) {
         AscentSnackBar.error(context, message: 'Could not save. Try again.');
@@ -403,6 +439,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+    return null;
   }
 
   Future<void> _newSpace() async {
@@ -428,7 +465,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   // Selection ---------------------------------------------------------------
 
   void _toggle(int id) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       if (!_selected.add(id)) _selected.remove(id);
       if (_selected.isEmpty) _selecting = false;
@@ -436,7 +473,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   }
 
   void _startSelecting(int id) {
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() {
       _selecting = true;
       _selected.add(id);
@@ -473,7 +510,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   }
 
   Future<void> _bring(List<Thought> thoughts) async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final dao = ref.read(thoughtDaoProvider);
     try {
       final moved = await dao.carryToToday(thoughts.map((t) => t.id));
@@ -483,7 +520,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         message: moved == 1
             ? '1 thought brought to Today'
             : '$moved thoughts brought to Today',
-        icon: Icons.today_rounded,
+        icon: AppIcons.today,
       );
     } catch (_) {
       if (mounted) {
@@ -520,7 +557,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         context,
         message:
             'Voice isn’t available. Allow the microphone, or type instead.',
-        icon: Icons.mic_off_outlined,
+        icon: AppIcons.micOff,
       );
     }
   }
@@ -534,7 +571,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   ];
 
   void _startWith(String prompt) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     _input.text = '$prompt: ';
     _input.selection = TextSelection.collapsed(offset: _input.text.length);
     _focus.requestFocus();
@@ -542,7 +579,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 
   /// Undo-first (CLAUDE.md §1.8): bring everything over, offer Undo.
   Future<void> _bringAll() async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final dao = ref.read(thoughtDaoProvider);
     try {
       final previous = await dao.carryAllEarlierToToday();
@@ -579,13 +616,19 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     AscentSnackBar.show(
       context,
       message: BulkResult(applied, picked.length - applied).summary('done'),
-      icon: Icons.check_circle_outline_rounded,
+      icon: AppIcons.checkCircleOutline,
     );
   }
 
   /// The "More" menu. [single] adds the actions that only make sense for one
-  /// thought (pin, copy, bullet style).
-  Future<void> _more(List<Thought> picked, {bool single = false}) async {
+  /// thought (pin, copy, bullet style). [onCard] means it was opened from a
+  /// card that already shows To-do, so the menu leaves it out: it only holds
+  /// what isn't on the card.
+  Future<void> _more(
+    List<Thought> picked, {
+    bool single = false,
+    bool onCard = false,
+  }) async {
     final db = ref.read(databaseProvider);
     if (_anyLocked(picked)) {
       AscentSnackBar.error(
@@ -596,49 +639,103 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       return;
     }
     final t = picked.first;
+    final lines = single
+        ? parseThoughtLines(displayContent(t.content).trim())
+        : const <ThoughtLine>[];
+    final ticks = lines.where((l) => l.isItem).length;
+    final todoOnCard = onCard && PalaceCard.offersTodo(t, DateTime.now());
     final action = await showAscentActionMenu<String>(
       context: context,
-      title: 'More actions',
+      title: single ? 'This thought' : '${picked.length} thoughts',
       actions: [
         if (single)
           AscentAction(
             'pin',
             t.isPinned ? 'Unpin' : 'Pin to top',
-            Icons.push_pin_outlined,
+            AppIcons.pushPin,
+            quick: true,
           ),
-        const AscentAction('move', 'Move to space', Icons.folder_outlined),
-        const AscentAction('todo', 'Convert to to-do', Icons.add_task_rounded),
+        if (single)
+          const AscentAction('copy', 'Copy', AppIcons.copy, quick: true),
+        const AscentAction('move', 'Move', AppIcons.folder, quick: true),
+        const AscentAction('share', 'Share', AppIcons.share, quick: true),
+        if (picked.length > 1)
+          const AscentAction(
+            'merge',
+            'Combine into one',
+            AppIcons.merge,
+            group: 'Organise',
+          ),
+        if (single && lines.length >= 2)
+          AscentAction(
+            'split',
+            'Split into ${lines.length} thoughts',
+            AppIcons.viewAgenda,
+            group: 'Organise',
+          ),
+        if (single)
+          const AscentAction(
+            'duplicate',
+            'Duplicate',
+            AppIcons.contentPaste,
+            group: 'Organise',
+          ),
+        if (!todoOnCard)
+          const AscentAction(
+            'todo',
+            'To-do',
+            AppIcons.addTask,
+            group: 'Turn into',
+          ),
         const AscentAction(
           'reminder',
-          'Set reminder',
-          Icons.notifications_active_outlined,
+          'Reminder',
+          AppIcons.notificationsActive,
+          group: 'Turn into',
         ),
-        if (picked.length > 1)
-          const AscentAction('merge', 'Merge thoughts', Icons.merge_rounded),
-        const AscentAction('share', 'Share', Icons.share_outlined),
-        if (single) ...[
-          const AscentAction('copy', 'Copy text', Icons.copy_outlined),
+        if (single)
           const AscentAction(
-            'bullets_todo',
-            'Show every line as a checklist',
-            Icons.radio_button_unchecked_rounded,
+            'promise',
+            'Promise (every day)',
+            AppIcons.verifiedUser,
+            group: 'Turn into',
           ),
-          const AscentAction(
-            'bullets_plain',
-            'Show as a plain list',
-            Icons.format_list_bulleted_rounded,
+        if (single && ticks >= 2)
+          AscentAction(
+            'items_todos',
+            'Each item a to-do ($ticks)',
+            AppIcons.playlistAdd,
+            group: 'Turn into',
           ),
+        // How its lines look: only the looks it doesn't have already, and
+        // only when there is more than one line.
+        if (single && (lines.length >= 2 || t.bulletStyle != null)) ...[
+          if (t.bulletStyle != BulletStyle.todo.storage)
+            const AscentAction(
+              'bullets_todo',
+              'Every line as a checklist',
+              AppIcons.radioButtonUnchecked,
+              group: 'Look',
+            ),
+          if (t.bulletStyle != BulletStyle.bullet.storage)
+            const AscentAction(
+              'bullets_plain',
+              'A plain list',
+              AppIcons.formatListBulleted,
+              group: 'Look',
+            ),
           if (t.bulletStyle != null)
             const AscentAction(
               'bullets_default',
-              'Show lines as written',
-              Icons.restart_alt_rounded,
+              'Lines as written',
+              AppIcons.restartAlt,
+              group: 'Look',
             ),
         ],
         const AscentAction(
           'delete',
           'Delete',
-          Icons.delete_outline_rounded,
+          AppIcons.deleteOutline,
           destructive: true,
         ),
       ],
@@ -652,11 +749,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       case 'copy':
         await Clipboard.setData(ClipboardData(text: displayContent(t.content)));
         if (mounted) {
-          AscentSnackBar.show(
-            context,
-            message: 'Copied',
-            icon: Icons.copy_outlined,
-          );
+          AscentSnackBar.show(context, message: 'Copied', icon: AppIcons.copy);
         }
       case 'bullets_todo':
         await dao.setBulletStyle(t.id, BulletStyle.todo.storage);
@@ -673,7 +766,39 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         final removed = await deleteThoughtsWithUndo(context, ref, picked);
         if (removed > 0 && mounted && _selecting) _stopSelecting();
       case 'share':
-        await shareMultipleThoughts(picked);
+        await showShareMenu(
+          context,
+          formatMultipleThoughtsForShare(picked),
+          title: picked.length == 1 ? 'Share thought' : 'Share thoughts',
+        );
+      case 'split':
+        await _split(t, lines);
+      case 'duplicate':
+        final id = await dao.insertThought(
+          ThoughtTableCompanion.insert(
+            content: t.content,
+            category: drift.Value(t.category),
+            mood: drift.Value(t.mood),
+          ),
+        );
+        if (mounted) {
+          AscentSnackBar.show(
+            context,
+            message: 'Duplicated',
+            actionLabel: 'Undo',
+            onAction: () => dao.deleteThought(id),
+          );
+        }
+      case 'promise':
+        await showPromiseSheet(
+          context,
+          initial: ThoughtFormat.plain(
+            displayContent(t.content),
+          ).trim().split('\n').first,
+        );
+      case 'items_todos':
+        final saved = await applyThoughtAction(context, db, [t], 'todo');
+        if (saved && mounted && _selecting) _stopSelecting();
       case 'todo' || 'reminder' when picked.length == 1:
         final saved = await convertThoughtWithQuickAdd(
           context,
@@ -688,9 +813,40 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     }
   }
 
+  /// One thought per line (bullets lose their marker), in the same space;
+  /// the original goes, and Undo brings it back and removes the new ones.
+  Future<void> _split(Thought t, List<ThoughtLine> lines) async {
+    final dao = ref.read(thoughtDaoProvider);
+    final ids = <int>[];
+    for (final l in lines.reversed) {
+      ids.add(
+        await dao.insertThought(
+          ThoughtTableCompanion.insert(
+            content: l.isHighlighted ? '==${l.text}==' : l.text,
+            category: drift.Value(t.category),
+          ),
+        ),
+      );
+    }
+    final gone = await dao.deleteThoughtForUndo(t.id);
+    AscentHaptics.lightImpact();
+    if (!mounted) return;
+    AscentSnackBar.show(
+      context,
+      message: 'Split into ${ids.length} thoughts',
+      actionLabel: 'Undo',
+      onAction: () async {
+        for (final id in ids) {
+          await dao.deleteThought(id);
+        }
+        if (gone != null) await dao.restoreThoughtDeletion(gone);
+      },
+    );
+  }
+
   /// The space's own page: bulk paste, poster view, rename and delete.
   void _openSpace(String key) {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     context.push(thoughtSpaceLocation(key));
   }
 
@@ -703,21 +859,13 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       context: context,
       title: 'Mindspace',
       actions: [
-        const AscentAction(
-          'space',
-          'New space',
-          Icons.create_new_folder_outlined,
-        ),
-        const AscentAction(
-          'appearance',
-          'Card style',
-          Icons.auto_awesome_outlined,
-        ),
+        const AscentAction('space', 'New space', AppIcons.createNewFolder),
+        const AscentAction('appearance', 'Card style', AppIcons.autoAwesome),
         if (space != null)
           AscentAction(
             'open_space',
             'Open ${categories[space] ?? 'space'} page',
-            Icons.folder_open_outlined,
+            AppIcons.folderOpen,
           ),
       ],
     );
@@ -780,13 +928,13 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           children: [
             ChoicePill(
               key: const ValueKey('select_done'),
-              icon: Icons.check_circle_outline_rounded,
+              icon: AppIcons.checkCircleOutline,
               label: 'Done',
               onTap: !enabled ? null : () => run(() => _bulkDone(picked)),
             ),
             ChoicePill(
               key: const ValueKey('select_archive'),
-              icon: Icons.archive_outlined,
+              icon: AppIcons.archive,
               label: 'Archive',
               onTap: !enabled
                   ? null
@@ -796,9 +944,11 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             ),
             ChoicePill(
               key: const ValueKey('select_more'),
-              icon: Icons.more_horiz_rounded,
+              icon: AppIcons.moreHoriz,
               label: 'More',
-              onTap: !enabled ? null : () => _more(picked),
+              onTap: !enabled
+                  ? null
+                  : () => _more(picked, single: picked.length == 1),
             ),
           ],
         ),
@@ -811,57 +961,83 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     // the field sits right above it instead of floating mid-screen. Thoughts
     // scroll under a fade into the board's own colour, not a white slab, so
     // the field reads as part of the screen.
+    // The fade is paint only: a drag that starts on it still scrolls the
+    // thoughts underneath (only the button and the field take touches).
     final bottom = AscentBackdrop.bottomOf(context, BackdropTone.mind);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [bottom.withValues(alpha: 0), bottom, bottom],
-          stops: const [0, .22, 1],
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, AppSpace.s20, 16, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_nextSteps.isNotEmpty && _inputEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                child: NextStepChips(steps: _nextSteps),
-              ),
-            if (_canPaste && _inputEmpty && !_listening && _nextSteps.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                child: AppChip(
-                  key: const ValueKey('palace_paste'),
-                  label: 'Paste as a thought',
-                  icon: Icons.content_paste_rounded,
-                  onTap: _pasteAsThought,
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [bottom.withValues(alpha: 0), bottom, bottom],
+                  stops: const [0, .22, 1],
                 ),
               ),
-            MessageComposer(
-              quiet: true,
-              glass: false,
-              controller: _input,
-              focusNode: _focus,
-              hint: 'e.g. Idea for the weekend trip',
-              busy: _saving,
-              // Taller, Gemini-like field: two lines visible before typing.
-              minHeight: 76,
-              minLines: 2,
-              onMic: _toggleVoice,
-              listening: _listening,
-              onSend: (_) {
-                if (_listening) _voice?.stop();
-                _send();
-              },
             ),
-          ],
+          ),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, AppSpace.s20, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_nextSteps.isNotEmpty && _inputEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                  child: NextStepChips(steps: _nextSteps),
+                ),
+              if (!_listening && (_nextSteps.isEmpty || !_inputEmpty))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                  child: Row(
+                    children: [
+                      if (_canPaste && _inputEmpty)
+                        Flexible(
+                          child: AppChip(
+                            key: const ValueKey('palace_paste'),
+                            label: 'Paste as a thought',
+                            icon: AppIcons.contentPaste,
+                            onTap: _pasteAsThought,
+                          ),
+                        ),
+                      const Spacer(),
+                      AscentButton.ghost(
+                        key: const ValueKey('palace_write_more'),
+                        label: _inputEmpty ? 'Write more' : 'Open big',
+                        icon: AppIcons.openInFull,
+                        compact: true,
+                        onPressed: _writeMore,
+                      ),
+                    ],
+                  ),
+                ),
+              MessageComposer(
+                quiet: true,
+                glass: false,
+                formatting: true,
+                controller: _input,
+                focusNode: _focus,
+                hint: 'e.g. Idea for the weekend trip',
+                busy: _saving,
+                // Taller, Gemini-like field: two lines visible before typing.
+                minHeight: 76,
+                minLines: 2,
+                onMic: _toggleVoice,
+                listening: _listening,
+                onSend: (_) {
+                  if (_listening) _voice?.stop();
+                  _send();
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -938,8 +1114,9 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         onDone: () => toggleThoughtDone(context, ref, t),
         onEdit: () => DropThoughtSheet.show(context, existingThought: t),
         onArchive: () => archiveThoughtsWithUndo(context, ref, [t]),
-        onMore: () => _more([t], single: true),
+        onMore: () => _more([t], single: true, onCard: true),
         onBring: earlier ? () => _bring([t]) : null,
+        onMakeTodo: () => convertThoughtWithQuickAdd(context, ref, t),
       );
       return Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.s10),
@@ -948,13 +1125,15 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             data: t,
             maxSimultaneousDrags: _selecting ? 0 : 1,
             hapticFeedbackOnStart: true,
-            onDragStarted: () => setState(() => _dragging = t),
-            onDragCompleted: () => setState(() => _dragging = null),
-            // Released without a space: the long press selects, as before.
-            onDraggableCanceled: (_, _) {
-              setState(() => _dragging = null);
-              if (mounted && !_selecting) _startSelecting(t.id);
-            },
+            onDragStarted: () => setState(() {
+              _thrown = null;
+              _droppedOn = null;
+              _dragging = t;
+            }),
+            onDragUpdate: (d) => _dragAt = d.globalPosition,
+            onDragEnd: (d) => _aim(d.velocity.pixelsPerSecond),
+            onDragCompleted: () => _endDrag(t, accepted: true),
+            onDraggableCanceled: (_, _) => _endDrag(t, accepted: false),
             feedback: _DragFeedback(width: box.maxWidth, child: card),
             childWhenDragging: Opacity(opacity: .35, child: card),
             // Another card dropped here: merge the two, or file it with this
@@ -963,10 +1142,10 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
               key: ValueKey('palace_drop_on_${t.id}'),
               onWillAcceptWithDetails: (d) {
                 final ok = d.data.id != t.id;
-                if (ok) HapticFeedback.selectionClick();
+                if (ok) AscentHaptics.selectionClick();
                 return ok;
               },
-              onAcceptWithDetails: (d) => _groupWith(d.data, t),
+              onAcceptWithDetails: (_) => _droppedOn = t,
               builder: (context, candidates, _) => AnimatedScale(
                 scale: candidates.isNotEmpty ? 1.02 : 1,
                 duration: const Duration(milliseconds: 160),
@@ -979,7 +1158,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                         ? null
                         : Border.all(color: context.glass.clay),
                   ),
-                  child: card,
+                  child: _swipeable(t, now, card),
                 ),
               ),
             ),
@@ -987,6 +1166,52 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         ),
       );
     });
+  }
+
+  /// The bridge from Think to Plan: swipe right to make a thought a to-do
+  /// (Things quick add, pre-filled), left to archive it with Undo. Finished
+  /// thoughts can only be archived; archived ones and private ones that are
+  /// still locked do not swipe.
+  Widget _swipeable(Thought t, DateTime now, Widget card) {
+    final archived =
+        t.isArchived || placeOf(t, now) == ThoughtPlace.archivedToday;
+    if (_selecting || archived || _anyLocked([t])) return card;
+    final tokens = context.tokens;
+    return AscentDismissible(
+      key: ValueKey('thought_swipe_${t.id}'),
+      direction: t.isCompleted
+          ? DismissDirection.endToStart
+          : DismissDirection.horizontal,
+      dismissThresholds: const {
+        DismissDirection.startToEnd: 0.35,
+        DismissDirection.endToStart: 0.35,
+      },
+      confirmDismiss: (dir) async {
+        AscentHaptics.lightImpact();
+        // The card springs back first; the panel or Undo bar follows.
+        if (dir == DismissDirection.startToEnd) {
+          unawaited(convertThoughtWithQuickAdd(context, ref, t));
+        } else {
+          unawaited(archiveThoughtsWithUndo(context, ref, [t]));
+        }
+        return false; // The board updates from the data stream.
+      },
+      background: SwipeHint(
+        leading: true,
+        radius: 20,
+        color: tokens.action,
+        icon: AppIcons.addTask,
+        label: 'To-do',
+      ),
+      secondaryBackground: SwipeHint(
+        leading: false,
+        radius: 20,
+        color: tokens.labelSecondary,
+        icon: AppIcons.archive,
+        label: 'Archive',
+      ),
+      child: card,
+    );
   }
 
   /// A card dropped on another card: merge them into one thought, or put the
@@ -1010,13 +1235,9 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       context: context,
       title: 'Put these together',
       actions: [
-        const AscentAction(
-          'merge',
-          'Merge into one thought',
-          Icons.merge_rounded,
-        ),
+        const AscentAction('merge', 'Merge into one thought', AppIcons.merge),
         if (!sameSpace)
-          AscentAction('space', 'Move to $spaceName', Icons.folder_outlined),
+          AscentAction('space', 'Move to $spaceName', AppIcons.folder),
       ],
     );
     if (choice == null || !mounted) return;
@@ -1030,49 +1251,107 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     }
   }
 
+  /// Was the card flicked at a dock chip? Asked before the dock goes away.
+  void _aim(Offset velocity) {
+    final spots = <Offset>[];
+    final runs = <Future<void> Function(Thought)>[];
+    for (final (key, run) in _dock) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) continue;
+      spots.add(box.localToGlobal(box.size.center(Offset.zero)));
+      runs.add(run);
+    }
+    // Reach 0: dropping right on a chip is the drop target's job.
+    final hit = throwHit(
+      from: _dragAt,
+      velocity: velocity,
+      targets: spots,
+      reach: 0,
+    );
+    _thrown = hit == null
+        ? null
+        : (velocity: velocity, to: spots[hit], run: runs[hit]);
+  }
+
+  /// A drag ended: on a dock chip (already handled), thrown at one, on
+  /// another card, or nowhere, where the long press selects.
+  void _endDrag(Thought t, {required bool accepted}) {
+    final on = _droppedOn, thrown = _thrown;
+    _droppedOn = null;
+    _thrown = null;
+    if (!mounted) return;
+    setState(() => _dragging = null);
+    if (accepted && on == null) return;
+    if (thrown != null) {
+      ThrowFlight.launch(
+        context,
+        title: t.content.trim().split('\n').first,
+        from: _dragAt,
+        velocity: thrown.velocity,
+        to: thrown.to,
+        then: () {
+          if (mounted) unawaited(thrown.run(t));
+        },
+      );
+    } else if (on != null) {
+      unawaited(_groupWith(t, on));
+    } else if (!_selecting) {
+      _startSelecting(t.id);
+    }
+  }
+
   /// Files a dragged thought into a space, with Undo.
   Future<void> _dropInto(Thought t, SpacePick pick) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     await moveThoughtsToSpace(context, ref, [t], pick);
   }
 
   /// Shown in place of the composer while a card is dragged: every space is a
-  /// drop target, plus "New space".
+  /// drop target, plus "To-do", "Archive" and "New space". Drop the card on
+  /// one, or flick it that way.
   Widget _dropDock(Map<String, String> categories, Thought dragged) {
     final g = context.glass;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final spaces = [
-      (wallCategoryKey, 'Wall', Icons.dashboard_outlined),
+      (wallCategoryKey, 'Wall', AppIcons.dashboard),
       for (final e in categories.entries)
-        if (e.key != wallCategoryKey) (e.key, e.value, Icons.folder_outlined),
+        if (e.key != wallCategoryKey) (e.key, e.value, AppIcons.folder),
     ];
+    _dock.clear();
     Widget target({
-      required Key key,
+      required ValueKey<String> key,
       required String label,
       required IconData icon,
       required bool enabled,
       required Future<void> Function(Thought) onDrop,
-    }) => DragTarget<Thought>(
-      key: key,
-      onWillAcceptWithDetails: (_) {
-        if (enabled) HapticFeedback.selectionClick();
-        return enabled;
-      },
-      onAcceptWithDetails: (d) => onDrop(d.data),
-      builder: (context, candidates, _) => AnimatedScale(
-        scale: candidates.isNotEmpty ? 1.08 : 1,
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        child: Opacity(
-          opacity: enabled ? 1 : .4,
-          child: AppChip(
-            label: label,
-            icon: icon,
-            isSelected: candidates.isNotEmpty,
+    }) {
+      final spot = _dockKeys.putIfAbsent(key.value, GlobalKey.new);
+      if (enabled) _dock.add((spot, onDrop));
+      return KeyedSubtree(
+        key: spot,
+        child: DragTarget<Thought>(
+          key: key,
+          onWillAcceptWithDetails: (_) {
+            if (enabled) AscentHaptics.selectionClick();
+            return enabled;
+          },
+          onAcceptWithDetails: (d) => onDrop(d.data),
+          builder: (context, candidates, _) => AnimatedScale(
+            scale: candidates.isNotEmpty ? 1.08 : 1,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            child: Opacity(
+              opacity: enabled ? 1 : .4,
+              child: AppChip(
+                label: label,
+                icon: icon,
+                isSelected: candidates.isNotEmpty,
+              ),
+            ),
           ),
         ),
-      ),
-    );
+      );
+    }
 
     return Container(
       key: const ValueKey('palace_drop_dock'),
@@ -1091,7 +1370,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Drop into a space',
+            'Throw or drop it on one',
             style: AscentTextStyles.labelMedium.copyWith(color: g.inkMuted),
           ),
           const SizedBox(height: AppSpace.s8),
@@ -1099,6 +1378,22 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             spacing: AppSpace.s8,
             runSpacing: AppSpace.s8,
             children: [
+              if (!dragged.isCompleted && !dragged.isArchived)
+                target(
+                  key: const ValueKey('drop_todo'),
+                  label: 'To-do',
+                  icon: AppIcons.addTask,
+                  enabled: true,
+                  onDrop: (t) => convertThoughtWithQuickAdd(context, ref, t),
+                ),
+              if (!dragged.isArchived)
+                target(
+                  key: const ValueKey('drop_archive'),
+                  label: 'Archive',
+                  icon: AppIcons.archive,
+                  enabled: true,
+                  onDrop: (t) => archiveThoughtsWithUndo(context, ref, [t]),
+                ),
               for (final (key, label, icon) in spaces)
                 target(
                   key: ValueKey('drop_space_$key'),
@@ -1110,7 +1405,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
               target(
                 key: const ValueKey('drop_space_new'),
                 label: 'New space',
-                icon: Icons.add_rounded,
+                icon: AppIcons.add,
                 enabled: true,
                 onDrop: (t) async {
                   final name = await showCreateSpaceDialog(context);
@@ -1225,8 +1520,9 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   _Entry _earlierRow(
     int count,
     List<Thought> earlier,
-    ThoughtWallAppearance appearance,
-  ) => _Entry('earlier_row', (context) {
+    ThoughtWallAppearance appearance, {
+    required bool open,
+  }) => _Entry('earlier_row', (context) {
     final g = context.glass;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.s10),
@@ -1241,7 +1537,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
               child: GestureDetector(
                 key: const ValueKey('earlier_row_toggle'),
                 behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _earlierOpen = !_earlierOpen),
+                onTap: () => setState(() => _earlierOpen = !open),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
                   padding: const EdgeInsets.symmetric(
@@ -1252,9 +1548,9 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                   child: Row(
                     children: [
                       Icon(
-                        _earlierOpen
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
+                        open
+                            ? AppIcons.keyboardArrowUp
+                            : AppIcons.keyboardArrowDown,
                         size: 20,
                         color: g.inkSecondary,
                       ),
@@ -1335,7 +1631,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       controller: _search,
       autofocus: true,
       hintText: 'Search all thoughts',
-      prefixIcon: const Icon(Icons.search_rounded),
+      prefixIcon: const Icon(AppIcons.search),
       onChanged: ref.read(palaceFilterProvider.notifier).setQuery,
     ),
   );
@@ -1381,7 +1677,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                 child: AppChip(
                   key: ValueKey('space_chip_${e.key}'),
                   label: e.value,
-                  icon: Icons.circle,
+                  icon: AppIcons.circle,
                   iconColor: spaceAccentFor(g, e.key),
                   isSelected: filter.space == e.key,
                   onTap: () =>
@@ -1394,7 +1690,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           AppChip(
             key: const ValueKey('space_chip_new'),
             label: 'New space',
-            icon: Icons.add_rounded,
+            icon: AppIcons.add,
             onTap: _newSpace,
           ),
         ],
@@ -1425,7 +1721,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             key: const ValueKey('history_pick_date'),
             behavior: HitTestBehavior.opaque,
             onTap: () async {
-              final picked = await showDatePicker(
+              final picked = await showAscentDatePicker(
                 context: context,
                 initialDate: selected,
                 firstDate: DateTime(2020),
@@ -1437,7 +1733,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             },
             child: SizedBox(
               width: 48,
-              child: Icon(Icons.calendar_month_outlined, color: g.ink),
+              child: Icon(AppIcons.calendarMonth, color: g.ink),
             ),
           ),
           for (final d in days)
@@ -1508,7 +1804,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     var loading = false;
     Object? error;
     var empty = const EmptyState(
-      icon: Icons.bubble_chart_rounded,
+      icon: AppIcons.bubbleChart,
       title: 'Nothing here yet',
       subtitle: 'Write a thought below.',
     );
@@ -1525,7 +1821,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       visible = results;
       entries = _searchGroups(results, now, appearance, categories);
       empty = EmptyState(
-        icon: Icons.search_off_rounded,
+        icon: AppIcons.searchOff,
         title: 'No thoughts match “${filter.query.trim()}”',
         subtitle: filter.space == null
             ? 'Search looks through Today, Done and Archive.'
@@ -1558,45 +1854,70 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             }
           }
 
-          if (content.earlier.isNotEmpty && !_selecting) {
-            entries.add(
-              _earlierRow(content.earlier.length, content.earlier, appearance),
-            );
-            if (_earlierOpen) {
-              for (final t in _hoist(content.earlier)) {
-                entries.add(
-                  _card(
-                    '${t.id}',
-                    t,
-                    now,
-                    appearance,
-                    categories,
-                    earlier: true,
-                  ),
-                );
-              }
-            }
-          }
           section('pinned', 'Pinned', content.pinned);
           section('today', 'Today', content.open);
           section('done_today', 'Done today', content.doneToday);
           section('archived_today', 'Archived today', content.archivedToday);
+          // Earlier thoughts come after today's, grouped by day. They start
+          // open when today is quiet, so the wall never looks empty while
+          // older thoughts hide behind a count.
+          final earlierOpen =
+              _earlierOpen ?? (content.pinned.length + content.open.length < 6);
+          if (content.earlier.isNotEmpty && !_selecting) {
+            entries.add(
+              _earlierRow(
+                content.earlier.length,
+                content.earlier,
+                appearance,
+                open: earlierOpen,
+              ),
+            );
+            if (earlierOpen) {
+              for (final group in groupByDay(
+                content.earlier,
+                now,
+                (t) => t.carriedOn ?? t.createdAt,
+              )) {
+                entries.add(
+                  _header(
+                    'earlier_${group.day.millisecondsSinceEpoch}',
+                    group.label,
+                    group.thoughts.length,
+                  ),
+                );
+                for (final t in group.thoughts) {
+                  entries.add(
+                    _card(
+                      '${t.id}',
+                      t,
+                      now,
+                      appearance,
+                      categories,
+                      earlier: true,
+                    ),
+                  );
+                }
+              }
+            }
+          }
           visible = [
             ...content.pinned,
             ...content.open,
             ...content.doneToday,
             ...content.archivedToday,
-            if (_earlierOpen) ...content.earlier,
+            if (_earlierOpen ??
+                (content.pinned.length + content.open.length < 6))
+              ...content.earlier,
           ];
           if (filter.isActive && entries.isEmpty) {
             empty = const EmptyState(
-              icon: Icons.search_off_rounded,
+              icon: AppIcons.searchOff,
               title: 'No matches today',
               subtitle: 'Try another space or search.',
             );
           } else {
             empty = EmptyState(
-              icon: Icons.bubble_chart_rounded,
+              icon: AppIcons.bubbleChart,
               title: 'Nothing for today yet',
               subtitle:
                   'Write below. Add #movies (or any space) to file a thought straight into it.',
@@ -1606,7 +1927,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                 for (final prompt in _starterPrompts)
                   EmptyStarter(
                     label: prompt,
-                    icon: Icons.edit_outlined,
+                    icon: AppIcons.edit,
                     onTap: () => _startWith(prompt),
                   ),
               ],
@@ -1625,7 +1946,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             );
           }
           empty = EmptyState(
-            icon: Icons.check_circle_outline_rounded,
+            icon: AppIcons.checkCircleOutline,
             title: filter.isActive ? 'No matches' : 'Nothing done yet',
             subtitle: filter.isActive
                 ? 'Try another space or search.'
@@ -1644,7 +1965,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             );
           }
           empty = EmptyState(
-            icon: Icons.archive_outlined,
+            icon: AppIcons.archive,
             title: filter.isActive ? 'No matches' : 'Archive is empty',
             subtitle: filter.isActive
                 ? 'Try another space or search.'
@@ -1685,7 +2006,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             }
           }
           empty = EmptyState(
-            icon: Icons.history_rounded,
+            icon: AppIcons.history,
             title:
                 'Nothing on ${dayHeading(day, now).toLowerCase() == 'today' ? 'today' : dayHeading(day, now)}',
             subtitle:
@@ -1708,7 +2029,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     Widget list() {
       if (error != null) {
         return EmptyState(
-          icon: Icons.cloud_off_outlined,
+          icon: AppIcons.cloudOff,
           title: 'Could not load your thoughts',
           subtitle: 'Your records have not been changed.',
           actionLabel: 'Retry',
@@ -1787,7 +2108,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           showFeatureHelp: false,
           leading: _selecting
               ? IconButton(
-                  icon: Icon(Icons.close_rounded, color: g.ink),
+                  icon: Icon(AppIcons.close, color: g.ink),
                   tooltip: 'Exit selection',
                   onPressed: _stopSelecting,
                 )
@@ -1816,9 +2137,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                     key: const ValueKey('palace_search_toggle'),
                     tooltip: _searching ? 'Close search' : 'Search',
                     icon: Icon(
-                      _searching
-                          ? Icons.search_off_rounded
-                          : Icons.search_rounded,
+                      _searching ? AppIcons.searchOff : AppIcons.search,
                       color: g.ink,
                     ),
                     onPressed: () {
@@ -1832,7 +2151,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                   IconButton(
                     key: const ValueKey('board_settings'),
                     tooltip: 'Settings',
-                    icon: Icon(Icons.tune_rounded, color: g.ink),
+                    icon: Icon(AppIcons.tune, color: g.ink),
                     onPressed: _settings,
                   ),
                 ],

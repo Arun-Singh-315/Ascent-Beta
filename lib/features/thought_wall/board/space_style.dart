@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 /// Icon and wording for a space, picked from its name so "Movies" feels like
@@ -25,7 +26,7 @@ class SpaceStyle {
 }
 
 const _fallbackStyle = SpaceStyle(
-  icon: Icons.folder_outlined,
+  icon: AppIcons.folder,
   noun: 'entry',
   doneLabel: 'Done',
   openLabel: 'Open',
@@ -35,7 +36,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['movie', 'film', 'cinema'],
     SpaceStyle(
-      icon: Icons.movie_outlined,
+      icon: AppIcons.movie,
       noun: 'movie',
       doneLabel: 'Watched',
       openLabel: 'To watch',
@@ -44,7 +45,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['series', 'show', 'anime', 'tv'],
     SpaceStyle(
-      icon: Icons.live_tv_outlined,
+      icon: AppIcons.liveTv,
       noun: 'show',
       doneLabel: 'Watched',
       openLabel: 'To watch',
@@ -53,7 +54,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['book', 'novel', 'reading'],
     SpaceStyle(
-      icon: Icons.menu_book_outlined,
+      icon: AppIcons.menuBook,
       noun: 'book',
       doneLabel: 'Read',
       openLabel: 'To read',
@@ -62,7 +63,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['song', 'music', 'playlist', 'album'],
     SpaceStyle(
-      icon: Icons.music_note_outlined,
+      icon: AppIcons.musicNote,
       noun: 'song',
       doneLabel: 'Heard',
       openLabel: 'To hear',
@@ -71,7 +72,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['recipe', 'food', 'cook', 'restaurant', 'cafe'],
     SpaceStyle(
-      icon: Icons.restaurant_outlined,
+      icon: AppIcons.restaurant,
       noun: 'dish',
       doneLabel: 'Tried',
       openLabel: 'To try',
@@ -80,7 +81,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['travel', 'trip', 'place', 'visit'],
     SpaceStyle(
-      icon: Icons.flight_takeoff_outlined,
+      icon: AppIcons.flightTakeoff,
       noun: 'place',
       doneLabel: 'Visited',
       openLabel: 'To visit',
@@ -89,7 +90,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['game', 'gaming'],
     SpaceStyle(
-      icon: Icons.sports_esports_outlined,
+      icon: AppIcons.sportsEsports,
       noun: 'game',
       doneLabel: 'Played',
       openLabel: 'To play',
@@ -98,7 +99,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['buy', 'shopping', 'wishlist', 'gift'],
     SpaceStyle(
-      icon: Icons.shopping_bag_outlined,
+      icon: AppIcons.shoppingBag,
       noun: 'item',
       doneLabel: 'Bought',
       openLabel: 'To buy',
@@ -107,7 +108,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['gym', 'workout', 'fitness', 'exercise'],
     SpaceStyle(
-      icon: Icons.fitness_center_outlined,
+      icon: AppIcons.fitnessCenter,
       noun: 'workout',
       doneLabel: 'Done',
       openLabel: 'Planned',
@@ -116,7 +117,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['learn', 'course', 'study'],
     SpaceStyle(
-      icon: Icons.school_outlined,
+      icon: AppIcons.school,
       noun: 'topic',
       doneLabel: 'Learned',
       openLabel: 'To learn',
@@ -125,7 +126,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['bug'],
     SpaceStyle(
-      icon: Icons.bug_report_outlined,
+      icon: AppIcons.bugReport,
       noun: 'bug',
       doneLabel: 'Fixed',
       openLabel: 'Open',
@@ -134,7 +135,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['suggestion', 'idea'],
     SpaceStyle(
-      icon: Icons.lightbulb_outline_rounded,
+      icon: AppIcons.lightbulbOutline,
       noun: 'idea',
       doneLabel: 'Done',
       openLabel: 'Open',
@@ -143,7 +144,7 @@ const _rules = <(List<String>, SpaceStyle)>[
   (
     ['goal'],
     SpaceStyle(
-      icon: Icons.flag_outlined,
+      icon: AppIcons.flag,
       noun: 'goal',
       doneLabel: 'Achieved',
       openLabel: 'In progress',

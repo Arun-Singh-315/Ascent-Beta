@@ -1,3 +1,7 @@
-Generated with the built-in imagegen tool.
-
-Use case: logo-brand. Create a finished high definition square app icon for Ascent, a calm personal clarity and focus app. A single sculptural ascending ribbon forming a soft peak / letter A, pearl-white and pale ice blue, floating centered on a seamless deep muted midnight blue field (#12243A). Rounded flowing curves, restrained dimensional depth, soft studio lighting, luminous edges, very refined minimal composition, strong silhouette readable at 48px. Full bleed square canvas, no rounded outer icon mask, no text, no letters beyond the abstract A mark, no watermark, no extra objects. Mark fully within central 55% of canvas for adaptive launcher safe area. Calm composed sophisticated feel.
+Drawn in code (Python/PIL), not generated: "Dawn peak" mark chosen 2026-12-07.
+An open A (the peak) climbing past a small first step, with the sun just over the summit.
+1024-unit box: step stroke 84 through (262,756) (376,596) (430,666); peak stroke 96 through (400,760) (560,420) (760,760); round caps and joins.
+Sun r 54 at (668,282) with a soft glow (r 170, blur 70, 19% alpha).
+Colours: background gradient #22406B to #0F1C30, step #7FA4E3, peak #EEF3FB, sun #F2C46D.
+The adaptive foreground is scaled to 0.74 on the same gradient background (app_icon_background.png).
+The same mark is painted live by lib/shared/widgets/ascent_logo.dart.

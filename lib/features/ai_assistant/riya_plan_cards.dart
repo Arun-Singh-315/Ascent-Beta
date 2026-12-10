@@ -1,8 +1,9 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../plans/widgets/plan_generator_sheet.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -37,7 +38,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
 
   Future<void> _activatePlan() async {
     if (_isSaved || _isSaving) return;
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() => _isSaving = true);
 
     try {
@@ -124,7 +125,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
                   ),
                 ),
                 child: Center(
-                  child: Icon(Icons.school_rounded, color: accent, size: 18),
+                  child: Icon(AppIcons.school, color: accent, size: 18),
                 ),
               ),
               const SizedBox(width: 10),
@@ -134,7 +135,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: g.ink,
@@ -145,7 +146,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
                     const SizedBox(height: 2),
                     Text(
                       '$subject • $durationDays Days • $dailyMinutes mins/day',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
                         color: g.inkSecondary,
@@ -173,11 +174,11 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle_rounded, size: 12, color: g.sage),
+                      Icon(AppIcons.checkCircle, size: 12, color: g.sage),
                       const SizedBox(width: 4),
                       Text(
                         'Active',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.inter(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                           color: g.sage,
@@ -220,7 +221,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
                       children: [
                         Text(
                           item['title']?.toString() ?? '',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: g.ink,
@@ -231,7 +232,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
                           const SizedBox(height: 1),
                           Text(
                             item['notes'].toString(),
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.inter(
                               fontSize: 10.5,
                               color: g.inkSecondary,
                             ),
@@ -260,14 +261,14 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
             const SizedBox(height: 4),
             GestureDetector(
               onTap: () {
-                HapticFeedback.selectionClick();
+                AscentHaptics.selectionClick();
                 setState(() => _isExpanded = !_isExpanded);
               },
               child: Text(
                 _isExpanded
                     ? 'Show less'
                     : 'View all ${items.length} milestones',
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: accent,
@@ -300,7 +301,7 @@ class _RiyaStudyPlanCardState extends ConsumerState<RiyaStudyPlanCard> {
               AscentButton.secondary(
                 key: const ValueKey('riya_study_customize'),
                 label: 'Customize',
-                icon: Icons.tune_rounded,
+                icon: AppIcons.tune,
                 onPressed: () => showPlanGeneratorSheet(
                   context,
                   PlanKind.study,
@@ -333,7 +334,7 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
 
   Future<void> _activatePlan() async {
     if (_isSaved || _isSaving) return;
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() => _isSaving = true);
 
     try {
@@ -418,7 +419,7 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
                 ),
                 child: Center(
                   child: Icon(
-                    Icons.restaurant_rounded,
+                    AppIcons.restaurant,
                     color: accent,
                     size: 18,
                   ),
@@ -431,7 +432,7 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: g.ink,
@@ -442,7 +443,7 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
                     const SizedBox(height: 2),
                     Text(
                       '$dietType • ${items.length} Meals • ${targetWater}mL Water',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
                         color: g.inkSecondary,
@@ -470,11 +471,11 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle_rounded, size: 12, color: g.sage),
+                      Icon(AppIcons.checkCircle, size: 12, color: g.sage),
                       const SizedBox(width: 4),
                       Text(
                         'Active',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.inter(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                           color: g.sage,
@@ -527,7 +528,7 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
                       children: [
                         Text(
                           item['title']?.toString() ?? '',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: g.ink,
@@ -538,7 +539,7 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
                           const SizedBox(height: 1),
                           Text(
                             item['notes'].toString(),
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.inter(
                               fontSize: 10.5,
                               color: g.inkSecondary,
                             ),
@@ -589,7 +590,7 @@ class _RiyaMealPlanCardState extends ConsumerState<RiyaMealPlanCard> {
               AscentButton.secondary(
                 key: const ValueKey('riya_meal_customize'),
                 label: 'Customize',
-                icon: Icons.tune_rounded,
+                icon: AppIcons.tune,
                 onPressed: () => showPlanGeneratorSheet(
                   context,
                   PlanKind.meals,

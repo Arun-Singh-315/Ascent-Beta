@@ -1,6 +1,8 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'ascent_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/theme/glass_theme.dart';
 import '../../app/theme/surface_tokens.dart';
@@ -79,11 +81,11 @@ class NoteListButton extends StatelessWidget {
       ? IconButton(
           tooltip: 'Add next item on a new line',
           onPressed: enabled ? _add : null,
-          icon: const Icon(Icons.playlist_add_rounded),
+          icon: const Icon(AppIcons.playlistAdd),
         )
       : TextButton.icon(
           onPressed: enabled ? _add : null,
-          icon: const Icon(Icons.playlist_add_rounded),
+          icon: const Icon(AppIcons.playlistAdd),
           label: const Text('Add next item'),
         );
 }
@@ -102,7 +104,7 @@ class InlineListAddButton extends StatelessWidget {
     required this.controller,
     this.focusNode,
     this.enabled = true,
-    this.icon = Icons.add_rounded,
+    this.icon = AppIcons.add,
   });
 
   static Future<void> maybeShowFirstTimeDiscovery(
@@ -127,14 +129,11 @@ class InlineListAddButton extends StatelessWidget {
   }
 
   static void showHelperDialog(BuildContext context) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final g = context.glass;
-    showModalBottomSheet<void>(
+    showAscentSheet<void>(
       context: context,
-      useRootNavigator: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
+      framed: false,
       builder: (ctx) => Container(
         padding: const EdgeInsets.all(AppSpace.s20),
         decoration: BoxDecoration(
@@ -160,7 +159,7 @@ class InlineListAddButton extends StatelessWidget {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(
-                          Icons.playlist_add_rounded,
+                          AppIcons.playlistAdd,
                           color: g.clay,
                           size: 20,
                         ),
@@ -177,7 +176,7 @@ class InlineListAddButton extends StatelessWidget {
                     ],
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 20),
+                    icon: const Icon(AppIcons.close, size: 20),
                     onPressed: () => Navigator.of(ctx).pop(),
                   ),
                 ],
@@ -301,7 +300,7 @@ class InlineListAddButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: enabled
               ? () {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   NoteListButton.insertNextItem(controller);
                   focusNode?.requestFocus();
                 }

@@ -1,3 +1,6 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_star_button.dart';
 import '../../shared/widgets/schedule_picker.dart';
@@ -7,7 +10,6 @@ import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -220,7 +222,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
         : [_titleController.text.trim()];
     if (titles.isEmpty || (titles.length == 1 && titles.first.isEmpty)) {
       setState(() => _titleError = 'Please enter an activity title');
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       return;
     }
     setState(() {
@@ -301,7 +303,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
         }
       }
       if (mounted) {
-        HapticFeedback.lightImpact();
+        AscentHaptics.lightImpact();
         // The app-level messenger keeps the message after the sheet closes.
         AscentSnackBar.show(context, message: message);
         Navigator.of(context).pop();
@@ -371,7 +373,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 22),
+                          icon: const Icon(AppIcons.close, size: 22),
                           color: context.textMuted,
                           onPressed: () => Navigator.of(context).pop(),
                         ),
@@ -399,7 +401,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.event_repeat_rounded,
+                                AppIcons.eventRepeat,
                                 size: 14,
                                 color: context.glass.clay,
                               ),
@@ -421,10 +423,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                       Row(
                         children: [
                           TextButton.icon(
-                            icon: const Icon(
-                              Icons.event_repeat_rounded,
-                              size: 16,
-                            ),
+                            icon: const Icon(AppIcons.eventRepeat, size: 16),
                             label: const Text('Make repeating routine'),
                             onPressed: () async {
                               Navigator.of(context).pop();
@@ -521,31 +520,31 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                     Row(
                       children: [
                         _TypeSelectChip(
-                          icon: Icons.check_circle_outline_rounded,
+                          icon: AppIcons.checkCircleOutline,
                           label: 'To-do',
                           isSelected: _kind == ActivityKind.todo,
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            AscentHaptics.selectionClick();
                             setState(() => _kind = ActivityKind.todo);
                           },
                         ),
                         const SizedBox(width: 8),
                         _TypeSelectChip(
-                          icon: Icons.timer_outlined,
+                          icon: AppIcons.timer,
                           label: 'Timed',
                           isSelected: _kind == ActivityKind.duration,
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            AscentHaptics.selectionClick();
                             setState(() => _kind = ActivityKind.duration);
                           },
                         ),
                         const SizedBox(width: 8),
                         _TypeSelectChip(
-                          icon: Icons.all_inclusive_rounded,
+                          icon: AppIcons.allInclusive,
                           label: 'Flexible',
                           isSelected: _kind == ActivityKind.flexible,
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            AscentHaptics.selectionClick();
                             setState(() => _kind = ActivityKind.flexible);
                           },
                         ),
@@ -590,7 +589,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                         : FontWeight.w400,
                                   ),
                                   onSelected: (_) {
-                                    HapticFeedback.selectionClick();
+                                    AscentHaptics.selectionClick();
                                     setState(() {
                                       _isCustomDuration = false;
                                       _targetMinutes = mins;
@@ -619,7 +618,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                       : FontWeight.w400,
                                 ),
                                 onSelected: (_) {
-                                  HapticFeedback.selectionClick();
+                                  AscentHaptics.selectionClick();
                                   setState(() => _isCustomDuration = true);
                                 },
                               );
@@ -678,7 +677,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                       DateTime.now(),
                                     ),
                                     onSelected: (_) {
-                                      HapticFeedback.selectionClick();
+                                      AscentHaptics.selectionClick();
                                       setState(() {
                                         _reminderEdited = true;
                                         _selectedDate = DateTime.now();
@@ -694,7 +693,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                       ),
                                     ),
                                     onSelected: (_) {
-                                      HapticFeedback.selectionClick();
+                                      AscentHaptics.selectionClick();
                                       setState(() {
                                         _reminderEdited = true;
                                         _selectedDate = DateTime.now().add(
@@ -705,12 +704,12 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                   ),
                                   IconButton(
                                     icon: const Icon(
-                                      Icons.calendar_today_rounded,
+                                      AppIcons.calendarToday,
                                       size: 20,
                                     ),
                                     color: context.accentPrimary,
                                     onPressed: () async {
-                                      final picked = await showDatePicker(
+                                      final picked = await showAscentDatePicker(
                                         context: context,
                                         initialDate: _selectedDate,
                                         firstDate: DateTime.now().subtract(
@@ -774,7 +773,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                               child: TextButton.icon(
                                 onPressed: () => _chooseReminder(true),
                                 icon: const Icon(
-                                  Icons.edit_calendar_outlined,
+                                  AppIcons.editCalendar,
                                   size: 16,
                                 ),
                                 label: const Text('Change reminder time'),
@@ -866,9 +865,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                         label: widget.existingTask != null
                             ? 'Save changes'
                             : 'Add activity',
-                        icon: widget.existingTask != null
-                            ? Icons.check_rounded
-                            : Icons.add_rounded,
+                        icon: widget.existingTask != null ? null : AppIcons.add,
                         loading: _saving,
                         onPressed: _saving || _loadingReminder ? null : _save,
                       ),
@@ -880,7 +877,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                         width: double.infinity,
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            HapticFeedback.mediumImpact();
+                            AscentHaptics.mediumImpact();
                             final nav = Navigator.of(context);
                             if (_protection != null) {
                               await showPlanProtectionDialog(
@@ -899,7 +896,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                               confirmLabel: 'Delete',
                               cancelLabel: 'Keep',
                               isDestructive: true,
-                              icon: Icons.delete_outline_rounded,
+                              icon: AppIcons.deleteOutline,
                             );
                             if (confirm == true && mounted) {
                               final taskBackup = widget.existingTask!;
@@ -921,7 +918,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                                   message:
                                       'Activity "${taskBackup.title}" archived',
                                   onUndo: () async {
-                                    HapticFeedback.lightImpact();
+                                    AscentHaptics.lightImpact();
                                     await ref
                                         .read(taskDaoProvider)
                                         .insertTask(
@@ -958,8 +955,8 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                           ),
                           icon: Icon(
                             _protection != null
-                                ? Icons.event_busy_rounded
-                                : Icons.delete_outline_rounded,
+                                ? AppIcons.eventBusy
+                                : AppIcons.deleteOutline,
                             size: 18,
                           ),
                           label: Text(
@@ -1003,7 +1000,7 @@ class _TypeSelectChip extends StatelessWidget {
     return Expanded(
       child: AppTapArea(
         onTap: () {
-          HapticFeedback.selectionClick();
+          AscentHaptics.selectionClick();
           onTap();
         },
         borderRadius: AppGeometry.roundedr24,

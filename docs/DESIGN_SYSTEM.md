@@ -6,7 +6,7 @@ Reviewed 20 November 2026. **The rules themselves live in [CLAUDE.md](../CLAUDE.
 
 | Rule (CLAUDE.md) | Code |
 |---|---|
-| §3.1 Color roles | `lib/app/theme/color_tokens.dart` (`AscentColors`, `context.*` getters), `lib/core/theme/app_colors.dart` (`AppColors` ThemeExtension), the one palette in `calm_blue_palette.dart`, applied by `glass_theme.dart` |
+| §3.1 Color roles | `lib/app/theme/color_tokens.dart` (`AscentColors`, `context.*` getters), `lib/core/theme/app_colors.dart` (`AppColors` ThemeExtension), the one palette in `calm_blue_palette.dart`, applied by `glass_theme.dart`; Buddy only: `buddy_palette.dart` through `BuddyLook` |
 | §3.1 Shared control colors | `lib/app/theme/shared_control_tokens.dart` |
 | §3.2 Typography | `lib/app/theme/text_styles.dart` (`AscentTextStyles`, `AppTypeRoles`) |
 | §3.3 Shape and space | `lib/app/theme/dimension_tokens.dart`, `surface_tokens.dart` (`AppSpace`, `AppGeometry`, `AppBorderScale`) |
@@ -26,7 +26,8 @@ The rules changed to the Apple-premium personal-OS language on 20 November 2026.
 - ~440 inline `Color(0x…)` and ~210 `Colors.*` uses in feature code (largest: onboarding, assistant screen, vault card art, plan creator, Home header).
 - 128 `OutlineInputBorder` uses that must move to `AppTextField`.
 - Raw Material overlays (`showModalBottomSheet`, `AlertDialog`, `SnackBar`, `PopupMenuButton`, `DropdownButton`) that must move to the shared wrappers.
-- Legacy font families (about 150 direct Plus Jakarta Sans uses, plus Bricolage Grotesque and Merriweather) to move to the DM Sans roles in `AscentTextStyles`.
+- Fonts: since 28 November 2026 every interface style renders in Inter (thoughts too, or the bundled Source Serif 4 when a person picks it in Make it yours), all bundled offline. Older `AscentTextStyles` names still exist and move to the 14 Day Page roles screen by screen.
+- Colours: new code reads `context.tokens` (`AscentTokens`). Home has no raw colours; other features migrate as they are touched.
 - Hardcoded assistant names in about 10 files to move to the configured name.
 
 When you touch a file, bring it to the rules. Don't add new violations.

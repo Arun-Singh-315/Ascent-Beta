@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/core/theme/app_colors.dart';
 import 'package:ascent/shared/widgets/ascent_action_menu.dart';
 import 'package:flutter/material.dart';
@@ -58,13 +59,13 @@ void main() {
                         AscentAction(
                           'pin',
                           'Pin to top',
-                          Icons.push_pin_outlined,
+                          AppIcons.pushPin,
                         ),
-                        AscentAction('copy', 'Copy text', Icons.copy_rounded),
+                        AscentAction('copy', 'Copy text', AppIcons.copy),
                         AscentAction(
                           'delete',
                           'Delete note',
-                          Icons.delete_outline,
+                          AppIcons.delete,
                           destructive: true,
                         ),
                       ],
@@ -89,7 +90,7 @@ void main() {
         expect(find.text('Delete note'), findsOneWidget);
 
         // Verify close button exists
-        expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.close), findsOneWidget);
 
         // Tap an action
         await tester.tap(find.text('Copy text'));
@@ -115,7 +116,7 @@ void main() {
                   selectedResult = await showAscentActionMenu<String>(
                     context: context,
                     title: 'Actions',
-                    actions: const [AscentAction('edit', 'Edit', Icons.edit)],
+                    actions: const [AscentAction('edit', 'Edit', AppIcons.edit)],
                   );
                 },
                 child: const Text('Open'),
@@ -129,7 +130,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(Dialog), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.tap(find.byIcon(AppIcons.close));
       await tester.pumpAndSettle();
 
       expect(find.byType(Dialog), findsNothing);
@@ -155,17 +156,17 @@ void main() {
                         AscentAction(
                           '1',
                           'Convert to Today Priority Task',
-                          Icons.task_alt,
+                          AppIcons.taskAlt,
                         ),
                         AscentAction(
                           '2',
                           'Move to Dedicated Knowledge Collection',
-                          Icons.folder_outlined,
+                          AppIcons.folder,
                         ),
                         AscentAction(
                           '3',
                           'Delete this thought permanently',
-                          Icons.delete,
+                          AppIcons.delete,
                           destructive: true,
                         ),
                       ],

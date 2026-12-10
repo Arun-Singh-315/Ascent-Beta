@@ -1,8 +1,10 @@
+import 'panel_origin.dart';
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/color_tokens.dart';
 import '../../app/theme/dimension_tokens.dart';
@@ -19,8 +21,11 @@ Future<T?> showAscentFrostedDialog<T>({
   double blurSigma = 16.0,
   Duration transitionDuration = const Duration(milliseconds: 280),
   bool useRootNavigator = true,
+
+  /// The tapped card ([panelOriginOf]); the dialog grows out of it.
+  Rect? origin,
 }) {
-  HapticFeedback.lightImpact();
+  AscentHaptics.lightImpact();
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final effectiveBarrierColor =
       barrierColor ?? Color.fromRGBO(0, 0, 0, isDark ? 0.40 : 0.18);
@@ -51,12 +56,11 @@ Future<T?> showAscentFrostedDialog<T>({
             child: child,
           );
         },
-        child: FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
-            child: child,
-          ),
+        child: panelEntrance(
+          context: dialogContext,
+          curved: curved,
+          origin: origin,
+          child: child,
         ),
       );
     },
@@ -70,9 +74,11 @@ Future<T?> showAscentCenteredForm<T>({
   required WidgetBuilder builder,
   double maxWidth = 440,
   bool barrierDismissible = true,
+  Rect? origin,
 }) => showAscentFrostedDialog<T>(
   context: context,
   barrierDismissible: barrierDismissible,
+  origin: origin,
   builder: (dialogContext) {
     final media = MediaQuery.of(dialogContext);
     final keyboard = media.viewInsets.bottom;
@@ -131,7 +137,7 @@ class AscentDialog extends StatelessWidget {
     bool isDestructive = false,
     IconData? icon,
   }) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final barrierColor = Color.fromRGBO(0, 0, 0, isDark ? 0.56 : 0.38);
 
@@ -155,7 +161,7 @@ class AscentDialog extends StatelessWidget {
                 compact: true,
                 expanded: isLargeText,
                 onPressed: () {
-                  HapticFeedback.mediumImpact();
+                  AscentHaptics.mediumImpact();
                   Navigator.pop(ctx, true);
                 },
               )
@@ -164,7 +170,7 @@ class AscentDialog extends StatelessWidget {
                 compact: true,
                 expanded: isLargeText,
                 onPressed: () {
-                  HapticFeedback.mediumImpact();
+                  AscentHaptics.mediumImpact();
                   Navigator.pop(ctx, true);
                 },
               );
@@ -173,7 +179,7 @@ class AscentDialog extends StatelessWidget {
           title: title,
           content: content,
           contentWidget: contentWidget,
-          icon: icon ?? (isDestructive ? Icons.warning_amber_rounded : null),
+          icon: icon ?? (isDestructive ? AppIcons.warningAmber : null),
           iconColor: isDestructive ? ctx.stateDanger : ctx.accentPrimary,
           actions: [
             if (isLargeText) ...[
@@ -201,7 +207,7 @@ class AscentDialog extends StatelessWidget {
     String buttonLabel = 'Understood',
     IconData? icon,
   }) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final barrierColor = Color.fromRGBO(0, 0, 0, isDark ? 0.56 : 0.38);
 

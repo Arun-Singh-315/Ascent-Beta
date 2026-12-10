@@ -80,8 +80,8 @@ void main() {
 
         // Header & subtitles
         expect(find.text('Hydration'), findsOneWidget);
-        expect(find.text('TODAY\'S INTAKE'), findsOneWidget);
-        expect(find.text('QUICK LOG'), findsOneWidget);
+        expect(find.text('Today so far'), findsOneWidget);
+        expect(find.text('Add a drink'), findsOneWidget);
 
         // Quick presets
         expect(find.text('+150'), findsOneWidget);
@@ -92,7 +92,7 @@ void main() {
         expect(find.text('Bottle'), findsOneWidget);
         expect(find.text('+750'), findsOneWidget);
         expect(find.text('Flask'), findsOneWidget);
-        expect(find.text('+ Custom mL'), findsOneWidget);
+        expect(find.text('Custom amount'), findsOneWidget);
 
         // Empty state
         expect(find.text('No drinks logged yet today'), findsOneWidget);
@@ -140,7 +140,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(find.text('10 entries'), findsOneWidget);
-        final expandFinder = find.text('Show All 10 Entries');
+        final expandFinder = find.text('Show all 10');
         await tester.scrollUntilVisible(
           expandFinder,
           200,
@@ -149,13 +149,13 @@ void main() {
         await tester.ensureVisible(expandFinder);
         await tester.pumpAndSettle();
         expect(expandFinder, findsOneWidget);
-        expect(find.text('View Full Hydration History'), findsOneWidget);
+        expect(find.text('Full history'), findsOneWidget);
 
         // Tap to expand
         await tester.tap(expandFinder);
         await tester.pumpAndSettle();
 
-        expect(find.text('Show Less'), findsOneWidget);
+        expect(find.text('Show less'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());
@@ -255,7 +255,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Money & Budgets'), findsOneWidget);
+        expect(find.byKey(const ValueKey('money_spent')), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());

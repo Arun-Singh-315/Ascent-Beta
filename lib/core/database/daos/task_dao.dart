@@ -687,6 +687,50 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin {
         return moved;
       });
 
+  /// "Let go": moves open, dated to-dos to Someday (no date) in one
+  /// transaction. Daily, finished, archived and plan-protected ones are
+  /// skipped. Returns each moved task's original date for
+  /// [restoreExactDates].
+  Future<Map<int, DateTime>> letGoMany(Iterable<int> ids) =>
+      db.transaction(() async {
+        final moved = <int, DateTime>{};
+        for (final id in ids.toSet()) {
+          final task = await getTaskById(id);
+          final original = task?.plannedDate;
+          if (task == null ||
+              original == null ||
+              task.isDailyStanding ||
+              task.isArchived ||
+              task.actualCompletedDate != null ||
+              await getTaskProtection(id) != null) {
+            continue;
+          }
+          await updateTask(
+            TaskTableCompanion(
+              id: Value(id),
+              plannedDate: const Value(null),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+          moved[id] = original;
+        }
+        return moved;
+      });
+
+  /// Undo for [letGoMany]: puts back each task's exact date and time.
+  Future<void> restoreExactDates(Map<int, DateTime> original) =>
+      db.transaction(() async {
+        for (final e in original.entries) {
+          await updateTask(
+            TaskTableCompanion(
+              id: Value(e.key),
+              plannedDate: Value(e.value),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+        }
+      });
+
   /// Undo for [moveManyToDay]: puts each task (and its reminders) back on its
   /// original day and time.
   Future<void> restorePlannedDays(Map<int, DateTime> original) =>
@@ -694,6 +738,47 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin {
         for (final entry in original.entries) {
           await moveToDay(entry.key, entry.value);
         }
+      });
+
+  /// Moves each task to an exact time (the buddy's re-plan), shifting its
+  /// active reminders by the same amount. Completed, archived and
+  /// plan-protected tasks are skipped. Returns the original times of those
+  /// that moved; passing them back here is the Undo.
+  Future<Map<int, DateTime>> rescheduleMany(Map<int, DateTime> to) =>
+      db.transaction(() async {
+        final moved = <int, DateTime>{};
+        for (final e in to.entries) {
+          final task = await getTaskById(e.key);
+          final old = task?.plannedDate;
+          if (task == null ||
+              old == null ||
+              task.isArchived ||
+              task.actualCompletedDate != null ||
+              await getTaskProtection(e.key) != null) {
+            continue;
+          }
+          final delta = e.value.difference(old);
+          await updateTask(
+            TaskTableCompanion(
+              id: Value(e.key),
+              plannedDate: Value(e.value),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+          final reminders = await db.reminderDao.getRemindersByTaskId(e.key);
+          for (final r in reminders.where((r) => r.isActive)) {
+            await (db.update(
+              db.reminderTable,
+            )..where((x) => x.id.equals(r.id))).write(
+              ReminderTableCompanion(
+                scheduledAt: Value(r.scheduledAt.add(delta)),
+                alertSyncPending: const Value(true),
+              ),
+            );
+          }
+          moved[e.key] = old;
+        }
+        return moved;
       });
 
   /// Completed tasks stay sealed; use the explicit medicine-dose sync method
@@ -859,6 +944,54 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin {
     return null;
   }
 
+  /// The person this to-do calls, or null.
+  Future<TaskContact?> contactFor(int taskId) =>
+      (db.select(db.taskContactTable)
+            ..where((c) => c.taskId.equals(taskId) & c.deletedAt.isNull()))
+          .getSingleOrNull();
+
+  Stream<TaskContact?> watchContact(int taskId) =>
+      (db.select(db.taskContactTable)
+            ..where((c) => c.taskId.equals(taskId) & c.deletedAt.isNull()))
+          .watchSingleOrNull();
+
+  /// Saves (or replaces) the person this to-do calls.
+  Future<void> setContact(int taskId, String name, String phone) async {
+    final now = DateTime.now();
+    final old = await (db.select(
+      db.taskContactTable,
+    )..where((c) => c.taskId.equals(taskId))).getSingleOrNull();
+    if (old == null) {
+      await db
+          .into(db.taskContactTable)
+          .insert(
+            TaskContactTableCompanion.insert(
+              uuid: newUuid(),
+              taskId: taskId,
+              name: name,
+              phone: phone,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+    } else {
+      await (db.update(
+        db.taskContactTable,
+      )..where((c) => c.id.equals(old.id))).write(
+        TaskContactTableCompanion(
+          name: Value(name),
+          phone: Value(phone),
+          updatedAt: Value(now),
+          deletedAt: const Value(null),
+        ),
+      );
+    }
+  }
+
+  Future<void> clearContact(int taskId) =>
+      (db.update(db.taskContactTable)..where((c) => c.taskId.equals(taskId)))
+          .write(TaskContactTableCompanion(deletedAt: Value(DateTime.now())));
+
   /// Deletes the task with [id]. Returns the number of deleted rows (0 or 1).
   /// Plan-owned tasks reject raw deletion and throw [PlanChildProtectionException].
   Future<int> deleteTask(int id, {bool bypassProtection = false}) =>
@@ -917,6 +1050,18 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin {
       await (db.update(db.timeSessionTable)
             ..where((s) => s.linkedTaskId.equals(current)))
           .write(const TimeSessionTableCompanion(linkedTaskId: Value(null)));
+      await (db.update(db.taskContactTable)
+            ..where((c) => c.taskId.equals(current) & c.deletedAt.isNull()))
+          .write(TaskContactTableCompanion(deletedAt: Value(DateTime.now())));
+      // The buddy stops asking about a to-do that's gone.
+      await (db.update(
+        db.buddyFollowUpTable,
+      )..where((f) => f.taskId.equals(current) & f.deletedAt.isNull())).write(
+        BuddyFollowUpTableCompanion(
+          deletedAt: Value(DateTime.now()),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
       await (delete(taskTable)..where((t) => t.id.equals(current))).go();
     }
 
@@ -944,6 +1089,8 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin {
       }
     }
     final ids = snapshot.tasks.map((t) => t.id).toSet();
+    await (db.update(db.taskContactTable)..where((c) => c.taskId.isIn(ids)))
+        .write(const TaskContactTableCompanion(deletedAt: Value(null)));
     for (final task in snapshot.tasks.reversed) {
       final sourceExists =
           task.linkedThoughtId == null ||

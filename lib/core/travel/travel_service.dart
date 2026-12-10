@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../utils/uuid.dart';
+import 'travel_split.dart';
 
 /// Where you are, from one GPS reading.
 class LocationFix {
@@ -135,12 +136,79 @@ class TripView {
     required this.visits,
     required this.expenses,
     required this.shares,
+    this.attendance = const [],
   });
   final TripRow trip;
   final List<TripPersonRow> people;
   final List<VisitRow> visits;
   final List<TripExpenseRow> expenses;
   final List<TripShareRow> shares;
+
+  /// Who was at which place.
+  final List<VisitPersonRow> attendance;
+
+  /// The people at [visitId]; everyone when nobody was picked.
+  List<TripPersonRow> peopleAt(String visitId) {
+    final ids = {
+      for (final a in attendance)
+        if (a.visitId == visitId) a.personId,
+    };
+    return ids.isEmpty
+        ? people
+        : people.where((p) => ids.contains(p.id)).toList();
+  }
+
+  /// Nights in the trip (days minus one), or null without both dates.
+  int? get nights {
+    final s = trip.startDay, e = trip.endDay;
+    if (s == null || e == null) return null;
+    final n = DateTime.utc(
+      e.year,
+      e.month,
+      e.day,
+    ).difference(DateTime.utc(s.year, s.month, s.day)).inDays;
+    return n < 1 ? 1 : n;
+  }
+
+  /// People as the split math sees them.
+  List<SplitPerson> splitPeople(Iterable<TripPersonRow> who) => [
+    for (final p in who)
+      SplitPerson(
+        p.id,
+        diet: Diet.from(p.diet),
+        drinks: p.drinks,
+        nights: p.nights,
+      ),
+  ];
+
+  /// Real spending per category (uncategorised bills count as other).
+  Map<BillCategory, double> get byCategory {
+    final out = <BillCategory, double>{};
+    for (final e in expenses) {
+      if (e.kind != 'expense') continue;
+      final c = BillCategory.from(e.category) ?? BillCategory.other;
+      out[c] = (out[c] ?? 0) + e.amount;
+    }
+    return out;
+  }
+
+  /// What one person paid on the trip (pay-backs excluded).
+  double paidBy(String personId) => expenses
+      .where((e) => e.kind == 'expense' && e.paidBy == personId)
+      .fold(0, (s, e) => s + e.amount);
+
+  /// One person's share of the real spending.
+  double shareOf(String personId) {
+    final ids = {
+      for (final e in expenses)
+        if (e.kind == 'expense') e.id,
+    };
+    return shares
+        .where((s) => s.personId == personId && ids.contains(s.expenseId))
+        .fold(0, (sum, s) => sum + s.amount);
+  }
+
+  bool get ended => trip.endedAt != null;
 
   String get id => trip.id;
   TripPersonRow? get me => people.where((p) => p.isMe).firstOrNull;
@@ -176,7 +244,7 @@ class TripView {
     final today = DateTime(now.year, now.month, now.day);
     final s = trip.startDay;
     final e = trip.endDay;
-    if (s == null) return false;
+    if (s == null || trip.endedAt != null) return false;
     if (today.isBefore(s)) return false;
     return e == null || !today.isAfter(e);
   }
@@ -222,7 +290,10 @@ class TravelService {
   /// Re-emits whenever any travel table changes.
   Stream<void> changes() => db
       .customSelect(
-        'SELECT 1',
+        // A unique statement: drift shares streams by SQL text alone, so a
+        // plain 'SELECT 1' here would merge with other features' change
+        // streams and miss this feature's writes.
+        'SELECT 1 AS travel_changes',
         readsFrom: {
           db.tripTable,
           db.tripPersonTable,
@@ -235,26 +306,30 @@ class TravelService {
       .watch()
       .map((_) {});
 
+  /// Every trip with its people, visits and money, in five queries however
+  /// many trips there are.
   Future<List<TripView>> trips() async {
     final rows =
         await (db.select(db.tripTable)
               ..where((t) => t.deletedAt.isNull())
               ..orderBy([(t) => OrderingTerm.desc(t.startDay)]))
             .get();
-    return [for (final t in rows) await _view(t)];
+    return _views(rows);
   }
 
   Future<TripView?> trip(String id) async {
     final t = await (db.select(
       db.tripTable,
     )..where((r) => r.id.equals(id) & r.deletedAt.isNull())).getSingleOrNull();
-    return t == null ? null : _view(t);
+    return t == null ? null : (await _views([t])).single;
   }
 
-  Future<TripView> _view(TripRow t) async {
+  Future<List<TripView>> _views(List<TripRow> rows) async {
+    if (rows.isEmpty) return const [];
+    final ids = rows.map((t) => t.id).toList();
     final people =
         await (db.select(db.tripPersonTable)
-              ..where((p) => p.tripId.equals(t.id) & p.deletedAt.isNull())
+              ..where((p) => p.tripId.isIn(ids) & p.deletedAt.isNull())
               ..orderBy([
                 (p) => OrderingTerm.desc(p.isMe),
                 (p) => OrderingTerm.asc(p.createdAt),
@@ -262,27 +337,44 @@ class TravelService {
             .get();
     final visits =
         await (db.select(db.visitTable)
-              ..where((v) => v.tripId.equals(t.id) & v.deletedAt.isNull())
+              ..where((v) => v.tripId.isIn(ids) & v.deletedAt.isNull())
               ..orderBy([(v) => OrderingTerm.asc(v.at)]))
             .get();
     final expenses =
         await (db.select(db.tripExpenseTable)
-              ..where((e) => e.tripId.equals(t.id) & e.deletedAt.isNull())
+              ..where((e) => e.tripId.isIn(ids) & e.deletedAt.isNull())
               ..orderBy([(e) => OrderingTerm.desc(e.at)]))
             .get();
-    final ids = expenses.map((e) => e.id).toList();
-    final shares = ids.isEmpty
+    final expenseIds = expenses.map((e) => e.id).toList();
+    final shares = expenseIds.isEmpty
         ? <TripShareRow>[]
-        : await (db.select(
-            db.tripShareTable,
-          )..where((s) => s.expenseId.isIn(ids) & s.deletedAt.isNull())).get();
-    return TripView(
-      trip: t,
-      people: people,
-      visits: visits,
-      expenses: expenses,
-      shares: shares,
-    );
+        : await (db.select(db.tripShareTable)..where(
+                (s) => s.expenseId.isIn(expenseIds) & s.deletedAt.isNull(),
+              ))
+              .get();
+    final visitIds = visits.map((v) => v.id).toList();
+    final attendance = visitIds.isEmpty
+        ? <VisitPersonRow>[]
+        : await (db.select(db.visitPersonTable)
+                ..where((a) => a.visitId.isIn(visitIds) & a.deletedAt.isNull()))
+              .get();
+    final expenseTrip = {for (final e in expenses) e.id: e.tripId};
+    final visitTrip = {for (final v in visits) v.id: v.tripId};
+    return [
+      for (final t in rows)
+        TripView(
+          trip: t,
+          people: people.where((p) => p.tripId == t.id).toList(),
+          visits: visits.where((v) => v.tripId == t.id).toList(),
+          expenses: expenses.where((e) => e.tripId == t.id).toList(),
+          shares: shares
+              .where((s) => expenseTrip[s.expenseId] == t.id)
+              .toList(),
+          attendance: attendance
+              .where((a) => visitTrip[a.visitId] == t.id)
+              .toList(),
+        ),
+    ];
   }
 
   /// The trip happening now, if any.
@@ -358,6 +450,9 @@ class TravelService {
     DateTime? start,
     DateTime? end,
     List<String> people = const [],
+    List<PersonDraft> party = const [],
+    PersonDraft? me,
+    double? budget,
   }) async {
     final n = _clean(name, 'Give the trip a name.');
     if (start != null && end != null && end.isBefore(start)) {
@@ -374,13 +469,25 @@ class TravelService {
               name: n,
               startDay: Value(start == null ? _day(now) : _day(start)),
               endDay: Value(end == null ? null : _day(end)),
+              budget: Value(budget != null && budget > 0 ? budget : null),
               createdAt: now,
               updatedAt: now,
             ),
           );
-      await _insertPerson(id, 'You', isMe: true);
+      await _insertPerson(
+        id,
+        'You',
+        isMe: true,
+        diet: me?.diet,
+        drinks: me?.drinks ?? false,
+      );
       for (final p in people) {
         if (p.trim().isNotEmpty) await _insertPerson(id, p);
+      }
+      for (final p in party) {
+        if (p.name.trim().isNotEmpty) {
+          await _insertPerson(id, p.name, diet: p.diet, drinks: p.drinks);
+        }
       }
     });
     return id;
@@ -391,8 +498,10 @@ class TravelService {
     String? name,
     Value<DateTime?> start = const Value.absent(),
     Value<DateTime?> end = const Value.absent(),
+    Value<double?> budget = const Value.absent(),
   }) => (db.update(db.tripTable)..where((t) => t.id.equals(id))).write(
     TripTableCompanion(
+      budget: budget,
       name: name == null
           ? const Value.absent()
           : Value(_clean(name, 'Give the trip a name.')),
@@ -425,13 +534,57 @@ class TravelService {
     return now;
   }
 
-  Future<String> addPerson(String tripId, String name) =>
-      _insertPerson(tripId, name);
+  Future<String> addPerson(
+    String tripId,
+    String name, {
+    Diet? diet,
+    bool drinks = false,
+  }) => _insertPerson(tripId, name, diet: diet, drinks: drinks);
+
+  /// Changes a person's name, food, drinks or nights.
+  Future<void> editPerson(
+    String id, {
+    String? name,
+    Value<Diet?> diet = const Value.absent(),
+    bool? drinks,
+    Value<int?> nights = const Value.absent(),
+  }) => (db.update(db.tripPersonTable)..where((p) => p.id.equals(id))).write(
+    TripPersonTableCompanion(
+      name: name == null
+          ? const Value.absent()
+          : Value(_clean(name, 'Add a name.')),
+      diet: diet.present ? Value(diet.value?.name) : const Value.absent(),
+      drinks: drinks == null ? const Value.absent() : Value(drinks),
+      nights: nights,
+      updatedAt: Value(clock()),
+    ),
+  );
+
+  /// Ends a trip: it stops being live and its summary is ready.
+  Future<void> endTrip(String id) async {
+    final now = clock();
+    final t = await (db.select(
+      db.tripTable,
+    )..where((r) => r.id.equals(id))).getSingleOrNull();
+    if (t == null) return;
+    final today = _day(now);
+    await (db.update(db.tripTable)..where((r) => r.id.equals(id))).write(
+      TripTableCompanion(
+        endedAt: Value(now),
+        endDay: t.endDay == null || t.endDay!.isAfter(today)
+            ? Value(today)
+            : const Value.absent(),
+        updatedAt: Value(now),
+      ),
+    );
+  }
 
   Future<String> _insertPerson(
     String tripId,
     String name, {
     bool isMe = false,
+    Diet? diet,
+    bool drinks = false,
   }) async {
     final now = clock();
     final id = newUuid();
@@ -443,6 +596,8 @@ class TravelService {
             tripId: tripId,
             name: _clean(name, 'Add a name.'),
             isMe: Value(isMe),
+            diet: Value(diet?.name),
+            drinks: Value(drinks),
             createdAt: now,
             updatedAt: now,
           ),
@@ -514,20 +669,35 @@ class TravelService {
     Value<int?> rating = const Value.absent(),
     Value<String?> tripId = const Value.absent(),
     Value<String?> kind = const Value.absent(),
-  }) => (db.update(db.visitTable)..where((v) => v.id.equals(id))).write(
-    VisitTableCompanion(
-      name: name == null
-          ? const Value.absent()
-          : Value(_clean(name, 'Name this place.')),
-      named: name == null ? const Value.absent() : const Value(true),
-      area: area,
-      note: note,
-      rating: rating,
-      tripId: tripId,
-      kind: kind,
-      updatedAt: Value(clock()),
-    ),
-  );
+    Value<String?> weather = const Value.absent(),
+    LocationFix? fix,
+  }) async {
+    // A new name with no kind yet picks one ("Baga Beach" is nature).
+    if (name != null && !kind.present) {
+      final current = await visit(id);
+      if (current != null && current.kind == null) {
+        final guess = guessPlaceKind(name);
+        if (guess != null) kind = Value(guess);
+      }
+    }
+    await (db.update(db.visitTable)..where((v) => v.id.equals(id))).write(
+      VisitTableCompanion(
+        weather: weather,
+        lat: fix == null ? const Value.absent() : Value(fix.lat),
+        lon: fix == null ? const Value.absent() : Value(fix.lon),
+        name: name == null
+            ? const Value.absent()
+            : Value(_clean(name, 'Name this place.')),
+        named: name == null ? const Value.absent() : const Value(true),
+        area: area,
+        note: note,
+        rating: rating,
+        tripId: tripId,
+        kind: kind,
+        updatedAt: Value(clock()),
+      ),
+    );
+  }
 
   /// Home stops asking about this visit.
   Future<void> settleVisit(String id, {bool settled = true}) =>
@@ -590,6 +760,65 @@ class TravelService {
     });
   }
 
+  /// Who was at a place. An empty list means everyone on the trip.
+  Future<void> setVisitPeople(
+    String visitId,
+    Iterable<String> personIds,
+  ) async {
+    final now = clock();
+    await db.transaction(() async {
+      await (db.update(
+        db.visitPersonTable,
+      )..where((a) => a.visitId.equals(visitId) & a.deletedAt.isNull())).write(
+        VisitPersonTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+      );
+      for (final p in personIds.toSet()) {
+        await db
+            .into(db.visitPersonTable)
+            .insert(
+              VisitPersonTableCompanion.insert(
+                id: newUuid(),
+                visitId: visitId,
+                personId: p,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+      }
+    });
+  }
+
+  /// Fills in a place saved instantly ("I'm here") once the phone knows
+  /// where it is. Leaves a name the user already typed alone.
+  Future<void> nameVisit(
+    String id, {
+    required LocationFix? fix,
+    required List<PlaceGuess> guesses,
+    String? weather,
+  }) async {
+    final v = await visit(id);
+    if (v == null) return;
+    final best = guesses.firstOrNull;
+    await (db.update(db.visitTable)..where((r) => r.id.equals(id))).write(
+      VisitTableCompanion(
+        lat: fix == null ? const Value.absent() : Value(fix.lat),
+        lon: fix == null ? const Value.absent() : Value(fix.lon),
+        weather: weather == null ? const Value.absent() : Value(weather),
+        name: v.named || best == null
+            ? const Value.absent()
+            : Value(_clean(best.name, 'Name this place.')),
+        area: v.named || best == null ? const Value.absent() : Value(best.area),
+        kind: v.named || best == null
+            ? const Value.absent()
+            : Value(best.kind ?? guessPlaceKind(best.name)),
+        named: v.named || best == null
+            ? const Value.absent()
+            : const Value(true),
+        updatedAt: Value(clock()),
+      ),
+    );
+  }
+
   /// Names visits that were captured offline, once a name is available.
   Future<List<VisitRow>> unnamedVisits() => (db.select(
     db.visitTable,
@@ -597,8 +826,10 @@ class TravelService {
 
   // ── Bills ──────────────────────────────────────────────────────────────
 
-  /// Adds a bill split equally between [sharedWith] (everyone on the trip
-  /// by default). Without a trip it is simply yours.
+  /// Adds a bill. On a trip it is shared by [sharedWith] (default: the
+  /// people at [visitId], else everyone) using [splitMode] (default: from
+  /// the category and the group, see [defaultSplitMode]). Without a trip it
+  /// is simply yours.
   Future<String> addBill({
     String? tripId,
     String? visitId,
@@ -607,6 +838,10 @@ class TravelService {
     String? paidBy,
     List<String>? sharedWith,
     DateTime? at,
+    BillCategory? category,
+    SplitMode? splitMode,
+    double? vegPart,
+    Map<String, double> custom = const {},
   }) async {
     if (!amount.isFinite || amount <= 0 || amount > 100000000) {
       throw ArgumentError('Enter an amount above zero.');
@@ -614,14 +849,19 @@ class TravelService {
     final t = _clean(title, 'What was it for?');
     final now = clock();
     final id = newUuid();
+    final cat = category ?? guessBillCategory(t);
     await db.transaction(() async {
-      List<String> members = const [];
+      Map<String, double> parts = const {};
       String? payer = paidBy;
+      SplitMode? mode;
       if (tripId != null) {
         final view = await trip(tripId);
         if (view == null) throw ArgumentError('This trip no longer exists.');
         final ids = view.people.map((p) => p.id).toSet();
-        members = (sharedWith ?? ids.toList()).where(ids.contains).toList();
+        final defaults = visitId == null
+            ? view.people.map((p) => p.id).toList()
+            : view.peopleAt(visitId).map((p) => p.id).toList();
+        final members = (sharedWith ?? defaults).where(ids.contains).toSet();
         if (members.isEmpty) {
           throw ArgumentError('Choose who shares this bill.');
         }
@@ -629,6 +869,18 @@ class TravelService {
         if (payer == null || !ids.contains(payer)) {
           throw ArgumentError('Choose who paid.');
         }
+        final who = view.splitPeople(
+          view.people.where((p) => members.contains(p.id)),
+        );
+        mode = splitMode ?? defaultSplitMode(cat, who);
+        parts = computeSplit(
+          amount: amount,
+          people: who,
+          mode: mode,
+          vegPart: vegPart,
+          custom: custom,
+          tripNights: view.nights,
+        );
       }
       await db
           .into(db.tripExpenseTable)
@@ -640,21 +892,24 @@ class TravelService {
               title: t,
               amount: _round2(amount),
               paidBy: Value(payer),
+              category: Value(cat?.name),
+              splitMode: Value(mode?.name),
+              vegPart: Value(mode == SplitMode.diet ? vegPart : null),
               at: at ?? now,
               createdAt: now,
               updatedAt: now,
             ),
           );
-      final parts = splitEqually(amount, members.length);
-      for (var i = 0; i < members.length; i++) {
+      for (final e in parts.entries) {
+        if (e.value <= 0) continue;
         await db
             .into(db.tripShareTable)
             .insert(
               TripShareTableCompanion.insert(
                 id: newUuid(),
                 expenseId: id,
-                personId: members[i],
-                amount: parts[i],
+                personId: e.key,
+                amount: e.value,
                 createdAt: now,
                 updatedAt: now,
               ),
@@ -674,6 +929,46 @@ class TravelService {
         deletedAt: Value(undo ? null : now),
       ),
     );
+  }
+
+  /// Records one settle-up payment ([s.from] paid [s.to]). Returns its id
+  /// (for Undo).
+  Future<String> markPaid(String tripId, Settlement s) async {
+    final view = await trip(tripId);
+    final now = clock();
+    final id = newUuid();
+    await db.transaction(() async {
+      await db
+          .into(db.tripExpenseTable)
+          .insert(
+            TripExpenseTableCompanion.insert(
+              id: id,
+              tripId: Value(tripId),
+              title:
+                  '${view?.nameOf(s.from) ?? 'Someone'} paid '
+                  '${view?.nameOf(s.to) ?? 'someone'}',
+              amount: s.amount,
+              paidBy: Value(s.from),
+              kind: const Value('settlement'),
+              at: now,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.tripShareTable)
+          .insert(
+            TripShareTableCompanion.insert(
+              id: newUuid(),
+              expenseId: id,
+              personId: s.to,
+              amount: s.amount,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+    });
+    return id;
   }
 
   /// Records the settle-up payments so every balance returns to zero.
@@ -752,4 +1047,18 @@ class TravelService {
     if (t.isEmpty || t.length > 120) throw ArgumentError(error);
     return t[0].toUpperCase() + t.substring(1);
   }
+}
+
+/// A person to add to a new trip, with their food and drinks.
+class PersonDraft {
+  const PersonDraft(this.name, {this.diet, this.drinks = false});
+  final String name;
+  final Diet? diet;
+  final bool drinks;
+
+  PersonDraft copyWith({String? name, Diet? diet, bool? drinks}) => PersonDraft(
+    name ?? this.name,
+    diet: diet ?? this.diet,
+    drinks: drinks ?? this.drinks,
+  );
 }

@@ -133,7 +133,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('e.g. Gym 7am tomorrow 45m'), findsOneWidget);
+      expect(find.text('Add a thing'), findsOneWidget);
     });
   });
 

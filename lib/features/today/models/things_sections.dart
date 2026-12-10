@@ -1,29 +1,10 @@
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/medicine/medicine_service.dart';
 import '../../../core/providers/database_provider.dart';
 
 /// The four Things Hub segments (CLAUDE.md §5.2).
-enum ThingsSegment { today, upcoming, anytime, routines }
-
-extension ThingsSegmentLabel on ThingsSegment {
-  String get label => switch (this) {
-    ThingsSegment.today => 'Today',
-    ThingsSegment.upcoming => 'Upcoming',
-    ThingsSegment.anytime => 'Anytime',
-    ThingsSegment.routines => 'Routines',
-  };
-}
-
-/// Maps a `?tab=` deep link to a segment. Legacy values keep working:
-/// `now` and `done` open Today, `plans` opens Routines.
-ThingsSegment thingsSegmentForTab(String? tab) => switch (tab) {
-  'upcoming' => ThingsSegment.upcoming,
-  'anytime' => ThingsSegment.anytime,
-  'routines' || 'plans' => ThingsSegment.routines,
-  _ => ThingsSegment.today,
-};
-
 /// A to-do with no date or time that isn't a daily routine.
 bool isAnytimeThing(TodayActivityItem a) =>
     a.linkedTaskId != null &&
@@ -32,6 +13,11 @@ bool isAnytimeThing(TodayActivityItem a) =>
     !a.isDailyStanding &&
     a.sourceType != 'medicine' &&
     a.sourceType != 'lecture';
+
+/// Whether an item belongs to today's plan. Home's Now card, Home's Things
+/// card and the Things Today segment all use this one rule; anytime to-dos
+/// live in the Anytime segment instead.
+bool isOnTodayList(TodayActivityItem a) => !isAnytimeThing(a);
 
 bool _isDone(TodayActivityItem a) => a.status == TodayActivityStatus.done;
 
@@ -116,6 +102,24 @@ List<TodayActivityItem> dailyRoutines(List<TodayActivityItem> items) =>
 TodayActivityItem upcomingItemFromTask(Task task) {
   final planned = task.plannedDate;
   final minutes = task.estimatedMinutes;
+  if (planned != null && MedicineService.isDoseTask(task.title, task.notes)) {
+    // A dose: shown with the day's other doses as one Medicine line.
+    final at = MedicineService.doseTime(task.title, planned);
+    return TodayActivityItem(
+      id: 'task_${task.id}',
+      title: MedicineService.displayName(task.title),
+      sourceType: 'medicine',
+      status: TodayActivityStatus.notStarted,
+      elapsedSecondsToday: 0,
+      linkedTaskId: task.id,
+      categoryTag: 'Medicine',
+      kind: ActivityKind.todo,
+      plannedDate: at ?? planned,
+      scheduledTime: at,
+      notes: MedicineService.displayDosage(task.title) ?? task.notes,
+      createdAt: task.createdAt,
+    );
+  }
   return TodayActivityItem(
     id: 'task_${task.id}',
     title: task.title,

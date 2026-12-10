@@ -1,3 +1,5 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../app/theme/chat_palette.dart';
 import '../../core/services/voice_input.dart';
 import 'assistant_suggestions.dart';
@@ -18,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:go_router/go_router.dart';
+import '../../shared/widgets/ascent_button.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -119,7 +122,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         context,
         message:
             'Voice isn’t available. Allow the microphone, or type instead.',
-        icon: Icons.mic_off_outlined,
+        icon: AppIcons.micOff,
       );
     }
   }
@@ -173,7 +176,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   /// can finish typing before sending. Used by accelerator cards that need
   /// the user to supply the key detail (e.g. the thought text or promise).
   void _prefillText(String text) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     _textController.text = text;
     _textController.selection = TextSelection.collapsed(offset: text.length);
     _composerFocus.requestFocus();
@@ -213,7 +216,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     if (prompt.isEmpty || _isLoading) return;
     if (_listening) unawaited(_voice?.stop());
 
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     _textController.clear();
     setState(() => _isLoading = true);
 
@@ -691,8 +694,9 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   Future<RiyaResult?> _verifyWorkspaceCommand(RiyaCommand command) async {
     if (command.id == 'home.visibility') {
       final layout = ref.read(homeLayoutProvider);
-      if (layout.visible.contains(command.arguments['section']) !=
-          command.arguments['visible']) {
+      final section = homeSectionId('${command.arguments['section']}');
+      if (section == null ||
+          layout.visible.contains(section) != command.arguments['visible']) {
         return null;
       }
       return RiyaResult('Home visibility verified.', '/home');
@@ -706,19 +710,17 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       final layout = ref.read(homeLayoutProvider);
       if (command.id == 'home.layout') {
         return RiyaResult(
-          'Home: ${layout.order.where(layout.visible.contains).map((id) => homeSections[id]).join(', ')}. Quick capture stays available.',
+          'Home: ${layout.shown.map((id) => homeSections[id]).join(', ')}. Quick capture stays available.',
           '/home',
         );
       }
-      final section = args['section'] as String;
-      if (!homeSections.containsKey(section)) {
+      final section = homeSectionId(args['section'] as String);
+      if (section == null) {
         throw ArgumentError('Choose a supported Home card');
       }
-      final visible = {...layout.visible};
-      args['visible'] == true ? visible.add(section) : visible.remove(section);
       await ref
           .read(homeLayoutProvider.notifier)
-          .save(layout.copyWith(visible: visible));
+          .save(layout.show(section, args['visible'] == true));
       return RiyaResult(
         '${args['visible'] == true ? 'Showing' : 'Hidden'} ${homeSections[section]}. Records and services are unchanged.',
         '/home',
@@ -760,7 +762,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           scrolledUnderElevation: 0,
           leading: IconButton(
             icon: Icon(
-              Icons.arrow_back_ios_new_rounded,
+              AppIcons.arrowBackIosNew,
               color: c.textPrimary,
               size: 19,
             ),
@@ -786,6 +788,17 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             ),
           ),
           actions: [
+            // The full-screen voice briefing: your day, out loud.
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: AscentButton.tonal(
+                key: const ValueKey('ai_assistant_briefing'),
+                label: 'Brief me',
+                icon: AppIcons.volumeUp,
+                compact: true,
+                onPressed: () => context.push('/briefing'),
+              ),
+            ),
             PopupMenuButton<String>(
               key: const ValueKey('ai_assistant_menu_button'),
               color: ChatPalette.of(context).elevated,
@@ -794,11 +807,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: c.border, width: 1.0),
               ),
-              icon: Icon(
-                Icons.more_vert_rounded,
-                color: c.textSecondary,
-                size: 21,
-              ),
+              icon: Icon(AppIcons.moreVert, color: c.textSecondary, size: 21),
               tooltip: 'More options',
               onSelected: (val) {
                 if (val == 'clear') {
@@ -806,10 +815,10 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 } else if (val == 'companion' || val == 'tone') {
                   _showCompanionSelectorSheet(context, ref, name);
                 } else if (val == 'voice') {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   AscentSnackBar.show(context, message: 'Voice output toggled');
                 } else if (val == 'export') {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   AscentSnackBar.show(
                     context,
                     message: 'Conversation exported',
@@ -932,7 +941,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                               Expanded(
                                 child: Text(
                                   'Happy ${todayFestival.name}! ${todayFestival.riyaWish}',
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
                                     color: ChatPalette.of(context).highlightInk,
@@ -1058,11 +1067,9 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                                               ),
                                           onRecover: () =>
                                               _recoverMessage(actionData),
-                                          onOpenCourse: () =>
-                                              context.push('/study-plan'),
-                                          onOpenHub: () => context.push(
+                                          onOpenHub: () => context.open(
                                             actionData?['route'] as String? ??
-                                                '/today',
+                                                '/things',
                                           ),
                                         ),
                                       ),
@@ -1083,7 +1090,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       isLoading: _isLoading,
                       onSubmitted: _handleSubmitted,
                       onPlusPressed: () {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         _showCompanionSelectorSheet(context, ref, name);
                       },
                     ),
@@ -1101,7 +1108,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     BuildContext context,
     String name,
   ) async {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final confirmed = await AscentDialog.confirm(
       context: context,
       title: 'Clear chat history?',
@@ -1121,7 +1128,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     WidgetRef ref,
     String currentName,
   ) {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     final customController = TextEditingController();
     showAscentSheet<void>(
       context: context,
@@ -1160,7 +1167,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     const SizedBox(height: 16),
                     Text(
                       'Companion Identity',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                         color: sheetContext.c.textPrimary,
@@ -1170,7 +1177,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'Choose who accompanies your daily Life OS',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: sheetContext.c.textSecondary,
@@ -1183,14 +1190,14 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       tagline: 'Tactical & Thoughtful',
                       description:
                           'Sharp, proactive planning with grounded intelligence and calm clarity.',
-                      icon: Icons.auto_awesome_rounded,
+                      icon: AppIcons.autoAwesome,
                       selected:
                           currentName == 'Jarvis' ||
                           currentName.isEmpty ||
                           currentName == 'Aria' ||
                           currentName == 'Riya',
                       onSelect: () {
-                        HapticFeedback.mediumImpact();
+                        AscentHaptics.mediumImpact();
                         ref
                             .read(assistantNameProvider.notifier)
                             .setName('Jarvis');
@@ -1205,7 +1212,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                         onPressed: () {
                           final trimmed = customController.text.trim();
                           if (trimmed.isNotEmpty) {
-                            HapticFeedback.mediumImpact();
+                            AscentHaptics.mediumImpact();
                             ref
                                 .read(assistantNameProvider.notifier)
                                 .setName(trimmed);
@@ -1217,7 +1224,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       onSubmitted: (val) {
                         final trimmed = val.trim();
                         if (trimmed.isNotEmpty) {
-                          HapticFeedback.mediumImpact();
+                          AscentHaptics.mediumImpact();
                           ref
                               .read(assistantNameProvider.notifier)
                               .setName(trimmed);
@@ -1289,7 +1296,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       children: [
                         Text(
                           name,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                             color: sheetContext.textPrimary,
@@ -1298,7 +1305,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                         const SizedBox(width: 8),
                         Text(
                           '· $tagline',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                             color: sheetContext.textMuted,
@@ -1309,7 +1316,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     const SizedBox(height: 3),
                     Text(
                       description,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 12,
                         color: sheetContext.textMuted,
                         height: 1.3,
@@ -1320,7 +1327,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               ),
               if (selected) ...[
                 const SizedBox(width: 8),
-                Icon(Icons.check_circle_rounded, color: accent, size: 20),
+                Icon(AppIcons.checkCircle, color: accent, size: 20),
               ],
             ],
           ),
@@ -1343,7 +1350,6 @@ class _ConversationMessageBubble extends ConsumerStatefulWidget {
   final Map<String, dynamic>? actionData;
   final List<String> messageQuickChips;
   final ValueChanged<String> onSelectChip;
-  final VoidCallback onOpenCourse;
   final VoidCallback onOpenHub;
   final VoidCallback onRecover;
   final ValueChanged<bool> onReview;
@@ -1362,7 +1368,6 @@ class _ConversationMessageBubble extends ConsumerStatefulWidget {
     required this.actionData,
     required this.messageQuickChips,
     required this.onSelectChip,
-    required this.onOpenCourse,
     required this.onOpenHub,
     required this.onRecover,
     required this.onReview,
@@ -1422,7 +1427,6 @@ class _ConversationMessageBubbleState
     final onRecover = widget.onRecover;
     final onReview = widget.onReview;
     final onEditDraft = widget.onEditDraft;
-    final onOpenCourse = widget.onOpenCourse;
     final onOpenHub = widget.onOpenHub;
     final busy = widget.busy;
 
@@ -1433,12 +1437,18 @@ class _ConversationMessageBubbleState
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // User: action-tint bubble on the right. Assistant: no bubble, full
-    // width, name label at the start of a turn (CLAUDE.md §5.4).
+    // User: action-tint bubble on the right. Assistant: a calm surface
+    // card, full width, name label at the start of a turn (CLAUDE.md §5.4).
     final chat = ChatPalette.of(context);
-    final Color bubbleFill = isUser ? chat.userBubble : Colors.transparent;
+    final Color bubbleFill = isUser ? chat.userBubble : chat.surface;
     final Color messageTextColor = isUser ? chat.userText : chat.label;
     final Color timestampColor = chat.labelTertiary;
+    const riyaRadius = BorderRadius.only(
+      topLeft: Radius.circular(6),
+      topRight: Radius.circular(20),
+      bottomLeft: Radius.circular(20),
+      bottomRight: Radius.circular(20),
+    );
     const borderRadius = BorderRadius.only(
       topLeft: Radius.circular(20),
       topRight: Radius.circular(20),
@@ -1527,16 +1537,12 @@ class _ConversationMessageBubbleState
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                icon: Icon(
-                  Icons.copy_rounded,
-                  size: 16,
-                  color: chat.labelTertiary,
-                ),
+                icon: Icon(AppIcons.copy, size: 16, color: chat.labelTertiary),
                 tooltip: 'Copy',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () async {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   await Clipboard.setData(ClipboardData(text: messageText));
                   if (context.mounted) {
                     AscentSnackBar.show(
@@ -1548,25 +1554,19 @@ class _ConversationMessageBubbleState
               ),
               const SizedBox(width: 4),
               IconButton(
-                icon: Icon(
-                  Icons.share_outlined,
-                  size: 16,
-                  color: c.textTertiary,
-                ),
+                icon: Icon(AppIcons.share, size: 16, color: c.textTertiary),
                 tooltip: 'Share',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   SharePlus.instance.share(ShareParams(text: messageText));
                 },
               ),
               const SizedBox(width: 4),
               IconButton(
                 icon: Icon(
-                  _isSaved
-                      ? Icons.bookmark_added_rounded
-                      : Icons.bookmark_add_outlined,
+                  _isSaved ? AppIcons.bookmarkAdded : AppIcons.bookmarkAdd,
                   size: 16,
                   color: _isSaved
                       ? (isDark
@@ -1578,7 +1578,7 @@ class _ConversationMessageBubbleState
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () async {
-                  HapticFeedback.selectionClick();
+                  AscentHaptics.selectionClick();
                   if (_isSaved) {
                     if (!mounted) return;
                     AscentSnackBar.show(
@@ -1619,11 +1619,7 @@ class _ConversationMessageBubbleState
               if (widget.isLatest) ...[
                 const SizedBox(width: 4),
                 IconButton(
-                  icon: Icon(
-                    Icons.refresh_rounded,
-                    size: 16,
-                    color: c.textTertiary,
-                  ),
+                  icon: Icon(AppIcons.refresh, size: 16, color: c.textTertiary),
                   tooltip: 'Regenerate',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
@@ -1654,12 +1650,12 @@ class _ConversationMessageBubbleState
     final Widget mainBubble = GestureDetector(
       onTap: () => setState(() => _showTimestamp = !_showTimestamp),
       child: Container(
-        padding: isUser
-            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
-            : const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: bubbleFill,
-          borderRadius: borderRadius,
+          borderRadius: isUser ? borderRadius : riyaRadius,
+          border: isUser || !isDark ? null : Border.all(color: chat.separator),
+          boxShadow: isUser ? null : chat.cardShadow(isDark),
         ),
         child: bubbleContent,
       ),
@@ -1782,7 +1778,7 @@ class _ConversationMessageBubbleState
                                 Row(
                                   children: [
                                     Icon(
-                                      Icons.calendar_today_rounded,
+                                      AppIcons.calendarToday,
                                       size: 14,
                                       color: accentColor,
                                     ),
@@ -1810,8 +1806,8 @@ class _ConversationMessageBubbleState
                                     icon: Icon(
                                       msg.actionType?.endsWith('.delete') ==
                                               true
-                                          ? Icons.delete_outline_rounded
-                                          : Icons.check_rounded,
+                                          ? AppIcons.deleteOutline
+                                          : AppIcons.check,
                                       size: 16,
                                     ),
                                     label: Text(
@@ -1826,10 +1822,7 @@ class _ConversationMessageBubbleState
                                       msg.actionType?.endsWith('.edit') == true)
                                     TextButton.icon(
                                       onPressed: busy ? null : onEditDraft,
-                                      icon: const Icon(
-                                        Icons.edit_outlined,
-                                        size: 14,
-                                      ),
+                                      icon: const Icon(AppIcons.edit, size: 14),
                                       label: const Text('Change words'),
                                     ),
                                   TextButton(
@@ -1909,7 +1902,7 @@ class _ConversationMessageBubbleState
                           ),
                           TextButton.icon(
                             onPressed: onRecover,
-                            icon: const Icon(Icons.restore_rounded),
+                            icon: const Icon(AppIcons.restore),
                             label: const Text('Recover'),
                           ),
                         ],
@@ -1930,18 +1923,10 @@ class _ConversationMessageBubbleState
               const SizedBox(height: 6),
               _RiyaRecordCard(
                 actionData: actionData,
-                buttonLabel:
-                    msg.actionType == AiActionType.lectureMarkedComplete.name
-                    ? 'Open course'
-                    : 'View',
+                buttonLabel: 'View',
                 onOpen: () {
-                  HapticFeedback.lightImpact();
-                  if (msg.actionType ==
-                      AiActionType.lectureMarkedComplete.name) {
-                    onOpenCourse();
-                  } else {
-                    onOpenHub();
-                  }
+                  AscentHaptics.lightImpact();
+                  onOpenHub();
                 },
               ),
             ],
@@ -1957,7 +1942,7 @@ class _ConversationMessageBubbleState
                     color: Colors.transparent,
                     child: InkWell(
                       onTap: () {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         onSelectChip(chipText);
                       },
                       borderRadius: BorderRadius.circular(999),
@@ -2138,7 +2123,7 @@ class _SoftChatWelcomeState extends State<_SoftChatWelcome> {
                     color: colorScheme.primaryContainer,
                   ),
                   child: Icon(
-                    Icons.auto_awesome_rounded,
+                    AppIcons.autoAwesome,
                     size: 24,
                     color: colorScheme.onPrimaryContainer,
                   ),
@@ -2155,7 +2140,23 @@ class _SoftChatWelcomeState extends State<_SoftChatWelcome> {
                     letterSpacing: -0.3,
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 14),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    AscentButton.secondary(
+                      key: const ValueKey('assistant_hear_day'),
+                      label: 'Hear my day',
+                      icon: AppIcons.volumeUp,
+                      compact: true,
+                      onPressed: () => context.push('/briefing'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const SizedBox(height: 16),
 
                 // Four suggestion tiles in a 2x2 grid (CLAUDE.md §5.4); one
                 // column only when text is very large.
@@ -2182,7 +2183,7 @@ class _SoftChatWelcomeState extends State<_SoftChatWelcome> {
                                   'ai_suggestion_${title.replaceAll(' ', '_')}',
                                 ),
                                 onTap: () {
-                                  HapticFeedback.lightImpact();
+                                  AscentHaptics.lightImpact();
                                   widget.onSelectPrompt(title);
                                 },
                                 borderRadius: BorderRadius.circular(16),
@@ -2285,17 +2286,14 @@ class _RiyaRecordCard extends StatelessWidget {
     final g = context.glass;
     final type = '${actionData['entityType'] ?? ''}';
     final (IconData icon, String tintId) = switch (type) {
-      'reminders' => (Icons.notifications_active_outlined, 'things'),
-      'water' || 'hydration' => (Icons.water_drop_outlined, 'hydration'),
-      'money' ||
-      'transactions' => (Icons.account_balance_wallet_outlined, 'money'),
-      'medicine' => (Icons.medication_outlined, 'medicine'),
-      'thoughts' => (Icons.lightbulb_outline_rounded, 'mind'),
-      'focus' || 'sessions' => (Icons.timer_outlined, 'focus'),
+      'reminders' => (AppIcons.notificationsActive, 'things'),
+      'water' || 'hydration' => (AppIcons.waterDrop, 'hydration'),
+      'money' || 'transactions' => (AppIcons.accountBalanceWallet, 'money'),
+      'medicine' => (AppIcons.medication, 'medicine'),
+      'thoughts' => (AppIcons.lightbulbOutline, 'mind'),
+      'focus' || 'sessions' => (AppIcons.timer, 'focus'),
       _ => (
-        actionData['write'] == true
-            ? Icons.check_rounded
-            : Icons.info_outline_rounded,
+        actionData['write'] == true ? AppIcons.check : AppIcons.infoOutline,
         'assistant',
       ),
     };

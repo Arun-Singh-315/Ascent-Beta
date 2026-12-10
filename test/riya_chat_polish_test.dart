@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
@@ -117,7 +118,7 @@ void main() {
     }
     expect(
       assistantSuggestionIcon('Log 250ml water'),
-      Icons.water_drop_outlined,
+      AppIcons.waterDrop,
     );
   });
 }

@@ -21,7 +21,7 @@ void main() {
       FontWeight.w700,
       FontWeight.w800,
     ]) {
-      GoogleFonts.plusJakartaSans(fontWeight: weight);
+      GoogleFonts.inter(fontWeight: weight);
       GoogleFonts.jetBrainsMono(fontWeight: weight);
     }
     await GoogleFonts.pendingFonts();
@@ -130,10 +130,13 @@ void main() {
           await tester.pump(const Duration(milliseconds: 100));
         }
 
-        // An overdue dose offers Snooze and Skip from its small menu.
-        expect(find.textContaining('Paracetamol'), findsWidgets);
+        // Tapping an overdue dose's row offers Take, Snooze and Skip.
+        expect(
+          find.textContaining('Paracetamol', findRichText: true),
+          findsWidgets,
+        );
         final more = find.byWidgetPredicate(
-          (w) => '${w.key}'.contains('medicine_dose_more_'),
+          (w) => RegExp(r"^\[<'medicine_dose_\d+'>\]$").hasMatch('${w.key}'),
         );
         expect(more, findsOneWidget);
         await tester.ensureVisible(more);

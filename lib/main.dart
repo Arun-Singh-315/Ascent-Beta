@@ -1,3 +1,8 @@
+import 'core/buddy/buddy_follow_ups.dart';
+import 'core/buddy/plan_alert_actions.dart';
+import 'core/buddy/plan_alerts.dart';
+import 'core/notifications/medicine_actions.dart';
+import 'core/contacts/phone_contacts.dart';
 import 'dart:async';
 
 import 'core/backup/backup_service.dart';
@@ -36,16 +41,26 @@ Future<void> main() async {
 
   final prefs = await SharedPreferences.getInstance();
   // A restore chosen last session is moved in before the database opens.
+  final restoring = prefs.getBool(BackupService.pendingRestoreKey) ?? false;
   try {
     await BackupService.applyPendingRestore(prefs);
   } catch (e) {
     debugPrint('Restore could not be applied: $e');
   }
-  final bootstrapDb = AppDatabase();
-  try {
-    await PlanCollectionService(bootstrapDb).importLegacy();
-  } finally {
-    await bootstrapDb.close();
+  // Old plans move into collections once (and again after a restore,
+  // which may bring old plans back), not on every launch: it opened a
+  // second database connection and checked every plan before the first
+  // frame.
+  const legacyDone = 'ascent_plan_legacy_import_v1';
+  if (restoring) await prefs.remove(legacyDone);
+  if (!(prefs.getBool(legacyDone) ?? false)) {
+    final bootstrapDb = AppDatabase();
+    try {
+      await PlanCollectionService(bootstrapDb).importLegacy();
+      await prefs.setBool(legacyDone, true);
+    } finally {
+      await bootstrapDb.close();
+    }
   }
   await touchLastOpened(prefs);
 
@@ -115,6 +130,17 @@ Future<void> main() async {
 
   NotificationService.setNotificationActionHandler((actionId, payload) {
     final effectivePayload = payload?.isNotEmpty == true ? payload : null;
+    if (actionId.startsWith('call_task:')) {
+      final taskId = int.tryParse(actionId.substring(10));
+      if (taskId != null) {
+        final db = container.read(databaseProvider);
+        unawaited(() async {
+          final who = await db.taskDao.contactFor(taskId);
+          if (who != null) await const PhoneContacts().call(who.phone);
+        }());
+      }
+      return;
+    }
     if ({'home_done', 'home_later', 'home_skip'}.contains(actionId) &&
         effectivePayload != null &&
         RegExp(
@@ -125,12 +151,50 @@ Future<void> main() async {
       );
       return;
     }
+    if (actionId == planActionTomorrow) {
+      NotificationService.onNotificationNavigate?.call(planTomorrowRoute);
+      return;
+    }
+    if (actionId == planActionStart && effectivePayload != null) {
+      NotificationService.onNotificationNavigate?.call(effectivePayload);
+      return;
+    }
+    if (isPlanAction(actionId)) {
+      final db = container.read(databaseProvider);
+      unawaited(() async {
+        final note = await applyPlanAction(db, actionId, effectivePayload);
+        // The heads-ups re-arm on their own when the to-dos move.
+        if (note != null) {
+          await postPlanNote(NotificationService.instance, note);
+        }
+      }());
+      return;
+    }
     if (actionId == 'things_start' && effectivePayload != null) {
       NotificationService.onNotificationNavigate?.call(effectivePayload);
       return;
     }
+    if ((actionId == 'buddy_done' || actionId == 'buddy_later') &&
+        effectivePayload != null) {
+      final id = Uri.tryParse(effectivePayload)?.queryParameters['followUp'];
+      if (id != null) {
+        final db = container.read(databaseProvider);
+        final done = actionId == 'buddy_done';
+        unawaited(
+          BuddyFollowUps(db).answer(
+            id,
+            done ? FollowUpStatus.done : FollowUpStatus.notYet,
+            // "Not yet" asks again in two hours.
+            askAgainAt: done
+                ? null
+                : DateTime.now().add(const Duration(hours: 2)),
+          ),
+        );
+      }
+      return;
+    }
     if (actionId == 'things_review') {
-      NotificationService.onNotificationNavigate?.call('/things?mode=wrapup');
+      NotificationService.onNotificationNavigate?.call('/review');
       return;
     }
     if (actionId == 'things_done' && effectivePayload != null) {
@@ -156,6 +220,24 @@ Future<void> main() async {
       );
       return;
     }
+    if (actionId == NotificationService.actionPromiseKept ||
+        actionId == NotificationService.actionPromiseMissed) {
+      final id = NotificationService.promiseIdFromPayload(effectivePayload);
+      if (id != null) {
+        final kept = actionId == NotificationService.actionPromiseKept;
+        unawaited(() async {
+          try {
+            final promises = container.read(promiseServiceProvider);
+            await promises.checkIn(id, kept ? 'kept' : 'missed');
+            await promises.syncNudge(id);
+          } catch (_) {
+            // Already answered or gone: open it so the user can see why.
+            NotificationService.onNotificationNavigate?.call('/promises');
+          }
+        }());
+      }
+      return;
+    }
     if (actionId == 'water_250') {
       final db = container.read(databaseProvider);
       unawaited(db.waterDao.addWater(250));
@@ -166,13 +248,14 @@ Future<void> main() async {
       unawaited(db.waterDao.addWater(500));
       return;
     }
-    if (actionId == 'medicine_taken' && effectivePayload != null) {
-      final uri = Uri.tryParse(effectivePayload);
-      final logId = int.tryParse(uri?.queryParameters['logId'] ?? '');
-      if (logId != null) {
-        final db = container.read(databaseProvider);
-        unawaited(db.medicineDao.setDoseTaken(logId, true));
-      }
+    if (isMedicineAction(actionId)) {
+      unawaited(
+        applyMedicineAction(
+          container.read(databaseProvider),
+          actionId,
+          effectivePayload,
+        ),
+      );
       return;
     }
     if (effectivePayload == '/focus') {

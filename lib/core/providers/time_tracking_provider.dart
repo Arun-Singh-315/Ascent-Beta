@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../medicine/medicine_service.dart';
+import '../occurrences/occurrence.dart';
 
 import '../database/app_database.dart';
 import '../notifications/notification_service.dart';
@@ -404,6 +405,22 @@ class TimeTrackingNotifier extends Notifier<TimeTrackingState> {
     }
   }
 
+  /// Ends the running session now, whatever its target (the user said
+  /// they are done). Marks the linked thing done only when [markDone].
+  Future<void> finishSession({bool markDone = false}) async {
+    final session = state.activeSession;
+    if (session == null) return;
+    await ref.read(timeSessionDaoProvider).completeSession(session.id);
+    _heartbeatTimer?.cancel();
+    if (markDone && session.linkedTaskId != null) {
+      try {
+        await ref.read(taskDaoProvider).markComplete(session.linkedTaskId!);
+      } catch (_) {}
+    }
+    ref.invalidate(todayFocusTaskProvider);
+    ref.invalidate(homeQuickStatsProvider);
+  }
+
   Future<bool> completeSession() async {
     final session = state.activeSession;
     if (session == null) return false;
@@ -654,10 +671,10 @@ final todayActivitiesProvider = StreamProvider<List<TodayActivityItem>>((
 
     // 1. Process tasks planned for today
     for (final task in tasks) {
-      final medicineDose = doseByTask[task.id];
-      if (medicineDose != null &&
-          medicineById[medicineDose.medicineId]?.isActive == false &&
-          task.actualCompletedDate == null) {
+      // Doses are read from their logs (below), never from the mirror
+      // to-dos older versions created for them.
+      if (doseByTask.containsKey(task.id) ||
+          MedicineService.isDoseTask(task.title, task.notes)) {
         continue;
       }
 
@@ -765,16 +782,7 @@ final todayActivitiesProvider = StreamProvider<List<TodayActivityItem>>((
       final hasReminder = matchingReminder != null;
 
       DateTime? scheduledTime;
-      if (medicineDose != null) {
-        final parts = medicineDose.timeSlot.split(':');
-        scheduledTime = DateTime(
-          today.year,
-          today.month,
-          today.day,
-          int.parse(parts[0]),
-          int.parse(parts[1]),
-        );
-      } else if (matchingReminder != null) {
+      if (matchingReminder != null) {
         scheduledTime = matchingReminder.scheduledAt;
       } else if (task.plannedDate != null &&
           (task.plannedDate!.hour != 0 || task.plannedDate!.minute != 0)) {
@@ -784,38 +792,60 @@ final todayActivitiesProvider = StreamProvider<List<TodayActivityItem>>((
       items.add(
         TodayActivityItem(
           id: 'task_${task.id}',
-          // Medicine doses show their clean name; the dose goes in notes.
-          title: medicineDose != null
-              ? MedicineService.displayName(task.title)
-              : task.title,
-          sourceType: medicineDose != null
-              ? 'medicine'
-              : (categoryTag == 'Study'
-                  ? 'study'
-                  : (categoryTag == 'Meal' ? 'meal' : 'task')),
+          title: task.title,
+          sourceType: categoryTag == 'Study'
+              ? 'study'
+              : (categoryTag == 'Meal' ? 'meal' : 'task'),
           status: status,
           elapsedSecondsToday: taskElapsedSeconds,
           linkedTaskId: task.id,
           linkedSessionId: taskSessions.isNotEmpty
               ? taskSessions.first.id
               : null,
-          categoryTag: medicineDose != null ? 'Medicine' : categoryTag,
-          // Doses are not starred to-dos.
-          priority: medicineDose != null ? null : task.priority,
+          categoryTag: categoryTag,
+          priority: task.priority,
           kind: kind,
           targetMinutes: targetMinutes,
-          plannedDate: medicineDose == null ? task.plannedDate : scheduledTime,
+          plannedDate: task.plannedDate,
           isOverdue: isOverdue,
           hasReminder: hasReminder,
-          notes: medicineDose != null
-              ? (MedicineService.displayDosage(task.title) ?? task.notes)
-              : task.notes,
+          notes: task.notes,
           createdAt: task.createdAt,
           completedAt: isTaskDoneToday ? task.actualCompletedDate : null,
-          medicineId: medicineDose?.medicineId,
-          timeSlot: medicineDose?.timeSlot,
           scheduledTime: scheduledTime,
           isDailyStanding: task.isDailyStanding,
+        ),
+      );
+    }
+
+    // 1b. Medicine doses: one item per dose, read from its log (the dose's
+    // only record) through the occurrence engine.
+    final logById = {for (final l in medicineLogs) l.id: l};
+    for (final o in doseOccurrences(medicineLogs, medicineById)) {
+      // A stopped medicine's untaken doses leave the list; taken ones stay.
+      if (!o.parentActive && !o.done) continue;
+      final log = logById[o.sourceId]!;
+      items.add(
+        TodayActivityItem(
+          id: o.key,
+          title: o.title,
+          sourceType: 'medicine',
+          status: o.done
+              ? TodayActivityStatus.done
+              : TodayActivityStatus.notStarted,
+          elapsedSecondsToday: 0,
+          categoryTag: 'Medicine',
+          plannedDate: o.at,
+          hasReminder: true,
+          notes: o.skipped
+              ? 'Skipped · ${o.skipReason}'
+              : (o.detail.isEmpty ? null : o.detail),
+          createdAt: log.createdAt,
+          completedAt: o.done ? log.takenAt : null,
+          medicineId: o.parentId,
+          timeSlot: log.timeSlot,
+          scheduledTime: o.at,
+          doseLogId: o.sourceId,
         ),
       );
     }
@@ -884,7 +914,6 @@ final todayActivitiesProvider = StreamProvider<List<TodayActivityItem>>((
         ),
       );
     }
-
 
     // 2.7 Filter out any activities that the user explicitly removed/dismissed for today
     items.removeWhere((item) => dismissedIds.contains(item.id));
@@ -1015,7 +1044,6 @@ Future<void> deleteTodayActivity(
   await ref
       .read(dismissedTodayActivityIdsProvider.notifier)
       .dismissActivityId(activity.id);
-
 
   // 3. If linked to a task, cascade delete
   if (activity.linkedTaskId != null) {

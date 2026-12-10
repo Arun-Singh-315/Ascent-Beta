@@ -75,8 +75,8 @@ void main() {
         final categoryTotals = await db.financeDao
             .watchCategorySpending(now.year, now.month)
             .first;
-        expect(categoryTotals['Food & Groceries'], 250.0);
-        expect(categoryTotals['Transport'], 50.0);
+        expect(categoryTotals['Food & Dining'], 250.0);
+        expect(categoryTotals['Transportation'], 50.0);
 
         // Set budget and verify remaining
         await db.financeDao.setOverallBudget(15000.0, dailyLimit: 500.0);
@@ -221,7 +221,7 @@ void main() {
         );
         expect(parsed, isNotNull);
         expect(parsed!['amount'], 120.0);
-        expect(parsed['category'], 'Transport');
+        expect(parsed['category'], 'Transportation');
       },
     );
 
@@ -231,7 +231,7 @@ void main() {
       );
       expect(parsed, isNotNull);
       expect(parsed!['amount'], 180.0);
-      expect(parsed['category'], 'Food & Groceries');
+      expect(parsed['category'], 'Food & Dining');
     });
 
     test('Parses natural language water hydration intake', () {

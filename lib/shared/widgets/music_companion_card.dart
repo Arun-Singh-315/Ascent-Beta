@@ -1,3 +1,6 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -28,6 +31,10 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
   bool _reading = false;
   bool _foreground = true;
   String? _error;
+
+  /// The music bridge is not in this build: hide the card quietly
+  /// (CLAUDE.md: optional features fail quietly, never as an error).
+  bool _unsupported = false;
   String? _cachedTitle;
   String? _cachedArtist;
   String? _cachedSource;
@@ -110,18 +117,14 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
         });
       }
     } on MissingPluginException {
-      if (mounted) {
-        setState(() {
-          _error = 'Music companion requires the updated Android app.';
-        });
-      }
+      if (mounted) setState(() => _unsupported = true);
     } finally {
       _reading = false;
     }
   }
 
   Future<void> _settings() async {
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final proceed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -151,17 +154,13 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
         });
       }
     } on MissingPluginException {
-      if (mounted) {
-        setState(() {
-          _error = 'Install the updated Android app to connect music.';
-        });
-      }
+      if (mounted) setState(() => _unsupported = true);
     }
   }
 
   Future<void> _control(String action) async {
     if (_busy) return;
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     final targetPackage = _status?['package'] ?? _cachedPackage;
     final currentPlaying = _optimisticPlaying ?? (_status?['playing'] == true);
     if (action == 'toggle') {
@@ -188,20 +187,12 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
         'action': action,
       });
       if (sent != true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Player is unavailable. Open your music app and try again.',
-            ),
-          ),
-        );
+        AscentSnackBar.show(context, message: 'Player is unavailable. Open your music app and try again.');
       }
       await _refresh();
     } on PlatformException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not control this player.')),
-        );
+        AscentSnackBar.show(context, message: 'Could not control this player.');
       }
     } on MissingPluginException {
       await _refresh();
@@ -224,7 +215,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
 
   @override
   Widget build(BuildContext context) {
-    if (!_supported) return const SizedBox.shrink();
+    if (!_supported || _unsupported) return const SizedBox.shrink();
 
     final access = _status?['access'] == true;
     final title = (_status?['title'] as String?) ?? _cachedTitle;
@@ -280,7 +271,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
     if (_error != null) {
       return Row(
         children: [
-          Icon(Icons.warning_amber_rounded, size: 18, color: context.accentPrimary),
+          Icon(AppIcons.warningAmber, size: 18, color: context.accentPrimary),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -310,7 +301,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
               color: context.accentPrimary.withValues(alpha: 0.12),
             ),
             child: Icon(
-              Icons.headphones_rounded,
+              AppIcons.headphones,
               size: 16,
               color: context.accentPrimary,
             ),
@@ -341,7 +332,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
           ),
           TextButton.icon(
             onPressed: _settings,
-            icon: const Icon(Icons.link_rounded, size: 16),
+            icon: const Icon(AppIcons.link, size: 16),
             label: const Text('Connect music'),
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -364,7 +355,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
               color: context.accentPrimary.withValues(alpha: 0.12),
             ),
             child: Icon(
-              Icons.headphones_rounded,
+              AppIcons.headphones,
               size: 16,
               color: context.accentPrimary,
             ),
@@ -396,7 +387,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
           IconButton(
             tooltip: 'Music access settings',
             onPressed: _settings,
-            icon: Icon(Icons.tune_rounded, size: 18, color: context.textMuted),
+            icon: Icon(AppIcons.tune, size: 18, color: context.textMuted),
             visualDensity: VisualDensity.compact,
           ),
         ],
@@ -463,7 +454,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
                   ? () => _control('toggle')
                   : null,
               icon: Icon(
-                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                playing ? AppIcons.pause : AppIcons.playArrow,
                 size: 22,
                 color: context.accentPrimary,
               ),
@@ -475,7 +466,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
                   ? () => _control('next')
                   : null,
               icon: Icon(
-                Icons.skip_next_rounded,
+                AppIcons.skipNext,
                 size: 20,
                 color: _status?['next'] == true ? context.textPrimary : context.divider,
               ),
@@ -484,7 +475,7 @@ class _MusicCompanionCardState extends State<MusicCompanionCard>
             IconButton(
               tooltip: 'Music access settings',
               onPressed: _settings,
-              icon: Icon(Icons.tune_rounded, size: 16, color: context.textMuted),
+              icon: Icon(AppIcons.tune, size: 16, color: context.textMuted),
               visualDensity: VisualDensity.compact,
             ),
           ],

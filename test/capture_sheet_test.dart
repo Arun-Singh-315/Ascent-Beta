@@ -96,6 +96,22 @@ void main() {
     expect(find.text('Lunch'), findsOneWidget);
   });
 
+  testWidgets('your frequent to-dos come first, one tap to reuse', (t) async {
+    await setUpWith({});
+    for (final title in ['Gym', 'gym', 'Call mom']) {
+      await db.taskDao.insertTask(TaskTableCompanion.insert(title: title));
+    }
+    await t.pumpWidget(app());
+    await open(t);
+    expect(find.text('Yours'), findsOne);
+    expect(find.byKey(const ValueKey('capture_yours_gym')), findsOne);
+    // Typed once only: not a habit yet.
+    expect(find.byKey(const ValueKey('capture_yours_Call mom')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('capture_yours_gym')));
+    await t.pump();
+    expect(find.byKey(const ValueKey('capture_preview_0')), findsOneWidget);
+  });
+
   testWidgets('one preview per line, routed without prefixes', (t) async {
     await setUpWith({});
     await t.pumpWidget(app());

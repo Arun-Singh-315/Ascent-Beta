@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ascent/app/theme/app_theme.dart';
@@ -111,7 +112,7 @@ void main() {
       expect(find.text('•••• •••• •••• 4242'), findsOneWidget);
 
       // Tap reveal eye button
-      final eyeFinder = find.byIcon(Icons.visibility_outlined);
+      final eyeFinder = find.byIcon(AppIcons.visibility);
       expect(eyeFinder, findsOneWidget);
       await tester.tap(eyeFinder);
       await tester.pumpAndSettle();

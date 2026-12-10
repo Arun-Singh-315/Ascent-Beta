@@ -1,6 +1,8 @@
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/theme/glass_theme.dart';
@@ -28,7 +30,7 @@ Future<void> showPlanProtectionDialog(
         AscentAction(
           'open',
           restriction.isRoutine ? 'Open routine' : 'Open plan',
-          Icons.event_note_rounded,
+          AppIcons.eventNote,
         ),
       ],
     );
@@ -37,7 +39,7 @@ Future<void> showPlanProtectionDialog(
     }
     return;
   }
-  HapticFeedback.mediumImpact();
+  AscentHaptics.mediumImpact();
   final g = context.glass;
 
   String titleText;
@@ -84,7 +86,7 @@ Future<void> showPlanProtectionDialog(
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(
-                    Icons.event_repeat_rounded,
+                    AppIcons.eventRepeat,
                     color: context.glass.actionInk,
                     size: 22,
                   ),
@@ -125,7 +127,7 @@ Future<void> showPlanProtectionDialog(
               child: AscentButton.tonal(
                 label: primaryLabel,
                 onPressed: () async {
-                  HapticFeedback.lightImpact();
+                  AscentHaptics.lightImpact();
                   Navigator.pop(sheetContext);
 
                   final planService = ref.read(planServiceProvider);
@@ -163,17 +165,11 @@ Future<void> showPlanProtectionDialog(
                   }
 
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          restriction.targetType == 'task'
+                    AscentSnackBar.show(context, message: restriction.targetType == 'task'
                               ? 'Session marked as skipped. Future sessions remain active.'
                               : restriction.targetType == 'start_reminder'
                               ? 'Reminder turned off for this session.'
-                              : 'Check-in stopped for this session.',
-                        ),
-                      ),
-                    );
+                              : 'Check-in stopped for this session.');
                   }
                 },
               ),

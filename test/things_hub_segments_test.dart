@@ -5,11 +5,13 @@ import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/providers/time_tracking_provider.dart';
 import 'package:ascent/core/streak/study_streak_provider.dart';
 import 'package:ascent/features/today/things_hub_screen.dart';
+import 'package:ascent/features/today/models/week_load.dart';
 import 'package:ascent/features/today/things_providers.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -123,7 +125,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  testWidgets('shows the four segments and switches between them', (
+  Future<void> tapDay(WidgetTester tester, DateTime d) async {
+    final key =
+        'things_day_${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    await tester.tap(find.byKey(ValueKey(key)));
+    await settle(tester);
+  }
+
+  testWidgets('one list per day; Someday and Routines are a tap away', (
     tester,
   ) async {
     await pumpHub(
@@ -135,57 +144,75 @@ void main() {
       ],
       upcoming: [_item('Dentist', planned: _day(1))],
     );
-    for (final label in ['Today', 'Upcoming', 'Anytime', 'Routines']) {
-      expect(find.text(label), findsWidgets);
-    }
+    expect(find.byKey(const ValueKey('things_segments')), findsNothing);
+    expect(find.byKey(const ValueKey('things_day_strip')), findsOneWidget);
     expect(find.text('Pay rent'), findsOneWidget);
-    expect(find.text('Buy stamps'), findsNothing, reason: 'anytime only');
+    expect(find.text('Buy stamps'), findsNothing, reason: 'someday only');
 
-    await tester.tap(find.byKey(const ValueKey('things_segment_upcoming')));
-    await settle(tester);
-    expect(find.text('Tomorrow · 1'), findsOneWidget);
+    // Tomorrow is one tap on the strip (it may be next week on a Sunday).
+    if (_day(1).weekday == DateTime.monday) {
+      // A fling turns the page fully; a short drag can spring back.
+      await tester.fling(
+        find.byKey(const ValueKey('things_day_strip')),
+        const Offset(-300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      await settle(tester);
+    }
+    await tapDay(tester, _day(1));
     expect(find.text('Dentist'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('things_segment_anytime')));
-    await settle(tester);
-    expect(find.text('Buy stamps'), findsOneWidget);
     expect(find.text('Pay rent'), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('things_segment_routines')));
+    await tester.tap(find.byKey(const ValueKey('things_someday')));
+    await settle(tester);
+    expect(find.text('Buy stamps'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('things_more_button')));
+    await settle(tester);
+    await tester.tap(find.text('Routines'));
     await settle(tester);
     expect(find.text('Stretch'), findsOneWidget);
-    expect(find.text('Plans and routines'), findsOneWidget);
     await unmount(tester);
   });
 
-  testWidgets('legacy deep links open the matching segment', (tester) async {
+  testWidgets('deep links still land in the right place', (tester) async {
+    await pumpHub(tester, tab: 'plans');
+    expect(find.byKey(const ValueKey('things_routines')), findsOneWidget);
+    await unmount(tester);
+
+    await pumpHub(tester, tab: 'anytime', today: [_item('Buy stamps')]);
+    expect(find.byKey(const ValueKey('things_someday_list')), findsOneWidget);
+    await unmount(tester);
+
     await pumpHub(
       tester,
-      tab: 'done',
-      today: [_item('Finished it', status: TodayActivityStatus.done)],
+      tab: 'upcoming',
+      upcoming: [_item('Dentist', planned: _day(1))],
     );
-    expect(find.text('Completed · 1'), findsOneWidget);
-    expect(find.text('Finished it'), findsOneWidget, reason: 'done expands');
-    await unmount(tester);
-
-    await pumpHub(tester, tab: 'plans');
-    expect(find.text('Plans and routines'), findsOneWidget);
+    expect(find.text('Dentist'), findsOneWidget);
     await unmount(tester);
   });
 
-  testWidgets('completed things stay collapsed until opened', (tester) async {
+  testWidgets('done things stay in place, faded, in the same list', (
+    tester,
+  ) async {
     await pumpHub(
       tester,
       today: [
         _item('Still to do', planned: _day(0)),
-        _item('Already done', status: TodayActivityStatus.done),
+        _item(
+          'Already done',
+          planned: _day(0),
+          status: TodayActivityStatus.done,
+        ),
       ],
     );
-    expect(find.text('Completed · 1'), findsOneWidget);
-    expect(find.text('Already done'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('things_completed_toggle')));
-    await settle(tester);
+    expect(find.text('Still to do'), findsOneWidget);
     expect(find.text('Already done'), findsOneWidget);
+    expect(find.textContaining('1 left', findRichText: true), findsOneWidget);
     await unmount(tester);
   });
 
@@ -217,6 +244,52 @@ void main() {
     await settle(tester);
     task = await db.taskDao.getTaskById(id);
     expect(task!.plannedDate, twoDaysAgo);
+    await unmount(tester);
+  });
+
+  testWidgets('"Let go" moves overdue to Someday and Undo restores', (
+    tester,
+  ) async {
+    final twoDaysAgo = _day(-2).add(const Duration(hours: 9));
+    final id = await db.taskDao.insertTask(
+      TaskTableCompanion.insert(
+        title: 'Renew passport',
+        plannedDate: Value(twoDaysAgo),
+      ),
+    );
+    await pumpHub(
+      tester,
+      today: [
+        _item('Renew passport', taskId: id, planned: twoDaysAgo, overdue: true),
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('things_let_go_overdue')));
+    await settle(tester);
+    expect((await db.taskDao.getTaskById(id))!.plannedDate, isNull);
+    expect(find.text('Moved 1 thing to Someday'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect((await db.taskDao.getTaskById(id))!.plannedDate, twoDaysAgo);
+    await unmount(tester);
+  });
+
+  test('busy days get up to three dots', () {
+    expect([0, 1, 2, 3, 5, 6, 40].map(loadDots), [0, 1, 1, 2, 2, 3, 3]);
+  });
+
+  testWidgets('the week strip shows how full today is', (tester) async {
+    for (final title in ['A', 'B', 'C']) {
+      await db.taskDao.insertTask(
+        TaskTableCompanion.insert(
+          title: title,
+          plannedDate: Value(_day(0).add(const Duration(hours: 10))),
+        ),
+      );
+    }
+    await pumpHub(tester);
+    final key = DateFormat('yyyy-MM-dd').format(_day(0));
+    expect(find.byKey(ValueKey('things_day_dots_${key}_2')), findsOneWidget);
     await unmount(tester);
   });
 
@@ -338,11 +411,9 @@ void main() {
         ],
       );
       expect(tester.takeException(), isNull);
-      for (final segment in ['upcoming', 'anytime', 'routines']) {
-        await tester.tap(find.byKey(ValueKey('things_segment_$segment')));
-        await settle(tester);
-        expect(tester.takeException(), isNull, reason: segment);
-      }
+      await tester.tap(find.byKey(const ValueKey('things_someday')));
+      await settle(tester);
+      expect(tester.takeException(), isNull, reason: 'someday');
       await unmount(tester);
     });
   }

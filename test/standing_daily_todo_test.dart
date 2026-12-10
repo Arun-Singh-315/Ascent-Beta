@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
@@ -170,7 +171,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byIcon(Icons.repeat_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.repeat), findsOneWidget);
         expect(find.textContaining('Resets tomorrow'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
@@ -203,7 +204,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byIcon(Icons.repeat_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.repeat), findsOneWidget);
         expect(find.textContaining('Daily • High to-do'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },

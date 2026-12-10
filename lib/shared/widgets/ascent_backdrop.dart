@@ -1,15 +1,18 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/buddy_palette.dart';
 import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/glass_theme.dart';
 
 /// Which screen a backdrop belongs to. Each has its own colours and doodle.
-enum BackdropTone { home, mind, riya }
+enum BackdropTone { home, mind, riya, things, money, calm, care, buddy }
 
-/// A soft gradient backdrop with two faint colour clouds and, for Mindspace
-/// and Riya, a chat-wallpaper doodle of small faint glyphs. Still (no
+/// A soft gradient backdrop with two faint colour clouds and, for Mind and
+/// Things,
+/// a chat-wallpaper doodle of small faint glyphs. Still (no
 /// animation), so it costs nothing while scrolling and never sits behind
 /// text loudly.
 class AscentBackdrop extends StatelessWidget {
@@ -22,7 +25,8 @@ class AscentBackdrop extends StatelessWidget {
   final BackdropTone tone;
 
   /// Whether this tone draws the doodle pattern.
-  bool get doodle => tone != BackdropTone.home;
+  bool get doodle =>
+      const {BackdropTone.mind, BackdropTone.things}.contains(tone);
 
   /// The colour at the bottom edge of [tone]'s backdrop, so a docked input
   /// can fade into the screen instead of sitting on a slab of its own.
@@ -36,6 +40,16 @@ class AscentBackdrop extends StatelessWidget {
       dark ? CalmBluePalette.mindDark : CalmBluePalette.mindLight,
     BackdropTone.riya =>
       dark ? CalmBluePalette.riyaDark : CalmBluePalette.riyaLight,
+    BackdropTone.things =>
+      dark ? CalmBluePalette.thingsDark : CalmBluePalette.thingsLight,
+    BackdropTone.money =>
+      dark ? CalmBluePalette.moneyDark : CalmBluePalette.moneyLight,
+    BackdropTone.calm =>
+      dark ? CalmBluePalette.calmDark : CalmBluePalette.calmLight,
+    BackdropTone.care =>
+      dark ? CalmBluePalette.careDark : CalmBluePalette.careLight,
+    BackdropTone.buddy =>
+      dark ? BuddyPalette.backdropDark : BuddyPalette.backdropLight,
   };
 
   @override
@@ -64,28 +78,27 @@ class _BackdropPainter extends CustomPainter {
   final BackdropTone tone;
 
   static const _mindGlyphs = [
-    Icons.lightbulb_outline_rounded,
-    Icons.edit_outlined,
-    Icons.favorite_border_rounded,
-    Icons.star_border_rounded,
-    Icons.cloud_outlined,
-    Icons.local_florist_outlined,
-    Icons.bookmark_border_rounded,
-    Icons.music_note_outlined,
-    Icons.push_pin_outlined,
-    Icons.wb_sunny_outlined,
+    AppIcons.lightbulbOutline,
+    AppIcons.edit,
+    AppIcons.favoriteBorder,
+    AppIcons.starBorder,
+    AppIcons.cloud,
+    AppIcons.localFlorist,
+    AppIcons.bookmarkBorder,
+    AppIcons.musicNote,
+    AppIcons.pushPin,
+    AppIcons.wbSunny,
   ];
-  static const _riyaGlyphs = [
-    Icons.auto_awesome_outlined,
-    Icons.chat_bubble_outline_rounded,
-    Icons.star_border_rounded,
-    Icons.nightlight_outlined,
-    Icons.favorite_border_rounded,
-    Icons.bolt_outlined,
-    Icons.question_answer_outlined,
-    Icons.emoji_objects_outlined,
+  static const _thingsGlyphs = [
+    AppIcons.checkCircleOutline,
+    AppIcons.calendarToday,
+    AppIcons.schedule,
+    AppIcons.starBorder,
+    AppIcons.flag,
+    AppIcons.timer,
+    AppIcons.checklist,
+    AppIcons.event,
   ];
-
   @override
   void paint(Canvas canvas, Size size) {
     void cloud(Color c, Offset center, double r, double a) {
@@ -105,6 +118,92 @@ class _BackdropPainter extends CustomPainter {
 
     final w = size.width, h = size.height;
     final a = dark ? .10 : .26;
+    // Buddy: a soft sky room. Sky light from the top, a breath of mint on
+    // the left and warm peach low down; quiet enough to read over.
+    if (tone == BackdropTone.buddy) {
+      cloud(
+        dark ? BuddyPalette.darkGlowSky : BuddyPalette.glowSky,
+        Offset(w * .92, h * .04),
+        w * .95,
+        dark ? .16 : .30,
+      );
+      cloud(
+        dark ? BuddyPalette.darkGlowMint : BuddyPalette.glowMint,
+        Offset(-w * .05, h * .4),
+        w * .8,
+        dark ? .12 : .22,
+      );
+      cloud(
+        dark ? BuddyPalette.darkGlowPeach : BuddyPalette.glowPeach,
+        Offset(w * .85, h * .9),
+        w * .85,
+        dark ? .10 : .24,
+      );
+      return;
+    }
+    // Home: a white-to-sky blend with two soft glows (sky and aqua), no
+    // doodle, nothing loud behind the text.
+    if (tone == BackdropTone.home) {
+      cloud(
+        CalmBluePalette.homeGlowSky,
+        Offset(w * .95, h * .04),
+        w * .95,
+        dark ? .08 : .55,
+      );
+      cloud(
+        CalmBluePalette.homeGlowAqua,
+        Offset(-w * .05, h * .42),
+        w * .85,
+        dark ? .05 : .45,
+      );
+      return;
+    }
+    if (tone == BackdropTone.calm) {
+      cloud(
+        CalmBluePalette.calmGlowSky,
+        Offset(w * .95, h * .02),
+        w * .9,
+        dark ? .06 : .45,
+      );
+      cloud(
+        CalmBluePalette.calmGlowWarm,
+        Offset(w * .02, h * .6),
+        w * .8,
+        dark ? .03 : .3,
+      );
+      return;
+    }
+    if (tone == BackdropTone.care) {
+      cloud(
+        CalmBluePalette.careGlowRose,
+        Offset(w * .92, h * .02),
+        w * .9,
+        dark ? .06 : .5,
+      );
+      cloud(
+        CalmBluePalette.careGlowPeach,
+        Offset(w * .05, h * .58),
+        w * .8,
+        dark ? .04 : .35,
+      );
+      return;
+    }
+    // Money: a mint glow at the top and a faint warm one lower down.
+    if (tone == BackdropTone.money) {
+      cloud(
+        CalmBluePalette.moneyGlowMint,
+        Offset(w * .9, h * .02),
+        w * .9,
+        dark ? .07 : .5,
+      );
+      cloud(
+        CalmBluePalette.moneyGlowGold,
+        Offset(w * .05, h * .55),
+        w * .8,
+        dark ? .04 : .35,
+      );
+      return;
+    }
     final (cloudA, cloudB) = switch (tone) {
       BackdropTone.home => (
         CalmBluePalette.cloudBlue,
@@ -118,18 +217,32 @@ class _BackdropPainter extends CustomPainter {
         CalmBluePalette.riyaCloudA,
         CalmBluePalette.riyaCloudB,
       ),
+      BackdropTone.things ||
+      BackdropTone.money ||
+      BackdropTone.calm ||
+      BackdropTone.care ||
+      BackdropTone.buddy => (
+        CalmBluePalette.thingsCloudA,
+        CalmBluePalette.thingsCloudB,
+      ),
     };
     cloud(cloudA, Offset(w * .9, h * .1), w * .8, a);
     cloud(cloudB, Offset(w * .05, h * .6), w * .7, a * .8);
 
-    if (tone == BackdropTone.home) return;
+    // Only Mind and Things wear the doodle; Riya and the rest stay plain.
+    if (tone != BackdropTone.mind && tone != BackdropTone.things) return;
     final ink = switch (tone) {
       BackdropTone.mind =>
         dark ? CalmBluePalette.mindDoodleDark : CalmBluePalette.mindDoodleLight,
       _ =>
-        dark ? CalmBluePalette.riyaDoodleDark : CalmBluePalette.riyaDoodleLight,
+        dark
+            ? CalmBluePalette.thingsDoodleDark
+            : CalmBluePalette.thingsDoodleLight,
     };
-    final glyphs = tone == BackdropTone.mind ? _mindGlyphs : _riyaGlyphs;
+    final glyphs = switch (tone) {
+      BackdropTone.mind => _mindGlyphs,
+      _ => _thingsGlyphs,
+    };
     const cell = 64.0;
     var i = 0;
     for (var y = 18.0; y < h; y += cell) {

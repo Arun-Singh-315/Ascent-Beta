@@ -293,7 +293,7 @@ void main() {
     );
     expect((await db.taskDao.getTaskById(task))!.actualCompletedDate, isNull);
   });
-  test('Elapsed timer time cannot record a medicine dose as taken', () async {
+  test('Timer time on an old dose mirror cannot mark the dose taken', () async {
     final medicine = await MedicineService(db, syncAlerts: false).addMedicine(
       name: 'Recorded schedule',
       dosage: 'User dose',
@@ -303,16 +303,19 @@ void main() {
     );
     final dose =
         (await db.medicineDao.watchLogsForMedicine(medicine).first).single;
-    await db.taskDao.updateTask(
-      TaskTableCompanion(
-        id: drift.Value(dose.linkedTaskId!),
+    // Only doses made before the occurrence engine have a mirror to-do.
+    final mirror = await db.taskDao.insertTask(
+      TaskTableCompanion.insert(
+        title: 'Recorded schedule (medicine) (User dose)',
         estimatedMinutes: const drift.Value(1),
       ),
     );
+    await (db.update(db.medicineLogTable)..where((l) => l.id.equals(dose.id)))
+        .write(MedicineLogTableCompanion(linkedTaskId: drift.Value(mirror)));
     final id = await db.timeSessionDao.startSession(
       label: 'Recorded schedule',
       categoryId: category,
-      linkedTaskId: dose.linkedTaskId,
+      linkedTaskId: mirror,
       startedAt: start,
     );
     expect(

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/utils/thought_format.dart';
 import '../../shared/utils/action_text.dart';
 import 'dart:convert';
 import 'package:drift/drift.dart' as drift;
@@ -198,7 +199,10 @@ class ThoughtActions {
                 : group
                       .asMap()
                       .entries
-                      .map((e) => '${e.key + 1}. ${e.value.content}')
+                      .map(
+                        (e) =>
+                            '${e.key + 1}. ${ThoughtFormat.plain(e.value.content)}',
+                      )
                       .join('\n');
             final finalTitle = title.length <= 300
                 ? title
@@ -248,7 +252,10 @@ class ThoughtActions {
         throw StateError('A selected note changed. Review the preview again.');
       }
     }
-    final text = (content ?? notes.map((n) => n.content).join('\n\n')).trim();
+    final text =
+        (content ??
+                notes.map((n) => ThoughtFormat.plain(n.content)).join('\n\n'))
+            .trim();
     if (text.isEmpty) throw ArgumentError('The merged note cannot be empty.');
     final id = await db.thoughtDao.insertThought(
       ThoughtTableCompanion.insert(content: text, isPinned: drift.Value(pin)),

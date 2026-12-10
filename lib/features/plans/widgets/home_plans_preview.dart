@@ -1,5 +1,6 @@
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,10 +14,10 @@ import 'plan_collection_detail.dart';
 import 'plan_collection_editor.dart';
 
 enum _PlanFilter {
-  all('All', Icons.auto_awesome_motion_rounded),
-  study('Study', Icons.school_rounded),
-  meal('Meal', Icons.restaurant_rounded),
-  routine('Routines', Icons.event_repeat_rounded);
+  all('All', AppIcons.autoAwesomeMotion),
+  study('Study', AppIcons.school),
+  meal('Meal', AppIcons.restaurant),
+  routine('Routines', AppIcons.eventRepeat);
 
   const _PlanFilter(this.label, this.icon);
   final String label;
@@ -72,7 +73,7 @@ class _HomePlansPreviewState extends ConsumerState<HomePlansPreview> {
   }
 
   void _openStudyPlanner() {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     showPlanCollectionEditor(
       context,
       initialText:
@@ -81,7 +82,7 @@ class _HomePlansPreviewState extends ConsumerState<HomePlansPreview> {
   }
 
   void _openMealPlanner() {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     showPlanCollectionEditor(
       context,
       dailyTimes: true,
@@ -98,7 +99,7 @@ class _HomePlansPreviewState extends ConsumerState<HomePlansPreview> {
       loading: () => const SizedBox.shrink(),
       error: (_, _) => TextButton.icon(
         onPressed: () => ref.invalidate(planCollectionsProvider),
-        icon: const Icon(Icons.refresh_rounded, size: 16),
+        icon: const Icon(AppIcons.refresh, size: 16),
         label: const Text('Retry plans'),
       ),
       data: (all) {
@@ -119,7 +120,7 @@ class _HomePlansPreviewState extends ConsumerState<HomePlansPreview> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.calendar_month_outlined,
+                      AppIcons.calendarMonth,
                       size: 32,
                       color: c.textSecondary,
                     ),
@@ -156,7 +157,7 @@ class _HomePlansPreviewState extends ConsumerState<HomePlansPreview> {
                         minimumSize: const Size(140, 44),
                       ),
                       onPressed: () => showPlanCollectionEditor(context),
-                      icon: const Icon(Icons.add_rounded, size: 18),
+                      icon: const Icon(AppIcons.add, size: 18),
                       label: const Text('Create a plan'),
                     ),
                   ],
@@ -218,7 +219,7 @@ class _HomePlansPreviewState extends ConsumerState<HomePlansPreview> {
 
     return SectionCard(
       key: const ValueKey('home_plans_big_card'),
-      icon: Icons.event_repeat_outlined,
+      icon: AppIcons.eventRepeat,
       title: 'Plans & Routines',
       onOpen: () => context.push('/plans'),
       child: content,
@@ -232,13 +233,13 @@ class _HomePlansPreviewState extends ConsumerState<HomePlansPreview> {
       child: Row(
         children: [
           AppChip(
-            icon: Icons.school_outlined,
+            icon: AppIcons.school,
             label: 'Plan study',
             onTap: _openStudyPlanner,
           ),
           const SizedBox(width: 8),
           AppChip(
-            icon: Icons.restaurant_outlined,
+            icon: AppIcons.restaurant,
             label: 'Plan meals',
             onTap: _openMealPlanner,
           ),
@@ -275,11 +276,11 @@ class _PlanRow extends StatelessWidget {
       ),
       child: InkWell(
         onTap: () {
-          HapticFeedback.lightImpact();
+          AscentHaptics.lightImpact();
           onTap();
         },
         onLongPress: () {
-          HapticFeedback.mediumImpact();
+          AscentHaptics.mediumImpact();
           onLongPress();
         },
         child: Row(
@@ -320,7 +321,7 @@ class _PlanRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right, size: 20, color: c.textSecondary),
+            Icon(AppIcons.chevronRight, size: 20, color: c.textSecondary),
           ],
         ),
       ),

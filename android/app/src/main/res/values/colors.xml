@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#12243A</color>
+    <!-- Home-screen widgets: Calm Blue (CLAUDE.md §3.1), light. -->
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_recessed">#E8EDF3</color>
+    <color name="widget_label">#1A2332</color>
+    <color name="widget_label_secondary">#4A5668</color>
+    <color name="widget_label_tertiary">#5B677C</color>
+    <color name="widget_action">#2F68C8</color>
+    <color name="widget_action_fill">#2F68C8</color>
+    <color name="widget_on_action">#FFFFFF</color>
+    <color name="widget_action_tint">#E6EEF9</color>
+    <color name="widget_warning">#B7731F</color>
+    <color name="widget_danger">#C0392F</color>
+    <color name="widget_success">#2E8B57</color>
+    <color name="widget_water">#3A9CC9</color>
 </resources>

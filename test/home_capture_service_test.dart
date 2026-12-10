@@ -65,8 +65,13 @@ void main() {
       ).scheduledIntent,
       isFalse,
     );
+    // A clear time with no day means today (the next one still ahead).
     expect(
       HomeCaptureProposal.parse('Remind me to call at 7 pm', now).at,
+      DateTime(2030, 10, 16, 19),
+    );
+    expect(
+      HomeCaptureProposal.parse('Remind me next friday at 7 pm', now).at,
       isNull,
     );
     expect(

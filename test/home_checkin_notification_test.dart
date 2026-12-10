@@ -51,7 +51,7 @@ void main() {
         expect(requests, hasLength(2));
         expect(
           requests.first['payload'],
-          '/today?task=${plan.reminder.linkedTaskId}',
+          '/things?focus=${plan.reminder.linkedTaskId}',
         );
         final check = requests.last;
         expect(

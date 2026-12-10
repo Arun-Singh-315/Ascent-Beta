@@ -1,14 +1,14 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
+import '../../shared/widgets/thought_format_bar.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
-import '../../shared/widgets/note_list_button.dart';
 import '../../shared/utils/smart_list_input_formatter.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/app_text_field.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,7 +89,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
     {
       'key': 'thought',
       'label': 'Note',
-      'icon': Icons.edit_note_rounded,
+      'icon': AppIcons.editNote,
       'color': AppPalette.colorFF6E8565,
     },
   ];
@@ -191,7 +191,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
   }
 
   void _cyclePrompt() {
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     setState(() {
       final rand = Random();
       _activePrompt = _prompts[rand.nextInt(_prompts.length)];
@@ -205,11 +205,11 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
     final text = _contentController.text.trim();
     if (text.isEmpty) {
       setState(() => _saveError = 'Thought cannot be left empty');
-      HapticFeedback.lightImpact();
+      AscentHaptics.lightImpact();
       return;
     }
 
-    HapticFeedback.mediumImpact();
+    AscentHaptics.mediumImpact();
     setState(() {
       _isSaving = true;
       _saveError = null;
@@ -305,7 +305,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                       ),
                     ),
                     child: Icon(
-                      Icons.edit_note_rounded,
+                      AppIcons.editNote,
                       color: context.accentPrimary,
                       size: 20,
                     ),
@@ -336,9 +336,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                   ),
                   IconButton(
                     icon: Icon(
-                      _isPinned
-                          ? Icons.push_pin_rounded
-                          : Icons.push_pin_outlined,
+                      _isPinned ? AppIcons.pushPin : AppIcons.pushPin,
                       color: _isPinned
                           ? context.accentPrimary
                           : context.textMuted,
@@ -346,7 +344,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                     ),
                     tooltip: 'Pin to top',
                     onPressed: () {
-                      HapticFeedback.lightImpact();
+                      AscentHaptics.lightImpact();
                       setState(() => _isPinned = !_isPinned);
                     },
                   ),
@@ -372,7 +370,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                   child: Row(
                     children: [
                       Icon(
-                        Icons.auto_awesome_rounded,
+                        AppIcons.autoAwesome,
                         size: 15,
                         color: context.accentPrimary,
                       ),
@@ -390,7 +388,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                         ),
                       ),
                       Icon(
-                        Icons.refresh_rounded,
+                        AppIcons.refresh,
                         size: 14,
                         color: context.textMuted,
                       ),
@@ -425,36 +423,12 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
 
               const SizedBox(height: 18),
 
-              Wrap(
-                spacing: AppSpace.s8,
-                runSpacing: AppSpace.s8,
-                children: [
-                  AscentButton.tonal(
-                    key: const ValueKey('thought_add_checklist'),
-                    label: 'Checklist item',
-                    icon: Icons.checklist_rounded,
-                    compact: true,
-                    onPressed: _isSaving
-                        ? null
-                        : () {
-                            AscentComposer.insertChecklistItem(
-                              _contentController,
-                            );
-                            _contentFocus.requestFocus();
-                          },
-                  ),
-                  AscentButton.secondary(
-                    key: const ValueKey('thought_add_bullet'),
-                    label: 'Bullet',
-                    icon: Icons.format_list_bulleted_rounded,
-                    onPressed: _isSaving
-                        ? null
-                        : () {
-                            NoteListButton.insertNextItem(_contentController);
-                            _contentFocus.requestFocus();
-                          },
-                  ),
-                ],
+              // Bullet, checklist, highlight, bold and heading, right
+              // under the text.
+              ThoughtFormatBar(
+                controller: _contentController,
+                focusNode: _contentFocus,
+                enabled: !_isSaving,
               ),
               const SizedBox(height: 18),
 
@@ -467,8 +441,8 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                     : (_isPinned ? 'Pin to Wall (Pinned)' : 'Pin to Mindspace'),
                 expanded: true,
                 icon: widget.existingThought != null
-                    ? Icons.check_rounded
-                    : Icons.push_pin_rounded,
+                    ? AppIcons.check
+                    : AppIcons.pushPin,
                 onPressed: _isSaving ? null : _saveThought,
               ),
             ],

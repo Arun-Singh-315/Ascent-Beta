@@ -1,0 +1,1239 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
+import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
+import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/buddy_palette.dart';
+import '../../app/theme/text_styles.dart';
+import '../../core/buddy/buddy_agent.dart';
+import '../../core/buddy/buddy_key.dart';
+import '../../core/buddy/buddy_tools.dart';
+import '../../core/buddy/buddy_plan.dart';
+import '../../core/buddy/buddy_plan_writer.dart';
+import '../../core/buddy/buddy_plans.dart';
+import '../../core/buddy/buddy_pulse.dart';
+import '../../core/buddy/claude_client.dart';
+import '../../app/router.dart' show AscentRoutes;
+import 'package:go_router/go_router.dart';
+import '../../core/buddy/buddy_answer.dart';
+import '../../core/buddy/buddy_phone_session.dart';
+import '../../core/buddy/day_state.dart';
+import 'day_check.dart';
+import '../../core/buddy/local_planner.dart';
+import '../../core/buddy/plan_record.dart';
+import '../../core/providers/database_provider.dart';
+import '../../core/providers/habit_provider.dart';
+import '../../core/providers/settings_provider.dart';
+import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
+import '../../shared/widgets/ascent_button.dart';
+import '../../shared/widgets/ascent_composer.dart';
+import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/live_rotator.dart';
+import 'buddy_look.dart';
+import 'buddy_plan_views.dart';
+import 'your_plans_screen.dart';
+import 'buddy_pulse_card.dart';
+import 'buddy_quick_add.dart';
+
+/// Your buddy: an AI (with your own key) that reads your Ascent data, plans
+/// with you and remembers what matters. Plans arrive as cards you Apply;
+/// nothing changes until you tap.
+class BuddyScreen extends ConsumerStatefulWidget {
+  const BuddyScreen({super.key, this.prompt});
+
+  /// Sent as soon as the buddy is ready (e.g. "Plan my day").
+  final String? prompt;
+
+  @override
+  ConsumerState<BuddyScreen> createState() => _BuddyScreenState();
+}
+
+class _BuddyScreenState extends ConsumerState<BuddyScreen> {
+  final _input = TextEditingController();
+  final _scroll = ScrollController();
+  bool _busy = false;
+  BuddyError? _error;
+  bool _sentInitial = false;
+
+  /// The on-phone conversation (no key, or offline). It lives outside this
+  /// screen, so going back or switching tabs keeps the plan you're shaping.
+  late final BuddyPhoneSession _session = ref.read(buddyPhoneSessionProvider);
+  LocalPlanner? get _local => _session.planner;
+
+  /// No key: show the key form instead of on-phone planning.
+  bool _showConnect = false;
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _session.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _session.removeListener(_changed);
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (_scroll.hasClients) {
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  });
+
+  Future<void> _send(BuddyConversation c, String text) async {
+    if (text.trim().isEmpty || _busy) return;
+    // "Down with fever" clears the day first, then Buddy answers.
+    if (feelingIn(text) case final kind?) {
+      await takeDayOff(context, kind);
+      if (!mounted) return;
+    }
+    AscentHaptics.lightImpact();
+    _input.clear();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    _toEnd();
+    try {
+      await c.send(text);
+    } on BuddyError catch (e) {
+      _error = e;
+    } catch (_) {
+      _error = const BuddyFailed('Something went wrong. Try again.');
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _toEnd();
+  }
+
+  /// Starts planning on the phone for [request].
+  void _startLocal(String request) {
+    final pulse = ref.read(buddyPulseProvider).value;
+    final now = DateTime.now();
+    _error = null;
+    _session.start(
+      LocalPlanner(
+        now: now,
+        request: request,
+        suggestions: [for (final p in ref.read(learnedPhrasesProvider)) p.text],
+        lengths: ref.read(buddyUsualLengthsProvider).value ?? const {},
+        busy: [
+          for (final t in pulse?.today ?? const <PulseTask>[])
+            if (!t.done && t.at != null)
+              (t.at!, t.at!.add(Duration(minutes: t.length))),
+        ],
+      ),
+    );
+    _toEnd();
+  }
+
+  /// On the phone: a plan request starts planning; anything else is a quick
+  /// command added straight away ("call mom at 6", "spent 250 on lunch"),
+  /// through the same capture as Home's +, with Undo.
+  Future<void> _phoneSay(String text) async {
+    final said = text.trim();
+    if (said.isEmpty) return;
+    _input.clear();
+    if (buddyPlanAsk.hasMatch(said)) {
+      _startLocal(said);
+      return;
+    }
+    AscentHaptics.lightImpact();
+    _session.say(BuddyTurn.user(said));
+    _toEnd();
+    if (feelingIn(said) case final kind?) {
+      final row = await takeDayOff(context, kind);
+      if (!mounted) return;
+      _session.say(
+        BuddyTurn.assistant(
+          '**${restTitle(kind, ref.read(userProfileStreamProvider).value?.name ?? '')}**'
+          '\n\n${restDetail(kind, row.movedTasks.length)} '
+          'Tell me on Home when you feel better and I’ll replan.',
+        ),
+      );
+      _toEnd();
+      return;
+    }
+    if (isBuddyQuestion(said)) {
+      // On the phone, Buddy answers about today; it never files a question
+      // away as a thought.
+      final pulse = await ref.read(buddyPulseProvider.future);
+      if (!mounted) return;
+      final answer = buddyAnswer(pulse, said);
+      _session.say(
+        BuddyTurn.assistant(
+          answer == null
+              ? 'On the phone I can answer about your day: what’s next, '
+                    'what’s left, what slipped, water, medicine and free '
+                    'time. Add a Claude key for anything else.'
+              : [
+                  '**${answer.text}**',
+                  if (answer.detail != null) answer.detail!,
+                ].join('\n\n'),
+        ),
+      );
+      _toEnd();
+      return;
+    }
+    try {
+      final receipt = await buddyQuickAdd(ref, said);
+      if (!mounted) return;
+      final lines = [
+        for (final i in receipt.items) '**${i.title}** → ${i.destination}',
+      ];
+      _session.say(BuddyTurn.assistant('Done.\n\n${lines.join('\n\n')}'));
+      final n = receipt.items.length;
+      AscentSnackBar.undo(
+        context,
+        message: 'Added $n ${n == 1 ? 'thing' : 'things'}',
+        onUndo: () async {
+          await buddyQuickUndo(ref, receipt);
+          _session.say(const BuddyTurn.assistant('Undone.'));
+        },
+      );
+    } on ArgumentError catch (e) {
+      _session.say(BuddyTurn.assistant('${e.message}'));
+    } catch (_) {
+      _session.say(
+        const BuddyTurn.assistant('I couldn’t add that. Nothing changed.'),
+      );
+    }
+    _toEnd();
+  }
+
+  void _answerLocal(String text) {
+    if (text.trim().isEmpty) return;
+    AscentHaptics.lightImpact();
+    _input.clear();
+    _local!.answer(text);
+    _session.touch();
+    _toEnd();
+  }
+
+  Future<void> _applyLocal(Map<String, dynamic> plan, String id) async {
+    AscentHaptics.lightImpact();
+    final writer = BuddyPlanWriter(ref.read(databaseProvider));
+    final receipt = await writer.add(plan);
+    if (!mounted) return;
+    ref.invalidate(buddyUsualLengthsProvider);
+    _session.markAdded(id, receipt);
+    final n = BuddyPlanWriter.count(receipt);
+    AscentSnackBar.undo(
+      context,
+      message: 'Added $n ${n == 1 ? 'thing' : 'things'} to your day',
+      onUndo: () async {
+        await writer.remove(receipt);
+        _session.unmarkAdded(id);
+      },
+    );
+  }
+
+  Future<void> _menu(BuddyConversation c) async {
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Buddy',
+      actions: const [
+        AscentAction('new', 'New conversation', AppIcons.refresh),
+        AscentAction('key', 'Change API key', AppIcons.key),
+        AscentAction(
+          'remove',
+          'Remove API key',
+          AppIcons.deleteOutline,
+          destructive: true,
+        ),
+      ],
+    );
+    if (!mounted || pick == null) return;
+    switch (pick) {
+      case 'new':
+        await c.reset();
+        setState(() => _error = null);
+      case 'key':
+      case 'remove':
+        await ref.read(buddyKeyStoreProvider).clear();
+        ref.invalidate(buddyConversationProvider);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      BuddyLook(child: Builder(builder: _page));
+
+  Widget _page(BuildContext context) {
+    final t = context.tokens;
+    final name = ref.watch(assistantNameProvider);
+    final conv = ref.watch(buddyConversationProvider);
+    // Loaded ahead, so on-phone plans use the lengths they usually pick.
+    ref.watch(buddyUsualLengthsProvider);
+    final c = conv.value;
+    if (!conv.isLoading && widget.prompt != null && !_sentInitial) {
+      _sentInitial = true;
+      final prompt = widget.prompt!;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => c != null ? _send(c, prompt) : _phoneSay(prompt),
+      );
+    }
+    return AscentScaffold(
+      title: name,
+      subtitle: _local != null || c == null
+          ? 'Planning on your phone'
+          : 'Your buddy',
+      backgroundColor: Colors.transparent,
+      actions: [
+        AscentButton.icon(
+          key: const ValueKey('buddy_plans'),
+          icon: AppIcons.eventNote,
+          tooltip: 'Your plans',
+          onPressed: () => context.push(yourPlansRoute),
+        ),
+        AscentButton.icon(
+          key: const ValueKey('buddy_commands'),
+          icon: AppIcons.bolt,
+          tooltip: 'Quick commands',
+          onPressed: () => context.push(AscentRoutes.quickCommands),
+        ),
+        if (_local != null)
+          AscentButton.icon(
+            key: const ValueKey('buddy_local_close'),
+            icon: AppIcons.close,
+            tooltip: 'End this plan',
+            onPressed: _endLocal,
+          )
+        else if (c != null) ...[
+          AscentButton.icon(
+            key: const ValueKey('buddy_memory'),
+            icon: AppIcons.psychology,
+            tooltip: 'What $name remembers',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => BuddyLook(
+                  child: _MemoryPage(name: name, memory: c.memory),
+                ),
+              ),
+            ),
+          ),
+          AscentButton.icon(
+            key: const ValueKey('buddy_menu'),
+            icon: AppIcons.moreHoriz,
+            tooltip: 'More',
+            onPressed: () => _menu(c),
+          ),
+        ],
+      ],
+      body: conv.isLoading && c == null
+          ? const Center(child: CupertinoActivityIndicator())
+          : _local != null
+          ? _localChat(name, t)
+          : c == null && _showConnect
+          ? _Connect(name: name)
+          : c == null
+          ? Column(
+              children: [
+                Expanded(
+                  child: _PhoneWelcome(
+                    name: name,
+                    turns: _session.turns,
+                    scroll: _scroll,
+                    onPick: _startLocal,
+                    onConnect: () => setState(() => _showConnect = true),
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    child: AscentComposer(
+                      controller: _input,
+                      edge: BuddyPalette.mark,
+                      hint: 'Plan my day, or call mom at 6…',
+                      onSend: _phoneSay,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              children: [
+                if (_latestPlan(c.turns) case final BuddyTurn plan)
+                  BuddyPlanSteps(
+                    step: c.isApplied(plan.planId!)
+                        ? 2
+                        : plan.ready
+                        ? 1
+                        : 0,
+                  ),
+                if (_draft(c) case final Map<String, dynamic> draft)
+                  BuddyDraftBar(plan: draft),
+                Expanded(child: _chat(c, name, t)),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    child: AscentComposer(
+                      controller: _input,
+                      edge: BuddyPalette.mark,
+                      hint: 'Ask $name or say what to plan…',
+                      busy: _busy,
+                      onSend: (text) => _send(c, text),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  /// The newest plan Buddy is building (re-plans are separate cards).
+  static BuddyTurn? _latestPlan(List<BuddyTurn> turns) {
+    for (final t in turns.reversed) {
+      if (t.role == 'plan' && t.plan?['replan'] != true) return t;
+    }
+    return null;
+  }
+
+  /// Plans already shown morphing in, so they don't morph again.
+  final _morphed = <String>{};
+
+  /// A plan turn as the chat shows it. Re-plans and added plans are cards;
+  /// the newest plan is the living card (morphing from the version before
+  /// it the first time); earlier versions are small pills you can go back
+  /// to; a draft still taking shape shows only in the bar above the chat.
+  Widget _planTurn(
+    List<BuddyTurn> turns,
+    BuddyTurn turn, {
+    required bool Function(String id) isApplied,
+    required ValueChanged<Map<String, dynamic>> onChanged,
+    required VoidCallback onApply,
+  }) {
+    final plan = turn.plan!;
+    final id = turn.planId!;
+    if (plan['replan'] == true) {
+      return BuddyPlanCard(
+        key: ValueKey('buddy_plan_$id'),
+        plan: plan,
+        applied: isApplied(id),
+        onApply: onApply,
+      );
+    }
+    final plans = [
+      for (final t in turns)
+        if (t.role == 'plan' && t.plan?['replan'] != true) t,
+    ];
+    // Drafts on the way don't count as versions; only the newest shows.
+    final versions = [
+      for (final t in plans)
+        if (t.ready || identical(t, plans.last)) t,
+    ];
+    final n = versions.indexWhere((t) => t.planId == id);
+    if (n < 0) return const SizedBox.shrink();
+    final latest = identical(versions.last, turn) || versions.last.planId == id;
+    if (isApplied(id)) {
+      return BuddyPlanCard(
+        key: ValueKey('buddy_plan_$id'),
+        plan: plan,
+        applied: true,
+        version: n + 1,
+        onApply: onApply,
+      );
+    }
+    if (!latest) {
+      return BuddyPlanPill(
+        key: ValueKey('buddy_pill_$id'),
+        plan: plan,
+        version: n + 1,
+        onRestore: () =>
+            onChanged({...plan, 'ready': true, 'change': 'Back to v${n + 1}'}),
+      );
+    }
+    if (!turn.ready) return const SizedBox.shrink();
+    final previous = n > 0 && _morphed.add(id) ? versions[n - 1].plan : null;
+    return BuddyPlanCard(
+      key: ValueKey('buddy_plan_$id'),
+      plan: plan,
+      applied: false,
+      previous: previous,
+      version: versions.length > 1 || plan['change'] != null ? n + 1 : null,
+      onChanged: onChanged,
+      onApply: onApply,
+    );
+  }
+
+  /// The plan still taking shape, shown pinned above the chat.
+  Map<String, dynamic>? _draft(BuddyConversation c) {
+    final latest = _latestPlan(c.turns);
+    if (latest == null || latest.ready || c.isApplied(latest.planId!)) {
+      return null;
+    }
+    return latest.plan;
+  }
+
+  Future<void> _apply(BuddyConversation c, BuddyTurn turn) async {
+    AscentHaptics.lightImpact();
+    final n = await c.apply(turn.planId!, turn.plan!);
+    if (!mounted) return;
+    ref.invalidate(buddyUsualLengthsProvider);
+    setState(() {});
+    AscentSnackBar.undo(
+      context,
+      message: turn.plan!['replan'] == true
+          ? 'Moved $n ${n == 1 ? 'to-do' : 'to-dos'}'
+          : 'Added $n ${n == 1 ? 'thing' : 'things'} to your day',
+      onUndo: () async {
+        await c.undo(turn.planId!);
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
+  /// A tap answer. Quick changes ("Start 30 min later", "Lighter"…) change
+  /// the times on the living card at once; anything else is said to Buddy.
+  Future<void> _pick(BuddyConversation c, String r) async {
+    final latest = _latestPlan(c.turns);
+    if (latest != null && latest.ready && !c.isApplied(latest.planId!)) {
+      if (planTweaked(latest.plan!, r) case final tweaked?) {
+        await c.editPlan(latest.planId!, tweaked);
+        if (mounted) setState(() {});
+        return;
+      }
+    }
+    await _send(c, r);
+  }
+
+  /// What's next once a plan is in your day.
+  Widget _afterAdd({
+    required String? plan,
+    required VoidCallback onPlanTomorrow,
+    required VoidCallback onNewPlan,
+  }) => BuddyAfterAdd(
+    onSeePlan: plan == null ? null : () => context.push(planRoute(plan)),
+    onSeeDay: () => context.go(AscentRoutes.things),
+    onPlanTomorrow: onPlanTomorrow,
+    onNewPlan: onNewPlan,
+    onHome: () => context.go(AscentRoutes.home),
+  );
+
+  /// Ends the on-phone plan, with Undo so a stray tap loses nothing.
+  void _endLocal() {
+    final was = _session.planner;
+    if (was == null) return;
+    _session.end();
+    AscentSnackBar.undo(
+      context,
+      message: 'Plan closed',
+      onUndo: () => _session.start(was),
+    );
+  }
+
+  /// What the person last typed, to carry into on-phone planning.
+  static String? _lastAsked(BuddyConversation c) {
+    for (final t in c.turns.reversed) {
+      if (t.role == 'user') return t.text;
+    }
+    return null;
+  }
+
+  Widget _localChat(String name, AscentTokens t) {
+    final local = _local!;
+    final turns = local.turns;
+    final last = turns.lastWhere((x) => x.role != 'plan');
+    final added = _session.added.containsKey(local.planId);
+    return Column(
+      children: [
+        BuddyPlanSteps(
+          step: local.plan == null
+              ? 0
+              : added
+              ? 2
+              : 1,
+        ),
+        if (!local.ready && local.plan != null)
+          BuddyDraftBar(plan: local.plan!),
+        Expanded(
+          child: ListView(
+            key: const ValueKey('buddy_local_chat'),
+            controller: _scroll,
+            physics: const BouncingScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            children: [
+              for (final turn in turns)
+                switch (turn.role) {
+                  'user' => _UserBubble(text: turn.text),
+                  'plan' => _planTurn(
+                    turns,
+                    turn,
+                    isApplied: _session.added.containsKey,
+                    onChanged: (plan) {
+                      local.edit(plan);
+                      _session.touch();
+                    },
+                    onApply: () => _applyLocal(turn.plan!, turn.planId!),
+                  ),
+                  _ => _Reply(text: turn.text),
+                },
+              if (added)
+                _afterAdd(
+                  plan: switch (_session.added[_session.lastAdded]) {
+                    {'plan': final String id} => id,
+                    _ => null,
+                  },
+                  onPlanTomorrow: () => _startLocal('Plan tomorrow'),
+                  onNewPlan: _session.end,
+                )
+              else if (last.role == 'assistant' && last.replies.isNotEmpty)
+                BuddyQuickReplies(replies: last.replies, onPick: _answerLocal),
+            ],
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+            child: AscentComposer(
+              controller: _input,
+              hint: local.ready
+                  ? 'Move gym to 7, drop dsa, add read 20m…'
+                  : 'Gym 45m, call mom at 7…',
+              onSend: _answerLocal,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _chat(BuddyConversation c, String name, AscentTokens t) {
+    final turns = c.turns;
+    final latest = _latestPlan(turns);
+    final last = turns.isEmpty ? null : turns.last;
+    final children = <Widget>[
+      BuddyPulseCard(onPlan: () => _send(c, 'Plan my day')),
+      if (turns.isEmpty) _Welcome(name: name, onPick: (p) => _send(c, p)),
+      for (final turn in turns)
+        switch (turn.role) {
+          'user' => _UserBubble(text: turn.text),
+          'plan' => _planTurn(
+            turns,
+            turn,
+            isApplied: c.isApplied,
+            onChanged: (plan) async {
+              await c.editPlan(latest!.planId!, plan);
+              if (mounted) setState(() {});
+            },
+            onApply: () => _apply(c, turn),
+          ),
+          _ => _Reply(text: turn.text),
+        },
+      if (!_busy && latest != null && c.isApplied(latest.planId!))
+        _afterAdd(
+          plan: c.savedPlan(latest.planId!),
+          onPlanTomorrow: () => _send(c, 'Plan tomorrow'),
+          onNewPlan: () async {
+            await c.reset();
+            if (mounted) setState(() => _error = null);
+          },
+        )
+      else if (!_busy &&
+          last != null &&
+          last.role == 'assistant' &&
+          last.replies.isNotEmpty)
+        BuddyQuickReplies(replies: last.replies, onPick: (r) => _pick(c, r))
+      else if (!_busy &&
+          latest != null &&
+          latest.ready &&
+          identical(last, latest))
+        // A fresh plan always offers the quick changes, applied on the card.
+        BuddyQuickReplies(
+          replies: const [planTweakLater, planTweakBreak, planTweakLighter],
+          onPick: (r) => _pick(c, r),
+        ),
+      if (_busy)
+        Padding(
+          key: const ValueKey('buddy_thinking'),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: [
+              const CupertinoActivityIndicator(radius: 8),
+              const SizedBox(width: 10),
+              Text(
+                '$name is looking at your days…',
+                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+              ),
+            ],
+          ),
+        ),
+      if (!_busy && c.lastStop == 'refusal')
+        _Note(text: 'I can’t help with that one. Try asking another way.'),
+      if (!_busy && c.lastStop == 'max_tokens')
+        _Note(text: 'That answer got long and was cut short. Ask me to go on.'),
+      if (_error != null) _Note(text: _error!.message, danger: true),
+      if (_error is BuddyOffline)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: AscentButton.tonal(
+              key: const ValueKey('buddy_plan_on_phone'),
+              compact: true,
+              icon: AppIcons.eventNote,
+              label: 'Plan on my phone instead',
+              onPressed: () => _startLocal(_lastAsked(c) ?? 'Plan my day'),
+            ),
+          ),
+        ),
+    ];
+    return ListView(
+      key: const ValueKey('buddy_chat'),
+      controller: _scroll,
+      physics: const BouncingScrollPhysics(),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      children: children,
+    );
+  }
+}
+
+/// No key: Buddy still plans, on the phone. A key is an optional upgrade.
+class _PhoneWelcome extends StatelessWidget {
+  const _PhoneWelcome({
+    required this.name,
+    required this.turns,
+    required this.scroll,
+    required this.onPick,
+    required this.onConnect,
+  });
+  final String name;
+  final List<BuddyTurn> turns;
+  final ScrollController scroll;
+  final ValueChanged<String> onPick;
+  final VoidCallback onConnect;
+
+  static const _starters = [
+    (AppIcons.wbSunny, 'Plan my day'),
+    (AppIcons.nightsStay, 'Plan my evening'),
+    (AppIcons.calendarToday, 'Plan tomorrow'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ListView(
+      key: const ValueKey('buddy_phone_welcome'),
+      controller: scroll,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        BuddyPulseCard(onPlan: () => onPick('Plan my day')),
+        const SizedBox(height: 12),
+        Text(
+          'Hey, I’m $name.',
+          style: AscentTextStyles.greeting.copyWith(color: t.label),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Tell me what has to happen and I’ll fit it into your free time, '
+          'or just say what to add: “call mom at 6”, “spent 250 on lunch”. '
+          'This works right here on your phone, even offline.',
+          style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
+        ),
+        const _RecordStrip(),
+        const SizedBox(height: 16),
+        for (final (icon, label) in _starters)
+          _Starter(icon: icon, label: label, onTap: () => onPick(label)),
+        const BuddyHowItWorks(),
+        const SizedBox(height: 16),
+        Text(
+          'Want me to also chat, remember things and plan whole weeks? '
+          'Connect your Claude key.',
+          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AscentButton.ghost(
+            key: const ValueKey('buddy_connect_open'),
+            compact: true,
+            icon: AppIcons.key,
+            label: 'Connect Claude',
+            onPressed: onConnect,
+          ),
+        ),
+        for (final turn in turns)
+          turn.role == 'user'
+              ? _UserBubble(text: turn.text)
+              : _Reply(text: turn.text),
+      ],
+    );
+  }
+}
+
+/// No key yet: what the buddy is, and where to paste the key.
+class _Connect extends ConsumerStatefulWidget {
+  const _Connect({required this.name});
+  final String name;
+
+  @override
+  ConsumerState<_Connect> createState() => _ConnectState();
+}
+
+class _ConnectState extends ConsumerState<_Connect> {
+  final _key = TextEditingController();
+  bool _show = false, _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _key.addListener(() => setState(() => _error = null));
+  }
+
+  @override
+  void dispose() {
+    _key.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final k = _key.text.trim();
+    if (!k.startsWith('sk-ant-') || k.length < 30) {
+      setState(() => _error = 'Paste the whole key; it starts with sk-ant-');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await ref.read(buddyKeyStoreProvider).save(k);
+      ref.invalidate(buddyConversationProvider);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Could not store the key safely on this phone.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    Widget point(IconData icon, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: t.action),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: AscentTextStyles.row.copyWith(color: t.label),
+            ),
+          ),
+        ],
+      ),
+    );
+    return ListView(
+      key: const ValueKey('buddy_connect'),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+      children: [
+        // Today's nudges work without a key or a connection.
+        const BuddyPulseCard(),
+        const SizedBox(height: 16),
+        Text(
+          'Make ${widget.name} your buddy',
+          style: AscentTextStyles.greeting.copyWith(color: t.label),
+        ),
+        const SizedBox(height: 14),
+        point(
+          AppIcons.checkCircleOutline,
+          'Plans your day, workouts, work and trips around what you already '
+          'have. You tap Apply; nothing changes on its own.',
+        ),
+        point(
+          AppIcons.psychology,
+          'Remembers your routine and goals, and you can see and edit '
+          'everything it remembers.',
+        ),
+        point(
+          AppIcons.lockOutline,
+          'Uses your own Anthropic key. Only what a question needs is sent; '
+          'the key is locked with this phone’s keystore.',
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Anthropic API key',
+          style: AscentTextStyles.meta.copyWith(
+            color: t.labelSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 6),
+        AppTextField(
+          key: const ValueKey('buddy_key_field'),
+          controller: _key,
+          hintText: 'sk-ant-…',
+          obscureText: !_show,
+          prefixIcon: const Icon(AppIcons.key, size: 20),
+          suffixIcon: IconButton(
+            tooltip: _show ? 'Hide key' : 'Show key',
+            icon: Icon(
+              _show ? AppIcons.visibilityOff : AppIcons.visibility,
+              size: 20,
+            ),
+            onPressed: () => setState(() => _show = !_show),
+          ),
+          onSubmitted: (_) => _save(),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
+            child: Text(
+              _error!,
+              style: AscentTextStyles.meta.copyWith(color: t.danger),
+            ),
+          ),
+        const SizedBox(height: 6),
+        Text(
+          'Create one at console.anthropic.com → API keys. Usage is billed '
+          'to your Anthropic account.',
+          style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+        ),
+        const SizedBox(height: 18),
+        AscentButton.primary(
+          key: const ValueKey('buddy_connect_save'),
+          label: 'Connect',
+          expanded: true,
+          loading: _saving,
+          onPressed: _saving ? null : _save,
+        ),
+      ],
+    );
+  }
+}
+
+class _Welcome extends StatelessWidget {
+  const _Welcome({required this.name, required this.onPick});
+  final String name;
+  final ValueChanged<String> onPick;
+
+  static const _starters = [
+    (AppIcons.wbSunny, 'Plan my day'),
+    (AppIcons.fitnessCenter, 'Plan my workouts this week'),
+    (AppIcons.flightTakeoff, 'Help me plan a trip'),
+    (AppIcons.barChart, 'How am I doing this week?'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Hey, I’m $name.',
+            style: AscentTextStyles.greeting.copyWith(color: t.label),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'I can see your things, reminders, medicine, water, focus, money '
+            'and trips. Tell me about your routine and goals and I’ll plan '
+            'around them.',
+            style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
+          ),
+          const _RecordStrip(),
+          const SizedBox(height: 16),
+          for (final (icon, label) in _starters)
+            _Starter(icon: icon, label: label, onTap: () => onPick(label)),
+          const BuddyHowItWorks(),
+        ],
+      ),
+    );
+  }
+}
+
+class _UserBubble extends StatelessWidget {
+  const _UserBubble({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        margin: const EdgeInsets.only(top: 12, left: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: t.actionFill,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          text,
+          style: AscentTextStyles.row.copyWith(color: t.onAction),
+        ),
+      ),
+    );
+  }
+}
+
+/// Buddy's answer: a see-through card with a clear border and a small
+/// name label, so it never floats loose on the sky.
+class _Reply extends ConsumerWidget {
+  const _Reply({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final base = AscentTextStyles.row.copyWith(color: t.label, height: 1.45);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, right: 32),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: t.separator),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const BuddyMark(size: 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    ref.watch(assistantNameProvider),
+                    style: AscentTextStyles.eyebrow.copyWith(
+                      color: t.labelSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              MarkdownBody(
+                data: text,
+                styleSheet: MarkdownStyleSheet(
+                  p: base,
+                  listBullet: base,
+                  strong: base.copyWith(fontWeight: FontWeight.w700),
+                  blockSpacing: 8,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note({required this.text, this.danger = false});
+  final String text;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      key: const ValueKey('buddy_note'),
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        text,
+        style: AscentTextStyles.meta.copyWith(
+          color: danger ? t.danger : t.labelSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+/// Everything the buddy remembers, each with a delete button.
+class _MemoryPage extends StatefulWidget {
+  const _MemoryPage({required this.name, required this.memory});
+  final String name;
+  final BuddyMemory memory;
+
+  @override
+  State<_MemoryPage> createState() => _MemoryPageState();
+}
+
+class _MemoryPageState extends State<_MemoryPage> {
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final facts = widget.memory.facts.reversed.toList();
+    return AscentScaffold(
+      title: 'What ${widget.name} remembers',
+      body: facts.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Nothing yet. Tell ${widget.name} about your routine, goals '
+                'or preferences and it will remember them here.',
+                style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
+              ),
+            )
+          : ListView(
+              key: const ValueKey('buddy_memory_list'),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                for (final f in facts)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: t.separator),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            f.text,
+                            style: AscentTextStyles.row.copyWith(
+                              color: t.label,
+                            ),
+                          ),
+                        ),
+                        AscentButton.icon(
+                          key: ValueKey('buddy_forget_${f.id}'),
+                          icon: AppIcons.deleteOutline,
+                          tooltip: 'Forget this',
+                          onPressed: () async {
+                            await widget.memory.remove(f.id);
+                            setState(() {});
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+/// One starter row: an icon, what to ask, and an arrow.
+class _Starter extends StatelessWidget {
+  const _Starter({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: t.surface,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: t.separator),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('buddy_start_$label'),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  Icon(icon, size: 20, color: t.action),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: AscentTextStyles.row.copyWith(color: t.label),
+                    ),
+                  ),
+                  Icon(AppIcons.arrowForward, size: 18, color: t.action),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How your plans with Buddy have been going, turning like a ticker:
+/// a streak, plans kept, your best time of day, what tends to slip.
+/// Hidden until there's a finished plan to learn from.
+class _RecordStrip extends ConsumerWidget {
+  const _RecordStrip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final lines = ref.watch(planRecordProvider).value?.lines ?? const [];
+    if (lines.isEmpty) return const SizedBox.shrink();
+    return Container(
+      key: const ValueKey('buddy_record'),
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: t.separator),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'YOUR RECORD',
+            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+          ),
+          const SizedBox(height: 8),
+          LiveRotator(
+            onOpen: (_) => context.push(yourPlansRoute),
+            children: [
+              for (final l in lines)
+                LiveFact(
+                  icon: AppIcons.insights,
+                  tint: t.warning,
+                  text: l,
+                  style: AscentTextStyles.label.copyWith(
+                    color: t.label,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

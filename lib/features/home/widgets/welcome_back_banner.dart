@@ -1,5 +1,7 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:async';
 
+import '../../../app/theme/calm_blue_palette.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:flutter/material.dart';
@@ -98,8 +100,8 @@ class _WelcomeBackBannerState extends State<WelcomeBackBanner>
               boxShadow: [
                 BoxShadow(
                   color: isDark
-                      ? Colors.black.withValues(alpha: 0.4)
-                      : Colors.black.withValues(alpha: 0.1),
+                      ? CalmBluePalette.darkShadow
+                      : CalmBluePalette.shadow,
                   blurRadius: 16,
                   offset: const Offset(0, 4),
                 ),
@@ -122,7 +124,7 @@ class _WelcomeBackBannerState extends State<WelcomeBackBanner>
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        Icons.wb_sunny_rounded,
+                        AppIcons.wbSunny,
                         color: context.accentSecondary,
                         size: 18,
                       ),
@@ -164,7 +166,7 @@ class _WelcomeBackBannerState extends State<WelcomeBackBanner>
                     const SizedBox(width: AppSpace.s8),
                     IconButton(
                       icon: Icon(
-                        Icons.close_rounded,
+                        AppIcons.close,
                         size: 16,
                         color: context.textMuted,
                       ),

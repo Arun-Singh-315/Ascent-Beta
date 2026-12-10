@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../app/theme/brand_palette.dart';
@@ -111,7 +112,7 @@ class CareBloom extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.favorite_rounded,
+                AppIcons.favorite,
                 size: size * .19,
                 color: g.inkSecondary,
               ),
@@ -246,7 +247,7 @@ class CareSectionHeading extends StatelessWidget {
   const CareSectionHeading(
     this.title, {
     super.key,
-    this.icon = Icons.favorite_border_rounded,
+    this.icon = AppIcons.favoriteBorder,
   });
   final String title;
   final IconData icon;
@@ -273,7 +274,7 @@ class CareSectionHeading extends StatelessWidget {
 }
 
 IconData careMedicineIcon(String type) => switch (type) {
-  'drops' || 'syrup' => Icons.water_drop_outlined,
-  'injection' => Icons.vaccines_outlined,
-  _ => Icons.medication_outlined,
+  'drops' || 'syrup' => AppIcons.waterDrop,
+  'injection' => AppIcons.vaccines,
+  _ => AppIcons.medication,
 };

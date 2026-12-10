@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 /// Four starter prompts for an empty chat, matched to the time of day
@@ -52,17 +53,17 @@ String assistantGreeting(DateTime now) {
 /// A small glyph for a suggestion tile, from the words it uses.
 IconData assistantSuggestionIcon(String title) {
   final t = title.toLowerCase();
-  if (t.contains('water')) return Icons.water_drop_outlined;
-  if (t.contains('timer') || t.contains('focus')) return Icons.timer_outlined;
-  if (t.contains('meal')) return Icons.restaurant_outlined;
+  if (t.contains('water')) return AppIcons.waterDrop;
+  if (t.contains('timer') || t.contains('focus')) return AppIcons.timer;
+  if (t.contains('meal')) return AppIcons.restaurant;
   if (t.contains('spend') || t.contains('money')) {
-    return Icons.account_balance_wallet_outlined;
+    return AppIcons.accountBalanceWallet;
   }
-  if (t.contains('remind')) return Icons.notifications_none_rounded;
-  if (t.contains('study')) return Icons.school_outlined;
-  if (t.contains('find') || t.contains('wrote')) return Icons.search_rounded;
+  if (t.contains('remind')) return AppIcons.notificationsNone;
+  if (t.contains('study')) return AppIcons.school;
+  if (t.contains('find') || t.contains('wrote')) return AppIcons.search;
   if (t.contains('task') || t.contains('agenda')) {
-    return Icons.checklist_rounded;
+    return AppIcons.checklist;
   }
-  return Icons.wb_sunny_outlined;
+  return AppIcons.wbSunny;
 }

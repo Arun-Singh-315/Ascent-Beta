@@ -137,7 +137,7 @@ class RiyaProductivityIntents {
         ['tasks', 'promises'].contains(result.entityType)) {
       _selectedId = result.entityId;
       _selectedType = result.entityType;
-    } else if (!result.route.startsWith('/today') &&
+    } else if (!result.route.startsWith('/things') &&
         !result.route.startsWith('/promises')) {
       _selectedId = null;
       _selectedType = null;

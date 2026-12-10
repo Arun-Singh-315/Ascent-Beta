@@ -1,7 +1,8 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/color_tokens.dart';
 import 'ascent_button.dart';
@@ -136,7 +137,7 @@ class EmptyState extends StatelessWidget {
                 const SizedBox(height: AppSpace.s20),
                 AscentButton.primary(
                   label: actionLabel!,
-                  icon: Icons.add_rounded,
+                  icon: AppIcons.add,
                   onPressed: onAction,
                 ),
               ],
@@ -166,30 +167,53 @@ class EmptyState extends StatelessWidget {
   }
 
   Widget _buildInline(BuildContext context) {
+    final text = Text(
+      title,
+      style: AscentTextStyles.supportingText.copyWith(
+        color: context.textSecondary,
+      ),
+    );
+    final action = actionLabel == null
+        ? null
+        : AscentButton.ghost(
+            label: actionLabel!,
+            onPressed: onAction,
+            compact: true,
+          );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-      child: Row(
-        children: [
-          Semantics(
-            excludeSemantics: true,
-            child: _iconTile(context, size: 36),
-          ),
-          const SizedBox(width: AppSpace.s12),
-          Expanded(
-            child: Text(
-              title,
-              style: AscentTextStyles.supportingText.copyWith(
-                color: context.textSecondary,
+      child: Builder(
+        builder: (context) {
+          // Side by side when there is room; the button goes under the
+          // text on a narrow phone or with large text. (Screen width, not
+          // a LayoutBuilder: this sits inside slivers that measure
+          // intrinsic heights.)
+          final stack =
+              action != null &&
+              (MediaQuery.sizeOf(context).width < 360 ||
+                  MediaQuery.textScalerOf(context).scale(1) > 1.3);
+          return Row(
+            crossAxisAlignment: stack
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            children: [
+              Semantics(
+                excludeSemantics: true,
+                child: _iconTile(context, size: 36),
               ),
-            ),
-          ),
-          if (actionLabel != null)
-            AscentButton.ghost(
-              label: actionLabel!,
-              onPressed: onAction,
-              compact: true,
-            ),
-        ],
+              const SizedBox(width: AppSpace.s12),
+              Expanded(
+                child: stack
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [text, const SizedBox(height: 4), action],
+                      )
+                    : text,
+              ),
+              if (!stack && action != null) action,
+            ],
+          );
+        },
       ),
     );
   }
@@ -214,7 +238,7 @@ class _StarterChip extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
-            HapticFeedback.selectionClick();
+            AscentHaptics.selectionClick();
             starter.onTap();
           },
           child: ConstrainedBox(
@@ -224,11 +248,7 @@ class _StarterChip extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    starter.icon ?? Icons.add_rounded,
-                    size: 16,
-                    color: accent,
-                  ),
+                  Icon(starter.icon ?? AppIcons.add, size: 16, color: accent),
                   const SizedBox(width: AppSpace.s6),
                   Flexible(
                     child: Text(

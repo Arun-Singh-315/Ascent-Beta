@@ -26,6 +26,23 @@ class HistoryLedger {
     }
   }
 
+  static const _now = "CAST(strftime('%s','now') AS INTEGER)";
+
+  /// Payments read from SMS, alerts, email or photos: when they happened,
+  /// not when they were read (a six-month import is not six months of
+  /// activity today).
+  static const _moneyAt =
+      "CASE WHEN @.origin='manual' THEN $_now ELSE @.date END";
+
+  /// Puts automatic payments already logged at their read time back on the
+  /// day they happened.
+  static Future<void> redateMoney(AppDatabase db) => db.customStatement(
+    '''UPDATE history_events SET occurred_at=(SELECT f.date FROM finance_transactions f
+    WHERE CAST(f.id AS TEXT)=history_events.entity_id AND f.origin!='manual')
+    WHERE module='money' AND action='created' AND EXISTS(SELECT 1 FROM finance_transactions f
+    WHERE CAST(f.id AS TEXT)=history_events.entity_id AND f.origin!='manual')''',
+  );
+
   static String _private(String ref) =>
       '''CASE WHEN $ref IS NULL THEN 0 ELSE
     COALESCE((SELECT MAX(is_private) FROM history_events WHERE privacy_thought_id=$ref),0)
@@ -59,7 +76,7 @@ class HistoryLedger {
         BEGIN INSERT INTO history_events
         (id,module,entity_id,action,title,detail,occurred_at,privacy_thought_id,is_private,parent_entity_id,imported)
         VALUES(lower(hex(randomblob(16))), ${s.table == 'thoughts' ? "CASE WHEN $r.mood='promise' THEN 'promises' ELSE 'thoughts' END" : "'${s.module}'"},CAST($r.id AS TEXT), ${sql(action)},
-        ${sql(s.title)}, ${sql(s.detail)}, CAST(strftime('%s','now') AS INTEGER),
+        ${sql(s.title)}, ${sql(s.detail)}, ${operation == 'INSERT' && s.insertAt != null ? sql(s.insertAt!) : _now},
         $privacy, ${_private(privacy)}, ${sql(s.parent)},0); END''',
       );
     }
@@ -295,6 +312,7 @@ class HistoryLedger {
       '@.title',
       "@.type||' · '||CAST(@.amount AS TEXT)||' · '||@.category",
       ['title', 'amount', 'type', 'category'],
+      insertAt: _moneyAt,
     ),
     _Spec(
       'applications',
@@ -340,7 +358,11 @@ class _Spec {
     this.privacy = 'NULL',
     this.parent = 'NULL',
     this.timestamp = 'source.created_at',
+    this.insertAt,
   });
+
+  /// When an insert happened, when it isn't now.
+  final String? insertAt;
   final String table, module, title, detail, action, privacy, parent, timestamp;
   final List<String> fields;
 }

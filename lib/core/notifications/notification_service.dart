@@ -1,3 +1,4 @@
+import '../../app/app_navigation.dart';
 import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui';
@@ -6,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import '../buddy/plan_alert_actions.dart';
 import 'boost_notification_copy.dart';
+import 'medicine_actions.dart';
 import 'notification_presentation.dart';
 import 'reminder_alarm_bridge.dart';
 import '../../app/theme/color_tokens.dart';
@@ -25,6 +28,18 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
       'actionId': notificationResponse.actionId,
       'payload': notificationResponse.payload,
     });
+  } else if (isPlanAction(notificationResponse.actionId ?? '')) {
+    // Ascent is closed: move the plan right here.
+    applyPlanActionWhileClosed(
+      notificationResponse.actionId!,
+      notificationResponse.payload,
+    );
+  } else if (isMedicineAction(notificationResponse.actionId ?? '')) {
+    // Ascent is closed: answer the dose right here.
+    applyMedicineActionWhileClosed(
+      notificationResponse.actionId!,
+      notificationResponse.payload,
+    );
   } else {
     // If main isolate is unavailable (e.g. app terminated), handle via service instance
     NotificationService.instance.handleNotificationResponse(
@@ -43,6 +58,23 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _isInitialized = false;
+
+  static const actionPromiseKept = 'promise_kept';
+  static const actionPromiseMissed = 'promise_missed';
+
+  /// `/promises?promise=ID` so a tap opens it and an action can answer it.
+  static String promiseCheckInPayload(String? promiseId) => promiseId == null
+      ? '/promises'
+      : '/promises?promise=${Uri.encodeQueryComponent(promiseId)}';
+
+  /// The promise a check-in payload is about, or null.
+  static String? promiseIdFromPayload(String? payload) {
+    if (payload == null) return null;
+    final uri = Uri.tryParse(payload);
+    if (uri == null || uri.path != '/promises') return null;
+    final id = uri.queryParameters['promise'];
+    return id == null || id.isEmpty ? null : id;
+  }
 
   static const groupMedicine = 'ascent.group.medicine';
   static const groupReminders = 'ascent.group.reminders';
@@ -64,6 +96,9 @@ class NotificationService {
 
   // Offset used to pair a task reminder with its 20-minute follow-up nudge
   static const int followUpIdOffset = 500000;
+  static const actionMedicineTaken = 'medicine_taken';
+  static const actionMedicineSnooze = 'medicine_snooze';
+  static const actionMedicineSnoozeHour = 'medicine_snooze_hour';
 
   // Notification Channel Constants
   static const String channelBoostNudgesId = 'ascent_boost_nudges';
@@ -74,15 +109,6 @@ class NotificationService {
   static const String channelCatchUpName = 'Daily Catch-up Nudge';
   static const String channelTimerId = 'ascent_timer_alerts';
   static const String channelTimerName = 'Live Session & Timer Alerts';
-  static const String channelMomentumWakeId = 'ascent_momentum_wake';
-  static const String channelMomentumWakeName = 'Momentum Wake-Up Alert';
-  static const String channelMomentumCommitmentId =
-      'ascent_momentum_commitments';
-  static const String channelMomentumCommitmentName =
-      'Momentum Scheduled Sessions';
-  static const String channelMomentumWindDownId = 'ascent_momentum_winddown';
-  static const String channelMomentumWindDownName =
-      'Momentum Evening Wind-Down';
   static const String channelMedicineId = 'ascent_medicine_reminders';
   static const String channelMedicineName = 'Medicine & Prescription Reminders';
   static const String channelHydrationId = 'ascent_hydration_reminders';
@@ -125,6 +151,20 @@ class NotificationService {
       return '/home';
     }
 
+    // Links to the retired task board open Things at the same item.
+    trimmed = currentLocation(trimmed);
+    uri = Uri.parse(trimmed);
+
+    // A plan's heads-up or recap opens that plan, at the step it is about.
+    if (uri.queryParameters['plan'] case final String plan
+        when plan.isNotEmpty) {
+      final step = uri.queryParameters['focus'];
+      return Uri(
+        path: '/your-plans/plan',
+        queryParameters: {'id': plan, 'focus': ?step},
+      ).toString();
+    }
+
     if (uri.queryParameters.containsKey('checkin')) {
       final checkinVal = uri.queryParameters['checkin'];
       if (checkinVal == null || int.tryParse(checkinVal) == null) {
@@ -135,9 +175,28 @@ class NotificationService {
     // Only parameters the app actually reads may pass through; anything
     // else (from a tampered or stale payload) sends the user Home.
     const allowedParams = {
-      'answer', 'applicationId', 'at', 'checkin', 'date', 'entity', 'focus',
-      'id', 'key', 'logId', 'mode', 'module', 'occ', 'prompt', 'reminder',
-      'scope', 'session', 'tab', 'task', 'thought', 'view',
+      'answer',
+      'applicationId',
+      'at',
+      'checkin',
+      'date',
+      'entity',
+      'focus',
+      'followUp',
+      'id',
+      'key',
+      'logId',
+      'mode',
+      'module',
+      'occ',
+      'promise',
+      'prompt',
+      'reminder',
+      'scope',
+      'session',
+      'tab',
+      'thought',
+      'view',
     };
     if (uri.queryParameters.keys.any((k) => !allowedParams.contains(k))) {
       return '/home';
@@ -145,51 +204,36 @@ class NotificationService {
 
     final path = uri.path;
 
+    // Only screens that exist. Payloads for retired features (Learning,
+    // Walk, Momentum and the old career tools) open Home instead.
     const baseDestinations = {
       '/home',
+      '/things',
+      '/your-plans',
+      '/your-plans/plan',
       '/reminders',
-      '/money',
+      '/calendar',
+      '/plans',
+      '/promises',
+      '/thought-wall',
+      '/ai-assistant',
+      '/you',
       '/more',
       '/focus',
-      '/learning',
       '/medicine',
-      '/walk',
-      '/chai-break',
       '/hydration',
-      '/thought-wall',
-      '/promises',
-      '/pipeline',
-      '/analytics',
-      '/settings',
-      '/study-plan',
-      '/dsa',
-      '/interview-prep',
-      '/consistency',
-      '/resume-vault',
-      '/momentum',
-      '/momentum-onboarding',
-      '/momentum/onboarding',
+      '/money',
       '/vault',
-      '/today',
-      '/things',
+      '/travel',
       '/history',
-      '/plans',
-      '/book-reader',
+      '/settings',
       '/backup',
-      '/ai-assistant',
+      '/review',
+      '/health',
+      '/buddy',
     };
 
     if (baseDestinations.contains(path)) {
-      return trimmed;
-    }
-
-    if (RegExp(r'^/pipeline/\d+$').hasMatch(path)) {
-      return trimmed;
-    }
-    if (RegExp(r'^/analytics/series/\d+$').hasMatch(path)) {
-      return trimmed;
-    }
-    if (RegExp(r'^/study-plan/course/[^/]+$').hasMatch(path)) {
       return trimmed;
     }
 
@@ -218,7 +262,6 @@ class NotificationService {
   static String? _pendingActionId;
   static String? _pendingActionPayload;
   static void Function(String route)? onNotificationNavigate;
-  static void Function(String route, int seconds)? onNotificationSeek;
   static void Function(String actionId, String? payload)? onNotificationAction;
 
   static void setNotificationNavigateHandler(
@@ -282,12 +325,6 @@ class NotificationService {
 
     try {
       liveSessionChannel.setMethodCallHandler((call) async {
-        if (call.method == 'seek') {
-          final args = Map<String, dynamic>.from(call.arguments as Map);
-          if (args['route'] == '/learning' && args['seconds'] is int) {
-            onNotificationSeek?.call('/learning', args['seconds']);
-          }
-        }
         if (call.method == 'action' || call.method == 'open') {
           final args = Map<String, dynamic>.from(call.arguments as Map);
           final action = args['action'] as String?;
@@ -465,41 +502,15 @@ class NotificationService {
             importance: Importance.high,
           ),
         );
-        await androidImpl.createNotificationChannel(
-          const AndroidNotificationChannel(
-            channelMomentumWakeId,
-            channelMomentumWakeName,
-            description:
-                'Alarms for target wake-up times and circadian entrainment',
-            importance: Importance.max,
-            playSound: true,
-            enableVibration: true,
-            enableLights: true,
-            ledColor: AscentColors.accentSecondary,
-          ),
-        );
-        await androidImpl.createNotificationChannel(
-          const AndroidNotificationChannel(
-            channelMomentumCommitmentId,
-            channelMomentumCommitmentName,
-            description:
-                'Reminders for scheduled gym workouts, outdoor walks, and supporting habits',
-            importance: Importance.high,
-            playSound: true,
-            enableVibration: true,
-          ),
-        );
-        await androidImpl.createNotificationChannel(
-          const AndroidNotificationChannel(
-            channelMomentumWindDownId,
-            channelMomentumWindDownName,
-            description:
-                'Evening wind-down notifications to protect your 8-hour sleep recovery window',
-            importance: Importance.high,
-            playSound: true,
-            enableVibration: true,
-          ),
-        );
+        // Momentum was retired on 21 Nov 2026; remove its old channels from
+        // the phone's notification settings.
+        for (final id in const [
+          'ascent_momentum_wake',
+          'ascent_momentum_commitments',
+          'ascent_momentum_winddown',
+        ]) {
+          await androidImpl.deleteNotificationChannel(channelId: id);
+        }
         await androidImpl.createNotificationChannel(
           const AndroidNotificationChannel(
             channelMedicineId,
@@ -792,58 +803,6 @@ class NotificationService {
     }
   }
 
-  /// Daily Mid-day (14:30) and Evening Streak Guardian (20:30) brotherly nudges.
-  Future<void> scheduleDailyMomentumGuardianNudges() async {
-    if (!_isInitialized) await initialize();
-
-    // 1. Midday 14:30 Check-in
-    final midMsg = BoostNotificationCopy.forMiddayCheck();
-    await _scheduleDailyBoost(
-      id: 201,
-      time: const TimeOfDay(hour: 14, minute: 30),
-      msg: midMsg,
-    );
-
-    // 2. Evening 20:30 Streak Guardian
-    final eveningMsg = BoostNotificationCopy.forEveningStreakGuardian();
-    await _scheduleDailyBoost(
-      id: 202,
-      time: const TimeOfDay(hour: 20, minute: 30),
-      msg: eveningMsg,
-    );
-  }
-
-  Future<void> _scheduleDailyBoost({
-    required int id,
-    required TimeOfDay time,
-    required NotificationMessage msg,
-  }) async {
-    final scheduledTz = _nextInstanceOfTime(time);
-    final details = _buildModernNotificationDetails(
-      channelId: channelBoostNudgesId,
-      channelName: channelBoostNudgesName,
-      channelDescription: 'Daily momentum and streak guardian nudges',
-      title: msg.title,
-      body: msg.body,
-      summaryText: msg.summary,
-    );
-
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: msg.title,
-        body: msg.body,
-        scheduledDate: scheduledTz,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-        payload: '/home',
-      );
-    } catch (e) {
-      debugPrint('Failed to schedule daily boost $id: $e');
-    }
-  }
-
   /// Schedules 8:00 PM catch-up reminder if consistency has not been logged.
   Future<void> scheduleEveningCatchUpNudge({
     TimeOfDay time = const TimeOfDay(hour: 20, minute: 0),
@@ -883,6 +842,8 @@ class NotificationService {
     String payload = '/things',
     String channelId = 'ascent_things_check_ins_v1',
     String channelName = 'Dayboard check-ins',
+    String summary = 'Dayboard · A gentle check-in',
+    String group = 'ascent.things',
     List<AndroidNotificationAction>? actions,
   }) async {
     if (!_isInitialized) await initialize();
@@ -901,17 +862,17 @@ class NotificationService {
               'Gentle check-ins and wrap-ups for unfinished things',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
-          groupKey: 'ascent.things',
+          groupKey: group,
           onlyAlertOnce: true,
           visibility: NotificationVisibility.private,
           actions: actions,
           styleInformation: BigTextStyleInformation(
             body,
             contentTitle: title,
-            summaryText: 'Dayboard · A gentle check-in',
+            summaryText: summary,
           ),
         ),
-        iOS: const DarwinNotificationDetails(threadIdentifier: 'ascent.things'),
+        iOS: DarwinNotificationDetails(threadIdentifier: group),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       payload: payload,
@@ -924,6 +885,7 @@ class NotificationService {
     required String title,
     required String body,
     required DateTime scheduledAt,
+    String? promiseId,
   }) async {
     if (!_isInitialized) await initialize();
     await refreshLocalTimeZone();
@@ -940,6 +902,21 @@ class NotificationService {
         priority: Priority.defaultPriority,
         onlyAlertOnce: true,
         groupKey: 'ascent.promises',
+        // Answer from the shade: Kept it / Not today (CLAUDE.md §1.5).
+        actions: promiseId == null
+            ? null
+            : const [
+                AndroidNotificationAction(
+                  actionPromiseKept,
+                  'Kept it',
+                  showsUserInterface: true,
+                ),
+                AndroidNotificationAction(
+                  actionPromiseMissed,
+                  'Not today',
+                  showsUserInterface: true,
+                ),
+              ],
         styleInformation: BigTextStyleInformation(
           body,
           contentTitle: title,
@@ -956,7 +933,7 @@ class NotificationService {
         scheduledDate: tz.TZDateTime.from(scheduledAt, tz.local),
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: '/promises',
+        payload: promiseCheckInPayload(promiseId),
       );
       return true;
     } catch (_) {
@@ -990,6 +967,7 @@ class NotificationService {
     bool alarmEnabled = false,
     String destination = remindersDestination,
     bool checkIn = false,
+    ({int taskId, String name})? call,
   }) async {
     if (!_isInitialized) await initialize();
     await refreshLocalTimeZone();
@@ -1066,17 +1044,25 @@ class NotificationService {
                   showsUserInterface: true,
                 ),
               ]
+            : call != null
+            ? [
+                AndroidNotificationAction(
+                  'call_task:${call.taskId}',
+                  'Call ${call.name}',
+                  showsUserInterface: true,
+                ),
+              ]
             : null,
         styleInformation: BigTextStyleInformation(
           copy.expandedBody,
           contentTitle: copy.title,
           summaryText: checkIn
               ? 'Tap to answer on Home'
-              : (destination.startsWith('/today')
-                  ? 'Tap to open activity'
-                  : destination.startsWith('/thought-wall')
-                  ? 'Tap to open in Mindspace'
-                  : 'Tap to open your plan'),
+              : (destination.startsWith('/things')
+                    ? 'Tap to open activity'
+                    : destination.startsWith('/thought-wall')
+                    ? 'Tap to open in Mindspace'
+                    : 'Tap to open your plan'),
         ),
       ),
       iOS: DarwinNotificationDetails(
@@ -1181,216 +1167,6 @@ class NotificationService {
     return true;
   }
 
-  /// Schedules a 6:00 AM (or target time) wake alarm for Momentum with persistent vibration and alarm sound.
-  Future<void> scheduleMomentumWakeAlarm({
-    required int id,
-    required DateTime scheduledAt,
-    required String title,
-    required String body,
-  }) async {
-    if (!_isInitialized) await initialize();
-
-    final nowTz = tz.TZDateTime.now(tz.local);
-    var scheduledTz = tz.TZDateTime.from(scheduledAt, tz.local);
-    if (scheduledTz.isBefore(nowTz)) {
-      if (nowTz.difference(scheduledTz).inSeconds < 45) {
-        scheduledTz = nowTz.add(const Duration(seconds: 10));
-      } else {
-        return;
-      }
-    }
-
-    final androidDetails = AndroidNotificationDetails(
-      channelMomentumWakeId,
-      channelMomentumWakeName,
-      channelDescription:
-          'Alarms for target wake-up times and circadian entrainment',
-      importance: Importance.max,
-      priority: Priority.max,
-      icon: '@drawable/ic_launcher_foreground',
-      color: AscentColors.accentSecondary,
-      category: AndroidNotificationCategory.alarm,
-      fullScreenIntent: true,
-      audioAttributesUsage: AudioAttributesUsage.alarm,
-      enableLights: true,
-      ledColor: AscentColors.accentSecondary,
-      enableVibration: true,
-      vibrationPattern: Int64List.fromList([0, 500, 200, 500, 200, 1000]),
-      subText: 'Ascent • Momentum Wake Alert',
-      styleInformation: BigTextStyleInformation(
-        body,
-        contentTitle: title,
-        summaryText: '⏰ 06:00 AM Wake Call',
-      ),
-      playSound: true,
-    );
-
-    const darwinDetails = DarwinNotificationDetails(
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-      interruptionLevel: InterruptionLevel.critical,
-      subtitle: 'Ascent • Momentum Wake Alert',
-    );
-
-    final details = NotificationDetails(
-      android: androidDetails,
-      iOS: darwinDetails,
-    );
-
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: scheduledTz,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: '/momentum',
-      );
-      debugPrint('Scheduled exact Momentum wake alarm id=$id at $scheduledTz');
-    } catch (e) {
-      debugPrint(
-        'Exact wake alarm failed ($e), falling back to inexactAllowWhileIdle for id=$id',
-      );
-      try {
-        await _plugin.zonedSchedule(
-          id: id,
-          title: title,
-          body: body,
-          scheduledDate: scheduledTz,
-          notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: '/momentum',
-        );
-      } catch (err) {
-        debugPrint('Failed to schedule Momentum wake alarm fallback: $err');
-      }
-    }
-  }
-
-  /// Schedules a workout, walk, or habit session reminder for Momentum.
-  Future<void> scheduleMomentumCommitmentReminder({
-    required int id,
-    required DateTime scheduledAt,
-    required String title,
-    required String body,
-    String? summaryText,
-  }) async {
-    if (!_isInitialized) await initialize();
-
-    final nowTz = tz.TZDateTime.now(tz.local);
-    var scheduledTz = tz.TZDateTime.from(scheduledAt, tz.local);
-    if (scheduledTz.isBefore(nowTz)) {
-      if (nowTz.difference(scheduledTz).inSeconds < 45) {
-        scheduledTz = nowTz.add(const Duration(seconds: 10));
-      } else {
-        return;
-      }
-    }
-
-    final details = _buildModernNotificationDetails(
-      channelId: channelMomentumCommitmentId,
-      channelName: channelMomentumCommitmentName,
-      channelDescription:
-          'Reminders for scheduled gym workouts and outdoor walks',
-      title: title,
-      body: body,
-      summaryText: summaryText ?? '⚡ Momentum Session',
-      importance: Importance.high,
-      priority: Priority.high,
-    );
-
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: scheduledTz,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: '/momentum',
-      );
-      debugPrint('Scheduled exact Momentum commitment id=$id at $scheduledTz');
-    } catch (e) {
-      debugPrint(
-        'Exact commitment failed ($e), falling back to inexact for id=$id',
-      );
-      try {
-        await _plugin.zonedSchedule(
-          id: id,
-          title: title,
-          body: body,
-          scheduledDate: scheduledTz,
-          notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: '/momentum',
-        );
-      } catch (err) {
-        debugPrint('Failed to schedule Momentum commitment fallback: $err');
-      }
-    }
-  }
-
-  /// Schedules 10:00 PM evening wind-down notification to protect sleep window.
-  Future<void> scheduleMomentumWindDownReminder({
-    required int id,
-    required DateTime scheduledAt,
-    required String title,
-    required String body,
-  }) async {
-    if (!_isInitialized) await initialize();
-
-    final nowTz = tz.TZDateTime.now(tz.local);
-    var scheduledTz = tz.TZDateTime.from(scheduledAt, tz.local);
-    if (scheduledTz.isBefore(nowTz)) {
-      if (nowTz.difference(scheduledTz).inSeconds < 45) {
-        scheduledTz = nowTz.add(const Duration(seconds: 10));
-      } else {
-        return;
-      }
-    }
-
-    final details = _buildModernNotificationDetails(
-      channelId: channelMomentumWindDownId,
-      channelName: channelMomentumWindDownName,
-      channelDescription:
-          'Evening wind-down reminder to protect your 8-hour sleep opportunity',
-      title: title,
-      body: body,
-      summaryText: '🌙 Wind-Down & Recovery',
-      importance: Importance.high,
-      priority: Priority.high,
-    );
-
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: scheduledTz,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: '/momentum',
-      );
-      debugPrint('Scheduled exact Momentum wind-down id=$id at $scheduledTz');
-    } catch (e) {
-      try {
-        await _plugin.zonedSchedule(
-          id: id,
-          title: title,
-          body: body,
-          scheduledDate: scheduledTz,
-          notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: '/momentum',
-        );
-      } catch (err) {
-        debugPrint('Failed to schedule Momentum wind-down fallback: $err');
-      }
-    }
-  }
-
   /// Schedules a dedicated reminder for taking medicine/prescriptions.
   Future<void> scheduleMedicineReminder({
     required int id,
@@ -1414,6 +1190,7 @@ class NotificationService {
     required String dosage,
     required String instructions,
     required DateTime scheduledAt,
+    int? logId,
   }) async {
     if (!_isInitialized) await initialize();
     if (!await areNotificationsEnabled()) return false;
@@ -1431,10 +1208,14 @@ class NotificationService {
       }
     }
 
-    final title = '$medicineName · $dosage';
+    final title = dosage.trim().isEmpty
+        ? medicineName
+        : '$medicineName · $dosage';
     final body = instructions.trim().isEmpty
         ? 'Dose due now · Tap to open Medicines'
         : '$instructions · Tap to open Medicines';
+    // A dose from the occurrence engine can be answered from the alert.
+    final payload = logId == null ? '/medicine' : '/medicine?logId=$logId';
 
     final details = _buildModernNotificationDetails(
       channelId: channelMedicineId,
@@ -1446,6 +1227,25 @@ class NotificationService {
       groupKey: groupMedicine,
       importance: Importance.high,
       priority: Priority.high,
+      actions: logId == null
+          ? null
+          : const [
+              AndroidNotificationAction(
+                actionMedicineTaken,
+                'Taken',
+                showsUserInterface: false,
+              ),
+              AndroidNotificationAction(
+                actionMedicineSnooze,
+                '10 min later',
+                showsUserInterface: false,
+              ),
+              AndroidNotificationAction(
+                actionMedicineSnoozeHour,
+                '1 hour later',
+                showsUserInterface: false,
+              ),
+            ],
     );
 
     try {
@@ -1456,7 +1256,7 @@ class NotificationService {
         scheduledDate: scheduledTz,
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: '/medicine',
+        payload: payload,
       );
       debugPrint('Scheduled exact medicine reminder id=$id at $scheduledTz');
       await _updateGroup('schedule', {
@@ -1473,7 +1273,7 @@ class NotificationService {
           scheduledDate: scheduledTz,
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: '/medicine',
+          payload: payload,
         );
         debugPrint(
           'Scheduled fallback medicine reminder id=$id at $scheduledTz',
@@ -1512,7 +1312,8 @@ class NotificationService {
     }
 
     const title = '💧 Stay Hydrated';
-    final body = customMessage ??
+    final body =
+        customMessage ??
         'Take a sip of water to keep your mind clear and your energy high.';
 
     final details = _buildModernNotificationDetails(
@@ -1525,8 +1326,16 @@ class NotificationService {
       importance: Importance.high,
       priority: Priority.high,
       actions: const [
-        AndroidNotificationAction('water_250', '+250ml', showsUserInterface: false),
-        AndroidNotificationAction('water_500', '+500ml', showsUserInterface: false),
+        AndroidNotificationAction(
+          'water_250',
+          '+250ml',
+          showsUserInterface: false,
+        ),
+        AndroidNotificationAction(
+          'water_500',
+          '+500ml',
+          showsUserInterface: false,
+        ),
       ],
     );
 
@@ -1553,7 +1362,9 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           payload: '/hydration',
         );
-        debugPrint('Scheduled fallback hydration reminder id=$id at $scheduledTz');
+        debugPrint(
+          'Scheduled fallback hydration reminder id=$id at $scheduledTz',
+        );
         return true;
       } catch (_) {
         return false;
@@ -1570,6 +1381,17 @@ class NotificationService {
       await _updateGroup('cancel', {'id': id});
     } catch (e) {
       debugPrint('Failed to cancel notification: $e');
+    }
+  }
+
+  /// Ids of every alert still waiting to fire.
+  Future<Set<int>> pendingIds() async {
+    if (!_isInitialized) await initialize();
+    try {
+      final list = await _plugin.pendingNotificationRequests();
+      return {for (final r in list) r.id};
+    } catch (_) {
+      return const {};
     }
   }
 
@@ -1687,9 +1509,7 @@ class NotificationService {
             subText ??
             (isPaused
                 ? 'Session Paused'
-                : (isLecture
-                      ? 'Ascent • Growth'
-                      : 'Ascent • Active Focus')),
+                : (isLecture ? 'Ascent • Growth' : 'Ascent • Active Focus')),
         category: AndroidNotificationCategory.status,
         actions: actions,
         showProgress: totalSeconds != null && totalSeconds > 0,
@@ -1749,135 +1569,6 @@ class NotificationService {
       await _plugin.cancel(id: ongoingLectureNotificationId);
     } catch (e) {
       debugPrint('Failed to cancel ongoing lecture notification: $e');
-    }
-  }
-
-  /// Shows or updates an ongoing notification for background outdoor walking or run session.
-  Future<void> showOngoingWalkNotification({
-    required int durationSeconds,
-    required double distanceKm,
-    required String pace,
-    bool isPaused = false,
-  }) async {
-    if (!_isInitialized) await initialize();
-    try {
-      final nowMillis = DateTime.now().millisecondsSinceEpoch;
-      final chronometerStart = nowMillis - (durationSeconds * 1000);
-
-      final actions = <AndroidNotificationAction>[
-        AndroidNotificationAction(
-          isPaused ? actionResume : actionPause,
-          isPaused ? 'Resume' : 'Pause',
-          showsUserInterface: false,
-        ),
-      ];
-
-      final androidDetails = AndroidNotificationDetails(
-        channelOngoingSessionId,
-        channelOngoingSessionName,
-        channelDescription: 'Ongoing walking and GPS activity tracker',
-        importance: Importance.low,
-        priority: Priority.low,
-        ongoing: !isPaused,
-        autoCancel: false,
-        onlyAlertOnce: true,
-        showWhen: true,
-        usesChronometer: !isPaused,
-        when: chronometerStart,
-        color: AscentColors.stateSuccess,
-        subText: isPaused ? 'Walk Paused' : 'Walk Active • GPS Live',
-        category: AndroidNotificationCategory.status,
-        actions: actions,
-      );
-      const darwinDetails = DarwinNotificationDetails(
-        presentSound: false,
-        presentAlert: false,
-      );
-      await _plugin.show(
-        id: ongoingWalkNotificationId,
-        title: isPaused ? 'Walking Paused ⏸️' : 'Walking in Progress 🚶',
-        body: '${distanceKm.toStringAsFixed(2)} km • Pace: $pace /km',
-        payload: '/walk',
-        notificationDetails: NotificationDetails(
-          android: androidDetails,
-          iOS: darwinDetails,
-        ),
-      );
-    } catch (e) {
-      debugPrint('Failed to show ongoing walk notification: $e');
-    }
-  }
-
-  /// Cancels the ongoing walk notification.
-  Future<void> cancelOngoingWalkNotification() async {
-    try {
-      await _plugin.cancel(id: ongoingWalkNotificationId);
-    } catch (e) {
-      debugPrint('Failed to cancel ongoing walk notification: $e');
-    }
-  }
-
-  /// Shows or updates an ongoing notification for Pause break countdown.
-  Future<void> showOngoingChaiBreakNotification({
-    required int remainingSeconds,
-    required String soundscapeTitle,
-    bool isPaused = false,
-  }) async {
-    if (!_isInitialized) await initialize();
-    try {
-      final actions = <AndroidNotificationAction>[
-        AndroidNotificationAction(
-          isPaused ? actionResume : actionPause,
-          isPaused ? 'Resume' : 'Pause',
-          showsUserInterface: false,
-        ),
-      ];
-
-      final m = remainingSeconds ~/ 60;
-      final s = remainingSeconds % 60;
-      final timeStr =
-          '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
-
-      final androidDetails = AndroidNotificationDetails(
-        channelOngoingSessionId,
-        channelOngoingSessionName,
-        channelDescription: 'Ongoing Pause break countdown',
-        importance: Importance.low,
-        priority: Priority.low,
-        ongoing: !isPaused,
-        autoCancel: false,
-        onlyAlertOnce: true,
-        showWhen: false,
-        color: AscentColors.accentInfo,
-        subText: isPaused ? 'Break Paused' : 'Pause',
-        category: AndroidNotificationCategory.status,
-        actions: actions,
-      );
-      const darwinDetails = DarwinNotificationDetails(
-        presentSound: false,
-        presentAlert: false,
-      );
-      await _plugin.show(
-        id: ongoingChaiBreakNotificationId,
-        title: isPaused ? '☕ Break paused' : '☕ Pause',
-        body: '$soundscapeTitle • $timeStr remaining',
-        payload: '/chai-break',
-        notificationDetails: NotificationDetails(
-          android: androidDetails,
-          iOS: darwinDetails,
-        ),
-      );
-    } catch (e) {
-      debugPrint('Failed to show ongoing chai break notification: $e');
-    }
-  }
-
-  /// Cancels the ongoing chai break notification.
-  Future<void> cancelOngoingChaiBreakNotification() async {
-    try {
-      await _plugin.cancel(id: ongoingChaiBreakNotificationId);
-    } catch (e) {
-      debugPrint('Failed to cancel ongoing chai break notification: $e');
     }
   }
 }

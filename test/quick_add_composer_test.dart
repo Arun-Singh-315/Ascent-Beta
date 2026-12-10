@@ -2,7 +2,6 @@ import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/features/home/widgets/activity_composer.dart';
-import 'package:ascent/features/home/widgets/home_theme.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,7 +44,7 @@ void main() {
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],
         child: MaterialApp(
-          theme: HomeTheme.from(base),
+          theme: base,
           home: Scaffold(
             body: MediaQuery(
               data: MediaQueryData(textScaler: TextScaler.linear(scale)),
@@ -149,6 +148,24 @@ void main() {
     await _settle(tester);
     final titles = (await tasks(tester)).map((t) => t.title).toList();
     expect(titles, containsAll(['eggs tomorrow', 'bread']));
+  });
+
+  testWidgets('plain lines are each read for time and length', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.enterText(
+      find.byKey(_input),
+      'Call mom at 6pm\nBuy groceries\nGym 45m',
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Add activity'));
+    await _settle(tester);
+    final all = await tasks(tester);
+    final call = all.singleWhere((t) => t.title == 'Call mom');
+    expect(call.plannedDate?.hour, 18);
+    expect(all.singleWhere((t) => t.title == 'Gym').estimatedMinutes, 45);
+    expect(all.any((t) => t.title == 'Buy groceries'), isTrue);
   });
 
   for (final dark in [false, true]) {

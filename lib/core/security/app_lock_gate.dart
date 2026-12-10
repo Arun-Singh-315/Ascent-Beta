@@ -1,5 +1,6 @@
+import '../services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/shared_control_tokens.dart';
@@ -69,7 +70,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
               color: Theme.of(context).scaffoldBackgroundColor,
               child: const Center(
                 child: Icon(
-                  Icons.lock_outline_rounded,
+                  AppIcons.lockOutline,
                   color: SharedControlColors.actionBlue,
                   size: 32,
                 ),
@@ -98,7 +99,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
         ref.read(appLockProvider).isAuthenticating) {
       return;
     }
-    HapticFeedback.selectionClick();
+    AscentHaptics.selectionClick();
     setState(() {
       _error = false;
       _pin += value;
@@ -117,7 +118,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
         _pin = '';
       }
     });
-    if (!ok) HapticFeedback.heavyImpact();
+    if (!ok) AscentHaptics.heavyImpact();
   }
 
   Future<void> _biometric() async {
@@ -161,11 +162,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.lock_outline_rounded,
-                            size: 34,
-                            color: accent,
-                          ),
+                          Icon(AppIcons.lockOutline, size: 34, color: accent),
                           const SizedBox(height: 16),
                           Text(
                             'Ascent Locked',
@@ -246,7 +243,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                                         tooltip: 'Use biometrics',
                                         onPressed: _busy ? null : _biometric,
                                         icon: Icon(
-                                          Icons.fingerprint_rounded,
+                                          AppIcons.fingerprint,
                                           color: accent,
                                           size: 28,
                                         ),
@@ -270,7 +267,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                                           _error = false;
                                         }),
                                   icon: Icon(
-                                    Icons.backspace_outlined,
+                                    AppIcons.backspace,
                                     color: secondary,
                                     size: 24,
                                   ),

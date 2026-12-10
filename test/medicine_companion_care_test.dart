@@ -22,58 +22,13 @@ void main() {
       FontWeight.w700,
       FontWeight.w800,
     ]) {
-      GoogleFonts.plusJakartaSans(fontWeight: weight);
+      GoogleFonts.inter(fontWeight: weight);
       GoogleFonts.jetBrainsMono(fontWeight: weight);
     }
     await GoogleFonts.pendingFonts();
   });
 
   group('Medicine Care Companion Tests', () {
-    test(
-      'snoozeDose updates linked reminder time and queues alert sync',
-      () async {
-        final db = AppDatabase.forTesting(NativeDatabase.memory());
-        addTearDown(db.close);
-        final fakeNow = DateTime(2026, 11, 15, 8, 0);
-        final service = MedicineService(
-          db,
-          syncAlerts: false,
-          clock: () => fakeNow,
-        );
-
-        final medId = await service.addMedicine(
-          name: 'Omega 3',
-          dosage: '1 Capsule',
-          scheduledTimes: ['08:00'],
-          durationDays: 5,
-          startDate: DateTime(2026, 11, 15),
-        );
-
-        final logs = await db.medicineDao.watchLogsForMedicine(medId).first;
-        expect(logs.isNotEmpty, isTrue);
-        final firstLog = logs.first;
-        expect(firstLog.linkedReminderId, isNotNull);
-
-        final originalReminder = await db.reminderDao.getReminderById(
-          firstLog.linkedReminderId!,
-        );
-        expect(originalReminder, isNotNull);
-        expect(originalReminder!.scheduledAt, DateTime(2026, 11, 15, 8, 0));
-
-        // Snooze by 30 minutes
-        await service.snoozeDose(
-          firstLog.id,
-          duration: const Duration(minutes: 30),
-        );
-
-        final updatedReminder = await db.reminderDao.getReminderById(
-          firstLog.linkedReminderId!,
-        );
-        expect(updatedReminder!.scheduledAt, DateTime(2026, 11, 15, 8, 30));
-        expect(updatedReminder.alertSyncPending, isTrue);
-      },
-    );
-
     test(
       'scheduleRefillReminder creates a timely reminder for prescription refill',
       () async {

@@ -1,3 +1,4 @@
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/shared/widgets/ascent_popup_menu.dart';
 import 'package:flutter/material.dart';
@@ -18,22 +19,22 @@ void main() {
             home: Scaffold(
               body: Center(
                 child: AscentPopupMenuButton<String>(
-                  icon: const Icon(Icons.more_horiz_rounded),
+                  icon: const Icon(AppIcons.moreHoriz),
                   onSelected: (val) => selectedVal = val,
                   itemBuilder: (context) => [
                     ascentPopupItem(
                       value: 'edit',
-                      icon: Icons.edit_outlined,
+                      icon: AppIcons.edit,
                       label: 'Edit thought',
                     ),
                     ascentPopupItem(
                       value: 'copy',
-                      icon: Icons.copy_rounded,
+                      icon: AppIcons.copy,
                       label: 'Copy text',
                     ),
                     ascentPopupDestructiveItem(
                       value: 'delete',
-                      icon: Icons.delete_outline_rounded,
+                      icon: AppIcons.deleteOutline,
                       label: 'Delete thought',
                     ),
                   ],
@@ -56,9 +57,9 @@ void main() {
         expect(find.text('Delete thought'), findsOneWidget);
 
         // Verify icon presence
-        expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
-        expect(find.byIcon(Icons.copy_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.delete_outline_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.edit), findsOneWidget);
+        expect(find.byIcon(AppIcons.copy), findsOneWidget);
+        expect(find.byIcon(AppIcons.deleteOutline), findsOneWidget);
 
         // Tap an item and verify callback fires
         await tester.tap(find.text('Edit thought'));
@@ -89,16 +90,16 @@ void main() {
               child: Scaffold(
                 body: Center(
                   child: AscentPopupMenuButton<String>(
-                    icon: const Icon(Icons.more_horiz_rounded),
+                    icon: const Icon(AppIcons.moreHoriz),
                     itemBuilder: (context) => [
                       ascentPopupItem(
                         value: 'item1',
-                        icon: Icons.folder_outlined,
+                        icon: AppIcons.folder,
                         label: 'Move to category with very long label',
                       ),
                       ascentPopupDestructiveItem(
                         value: 'delete',
-                        icon: Icons.delete_outline_rounded,
+                        icon: AppIcons.deleteOutline,
                         label: 'Delete thought immediately',
                       ),
                     ],

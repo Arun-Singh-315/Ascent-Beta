@@ -53,7 +53,12 @@ void main() {
 
         expect(find.byType(AiAssistantScreen), findsOneWidget);
         // Minimal strong centered hero text
-        expect(find.byKey(const ValueKey('assistant_greeting')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('assistant_greeting')),
+          findsOneWidget,
+        );
+        // The Right now card lives in Buddy (the centre tab) now.
+        expect(find.byKey(const ValueKey('buddy_pulse')), findsNothing);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());
@@ -100,9 +105,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(HistoryScreen), findsOneWidget);
-      expect(find.text('Focus & Tasks'), findsOneWidget);
-      expect(find.text('Habits & Health'), findsOneWidget);
-      expect(find.text('Mind & Notes'), findsOneWidget);
+      expect(find.text('Tasks'), findsOneWidget);
+      expect(find.text('Health'), findsOneWidget);
+      expect(find.text('Mind'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox());
@@ -139,7 +144,5 @@ void main() {
     );
   });
 
-  group('Yesterday Summary Report Card in Your Space Tests', () {
-
-  });
+  group('Yesterday Summary Report Card in Your Space Tests', () {});
 }

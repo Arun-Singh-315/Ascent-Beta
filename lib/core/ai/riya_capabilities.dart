@@ -57,14 +57,14 @@ const riyaCapabilities = <RiyaCapability>[
   RiyaCapability(
     'tasks.today',
     'Read today’s tasks',
-    '/today',
+    '/things',
     {},
     example: 'What tasks do I have today?',
   ),
   RiyaCapability(
     'tasks.create',
     'Create a task',
-    '/today',
+    '/things',
     {
       'title': RiyaValue.text,
       'plannedDate': RiyaValue.date,
@@ -79,7 +79,7 @@ const riyaCapabilities = <RiyaCapability>[
   RiyaCapability(
     'tasks.checklist',
     'Create a preparation checklist',
-    '/today',
+    '/things',
     {'title': RiyaValue.text, 'items': RiyaValue.textList},
     required: ['title', 'items'],
     write: true,
@@ -87,7 +87,7 @@ const riyaCapabilities = <RiyaCapability>[
   RiyaCapability(
     'tasks.reschedule',
     'Reschedule selected tasks',
-    '/today',
+    '/things',
     {
       'taskIds': RiyaValue.integerList,
       'newDate': RiyaValue.date,
@@ -275,7 +275,7 @@ class RiyaResult {
   String get targetRoute {
     final key = switch (entityType) {
       'thoughts' => 'thought',
-      'tasks' => 'task',
+      'tasks' => 'focus',
       'reminders' => 'reminder',
       'promises' => 'promise',
       _ => null,
@@ -398,9 +398,7 @@ class RiyaExecutor {
   final Future<RiyaResult?> Function(RiyaCommand)? verifyExternal;
   static final _externalWrites =
       Expando<Map<String, (String, Future<RiyaResult>)>>();
-  static const _recoverableExternal = {
-    'home.visibility',
-  };
+  static const _recoverableExternal = {'home.visibility'};
 
   void validate(RiyaCommand command, {bool checkTime = true}) {
     final c = command.capability;
@@ -460,15 +458,22 @@ class RiyaExecutor {
     }
     if (command.id == 'navigation.open' &&
         !const [
-          '/today',
+          '/things',
+          '/your-plans',
           '/reminders',
           '/thought-wall',
           '/money',
           '/focus',
-          '/learning',
-          '/interview-prep',
+          '/calendar',
+          '/plans',
+          '/promises',
+          '/hydration',
+          '/medicine',
+          '/vault',
+          '/travel',
+          '/history',
+          '/settings',
           '/more',
-          '/chai-break',
         ].contains(a['route'])) {
       throw ArgumentError('Unsupported destination');
     }
@@ -913,11 +918,15 @@ class RiyaExecutor {
   }
 
   String _featureRoute(String feature) => switch (feature) {
-    'Mindspace' || 'Thought Wall' || 'Mind Space' || 'Mind Palace' => '/thought-wall',
+    'Mindspace' ||
+    'Thought Wall' ||
+    'Mind Space' ||
+    'Mind Palace' => '/thought-wall',
     'Focus Timer' => '/focus',
     'Money' => '/money',
     'Reminders & Alerts' => '/reminders',
-    'Interview Prep' => '/interview-prep',
+    'Hydration Tracker' => '/hydration',
+    'Medicine & Health' => '/medicine',
     _ => '/more',
   };
 }

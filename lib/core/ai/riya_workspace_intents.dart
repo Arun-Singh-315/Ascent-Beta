@@ -97,7 +97,7 @@ class RiyaWorkspaceIntents {
     final lower = prompt.trim().toLowerCase();
     final medicine = await _medicine.resolve(prompt);
     if (medicine != null) {
-        _money.cancel();
+      _money.cancel();
       _sessions.cancel();
       newCommand();
       _listDomain = null;
@@ -110,7 +110,7 @@ class RiyaWorkspaceIntents {
     _medicine.clearSelection();
     final money = _money.resolve(prompt);
     if (money != null) {
-        _sessions.cancel();
+      _sessions.cancel();
       newCommand();
       _listDomain = null;
       _listScope = null;
@@ -123,7 +123,7 @@ class RiyaWorkspaceIntents {
     _money.clearSelection();
     final session = _sessions.resolve(prompt);
     if (session != null) {
-        newCommand();
+      newCommand();
       _listDomain = null;
       _listScope = null;
       _offset = 0;
@@ -353,12 +353,12 @@ class RiyaWorkspaceIntents {
       return const RiyaResolution(command: RiyaCommand('home.layout', {}));
     }
     final visibility = RegExp(
-      r'^(show|hide)\s+(today|learning|life|mind|money|reminders|streak|checkin)\s+(?:on|from)\s+home$',
+      r'^(show|hide)\s+(?:the\s+)?(apps|shortcuts|things|today|thoughts|mind|life|promises|travel|check-?in|vault)\s+(?:card\s+)?(?:on|from)\s+home$',
     ).firstMatch(lower);
     if (visibility != null) {
       return RiyaResolution(
         command: RiyaCommand('home.visibility', {
-          'section': visibility.group(2),
+          'section': visibility.group(2)!.replaceAll('-', ''),
           'visible': visibility.group(1) == 'show',
         }),
       );

@@ -1,5 +1,6 @@
+import '../../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -165,7 +166,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                   // Unpack Blueprint Toggle
                   InkWell(
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      AscentHaptics.selectionClick();
                       setState(() => _isExpanded = !_isExpanded);
                     },
                     borderRadius: BorderRadius.circular(8),
@@ -191,8 +192,8 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                         children: [
                           Icon(
                             _isExpanded
-                                ? Icons.keyboard_arrow_up_rounded
-                                : Icons.auto_awesome_rounded,
+                                ? AppIcons.keyboardArrowUp
+                                : AppIcons.autoAwesome,
                             size: 13,
                             color: enrichment.categoryColor,
                           ),
@@ -216,7 +217,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                   ))
                     InkWell(
                       onTap: () {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         AddTransactionSheet.show(context);
                       },
                       borderRadius: BorderRadius.circular(8),
@@ -241,7 +242,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.payments_outlined,
+                              AppIcons.payments,
                               size: 13,
                               color: enrichment.categoryColor,
                             ),
@@ -266,7 +267,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                       activity.status != TodayActivityStatus.done)
                     InkWell(
                       onTap: () async {
-                        HapticFeedback.lightImpact();
+                        AscentHaptics.lightImpact();
                         final tracker = ref.read(timeTrackingProvider.notifier);
                         await tracker.switchToTask(
                           title: activity.title,
@@ -300,7 +301,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.play_circle_outline_rounded,
+                              AppIcons.playCircleOutline,
                               size: 13,
                               color: enrichment.categoryColor,
                             ),
@@ -340,7 +341,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                     Row(
                       children: [
                         Icon(
-                          Icons.checklist_rounded,
+                          AppIcons.checklist,
                           size: 14,
                           color: enrichment.categoryColor,
                         ),
@@ -360,7 +361,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                       if (i > 0) const SizedBox(height: 6),
                       GestureDetector(
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          AscentHaptics.selectionClick();
                           setState(() {
                             if (_checkedSteps.contains(i)) {
                               _checkedSteps.remove(i);
@@ -375,8 +376,8 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                           children: [
                             Icon(
                               _checkedSteps.contains(i)
-                                  ? Icons.check_box_rounded
-                                  : Icons.check_box_outline_blank_rounded,
+                                  ? AppIcons.checkBox
+                                  : AppIcons.checkBoxOutlineBlank,
                               size: 16,
                               color: _checkedSteps.contains(i)
                                   ? enrichment.categoryColor
@@ -409,7 +410,7 @@ class _ThingsInteractiveCardState extends ConsumerState<ThingsInteractiveCard> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Icon(
-                            Icons.sticky_note_2_outlined,
+                            AppIcons.stickyNote2,
                             size: 13,
                             color: g.inkMuted,
                           ),

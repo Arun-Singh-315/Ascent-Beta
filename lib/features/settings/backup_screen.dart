@@ -1,3 +1,5 @@
+import '../../core/services/haptics.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -53,7 +55,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       return;
     }
     setState(() => _busy = true);
-    HapticFeedback.lightImpact();
+    AscentHaptics.lightImpact();
     try {
       final file = await _service.create(
         password: _protect ? _password.text.trim() : null,
@@ -120,13 +122,13 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             'finish.',
         confirmLabel: 'Restore',
         isDestructive: true,
-        icon: Icons.settings_backup_restore_rounded,
+        icon: AppIcons.settingsBackupRestore,
       );
       if (ok != true || !mounted) {
         if (plain.existsSync()) await plain.delete();
         return;
       }
-      HapticFeedback.mediumImpact();
+      AscentHaptics.mediumImpact();
       await _service.stageRestore(plain);
       plain = null;
       await SystemNavigator.pop();
@@ -164,16 +166,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       context: context,
       title: humanWhen(b.createdAt),
       actions: const [
-        AscentAction('share', 'Share or save', Icons.ios_share_rounded),
+        AscentAction('share', 'Share or save', AppIcons.iosShare),
         AscentAction(
           'restore',
           'Restore this backup',
-          Icons.settings_backup_restore_rounded,
+          AppIcons.settingsBackupRestore,
         ),
         AscentAction(
           'delete',
           'Delete',
-          Icons.delete_outline_rounded,
+          AppIcons.deleteOutline,
           destructive: true,
         ),
       ],
@@ -250,8 +252,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                   ),
                   child: Icon(
                     stale
-                        ? Icons.cloud_off_outlined
-                        : Icons.verified_user_outlined,
+                        ? AppIcons.cloudOff
+                        : AppIcons.verifiedUser,
                     color: stale ? g.warningInk : g.successInk,
                   ),
                 ),
@@ -311,7 +313,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             AscentButton.primary(
               key: const ValueKey('backup_now'),
               label: 'Back up now',
-              icon: Icons.backup_outlined,
+              icon: AppIcons.backup,
               expanded: true,
               loading: _busy,
               onPressed: _busy ? null : _backUpNow,
@@ -358,8 +360,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       children: [
                         Icon(
                           backups[i].encrypted
-                              ? Icons.lock_outline_rounded
-                              : Icons.description_outlined,
+                              ? AppIcons.lockOutline
+                              : AppIcons.description,
                           size: 20,
                           color: g.inkSecondary,
                         ),
@@ -390,7 +392,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                             ],
                           ),
                         ),
-                        Icon(Icons.more_horiz_rounded, color: g.inkMuted),
+                        Icon(AppIcons.moreHoriz, color: g.inkMuted),
                       ],
                     ),
                   ),
@@ -401,7 +403,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           AscentButton.secondary(
             key: const ValueKey('backup_restore_file'),
             label: 'Restore from a file',
-            icon: Icons.settings_backup_restore_rounded,
+            icon: AppIcons.settingsBackupRestore,
             expanded: true,
             onPressed: _busy ? null : _pickAndRestore,
           ),

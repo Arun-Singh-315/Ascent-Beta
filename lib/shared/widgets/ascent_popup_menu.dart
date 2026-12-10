@@ -1,5 +1,7 @@
+import '../../core/services/haptics.dart';
+import 'app_text_field.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/theme/dimension_tokens.dart';
 import '../../app/theme/glass_theme.dart';
@@ -26,10 +28,10 @@ PopupMenuItem<T> ascentPopupItem<T>({
     child: Builder(
       builder: (context) {
         final g = context.glass;
-        final effectiveIconColor = iconColor ?? (enabled ? g.inkSecondary : g.disabledFg);
-        final effectiveTextStyle = (textStyle ?? AscentTextStyles.body).copyWith(
-          color: enabled ? g.ink : g.disabledFg,
-        );
+        final effectiveIconColor =
+            iconColor ?? (enabled ? g.inkSecondary : g.disabledFg);
+        final effectiveTextStyle = (textStyle ?? AscentTextStyles.body)
+            .copyWith(color: enabled ? g.ink : g.disabledFg);
 
         return ConstrainedBox(
           constraints: const BoxConstraints(
@@ -38,11 +40,7 @@ PopupMenuItem<T> ascentPopupItem<T>({
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 20,
-                color: effectiveIconColor,
-              ),
+              Icon(icon, size: 20, color: effectiveIconColor),
               const SizedBox(width: AscentDimensions.spaceMd),
               Flexible(
                 child: Text(
@@ -102,8 +100,7 @@ PopupMenuItem<T> ascentChoiceItem<T>({
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (selected)
-                Icon(Icons.check_rounded, size: 18, color: g.clay),
+              if (selected) Icon(AppIcons.check, size: 18, color: g.clay),
             ],
           ),
         );
@@ -135,11 +132,7 @@ PopupMenuItem<T> ascentPopupDestructiveItem<T>({
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 20,
-                color: errorColor,
-              ),
+              Icon(icon, size: 20, color: errorColor),
               const SizedBox(width: AscentDimensions.spaceMd),
               Flexible(
                 child: Text(
@@ -222,12 +215,12 @@ class AscentPopupMenuButton<T> extends StatelessWidget {
         constraints: constraints,
         initialValue: initialValue,
         onOpened: () {
-          HapticFeedback.lightImpact();
+          AscentHaptics.lightImpact();
           onOpened?.call();
         },
         onCanceled: onCanceled,
         onSelected: (val) {
-          HapticFeedback.lightImpact();
+          AscentHaptics.lightImpact();
           onSelected?.call(val);
         },
         itemBuilder: itemBuilder,
@@ -284,23 +277,25 @@ class AscentSelectField<T> extends StatelessWidget {
             selected: i == selected,
           ),
       ],
-      child: InputDecorator(
-        isEmpty: false,
-        decoration: InputDecoration(
-          labelText: label,
-          enabled: enabled,
-          suffixIcon: Icon(
-            Icons.unfold_more_rounded,
-            size: 20,
-            color: enabled ? g.inkSecondary : g.disabledFg,
+      child: FieldLabel(
+        label: label,
+        child: InputDecorator(
+          isEmpty: false,
+          decoration: InputDecoration(
+            enabled: enabled,
+            suffixIcon: Icon(
+              AppIcons.unfoldMore,
+              size: 20,
+              color: enabled ? g.inkSecondary : g.disabledFg,
+            ),
           ),
-        ),
-        child: Text(
-          current,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AscentTextStyles.body.copyWith(
-            color: enabled ? g.ink : g.disabledFg,
+          child: Text(
+            current,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AscentTextStyles.body.copyWith(
+              color: enabled ? g.ink : g.disabledFg,
+            ),
           ),
         ),
       ),
