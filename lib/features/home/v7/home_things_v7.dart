@@ -20,14 +20,19 @@ import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/widgets/undo_snackbar.dart';
 import '../model/home_things.dart';
+import '../../../shared/widgets/ascent_throwable.dart';
+import '../../../core/contacts/phone_contacts.dart';
+import '../../today/call_flow.dart';
 import '../widgets/activity_actions.dart';
+import '../widgets/activity_throw.dart';
 import '../widgets/activity_composer.dart';
 import 'home_empty.dart';
 import 'home_region.dart';
 
 /// Home's Things: today in at most four rows (overdue first, in red), a
-/// "See all" into Things, and a quick add. Long-press a row to select
-/// several and finish, move, combine or delete them together.
+/// "See all" into Things, and a quick add. Hold a row to throw it to an
+/// action, or let go to select several and finish, move, combine or delete
+/// them together.
 class HomeThingsSection extends ConsumerStatefulWidget {
   const HomeThingsSection({super.key});
 
@@ -446,34 +451,13 @@ class _ThingRow extends ConsumerWidget {
   /// A day label shown before the time (Upcoming).
   final String? label;
 
-  Future<void> _toggleTimer(BuildContext context, WidgetRef ref) async {
-    AscentHaptics.selectionClick();
-    try {
-      final tracker = ref.read(timeTrackingProvider.notifier);
-      if (item.status == TodayActivityStatus.inProgress) {
-        await tracker.pauseSession();
-      } else {
-        await tracker.switchToTask(
-          title: item.title,
-          taskId: item.linkedTaskId,
-          sourceType: item.sourceType,
-          autoStart: true,
-        );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        AscentSnackBar.error(context, message: 'Could not start the timer.');
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final done = item.status == TodayActivityStatus.done;
     final at = item.scheduledTime;
     final minutes = item.targetMinutes ?? 0;
-    final timed = item.kind != ActivityKind.todo || minutes > 0;
+    final timed = isTimedActivity(item);
     final steps = RegExp(
       r'^\s*[☐☑]',
       multiLine: true,
@@ -486,91 +470,111 @@ class _ThingRow extends ConsumerWidget {
       if (steps > 0) '$steps ${steps == 1 ? 'step' : 'steps'}',
     ].join(' · ');
     final filled = selecting ? picked : done;
-    return InkWell(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: t.lineFaint)),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Row(
-            children: [
-              Semantics(
-                button: true,
-                checked: filled,
-                label: selecting
-                    ? 'Select ${item.title}'
-                    : done
-                    ? '${item.title}, done'
-                    : 'Complete ${item.title}',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onCheck,
-                  child: SizedBox(
-                    width: 32,
-                    height: 44,
-                    child: Center(
-                      child: selecting
-                          ? SelectionTick(
-                              selected: picked,
-                              size: 20,
-                              color: t.actionFill,
-                            )
-                          : AscentTick(done: done, size: 20),
+    // Large text with a button on the row: the title keeps the room.
+    final crowded =
+        MediaQuery.textScalerOf(context).scale(1) > 1.4 &&
+        !selecting &&
+        item.linkedTaskId != null &&
+        (timed || callTarget(item.title) != null);
+    // Hold: it lifts off and can be thrown; letting go starts selecting.
+    return AscentThrowable(
+      title: item.title,
+      enabled: !selecting,
+      targets: activityThrowTargets(context, ref, item),
+      onHold: onLongPress,
+      holdHint: 'to select',
+      child: InkWell(
+        onTap: onTap,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.lineFaint)),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(
+              children: [
+                Semantics(
+                  button: true,
+                  checked: filled,
+                  label: selecting
+                      ? 'Select ${item.title}'
+                      : done
+                      ? '${item.title}, done'
+                      : 'Complete ${item.title}',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onCheck,
+                    child: SizedBox(
+                      width: 32,
+                      height: 44,
+                      child: Center(
+                        child: selecting
+                            ? SelectionTick(
+                                selected: picked,
+                                size: 20,
+                                color: t.actionFill,
+                              )
+                            : AscentTick(done: done, size: 20),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AscentTextStyles.row.copyWith(
-                    color: done ? t.labelTertiary : t.label,
-                    decoration: done ? TextDecoration.lineThrough : null,
-                    decorationColor: t.labelTertiary,
-                  ),
-                ),
-              ),
-              // Timed activities get a play button (to-dos never do).
-              if (timed && !done && !selecting && item.linkedTaskId != null)
-                IconButton(
-                  key: ValueKey('home_thing_play_${item.id}'),
-                  tooltip: item.status == TodayActivityStatus.inProgress
-                      ? 'Pause ${item.title}'
-                      : 'Start ${item.title}',
-                  icon: Icon(
-                    item.status == TodayActivityStatus.inProgress
-                        ? AppIcons.pauseCircleOutline
-                        : AppIcons.playCircleOutline,
-                    color: t.action,
-                  ),
-                  onPressed: () => _toggleTimer(context, ref),
-                ),
-              if (meta.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                // As wide as its words and no wider, so it always sits at
-                // the right edge; it gives way before the title does.
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * .38,
-                  ),
+                Expanded(
                   child: Text(
-                    meta,
+                    item.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: AscentTextStyles.meta.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: item.isOverdue ? t.danger : t.labelTertiary,
+                    style: AscentTextStyles.row.copyWith(
+                      color: done ? t.labelTertiary : t.label,
+                      decoration: done ? TextDecoration.lineThrough : null,
+                      decorationColor: t.labelTertiary,
                     ),
                   ),
                 ),
+                // The same call button as in Things.
+                if (!done && !selecting)
+                  ActivityCallButton(
+                    key: ValueKey('home_call_${item.id}'),
+                    taskId: item.linkedTaskId,
+                    title: item.title,
+                  ),
+                // Timed activities get a play button (to-dos never do).
+                if (timed && !done && !selecting && item.linkedTaskId != null)
+                  IconButton(
+                    key: ValueKey('home_thing_play_${item.id}'),
+                    tooltip: item.status == TodayActivityStatus.inProgress
+                        ? 'Pause ${item.title}'
+                        : 'Start ${item.title}',
+                    icon: Icon(
+                      item.status == TodayActivityStatus.inProgress
+                          ? AppIcons.pauseCircleOutline
+                          : AppIcons.playCircleOutline,
+                      color: t.action,
+                    ),
+                    onPressed: () => toggleActivityTimer(context, ref, item),
+                  ),
+                if (meta.isNotEmpty && !crowded) ...[
+                  const SizedBox(width: 8),
+                  // As wide as its words and no wider, so it always sits at
+                  // the right edge; it gives way before the title does.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width * .38,
+                    ),
+                    child: Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: AscentTextStyles.meta.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: item.isOverdue ? t.danger : t.labelTertiary,
+                      ),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

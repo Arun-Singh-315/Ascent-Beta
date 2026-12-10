@@ -1,3 +1,4 @@
+import '../../../shared/widgets/ascent_throwable.dart';
 import '../../../shared/widgets/ascent_dismissible.dart';
 import '../../../core/services/haptics.dart';
 import '../../promises/promise_sheet.dart';
@@ -108,6 +109,14 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 
   /// The thought being dragged toward a space, if any.
   Thought? _dragging;
+
+  /// Where the finger is while a card is dragged, the card it was dropped
+  /// on, and the dock chips it can be thrown at.
+  Offset _dragAt = Offset.zero;
+  Thought? _droppedOn;
+  ({Offset velocity, Offset to, Future<void> Function(Thought) run})? _thrown;
+  final _dockKeys = <String, GlobalKey>{};
+  final _dock = <(GlobalKey, Future<void> Function(Thought))>[];
   VoiceInput? _voice;
   PalaceTab _tab = PalaceTab.today;
   int _doneLimit = palacePageSize;
@@ -1116,13 +1125,15 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             data: t,
             maxSimultaneousDrags: _selecting ? 0 : 1,
             hapticFeedbackOnStart: true,
-            onDragStarted: () => setState(() => _dragging = t),
-            onDragCompleted: () => setState(() => _dragging = null),
-            // Released without a space: the long press selects, as before.
-            onDraggableCanceled: (_, _) {
-              setState(() => _dragging = null);
-              if (mounted && !_selecting) _startSelecting(t.id);
-            },
+            onDragStarted: () => setState(() {
+              _thrown = null;
+              _droppedOn = null;
+              _dragging = t;
+            }),
+            onDragUpdate: (d) => _dragAt = d.globalPosition,
+            onDragEnd: (d) => _aim(d.velocity.pixelsPerSecond),
+            onDragCompleted: () => _endDrag(t, accepted: true),
+            onDraggableCanceled: (_, _) => _endDrag(t, accepted: false),
             feedback: _DragFeedback(width: box.maxWidth, child: card),
             childWhenDragging: Opacity(opacity: .35, child: card),
             // Another card dropped here: merge the two, or file it with this
@@ -1134,7 +1145,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                 if (ok) AscentHaptics.selectionClick();
                 return ok;
               },
-              onAcceptWithDetails: (d) => _groupWith(d.data, t),
+              onAcceptWithDetails: (_) => _droppedOn = t,
               builder: (context, candidates, _) => AnimatedScale(
                 scale: candidates.isNotEmpty ? 1.02 : 1,
                 duration: const Duration(milliseconds: 160),
@@ -1240,6 +1251,55 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     }
   }
 
+  /// Was the card flicked at a dock chip? Asked before the dock goes away.
+  void _aim(Offset velocity) {
+    final spots = <Offset>[];
+    final runs = <Future<void> Function(Thought)>[];
+    for (final (key, run) in _dock) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) continue;
+      spots.add(box.localToGlobal(box.size.center(Offset.zero)));
+      runs.add(run);
+    }
+    // Reach 0: dropping right on a chip is the drop target's job.
+    final hit = throwHit(
+      from: _dragAt,
+      velocity: velocity,
+      targets: spots,
+      reach: 0,
+    );
+    _thrown = hit == null
+        ? null
+        : (velocity: velocity, to: spots[hit], run: runs[hit]);
+  }
+
+  /// A drag ended: on a dock chip (already handled), thrown at one, on
+  /// another card, or nowhere, where the long press selects.
+  void _endDrag(Thought t, {required bool accepted}) {
+    final on = _droppedOn, thrown = _thrown;
+    _droppedOn = null;
+    _thrown = null;
+    if (!mounted) return;
+    setState(() => _dragging = null);
+    if (accepted && on == null) return;
+    if (thrown != null) {
+      ThrowFlight.launch(
+        context,
+        title: t.content.trim().split('\n').first,
+        from: _dragAt,
+        velocity: thrown.velocity,
+        to: thrown.to,
+        then: () {
+          if (mounted) unawaited(thrown.run(t));
+        },
+      );
+    } else if (on != null) {
+      unawaited(_groupWith(t, on));
+    } else if (!_selecting) {
+      _startSelecting(t.id);
+    }
+  }
+
   /// Files a dragged thought into a space, with Undo.
   Future<void> _dropInto(Thought t, SpacePick pick) async {
     AscentHaptics.lightImpact();
@@ -1247,7 +1307,8 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   }
 
   /// Shown in place of the composer while a card is dragged: every space is a
-  /// drop target, plus "New space".
+  /// drop target, plus "To-do", "Archive" and "New space". Drop the card on
+  /// one, or flick it that way.
   Widget _dropDock(Map<String, String> categories, Thought dragged) {
     final g = context.glass;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
@@ -1256,33 +1317,41 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       for (final e in categories.entries)
         if (e.key != wallCategoryKey) (e.key, e.value, AppIcons.folder),
     ];
+    _dock.clear();
     Widget target({
-      required Key key,
+      required ValueKey<String> key,
       required String label,
       required IconData icon,
       required bool enabled,
       required Future<void> Function(Thought) onDrop,
-    }) => DragTarget<Thought>(
-      key: key,
-      onWillAcceptWithDetails: (_) {
-        if (enabled) AscentHaptics.selectionClick();
-        return enabled;
-      },
-      onAcceptWithDetails: (d) => onDrop(d.data),
-      builder: (context, candidates, _) => AnimatedScale(
-        scale: candidates.isNotEmpty ? 1.08 : 1,
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        child: Opacity(
-          opacity: enabled ? 1 : .4,
-          child: AppChip(
-            label: label,
-            icon: icon,
-            isSelected: candidates.isNotEmpty,
+    }) {
+      final spot = _dockKeys.putIfAbsent(key.value, GlobalKey.new);
+      if (enabled) _dock.add((spot, onDrop));
+      return KeyedSubtree(
+        key: spot,
+        child: DragTarget<Thought>(
+          key: key,
+          onWillAcceptWithDetails: (_) {
+            if (enabled) AscentHaptics.selectionClick();
+            return enabled;
+          },
+          onAcceptWithDetails: (d) => onDrop(d.data),
+          builder: (context, candidates, _) => AnimatedScale(
+            scale: candidates.isNotEmpty ? 1.08 : 1,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            child: Opacity(
+              opacity: enabled ? 1 : .4,
+              child: AppChip(
+                label: label,
+                icon: icon,
+                isSelected: candidates.isNotEmpty,
+              ),
+            ),
           ),
         ),
-      ),
-    );
+      );
+    }
 
     return Container(
       key: const ValueKey('palace_drop_dock'),
@@ -1301,7 +1370,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Drop into a space',
+            'Throw or drop it on one',
             style: AscentTextStyles.labelMedium.copyWith(color: g.inkMuted),
           ),
           const SizedBox(height: AppSpace.s8),
@@ -1309,6 +1378,22 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             spacing: AppSpace.s8,
             runSpacing: AppSpace.s8,
             children: [
+              if (!dragged.isCompleted && !dragged.isArchived)
+                target(
+                  key: const ValueKey('drop_todo'),
+                  label: 'To-do',
+                  icon: AppIcons.addTask,
+                  enabled: true,
+                  onDrop: (t) => convertThoughtWithQuickAdd(context, ref, t),
+                ),
+              if (!dragged.isArchived)
+                target(
+                  key: const ValueKey('drop_archive'),
+                  label: 'Archive',
+                  icon: AppIcons.archive,
+                  enabled: true,
+                  onDrop: (t) => archiveThoughtsWithUndo(context, ref, [t]),
+                ),
               for (final (key, label, icon) in spaces)
                 target(
                   key: ValueKey('drop_space_$key'),

@@ -241,6 +241,37 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('a card flicked at Archive flies there, with Undo', (
+    tester,
+  ) async {
+    await setUpWith(_FakeVoice());
+    final id = await add('Watch Dune');
+    await add('Another one');
+    await pump(tester);
+
+    final start = tester.getCenter(find.text('Watch Dune'));
+    final gesture = await tester.startGesture(start);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    await gesture.moveBy(const Offset(0, 4));
+    await tester.pump();
+    final to = tester.getCenter(find.byKey(const ValueKey('drop_archive')));
+    final way = to - start;
+    for (var i = 1; i <= 5; i++) {
+      await gesture.moveBy(
+        way / way.distance * 14,
+        timeStamp: Duration(milliseconds: 1000 + i * 8),
+      );
+    }
+    await gesture.up(timeStamp: const Duration(milliseconds: 1042));
+    await settle(tester);
+
+    expect((await db.thoughtDao.getThoughtById(id))!.isArchived, isTrue);
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect((await db.thoughtDao.getThoughtById(id))!.isArchived, isFalse);
+    await unmount(tester);
+  });
+
   testWidgets('dragging a card onto a space files it there, with Undo', (
     tester,
   ) async {

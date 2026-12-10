@@ -22,7 +22,9 @@ import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../model/home_day_provider.dart';
 import '../v7/home_region.dart';
 import '../../buddy/your_plans_screen.dart';
+import '../../../core/contacts/phone_contacts.dart';
 import '../../today/add_activity_sheet.dart';
+import '../../today/call_flow.dart';
 import 'activity_row_item.dart';
 export '../model/now_focus.dart';
 
@@ -397,10 +399,27 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
         _titleCase(a.categoryTag),
     ];
 
+    final call = a.linkedTaskId != null && callTarget(a.title) != null;
+    Widget? extra;
     final Widget primary;
     // Lectures come from the retired Learning screens; their old sessions
     // can still appear, so they open their actions instead of a dead route.
-    if (lecture || (focus.isLater && !timed)) {
+    if (call) {
+      // "Call mom": calling is the thing to do. Done stays beside it.
+      primary = _main(
+        'Call',
+        () =>
+            callForTask(context, ref, taskId: a.linkedTaskId!, title: a.title),
+      );
+      if (!focus.isLater) {
+        extra = _quiet(
+          'Done',
+          _busy
+              ? null
+              : () => _run(() => completeActivityWithUndo(context, ref, a)),
+        );
+      }
+    } else if (lecture || (focus.isLater && !timed)) {
       primary = _quiet('Details', () => showActivityActions(context, ref, a));
     } else if (timed) {
       primary = _main(
@@ -446,6 +465,7 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
       progress: block?.progress,
       next: focus.next,
       primary: primary,
+      extra: extra,
       secondary: _quiet(
         'More',
         () => showActivityActions(context, ref, a),
@@ -503,6 +523,7 @@ class _NowShell extends StatelessWidget {
     required this.title,
     required this.primary,
     this.secondary,
+    this.extra,
     this.meta,
     this.metaLines = 1,
     this.countdown,
@@ -527,6 +548,9 @@ class _NowShell extends StatelessWidget {
   final TodayActivityItem? next;
   final Widget primary;
   final Widget? secondary;
+
+  /// A third button, between the two; the "Then" line moves under them.
+  final Widget? extra;
 
   @override
   Widget build(BuildContext context) {
@@ -627,9 +651,17 @@ class _NowShell extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          if (next == null)
-            Wrap(spacing: 6, children: [primary, ?secondary])
-          else
+          if (next == null || extra != null) ...[
+            Wrap(spacing: 6, children: [primary, ?extra, ?secondary]),
+            if (next != null)
+              Text(
+                thenLabel(next!, DateTime.now(), _time),
+                key: const ValueKey('home_now_then'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.meta.copyWith(color: quiet),
+              ),
+          ] else
             Row(
               children: [
                 primary,
