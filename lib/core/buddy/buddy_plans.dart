@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 
 import '../utils/uuid.dart';
 import 'buddy_plan.dart';
+import 'buddy_pulse.dart';
 
 /// One step of an added plan as it stands now.
 class PlanStep {
@@ -27,6 +28,17 @@ class PlanStep {
   final bool done;
 }
 
+/// A plan's name with "today", "tomorrow" and "tonight" as the weekday they
+/// meant, so a plan made yesterday never says "Tomorrow" today. It follows
+/// the plan when its day moves.
+String planName(String title, DateTime day) {
+  final weekday = DateFormat('EEEE').format(day);
+  return title.replaceAllMapped(
+    RegExp(r'\b(today|tomorrow|tonight)\b', caseSensitive: false),
+    (m) => m[0]!.toLowerCase() == 'tonight' ? '$weekday night' : weekday,
+  );
+}
+
 /// A plan made with Buddy that is in the day, with how far along it is.
 class LivePlan {
   const LivePlan({required this.row, required this.steps});
@@ -34,7 +46,7 @@ class LivePlan {
   final List<PlanStep> steps;
 
   String get id => row.id;
-  String get title => row.title;
+  String get title => planName(row.title, row.startsAt);
   int get done => steps.where((s) => s.done).length;
   int get total => steps.length;
   bool get finished => total > 0 && done == total;
@@ -53,24 +65,45 @@ class LivePlan {
     return end;
   }
 
-  /// The step to do now: the first one not done.
-  PlanStep? get current {
-    for (final s in steps) {
-      if (!s.done) return s;
-    }
-    return null;
+  /// Open steps whose time is over (their length, at least [slipGrace]).
+  List<PlanStep> missed(DateTime now) => [
+    for (final s in steps)
+      if (!s.done && s.at != null && now.isAfter(_over(s))) s,
+  ];
+
+  static DateTime _over(PlanStep s) {
+    final length = Duration(minutes: s.minutes ?? 0);
+    return s.at!.add(length > slipGrace ? length : slipGrace);
   }
 
-  /// The one after [current].
-  PlanStep? get next {
-    var seen = false;
+  /// The step to do now or the one coming up: never one already missed.
+  /// Timed steps come first, then any without a time.
+  PlanStep? upNext(DateTime now) {
+    PlanStep? timed, anyTime;
     for (final s in steps) {
       if (s.done) continue;
-      if (seen) return s;
-      seen = true;
+      if (s.at == null) {
+        anyTime ??= s;
+      } else if (!now.isAfter(_over(s)) &&
+          (timed == null || s.at!.isBefore(timed.at!))) {
+        timed = s;
+      }
     }
-    return null;
+    return timed ?? anyTime;
   }
+
+  /// How long before each step its heads-up comes (10 min unless changed on
+  /// the plan's page); null when they're off.
+  Duration? get lead => switch (receipt['lead']) {
+    final int m when m < 0 => null,
+    final int m => Duration(minutes: m),
+    _ => const Duration(minutes: 10),
+  };
+
+  /// Steps that get no heads-up.
+  Set<int> get quiet => {
+    for (final id in (receipt['quiet'] as List? ?? const [])) id as int,
+  };
 
   Map<String, dynamic> get plan =>
       Map<String, dynamic>.from(jsonDecode(row.plan) as Map);
@@ -224,6 +257,25 @@ extension PlanMoves on BuddyPlans {
     );
   }
 
+  /// Takes the skip off [ids] in plan [id] (a rest day that was undone).
+  Future<void> unskipSteps(String id, Set<int> ids) async {
+    final row = await (db.select(
+      db.buddyPlanTable,
+    )..where((p) => p.id.equals(id))).getSingleOrNull();
+    if (row == null || ids.isEmpty) return;
+    final receipt = Map<String, dynamic>.from(jsonDecode(row.receipt) as Map);
+    receipt['skipped'] = [
+      for (final s in (receipt['skipped'] as List? ?? const []))
+        if (!ids.contains(s)) s,
+    ];
+    await (db.update(db.buddyPlanTable)..where((p) => p.id.equals(id))).write(
+      BuddyPlanTableCompanion(
+        receipt: Value(jsonEncode(receipt)),
+        updatedAt: Value(clock()),
+      ),
+    );
+  }
+
   /// The lengths they settled on in recent plans (lowercase title →
   /// minutes; the latest plan wins). Learned from what they actually added,
   /// so their changes on the card count.
@@ -273,7 +325,7 @@ extension PlanMoves on BuddyPlans {
             )..where((t) => t.id.isIn(skipped))).get()).map((t) => t.title);
       out.add(
         [
-          '${r.title} (${DateFormat('EEE d MMM').format(r.startsAt)}): '
+          '${planName(r.title, r.startsAt)} (${DateFormat('EEE d MMM').format(r.startsAt)}): '
               '${live.done} of ${live.total} done',
           if (skippedNames.isNotEmpty) 'skipped ${skippedNames.join(', ')}',
         ].join('; '),
@@ -356,7 +408,23 @@ LivePlan? nowPlan(List<LivePlan> plans, DateTime now) {
 bool isRecap(LivePlan plan, DateTime now) =>
     plan.finished || !plan.endsAt.isAfter(now);
 
-/// Ids of to-dos that belong to a plan, for the plan mark in Things.
+/// Where an unfinished plan stands: "2 missed · Next: DSA at 7:00 pm", or
+/// "Now: Gym" while its time is on.
+String planNowLine(LivePlan plan, DateTime now) {
+  final missed = plan.missed(now).length;
+  final s = plan.upNext(now);
+  return [
+    if (missed > 0) '$missed missed',
+    if (s != null)
+      s.at == null
+          ? 'Next: ${s.title}'
+          : s.at!.isAfter(now)
+          ? 'Next: ${s.title} at ${DateFormat('h:mm a').format(s.at!).toLowerCase()}'
+          : 'Now: ${s.title}',
+  ].join(' · ');
+}
+
+/// Titles of to-dos that belong to a plan, for the plan mark in Things.
 final buddyPlanTaskIdsProvider = Provider.autoDispose<Map<int, String>>((ref) {
   final plans = ref.watch(buddyLivePlansProvider).value ?? const [];
   return {

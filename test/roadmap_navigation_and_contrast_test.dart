@@ -6,7 +6,7 @@ import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/ai_assistant/ai_assistant_screen.dart';
 import 'package:ascent/features/reminders/reminders_screen.dart';
-import 'package:ascent/features/today/task_board_screen.dart';
+import 'package:ascent/features/today/things_hub_screen.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -77,7 +77,7 @@ void main() {
   );
 
   for (final kind in ['task', 'reminder']) {
-    testWidgets('Riya View opens exact $kind details', (t) async {
+    testWidgets('Riya View opens the screen the $kind is on', (t) async {
       final id = kind == 'task'
           ? await db.taskDao.insertTask(
               TaskTableCompanion.insert(
@@ -94,7 +94,7 @@ void main() {
               ),
             );
       final route = kind == 'task'
-          ? '/today?task=$id'
+          ? '/today?task=$id' // as saved by older versions
           : '/reminders?reminder=$id';
       await db.aiAssistantDao.insertMessage(
         AiChatMessageTableCompanion.insert(
@@ -115,11 +115,9 @@ void main() {
         routes: [
           GoRoute(path: '/ai', builder: (_, _) => const AiAssistantScreen()),
           GoRoute(
-            path: '/today',
-            builder: (_, state) => TaskBoardScreen(
-              initialTaskId: int.tryParse(
-                state.uri.queryParameters['task'] ?? '',
-              ),
+            path: '/things',
+            builder: (_, state) => ThingsHubScreen(
+              initialFocusId: state.uri.queryParameters['focus'],
             ),
           ),
           GoRoute(
@@ -144,22 +142,13 @@ void main() {
       await settle(t);
       await t.tap(find.text('View'));
       await settle(t);
-      expect(find.byType(Dialog), findsOneWidget);
-      if (kind == 'reminder') {
-        expect(find.text('REMINDER DETAILS'), findsOneWidget);
-      }
-      expect(
-        find.descendant(
-          of: find.byType(Dialog),
-          matching: find.text('Exact future $kind'),
-        ),
-        findsOneWidget,
-      );
+      // The screen it lives on, with the very item found and lit.
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.text('Exact future $kind'), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 2));
       router.dispose();
     });
   }
-
 }

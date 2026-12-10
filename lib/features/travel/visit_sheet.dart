@@ -1021,7 +1021,6 @@ class _NotePanelState extends State<_NotePanel> {
         AscentButton.primary(
           key: const ValueKey('visit_note_save'),
           label: 'Save note',
-          icon: AppIcons.check,
           expanded: true,
           onPressed: () => Navigator.of(context).pop(_c.text),
         ),
@@ -1139,7 +1138,6 @@ class _Manual extends StatelessWidget {
           child: AscentButton.primary(
             key: const ValueKey('visit_manual_save'),
             label: 'Save place',
-            icon: AppIcons.check,
             expanded: true,
             onPressed: onSave,
           ),

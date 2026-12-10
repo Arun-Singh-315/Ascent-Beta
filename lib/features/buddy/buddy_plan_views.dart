@@ -1,3 +1,4 @@
+import '../../shared/widgets/ascent_tick.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -14,6 +15,7 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_date_sheet.dart';
 import '../../shared/widgets/ascent_press_feedback.dart';
 import '../../shared/widgets/ascent_sheet.dart';
+import '../../shared/widgets/ascent_switch_row.dart';
 import '../../shared/widgets/panel_origin.dart';
 import 'buddy_look.dart';
 
@@ -696,7 +698,6 @@ class _BuddyPlanCardState extends State<BuddyPlanCard>
               AscentButton.primary(
                 key: const ValueKey('buddy_apply'),
                 label: replan ? 'Move them' : 'Add to my day',
-                icon: AppIcons.check,
                 expanded: true,
                 onPressed: items.isEmpty ? null : widget.onApply,
               ),
@@ -848,19 +849,33 @@ class BuddyPlanPill extends StatelessWidget {
 
 /// Change one row: what it is, when, and how long. Returns the changed
 /// item, an empty map when it was removed, or null when cancelled.
+///
+/// For a step already in the day: [isNew] adds one instead of changing it,
+/// an item with a `remind` flag shows its heads-up switch, and [onOpen]
+/// offers the way to it in Things.
 Future<Map<String, dynamic>?> showBuddyItemEditor(
   BuildContext context, {
   required Map<String, dynamic> item,
   Rect? origin,
+  bool isNew = false,
+  VoidCallback? onOpen,
 }) => showAscentSheet<Map<String, dynamic>>(
   context: context,
   origin: origin,
-  builder: (_) => BuddyLook(backdrop: false, child: _ItemEditor(item: item)),
+  builder: (_) {
+    final editor = _ItemEditor(item: item, isNew: isNew, onOpen: onOpen);
+    // Buddy's own look belongs to its chat; a saved plan is a plain page.
+    return item.containsKey('remind')
+        ? editor
+        : BuddyLook(backdrop: false, child: editor);
+  },
 );
 
 class _ItemEditor extends StatefulWidget {
-  const _ItemEditor({required this.item});
+  const _ItemEditor({required this.item, this.isNew = false, this.onOpen});
   final Map<String, dynamic> item;
+  final bool isNew;
+  final VoidCallback? onOpen;
 
   @override
   State<_ItemEditor> createState() => _ItemEditorState();
@@ -872,8 +887,10 @@ class _ItemEditorState extends State<_ItemEditor> {
   );
   late String? _time = widget.item['time'] as String?;
   late int? _minutes = (widget.item['minutes'] as num?)?.toInt();
+  late bool? _remind = widget.item['remind'] as bool?;
 
-  static const _lengths = [15, 30, 45, 60, 90];
+  /// The usual lengths, plus this step's own when it's another one.
+  late final _lengths = {15, 30, 45, 60, 90, ?_minutes}.toList()..sort();
 
   @override
   void dispose() {
@@ -896,8 +913,12 @@ class _ItemEditorState extends State<_ItemEditor> {
     final title = _title.text.trim();
     if (title.isEmpty) return;
     AscentHaptics.lightImpact();
-    final next = {...widget.item, 'title': title, 'time': ?_time}
-      ..remove('minutes');
+    final next = {
+      ...widget.item,
+      'title': title,
+      'time': ?_time,
+      'remind': ?_remind,
+    }..remove('minutes');
     if (_minutes != null) next['minutes'] = _minutes;
     Navigator.of(context).pop(next);
   }
@@ -922,7 +943,7 @@ class _ItemEditorState extends State<_ItemEditor> {
               ),
               Expanded(
                 child: Text(
-                  'Change',
+                  widget.isNew ? 'New step' : 'Change',
                   textAlign: TextAlign.center,
                   style: AscentTextStyles.label.copyWith(color: t.label),
                 ),
@@ -930,7 +951,7 @@ class _ItemEditorState extends State<_ItemEditor> {
               AscentButton.ghost(
                 key: const ValueKey('buddy_edit_save'),
                 compact: true,
-                label: 'Save',
+                label: widget.isNew ? 'Add' : 'Save',
                 onPressed: _save,
               ),
             ],
@@ -940,6 +961,8 @@ class _ItemEditorState extends State<_ItemEditor> {
             key: const ValueKey('buddy_edit_title'),
             controller: _title,
             labelText: 'What',
+            hintText: 'e.g. Read 20 pages',
+            autofocus: widget.isNew,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _save(),
@@ -988,16 +1011,39 @@ class _ItemEditorState extends State<_ItemEditor> {
               ],
             ),
           ],
-          const SizedBox(height: 20),
-          AscentButton.destructive(
-            key: const ValueKey('buddy_edit_remove'),
-            label: 'Remove from plan',
-            icon: AppIcons.deleteOutline,
-            onPressed: () {
-              AscentHaptics.mediumImpact();
-              Navigator.of(context).pop(<String, dynamic>{});
-            },
-          ),
+          if (_remind case final remind?) ...[
+            const SizedBox(height: 12),
+            AscentSwitchRow(
+              key: const ValueKey('buddy_edit_remind'),
+              title: 'Remind me before it',
+              value: remind,
+              onChanged: (v) => setState(() => _remind = v),
+            ),
+          ],
+          if (widget.onOpen != null) ...[
+            const SizedBox(height: 8),
+            AscentButton.tonal(
+              key: const ValueKey('buddy_edit_open'),
+              label: 'See it in Things',
+              icon: AppIcons.checklist,
+              onPressed: () {
+                Navigator.of(context).pop();
+                widget.onOpen!();
+              },
+            ),
+          ],
+          if (!widget.isNew) ...[
+            const SizedBox(height: 20),
+            AscentButton.destructive(
+              key: const ValueKey('buddy_edit_remove'),
+              label: 'Remove from plan',
+              icon: AppIcons.deleteOutline,
+              onPressed: () {
+                AscentHaptics.mediumImpact();
+                Navigator.of(context).pop(<String, dynamic>{});
+              },
+            ),
+          ],
         ],
       ),
     );
@@ -1087,6 +1133,7 @@ class _StepDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    if (state == _Step.done) return const AscentTick(done: true, size: 24);
     final fill = switch (state) {
       _Step.done => t.success,
       _Step.now => t.actionFill,
@@ -1105,15 +1152,13 @@ class _StepDot extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(color: state == _Step.todo ? t.labelTertiary : fill),
       ),
-      child: state == _Step.done
-          ? Icon(AppIcons.check, size: 14, color: t.onAction)
-          : Text(
-              '$n',
-              style: AscentTextStyles.meta.copyWith(
-                color: state == _Step.now ? t.onAction : t.labelSecondary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+      child: Text(
+        '$n',
+        style: AscentTextStyles.meta.copyWith(
+          color: state == _Step.now ? t.onAction : t.labelSecondary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -1220,9 +1265,13 @@ class BuddyAfterAdd extends StatelessWidget {
     super.key,
     required this.onSeeDay,
     required this.onPlanTomorrow,
+    this.onSeePlan,
     required this.onNewPlan,
     required this.onHome,
   });
+
+  /// Opens the plan's own page, where it can be seen and changed any time.
+  final VoidCallback? onSeePlan;
   final VoidCallback onSeeDay;
   final VoidCallback onPlanTomorrow;
   final VoidCallback onNewPlan;
@@ -1267,9 +1316,9 @@ class BuddyAfterAdd extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'It’s in your day, and Home shows how it’s going. I’ll nudge '
-              'you 10 min before each step, where you can start it, push it '
-              '15 min or skip it.',
+              'It’s in your day and kept in Your plans, where you can see all '
+              'of it and change anything. I’ll nudge you 10 min before each '
+              'step, where you can start it, push it 15 min or skip it.',
               style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
             ),
             const SizedBox(height: 14),
@@ -1282,7 +1331,15 @@ class BuddyAfterAdd extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                AscentButton.primary(
+                if (onSeePlan != null)
+                  AscentButton.primary(
+                    key: const ValueKey('buddy_next_plan'),
+                    compact: true,
+                    icon: AppIcons.eventNote,
+                    label: 'See the plan',
+                    onPressed: onSeePlan,
+                  ),
+                AscentButton.outlined(
                   key: const ValueKey('buddy_next_see'),
                   compact: true,
                   icon: AppIcons.checklist,
@@ -1382,7 +1439,7 @@ class BuddyPlanBrief extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          _PlanTimeline(rows: rows, start: start, end: end),
+          PlanTimeline(rows: rows, start: start, end: end),
           const SizedBox(height: 4),
           Row(
             children: [
@@ -1415,8 +1472,9 @@ class BuddyPlanBrief extends StatelessWidget {
 
 /// The plan as blocks on one line, sized by how long each takes, with the
 /// free gaps between them showing through.
-class _PlanTimeline extends StatelessWidget {
-  const _PlanTimeline({
+class PlanTimeline extends StatelessWidget {
+  const PlanTimeline({
+    super.key,
     required this.rows,
     required this.start,
     required this.end,

@@ -109,7 +109,7 @@ void main() {
 
   group('Navigation & Routing Structure Verification', () {
     test(
-      'Router has Reminders on shell Tab 1 and TaskBoard on /today route',
+      'Router has Reminders, and /today still answers old links',
       () {
         bool hasRoute(List<RouteBase> routes, String target) {
           for (final r in routes) {
@@ -127,7 +127,7 @@ void main() {
         final routes = ascentRouter.configuration.routes;
         // Reminders route is still registered
         expect(hasRoute(routes, AscentRoutes.reminders), isTrue);
-        // Study / Task board route is present as parent route
+        // Old task links still resolve (they redirect to Things)
         expect(hasRoute(routes, AscentRoutes.today), isTrue);
         // Deprecated /notes route is completely removed
         expect(hasRoute(routes, '/notes'), isFalse);

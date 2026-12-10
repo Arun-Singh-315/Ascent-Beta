@@ -22,6 +22,39 @@ import 'package:intl/intl.dart';
 bool removesActivityFromTodayOnly(TodayActivityItem activity) =>
     activity.linkedTaskId == null;
 
+/// Timed activities have a timer; plain to-dos never do.
+bool isTimedActivity(TodayActivityItem a) =>
+    a.kind != ActivityKind.todo || (a.targetMinutes ?? 0) > 0;
+
+/// Starts a timed activity, or pauses it when it is running.
+Future<void> toggleActivityTimer(
+  BuildContext context,
+  WidgetRef ref,
+  TodayActivityItem item,
+) async {
+  AscentHaptics.selectionClick();
+  try {
+    final tracker = ref.read(timeTrackingProvider.notifier);
+    if (item.status == TodayActivityStatus.inProgress) {
+      await tracker.pauseSession();
+    } else {
+      await tracker.switchToTask(
+        title: item.title,
+        taskId: item.linkedTaskId,
+        sourceType: item.sourceType,
+        autoStart: true,
+      );
+    }
+  } catch (_) {
+    if (context.mounted) {
+      AscentSnackBar.error(
+        context,
+        message: 'Could not update this timer. Please retry.',
+      );
+    }
+  }
+}
+
 /// Completes a Home activity with an Undo snackbar. Shared with the Now card.
 Future<void> completeActivityWithUndo(
   BuildContext context,
@@ -121,7 +154,6 @@ Future<void> _showDoseActions(
   WidgetRef ref,
   TodayActivityItem dose,
 ) async {
-  final id = dose.doseLogId!;
   final done = dose.status == TodayActivityStatus.done;
   final action = await showAscentActionMenu<String>(
     context: context,
@@ -137,6 +169,16 @@ Future<void> _showDoseActions(
     ],
   );
   if (action == null || !context.mounted) return;
+  await _runDoseAction(context, ref, dose, action);
+}
+
+Future<void> _runDoseAction(
+  BuildContext context,
+  WidgetRef ref,
+  TodayActivityItem dose,
+  String action,
+) async {
+  final id = dose.doseLogId!;
   final service = ref.read(medicineServiceProvider);
   try {
     switch (action) {
@@ -273,6 +315,18 @@ Future<void> showActivityActions(
     ],
   );
   if (!context.mounted || action == null) return;
+  await runActivityAction(context, ref, activity, action);
+}
+
+/// Runs one action of [showActivityActions] by its id. The menu and a throw
+/// ([activityThrowTargets]) both come through here, so they act alike.
+Future<void> runActivityAction(
+  BuildContext context,
+  WidgetRef ref,
+  TodayActivityItem activity,
+  String action,
+) async {
+  if (activity.isDose) return _runDoseAction(context, ref, activity, action);
   if (action == 'view') {
     showActivityDetailDialog(context, ref, activity);
     return;

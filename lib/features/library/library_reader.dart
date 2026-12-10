@@ -292,7 +292,6 @@ class _LibraryReaderState extends ConsumerState<LibraryReader> {
                 AscentButton.primary(
                   key: const ValueKey('reader_finish'),
                   label: 'Mark as finished',
-                  icon: AppIcons.check,
                   compact: true,
                   onPressed: () => _finish(item),
                 ),

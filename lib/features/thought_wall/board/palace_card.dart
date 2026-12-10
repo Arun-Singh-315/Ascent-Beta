@@ -1,3 +1,5 @@
+import '../../../shared/widgets/ascent_spotlight.dart';
+import '../../../shared/widgets/ascent_tick.dart';
 import '../../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_icon.dart';
@@ -83,6 +85,12 @@ class PalaceCard extends StatefulWidget {
 
   /// Pointer shown in History, e.g. "finished 20 Nov".
   final String? note;
+
+  /// Whether an open card shows To-do among its own buttons.
+  static bool offersTodo(Thought t, DateTime now) =>
+      !t.isCompleted &&
+      !t.isArchived &&
+      looksLikeTask(displayContent(t.content), now: now);
 
   @override
   State<PalaceCard> createState() => _PalaceCardState();
@@ -177,19 +185,11 @@ class _PalaceCardState extends State<PalaceCard> {
           width: 44,
           height: 36,
           child: Center(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: done ? context.doneInk : Colors.transparent,
-                border: Border.all(
-                  color: done ? context.doneInk : g.inkMuted,
-                  width: 1.4,
-                ),
-              ),
-              child: done ? Icon(AppIcons.check, size: 14, color: g.bg) : null,
+            child: AscentTick(
+              done: done,
+              size: 20,
+              color: context.doneInk,
+              idleColor: g.inkMuted,
             ),
           ),
         ),
@@ -380,7 +380,7 @@ class _PalaceCardState extends State<PalaceCard> {
               if (thought.isPinned)
                 Icon(AppIcons.pushPin, size: 13, color: accent),
               if (thought.isCompleted)
-                Icon(AppIcons.checkCircle, size: 15, color: context.doneInk),
+                AscentTick(done: true, size: 16, color: context.doneInk),
             ],
           ),
         ),
@@ -411,7 +411,7 @@ class _PalaceCardState extends State<PalaceCard> {
   Widget _action(
     AscentGlass g, {
     required Key key,
-    required IconData icon,
+    IconData? icon,
     required String label,
     required VoidCallback? onTap,
     Color? color,
@@ -442,8 +442,10 @@ class _PalaceCardState extends State<PalaceCard> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 17, color: ink),
-              const SizedBox(width: 6),
+              if (icon != null) ...[
+                Icon(icon, size: 17, color: ink),
+                const SizedBox(width: 6),
+              ],
               Text(
                 label,
                 style: AscentTextStyles.interfaceLabel.copyWith(color: ink),
@@ -473,9 +475,7 @@ class _PalaceCardState extends State<PalaceCard> {
               onTap: widget.onBring,
             ),
           if (widget.onMakeTodo != null &&
-              !thought.isCompleted &&
-              !archived &&
-              looksLikeTask(displayContent(thought.content), now: widget.now))
+              PalaceCard.offersTodo(thought, widget.now))
             _action(
               g,
               key: ValueKey('card_todo_${thought.id}'),
@@ -486,7 +486,7 @@ class _PalaceCardState extends State<PalaceCard> {
           _action(
             g,
             key: ValueKey('card_done_${thought.id}'),
-            icon: thought.isCompleted ? AppIcons.replay : AppIcons.check,
+            icon: thought.isCompleted ? AppIcons.replay : null,
             label: thought.isCompleted ? 'Reopen' : 'Done',
             onTap: widget.onDone,
           ),
@@ -532,7 +532,7 @@ class _PalaceCardState extends State<PalaceCard> {
         : (dark ? Colors.transparent : g.elevated.withValues(alpha: .55));
     final dimmed =
         thought.isCompleted || widget.place == ThoughtPlace.archivedToday;
-    final borderColor = widget.isSelected || widget.highlight
+    final borderColor = widget.isSelected
         ? g.clay
         : thought.isCompleted
         ? context.doneInk.withValues(alpha: dark ? .35 : .25)
@@ -563,9 +563,9 @@ class _PalaceCardState extends State<PalaceCard> {
             !thought.isArchived &&
             allItemsDone(displayContent(thought.content));
         // CLAUDE.md §3.3: light cards are a soft paper with a shadow and no
-        // outline; dark cards are a fill with a hairline. Selection and the
-        // opened-from-Home highlight keep their accent border.
-        final accentBorder = widget.isSelected || widget.highlight;
+        // outline; dark cards are a fill with a hairline. Selection keeps an
+        // accent border.
+        final accentBorder = widget.isSelected;
         // A thought bubble carries its hue: a soft wash in the fill, a
         // tinted shadow by day and a tinted hairline by night.
         final base = dark ? g.surface : (filled ? fill : g.elevated);
@@ -664,7 +664,12 @@ class _PalaceCardState extends State<PalaceCard> {
         onTap: _onTap,
         onLongPress: widget.onLongPress,
         onDoubleTap: widget.isSelectionMode ? null : widget.onDoubleTap,
-        child: Opacity(opacity: dimmed ? .66 : 1, child: out),
+        // Opened from elsewhere: lit for a second, then just a card.
+        child: AscentSpotlight(
+          on: widget.highlight,
+          radius: 20,
+          child: Opacity(opacity: dimmed ? .66 : 1, child: out),
+        ),
       ),
     );
   }

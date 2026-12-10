@@ -7,7 +7,8 @@ import '../../core/services/haptics.dart';
 
 /// A small live "screen" that turns through a few facts on its own, like a
 /// TV ticker: each one rises and fades in, holds for [hold], then gives way
-/// to the next. Tap to turn to the next one. Dots show where you are.
+/// to the next. Dots show where you are. With [onOpen] a tap opens what the
+/// fact is about and a swipe turns it; without, a tap turns it.
 ///
 /// A quiet timer turns it, never an animation loop, and it doesn't turn
 /// while its tickers are muted (another tab, a covered page). With
@@ -21,7 +22,11 @@ class LiveRotator extends StatefulWidget {
     this.dots = true,
     this.alignment = Alignment.centerLeft,
     this.tappable = true,
+    this.onOpen,
   });
+
+  /// Opens the fact at this index.
+  final ValueChanged<int>? onOpen;
 
   final List<Widget> children;
   final Duration hold;
@@ -39,9 +44,9 @@ class _LiveRotatorState extends State<LiveRotator> {
   Timer? _clock;
   int _at = 0;
 
-  void _turn() {
+  void _turn([int by = 1]) {
     if (widget.children.length < 2) return;
-    setState(() => _at = (_at + 1) % widget.children.length);
+    setState(() => _at = (_at + by) % widget.children.length);
     _restart();
   }
 
@@ -110,24 +115,31 @@ class _LiveRotatorState extends State<LiveRotator> {
         child: widget.children[_at],
       ),
     );
-    if (n < 2 || (!widget.tappable && !widget.dots)) {
+    final open = widget.onOpen;
+    if (open == null && (n < 2 || (!widget.tappable && !widget.dots))) {
       return ClipRect(child: view);
     }
     return Semantics(
       button: true,
-      hint: 'Tap for the next one',
+      hint: open == null ? 'Tap for the next one' : 'Opens it',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
           AscentHaptics.selectionClick();
-          _turn();
+          open == null ? _turn() : open(_at);
         },
+        onHorizontalDragEnd: open == null || n < 2
+            ? null
+            : (d) {
+                final v = d.primaryVelocity ?? 0;
+                if (v.abs() > 80) _turn(v < 0 ? 1 : -1);
+              },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             ClipRect(child: view),
-            if (widget.dots) ...[
+            if (widget.dots && n > 1) ...[
               const SizedBox(height: 6),
               Row(
                 mainAxisSize: MainAxisSize.min,

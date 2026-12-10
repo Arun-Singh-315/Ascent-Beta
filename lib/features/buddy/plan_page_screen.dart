@@ -1,0 +1,760 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../app/app_navigation.dart';
+import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/text_styles.dart';
+import '../../core/buddy/buddy_plan.dart';
+import '../../core/buddy/buddy_plans.dart';
+import '../../core/buddy/plan_book.dart';
+import '../../core/buddy/plan_checks.dart';
+import '../../core/database/app_database.dart';
+import '../../core/providers/database_provider.dart';
+import '../../core/providers/time_tracking_provider.dart';
+import '../../core/services/haptics.dart';
+import '../../shared/icons/app_icons.dart';
+import '../../shared/share/share_out.dart';
+import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
+import '../../shared/widgets/ascent_button.dart';
+import '../../shared/widgets/ascent_card.dart';
+import '../../shared/widgets/ascent_date_sheet.dart';
+import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_sheet.dart';
+import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/ascent_spotlight.dart';
+import '../../shared/widgets/ascent_tick.dart';
+import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/grouped_list.dart';
+import '../../shared/widgets/skeleton_shimmer.dart';
+import 'buddy_plan_views.dart';
+import 'your_plans_screen.dart';
+
+String _clock(DateTime t) => DateFormat('h:mm a').format(t).toLowerCase();
+String _ymd(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
+
+/// One plan, whole: how far along it is, every step (tick, change, add or
+/// remove), its reminders, what moved to another day, and what to do with
+/// it next. The same page while it runs and long after it's done.
+class PlanPageScreen extends ConsumerStatefulWidget {
+  const PlanPageScreen({super.key, required this.id, this.focus, this.clock});
+  final String id;
+
+  /// The step (to-do id) that was tapped to get here; lit on arrival.
+  final int? focus;
+
+  /// For tests; the real time otherwise.
+  final DateTime? clock;
+
+  @override
+  ConsumerState<PlanPageScreen> createState() => _PlanPageScreenState();
+}
+
+class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
+  late int? _lit = widget.focus;
+
+  DateTime get _now => widget.clock ?? DateTime.now();
+  BuddyPlans get _store => ref.read(buddyPlansProvider);
+
+  /// Says what changed, with Undo; or that it couldn't.
+  void _said(PlanUndo? undo, String message, {String? failed}) {
+    if (!mounted) return;
+    if (undo == null) {
+      if (failed != null) AscentSnackBar.error(context, message: failed);
+      return;
+    }
+    AscentSnackBar.undo(
+      context,
+      message: message,
+      onUndo: () => unawaited(undo()),
+    );
+  }
+
+  void _things(int taskId) => context.open('/things?focus=$taskId');
+
+  Future<void> _tick(PlanStep s) async {
+    if (s.done) return _things(s.taskId!);
+    final dao = ref.read(taskDaoProvider);
+    final undo = await dao.completeWithUndo(s.taskId!);
+    if (!mounted) return;
+    if (undo == null) {
+      // Timed steps finish through their timer.
+      AscentSnackBar.show(
+        context,
+        message: 'This one finishes with its timer.',
+        actionLabel: 'Start',
+        onAction: () => _start(s),
+      );
+      return;
+    }
+    AscentHaptics.lightImpact();
+    AscentSnackBar.undo(
+      context,
+      message: '“${s.title}” done',
+      onUndo: () => dao.undoCompletion(undo),
+    );
+  }
+
+  Future<void> _start(PlanStep s) async {
+    AscentHaptics.lightImpact();
+    await ref
+        .read(timeTrackingProvider.notifier)
+        .switchToTask(title: s.title, taskId: s.taskId);
+    if (mounted) unawaited(context.push('/focus'));
+  }
+
+  DateTime _at(DateTime day, String? time) {
+    final (h, m) = parseHm(time) ?? (0, 0);
+    return DateTime(day.year, day.month, day.day, h, m);
+  }
+
+  Future<void> _edit(PlanPage p, PlanStep s) async {
+    if (s.done) return _things(s.taskId!);
+    final result = await showBuddyItemEditor(
+      context,
+      item: {
+        'title': s.title,
+        if (s.at != null) 'time': formatHm(s.at!.hour, s.at!.minute),
+        'minutes': ?s.minutes,
+        'remind': !p.live.quiet.contains(s.taskId),
+      },
+      onOpen: () => _things(s.taskId!),
+    );
+    if (result == null || !mounted) return;
+    if (result.isEmpty) return _remove(p, s);
+    final undo = await _store.editStep(
+      p.id,
+      s.taskId!,
+      title: result['title'] as String,
+      at: _at(s.at ?? p.day, result['time'] as String?),
+      minutes: (result['minutes'] as num?)?.toInt(),
+      remind: result['remind'] as bool? ?? true,
+    );
+    _said(
+      undo,
+      'Changed “${result['title']}”',
+      failed: 'Couldn’t change it. Finish its timer first.',
+    );
+  }
+
+  Future<void> _remove(PlanPage p, PlanStep s) async =>
+      _said(await _store.removeStep(p.id, s.taskId!), 'Removed “${s.title}”');
+
+  Future<void> _add(PlanPage p) async {
+    AscentHaptics.selectionClick();
+    // After the last step, or the next half hour when that has passed.
+    final timed = p.live.steps.any((s) => s.at != null);
+    var at = timed ? p.live.endsAt : p.day.add(const Duration(hours: 9));
+    if (at.isBefore(_now) && _ymd(p.day) == _ymd(_now)) {
+      at = DateTime(
+        _now.year,
+        _now.month,
+        _now.day,
+        _now.hour,
+        _now.minute < 30 ? 30 : 60,
+      );
+    }
+    final result = await showBuddyItemEditor(
+      context,
+      isNew: true,
+      item: {
+        'title': '',
+        'time': formatHm(at.hour, at.minute),
+        'minutes': 30,
+        'remind': true,
+      },
+    );
+    if (result == null || result.isEmpty || !mounted) return;
+    final undo = await _store.addStep(
+      p.id,
+      title: result['title'] as String,
+      at: _at(p.day, result['time'] as String?),
+      minutes: (result['minutes'] as num?)?.toInt(),
+      remind: result['remind'] as bool? ?? true,
+    );
+    _said(undo, 'Added “${result['title']}”');
+  }
+
+  Future<DateTime?> _pickDay(String help, DateTime initial) {
+    final today = DateTime(_now.year, _now.month, _now.day);
+    return showAscentDatePicker(
+      context: context,
+      initialDate: initial.isBefore(today) ? today : initial,
+      firstDate: today,
+      lastDate: DateTime(today.year + 1, today.month, today.day),
+      helpText: help,
+    );
+  }
+
+  Future<void> _move(PlanPage p) async {
+    final day = await _pickDay('Move this plan to', p.day);
+    if (day == null || !mounted) return;
+    _said(
+      await _store.moveTo(p.id, day),
+      'Moved to ${planDayLabel(day, _now)}',
+      failed: 'Nothing is left to move.',
+    );
+  }
+
+  Future<void> _again(PlanPage p) async {
+    final day = await _pickDay('Use this plan again on', _now);
+    if (day == null || !mounted) return;
+    final made = await _store.again(p.id, day);
+    if (made == null || !mounted) return;
+    final (id, undo) = made;
+    _said(undo, 'Added for ${planDayLabel(day, _now)}');
+    context.pushReplacement(planRoute(id));
+  }
+
+  Future<void> _carry(PlanPage p) async {
+    final undo = await _store.moveRest(p.id, _now);
+    _said(undo, 'Moved the rest to tomorrow');
+  }
+
+  Future<void> _rename(PlanPage p) async {
+    final name = await showAscentSheet<String>(
+      context: context,
+      builder: (_) => _NamePanel(initial: p.title),
+    );
+    if (name == null || !mounted) return;
+    _said(await _store.rename(p.id, name), 'Renamed to “${name.trim()}”');
+  }
+
+  Future<void> _menu(PlanPage p) async {
+    final open =
+        p.live.steps.any((s) => !s.done) || p.moved.any((s) => !s.done);
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: p.title,
+      actions: [
+        const AscentAction('rename', 'Rename', AppIcons.edit, quick: true),
+        if (open)
+          const AscentAction(
+            'move',
+            'Move day',
+            AppIcons.calendarMonth,
+            quick: true,
+          ),
+        const AscentAction('again', 'Use again', AppIcons.repeat, quick: true),
+        const AscentAction('share', 'Share', AppIcons.share, quick: true),
+        const AscentAction(
+          'forget',
+          'Remove plan, keep its to-dos',
+          AppIcons.removeCircleOutline,
+        ),
+        const AscentAction(
+          'delete',
+          'Delete plan and open to-dos',
+          AppIcons.deleteOutline,
+          destructive: true,
+        ),
+      ],
+    );
+    if (!mounted || pick == null) return;
+    switch (pick) {
+      case 'rename':
+        await _rename(p);
+      case 'move':
+        await _move(p);
+      case 'again':
+        await _again(p);
+      case 'share':
+        await showShareMenu(
+          context,
+          planShareText(p, _now),
+          title: 'Share this plan',
+        );
+      default:
+        AscentHaptics.mediumImpact();
+        final undo = await _store.delete(p.id, andSteps: pick == 'delete');
+        _said(
+          undo,
+          pick == 'delete' ? 'Plan deleted' : 'Plan removed, to-dos kept',
+        );
+        if (mounted) context.canPop() ? context.pop() : context.go('/home');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = ref.watch(planPageProvider(widget.id));
+    final p = page.value;
+    return AscentBackdrop(
+      tone: BackdropTone.things,
+      child: AscentScaffold(
+        title: 'Your plan',
+        backgroundColor: Colors.transparent,
+        showFeatureHelp: false,
+        actions: [
+          if (p != null)
+            AscentButton.icon(
+              key: const ValueKey('plan_menu'),
+              icon: AppIcons.moreHoriz,
+              tooltip: 'Rename, move, use again, share, delete',
+              onPressed: () => _menu(p),
+            ),
+        ],
+        body: p != null
+            ? _body(p)
+            : page.isLoading
+            ? const Padding(padding: EdgeInsets.all(16), child: ListSkeleton())
+            : EmptyState(
+                icon: AppIcons.eventNote,
+                title: 'This plan is gone',
+                subtitle: 'It was removed. Your other plans are safe.',
+                actionLabel: 'See your plans',
+                onAction: () => context.pushReplacement(yourPlansRoute),
+              ),
+      ),
+    );
+  }
+
+  Widget _body(PlanPage p) {
+    final t = context.tokens;
+    final over = isRecap(p.live, _now);
+    final open = [
+      for (final s in p.live.steps)
+        if (!s.done) s,
+    ];
+    // Not lazy: plans are short, and a tapped step must exist to be lit.
+    return SingleChildScrollView(
+      key: const ValueKey('plan_page'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Summary(page: p, now: _now),
+          if (over) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (open.isNotEmpty)
+                  AscentButton.primary(
+                    key: const ValueKey('plan_carry'),
+                    compact: true,
+                    label: 'Move the rest to tomorrow',
+                    onPressed: () => _carry(p),
+                  ),
+                AscentButton.outlined(
+                  key: const ValueKey('plan_again'),
+                  compact: true,
+                  icon: AppIcons.repeat,
+                  label: 'Use again',
+                  onPressed: () => _again(p),
+                ),
+              ],
+            ),
+          ],
+          _heading('Steps'),
+          GroupedList(
+            indent: 58,
+            rows: [
+              for (final s in p.live.steps) _step(p, s),
+              GroupedRow(
+                key: const ValueKey('plan_add_step'),
+                leading: SizedBox(
+                  width: 30,
+                  child: Icon(AppIcons.add, size: 20, color: t.action),
+                ),
+                title: 'Add a step',
+                onTap: () => _add(p),
+              ),
+            ],
+          ),
+          if (!over) ...[_heading('Reminders'), _Nudges(page: p)],
+          if (p.reminders.isNotEmpty) ...[
+            if (over) _heading('Reminders') else const SizedBox(height: 12),
+            GroupedList(
+              rows: [
+                for (final r in p.reminders)
+                  GroupedRow(
+                    key: ValueKey('plan_reminder_${r.id}'),
+                    leading: GroupedRow.tile(
+                      context,
+                      AppIcons.notificationsNone,
+                      color: t.warning,
+                    ),
+                    title: r.title,
+                    subtitle: [
+                      planDayLabel(r.scheduledAt, _now),
+                      _clock(r.scheduledAt),
+                      if (!r.isActive) 'done',
+                    ].join(' · '),
+                    trailing: _chevron(t),
+                    onTap: () => context.push('/reminders?reminder=${r.id}'),
+                  ),
+              ],
+            ),
+          ],
+          if (p.moved.isNotEmpty) ...[
+            _heading('Moved to another day'),
+            GroupedList(
+              rows: [
+                for (final s in p.moved)
+                  GroupedRow(
+                    key: ValueKey('plan_moved_${s.taskId}'),
+                    leading: SizedBox.square(
+                      dimension: 36,
+                      child: Center(child: AscentTick(done: s.done)),
+                    ),
+                    title: s.title,
+                    subtitle: s.at == null
+                        ? 'Someday'
+                        : planDayLabel(s.at!, _now),
+                    trailing: _chevron(t),
+                    onTap: () => _things(s.taskId!),
+                  ),
+              ],
+            ),
+          ],
+          if (p.routines.isNotEmpty) ...[
+            _heading('Repeats on its own'),
+            GroupedList(
+              rows: [
+                for (final r in p.routines)
+                  GroupedRow(
+                    key: ValueKey('plan_routine_${r.id}'),
+                    leading: GroupedRow.tile(
+                      context,
+                      AppIcons.repeat,
+                      color: t.action,
+                    ),
+                    title: r.title,
+                    subtitle: r.detail,
+                    trailing: _chevron(t),
+                    onTap: () => context.push('/plan-detail/${r.id}'),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _chevron(AscentTokens t) =>
+      Icon(AppIcons.chevronRight, size: 18, color: t.labelTertiary);
+
+  Widget _heading(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 28, 4, 8),
+    child: Text(
+      text,
+      style: AscentTextStyles.section.copyWith(color: context.tokens.label),
+    ),
+  );
+
+  Widget _step(PlanPage p, PlanStep s) {
+    final t = context.tokens;
+    final timed = (s.minutes ?? 0) > 0;
+    final away = s.at != null && _ymd(s.at!) != _ymd(p.day);
+    final quiet = p.live.lead == null || p.live.quiet.contains(s.taskId);
+    final detail = [
+      if (away) planDayLabel(s.at!, _now),
+      s.at == null ? 'Any time' : _clock(s.at!),
+      if (timed) planLengthLabel(s.minutes!),
+    ].join(' · ');
+    return AscentSpotlight(
+      on: _lit == s.taskId,
+      onDone: () => setState(() => _lit = null),
+      child: InkWell(
+        key: ValueKey('plan_step_${s.taskId}'),
+        onTap: () => _edit(p, s),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+            child: Row(
+              children: [
+                Semantics(
+                  button: true,
+                  label: s.done ? '${s.title}, done' : 'Mark ${s.title} done',
+                  excludeSemantics: true,
+                  child: InkResponse(
+                    key: ValueKey('plan_tick_${s.taskId}'),
+                    radius: 22,
+                    onTap: () => _tick(s),
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Center(child: AscentTick(done: s.done)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        s.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.row.copyWith(
+                          color: s.done ? t.labelSecondary : t.label,
+                          decoration: s.done
+                              ? TextDecoration.lineThrough
+                              : null,
+                          decorationColor: t.labelTertiary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        detail,
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!s.done && s.at != null && s.at!.isAfter(_now))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Icon(
+                      quiet
+                          ? AppIcons.notificationsOff
+                          : AppIcons.notificationsNone,
+                      size: 17,
+                      color: quiet ? t.labelTertiary : t.action,
+                      semanticLabel: quiet ? 'No reminder' : 'Reminder on',
+                    ),
+                  ),
+                if (timed && !s.done)
+                  AscentButton.icon(
+                    key: ValueKey('plan_start_${s.taskId}'),
+                    icon: AppIcons.playCircleOutline,
+                    tooltip: 'Start ${s.title}',
+                    onPressed: () => _start(s),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The plan at a glance: name, when, a line of blocks, and how far along.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.page, required this.now});
+  final PlanPage page;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final live = page.live;
+    final timed = [
+      for (final s in live.steps)
+        if (s.at != null && _ymd(s.at!) == _ymd(page.day)) s,
+    ];
+    final rows = timedRows({
+      'items': [
+        for (final s in timed)
+          {
+            'kind': 'todo',
+            'title': s.title,
+            'date': _ymd(s.at!),
+            'time': formatHm(s.at!.hour, s.at!.minute),
+            'minutes': s.minutes ?? 30,
+          },
+      ],
+    });
+    final end = rows.isEmpty
+        ? null
+        : rows.map((r) => r.$3).reduce((a, b) => a.isAfter(b) ? a : b);
+    final left = live.total - live.done;
+    final line = live.total == 0
+        ? 'No steps left here'
+        : live.finished
+        ? 'All done. Nice.'
+        : isRecap(live, now)
+        ? '$left still open'
+        : planNowLine(live, now);
+    return AscentCard.solid(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            page.title,
+            key: const ValueKey('plan_title'),
+            style: AscentTextStyles.nowTitle.copyWith(color: t.label),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            [
+              planDayLabel(page.day, now),
+              if (end != null) '${_clock(rows.first.$2)} – ${_clock(end)}',
+            ].join(' · '),
+            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+          ),
+          if (end != null) ...[
+            const SizedBox(height: 16),
+            PlanTimeline(rows: rows, start: rows.first.$2, end: end),
+          ],
+          if (live.total > 0) ...[
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  '${live.done} of ${live.total} done',
+                  key: const ValueKey('plan_progress'),
+                  style: AscentTextStyles.label.copyWith(
+                    color: live.finished ? t.success : t.label,
+                  ),
+                ),
+                Text(
+                  line,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: 12),
+            Text(
+              line,
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// When the plan nudges you before each step.
+class _Nudges extends ConsumerWidget {
+  const _Nudges({required this.page});
+  final PlanPage page;
+
+  static const _choices = [null, 0, 5, 10, 30];
+
+  static String _label(int? m) => switch (m) {
+    null => 'Off',
+    0 => 'At the start',
+    _ => '$m min before',
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final lead = page.live.lead?.inMinutes;
+    return AscentCard.solid(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            lead == null
+                ? 'No nudges for this plan. Your own reminders still ring.'
+                : 'A nudge for each step, with Start, +15 min and Skip. '
+                      'Tap a step to quiet just that one.',
+            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in _choices)
+                Semantics(
+                  selected: m == lead,
+                  child:
+                      (m == lead ? AscentButton.tonal : AscentButton.outlined)(
+                        key: ValueKey('plan_lead_${m ?? 'off'}'),
+                        compact: true,
+                        label: _label(m),
+                        onPressed: () {
+                          AscentHaptics.selectionClick();
+                          ref.read(buddyPlansProvider).setLead(page.id, m);
+                        },
+                      ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NamePanel extends StatefulWidget {
+  const _NamePanel({required this.initial});
+  final String initial;
+
+  @override
+  State<_NamePanel> createState() => _NamePanelState();
+}
+
+class _NamePanelState extends State<_NamePanel> {
+  late final _name = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_name.text.trim().isNotEmpty) Navigator.of(context).pop(_name.text);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          key: const ValueKey('plan_name'),
+          controller: _name,
+          labelText: 'Name',
+          hintText: 'e.g. Sunday reset',
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _save(),
+        ),
+        const SizedBox(height: 16),
+        AscentButton.primary(
+          key: const ValueKey('plan_name_save'),
+          label: 'Save name',
+          onPressed: _save,
+        ),
+      ],
+    ),
+  );
+}
+
+/// A plan as a short message.
+String planShareText(PlanPage p, DateTime now) {
+  final b = StringBuffer('${p.title} · ${planDayLabel(p.day, now)}\n\n');
+  for (final s in p.live.steps) {
+    b.writeln(
+      [
+        '${s.done ? '✓' : '○'} ${s.at == null ? '' : '${_clock(s.at!)} '}'
+            '${s.title}',
+        if ((s.minutes ?? 0) > 0) planLengthLabel(s.minutes!),
+      ].join(' · '),
+    );
+  }
+  for (final Reminder r in p.reminders) {
+    b.writeln('🔔 ${_clock(r.scheduledAt)} ${r.title}');
+  }
+  b.write('\n— shared from Ascent');
+  return b.toString();
+}

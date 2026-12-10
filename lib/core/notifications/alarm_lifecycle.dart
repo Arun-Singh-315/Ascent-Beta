@@ -121,7 +121,6 @@ class _RingingDialogState extends State<_RingingDialog> {
         AscentButton.primary(
           expanded: true,
           label: 'Done',
-          icon: AppIcons.check,
           onPressed: _busy ? null : () => act('done'),
         ),
       ],

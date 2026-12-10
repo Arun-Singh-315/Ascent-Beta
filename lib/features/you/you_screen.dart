@@ -84,6 +84,13 @@ const youGroups = [
       route: '/buddy',
     ),
     YouEntry(
+      icon: AppIcons.eventNote,
+      tint: PillarTints.plan,
+      title: 'Your plans',
+      subtitle: 'Every plan you made, now and past',
+      route: '/your-plans',
+    ),
+    YouEntry(
       icon: AppIcons.handshake,
       tint: PillarTints.promise,
       title: 'Promises',

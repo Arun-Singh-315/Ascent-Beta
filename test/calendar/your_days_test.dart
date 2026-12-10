@@ -1,4 +1,5 @@
 import 'package:ascent/app/theme/app_theme.dart';
+import 'package:ascent/core/buddy/day_state.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
@@ -180,6 +181,36 @@ void main() {
     expect(t.getSemantics(cell).label, contains('1 thing'));
   });
 
+  testWidgets('a fever day stays on record, and can be taken off', (t) async {
+    await t.runAsync(() => DayStates(db).record(d0, DayKind.fever));
+    await pump(t);
+    await flush(t);
+    final cell = find.byKey(
+      ValueKey('days_cell_${DateFormat('yyyy-MM-dd').format(d0)}'),
+    );
+    expect(
+      t.getSemantics(cell).label,
+      contains('Rest day, ${DayKind.fever.label}'),
+    );
+    final row = find.byKey(const ValueKey('days_rest'));
+    expect(
+      find.descendant(of: row, matching: find.text(DayKind.fever.label)),
+      findsOneWidget,
+    );
+    await t.ensureVisible(row);
+    await t.tap(row);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Not a rest day'));
+    await flush(t);
+    expect(row, findsNothing);
+    expect(find.text('Rest day removed'), findsOneWidget);
+    await t.tap(find.text('Undo'));
+    await flush(t);
+    expect(row, findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
   for (final dark in [false, true]) {
     testWidgets('fits 320 px at 2x text (${dark ? 'dark' : 'light'})', (
       t,
@@ -195,6 +226,7 @@ void main() {
           ),
         ),
       );
+      await t.runAsync(() => DayStates(db).record(d0, DayKind.fever));
       await pump(t, dark: dark, scale: 2);
       await flush(t);
       expect(t.takeException(), isNull);

@@ -30,7 +30,11 @@ class ScrollCard extends StatefulWidget {
     this.bare = false,
     this.fadeColor,
     this.reverse = false,
+    this.controller,
   });
+
+  /// The list's scroll, when the screen needs to move to a row itself.
+  final ScrollController? controller;
 
   /// No card of its own (no fill, edge or header): just the list that
   /// scrolls inside the section it sits in (Home v7 soft sections).
@@ -71,7 +75,7 @@ class ScrollCard extends StatefulWidget {
 }
 
 class _ScrollCardState extends State<ScrollCard> {
-  final _controller = ScrollController();
+  late final _controller = widget.controller ?? ScrollController();
   bool _atEnd = false;
 
   @override
@@ -83,7 +87,7 @@ class _ScrollCardState extends State<ScrollCard> {
   @override
   void dispose() {
     _controller.removeListener(_onScroll);
-    _controller.dispose();
+    if (widget.controller == null) _controller.dispose();
     super.dispose();
   }
 

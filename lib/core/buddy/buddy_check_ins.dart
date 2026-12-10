@@ -51,12 +51,14 @@ List<BuddyNotice> followUpNotices(
 ];
 
 /// The morning plan at 8:30 for [day]: what's on, and the first timed thing.
+/// After a sick day ([afterSick]) it asks how they are before anything else.
 /// [tasks] are that day's open to-dos (hidden dose to-dos already left out).
 BuddyNotice? morningNotice(
   DateTime day,
   List<Task> tasks,
   DateTime now, {
   bool redact = false,
+  bool afterSick = false,
 }) {
   final at = DateTime(day.year, day.month, day.day, 8, 30);
   if (!at.isAfter(now)) return null;
@@ -85,5 +87,16 @@ BuddyNotice? morningNotice(
         : '$n. First up: ${_short(first.title, 48)} at '
               '${DateFormat('h:mm a').format(first.plannedDate!)}.';
   }
-  return BuddyNotice(at, 'Good morning', body, '/buddy?checkin=morning');
+  return afterSick
+      ? BuddyNotice(
+          at,
+          'Feeling better today?',
+          open.isEmpty
+              ? 'Nothing is waiting. Take it slow.'
+              : 'Take it slow. ${open.length} '
+                    '${open.length == 1 ? 'thing is' : 'things are'} on '
+                    'today, and any of it can wait.',
+          '/home',
+        )
+      : BuddyNotice(at, 'Good morning', body, '/buddy?checkin=morning');
 }

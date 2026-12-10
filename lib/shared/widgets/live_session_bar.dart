@@ -242,7 +242,6 @@ class _ActiveSessionSheet extends ConsumerWidget {
                 child: AscentButton.primary(
                   key: const ValueKey('live_session_sheet_finish'),
                   label: 'Finish',
-                  icon: AppIcons.check,
                   onPressed: () async {
                     Navigator.pop(context);
                     await notifier.completeSession();

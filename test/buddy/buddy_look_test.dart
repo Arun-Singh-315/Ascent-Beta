@@ -151,6 +151,11 @@ void main() {
               return const Scaffold(body: Text('buddy page'));
             },
           ),
+          GoRoute(
+            path: '/things',
+            builder: (_, state) =>
+                Scaffold(body: Text('things ?${state.uri.query}')),
+          ),
         ],
       );
       await t.pumpWidget(
@@ -179,17 +184,12 @@ void main() {
       return opened;
     }
 
-    testWidgets('small by default; tap opens it and starts planning', (
-      t,
-    ) async {
+    testWidgets('asks, and a chip starts planning in Buddy', (t) async {
       final opened = await pump(
         t,
         pulse: BuddyPulse(now: DateTime(2026, 12, 9, 19)),
       );
       expect(find.text('3 h free this evening'), findsOneWidget);
-      expect(find.byKey(const ValueKey('home_buddy_body')), findsNothing);
-      await t.tap(find.byKey(const ValueKey('home_buddy_toggle')));
-      await t.pumpAndSettle();
       expect(find.text('Want to plan tonight together?'), findsOneWidget);
       await t.tap(
         find.byKey(const ValueKey('home_buddy_start_Plan my evening')),
@@ -199,7 +199,7 @@ void main() {
       expect(opened.single.extra, isA<Rect>());
     });
 
-    testWidgets('lists what is next, and Open goes to Buddy with no prompt', (
+    testWidgets('a tap moves on: the card to Buddy, a fact to its item', (
       t,
     ) async {
       final opened = await pump(
@@ -213,16 +213,12 @@ void main() {
           ],
         ),
       );
-      expect(find.byKey(const ValueKey('home_buddy_ticker')), findsOneWidget);
-      expect(find.text('Next: T1'), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('home_buddy_toggle')));
+      await t.tap(find.text('Next: T1'));
       await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('home_buddy_tick_1')), findsOneWidget);
-      expect(find.byKey(const ValueKey('home_buddy_tick_2')), findsOneWidget);
-      expect(find.byKey(const ValueKey('home_buddy_tick_3')), findsNothing);
-      final openBuddy = find.byKey(const ValueKey('home_buddy_open'));
-      await t.ensureVisible(openBuddy);
-      await t.tap(openBuddy);
+      expect(find.text('things ?focus=1'), findsOneWidget);
+      GoRouter.of(t.element(find.text('things ?focus=1'))).go('/');
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('home_buddy_open')));
       await t.pumpAndSettle();
       expect(opened.single.uri.queryParameters, isEmpty);
     });
@@ -263,10 +259,6 @@ void main() {
         scale: 2,
       );
       expect(t.takeException(), isNull);
-      await t.tap(find.byKey(const ValueKey('home_buddy_toggle')));
-      await t.pumpAndSettle();
-      expect(t.takeException(), isNull);
-      expect(find.byKey(const ValueKey('home_buddy_body')), findsOneWidget);
     });
   });
 }

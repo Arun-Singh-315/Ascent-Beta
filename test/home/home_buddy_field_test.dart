@@ -110,6 +110,10 @@ void main() {
             ),
           ),
           GoRoute(
+            path: '/things',
+            builder: (_, s) => Scaffold(body: Text('${s.uri}')),
+          ),
+          GoRoute(
             path: '/buddy',
             builder: (_, s) {
               opened.add(s.uri.toString());
@@ -177,6 +181,22 @@ void main() {
       final left = await t.runAsync(() => db.select(db.taskTable).get());
       expect(left, isEmpty);
       expect(find.text('Undone'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('Open goes to the new thing itself, in Things', (t) async {
+      await pump(t);
+      await send(t, 'call mom at 8');
+      final task = (await t.runAsync(() => db.select(db.taskTable).get()))!;
+      expect(task.single.title, 'Call mom');
+      expect(task.single.plannedDate, isNotNull);
+      await t.tap(find.byKey(const ValueKey('home_buddy_reply_open')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('/things?focus=${task.single.id}'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
     });
 
     testWidgets('a question about today is answered in the card', (t) async {
@@ -186,12 +206,39 @@ void main() {
       final thoughts = await t.runAsync(() => db.select(db.thoughtTable).get());
       expect(thoughts, isEmpty);
       expect(opened, isEmpty);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('"down with fever" makes today a rest day, with Undo', (
+      t,
+    ) async {
+      await pump(t);
+      await send(t, 'I’m down with fever');
+      expect(find.text('Get well soon'), findsOneWidget);
+      var rows = await t.runAsync(() => db.select(db.dayStateTable).get());
+      expect(rows!.single.kind, 'fever');
+      final thoughts = await t.runAsync(() => db.select(db.thoughtTable).get());
+      expect(thoughts, isEmpty);
+      await t.tap(find.byKey(const ValueKey('home_buddy_reply_undo')));
+      for (var i = 0; i < 4; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      rows = await t.runAsync(() => db.select(db.dayStateTable).get());
+      expect(rows!.single.deletedAt, isNotNull);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
     });
 
     testWidgets('planning and other questions open Buddy', (t) async {
       await pump(t);
       await send(t, 'plan my evening');
       expect(opened.single, contains('prompt=plan+my+evening'));
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
     });
 
     testWidgets('fits at 320 px with large text', (t) async {
@@ -204,6 +251,8 @@ void main() {
       await send(t, 'call mom at 6pm');
       expect(find.byKey(const ValueKey('home_buddy_reply')), findsOneWidget);
       expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
     });
   });
 }

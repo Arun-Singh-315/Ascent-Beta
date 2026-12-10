@@ -55,6 +55,36 @@ Future<void> callForTask(
   await phone.call(who.phone);
 }
 
+/// The phone on a "Call mom" row, the same on Home and in Things: tap calls,
+/// hold changes who. Nothing for a to-do that isn't a call.
+class ActivityCallButton extends ConsumerWidget {
+  const ActivityCallButton({
+    super.key,
+    required this.taskId,
+    required this.title,
+  });
+  final int? taskId;
+  final String title;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = taskId;
+    if (id == null || callTarget(title) == null) return const SizedBox.shrink();
+    return GestureDetector(
+      onLongPress: () =>
+          callForTask(context, ref, taskId: id, title: title, change: true),
+      child: Semantics(
+        button: true,
+        label: 'Call (hold to change who)',
+        child: IconButton(
+          icon: Icon(AppIcons.phoneCall, color: context.tokens.action),
+          onPressed: () => callForTask(context, ref, taskId: id, title: title),
+        ),
+      ),
+    );
+  }
+}
+
 /// Reminders of this to-do get (or lose) their Call button.
 Future<void> _refreshReminders(AppDatabase db, int taskId) async {
   final now = DateTime.now();

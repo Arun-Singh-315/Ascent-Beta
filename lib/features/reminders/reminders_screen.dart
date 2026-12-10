@@ -16,6 +16,7 @@ import 'package:ascent/app/theme/text_styles.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/ascent_spotlight.dart';
 import '../../core/notifications/reminder_alert_sync.dart';
 import '../../core/providers/settings_provider.dart';
 import 'package:flutter/material.dart';
@@ -67,6 +68,12 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     }
   }
 
+  /// The reminder a tap elsewhere asked for, until it has been lit.
+  int? _lit;
+  bool _litBuilt = false;
+  final _listScroll = ScrollController();
+
+  /// Goes to the tapped reminder's tab, scrolls to it and lights it.
   void _scheduleTarget() {
     final id = widget.initialReminderId;
     if (id == null) return;
@@ -79,11 +86,28 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           context,
           message: 'This reminder is no longer available.',
         );
-      } else {
+      } else if (!_listed(row)) {
+        // Dose alarms aren't in this list, so they open on their own.
         InAppReminderDialog.show(context, row, isPreview: true);
+      } else {
+        _litBuilt = false;
+        setState(() {
+          _lit = id;
+          _selectedTab = row.isActive ? 0 : 1;
+          _collapsedSections.clear();
+          _overdueExpanded = true;
+        });
+        await ref.read(allRemindersProvider.future);
+        if (mounted) {
+          await AscentSpotlight.reveal(_listScroll, () => _litBuilt);
+        }
       }
     });
   }
+
+  static bool _listed(Reminder r) =>
+      !r.title.startsWith('Did you do it?') &&
+      !MedicineService.isDoseReminder(r.title, r.linkedTaskId);
 
   Future<void> _checkNotificationPermission() async {
     final enabled = await NotificationService.instance
@@ -157,7 +181,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           'Open Things',
           AppIcons.dashboardCustomize,
         ),
-        const AscentAction('plans', 'Routines and plans', AppIcons.eventRepeat),
+        const AscentAction('plans', 'Routines', AppIcons.eventRepeat),
         AscentAction(
           'sync',
           _syncingAlerts ? 'Syncing alerts…' : 'Sync reminder alerts',
@@ -396,13 +420,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           data: (allReminders) {
             // Dose alarms live in Your care; here they would bury the
             // user's own reminders under hundreds of medicine rows.
-            final reminders = allReminders
-                .where(
-                  (r) =>
-                      !r.title.startsWith('Did you do it?') &&
-                      !MedicineService.isDoseReminder(r.title, r.linkedTaskId),
-                )
-                .toList();
+            final reminders = allReminders.where(_listed).toList();
             if (reminders.isEmpty) {
               return ListView(
                 padding: EdgeInsets.fromLTRB(
@@ -765,6 +783,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     return ScrollCard(
       key: ValueKey('reminders_list_card_$upcoming'),
       fill: fill,
+      controller: fill ? _listScroll : null,
       itemCount: entries.length,
       dividerIndent: 54,
       itemBuilder: (context, i) {
@@ -801,7 +820,14 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           );
         }
         final (r, color) = e as (Reminder, Color);
-        return _buildReminderTile(r, isUpcoming: upcoming, accent: color);
+        final tile = _buildReminderTile(r, isUpcoming: upcoming, accent: color);
+        if (r.id != _lit) return tile;
+        _litBuilt = true;
+        return AscentSpotlight(
+          on: true,
+          onDone: () => setState(() => _lit = null),
+          child: tile,
+        );
       },
     );
   }

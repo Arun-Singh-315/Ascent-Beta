@@ -157,7 +157,7 @@ void main() {
     expect(find.text('Medicine · 6 doses'), findsOneWidget);
     expect(find.textContaining('0/6 taken'), findsOneWidget);
     expect(find.text('Errand 8'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('things_medicine_any')));
+    await tester.tap(find.byKey(const ValueKey('things_doses_any')));
     await tester.pumpAndSettle();
     expect(find.text('Dose 0'), findsOneWidget);
     await unmount(tester);

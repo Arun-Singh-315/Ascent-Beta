@@ -24,7 +24,7 @@ class BuddyLook extends StatelessWidget {
   }
 }
 
-/// Buddy's small round mark: sky to mint to peach, with a sparkle. Used for
+/// Buddy's small round mark: a flat, matte dusty blue. Used for
 /// its avatar on Home and beside its answers.
 class BuddyMark extends StatelessWidget {
   const BuddyMark({super.key, this.size = 36});
@@ -37,11 +37,7 @@ class BuddyMark extends StatelessWidget {
       height: size,
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: BuddyPalette.mark,
-        ),
+        color: BuddyPalette.markFill,
       ),
       child: Icon(
         AppIcons.autoAwesome,

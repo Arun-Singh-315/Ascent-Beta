@@ -108,8 +108,8 @@ void main() {
     );
     final after = await live();
     expect(after.total, 2);
-    expect(after.current?.title, 'DSA');
-    expect(after.current?.at, DateTime(2026, 12, 9, 18, 15));
+    expect(after.upNext(clock())?.title, 'DSA');
+    expect(after.upNext(clock())?.at, DateTime(2026, 12, 9, 18, 15));
     final gym = await db.taskDao.getTaskById(p.steps.first.taskId!);
     expect(gym!.plannedDate, DateTime(2026, 12, 10, 18));
     // Gone plan or bad payload: nothing happens.

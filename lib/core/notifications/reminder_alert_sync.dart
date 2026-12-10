@@ -1,3 +1,4 @@
+import '../buddy/day_alarms.dart';
 import '../database/app_database.dart';
 import '../services/home_capture_service.dart';
 import 'notification_service.dart';
@@ -5,6 +6,8 @@ import '../contacts/phone_contacts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<bool> scheduleReminderOnDevice(AppDatabase db, Reminder r) async {
+  // Silent while its day is off or slipped; it's set again when that ends.
+  if (await isReminderHeld(r.id)) return true;
   if (!r.alarmEnabled) {
     final dose =
         await (db.select(db.medicineLogTable)
@@ -36,11 +39,11 @@ Future<bool> scheduleReminderOnDevice(AppDatabase db, Reminder r) async {
             : '/home?session=${routineAlertLink.occurrenceId}&reminder=${r.id}&at=${r.scheduledAt.millisecondsSinceEpoch}')
       : plan == null
       ? (r.linkedTaskId != null
-            ? '/today?task=${r.linkedTaskId}'
+            ? '/things?focus=${r.linkedTaskId}'
             : NotificationService.remindersDestination)
       : checkIn
       ? '/home?checkin=${r.id}&at=${r.scheduledAt.millisecondsSinceEpoch}'
-      : (r.linkedTaskId != null ? '/today?task=${r.linkedTaskId}' : '/home');
+      : (r.linkedTaskId != null ? '/things?focus=${r.linkedTaskId}' : '/home');
   final call = checkIn ? null : await _callFor(db, r);
   return NotificationService.instance.scheduleReminderNotificationChecked(
     call: call,

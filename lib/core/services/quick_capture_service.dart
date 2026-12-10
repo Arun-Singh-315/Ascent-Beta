@@ -517,7 +517,7 @@ class QuickCaptureService {
           );
           alerts.addAll(saved.reminderIds);
           records.add((type: 'task', id: '${saved.taskId}'));
-          route = '/today?task=${saved.taskId}';
+          route = '/things?focus=${saved.taskId}';
         case CaptureKind.reminder:
           final id = await db.reminderDao.insertReminder(
             ReminderTableCompanion.insert(

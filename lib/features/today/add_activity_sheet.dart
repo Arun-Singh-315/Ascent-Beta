@@ -865,9 +865,7 @@ class _AddActivitySheetState extends ConsumerState<AddActivitySheet> {
                         label: widget.existingTask != null
                             ? 'Save changes'
                             : 'Add activity',
-                        icon: widget.existingTask != null
-                            ? AppIcons.check
-                            : AppIcons.add,
+                        icon: widget.existingTask != null ? null : AppIcons.add,
                         loading: _saving,
                         onPressed: _saving || _loadingReminder ? null : _save,
                       ),

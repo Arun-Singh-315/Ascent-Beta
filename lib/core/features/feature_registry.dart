@@ -60,7 +60,7 @@ const featureSpecs = <FeatureSpec>[
     tintId: 'things',
     routes: {
       '/things',
-      '/today',
+      '/your-plans',
       '/reminders',
       '/plans',
       '/calendar',

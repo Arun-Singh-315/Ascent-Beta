@@ -1,3 +1,4 @@
+import '../../../shared/widgets/ascent_tick.dart';
 import '../../../shared/widgets/panel_origin.dart';
 import '../../../shared/widgets/ascent_dismissible.dart';
 import '../../../core/services/haptics.dart';
@@ -12,13 +13,13 @@ import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/database_provider.dart';
-import '../../../core/providers/time_tracking_provider.dart';
 import '../../../shared/widgets/ascent_star_button.dart';
 import 'package:drift/drift.dart' show Value;
 import '../../../shared/widgets/ascent_snack_bar.dart';
-import '../../../core/contacts/phone_contacts.dart';
 import '../call_flow.dart';
+import '../../../shared/widgets/ascent_throwable.dart';
 import '../../home/widgets/activity_actions.dart';
+import '../../home/widgets/activity_throw.dart';
 import '../../home/widgets/activity_detail_sheet.dart';
 
 final _time = DateFormat('h:mm a');
@@ -29,16 +30,13 @@ final _time = DateFormat('h:mm a');
 /// Stateless and cheap to build, so lists of thousands scroll smoothly.
 /// Every action reuses the shared ones: complete with Undo, the action menu
 /// (reschedule, edit, delete) and the details sheet. Swipe right completes,
-/// swipe left opens the action menu.
+/// swipe left opens the action menu. Hold to throw it ([AscentThrowable]).
 class ThingsRow extends ConsumerWidget {
   const ThingsRow({super.key, required this.item, this.showTime = true});
   final TodayActivityItem item;
 
   /// False on the timeline, where the rail already shows the time.
   final bool showTime;
-
-  bool get _timed =>
-      item.kind != ActivityKind.todo || (item.targetMinutes ?? 0) > 0;
 
   String _meta() {
     final done = item.status == TodayActivityStatus.done;
@@ -55,30 +53,6 @@ class ThingsRow extends ConsumerWidget {
       if (at != null && showTime) _time.format(at).toLowerCase(),
       if ((item.targetMinutes ?? 0) > 0) '${item.targetMinutes} min',
     ].join(' · ');
-  }
-
-  Future<void> _toggleTimer(BuildContext context, WidgetRef ref) async {
-    AscentHaptics.selectionClick();
-    try {
-      final tracker = ref.read(timeTrackingProvider.notifier);
-      if (item.status == TodayActivityStatus.inProgress) {
-        await tracker.pauseSession();
-      } else {
-        await tracker.switchToTask(
-          title: item.title,
-          taskId: item.linkedTaskId,
-          sourceType: item.sourceType,
-          autoStart: true,
-        );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        AscentSnackBar.error(
-          context,
-          message: 'Could not update this timer. Please retry.',
-        );
-      }
-    }
   }
 
   Future<void> _setStar(BuildContext context, WidgetRef ref, bool on) async {
@@ -134,25 +108,7 @@ class ThingsRow extends ConsumerWidget {
           child: Center(
             child: locked && !done
                 ? Icon(AppIcons.schedule, size: 20, color: g.inkMuted)
-                : Container(
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: done ? g.actionInk : null,
-                      border: Border.all(
-                        color: done ? g.actionInk : g.inkMuted,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: done
-                        ? Icon(
-                            AppIcons.check,
-                            size: 15,
-                            color: g.primaryButtonFg,
-                          )
-                        : null,
-                  ),
+                : AscentTick(done: done),
           ),
         ),
       ),
@@ -168,7 +124,6 @@ class ThingsRow extends ConsumerWidget {
           item,
           origin: panelOriginOf(context),
         ),
-        onLongPress: () => showActivityActions(context, ref, item),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 52),
           child: Row(
@@ -221,36 +176,17 @@ class ThingsRow extends ConsumerWidget {
                   color: g.amber,
                   semanticLabel: 'Important',
                 ),
-              if (!done &&
-                  item.linkedTaskId != null &&
-                  callTarget(item.title) != null)
-                Tooltip(
-                  message: 'Call (hold to change who)',
-                  child: GestureDetector(
-                    onLongPress: () => callForTask(
-                      context,
-                      ref,
-                      taskId: item.linkedTaskId!,
-                      title: item.title,
-                      change: true,
-                    ),
-                    child: IconButton(
-                      key: ValueKey('activity_call_${item.id}'),
-                      icon: Icon(AppIcons.phoneCall, color: g.actionInk),
-                      onPressed: () => callForTask(
-                        context,
-                        ref,
-                        taskId: item.linkedTaskId!,
-                        title: item.title,
-                      ),
-                    ),
-                  ),
+              if (!done)
+                ActivityCallButton(
+                  key: ValueKey('activity_call_${item.id}'),
+                  taskId: item.linkedTaskId,
+                  title: item.title,
                 ),
-              if (_timed && !done)
+              if (isTimedActivity(item) && !done)
                 Semantics(
                   button: true,
                   label: '${running ? 'Pause' : 'Start'} ${item.title}',
-                  onTap: () => _toggleTimer(context, ref),
+                  onTap: () => toggleActivityTimer(context, ref, item),
                   excludeSemantics: true,
                   child: IconButton(
                     key: ValueKey('activity_play_${item.id}'),
@@ -263,7 +199,7 @@ class ThingsRow extends ConsumerWidget {
                           : AppIcons.playCircleOutline,
                       color: g.actionInk,
                     ),
-                    onPressed: () => _toggleTimer(context, ref),
+                    onPressed: () => toggleActivityTimer(context, ref, item),
                   ),
                 ),
               const SizedBox(width: AppSpace.s4),
@@ -273,40 +209,51 @@ class ThingsRow extends ConsumerWidget {
       ),
     );
 
-    if (done) return row;
-    return AscentDismissible(
-      key: ValueKey('activity_dismiss_${item.id}'),
-      direction: !item.canComplete || locked
-          ? DismissDirection.endToStart
-          : DismissDirection.horizontal,
-      dismissThresholds: const {
-        DismissDirection.startToEnd: 0.35,
-        DismissDirection.endToStart: 0.35,
-      },
-      confirmDismiss: (dir) async {
-        if (dir == DismissDirection.startToEnd) {
-          AscentHaptics.lightImpact();
-          await completeActivityWithUndo(context, ref, item);
-        } else {
-          await showActivityActions(context, ref, item);
-        }
-        return false; // The row updates from the data stream.
-      },
-      background: SwipeHint(
-        leading: true,
-        radius: 0,
-        color: g.successInk,
-        icon: AppIcons.checkCircleOutline,
-        label: 'Complete',
+    // Hold: it lifts off and can be thrown; letting go opens the menu.
+    Widget throwable(Widget child) => AscentThrowable(
+      title: item.title,
+      targets: activityThrowTargets(context, ref, item),
+      onHold: () => showActivityActions(context, ref, item),
+      holdHint: 'for more',
+      child: child,
+    );
+
+    if (done) return throwable(row);
+    return throwable(
+      AscentDismissible(
+        key: ValueKey('activity_dismiss_${item.id}'),
+        direction: !item.canComplete || locked
+            ? DismissDirection.endToStart
+            : DismissDirection.horizontal,
+        dismissThresholds: const {
+          DismissDirection.startToEnd: 0.35,
+          DismissDirection.endToStart: 0.35,
+        },
+        confirmDismiss: (dir) async {
+          if (dir == DismissDirection.startToEnd) {
+            AscentHaptics.lightImpact();
+            await completeActivityWithUndo(context, ref, item);
+          } else {
+            await showActivityActions(context, ref, item);
+          }
+          return false; // The row updates from the data stream.
+        },
+        background: SwipeHint(
+          leading: true,
+          radius: 0,
+          color: g.successInk,
+          icon: AppIcons.checkCircleOutline,
+          label: 'Complete',
+        ),
+        secondaryBackground: SwipeHint(
+          leading: false,
+          radius: 0,
+          color: g.actionInk,
+          icon: AppIcons.moreHoriz,
+          label: 'More',
+        ),
+        child: row,
       ),
-      secondaryBackground: SwipeHint(
-        leading: false,
-        radius: 0,
-        color: g.actionInk,
-        icon: AppIcons.moreHoriz,
-        label: 'More',
-      ),
-      child: row,
     );
   }
 }

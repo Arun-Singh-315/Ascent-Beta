@@ -1,3 +1,4 @@
+import '../../../shared/widgets/ascent_tick.dart';
 import '../../../shared/widgets/panel_origin.dart';
 import '../../../shared/widgets/ascent_dismissible.dart';
 import '../../../core/services/haptics.dart';
@@ -959,36 +960,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
             key: ValueKey('activity_action_${activity.id}'),
             onTap: visualDone ? null : completeTask,
             radius: 18,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutBack,
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: visualDone
-                    ? SharedControlColors.actionBlue
-                    : Colors.transparent,
-                border: Border.all(
-                  color: visualDone
-                      ? SharedControlColors.actionBlue
-                      : (context.isDark
-                            ? g.inkMuted.withValues(alpha: 0.6)
-                            : g.ink.withValues(alpha: 0.35)),
-                  width: 1.6,
-                ),
-              ),
-              child: AnimatedScale(
-                scale: visualDone ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.elasticOut,
-                child: Icon(
-                  AppIcons.check,
-                  size: 13,
-                  color: context.tokens.onAction,
-                ),
-              ),
-            ),
+            child: AscentTick(done: visualDone),
           ),
         );
       }
@@ -1429,7 +1401,6 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                   const SizedBox(height: 16),
                   AscentButton.primary(
                     label: 'Mark complete',
-                    icon: AppIcons.check,
                     loading: _completing,
                     onPressed: completeTask,
                   ),

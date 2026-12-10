@@ -54,16 +54,58 @@ void main() {
 
     var live = await store.live(rows.single);
     expect(live.steps.map((s) => s.title), ['Gym', 'DSA']);
-    expect(live.current?.title, 'Gym');
-    expect(planStripLine(live, now), 'Next: Gym · 6:00 pm');
+    expect(planStripLine(live, now), 'Next: Gym at 6:00 pm');
 
     await _done(db, live.steps.first.taskId!);
     live = await store.live(rows.single);
-    expect((live.done, live.total, live.current?.title), (1, 2, 'DSA'));
-    expect(live.next, isNull);
+    expect((live.done, live.total, live.upNext(now)?.title), (1, 2, 'DSA'));
 
     await writer.remove(receipt);
     expect(await store.between(day, day.add(const Duration(days: 1))), isEmpty);
+  });
+
+  test('"Next" is never a step already missed', () {
+    PlanStep step(String title, int? hour, {int? minutes, bool done = false}) =>
+        PlanStep(
+          title: title,
+          at: hour == null ? null : DateTime(2026, 12, 9, hour),
+          minutes: minutes,
+          done: done,
+        );
+    LivePlan plan(List<PlanStep> steps) => LivePlan(
+      row: BuddyPlanRow(
+        id: 'p',
+        title: 'Today',
+        startsAt: DateTime(2026, 12, 9, 7),
+        endsAt: DateTime(2026, 12, 9, 20),
+        receipt: '{}',
+        plan: '{}',
+        createdAt: DateTime(2026, 12, 9),
+        updatedAt: DateTime(2026, 12, 9),
+      ),
+      steps: steps,
+    );
+    String at(LivePlan p, int hour, int minute) =>
+        planNowLine(p, DateTime(2026, 12, 9, hour, minute));
+
+    final p = plan([
+      step('Grilling', 7, minutes: 30),
+      step('Call mom', 9),
+      step('Gym', 18, minutes: 45),
+      step('Tidy desk', null),
+    ]);
+    expect(at(p, 6, 50), 'Next: Grilling at 7:00 am');
+    // On while its time is, then missed.
+    expect(at(p, 7, 20), 'Now: Grilling');
+    expect(at(p, 7, 31), '1 missed · Next: Call mom at 9:00 am');
+    expect(at(p, 9, 10), '1 missed · Now: Call mom');
+    expect(at(p, 12, 43), '2 missed · Next: Gym at 6:00 pm');
+    // Nothing timed is left: what can be done any time.
+    expect(at(p, 19, 0), '3 missed · Next: Tidy desk');
+    expect(
+      at(plan([step('Gym', 7, done: true), step('DSA', 8)]), 9, 0),
+      '1 missed',
+    );
   });
 
   test('Home shows the plan under way, then a recap until midnight', () async {
@@ -124,7 +166,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('home_plan_strip')), findsOneWidget);
       expect(find.text('Your evening · 0 of 2'), findsOneWidget);
-      expect(find.text('Next: Gym · 6:00 pm'), findsOneWidget);
+      expect(find.text('Next: Gym at 6:00 pm'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

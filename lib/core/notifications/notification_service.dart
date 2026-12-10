@@ -1,3 +1,4 @@
+import '../../app/app_navigation.dart';
 import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui';
@@ -150,6 +151,20 @@ class NotificationService {
       return '/home';
     }
 
+    // Links to the retired task board open Things at the same item.
+    trimmed = currentLocation(trimmed);
+    uri = Uri.parse(trimmed);
+
+    // A plan's heads-up or recap opens that plan, at the step it is about.
+    if (uri.queryParameters['plan'] case final String plan
+        when plan.isNotEmpty) {
+      final step = uri.queryParameters['focus'];
+      return Uri(
+        path: '/your-plans/plan',
+        queryParameters: {'id': plan, 'focus': ?step},
+      ).toString();
+    }
+
     if (uri.queryParameters.containsKey('checkin')) {
       final checkinVal = uri.queryParameters['checkin'];
       if (checkinVal == null || int.tryParse(checkinVal) == null) {
@@ -180,7 +195,6 @@ class NotificationService {
       'scope',
       'session',
       'tab',
-      'task',
       'thought',
       'view',
     };
@@ -195,7 +209,8 @@ class NotificationService {
     const baseDestinations = {
       '/home',
       '/things',
-      '/today',
+      '/your-plans',
+      '/your-plans/plan',
       '/reminders',
       '/calendar',
       '/plans',
@@ -1043,7 +1058,7 @@ class NotificationService {
           contentTitle: copy.title,
           summaryText: checkIn
               ? 'Tap to answer on Home'
-              : (destination.startsWith('/today')
+              : (destination.startsWith('/things')
                     ? 'Tap to open activity'
                     : destination.startsWith('/thought-wall')
                     ? 'Tap to open in Mindspace'

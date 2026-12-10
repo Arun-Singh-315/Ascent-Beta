@@ -172,7 +172,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('things_more_button')));
     await settle(tester);
-    await tester.tap(find.text('Routines and plans'));
+    await tester.tap(find.text('Routines'));
     await settle(tester);
     expect(find.text('Stretch'), findsOneWidget);
     await unmount(tester);

@@ -541,7 +541,6 @@ class _Pair extends StatelessWidget {
     final kept = AscentButton.primary(
       key: keptKey,
       label: keptLabel,
-      icon: AppIcons.check,
       expanded: true,
       onPressed: onKept,
     );

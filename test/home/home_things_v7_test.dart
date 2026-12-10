@@ -9,6 +9,7 @@ import 'package:ascent/features/today/models/things_sections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _AllUnlocked extends UnlockedFeaturesNotifier {
@@ -124,6 +125,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('every time sits at the right edge', (tester) async {
+    await pump(tester, [
+      _item('Gym', hour: 7),
+      _item('A much longer thing to do today', hour: 15),
+      // Timed: has a play button, which comes before the time.
+      TodayActivityItem(
+        id: 'Focus',
+        title: 'Focus',
+        sourceType: 'task',
+        status: TodayActivityStatus.notStarted,
+        elapsedSecondsToday: 0,
+        categoryTag: 'general',
+        linkedTaskId: 3,
+        targetMinutes: 30,
+        plannedDate: _at(0),
+        scheduledTime: _at(16),
+      ),
+    ]);
+    final right = {
+      for (final time in ['7:00 AM', '3:00 PM', '4:00 PM · 30 min'])
+        tester.getTopRight(find.text(time)).dx,
+    };
+    expect(right, hasLength(1));
+    expect(
+      right.single,
+      tester.getTopRight(find.byKey(const ValueKey('home_thing_Gym'))).dx,
+    );
+  });
+
   testWidgets('long-press selects; Cancel ends it', (tester) async {
     await pump(tester, _items, dark: true);
     await tester.longPress(find.byKey(const ValueKey('home_thing_Gym')));
@@ -140,6 +170,44 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('home_things_select_cancel')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('home_things_select_bar')), findsNothing);
+  });
+
+  testWidgets('a tap opens the thing in Things, not a menu', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(
+            body: SingleChildScrollView(child: HomeThingsSection()),
+          ),
+        ),
+        GoRoute(
+          path: '/things',
+          builder: (_, s) => Scaffold(body: Text('${s.uri}')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          unlockedFeaturesProvider.overrideWith(_AllUnlocked.new),
+          todayActivitiesProvider.overrideWith((ref) => Stream.value(_items)),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: AscentTheme.light(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('home_thing_Gym')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('/things?focus='), findsOneWidget);
   });
 
   testWidgets('all done says so', (tester) async {

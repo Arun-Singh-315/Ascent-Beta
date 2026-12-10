@@ -313,6 +313,12 @@ class BuddyConversation {
 
   bool isApplied(String planId) => _applied.containsKey(planId);
 
+  /// The saved plan (in Your plans) that applying [planId] made.
+  String? savedPlan(String planId) => switch (_applied[planId]) {
+    {'plan': final String id} => id,
+    _ => null,
+  };
+
   Map<String, dynamic> get _replans {
     try {
       return Map<String, dynamic>.from(
