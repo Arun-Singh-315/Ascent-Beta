@@ -144,7 +144,12 @@ extension PlanBook on BuddyPlans {
   Future<PlanUndo?> rename(String id, String title) async {
     final row = await _row(id);
     final next = title.trim();
-    if (row == null || next.isEmpty || next == row.title) return null;
+    if (row == null ||
+        next.isEmpty ||
+        next == row.title ||
+        next == planName(row.title, row.startsAt)) {
+      return null;
+    }
     await _write(id, BuddyPlanTableCompanion(title: Value(next)));
     return () => _write(id, BuddyPlanTableCompanion(title: Value(row.title)));
   }
@@ -362,7 +367,8 @@ extension PlanBook on BuddyPlans {
         : formatHm(at.hour, at.minute);
     final writer = BuddyPlanWriter(db, clock: clock);
     final receipt = await writer.add({
-      'title': p.title,
+      // As it was written, so the name follows the new day.
+      'title': p.live.row.title,
       'items': [
         for (final s in [...p.live.steps, ...p.moved])
           {

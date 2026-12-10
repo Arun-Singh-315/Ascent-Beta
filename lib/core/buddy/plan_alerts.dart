@@ -75,7 +75,7 @@ List<PlanAlert> planAlerts(
           : [
               if (s.minutes != null) '${s.minutes} min',
               next == null
-                  ? 'last one in ${p.title.toLowerCase()}'
+                  ? 'last one in ${p.title.replaceFirst(RegExp('^Your '), 'your ')}'
                   : 'then ${next.title} at ${_clock(next.at!)}',
             ].join(' · ');
       out.add(

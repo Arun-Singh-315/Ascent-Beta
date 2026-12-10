@@ -62,6 +62,25 @@ void main() {
       expect(planShelf((await store.all()).single, later), PlanShelf.past);
     });
 
+    test('"Tomorrow" is named after its day, wherever it goes', () async {
+      final id = await add(_plan(date: '2026-12-10', title: 'Tomorrow'));
+      Future<String> name(String id) async => (await store.page(id))!.title;
+      expect(await name(id), 'Thursday');
+      // Saving the name it shows is no change.
+      expect(await store.rename(id, 'Thursday'), isNull);
+      await store.moveTo(id, DateTime(2026, 12, 12));
+      expect(await name(id), 'Saturday');
+      final (again, _) = (await store.again(id, DateTime(2026, 12, 14)))!;
+      expect(await name(again), 'Monday');
+      await store.rename(id, 'Deep work');
+      expect(await name(id), 'Deep work');
+
+      final day = DateTime(2026, 12, 10);
+      expect(planName('Tomorrow morning', day), 'Thursday morning');
+      expect(planName('Plan for tonight', day), 'Plan for Thursday night');
+      expect(planName('Your evening', day), 'Your evening');
+    });
+
     test('a step changes everywhere, and Undo puts it back', () async {
       final id = await add();
       final gym = (await store.page(id))!.live.steps.first;

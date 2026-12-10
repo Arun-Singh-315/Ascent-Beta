@@ -27,6 +27,17 @@ class PlanStep {
   final bool done;
 }
 
+/// A plan's name with "today", "tomorrow" and "tonight" as the weekday they
+/// meant, so a plan made yesterday never says "Tomorrow" today. It follows
+/// the plan when its day moves.
+String planName(String title, DateTime day) {
+  final weekday = DateFormat('EEEE').format(day);
+  return title.replaceAllMapped(
+    RegExp(r'\b(today|tomorrow|tonight)\b', caseSensitive: false),
+    (m) => m[0]!.toLowerCase() == 'tonight' ? '$weekday night' : weekday,
+  );
+}
+
 /// A plan made with Buddy that is in the day, with how far along it is.
 class LivePlan {
   const LivePlan({required this.row, required this.steps});
@@ -34,7 +45,7 @@ class LivePlan {
   final List<PlanStep> steps;
 
   String get id => row.id;
-  String get title => row.title;
+  String get title => planName(row.title, row.startsAt);
   int get done => steps.where((s) => s.done).length;
   int get total => steps.length;
   bool get finished => total > 0 && done == total;
@@ -305,7 +316,7 @@ extension PlanMoves on BuddyPlans {
             )..where((t) => t.id.isIn(skipped))).get()).map((t) => t.title);
       out.add(
         [
-          '${r.title} (${DateFormat('EEE d MMM').format(r.startsAt)}): '
+          '${planName(r.title, r.startsAt)} (${DateFormat('EEE d MMM').format(r.startsAt)}): '
               '${live.done} of ${live.total} done',
           if (skippedNames.isNotEmpty) 'skipped ${skippedNames.join(', ')}',
         ].join('; '),
