@@ -14,6 +14,7 @@ import 'package:ascent/shared/widgets/ascent_composer.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -300,9 +301,18 @@ void main() {
             secretBoxProvider.overrideWithValue(_PlainBox()),
             aiTransportFactoryProvider.overrideWithValue((_) => ai),
           ],
-          child: MaterialApp(
+          child: MaterialApp.router(
             theme: AscentTheme.light(),
-            home: const BuddyScreen(),
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(path: '/', builder: (_, _) => const BuddyScreen()),
+                GoRoute(
+                  path: '/your-plans/new',
+                  builder: (_, s) =>
+                      Scaffold(body: Text('plan pad ?${s.uri.query}')),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -320,7 +330,7 @@ void main() {
     ) async {
       await pump(tester, withKey: false);
       expect(find.byKey(const ValueKey('buddy_phone_welcome')), findsOneWidget);
-      expect(find.byKey(const ValueKey('buddy_how')), findsOneWidget);
+      expect(find.byKey(const ValueKey('buddy_write_plan')), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('buddy_connect_open')),
         200,
@@ -347,23 +357,25 @@ void main() {
       expect(prefs.getString('buddy_key_sealed_v1'), isNull);
     });
 
-    testWidgets('a starter asks the buddy and shows the answer', (
+    testWidgets('a plan starter opens the pad; another asks the buddy', (
       tester,
     ) async {
       final ai = await pump(tester);
-      // The starter (the "Right now" card may offer the same words).
-      expect(
-        find.byKey(const ValueKey('buddy_start_Plan my day')),
-        findsOneWidget,
-      );
       await tester.tap(find.byKey(const ValueKey('buddy_start_Plan my day')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('plan pad ?'), findsOneWidget);
+      expect(ai.sent, isEmpty);
+      GoRouter.of(tester.element(find.text('plan pad ?'))).pop();
+      await tester.pump(const Duration(milliseconds: 400));
+      const ask = 'How am I doing this week?';
+      await tester.tap(find.byKey(const ValueKey('buddy_start_$ask')));
       for (var i = 0; i < 5; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 30)),
         );
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(ai.sent.single['messages'][0]['content'], 'Plan my day');
+      expect(ai.sent.single['messages'][0]['content'], ask);
       expect(find.text('You have a calm day, Arun.'), findsOneWidget);
     });
 
@@ -403,7 +415,9 @@ void main() {
           _text('Ready to add.'),
         ],
       );
-      await tester.tap(find.byKey(const ValueKey('buddy_start_Plan my day')));
+      await tester.tap(
+        find.byKey(const ValueKey('buddy_start_How am I doing this week?')),
+      );
       await settle();
       // A draft, pinned; the question with tap answers, marker hidden.
       expect(find.byKey(const ValueKey('buddy_draft')), findsOneWidget);
@@ -443,68 +457,12 @@ void main() {
       expect(dsaTask.estimatedMinutes, 30);
     });
 
-    testWidgets('on the phone: tap answers build a plan you can add', (
-      tester,
-    ) async {
-      Future<void> settle() async {
-        for (var i = 0; i < 6; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 30)),
-          );
-          await tester.pump(const Duration(milliseconds: 300));
-        }
-      }
-
-      Future<void> tap(String key) async {
-        await tester.ensureVisible(
-          find.byKey(ValueKey(key), skipOffstage: false),
-        );
-        await tester.pump();
-        await tester.tap(find.byKey(ValueKey(key)));
-        await settle();
-      }
-
-      await pump(
-        tester,
-        withKey: false,
-        phrases: const [LearnedPhrase('Gym', 4)],
-      );
-      await tap('buddy_start_Plan my evening');
-      expect(find.text('Planning on your phone'), findsOneWidget);
-      await tap('buddy_reply_Gym');
-      // A plan right away; then a tweak makes version 2 and v1 a pill.
-      expect(find.text('Plan ready'), findsOneWidget);
-      await tap('buddy_reply_Lighter');
-      expect(find.text('Plan · v2'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('buddy_plan_pill_1'), skipOffstage: false),
-        findsOneWidget,
-      );
-      // Going back to v1 brings its 30 minutes back.
-      await tap('buddy_plan_pill_1');
-      await tap('buddy_plan_restore');
-      expect(find.text('Back to v1'), findsOneWidget);
-      expect(find.byKey(const ValueKey('buddy_steps')), findsOneWidget);
-      await tap('buddy_apply');
-      expect(find.text('Added to your day'), findsOneWidget);
-      // Never a dead end: what's next once it's in your day.
-      expect(
-        find.byKey(const ValueKey('buddy_after_add'), skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('buddy_step_hint_2')), findsOneWidget);
-      final gym = (await tester.runAsync(
-        () => db.select(db.taskTable).get(),
-      ))!.single;
-      expect(gym.title, 'Gym');
-      expect(gym.estimatedMinutes, 30);
-      expect(gym.plannedDate?.hour, isNot(0));
-    });
-
-    testWidgets('offline AI offers to plan on the phone', (tester) async {
+    testWidgets('offline AI offers the plan pad instead', (tester) async {
       final ai = await pump(tester);
       ai.fail = const BuddyOffline();
-      await tester.tap(find.byKey(const ValueKey('buddy_start_Plan my day')));
+      await tester.tap(
+        find.byKey(const ValueKey('buddy_start_How am I doing this week?')),
+      );
       for (var i = 0; i < 5; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 30)),
@@ -514,9 +472,8 @@ void main() {
       final phone = find.byKey(const ValueKey('buddy_plan_on_phone'));
       await tester.ensureVisible(phone);
       await tester.tap(phone);
-      await tester.pump();
-      expect(find.text('Planning on your phone'), findsOneWidget);
-      expect(find.textContaining('What has to happen'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('plan pad ?'), findsOneWidget);
     });
 
     testWidgets('on the phone, a quick command is added at once, with Undo', (
@@ -560,10 +517,9 @@ void main() {
       );
       expect(find.text('Undone.'), findsOneWidget);
 
-      // Asking for a plan starts planning instead.
-      await say('plan my evening');
-      expect(find.text('Planning on your phone'), findsOneWidget);
-      expect(find.textContaining('What has to happen'), findsOneWidget);
+      // Asking for a plan opens the plan pad instead.
+      await say('plan tomorrow');
+      expect(find.text('plan pad ?day=tomorrow'), findsOneWidget);
     });
 
     testWidgets('offline shows a calm message, nothing is lost', (

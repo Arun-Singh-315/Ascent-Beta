@@ -114,6 +114,13 @@ void main() {
             builder: (_, s) => Scaffold(body: Text('${s.uri}')),
           ),
           GoRoute(
+            path: '/your-plans/new',
+            builder: (_, s) {
+              opened.add(s.uri.toString());
+              return const Scaffold(body: Text('Plan pad'));
+            },
+          ),
+          GoRoute(
             path: '/buddy',
             builder: (_, s) {
               opened.add(s.uri.toString());
@@ -233,10 +240,10 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('planning and other questions open Buddy', (t) async {
+    testWidgets('asking for a plan opens the plan pad', (t) async {
       await pump(t);
       await send(t, 'plan my evening');
-      expect(opened.single, contains('prompt=plan+my+evening'));
+      expect(opened.single, '/your-plans/new');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));
     });

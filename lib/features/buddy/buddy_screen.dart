@@ -12,9 +12,7 @@ import '../../core/buddy/buddy_agent.dart';
 import '../../core/buddy/buddy_key.dart';
 import '../../core/buddy/buddy_tools.dart';
 import '../../core/buddy/buddy_plan.dart';
-import '../../core/buddy/buddy_plan_writer.dart';
 import '../../core/buddy/buddy_plans.dart';
-import '../../core/buddy/buddy_pulse.dart';
 import '../../core/buddy/claude_client.dart';
 import '../../app/router.dart' show AscentRoutes;
 import 'package:go_router/go_router.dart';
@@ -22,21 +20,19 @@ import '../../core/buddy/buddy_answer.dart';
 import '../../core/buddy/buddy_phone_session.dart';
 import '../../core/buddy/day_state.dart';
 import 'day_check.dart';
-import '../../core/buddy/local_planner.dart';
 import '../../core/buddy/plan_record.dart';
 import '../../core/providers/database_provider.dart';
-import '../../core/providers/habit_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
-import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/live_rotator.dart';
 import 'buddy_look.dart';
 import 'buddy_plan_views.dart';
+import 'plan_pad_screen.dart';
 import 'your_plans_screen.dart';
 import 'buddy_pulse_card.dart';
 import 'buddy_quick_add.dart';
@@ -62,9 +58,8 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
   bool _sentInitial = false;
 
   /// The on-phone conversation (no key, or offline). It lives outside this
-  /// screen, so going back or switching tabs keeps the plan you're shaping.
+  /// screen, so going back or switching tabs keeps what was said.
   late final BuddyPhoneSession _session = ref.read(buddyPhoneSessionProvider);
-  LocalPlanner? get _local => _session.planner;
 
   /// No key: show the key form instead of on-phone planning.
   bool _showConnect = false;
@@ -99,6 +94,11 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
 
   Future<void> _send(BuddyConversation c, String text) async {
     if (text.trim().isEmpty || _busy) return;
+    // Plans are written on the plan pad, not in the chat.
+    if (buddyPlanAsk.hasMatch(text)) {
+      _input.clear();
+      return _startLocal(text);
+    }
     // "Down with fever" clears the day first, then Buddy answers.
     if (feelingIn(text) case final kind?) {
       await takeDayOff(context, kind);
@@ -123,28 +123,10 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     _toEnd();
   }
 
-  /// Starts planning on the phone for [request].
-  void _startLocal(String request) {
-    final pulse = ref.read(buddyPulseProvider).value;
-    final now = DateTime.now();
-    _error = null;
-    _session.start(
-      LocalPlanner(
-        now: now,
-        request: request,
-        suggestions: [for (final p in ref.read(learnedPhrasesProvider)) p.text],
-        lengths: ref.read(buddyUsualLengthsProvider).value ?? const {},
-        busy: [
-          for (final t in pulse?.today ?? const <PulseTask>[])
-            if (!t.done && t.at != null)
-              (t.at!, t.at!.add(Duration(minutes: t.length))),
-        ],
-      ),
-    );
-    _toEnd();
-  }
+  /// A plan request opens the plan pad (for tomorrow when it says so).
+  void _startLocal(String request) => openPlanPad(context, request);
 
-  /// On the phone: a plan request starts planning; anything else is a quick
+  /// On the phone: a plan request opens the plan pad; anything else is a quick
   /// command added straight away ("call mom at 6", "spent 250 on lunch"),
   /// through the same capture as Home's +, with Undo.
   Future<void> _phoneSay(String text) async {
@@ -218,33 +200,6 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     _toEnd();
   }
 
-  void _answerLocal(String text) {
-    if (text.trim().isEmpty) return;
-    AscentHaptics.lightImpact();
-    _input.clear();
-    _local!.answer(text);
-    _session.touch();
-    _toEnd();
-  }
-
-  Future<void> _applyLocal(Map<String, dynamic> plan, String id) async {
-    AscentHaptics.lightImpact();
-    final writer = BuddyPlanWriter(ref.read(databaseProvider));
-    final receipt = await writer.add(plan);
-    if (!mounted) return;
-    ref.invalidate(buddyUsualLengthsProvider);
-    _session.markAdded(id, receipt);
-    final n = BuddyPlanWriter.count(receipt);
-    AscentSnackBar.undo(
-      context,
-      message: 'Added $n ${n == 1 ? 'thing' : 'things'} to your day',
-      onUndo: () async {
-        await writer.remove(receipt);
-        _session.unmarkAdded(id);
-      },
-    );
-  }
-
   Future<void> _menu(BuddyConversation c) async {
     final pick = await showAscentActionMenu<String>(
       context: context,
@@ -292,9 +247,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     }
     return AscentScaffold(
       title: name,
-      subtitle: _local != null || c == null
-          ? 'Planning on your phone'
-          : 'Your buddy',
+      subtitle: c == null ? 'Planning on your phone' : 'Your buddy',
       backgroundColor: Colors.transparent,
       actions: [
         AscentButton.icon(
@@ -309,14 +262,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
           tooltip: 'Quick commands',
           onPressed: () => context.push(AscentRoutes.quickCommands),
         ),
-        if (_local != null)
-          AscentButton.icon(
-            key: const ValueKey('buddy_local_close'),
-            icon: AppIcons.close,
-            tooltip: 'End this plan',
-            onPressed: _endLocal,
-          )
-        else if (c != null) ...[
+        if (c != null) ...[
           AscentButton.icon(
             key: const ValueKey('buddy_memory'),
             icon: AppIcons.psychology,
@@ -339,8 +285,6 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
       ],
       body: conv.isLoading && c == null
           ? const Center(child: CupertinoActivityIndicator())
-          : _local != null
-          ? _localChat(name, t)
           : c == null && _showConnect
           ? _Connect(name: name)
           : c == null
@@ -530,94 +474,12 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     onHome: () => context.go(AscentRoutes.home),
   );
 
-  /// Ends the on-phone plan, with Undo so a stray tap loses nothing.
-  void _endLocal() {
-    final was = _session.planner;
-    if (was == null) return;
-    _session.end();
-    AscentSnackBar.undo(
-      context,
-      message: 'Plan closed',
-      onUndo: () => _session.start(was),
-    );
-  }
-
   /// What the person last typed, to carry into on-phone planning.
   static String? _lastAsked(BuddyConversation c) {
     for (final t in c.turns.reversed) {
       if (t.role == 'user') return t.text;
     }
     return null;
-  }
-
-  Widget _localChat(String name, AscentTokens t) {
-    final local = _local!;
-    final turns = local.turns;
-    final last = turns.lastWhere((x) => x.role != 'plan');
-    final added = _session.added.containsKey(local.planId);
-    return Column(
-      children: [
-        BuddyPlanSteps(
-          step: local.plan == null
-              ? 0
-              : added
-              ? 2
-              : 1,
-        ),
-        if (!local.ready && local.plan != null)
-          BuddyDraftBar(plan: local.plan!),
-        Expanded(
-          child: ListView(
-            key: const ValueKey('buddy_local_chat'),
-            controller: _scroll,
-            physics: const BouncingScrollPhysics(),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            children: [
-              for (final turn in turns)
-                switch (turn.role) {
-                  'user' => _UserBubble(text: turn.text),
-                  'plan' => _planTurn(
-                    turns,
-                    turn,
-                    isApplied: _session.added.containsKey,
-                    onChanged: (plan) {
-                      local.edit(plan);
-                      _session.touch();
-                    },
-                    onApply: () => _applyLocal(turn.plan!, turn.planId!),
-                  ),
-                  _ => _Reply(text: turn.text),
-                },
-              if (added)
-                _afterAdd(
-                  plan: switch (_session.added[_session.lastAdded]) {
-                    {'plan': final String id} => id,
-                    _ => null,
-                  },
-                  onPlanTomorrow: () => _startLocal('Plan tomorrow'),
-                  onNewPlan: _session.end,
-                )
-              else if (last.role == 'assistant' && last.replies.isNotEmpty)
-                BuddyQuickReplies(replies: last.replies, onPick: _answerLocal),
-            ],
-          ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-            child: AscentComposer(
-              controller: _input,
-              hint: local.ready
-                  ? 'Move gym to 7, drop dsa, add read 20m…'
-                  : 'Gym 45m, call mom at 7…',
-              onSend: _answerLocal,
-            ),
-          ),
-        ),
-      ],
-    );
   }
 
   Widget _chat(BuddyConversation c, String name, AscentTokens t) {
@@ -1036,18 +898,11 @@ class _Hello extends ConsumerWidget {
         const SizedBox(height: 6),
         Center(
           child: AscentButton.ghost(
-            key: const ValueKey('buddy_how'),
+            key: const ValueKey('buddy_write_plan'),
             compact: true,
-            label: 'Tell me · I shape it · You add it',
-            icon: AppIcons.infoOutline,
-            tooltip: 'How planning with $name works',
-            onPressed: () => showAscentSheet<void>(
-              context: context,
-              builder: (_) => const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: BuddyHowItWorks(),
-              ),
-            ),
+            label: 'Write a plan',
+            icon: AppIcons.editNote,
+            onPressed: () => openPlanPad(context),
           ),
         ),
         const SizedBox(height: 20),

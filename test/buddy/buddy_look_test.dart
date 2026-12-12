@@ -3,8 +3,6 @@ import 'package:ascent/app/theme/ascent_tokens.dart';
 import 'package:ascent/app/theme/buddy_palette.dart';
 import 'package:ascent/app/theme/glass_theme.dart';
 import 'package:ascent/core/buddy/buddy_invite.dart';
-import 'package:ascent/core/buddy/buddy_phone_session.dart';
-import 'package:ascent/core/buddy/local_planner.dart';
 import 'package:ascent/core/buddy/buddy_plans.dart';
 import 'package:ascent/core/buddy/plan_record.dart';
 import 'package:ascent/core/buddy/buddy_pulse.dart';
@@ -12,6 +10,7 @@ import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/buddy/buddy_look.dart';
 import 'package:ascent/features/buddy/buddy_pulse_card.dart';
 import 'package:ascent/features/home/v7/home_buddy_v7.dart';
+import 'package:ascent/features/buddy/plan_pad_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,8 +131,11 @@ void main() {
       required BuddyPulse pulse,
       bool dark = false,
       double scale = 1,
+      bool draft = false,
     }) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({
+        if (draft) planDraftKey: '{"n":"","d":"2026-12-09","l":[]}',
+      });
       final prefs = await SharedPreferences.getInstance();
       final opened = <GoRouterState>[];
       final router = GoRouter(
@@ -150,6 +152,11 @@ void main() {
               opened.add(state);
               return const Scaffold(body: Text('buddy page'));
             },
+          ),
+          GoRoute(
+            path: '/your-plans/new',
+            builder: (_, state) =>
+                Scaffold(body: Text('plan pad ?${state.uri.query}')),
           ),
           GoRoute(
             path: '/things',
@@ -184,19 +191,15 @@ void main() {
       return opened;
     }
 
-    testWidgets('asks, and a chip starts planning in Buddy', (t) async {
-      final opened = await pump(
-        t,
-        pulse: BuddyPulse(now: DateTime(2026, 12, 9, 19)),
-      );
+    testWidgets('asks, and a chip opens the plan pad', (t) async {
+      await pump(t, pulse: BuddyPulse(now: DateTime(2026, 12, 9, 19)));
       expect(find.text('3 h free this evening'), findsOneWidget);
       expect(find.text('Want to plan tonight together?'), findsOneWidget);
       await t.tap(
         find.byKey(const ValueKey('home_buddy_start_Plan my evening')),
       );
       await t.pumpAndSettle();
-      expect(opened.single.uri.queryParameters['prompt'], 'Plan my evening');
-      expect(opened.single.extra, isA<Rect>());
+      expect(find.text('plan pad ?'), findsOneWidget);
     });
 
     testWidgets('a tap moves on: the card to Buddy, a fact to its item', (
@@ -223,29 +226,16 @@ void main() {
       expect(opened.single.uri.queryParameters, isEmpty);
     });
 
-    testWidgets('a plan you were shaping waits on Home until you add it', (
-      t,
-    ) async {
-      final opened = await pump(
+    testWidgets('a plan you left half-written waits on Home', (t) async {
+      await pump(
         t,
         pulse: BuddyPulse(now: DateTime(2026, 12, 9, 18)),
+        draft: true,
       );
-      final session = ProviderScope.containerOf(
-        t.element(find.byType(HomeBuddySection)),
-      ).read(buddyPhoneSessionProvider);
-      final planner = LocalPlanner(
-        now: DateTime(2026, 12, 9, 18),
-        request: 'Plan my evening: gym 45m',
-      );
-      session.start(planner);
-      await t.pumpAndSettle();
       expect(find.textContaining('Your plan is waiting'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('home_buddy_continue')));
       await t.pumpAndSettle();
-      // Opens Buddy with no prompt, so the same plan picks up where it was.
-      expect(opened.single.uri.queryParameters, isEmpty);
-      session.markAdded(planner.planId, const {});
-      expect(session.openPlan, isNull);
+      expect(find.text('plan pad ?'), findsOneWidget);
     });
 
     testWidgets('fits at 320 px and text scale 2, in dark', (t) async {
