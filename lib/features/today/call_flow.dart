@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
+import '../../core/actions/open_apps.dart';
+import '../../core/actions/thing_action.dart';
 import '../../core/contacts/phone_contacts.dart';
 import '../../core/database/app_database.dart';
 import '../../core/notifications/reminder_alert_sync.dart';
@@ -18,67 +20,145 @@ import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/grouped_list.dart';
 
-/// "Call mom": calls the saved person, or asks once who it is, saves them
-/// on the to-do (so its reminder gets a Call button) and calls.
-Future<void> callForTask(
+/// The person a to-do is about: the one saved on it, or (asked once) one
+/// picked from contacts, then saved so its reminder can act in one tap.
+/// [change] asks again. Null when nobody is picked.
+Future<PhoneContact?> contactForTask(
   BuildContext context,
   WidgetRef ref, {
   required int taskId,
   required String title,
   bool change = false,
 }) async {
-  AscentHaptics.lightImpact();
   final db = ref.read(databaseProvider);
-  final phone = ref.read(phoneContactsProvider);
-  var who = change ? null : await db.taskDao.contactFor(taskId);
-  if (who == null) {
-    if (!context.mounted) return;
-    final picked = await showAscentSheet<PhoneContact>(
-      context: context,
-      builder: (_) => _ChooseContact(name: callTarget(title) ?? title),
-    );
-    if (picked == null) return;
-    await db.taskDao.setContact(taskId, picked.name, picked.phone);
-    unawaited(_refreshReminders(db, taskId));
-    who = await db.taskDao.contactFor(taskId);
-    if (change) {
-      if (context.mounted) {
-        AscentSnackBar.success(
-          context,
-          message: 'Calls go to ${picked.name} now',
-        );
-      }
-      return;
-    }
+  final saved = change ? null : await db.taskDao.contactFor(taskId);
+  if (saved != null) return (name: saved.name, phone: saved.phone);
+  if (!context.mounted) return null;
+  final name = thingActionFor(title)?.target ?? callTarget(title) ?? title;
+  final picked = await showAscentSheet<PhoneContact>(
+    context: context,
+    builder: (_) => _ChooseContact(name: name),
+  );
+  if (picked == null) return null;
+  await db.taskDao.setContact(taskId, picked.name, picked.phone);
+  unawaited(_refreshReminders(db, taskId));
+  if (change && context.mounted) {
+    AscentSnackBar.success(context, message: 'Now ${picked.name}');
   }
-  if (who == null) return;
-  await phone.call(who.phone);
+  return picked;
 }
 
-/// The phone on a "Call mom" row, the same on Home and in Things: tap calls,
-/// hold changes who. Nothing for a to-do that isn't a call.
-class ActivityCallButton extends ConsumerWidget {
-  const ActivityCallButton({
+/// "Call mom": calls the saved person, or asks once who it is first.
+Future<void> callForTask(
+  BuildContext context,
+  WidgetRef ref, {
+  required int taskId,
+  required String title,
+  bool change = false,
+}) => runThingAction(
+  context,
+  ref,
+  taskId: taskId,
+  title: title,
+  action: ThingAction(
+    ThingActionKind.call,
+    label: 'Call',
+    target: callTarget(title),
+  ),
+  change: change,
+);
+
+/// Does a to-do's action ([thingActionFor]): calls, opens the chat, the
+/// video, the song, the map or the app. A person is asked for once.
+Future<void> runThingAction(
+  BuildContext context,
+  WidgetRef ref, {
+  required int? taskId,
+  required String title,
+  required ThingAction action,
+  bool change = false,
+}) async {
+  AscentHaptics.lightImpact();
+  PhoneContact? who;
+  final person =
+      action.kind == ThingActionKind.call ||
+      action.kind == ThingActionKind.message;
+  if (person) {
+    if (taskId == null) return;
+    who = await contactForTask(
+      context,
+      ref,
+      taskId: taskId,
+      title: title,
+      change: change,
+    );
+    if (who == null || change) return;
+  }
+  final done = await openThing(
+    ref.read(openAppsProvider),
+    ref.read(phoneContactsProvider),
+    action,
+    title: title,
+    who: who,
+  );
+  if (!done && context.mounted) {
+    AscentSnackBar.show(context, message: 'Couldn’t open that on this phone.');
+  }
+}
+
+/// The icon for an action's button.
+IconData thingActionIcon(ThingAction a) => switch (a.kind) {
+  ThingActionKind.call => AppIcons.phoneCall,
+  ThingActionKind.message => AppIcons.whatsapp,
+  ThingActionKind.email => AppIcons.envelope,
+  ThingActionKind.watch => AppIcons.youtube,
+  ThingActionKind.link =>
+    a.label == 'Watch' ? AppIcons.youtube : AppIcons.openInNew,
+  ThingActionKind.listen =>
+    a.uri?.scheme == 'spotify' ? AppIcons.spotify : AppIcons.musicNotes,
+  ThingActionKind.directions => AppIcons.mapPin,
+  ThingActionKind.app => AppIcons.appWindow,
+};
+
+/// The one-tap action on a to-do row, the same on Home and in Things:
+/// "Call mom" calls, "Watch Dune" opens YouTube, "Go to Phoenix mall"
+/// opens directions. For calls and chats, hold to change who. Nothing for a
+/// plain to-do.
+class ThingActionButton extends ConsumerWidget {
+  const ThingActionButton({
     super.key,
     required this.taskId,
     required this.title,
+    this.notes,
   });
   final int? taskId;
   final String title;
+  final String? notes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = taskId;
-    if (id == null || callTarget(title) == null) return const SizedBox.shrink();
+    final action = thingActionFor(title, notes: notes);
+    if (id == null || action == null) return const SizedBox.shrink();
+    final person =
+        action.kind == ThingActionKind.call ||
+        action.kind == ThingActionKind.message;
+    void run({bool change = false}) => runThingAction(
+      context,
+      ref,
+      taskId: id,
+      title: title,
+      action: action,
+      change: change,
+    );
     return GestureDetector(
-      onLongPress: () =>
-          callForTask(context, ref, taskId: id, title: title, change: true),
+      onLongPress: person ? () => run(change: true) : null,
       child: Semantics(
         button: true,
-        label: 'Call (hold to change who)',
+        label: person ? '${action.label} (hold to change who)' : action.label,
         child: IconButton(
-          icon: Icon(AppIcons.phoneCall, color: context.tokens.action),
-          onPressed: () => callForTask(context, ref, taskId: id, title: title),
+          icon: Icon(thingActionIcon(action), color: context.tokens.action),
+          onPressed: run,
         ),
       ),
     );
@@ -161,7 +241,7 @@ class _ChooseContactState extends ConsumerState<_ChooseContact> {
           ),
           const SizedBox(height: AppSpace.s4),
           Text(
-            'Ascent saves the number on this to-do, so its reminder can call '
+            'Ascent saves the number on this to-do, so it can call or message '
             'in one tap.',
             style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
           ),

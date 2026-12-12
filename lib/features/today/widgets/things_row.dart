@@ -177,10 +177,11 @@ class ThingsRow extends ConsumerWidget {
                   semanticLabel: 'Important',
                 ),
               if (!done)
-                ActivityCallButton(
-                  key: ValueKey('activity_call_${item.id}'),
+                ThingActionButton(
+                  key: ValueKey('activity_open_${item.id}'),
                   taskId: item.linkedTaskId,
                   title: item.title,
+                  notes: item.notes,
                 ),
               if (isTimedActivity(item) && !done)
                 Semantics(

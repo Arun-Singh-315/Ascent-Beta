@@ -1923,4 +1923,53 @@ abstract final class AppIcons {
     fontFamily: _fill,
     fontPackage: _pkg,
   );
+
+  /// Phosphor regular `youtubeLogo`.
+  static const IconData youtube = IconData(
+    0xe4fc,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `spotifyLogo`.
+  static const IconData spotify = IconData(
+    0xe66e,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `mapPin`.
+  static const IconData mapPin = IconData(
+    0xe316,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `envelopeSimple`.
+  static const IconData envelope = IconData(
+    0xe218,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `appWindow`.
+  static const IconData appWindow = IconData(
+    0xe5da,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `musicNotes`.
+  static const IconData musicNotes = IconData(
+    0xe340,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `chatCircleText`.
+  static const IconData chatText = IconData(
+    0xe16e,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
 }

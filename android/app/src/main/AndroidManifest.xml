@@ -230,6 +230,58 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- To-do actions (OpenApps.kt): apps a to-do can open, and links, maps, mail and chats. -->
+        <package android:name="com.amazon.avod.thirdpartyclient" />
+        <package android:name="com.application.zomato" />
+        <package android:name="com.dreamplug.androidapp" />
+        <package android:name="com.flipkart.android" />
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.google.android.apps.nbu.paisa.user" />
+        <package android:name="com.google.android.apps.photos" />
+        <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="com.google.android.gm" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.grofers.customerapp" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.leetcode.android" />
+        <package android:name="com.linkedin.android" />
+        <package android:name="com.myntra.android" />
+        <package android:name="com.netflix.mediaclient" />
+        <package android:name="com.nextbillion.groww" />
+        <package android:name="com.olacabs.customer" />
+        <package android:name="com.phonepe.app" />
+        <package android:name="com.rapido.passenger" />
+        <package android:name="com.spotify.music" />
+        <package android:name="com.ubercab" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.zeptoconsumerapp" />
+        <package android:name="com.zerodha.kite3" />
+        <package android:name="cris.org.in.prs.ima" />
+        <package android:name="in.amazon.mShop.android.shopping" />
+        <package android:name="in.startv.hotstar" />
+        <package android:name="in.swiggy.android" />
+        <package android:name="net.one97.paytm" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="mailto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="smsto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="spotify" />
+        </intent>
     </queries>
 
 </manifest>

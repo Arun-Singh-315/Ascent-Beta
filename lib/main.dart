@@ -2,6 +2,8 @@ import 'core/buddy/buddy_follow_ups.dart';
 import 'core/buddy/plan_alert_actions.dart';
 import 'core/buddy/plan_alerts.dart';
 import 'core/notifications/medicine_actions.dart';
+import 'core/actions/open_apps.dart';
+import 'core/actions/thing_action.dart';
 import 'core/contacts/phone_contacts.dart';
 import 'dart:async';
 
@@ -130,6 +132,34 @@ Future<void> main() async {
 
   NotificationService.setNotificationActionHandler((actionId, payload) {
     final effectivePayload = payload?.isNotEmpty == true ? payload : null;
+    if (actionId.startsWith('open_task:')) {
+      final taskId = int.tryParse(actionId.substring(10));
+      if (taskId != null) {
+        final db = container.read(databaseProvider);
+        unawaited(() async {
+          final task = await db.taskDao.getTaskById(taskId);
+          final action = task == null
+              ? null
+              : thingActionFor(task.title, notes: task.notes);
+          if (task == null || action == null) return;
+          final saved = await db.taskDao.contactFor(taskId);
+          final done = await openThing(
+            container.read(openAppsProvider),
+            container.read(phoneContactsProvider),
+            action,
+            title: task.title,
+            who: saved == null ? null : (name: saved.name, phone: saved.phone),
+          );
+          // Couldn't open it: show the to-do instead.
+          if (!done) {
+            NotificationService.onNotificationNavigate?.call(
+              '/things?focus=$taskId',
+            );
+          }
+        }());
+      }
+      return;
+    }
     if (actionId.startsWith('call_task:')) {
       final taskId = int.tryParse(actionId.substring(10));
       if (taskId != null) {

@@ -271,7 +271,7 @@ void main() {
     testWidgets('Home’s list calls in one tap, only for calls', (t) async {
       await pump(t, (_) => const HomeThingsSection());
       expect(find.byIcon(AppIcons.phoneCall), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('home_call_Call mom')));
+      await t.tap(find.byKey(const ValueKey('home_open_Call mom')));
       await settle(t);
       expect(phone.calls, ['123']);
       await unmount(t);
@@ -295,7 +295,7 @@ void main() {
       final g = await t.startGesture(t.getCenter(find.text('Call mom')));
       await t.pump(kLongPressTimeout + const Duration(milliseconds: 100));
       await t.pump(const Duration(milliseconds: 300));
-      expect(find.byKey(const ValueKey('throw_call')), findsOneWidget);
+      expect(find.byKey(const ValueKey('throw_open')), findsOneWidget);
       final spot = t.getCenter(find.byKey(const ValueKey('throw_tomorrow')));
       await g.moveTo(Offset(spot.dx, spot.dy + 20));
       await t.pump(const Duration(milliseconds: 300));

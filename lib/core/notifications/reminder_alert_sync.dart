@@ -2,6 +2,7 @@ import '../buddy/day_alarms.dart';
 import '../database/app_database.dart';
 import '../services/home_capture_service.dart';
 import 'notification_service.dart';
+import '../actions/thing_action.dart';
 import '../contacts/phone_contacts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -145,9 +146,10 @@ Future<String> finishRestoredAlerts(
   return message;
 }
 
-/// "Call mom" reminders get a Call button: the saved person, or the one
-/// contact that clearly matches (when contacts are allowed).
-Future<({int taskId, String name})?> _callFor(
+/// A reminder for a to-do with an action gets it as a button: "Call Mom"
+/// (the saved person, or the one contact that clearly matches), "Message
+/// Mom" once someone is saved, "Watch", "Directions", "Open Swiggy".
+Future<({String id, String label})?> _callFor(
   AppDatabase db,
   Reminder r,
 ) async {
@@ -155,13 +157,18 @@ Future<({int taskId, String name})?> _callFor(
   if (taskId == null) return null;
   final task = await db.taskDao.getTaskById(taskId);
   if (task == null) return null;
-  final target = callTarget(task.title);
+  final action = thingActionFor(task.title, notes: task.notes);
+  if (action == null) return null;
+  final person =
+      action.kind == ThingActionKind.call ||
+      action.kind == ThingActionKind.message;
+  if (!person) return (id: 'open_task:$taskId', label: action.label);
   var who = await db.taskDao.contactFor(taskId);
-  if (who == null && target != null) {
+  if (who == null && action.kind == ThingActionKind.call) {
     try {
       const phone = PhoneContacts();
       if (await phone.granted()) {
-        final found = await phone.search(target, limit: 2);
+        final found = await phone.search(action.target!, limit: 2);
         if (found.length == 1) {
           await db.taskDao.setContact(
             taskId,
@@ -175,5 +182,11 @@ Future<({int taskId, String name})?> _callFor(
   }
   if (who == null) return null;
   final first = who.name.trim().split(RegExp(r'\s+')).first;
-  return (taskId: taskId, name: first.isEmpty ? 'now' : first);
+  final verb = action.kind == ThingActionKind.call ? 'Call' : 'Message';
+  return (
+    id: action.kind == ThingActionKind.call
+        ? 'call_task:$taskId'
+        : 'open_task:$taskId',
+    label: first.isEmpty ? '$verb now' : '$verb $first',
+  );
 }
