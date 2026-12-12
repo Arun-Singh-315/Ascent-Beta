@@ -347,7 +347,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       context: context,
       title: 'Things',
       actions: const [
-        AscentAction('plans', 'Your plans', AppIcons.eventNote),
+        AscentAction('plans', 'Plans', AppIcons.eventNote),
         AscentAction('share', 'Share this day', AppIcons.share),
         AscentAction('routines', 'Routines', AppIcons.repeat),
         AscentAction('calendar', 'Calendar', AppIcons.calendarMonth),
@@ -448,9 +448,16 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
             onPressed: _toggleSearch,
           ),
           AscentButton.icon(
+            key: const ValueKey('things_plans_button'),
+            icon: AppIcons.eventNote,
+            tooltip: 'Plans',
+            semanticLabel: 'Plans: every plan, running and past',
+            onPressed: () => context.push('/your-plans'),
+          ),
+          AscentButton.icon(
             key: const ValueKey('things_more_button'),
             icon: AppIcons.moreHoriz,
-            tooltip: 'Plans, routines, calendar, reminders, history',
+            tooltip: 'Routines, calendar, reminders, history',
             semanticLabel:
                 'More: plans, routines, calendar, reminders and history',
             onPressed: _moreMenu,

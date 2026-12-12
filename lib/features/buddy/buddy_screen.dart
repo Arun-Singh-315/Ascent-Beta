@@ -300,7 +300,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
         AscentButton.icon(
           key: const ValueKey('buddy_plans'),
           icon: AppIcons.eventNote,
-          tooltip: 'Your plans',
+          tooltip: 'Plans',
           onPressed: () => context.push(yourPlansRoute),
         ),
         AscentButton.icon(
