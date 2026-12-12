@@ -11,6 +11,7 @@ import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/buddy/buddy_plans.dart';
 import '../../../core/buddy/plan_days.dart';
+import '../../buddy/plan_pad_screen.dart';
 import '../../../core/buddy/day_state.dart';
 import '../../buddy/day_check.dart';
 import '../v7/home_buddy_v7.dart';
@@ -184,7 +185,7 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
                   meta: 'Add one thing and it waits here for you.',
                   primary: _main(
                     'Plan your day',
-                    () => AddActivitySheet.show(context),
+                    () => openPlanPad(context),
                   ),
                 ),
               },

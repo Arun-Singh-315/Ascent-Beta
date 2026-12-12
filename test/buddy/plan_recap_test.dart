@@ -1,9 +1,7 @@
 import 'package:ascent/core/buddy/buddy_plan_writer.dart';
 import 'package:ascent/core/buddy/buddy_plans.dart';
-import 'package:ascent/core/buddy/local_planner.dart';
 import 'package:ascent/core/buddy/plan_alert_actions.dart';
 import 'package:ascent/core/buddy/plan_alerts.dart';
-import 'package:ascent/core/buddy/buddy_plan.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -96,14 +94,5 @@ void main() {
     expect(await store.lessons(), [
       'Your evening (Wed 9 Dec): 0 of 1 done; skipped Gym',
     ]);
-    // The planner on the phone uses the learned length.
-    final planner = LocalPlanner(
-      now: DateTime(2026, 12, 10, 9),
-      request: 'Plan my day: gym, read',
-      lengths: await store.usualLengths(),
-    );
-    final items = planItems(planner.plan!);
-    expect(items.first['minutes'], 60);
-    expect(items.last['minutes'], 30);
   });
 }

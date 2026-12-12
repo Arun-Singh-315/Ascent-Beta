@@ -35,6 +35,14 @@ const planPadTomorrowRoute = '$yourPlansRoute/new?day=tomorrow';
 String planPadEditRoute(String id) =>
     Uri(path: '$yourPlansRoute/edit', queryParameters: {'id': id}).toString();
 
+/// Opens the plan pad for what someone asked ("plan tomorrow" opens it
+/// for tomorrow).
+void openPlanPad(BuildContext context, [String said = '']) => context.push(
+  RegExp(r'\btomorrow\b', caseSensitive: false).hasMatch(said)
+      ? planPadTomorrowRoute
+      : planPadRoute,
+);
+
 /// A new plan left half-written, kept until it's added or thrown away.
 const planDraftKey = 'plan_pad_draft_v1';
 

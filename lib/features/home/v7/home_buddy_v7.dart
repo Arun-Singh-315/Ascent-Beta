@@ -8,7 +8,6 @@ import '../../../app/theme/text_styles.dart';
 import '../../../core/buddy/buddy_answer.dart';
 import '../../../core/buddy/buddy_invite.dart';
 import '../../../core/buddy/buddy_phone_session.dart';
-import '../../../core/buddy/buddy_plan.dart';
 import '../../../core/buddy/buddy_plans.dart';
 import '../../../core/buddy/day_state.dart';
 import '../../../core/database/app_database.dart';
@@ -28,6 +27,7 @@ import '../../../shared/widgets/panel_origin.dart';
 import '../../buddy/buddy_look.dart';
 import '../../buddy/buddy_pulse_card.dart';
 import '../../buddy/buddy_quick_add.dart';
+import '../../buddy/plan_pad_screen.dart';
 import '../../buddy/your_plans_screen.dart';
 import '../../../app/app_navigation.dart';
 import 'home_region.dart';
@@ -42,6 +42,10 @@ class HomeBuddySection extends ConsumerStatefulWidget {
   /// Opens Buddy from [context]'s card, sending [prompt] when given.
   static void open(BuildContext context, {String? prompt}) {
     AscentHaptics.lightImpact();
+    // Plans are written on the plan pad.
+    if (prompt != null && buddyPlanAsk.hasMatch(prompt)) {
+      return openPlanPad(context, prompt);
+    }
     final origin = panelOriginOf(context);
     context.push(
       Uri(
@@ -101,7 +105,7 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
     if (text.isEmpty || _saving) return;
     if (buddyPlanAsk.hasMatch(text)) {
       _text.clear();
-      HomeBuddySection.open(card, prompt: text);
+      openPlanPad(card, text);
       return;
     }
     if (feelingIn(text) case final kind?) {
@@ -254,7 +258,7 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
         builder: (card) => ListenableBuilder(
           listenable: session,
           builder: (context, _) {
-            final draft = session.openPlan;
+            final draft = ref.watch(planDraftProvider) != null;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -264,12 +268,12 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                       ? 'Rest. I’ve got your plan; it can wait.'
                       : slip != null
                       ? 'Not your usual day? Tell me and I’ll adjust.'
-                      : draft != null
-                      ? 'Your plan is waiting · ${planSummary(draft)}'
+                      : draft
+                      ? 'Your plan is waiting. Pick up where you left it.'
                       : invite?.ask ?? 'Want to plan your day together?',
                   onTap: () => HomeBuddySection.open(card),
                 ),
-                if (draft != null) ...[
+                if (draft) ...[
                   const SizedBox(height: 10),
                   AscentButton.tonal(
                     key: const ValueKey('home_buddy_continue'),
@@ -277,15 +281,15 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                     expanded: true,
                     icon: AppIcons.arrowForward,
                     label: 'Continue your plan',
-                    onPressed: () => HomeBuddySection.open(card),
+                    onPressed: () => openPlanPad(card),
                   ),
                 ],
-                if (draft == null && facts.isNotEmpty) ...[
+                if (!draft && facts.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   BuddyTicker(facts: facts),
                 ],
                 // The question's answers, one tap from a plan.
-                if (draft == null && !resting && slip == null) ...[
+                if (!draft && !resting && slip == null) ...[
                   const SizedBox(height: 12),
                   _Starts(
                     card: card,
