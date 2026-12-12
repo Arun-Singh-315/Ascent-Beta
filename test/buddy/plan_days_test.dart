@@ -2,7 +2,6 @@ import 'package:ascent/core/buddy/buddy_plan_writer.dart';
 import 'package:ascent/core/buddy/buddy_plans.dart';
 import 'package:ascent/core/buddy/plan_book.dart';
 import 'package:ascent/core/buddy/plan_days.dart';
-import 'package:ascent/core/buddy/plan_progress.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -165,54 +164,6 @@ void main() {
     final next = (await live(id)).steps[1];
     expect((next.title, next.minutes), ('Revise DSA', 45));
     expect(next.micro, const [MicroStep('Arrays'), MicroStep('Graphs')]);
-  });
-
-  test('progress: streak, days kept, what slips, the strip', () async {
-    final id = await add();
-    await store().setDays(id, 10);
-    Future<void> finishAll() async {
-      for (final s in (await live(id)).steps) {
-        await finishTask(s.taskId!);
-      }
-    }
-
-    Future<void> finish(List<String> titles) async {
-      for (final s in (await live(id)).steps) {
-        if (titles.contains(s.title)) {
-          await finishTask(s.taskId!);
-        }
-      }
-    }
-
-    await finishAll(); // Mon: all
-    now = DateTime(2026, 12, 15, 7);
-    await store().rollOver(now);
-    await finish(['Stretch', 'Revise', 'Standup']); // Tue: Read slips
-    now = DateTime(2026, 12, 16, 7);
-    await store().rollOver(now);
-    await finish(['Stretch', 'Standup']); // Wed: Revise, Read slip
-    now = DateTime(2026, 12, 17, 7);
-    await store().rollOver(now);
-    await store().notToday(id, now); // Thu: off
-    now = DateTime(2026, 12, 18, 7);
-    await store().rollOver(now);
-    await finishAll(); // Fri: all
-
-    final p = planProgress(await live(id), now);
-    expect((p.todayDone, p.todayTotal), (4, 4));
-    expect(p.streak, 1); // Wed broke it; Thu off doesn't count
-    expect((p.keptDays, p.countedDays), (2, 4));
-    expect((p.doneSteps, p.allSteps), (13, 16));
-    expect(p.slips, ('Read', 2));
-    expect(p.dayNumber, 5);
-    expect([for (final (_, m) in p.strip) m].take(6), [
-      DayMark.done,
-      DayMark.partly,
-      DayMark.partly,
-      DayMark.off,
-      DayMark.done,
-      DayMark.ahead,
-    ]);
   });
 
   test('a one-day plan keeps working as before', () async {

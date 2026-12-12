@@ -35,6 +35,7 @@ import '../features/thought_wall/board/thought_board_screen.dart';
 import '../features/thought_wall/board/thought_space_screen.dart';
 import '../features/hydration/hydration_screen.dart';
 import '../features/buddy/plan_page_screen.dart';
+import '../features/buddy/plan_pad_screen.dart';
 import '../features/buddy/your_plans_screen.dart';
 import '../features/plans/plans_screen.dart';
 import '../features/plans/screens/plan_creator_screen.dart';
@@ -318,6 +319,21 @@ final ascentRouter = GoRouter(
       path: AscentRoutes.yourPlans,
       builder: (context, state) => const YourPlansScreen(),
       routes: [
+        GoRoute(
+          parentNavigatorKey: rootNavigatorKey,
+          path: 'new',
+          builder: (context, state) => PlanPadScreen(
+            tomorrow: state.uri.queryParameters['day'] == 'tomorrow',
+          ),
+        ),
+        GoRoute(
+          parentNavigatorKey: rootNavigatorKey,
+          path: 'edit',
+          builder: (context, state) => PlanPadScreen(
+            key: ValueKey('pad:${state.uri.query}'),
+            planId: state.uri.queryParameters['id'],
+          ),
+        ),
         GoRoute(
           parentNavigatorKey: rootNavigatorKey,
           path: 'plan',

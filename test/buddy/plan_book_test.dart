@@ -6,6 +6,8 @@ import 'package:ascent/core/buddy/plan_book.dart';
 import 'package:ascent/core/buddy/plan_days.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
+import 'package:ascent/core/providers/settings_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ascent/features/buddy/plan_page_screen.dart';
 import 'package:ascent/features/buddy/your_plans_screen.dart';
 import 'package:drift/drift.dart' show Value;
@@ -39,7 +41,10 @@ void main() {
   late AppDatabase db;
   late BuddyPlans store;
   final now = DateTime(2026, 12, 9, 17);
-  setUp(() {
+  late SharedPreferences prefs;
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
     db = AppDatabase.forTesting(NativeDatabase.memory());
     store = BuddyPlans(db, clock: () => now);
   });
@@ -279,7 +284,10 @@ void main() {
       );
       await t.pumpWidget(
         ProviderScope(
-          overrides: [databaseProvider.overrideWithValue(db)],
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
           child: MaterialApp.router(
             routerConfig: router,
             theme: dark ? AscentTheme.dark() : AscentTheme.light(),
@@ -305,7 +313,7 @@ void main() {
     ) async {
       await pump(t, '/your-plans');
       expect(find.text('Your plans will live here'), findsOneWidget);
-      expect(find.text('Make a plan'), findsOneWidget);
+      expect(find.text('Write a plan'), findsOneWidget);
       await close(t);
     });
 
@@ -332,7 +340,7 @@ void main() {
       await close(t);
     });
 
-    testWidgets('running plans are live cards; a clash is fixed in a tap', (
+    testWidgets('running plans are plain rows; a clash is fixed in a tap', (
       t,
     ) async {
       late String evening, swim;
@@ -353,7 +361,7 @@ void main() {
         });
       });
       await pump(t, '/your-plans');
-      expect(find.byKey(ValueKey('plan_card_$evening')), findsOneWidget);
+      expect(find.byKey(ValueKey('plan_tile_$evening')), findsOneWidget);
       expect(find.textContaining('Day 1 of 5'), findsOneWidget);
       expect(find.text('Running · 2'), findsOneWidget);
       final fix = find.byKey(ValueKey('plans_clash_fix_$swim'));
@@ -440,39 +448,6 @@ void main() {
       await settle(t);
       expect(find.textContaining('3 days', findRichText: true), findsOneWidget);
       expect(find.textContaining('Day 1 of 3'), findsWidgets);
-      await close(t);
-    });
-
-    testWidgets('a plan of many days shows how it is going', (t) async {
-      late String id;
-      await t.runAsync(() async {
-        id = await add(_plan(date: '2026-12-07'));
-        await store.setDays(id, 10);
-        Future<void> finish(DateTime day, List<String> titles) async {
-          for (final s in (await store.page(id))!.live.steps) {
-            if (titles.contains(s.title)) {
-              await (db.update(db.taskTable)
-                    ..where((x) => x.id.equals(s.taskId!)))
-                  .write(TaskTableCompanion(actualCompletedDate: Value(day)));
-            }
-          }
-        }
-
-        await finish(DateTime(2026, 12, 7, 20), ['Gym']); // Call mom slips
-        await BuddyPlans(db, clock: () => now).rollOver(DateTime(2026, 12, 8));
-        await finish(DateTime(2026, 12, 8, 20), ['Gym']); // again
-        await BuddyPlans(db, clock: () => now).rollOver(DateTime(2026, 12, 9));
-        await finish(DateTime(2026, 12, 9, 17), ['Gym', 'Call mom']);
-      });
-      await pump(t, planRoute(id));
-      expect(find.byKey(const ValueKey('plan_progress_card')), findsOneWidget);
-      // 4 of 6 steps over three days; today all done; 1 of 3 days kept.
-      expect(find.text('67%'), findsOneWidget);
-      expect(find.text('1/3'), findsOneWidget);
-      expect(find.text('Call mom slipped 2 times'), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('progress_make_nice')));
-      await settle(t);
-      expect(find.text('Call mom is now nice to have'), findsOneWidget);
       await close(t);
     });
 

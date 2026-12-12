@@ -35,7 +35,7 @@ import '../../shared/widgets/grouped_list.dart';
 import '../../shared/widgets/skeleton_shimmer.dart';
 import 'buddy_plan_views.dart';
 import 'plan_knobs.dart';
-import 'plan_progress_card.dart';
+import 'plan_pad_screen.dart';
 import 'your_plans_screen.dart';
 
 String _clock(DateTime t) => DateFormat('h:mm a').format(t).toLowerCase();
@@ -374,6 +374,13 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
         showFeatureHelp: false,
         actions: [
           if (p != null)
+            AscentButton.ghost(
+              key: const ValueKey('plan_edit'),
+              compact: true,
+              label: 'Edit',
+              onPressed: () => context.push(planPadEditRoute(p.id)),
+            ),
+          if (p != null)
             AscentButton.icon(
               key: const ValueKey('plan_menu'),
               icon: AppIcons.moreHoriz,
@@ -411,14 +418,6 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Summary(page: p, now: _now),
-          if (p.live.recipe != null) ...[
-            const SizedBox(height: 12),
-            PlanProgressCard(
-              plan: p.live,
-              now: _now,
-              onDone: (undo, message) => _said(undo, message),
-            ),
-          ],
           if (over) ...[
             const SizedBox(height: 12),
             Wrap(
@@ -849,10 +848,7 @@ class _Summary extends StatelessWidget {
             ].join(' · '),
             style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
           ),
-          if (end != null) ...[
-            const SizedBox(height: 16),
-            PlanTimeline(rows: rows, start: rows.first.$2, end: end),
-          ],
+
           if (live.total > 0) ...[
             const SizedBox(height: 16),
             Wrap(
