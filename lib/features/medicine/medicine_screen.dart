@@ -41,6 +41,7 @@ import '../../shared/widgets/ascent_backdrop.dart';
 import 'medicine_editor_sheet.dart';
 import 'medicine_quick_add_sheet.dart';
 import 'medicine_dose_cards.dart';
+import 'medicine_heads_up.dart';
 import 'medicine_share.dart';
 import '../../shared/share/share_out.dart';
 import 'medicine_today.dart';
@@ -831,6 +832,10 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
           for (final m in e.value)
             _compactMedicine(m, solo: medicines.length == 1),
       ],
+      const Padding(
+        padding: EdgeInsets.only(top: 12, right: 8),
+        child: KeepRemindingSwitch(),
+      ),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
@@ -1092,6 +1097,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                               actionLabel: 'See your medicines',
                               onAction: () => setState(() => _view = 1),
                             ),
+                          MedicineHeadsUp(medicines: medicines),
                           const MissedDosesRow(
                             padding: EdgeInsets.only(bottom: 12),
                           ),
@@ -1105,6 +1111,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                               onMenu: _doseMenu,
                               onLater: _remindLater,
                               forWhom: _careLine,
+                              planOf: (m) => plans[m.carePlanId]?.title,
                             ),
                         ],
                       )
