@@ -332,6 +332,33 @@ void main() {
       await done(tester);
     });
 
+    testWidgets('Edit: Delete is right there; adding has none', (tester) async {
+      await pump(tester, const Scaffold(body: AddTransactionSheet()));
+      expect(find.byKey(const ValueKey('money_edit_delete')), findsNothing);
+      await done(tester);
+      final tx = (await tester.runAsync(() async {
+        await db.financeDao.insertTransaction(
+          FinanceTransactionTableCompanion.insert(
+            title: 'Swiggy',
+            amount: 250,
+            date: DateTime.now(),
+          ),
+        );
+        return db.select(db.financeTransactionTable).getSingle();
+      }))!;
+      await pump(
+        tester,
+        Scaffold(body: AddTransactionSheet(transactionToEdit: tx)),
+      );
+      await tester.tap(find.byKey(const ValueKey('money_edit_delete')));
+      await settle(tester);
+      final left = await tester.runAsync(
+        () => db.financeDao.watchAllTransactions().first,
+      );
+      expect(left, isEmpty);
+      await done(tester);
+    });
+
     testWidgets('Add: Received is income, without spending categories', (
       tester,
     ) async {

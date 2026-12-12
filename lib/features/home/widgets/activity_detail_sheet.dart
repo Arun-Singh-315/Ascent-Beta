@@ -9,6 +9,7 @@ import 'package:ascent/core/providers/time_tracking_provider.dart';
 import 'package:ascent/features/home/widgets/activity_actions.dart';
 import 'package:ascent/features/today/add_activity_sheet.dart';
 import 'package:ascent/shared/widgets/app_surfaces.dart';
+import 'package:ascent/shared/widgets/ascent_button.dart';
 import 'package:ascent/shared/widgets/ascent_sheet.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:drift/drift.dart' show Value;
@@ -103,6 +104,18 @@ void showActivityDetailDialog(
                     }
                   },
                 ),
+              AscentButton.destructive(
+                key: const ValueKey('activity_detail_delete'),
+                compact: true,
+                icon: AppIcons.deleteOutline,
+                label: removesActivityFromTodayOnly(activity)
+                    ? 'Remove from today'
+                    : 'Delete',
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  runActivityAction(context, ref, activity, 'delete');
+                },
+              ),
             ],
           ),
           const SizedBox(height: 14),
