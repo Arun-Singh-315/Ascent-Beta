@@ -1,3 +1,6 @@
+import 'package:ascent/features/buddy/buddy_quick_add.dart';
+import 'package:ascent/core/services/quick_capture_service.dart'
+    show CaptureKind;
 import '../../../core/services/haptics.dart';
 import '../../../app/theme/ascent_tokens.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
@@ -362,6 +365,22 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
       return;
     }
     if (_saving) return;
+    // "Spent 250 on lunch", "idea: …", "pay SIP every 10th" belong
+    // elsewhere: the shared capture adds them there.
+    if (widget.linkedThoughtId == null &&
+        _date == null &&
+        _time == null &&
+        _reminder == null &&
+        capturedElsewhere(_text.text, CaptureKind.todo) != null) {
+      setState(() => _saving = true);
+      final added = await routeCapture(context, ref, _text.text);
+      if (!mounted) return;
+      setState(() => _saving = false);
+      if (added) {
+        _text.clear();
+        return;
+      }
+    }
     setState(() {
       _saving = true;
       _error = null;

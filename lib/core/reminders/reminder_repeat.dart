@@ -113,3 +113,112 @@ DateTime? nextRepeat(String? rule, DateTime at, DateTime after) {
   }
   return null;
 }
+
+const _weekdayWords = {
+  'monday': 1,
+  'mon': 1,
+  'tuesday': 2,
+  'tue': 2,
+  'tues': 2,
+  'wednesday': 3,
+  'wed': 3,
+  'thursday': 4,
+  'thu': 4,
+  'thurs': 4,
+  'friday': 5,
+  'fri': 5,
+  'saturday': 6,
+  'sat': 6,
+  'sunday': 7,
+  'sun': 7,
+};
+
+/// A repeat said in words ("every 10th", "on the 10th of every month",
+/// "monthly", "every Monday", "weekly", "every 3 days", "daily",
+/// "weekdays"), and the text without it. Null when there is none.
+({String rule, String text})? repeatFromText(String text, DateTime now) {
+  const ord = r'(\d{1,2})(?:st|nd|rd|th)?';
+  final days = _weekdayWords.keys.join('|');
+  final patterns = <(RegExp, String? Function(RegExpMatch))>[
+    (
+      RegExp(
+        '\\b(?:on\\s+)?(?:the\\s+)?$ord\\s+of\\s+every\\s+month\\b',
+        caseSensitive: false,
+      ),
+      (m) => 'monthly:${m[1]}',
+    ),
+    (
+      RegExp(
+        '\\bevery\\s+month\\s+on\\s+(?:the\\s+)?$ord\\b',
+        caseSensitive: false,
+      ),
+      (m) => 'monthly:${m[1]}',
+    ),
+    (
+      RegExp('\\bmonthly\\s+on\\s+(?:the\\s+)?$ord\\b', caseSensitive: false),
+      (m) => 'monthly:${m[1]}',
+    ),
+    (
+      RegExp(
+        '\\bevery\\s+(\\d{1,2})(?:st|nd|rd|th)\\b(?:\\s+of\\s+(?:the\\s+)?month)?',
+        caseSensitive: false,
+      ),
+      (m) => 'monthly:${m[1]}',
+    ),
+    (
+      RegExp(r'\b(?:every\s+month|monthly)\b', caseSensitive: false),
+      (_) => 'monthly:${now.day}',
+    ),
+    (
+      RegExp('\\b(?:every|each)\\s+($days)\\b', caseSensitive: false),
+      (m) => 'weekly:${_weekdayWords[m[1]!.toLowerCase()]}',
+    ),
+    (
+      RegExp(r'\b(?:every\s+week|weekly)\b', caseSensitive: false),
+      (_) => 'weekly:${now.weekday}',
+    ),
+    (
+      RegExp(r'\bevery\s+(\d{1,3})\s+days\b', caseSensitive: false),
+      (m) => 'every:${m[1]}',
+    ),
+    (
+      RegExp(r'\b(?:on\s+)?(?:every\s+)?weekdays?\b', caseSensitive: false),
+      (_) => 'weekdays',
+    ),
+    (
+      RegExp(r'\b(?:every\s*day|daily)\b', caseSensitive: false),
+      (_) => 'daily',
+    ),
+  ];
+  for (final (re, rule) in patterns) {
+    final m = re.firstMatch(text);
+    if (m == null) continue;
+    final r = rule(m);
+    if (r == null || parseRepeat(r) == null) continue;
+    final rest = (text.substring(0, m.start) + text.substring(m.end))
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+    return (rule: r, text: rest);
+  }
+  return null;
+}
+
+/// The first time a reminder repeating by [rule] is due, at [hour]:[minute]
+/// (10:00 when the text gave no time), from [now] on.
+DateTime? firstRepeat(
+  String rule,
+  DateTime now, {
+  int hour = 10,
+  int minute = 0,
+}) {
+  final today = DateTime(now.year, now.month, now.day, hour, minute);
+  final r = parseRepeat(rule);
+  if (r == null) return null;
+  if (r.kind == RepeatKind.monthly || r.kind == RepeatKind.weekly) {
+    return nextRepeat(rule, today.subtract(const Duration(days: 1)), now);
+  }
+  return today.isAfter(now) &&
+          (r.kind != RepeatKind.weekdays || today.weekday <= 5)
+      ? today
+      : nextRepeat(rule, today, now);
+}

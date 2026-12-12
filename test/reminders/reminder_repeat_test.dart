@@ -40,4 +40,31 @@ void main() {
     expect(nextRepeat('daily', at, later), DateTime(2026, 12, 21, 9, 30));
     expect(nextRepeat('monthly:10', at, later), DateTime(2027, 1, 10, 9, 30));
   });
+
+  test('repeats said in words, and the text without them', () {
+    final now = DateTime(2026, 12, 12, 20); // Saturday the 12th
+    String? rule(String t) => repeatFromText(t, now)?.rule;
+    expect(repeatFromText('pay SIP every 10th', now), (
+      rule: 'monthly:10',
+      text: 'pay SIP',
+    ));
+    expect(rule('rent on the 1st of every month'), 'monthly:1');
+    expect(rule('pay card bill every month on the 5th'), 'monthly:5');
+    expect(rule('netflix monthly'), 'monthly:12');
+    expect(rule('call mom every sunday'), 'weekly:7');
+    expect(rule('team sync every week'), 'weekly:6');
+    expect(rule('water plants every 3 days'), 'every:3');
+    expect(rule('standup weekdays'), 'weekdays');
+    expect(rule('vitamins daily'), 'daily');
+    expect(rule('buy milk'), isNull);
+  });
+
+  test('the first time comes on the next matching day', () {
+    final now = DateTime(2026, 12, 12, 20);
+    expect(firstRepeat('monthly:10', now), DateTime(2027, 1, 10, 10));
+    expect(firstRepeat('monthly:15', now), DateTime(2026, 12, 15, 10));
+    expect(firstRepeat('weekly:7', now, hour: 9), DateTime(2026, 12, 13, 9));
+    expect(firstRepeat('daily', now, hour: 21), DateTime(2026, 12, 12, 21));
+    expect(firstRepeat('weekdays', now), DateTime(2026, 12, 14, 10));
+  });
 }
