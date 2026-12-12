@@ -341,31 +341,23 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   HomeMasthead(name: profile?.name ?? ''),
-                                  const SizedBox(height: AppSpace.s24),
-                                  // Your features as soft 3D icons.
+                                  const SizedBox(height: AppSpace.s16),
+                                  // What to do now, then the day in numbers.
+                                  KeyedSubtree(
+                                    key: _sectionKeys['now'],
+                                    child: const TourTarget(
+                                      id: 'home_summary',
+                                      child: HomeNowPanel(),
+                                    ),
+                                  ),
+                                  // Your features, small, in one strip.
                                   if (shown.contains('apps')) ...[
+                                    const SizedBox(height: AppSpace.s12),
                                     const HomeSectionMenu(
                                       id: 'apps',
                                       child: HomeAppRow(),
                                     ),
-                                    const SizedBox(height: AppSpace.s24),
                                   ],
-                                  // What to do now, then the day in rings.
-                                  KeyedSubtree(
-                                    key: _sectionKeys['now'],
-                                    child: TourTarget(
-                                      id: 'home_summary',
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          HomeNowPanel(
-                                            name: profile?.name ?? '',
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
                                 ],
                               ),
                             ),

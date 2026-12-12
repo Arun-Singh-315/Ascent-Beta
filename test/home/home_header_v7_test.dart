@@ -94,7 +94,7 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('masthead: date, weather and avatar; the hello lives in the top card', (
+  testWidgets('masthead: the date, then a quiet hello over the name', (
     tester,
   ) async {
     await _pump(
@@ -106,9 +106,8 @@ void main() {
         .widgetList<RichText>(find.byType(RichText))
         .map((r) => r.text.toPlainText())
         .join('\n');
-    // The hello moved into the top card; the masthead is date and chrome.
-    expect(text, isNot(contains('Good morning')));
-    expect(find.byKey(const ValueKey('home_masthead')), findsOneWidget);
+    // The hello and the name sit under the date, above the top card.
+    expect(text, contains('Good morning\nArun'));
     expect(text, isNot(contains('%')));
     expect(tester.takeException(), isNull);
   });
