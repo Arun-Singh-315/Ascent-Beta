@@ -6,10 +6,10 @@ import '../../app/theme/text_styles.dart';
 import '../../core/buddy/buddy_plans.dart';
 import '../../core/buddy/plan_book.dart';
 import '../../core/buddy/plan_days.dart';
-import '../../core/services/haptics.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
+import '../../shared/widgets/ascent_stepper.dart';
 
 /// How long a plan can run, step by step on the ◀ ▶ of "Runs for".
 const planLengths = [1, 3, 5, 7, 14, 21, 30, 45, 60, 90, 180, 365];
@@ -64,7 +64,6 @@ class PlanKnobs extends ConsumerWidget {
       String message, [
       String nothing = 'Nothing to change there.',
     ]) async {
-      AscentHaptics.selectionClick();
       onDone(await change(), message, nothing);
     }
 
@@ -119,17 +118,13 @@ class PlanKnobs extends ConsumerWidget {
               ),
             ),
           ),
-          AscentButton.icon(
-            key: ValueKey('knob_${key}_less'),
-            icon: AppIcons.remove,
-            tooltip: less,
-            onPressed: onLess,
-          ),
-          AscentButton.icon(
-            key: ValueKey('knob_${key}_more'),
-            icon: AppIcons.add,
-            tooltip: more,
-            onPressed: onMore,
+          AscentStepper(
+            lessKey: ValueKey('knob_${key}_less'),
+            moreKey: ValueKey('knob_${key}_more'),
+            lessLabel: less,
+            moreLabel: more,
+            onLess: onLess,
+            onMore: onMore,
           ),
         ],
       ),
