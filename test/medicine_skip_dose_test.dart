@@ -130,11 +130,20 @@ void main() {
           await tester.pump(const Duration(milliseconds: 100));
         }
 
-        // Tapping an overdue dose's row offers Take, Snooze and Skip.
+        // Today shows the time as one line; inside it, tapping an overdue
+        // dose's row offers Take, Snooze and Skip.
         expect(
           find.textContaining('Paracetamol', findRichText: true),
           findsWidgets,
         );
+        final moment = find.byWidgetPredicate(
+          (w) => '${w.key}'.startsWith("[<'medicine_slot_"),
+        );
+        await tester.ensureVisible(moment.first);
+        await tester.tap(moment.first);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
         final more = find.byWidgetPredicate(
           (w) => RegExp(r"^\[<'medicine_dose_\d+'>\]$").hasMatch('${w.key}'),
         );

@@ -16,7 +16,7 @@ import 'occurrence.dart';
 /// alert says what was missed.
 @immutable
 class DoseMoment {
-  const DoseMoment(this.doses, {this.missed = const []});
+  const DoseMoment(this.doses, {this.missed = const [], this.nudge = 0});
 
   /// Earliest first; never empty.
   final List<Occurrence> doses;
@@ -24,8 +24,15 @@ class DoseMoment {
   /// Earlier the same day and still open.
   final List<Occurrence> missed;
 
+  /// 0 for the alert itself; 1 and 2 for "still not taken" 15 and 30
+  /// minutes later.
+  final int nudge;
+
   Occurrence get first => doses.first;
-  DateTime get at => first.alertAt;
+  DateTime get at => first.alertAt.add(Duration(minutes: 15 * nudge));
+
+  /// The same moment, [n] nudges on.
+  DoseMoment nudged(int n) => DoseMoment(doses, missed: missed, nudge: n);
   List<int> get logIds => [for (final d in doses) d.sourceId];
 }
 
@@ -87,7 +94,7 @@ class DoseAlarmSync {
       db,
       enabled: n.areNotificationsEnabled,
       pending: n.pendingIds,
-      schedule: (m) => m.doses.length == 1 && m.missed.isEmpty
+      schedule: (m) => m.doses.length == 1 && m.missed.isEmpty && m.nudge == 0
           ? n.scheduleMedicineReminderChecked(
               id: alarmId(m.first.sourceId),
               medicineName: m.first.title,
@@ -97,7 +104,7 @@ class DoseAlarmSync {
               logId: m.first.sourceId,
             )
           : n.scheduleMedicineReminderChecked(
-              id: alarmId(m.first.sourceId),
+              id: momentId(m),
               medicineName: momentTitle(m),
               dosage: '',
               instructions: momentBody(m),
@@ -122,7 +129,21 @@ class DoseAlarmSync {
   /// and their follow-ups (+500000).
   static const base = 1500000000, span = 500000000;
   static int alarmId(int logId) => base + logId % span;
-  static bool isDoseAlarm(int id) => id >= base && id < base + span;
+
+  /// "Still not taken" follow-ups sit just above the dose alarms.
+  static const nudgeBase = 2000000000;
+  static int nudgeId(int logId, int n) =>
+      nudgeBase + (logId % 70000000) * 2 + (n - 1);
+
+  /// The phone id for [m]: its dose alarm, or one of its follow-ups.
+  static int momentId(DoseMoment m) => m.nudge == 0
+      ? alarmId(m.first.sourceId)
+      : nudgeId(m.first.sourceId, m.nudge);
+  static bool isDoseAlarm(int id) => id >= base && id < 2140000000;
+
+  /// Whether a dose not marked taken reminds again 15 and 30 minutes later
+  /// (on unless turned off).
+  static const keepRemindingKey = 'dose_keep_reminding_v1';
 
   /// How far ahead alarms are kept, and at most how many (Android allows
   /// about 500 pending alarms per app; reminders need room too).
@@ -162,17 +183,24 @@ class DoseAlarmSync {
       for (final o in doseOccurrences(logs, meds))
         if (o.open && !o.skipped) o,
     ];
+    final store = await prefs();
+    final nudge = store.getBool(keepRemindingKey) ?? true;
+    // Moments up to half an hour old can still have a follow-up to come.
     final due = [
       for (final o in open)
-        if (o.alertAt.isAfter(now) && !o.alertAt.isAfter(until)) o,
+        if (o.alertAt.isAfter(now.subtract(const Duration(minutes: 31))) &&
+            !o.alertAt.isAfter(until))
+          o,
     ];
     final wanted = <int, DoseMoment>{};
     for (final m in doseMoments(due, open: open)) {
-      wanted[alarmId(m.first.sourceId)] = m;
+      for (var n = 0; n <= (nudge ? 2 : 0); n++) {
+        final at = m.nudged(n);
+        if (at.at.isAfter(now)) wanted[momentId(at)] = at;
+      }
       if (wanted.length >= cap) break;
     }
 
-    final store = await prefs();
     final Map<String, dynamic> known = () {
       try {
         return jsonDecode(store.getString(_key) ?? '{}')
@@ -203,6 +231,7 @@ class DoseAlarmSync {
   }
 
   static String _signature(DoseMoment m) => [
+    'n${m.nudge}',
     for (final o in m.doses)
       [o.alertAt.millisecondsSinceEpoch, o.title, o.detail, o.note].join('|'),
     'missed:${[for (final o in m.missed) o.sourceId].join(',')}',
@@ -213,7 +242,11 @@ String _clock(DateTime t) => DateFormat('h:mm a').format(t).toLowerCase();
 
 /// "3 medicines now" (or the one dose's name when it carries what was
 /// missed).
-String momentTitle(DoseMoment m) => m.doses.length == 1
+String momentTitle(DoseMoment m) => m.nudge > 0
+    ? (m.doses.length == 1
+          ? 'Still not taken: ${m.first.title}'
+          : 'Still not taken: ${m.doses.length} medicines')
+    : m.doses.length == 1
     ? (m.first.detail.trim().isEmpty
           ? m.first.title
           : '${m.first.title} · ${m.first.detail}')
@@ -227,10 +260,11 @@ String momentBody(DoseMoment m) {
           for (final d in m.doses)
             d.detail.trim().isEmpty ? d.title : '${d.title} ${d.detail}',
         ].join(' · ');
-  if (m.missed.isEmpty) return now;
+  final from = m.nudge > 0 ? 'From ${_clock(m.first.alertAt)} · ' : '';
+  if (m.missed.isEmpty) return '$from$now';
   final missed = [
     for (final o in m.missed.take(3)) '${o.title} ${_clock(o.at)}',
     if (m.missed.length > 3) '+${m.missed.length - 3} more',
   ].join(', ');
-  return '$now\nStill open: $missed';
+  return '$from$now\nStill open: $missed';
 }

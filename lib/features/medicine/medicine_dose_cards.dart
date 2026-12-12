@@ -2,22 +2,38 @@ import '../../shared/widgets/ascent_tick.dart';
 import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/providers/database_provider.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
-import '../../core/medicine/medicine_service.dart';
+import '../../core/medicine/medicine_moments.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
-import '../../shared/widgets/ascent_small_button.dart';
+import '../../shared/widgets/ascent_card.dart';
+import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'medicine_today.dart';
 
-/// Today's medicine as dose cards: one card per time with the medicines
-/// due then as single quiet lines and one "Take all" button. The card to
-/// act on is open; taken and later ones fold to one line. Built for
-/// several medicines at once (a course of 5-6 stays calm).
+String _clock(String slot) {
+  final p = slot.split(':');
+  final at = DateTime(
+    2000,
+    1,
+    1,
+    int.tryParse(p.first) ?? 0,
+    p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0,
+  );
+  return DateFormat('h:mm a').format(at).toLowerCase();
+}
+
+/// Today's medicine, calm even with a long list: one line per moment
+/// ("9:00 am · Heart · 3 · Vitamin D3"), counted by moments, not pills,
+/// with one tick that takes everything due then. Tap a moment for each
+/// dose on its own, and Later.
 class MedicineDoseCards extends StatefulWidget {
   const MedicineDoseCards({
     super.key,
@@ -29,6 +45,7 @@ class MedicineDoseCards extends StatefulWidget {
     required this.onMenu,
     this.onLater,
     this.forWhom,
+    this.planOf,
   });
 
   final List<MedicineLog> logs;
@@ -44,142 +61,40 @@ class MedicineDoseCards extends StatefulWidget {
   /// "For Mom" when a medicine is someone else's; null for your own.
   final String? Function(Medicine)? forWhom;
 
+  /// The care plan a medicine belongs to ("Heart"), to fold it into one
+  /// name and a count.
+  final String? Function(Medicine)? planOf;
+
   @override
   State<MedicineDoseCards> createState() => _MedicineDoseCardsState();
 }
 
 class _MedicineDoseCardsState extends State<MedicineDoseCards> {
-  /// Slots the user opened or closed by hand (overrides the default).
-  final Map<String, bool> _open = {};
+  /// The latest logs, so an open moment panel stays current.
+  late final _live = ValueNotifier<List<MedicineLog>>(widget.logs);
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final now = DateTime.now();
+  void didUpdateWidget(MedicineDoseCards old) {
+    super.didUpdateWidget(old);
+    _live.value = widget.logs;
+  }
+
+  @override
+  void dispose() {
+    _live.dispose();
+    super.dispose();
+  }
+
+  Map<String, List<MedicineLog>> _slots(List<MedicineLog> logs) {
     final slots = <String, List<MedicineLog>>{};
-    for (final l in widget.logs) {
+    for (final l in logs) {
       if (widget.byId.containsKey(l.medicineId)) {
         (slots[l.timeSlot] ??= []).add(l);
       }
     }
-    final ordered = slots.keys.toList()..sort();
-    final taken = widget.logs.where((l) => l.isTaken).length;
-    final total = widget.logs.length;
-    // The card to act on: the first time that still has something to take.
-    final current = ordered
-        .where((s) => slots[s]!.any((l) => !l.isTaken))
-        .firstOrNull;
-    // The next time still ahead gets "in 45 min" instead of "Later".
-    final nextLater = ordered
-        .where(
-          (s) => slots[s]!.every((l) => doseState(l, now) == DoseState.later),
-        )
-        .firstOrNull;
-
-    return Column(
-      key: const ValueKey('medicine_dose_cards'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: taken == total ? 'All taken' : '$taken of $total',
-                      style: AscentTextStyles.homeTitle.copyWith(
-                        color: t.label,
-                      ),
-                    ),
-                    TextSpan(
-                      text: taken == total ? ' today' : ' taken today',
-                      style: AscentTextStyles.row.copyWith(
-                        color: t.labelSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-                key: const ValueKey('medicine_summary'),
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: total == 0 ? 0 : taken / total,
-                  minHeight: 4,
-                  backgroundColor: t.separator,
-                  color: taken == total ? t.success : t.care,
-                ),
-              ),
-            ],
-          ),
-        ),
-        for (final s in ordered)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _DoseCard(
-              slot: s,
-              logs: slots[s]!,
-              byId: widget.byId,
-              updating: widget.updating,
-              now: now,
-              open: _open[s] ?? s == current,
-              onOpen: (v) {
-                AscentHaptics.selectionClick();
-                setState(() => _open[s] = v);
-              },
-              onToggle: widget.onToggle,
-              onTakeAll: widget.onTakeAll,
-              onMenu: widget.onMenu,
-              onLater: widget.onLater,
-              forWhom: widget.forWhom,
-              next: s == nextLater,
-            ),
-          ),
-      ],
+    return Map.fromEntries(
+      slots.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
     );
-  }
-}
-
-class _DoseCard extends StatelessWidget {
-  const _DoseCard({
-    required this.slot,
-    required this.logs,
-    required this.byId,
-    required this.updating,
-    required this.now,
-    required this.open,
-    required this.onOpen,
-    required this.onToggle,
-    required this.onTakeAll,
-    required this.onMenu,
-    required this.forWhom,
-    this.onLater,
-    this.next = false,
-  });
-
-  final String slot;
-  final List<MedicineLog> logs;
-  final Map<int, Medicine> byId;
-  final Set<int> updating;
-  final DateTime now;
-  final bool open;
-  final ValueChanged<bool> onOpen;
-  final ValueChanged<MedicineLog> onToggle;
-  final ValueChanged<List<MedicineLog>> onTakeAll;
-  final void Function(MedicineLog, Medicine) onMenu;
-  final String? Function(Medicine)? forWhom;
-  final void Function(List<MedicineLog>, Duration)? onLater;
-
-  /// The next time still ahead today.
-  final bool next;
-
-  static String _span(int minutes) {
-    final h = minutes ~/ 60, m = minutes % 60;
-    return h == 0 ? '$m min' : (m == 0 ? '$h h' : '$h h $m min');
   }
 
   Future<void> _later(BuildContext context, List<MedicineLog> due) async {
@@ -188,239 +103,313 @@ class _DoseCard extends StatelessWidget {
       title: 'Remind me',
       actions: const [
         AscentAction(Duration(minutes: 10), 'In 10 minutes', AppIcons.snooze),
-        AscentAction(Duration(minutes: 30), 'In 30 minutes', AppIcons.snooze),
-        AscentAction(Duration(hours: 1), 'In 1 hour', AppIcons.snooze),
+        AscentAction(Duration(hours: 1), 'In 1 hour', AppIcons.schedule),
       ],
     );
-    if (pick != null) onLater?.call(due, pick);
+    if (pick != null) widget.onLater?.call(due, pick);
+  }
+
+  void _open(String slot) {
+    AscentHaptics.selectionClick();
+    showAscentSheet<void>(
+      context: context,
+      // Inside the app the panel reads today's doses itself, so it stays
+      // current whatever happens to the list behind it.
+      builder: (sheet) => _hasScope
+          ? Consumer(
+              builder: (_, ref, _) => _panel(
+                sheet,
+                slot,
+                ref.watch(todayMedicineLogsStreamProvider).value ?? _live.value,
+              ),
+            )
+          : ValueListenableBuilder<List<MedicineLog>>(
+              valueListenable: _live,
+              builder: (_, logs, _) => _panel(sheet, slot, logs),
+            ),
+    );
+  }
+
+  bool get _hasScope =>
+      context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+      null;
+
+  Widget _panel(BuildContext sheet, String slot, List<MedicineLog> logs) {
+    final t = sheet.tokens;
+    final now = DateTime.now();
+    final here = _slots(logs)[slot] ?? const <MedicineLog>[];
+    final due = dueDoses(here, now);
+    return Padding(
+      key: ValueKey('medicine_moment_panel_$slot'),
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: Text(
+              _clock(slot),
+              style: AscentTextStyles.label.copyWith(color: t.label),
+            ),
+          ),
+          for (final l in here)
+            if (widget.byId[l.medicineId] case final m?)
+              _PillRow(
+                log: l,
+                medicine: m,
+                state: doseState(l, now),
+                busy: widget.updating.contains(l.id),
+                time: _clock(slot),
+                forWhom: widget.forWhom?.call(m),
+                onToggle: () => widget.onToggle(l),
+                onMenu: () => widget.onMenu(l, m),
+              ),
+          if (due.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                spacing: 10,
+                children: [
+                  Expanded(
+                    child: AscentButton.primary(
+                      key: ValueKey('medicine_take_all_$slot'),
+                      label: due.length > 1 ? 'Take all ${due.length}' : 'Take',
+                      expanded: true,
+                      onPressed: () {
+                        widget.onTakeAll(due);
+                        Navigator.of(sheet).pop();
+                      },
+                    ),
+                  ),
+                  if (widget.onLater != null)
+                    Expanded(
+                      child: AscentButton.secondary(
+                        key: ValueKey('medicine_later_$slot'),
+                        label: 'Later',
+                        icon: AppIcons.snooze,
+                        expanded: true,
+                        onPressed: () async {
+                          Navigator.of(sheet).pop();
+                          await _later(context, due);
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final time = MedicineService.formatTimeSlot(slot).toLowerCase();
-    final slotAt = DateTime(
-      now.year,
-      now.month,
-      now.day,
-      int.parse(slot.split(':')[0]),
-      int.parse(slot.split(':')[1]),
+    final now = DateTime.now();
+    final slots = _slots(widget.logs);
+    final done = slots.values.where((l) => l.every((x) => x.isTaken)).length;
+    final total = slots.length;
+    return Column(
+      key: const ValueKey('medicine_dose_cards'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: done == total ? 'All done' : '$done of $total',
+                  style: AscentTextStyles.homeTitle.copyWith(color: t.label),
+                ),
+                TextSpan(
+                  text: done == total
+                      ? ' for today'
+                      : total == 1
+                      ? ' time done today'
+                      : ' times done today',
+                  style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
+                ),
+              ],
+            ),
+            key: const ValueKey('medicine_summary'),
+          ),
+        ),
+        AscentCard.solid(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (final (i, e) in slots.entries.indexed)
+                _Moment(
+                  key: ValueKey('medicine_slot_${e.key}'),
+                  slot: e.key,
+                  logs: e.value,
+                  byId: widget.byId,
+                  now: now,
+                  last: i == slots.length - 1,
+                  summary: momentSummary([
+                    for (final l in e.value) ?widget.byId[l.medicineId],
+                  ], widget.planOf ?? (_) => null),
+                  onOpen: () => _open(e.key),
+                  onTake: (due) {
+                    AscentHaptics.lightImpact();
+                    widget.onTakeAll(due);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ],
     );
-    final states = [for (final l in logs) doseState(l, now)];
-    final taken = states.where((s) => s == DoseState.taken).length;
-    final allTaken = taken == logs.length;
-    final due = [
-      for (final l in logs)
-        if (doseState(l, now) case DoseState.due || DoseState.late) l,
-    ];
-    // A "remind me later" on every dose still due shows when it comes back.
-    final snoozedTo =
-        due.isNotEmpty &&
-            due.every((l) => l.snoozedUntil?.isAfter(now) ?? false)
-        ? due.map((l) => l.snoozedUntil!).reduce((a, b) => a.isAfter(b) ? a : b)
-        : null;
-    final (String status, Color color) = allTaken
+  }
+}
+
+/// One moment: its time and how it stands, what is due in a few words,
+/// and one tick for all of it.
+class _Moment extends StatelessWidget {
+  const _Moment({
+    super.key,
+    required this.slot,
+    required this.logs,
+    required this.byId,
+    required this.now,
+    required this.last,
+    required this.summary,
+    required this.onOpen,
+    required this.onTake,
+  });
+
+  final String slot;
+  final List<MedicineLog> logs;
+  final Map<int, Medicine> byId;
+  final DateTime now;
+  final bool last;
+  final String summary;
+  final VoidCallback onOpen;
+  final ValueChanged<List<MedicineLog>> onTake;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final due = dueDoses(logs, now);
+    final allTaken = logs.every((l) => l.isTaken);
+    final late = logs.any((l) => doseState(l, now) == DoseState.late);
+    final later = !allTaken && due.isEmpty;
+    final (state, tint) = allTaken
         ? ('Done', t.success)
-        : snoozedTo != null
-        ? (
-            'Reminder at ${DateFormat('h:mm a').format(snoozedTo).toLowerCase()}',
-            t.action,
-          )
-        : states.contains(DoseState.late)
-        ? ('${_span(now.difference(slotAt).inMinutes)} late', t.warning)
-        : states.contains(DoseState.due)
-        ? ('Due now', t.action)
-        : next
-        ? (
-            'in ${_span(slotAt.difference(now).inMinutes + 1)}',
-            t.labelSecondary,
-          )
+        : late
+        ? ('Late', t.warning)
+        : due.isNotEmpty
+        ? ('Now', t.action)
         : ('Later', t.labelTertiary);
     final notes = {
       for (final l in logs) byId[l.medicineId]?.instructions.trim() ?? '',
     };
-    final shared = notes.length == 1 && notes.first.isNotEmpty
-        ? notes.first.toLowerCase()
+    final note = notes.length == 1 && notes.single.isNotEmpty
+        ? notes.single.toLowerCase()
         : null;
-    final names = [for (final l in logs) byId[l.medicineId]?.name ?? ''];
-    final count =
-        '${logs.length} ${logs.length == 1 ? 'medicine' : 'medicines'}';
-    final sub = open
-        ? [count, ?shared].join(' · ')
-        : allTaken
-        ? '$taken taken · ${names.join(', ')}'
-        : names.join(', ');
-
-    return Material(
-      key: ValueKey('medicine_slot_$slot'),
-      color: t.surface,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: t.separator),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            key: ValueKey('medicine_slot_toggle_$slot'),
-            onTap: () => onOpen(!open),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-              child: Row(
+    final n = logs.length;
+    final detail = [n == 1 ? '1 medicine' : '$n medicines', ?note].join(' · ');
+    return InkWell(
+      onTap: onOpen,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        decoration: BoxDecoration(
+          border: last ? null : Border(bottom: BorderSide(color: t.separator)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 78,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: (allTaken ? t.success : t.care).withValues(
-                        alpha: .12,
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      allTaken ? AppIcons.check : AppIcons.medication,
-                      size: 20,
-                      color: allTaken ? t.success : t.care,
-                    ),
+                  Text(
+                    _clock(slot),
+                    style: AscentTextStyles.tabular(
+                      AscentTextStyles.label,
+                    ).copyWith(color: allTaken ? t.labelSecondary : t.label),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              time,
-                              style: AscentTextStyles.label.copyWith(
-                                color: t.label,
-                              ),
-                            ),
-                            Text(
-                              status,
-                              key: ValueKey('medicine_slot_status_$slot'),
-                              style: AscentTextStyles.meta.copyWith(
-                                color: color,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          sub,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.labelSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                  Text(
+                    state,
+                    style: AscentTextStyles.meta.copyWith(color: tint),
                   ),
-                  // Due now: one tap takes the whole time, without
-                  // opening the card first.
-                  if (!open && due.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    AscentSmallButton.filled(
-                      key: ValueKey('medicine_slot_take_$slot'),
-                      label: due.length > 1 ? 'Take all' : 'Take',
-                      semanticLabel: due.length > 1
-                          ? 'Take all ${due.length} medicines at $time'
-                          : 'Take the $time medicine',
-                      onPressed: () {
-                        AscentHaptics.lightImpact();
-                        onTakeAll(due);
-                      },
-                    ),
-                  ] else
-                    Icon(
-                      open
-                          ? AppIcons.keyboardArrowUp
-                          : AppIcons.keyboardArrowDown,
-                      color: t.labelTertiary,
-                    ),
                 ],
               ),
             ),
-          ),
-          AnimatedSize(
-            duration: Duration(
-              milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 220,
-            ),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: !open
-                ? const SizedBox(width: double.infinity)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Divider(height: 1, color: t.separator, indent: 16),
-                      for (final l in logs)
-                        if (byId[l.medicineId] case final m?)
-                          _PillRow(
-                            log: l,
-                            medicine: m,
-                            state: doseState(l, now),
-                            busy: updating.contains(l.id),
-                            time: time,
-                            forWhom: forWhom?.call(m),
-                            onToggle: () => onToggle(l),
-                            onMenu: () => onMenu(l, m),
-                          ),
-                      if (due.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                          child: Builder(
-                            builder: (context) {
-                              final take = AscentButton.primary(
-                                key: ValueKey('medicine_take_all_$slot'),
-                                label: due.length > 1
-                                    ? 'Take all ${due.length}'
-                                    : 'Take',
-                                expanded: true,
-                                onPressed: () => onTakeAll(due),
-                              );
-                              if (onLater == null) return take;
-                              final later = AscentButton.secondary(
-                                key: ValueKey('medicine_later_$slot'),
-                                label: 'Later',
-                                icon: AppIcons.snooze,
-                                expanded: true,
-                                onPressed: () => _later(context, due),
-                              );
-                              // Side by side; stacked when narrow or text
-                              // is big.
-                              final stacked =
-                                  MediaQuery.sizeOf(context).width < 360 ||
-                                  MediaQuery.textScalerOf(context).scale(1) >
-                                      1.3;
-                              return stacked
-                                  ? Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      spacing: 10,
-                                      children: [take, later],
-                                    )
-                                  : Row(
-                                      spacing: 10,
-                                      children: [
-                                        Expanded(flex: 3, child: take),
-                                        Expanded(flex: 2, child: later),
-                                      ],
-                                    );
-                            },
-                          ),
-                        )
-                      else
-                        const SizedBox(height: 6),
-                    ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.row.copyWith(
+                      color: allTaken ? t.labelSecondary : t.label,
+                      decoration: allTaken ? TextDecoration.lineThrough : null,
+                      decorationColor: t.labelTertiary,
+                    ),
                   ),
-          ),
-        ],
+                  Text(
+                    detail,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Semantics(
+              button: true,
+              checked: allTaken,
+              label: allTaken
+                  ? 'All taken at ${_clock(slot)}'
+                  : later
+                  ? 'Due at ${_clock(slot)}'
+                  : 'Take all at ${_clock(slot)}',
+              excludeSemantics: true,
+              child: InkResponse(
+                key: ValueKey('medicine_moment_take_$slot'),
+                radius: 24,
+                onTap: allTaken
+                    ? onOpen
+                    : later
+                    ? () {
+                        AscentHaptics.selectionClick();
+                        AscentSnackBar.show(
+                          context,
+                          message:
+                              'Due at ${_clock(slot)}. You can take it then.',
+                          icon: AppIcons.schedule,
+                        );
+                      }
+                    : () => onTake(due),
+                child: SizedBox.square(
+                  dimension: 44,
+                  child: Center(
+                    child: AscentTick(
+                      done: allTaken,
+                      size: 26,
+                      idleColor: later ? t.separator : t.labelSecondary,
+                      child: later
+                          ? Icon(
+                              AppIcons.schedule,
+                              size: 13,
+                              color: t.labelTertiary,
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

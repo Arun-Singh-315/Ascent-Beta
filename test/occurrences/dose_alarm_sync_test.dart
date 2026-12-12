@@ -15,6 +15,7 @@ void main() {
   late Set<int> onPhone;
   late List<Occurrence> scheduled;
   late List<DoseMoment> moments;
+  late List<DoseMoment> nudges;
   late List<int> cancelled;
   final now = DateTime(2026, 12, 6, 7);
 
@@ -23,9 +24,13 @@ void main() {
     enabled: () async => true,
     pending: () async => {...onPhone},
     schedule: (m) async {
-      moments.add(m);
-      scheduled.addAll(m.doses);
-      onPhone.add(DoseAlarmSync.alarmId(m.first.sourceId));
+      if (m.nudge == 0) {
+        moments.add(m);
+        scheduled.addAll(m.doses);
+      } else {
+        nudges.add(m);
+      }
+      onPhone.add(DoseAlarmSync.momentId(m));
       return true;
     },
     cancel: (id) async {
@@ -45,6 +50,7 @@ void main() {
     onPhone = {};
     scheduled = [];
     moments = [];
+    nudges = [];
     cancelled = [];
   });
   tearDown(() => db.close());
@@ -145,6 +151,39 @@ void main() {
     await sync().sync();
     expect(moments.single.missed, isEmpty);
   });
+
+  test(
+    'a dose not taken reminds again at 15 and 30 min; off stays off',
+    () async {
+      await addIron(days: 1);
+      await sync().sync();
+      expect(
+        [for (final m in nudges) m.at],
+        [
+          DateTime(2026, 12, 6, 8, 15),
+          DateTime(2026, 12, 6, 8, 30),
+          DateTime(2026, 12, 6, 20, 15),
+          DateTime(2026, 12, 6, 20, 30),
+        ],
+      );
+      expect(momentTitle(nudges.first), 'Still not taken: Iron');
+      expect(momentBody(nudges.first), startsWith('From 8:00 am · '));
+      // Taken: its follow-ups are taken back too.
+      final morning = (await db.select(db.medicineLogTable).get()).firstWhere(
+        (l) => l.timeSlot == '08:00',
+      );
+      await medicines.setDoses([morning.id], true);
+      await sync().sync();
+      expect(onPhone, isNot(contains(DoseAlarmSync.nudgeId(morning.id, 1))));
+      // Turned off: no follow-ups at all.
+      (await SharedPreferences.getInstance()).setBool(
+        DoseAlarmSync.keepRemindingKey,
+        false,
+      );
+      await sync().sync();
+      expect(onPhone.where((id) => id >= DoseAlarmSync.nudgeBase), isEmpty);
+    },
+  );
 
   test('stopping a medicine cancels its alarms', () async {
     final id = await addIron();

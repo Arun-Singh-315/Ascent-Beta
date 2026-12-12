@@ -161,6 +161,13 @@ Order (users may reorder/hide everything below the Now card from *Customize Home
 
 Home is never a wall of cards: at most 7 sections visible by default, 28 px between sections, one heading style.
 
+### 5.1a Medicine — calm with a long list (the user's call, Dec 2026)
+
+- **Today** is one list of moments, not a card per pill: each time is one line ("9:00 am · Heart · 3 · Vitamin D3", pure `momentSummary` folds a care plan's medicines into its name and a count), with how it stands (Late, Now, Later, Done) and **one tick** that takes everything due then (Undo). The top counts *times* ("2 of 6 times done today"), never pills, and has no bar. Tapping a moment opens a panel with each dose, **Take all** and **Later**.
+- **Only what needs a hand** shows above it (`MedicineHeadsUp`): a medicine running low within 5 days (pure `runningLow`, from stock and doses a day; not when the course ends first) with **Remind me to buy** (a reminder at 6 pm, or 10 am tomorrow), and a course ending within 3 days (`endingSoon`).
+- **Keep reminding until taken** (on by default, a switch on the Medicines tab): a dose moment not marked taken reminds again 15 and 30 minutes later ("Still not taken: …"); marking it taken takes the follow-ups back.
+- The Medicines tab groups by care plan ("Heart · 4 medicines").
+
 ### 5.2 Things Hub — the planning hero
 
 - **Simple first.** A strip of days (swipe for other weeks) and **one list** for the chosen day: everything with a time (to-dos, timed activities, medicine, reminders) in time order, a red **Now** line on today, "any time" things after it, and a quiet trip line when one is on or coming up. A kind dot marks each row (action = thing, care = medicine, warning = reminder). No tabs, no extra cards.

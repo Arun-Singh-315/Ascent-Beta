@@ -60,7 +60,7 @@ void main() {
     return taken;
   }
 
-  testWidgets('one card per time; shared note once; quiet rows', (
+  testWidgets('one calm line per time, counted by times, not pills', (
     tester,
   ) async {
     await pump(tester, [
@@ -69,51 +69,39 @@ void main() {
     ]);
     expect(find.byKey(const ValueKey('medicine_slot_00:01')), findsOneWidget);
     expect(find.byKey(const ValueKey('medicine_slot_23:59')), findsOneWidget);
-    // The open card says "4 medicines · after food" once, not per row.
+    // Four medicines read as a few words, the shared note once.
+    expect(find.text('Med 1 · Med 2 · Med 3 · +1'), findsOneWidget);
     expect(find.text('4 medicines · after food'), findsOneWidget);
-    expect(find.textContaining('Med 4', findRichText: true), findsOneWidget);
-    // Strength shows; the "1 tablet" part and the time do not repeat.
-    expect(find.textContaining('40 mg', findRichText: true), findsOneWidget);
-    expect(find.textContaining('1 tablet', findRichText: true), findsNothing);
-    expect(find.text('0 of 5'), findsNothing);
-    expect(find.textContaining('0 of 5', findRichText: true), findsOneWidget);
+    expect(find.textContaining('0 of 2', findRichText: true), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
-  testWidgets('Take all takes every due dose of that time', (tester) async {
+  testWidgets('one tick takes every due dose of that time', (tester) async {
     final taken = await pump(tester, [
       for (var i = 1; i <= 4; i++) _log(i, i, '00:01'),
     ]);
-    await tester.tap(find.byKey(const ValueKey('medicine_take_all_00:01')));
+    await tester.tap(find.byKey(const ValueKey('medicine_moment_take_00:01')));
     expect(taken.single.length, 4);
   });
 
-  testWidgets('a time with everything taken folds to one line', (tester) async {
-    await pump(tester, [
-      _log(1, 1, '00:01', taken: true),
-      _log(2, 2, '00:01', taken: true),
-      _log(3, 3, '23:59'),
-    ]);
-    expect(find.text('Done'), findsOneWidget);
-    expect(find.text('2 taken · Med 1, Med 2'), findsOneWidget);
-    // Folded: its rows are hidden until the card is opened.
-    expect(find.byKey(const ValueKey('medicine_dose_1')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('medicine_slot_toggle_00:01')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('medicine_dose_1')), findsOneWidget);
-  });
-
-  testWidgets('Later asks when, then reminds about every due dose', (
+  testWidgets('a tap opens the time: each dose, Take all and Later', (
     tester,
   ) async {
     final asked = <(int, Duration)>[];
-    await pump(tester, [
-      _log(1, 1, '00:01'),
+    final taken = await pump(tester, [
+      _log(1, 1, '00:01', taken: true),
       _log(2, 2, '00:01'),
+      _log(3, 3, '00:01'),
     ], onLater: (due, wait) => asked.add((due.length, wait)));
+    await tester.tap(find.byKey(const ValueKey('medicine_slot_00:01')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('medicine_dose_1')), findsOneWidget);
+    expect(find.text('Take all 2'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('medicine_later_00:01')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('In 10 minutes'));
     await tester.pumpAndSettle();
     expect(asked, [(2, const Duration(minutes: 10))]);
+    expect(taken, isEmpty);
   });
 }

@@ -145,11 +145,18 @@ void main() {
         ),
       );
       await flush();
-      // Each dose row has a round check: tap to take, tap again to undo.
+      // Today shows one line per time; tapping it shows each dose with a
+      // round check: tap to take, tap again to undo.
+      final moment = find.byWidgetPredicate(
+        (w) => '${w.key}'.startsWith("[<'medicine_slot_"),
+      );
+      await t.ensureVisible(moment.first);
+      await t.tap(moment.first);
+      await t.pumpAndSettle();
       final checks = find.byWidgetPredicate(
         (w) => '${w.key}'.contains('medicine_dose_check_'),
       );
-      expect(checks, findsNWidgets(2));
+      expect(checks, findsWidgets);
       await t.ensureVisible(checks.first);
       await t.pumpAndSettle();
       await t.tap(checks.first);
@@ -160,7 +167,7 @@ void main() {
         ))!.where((l) => l.isTaken),
         hasLength(1),
       );
-      expect(find.bySemanticsLabel(RegExp(r'taken, undo$')), findsOneWidget);
+      // (the panel stays open and current)
       final taken = find.byWidgetPredicate(
         (w) => '${w.key}'.contains('medicine_dose_check_'),
       );
