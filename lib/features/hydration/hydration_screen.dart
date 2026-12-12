@@ -3,12 +3,12 @@ import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'water_charts.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/color_tokens.dart';
 import '../../app/theme/glass_theme.dart';
 import '../../app/theme/surface_tokens.dart';
@@ -207,21 +207,13 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final todayWaterAsync = ref.watch(todayWaterMlStreamProvider);
     final goalAsync = ref.watch(dailyWaterGoalStreamProvider);
     final logsAsync = ref.watch(todayWaterLogsStreamProvider);
     final historyAsync = ref.watch(past7DaysHydrationStreamProvider);
 
-    final currentMl = todayWaterAsync.value ?? 0;
     final targetMl = math.max(1, goalAsync.value ?? 2500);
-    final progress = (currentMl / targetMl).clamp(0.0, 1.0);
-    final percent = ((currentMl / targetMl) * 100).toInt();
-    final remainingMl = math.max(0, targetMl - currentMl);
-    final isGoalMet = currentMl >= targetMl;
 
     final g = context.glass;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
     return AscentScaffold(
       backdrop: BackdropTone.care,
@@ -246,225 +238,17 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
               box.maxHeight >= 640 &&
               MediaQuery.textScalerOf(context).scale(1) < 1.3;
           final top = <Widget>[
-            // ── 1. Apple Health-Style Circular Intake Gauge Hero Card ───
+            // ── 1. Today: litres, ring, pace and the day as a line ─────
             AscentCard(
               padding: const EdgeInsets.all(AppSpace.s16),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final isStacked =
-                      constraints.maxWidth < 270 || textScale >= 1.5;
-
-                  final ringWidget = SizedBox(
-                    width: isStacked ? 100 : 110,
-                    height: isStacked ? 100 : 110,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        TweenAnimationBuilder<double>(
-                          tween: Tween<double>(begin: 0.0, end: progress),
-                          duration: const Duration(milliseconds: 650),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, animatedVal, _) {
-                            return CustomPaint(
-                              size: Size(
-                                isStacked ? 100 : 110,
-                                isStacked ? 100 : 110,
-                              ),
-                              painter: _AppleHealthRingPainter(
-                                progress: animatedVal,
-                                trackColor: isDark
-                                    ? Colors.white.withValues(alpha: 0.08)
-                                    : Colors.black.withValues(alpha: 0.06),
-                                ringColor: isGoalMet
-                                    ? AppPalette.colorFF10B981
-                                    : g.clay,
-                              ),
-                            );
-                          },
-                        ),
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isGoalMet
-                                  ? AppIcons.checkCircle
-                                  : AppIcons.waterDrop,
-                              size: 20,
-                              color: isGoalMet
-                                  ? AppPalette.colorFF10B981
-                                  : g.clay,
-                            ),
-                            const SizedBox(height: 2),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                currentMl == 0 ? 'First sip' : '$percent%',
-                                style: AscentTextStyles.cardTitle.copyWith(
-                                  color: context.textPrimary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-
-                  final detailsWidget = Column(
-                    crossAxisAlignment: isStacked
-                        ? CrossAxisAlignment.center
-                        : CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Today so far',
-                        style: AscentTextStyles.meta.copyWith(
-                          color: context.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      TweenAnimationBuilder<int>(
-                        tween: IntTween(begin: 0, end: currentMl),
-                        duration: const Duration(milliseconds: 650),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, val, _) {
-                          return FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: RichText(
-                              text: TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: '$val',
-                                    style: AscentTextStyles.displaySmall
-                                        .copyWith(
-                                          color: context.textPrimary,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: -0.5,
-                                        ),
-                                  ),
-                                  TextSpan(
-                                    text: ' / $targetMl mL',
-                                    style: AscentTextStyles.bodyMedium.copyWith(
-                                      color: context.textMuted,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isGoalMet
-                              ? AppPalette.colorFF10B981.withValues(alpha: 0.14)
-                              : g.claySoft,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            isGoalMet
-                                ? 'Daily Goal Achieved'
-                                : (currentMl == 0
-                                      ? 'Record your first sip below'
-                                      : '$remainingMl mL to daily goal'),
-                            style: AscentTextStyles.captionMedium.copyWith(
-                              color: isGoalMet
-                                  ? AppPalette.colorFF10B981
-                                  : g.clay,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-
-                  return Column(
-                    children: [
-                      if (isStacked) ...[
-                        ringWidget,
-                        const SizedBox(height: 14),
-                        detailsWidget,
-                      ] else ...[
-                        Row(
-                          children: [
-                            ringWidget,
-                            const SizedBox(width: 16),
-                            Expanded(child: detailsWidget),
-                          ],
-                        ),
-                      ],
-                      if (currentMl > 0) ...[
-                        const SizedBox(height: 14),
-                        Divider(
-                          height: 1,
-                          color: g.line.withValues(alpha: 0.5),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            Text(
-                              'Logged ${logsAsync.value?.length ?? 0} drinks today',
-                              style: AscentTextStyles.captionMedium.copyWith(
-                                color: context.textMuted,
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: _undoLast,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? Colors.white.withValues(alpha: 0.05)
-                                      : Colors.black.withValues(alpha: 0.04),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: g.line.withValues(alpha: 0.4),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      AppIcons.undo,
-                                      size: 14,
-                                      color: context.textMuted,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'Undo Last',
-                                      style: AscentTextStyles.captionMedium
-                                          .copyWith(
-                                            color: context.textMuted,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  );
-                },
+              child: WaterToday(
+                drinks: [
+                  for (final l in logsAsync.value ?? const <WaterLog>[])
+                    (l.timestamp, l.amountMl),
+                ],
+                goalMl: targetMl,
+                now: DateTime.now(),
+                onUndo: _undoLast,
               ),
             ),
 
@@ -531,10 +315,12 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
           final rest = <Widget>[
             // ── 3. 7-Day Hydration Insights (Apple Health Bars) ───────────
             historyAsync.when(
-              data: (history) => _AppleHydrationWeeklyInsights(
-                history: history,
-                targetMl: targetMl,
-              ),
+              data: (history) => history.isEmpty
+                  ? const SizedBox.shrink()
+                  : AscentCard.solid(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                      child: WaterWeek(history: history, goalMl: targetMl),
+                    ),
               loading: () => const SizedBox.shrink(),
               error: (_, _) => const SizedBox.shrink(),
             ),
@@ -789,60 +575,6 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
 }
 
 /// Custom painter for Apple Health-style circular progress ring
-class _AppleHealthRingPainter extends CustomPainter {
-  final double progress;
-  final Color trackColor;
-  final Color ringColor;
-
-  _AppleHealthRingPainter({
-    required this.progress,
-    required this.trackColor,
-    required this.ringColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.width - 16) / 2;
-    const strokeWidth = 10.0;
-
-    // Background Track
-    final trackPaint = Paint()
-      ..color = trackColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(center, radius, trackPaint);
-
-    if (progress <= 0.0) return;
-
-    // Foreground Progress Ring
-    final sweepAngle = (progress * 2 * math.pi).clamp(0.0, 2 * math.pi);
-    final ringPaint = Paint()
-      ..color = ringColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      sweepAngle,
-      false,
-      ringPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _AppleHealthRingPainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.trackColor != trackColor ||
-        oldDelegate.ringColor != ringColor;
-  }
-}
-
-/// Tactile Apple-style quick intake button
 class _AppleQuickIntakeButton extends StatefulWidget {
   final int amount;
   final String label;
@@ -943,59 +675,3 @@ class _AppleQuickIntakeButtonState extends State<_AppleQuickIntakeButton> {
 /// Apple Health 7-day Weekly Trend Bars
 /// This week as three plain numbers (no chart): total, a typical day, and
 /// how many days reached the goal.
-class _AppleHydrationWeeklyInsights extends StatelessWidget {
-  final List<DailyHydrationRecord> history;
-  final int targetMl;
-
-  const _AppleHydrationWeeklyInsights({
-    required this.history,
-    required this.targetMl,
-  });
-
-  static String _litres(int ml) => ml == 0
-      ? '–'
-      : ml >= 1000
-      ? '${(ml / 1000).toStringAsFixed(ml % 1000 == 0 ? 0 : 1)} L'
-      : '$ml ml';
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    if (history.isEmpty) return const SizedBox.shrink();
-    final total = history.fold<int>(0, (sum, r) => sum + r.totalMl);
-    final avg = (total / history.length).round();
-    final met = history.where((r) => r.isGoalMet).length;
-    Widget stat(String value, String label) => Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.tabular(
-              AscentTextStyles.label,
-            ).copyWith(color: t.label, fontSize: 17),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-          ),
-        ],
-      ),
-    );
-    return AscentCard.solid(
-      key: const ValueKey('water_week'),
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      child: Row(
-        children: [
-          stat(_litres(total), 'This week'),
-          stat(_litres(avg), 'A day'),
-          stat('$met of ${history.length}', 'Days on goal'),
-        ],
-      ),
-    );
-  }
-}
