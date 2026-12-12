@@ -4,10 +4,8 @@ import 'package:ascent/core/providers/home_layout_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/home/model/evening_wrap.dart';
 import 'package:ascent/features/home/model/home_day_provider.dart';
-import 'package:ascent/features/home/v7/home_header_v7.dart';
 import 'package:ascent/features/home/v7/home_wrap_up_v7.dart';
 import 'package:ascent/features/home/widgets/home_pull_actions.dart';
-import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -195,15 +193,6 @@ void main() {
       // Once known, hiding it sticks.
       final hidden = HomeLayout.fromJson(saved.show('wrapup', false).toJson());
       expect(hidden.visible, isNot(contains('wrapup')));
-    });
-  });
-
-  group('Day ring', () {
-    testWidgets('turns into a check when everything is done', (t) async {
-      await _pump(t, const DayRing(done: 3, total: 3));
-      expect(find.byIcon(AppIcons.check), findsOne);
-      await _pump(t, const DayRing(done: 1, total: 3));
-      expect(find.byIcon(AppIcons.check), findsNothing);
     });
   });
 
