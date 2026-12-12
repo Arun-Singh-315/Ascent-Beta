@@ -94,7 +94,7 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('masthead: a quiet hello over the name, nothing more', (
+  testWidgets('masthead: date, weather and avatar; the hello lives in the top card', (
     tester,
   ) async {
     await _pump(
@@ -106,12 +106,14 @@ void main() {
         .widgetList<RichText>(find.byType(RichText))
         .map((r) => r.text.toPlainText())
         .join('\n');
-    expect(text, contains('Good morning\nArun'));
+    // The hello moved into the top card; the masthead is date and chrome.
+    expect(text, isNot(contains('Good morning')));
+    expect(find.byKey(const ValueKey('home_masthead')), findsOneWidget);
     expect(text, isNot(contains('%')));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ring cards: three values, dashes when empty, open features', (
+  testWidgets('top numbers: things, water and spent; empty ones say how to start', (
     tester,
   ) async {
     await _pump(
@@ -123,16 +125,16 @@ void main() {
     expect(find.byKey(const ValueKey('home_ring_0')), findsOneWidget);
     expect(find.text('Things'), findsOneWidget);
     expect(find.text('Water'), findsOneWidget);
-    expect(find.text('Focus'), findsOneWidget);
+    // With Money on, the third number is this month's spending.
+    expect(find.text('spent'), findsOneWidget);
     final texts = tester
         .widgetList<RichText>(find.byType(RichText))
         .map((r) => r.text.toPlainText())
         .toList();
     expect(texts, contains('3/5'));
     expect(texts, contains('0.9 L'));
-    // Empty focus shows a dash, never 0.
-    // Empty rings say how to start instead of a dash.
-    expect(texts, contains('Start focus'));
+    // Nothing spent yet says how to start instead of a dash or ₹0.
+    expect(texts, contains('Log spending'));
     expect(texts.any((t) => t.startsWith('0 min')), isFalse);
   });
 

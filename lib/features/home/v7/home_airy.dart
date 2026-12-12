@@ -1,7 +1,8 @@
 import '../../../core/services/haptics.dart';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'home_region.dart';
+import '../../rituals/home_ritual_row.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,7 +14,6 @@ import '../../../core/features/feature_registry.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/icons/app_icons.dart';
-import '../../../shared/widgets/ascent_card.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
 import '../../../shared/widgets/live_rotator.dart';
@@ -288,44 +288,46 @@ class AppIcon3D extends StatelessWidget {
   }
 }
 
-/// What to do now, on its own deep-blue card with one main button.
-class HomeNowPanel extends StatelessWidget {
-  const HomeNowPanel({super.key});
+/// The top of Home, in one bordered white-gradient card (the user's call,
+/// Dec 2026): "Good evening, Arun", what to do now with its one main
+/// button, any rituals, then three numbers (left today, water, spent) that
+/// each open their screen. Nothing floats loose on the page.
+class HomeNowPanel extends ConsumerWidget {
+  const HomeNowPanel({super.key, this.name = ''});
+  final String name;
 
   @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final period = ref.watch(homePeriodProvider);
+    final first = name.trim().split(RegExp(r'\s+')).first;
+    final who = first.isEmpty
+        ? ''
+        : ', ${first[0].toUpperCase()}${first.substring(1)}';
     return Container(
       key: const ValueKey('home_now_panel'),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? const [
-                  CalmBluePalette.darkSummaryTop,
-                  CalmBluePalette.darkSummaryBottom,
-                ]
-              : const [
-                  CalmBluePalette.summaryTop,
-                  CalmBluePalette.summaryBottom,
-                ],
-        ),
-        border: dark ? Border.all(color: CalmBluePalette.summaryEdge) : null,
-        boxShadow: dark
-            ? null
-            : const [
-                BoxShadow(
-                  color: CalmBluePalette.summaryShadow,
-                  blurRadius: 26,
-                  spreadRadius: -14,
-                  offset: Offset(0, 12),
-                ),
-              ],
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+      decoration: homeCardDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              '${greetingFor(period)}$who',
+              key: const ValueKey('home_headline'),
+              style: AscentTextStyles.hello.copyWith(color: t.labelSecondary),
+            ),
+          ),
+          const SizedBox(height: 6),
+          const HomeNowCard(bare: true),
+          const HomeRitualRow(),
+          const SizedBox(height: 12),
+          Divider(height: 1, thickness: 1, color: t.separator),
+          const SizedBox(height: 6),
+          const HomeRingCards(),
+        ],
       ),
-      child: const HomeNowCard(onNavy: true),
     );
   }
 }
@@ -336,6 +338,15 @@ class HomeRingCards extends ConsumerWidget {
   const HomeRingCards({super.key});
 
   static const _routes = [AscentTabs.things, '/hydration', '/focus'];
+
+  /// "₹8.6k", "₹950", "–".
+  static String _compact(double rupees) {
+    if (rupees <= 0) return '–';
+    if (rupees >= 100000) return '₹${(rupees / 100000).toStringAsFixed(1)}L';
+    if (rupees >= 1000) return '₹${(rupees / 1000).toStringAsFixed(1)}k';
+    return '₹${rupees.round()}';
+  }
+
   static const _glyphs = [
     AscentGlyph.things,
     AscentGlyph.water,
@@ -366,8 +377,28 @@ class HomeRingCards extends ConsumerWidget {
           badge: badge,
           onTap: () => context.open(_routes[i]),
         );
+    final money = ref
+        .watch(unlockedFeaturesProvider)
+        .contains(AscentFeature.money);
+    final spent = money
+        ? ref.watch(currentMonthSpendingStreamProvider).value ?? 0
+        : 0.0;
     final cards = [
       for (final (i, l) in lines.take(3).indexed)
+        // Spent this month in place of focus while Money is on.
+        if (i == 2 && money)
+          _RingCard(
+            key: const ValueKey('home_ring_2'),
+            label: 'spent',
+            value: _compact(spent),
+            unit: '',
+            progress: 0,
+            color: t.money,
+            glyph: AscentGlyph.money,
+            start: 'Log spending',
+            onTap: () => context.open('/money'),
+          )
+        else
         // Water: slide sideways to add a glass at a time.
         if (i == 1)
           _WaterScrub(
@@ -388,7 +419,15 @@ class HomeRingCards extends ConsumerWidget {
     return Row(
       children: [
         for (final (i, c) in cards.indexed) ...[
-          if (i > 0) const SizedBox(width: 10),
+          if (i > 0)
+            SizedBox(
+              height: 40,
+              child: VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: t.separator,
+              ),
+            ),
           Expanded(child: c),
         ],
       ],
@@ -435,67 +474,60 @@ class _RingCard extends StatelessWidget {
       button: true,
       label: _empty ? '$label: $start' : '$label: $value$unit',
       excludeSemantics: true,
-      child: AscentCard.solid(
+      child: InkWell(
         onTap: onTap,
-        radius: 20,
-        hasBorder: false,
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            _content(context, t, still),
-            if (badge case final b?)
-              Positioned(
-                top: -6,
-                right: 0,
-                child: Container(
-                  key: const ValueKey('home_ring_badge'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    b,
-                    style: AscentTextStyles.eyebrow.copyWith(color: t.onAction),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _content(context, t, still),
+              if (badge case final b?)
+                Positioned(
+                  top: -6,
+                  right: 0,
+                  child: Container(
+                    key: const ValueKey('home_ring_badge'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      b,
+                      style: AscentTextStyles.eyebrow.copyWith(
+                        color: t.onAction,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _content(BuildContext context, AscentTokens t, bool still) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      SizedBox(
-        width: 46,
-        height: 46,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: progress.clamp(0.0, 1.0)),
-          duration: Duration(milliseconds: still ? 0 : 600),
-          curve: Curves.easeOutCubic,
-          builder: (context, v, _) => CustomPaint(
-            painter: _RingPainter(v, color),
-            child: _empty
-                ? Center(child: AscentIcon(glyph, size: 20, color: color))
-                : null,
-          ),
-        ),
-      ),
-      const SizedBox(height: 8),
-      if (_empty)
+      if (_empty) ...[
+        AscentIcon(glyph, size: 20, color: color),
+        const SizedBox(height: 4),
         Text(
           start,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AscentTextStyles.label.copyWith(color: color, fontSize: 14),
-        )
-      else
+          style: AscentTextStyles.meta.copyWith(
+            color: color,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ] else
         Text.rich(
           TextSpan(
             children: [
@@ -511,7 +543,9 @@ class _RingCard extends StatelessWidget {
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AscentTextStyles.value.copyWith(color: t.label, fontSize: 17),
+          style: AscentTextStyles.tabular(
+            AscentTextStyles.bigNumber,
+          ).copyWith(color: color == t.action ? t.label : color),
         ),
       const SizedBox(height: 2),
       // A live line: the card's name, then what else it knows, in turn.
@@ -520,14 +554,13 @@ class _RingCard extends StatelessWidget {
         hold: hold,
         dots: false,
         tappable: false,
-        alignment: Alignment.center,
+        alignment: Alignment.centerLeft,
         children: [
           for (final line in [label, ...notes])
             Text(
               line,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
               style: AscentTextStyles.meta.copyWith(
                 color: line == label ? t.labelTertiary : color,
                 fontSize: 12,
@@ -631,35 +664,4 @@ int waterScrubMl(double dx, double width) {
   if (width <= 0 || dx <= 0) return 0;
   final glasses = (dx / (width / 4)).floor().clamp(0, 8);
   return glasses * 250;
-}
-
-class _RingPainter extends CustomPainter {
-  _RingPainter(this.value, this.color);
-  final double value;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 6.0;
-    final center = size.center(Offset.zero);
-    final r = size.width / 2 - stroke / 2;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawCircle(center, r, paint..color = color.withValues(alpha: .16));
-    if (value > 0) {
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: r),
-        -math.pi / 2,
-        2 * math.pi * value,
-        false,
-        paint..color = color,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) =>
-      old.value != value || old.color != color;
 }

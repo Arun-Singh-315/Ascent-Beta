@@ -86,13 +86,8 @@ abstract final class CalmBluePalette {
   static const darkSkyNightLight = Color(0xFF272542);
 
   // ── Backdrops (top → bottom), one identity per screen ────────────────
-  // Home: soft Apple blue.
-  // Home: white at the top easing into a light sky blue.
-  static const backdropLight = [
-    Color(0xFFFFFFFF),
-    Color(0xFFF4F8FD),
-    Color(0xFFE9F1FA),
-  ];
+  // Home: a plain white gradient (the user's call, Dec 2026), no tint.
+  static const backdropLight = [pageTop, Color(0xFFF8FAFD), pageBottom];
   static const backdropDark = [
     Color(0xFF0A0F17),
     Color(0xFF0C1421),
@@ -318,6 +313,16 @@ abstract final class CalmBluePalette {
   static const ringWater = Color(0xFF6EC6F2);
   static const ringFocus = Color(0xFFF2BF66);
   static const summaryShadow = Color(0x990E2442);
+
+  // Home's cards and page (the user's call, Dec 2026): white gradients
+  // with a clear border, nothing floating. Night keeps graphite.
+  static const cardTop = Color(0xFFFFFFFF);
+  static const cardBottom = Color(0xFFF2F6FD);
+  static const cardEdge = Color(0xFFD6DEE8);
+  static const darkCardTop = Color(0xFF1D2128);
+  static const darkCardBottom = Color(0xFF181B21);
+  static const pageTop = Color(0xFFFFFFFF);
+  static const pageBottom = Color(0xFFF1F5FB);
 
   // The "Sunrise peak" logo (Dec 2026): a bright dawn tile (sky → mint →
   // peach, no dark), a small first step, a bold blue peak, and the sun
