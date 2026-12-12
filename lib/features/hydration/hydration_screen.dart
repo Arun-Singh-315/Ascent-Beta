@@ -3,6 +3,7 @@ import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'water_alert_card.dart';
 import 'water_charts.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -537,6 +538,8 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
             ),
 
             const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            const WaterAlertCard(),
           ];
           const pad = EdgeInsets.symmetric(
             horizontal: AppSpace.s16,

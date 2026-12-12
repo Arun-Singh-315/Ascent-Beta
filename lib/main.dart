@@ -29,6 +29,7 @@ import 'app/app_navigation.dart';
 import 'core/services/share_intake.dart';
 import 'app/router.dart';
 import 'core/notifications/notification_service.dart';
+import 'core/notifications/water_alerts.dart';
 import 'core/providers/settings_provider.dart';
 import 'core/providers/time_tracking_provider.dart';
 import 'core/promises/promise_providers.dart';
@@ -270,12 +271,18 @@ Future<void> main() async {
     }
     if (actionId == 'water_250') {
       final db = container.read(databaseProvider);
-      unawaited(db.waterDao.addWater(250));
+      unawaited(() async {
+        await db.waterDao.addWater(250);
+        await WaterAlertSync(db).sync();
+      }());
       return;
     }
     if (actionId == 'water_500') {
       final db = container.read(databaseProvider);
-      unawaited(db.waterDao.addWater(500));
+      unawaited(() async {
+        await db.waterDao.addWater(500);
+        await WaterAlertSync(db).sync();
+      }());
       return;
     }
     if (isMedicineAction(actionId)) {
