@@ -36,8 +36,8 @@ String waterStatus(DateTime now, int drankMl, int goalMl) {
   return gap > 0 ? 'Ahead by $rounded ml' : '$rounded ml behind';
 }
 
-/// "1.3 L" from 1300, "750 ml" under a litre, "–" for nothing.
-String litres(int ml) => ml <= 0
+/// Water as read: "1.3 L" from 1300, "750 ml" under a litre, "–" for nothing.
+String waterAmount(int ml) => ml <= 0
     ? '–'
     : ml >= 1000
     ? '${(ml / 1000).toStringAsFixed(ml % 1000 == 0 ? 0 : 1)} L'

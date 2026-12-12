@@ -54,8 +54,8 @@ class _WaterDayChartState extends State<WaterDayChart> {
       final drank = steps.lastWhere((s) => s.$1 <= h, orElse: () => (0, 0)).$2;
       read = [
         DateFormat('h:mm a').format(at).toLowerCase(),
-        drank == 0 ? 'nothing yet' : '${litres(drank)} so far',
-        'steady pace ${litres(steadyPaceMl(at, widget.goalMl))}',
+        drank == 0 ? 'nothing yet' : '${waterAmount(drank)} so far',
+        'steady pace ${waterAmount(steadyPaceMl(at, widget.goalMl))}',
       ].join(' · ');
     }
     return Column(
@@ -83,8 +83,8 @@ class _WaterDayChartState extends State<WaterDayChart> {
             onHorizontalDragEnd: (_) => setState(() => _at = null),
             child: Semantics(
               label:
-                  'Water today: ${litres(steps.isEmpty ? 0 : steps.last.$2)} '
-                  'of ${litres(widget.goalMl)}',
+                  'Water today: ${waterAmount(steps.isEmpty ? 0 : steps.last.$2)} '
+                  'of ${waterAmount(widget.goalMl)}',
               child: CustomPaint(
                 size: Size(box.maxWidth, 96),
                 painter: _DayLine(
@@ -299,7 +299,7 @@ class WaterWeek extends StatelessWidget {
                           child: Tooltip(
                             message:
                                 '${DateFormat('EEE d').format(d.date)}: '
-                                '${litres(d.totalMl)}',
+                                '${waterAmount(d.totalMl)}',
                             child: Container(
                               height: math.max(4, 92 * (d.totalMl / top)),
                               decoration: BoxDecoration(
@@ -342,8 +342,8 @@ class WaterWeek extends StatelessWidget {
         const SizedBox(height: 14),
         Row(
           children: [
-            stat(litres(total), 'This week'),
-            stat(litres(avg), 'A day logged'),
+            stat(waterAmount(total), 'This week'),
+            stat(waterAmount(avg), 'A day logged'),
             stat('$met of ${days.length}', 'Days on goal'),
           ],
         ),
@@ -431,13 +431,13 @@ class WaterToday extends StatelessWidget {
             TextSpan(
               children: [
                 TextSpan(
-                  text: drank == 0 ? '0 L' : litres(drank),
+                  text: drank == 0 ? '0 L' : waterAmount(drank),
                   style: AscentTextStyles.tabular(
                     AscentTextStyles.bigNumber,
                   ).copyWith(color: t.label),
                 ),
                 TextSpan(
-                  text: '  of ${litres(goalMl)}',
+                  text: '  of ${waterAmount(goalMl)}',
                   style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
                 ),
               ],

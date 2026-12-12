@@ -20,10 +20,10 @@ void main() {
   });
 
   test('litres and the day as running totals', () {
-    expect(litres(0), '–');
-    expect(litres(750), '750 ml');
-    expect(litres(1300), '1.3 L');
-    expect(litres(2000), '2 L');
+    expect(waterAmount(0), '–');
+    expect(waterAmount(750), '750 ml');
+    expect(waterAmount(1300), '1.3 L');
+    expect(waterAmount(2000), '2 L');
     expect(waterSteps([(at(13), 300), (at(8, 30), 250)]), [
       (8.5, 250),
       (13.0, 550),
