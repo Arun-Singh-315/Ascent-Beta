@@ -390,6 +390,25 @@ void main() {
       await close(t);
     });
 
+    testWidgets('knobs: later in one tap, then run it for 3 days', (t) async {
+      late String id;
+      await t.runAsync(() async => id = await add());
+      await pump(t, planRoute(id));
+      final knobs = find.byKey(const ValueKey('plan_knobs'));
+      await t.ensureVisible(knobs);
+      await t.tap(find.byKey(const ValueKey('knob_later')));
+      await settle(t);
+      expect(find.textContaining('6:15 pm'), findsWidgets);
+      expect(find.text('15 min later'), findsOneWidget);
+
+      await t.ensureVisible(find.byKey(const ValueKey('knob_days_more')));
+      await t.tap(find.byKey(const ValueKey('knob_days_more')));
+      await settle(t);
+      expect(find.textContaining('3 days', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Day 1 of 3'), findsWidgets);
+      await close(t);
+    });
+
     testWidgets('break a step down, tick a part, edit the parts', (t) async {
       late int gym;
       late String id;
@@ -398,15 +417,18 @@ void main() {
         gym = (await store.page(id))!.live.steps.first.taskId!;
       });
       await pump(t, planRoute(id));
+      await t.ensureVisible(find.byKey(ValueKey('plan_split_$gym')));
       await t.tap(find.byKey(ValueKey('plan_split_$gym')));
       await settle(t);
       expect(find.text('Warm-up'), findsOneWidget);
       expect(find.byKey(ValueKey('plan_split_$gym')), findsNothing);
 
+      await t.ensureVisible(find.byKey(ValueKey('plan_part_${gym}_0')));
       await t.tap(find.byKey(ValueKey('plan_part_${gym}_0')));
       await settle(t);
       expect(find.text('1 of 5 parts'), findsOneWidget);
 
+      await t.ensureVisible(find.byKey(ValueKey('plan_parts_edit_$gym')));
       await t.tap(find.byKey(ValueKey('plan_parts_edit_$gym')));
       await t.pumpAndSettle();
       await t.enterText(

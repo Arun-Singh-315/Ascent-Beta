@@ -10,6 +10,7 @@ import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/buddy/buddy_plans.dart';
+import '../../../core/buddy/plan_days.dart';
 import '../../../core/buddy/day_state.dart';
 import '../../buddy/day_check.dart';
 import '../v7/home_buddy_v7.dart';
@@ -1065,6 +1066,32 @@ class HomePlanStrip extends ConsumerWidget {
                                   ),
                                 ),
                               ),
+                              if (!recap && plan.missed(now).isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                // Running late: the rest moves to start now,
+                                // fixed times stay.
+                                AscentSmallButton(
+                                  key: const ValueKey('home_plan_flow'),
+                                  label: 'Start from now',
+                                  style: navy
+                                      ? AscentSmallButtonStyle.inverse
+                                      : AscentSmallButtonStyle.filled,
+                                  onPressed: () async {
+                                    AscentHaptics.lightImpact();
+                                    final undo = await ref
+                                        .read(buddyPlansProvider)
+                                        .flowFrom(plan.id, DateTime.now());
+                                    if (!context.mounted || undo == null) {
+                                      return;
+                                    }
+                                    AscentSnackBar.undo(
+                                      context,
+                                      message: 'Moved to start from now',
+                                      onUndo: () => undo(),
+                                    );
+                                  },
+                                ),
+                              ],
                               if (recap) ...[
                                 const SizedBox(width: 8),
                                 AscentSmallButton(
