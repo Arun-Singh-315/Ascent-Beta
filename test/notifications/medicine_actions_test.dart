@@ -52,6 +52,25 @@ void main() {
     },
   );
 
+  test('All taken answers every dose the one alert stands for', () async {
+    final med = (await db.select(db.medicineTable).get()).single.id;
+    final second = await db.medicineDao.insertMedicineLog(
+      MedicineLogTableCompanion.insert(
+        medicineId: med,
+        dateStr: '2026-12-07',
+        timeSlot: '08:05',
+      ),
+    );
+    await applyMedicineAction(
+      db,
+      NotificationService.actionMedicineTaken,
+      '/medicine?logIds=$logId,$second&logId=$logId',
+      resync: resync,
+    );
+    final logs = await db.select(db.medicineLogTable).get();
+    expect(logs.every((l) => l.isTaken), isTrue);
+  });
+
   test('10 min and 1 hour later push the dose back by that much', () async {
     for (final (action, minutes) in [
       (NotificationService.actionMedicineSnooze, 10),

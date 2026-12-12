@@ -1193,6 +1193,9 @@ class NotificationService {
     required String instructions,
     required DateTime scheduledAt,
     int? logId,
+
+    /// Every dose this one alert stands for (several due together).
+    List<int>? logIds,
   }) async {
     if (!_isInitialized) await initialize();
     if (!await areNotificationsEnabled()) return false;
@@ -1213,11 +1216,19 @@ class NotificationService {
     final title = dosage.trim().isEmpty
         ? medicineName
         : '$medicineName · $dosage';
-    final body = instructions.trim().isEmpty
+    final together = (logIds?.length ?? 0) > 1;
+    final body = together
+        ? instructions
+        : instructions.trim().isEmpty
         ? 'Dose due now · Tap to open Medicines'
         : '$instructions · Tap to open Medicines';
-    // A dose from the occurrence engine can be answered from the alert.
-    final payload = logId == null ? '/medicine' : '/medicine?logId=$logId';
+    // A dose from the occurrence engine can be answered from the alert;
+    // doses due together are answered together.
+    final payload = together
+        ? '/medicine?logIds=${logIds!.join(',')}&logId=$logId'
+        : logId == null
+        ? '/medicine'
+        : '/medicine?logId=$logId';
 
     final details = _buildModernNotificationDetails(
       channelId: channelMedicineId,
@@ -1231,18 +1242,18 @@ class NotificationService {
       priority: Priority.high,
       actions: logId == null
           ? null
-          : const [
+          : [
               AndroidNotificationAction(
                 actionMedicineTaken,
-                'Taken',
+                together ? 'All taken' : 'Taken',
                 showsUserInterface: false,
               ),
-              AndroidNotificationAction(
+              const AndroidNotificationAction(
                 actionMedicineSnooze,
                 '10 min later',
                 showsUserInterface: false,
               ),
-              AndroidNotificationAction(
+              const AndroidNotificationAction(
                 actionMedicineSnoozeHour,
                 '1 hour later',
                 showsUserInterface: false,

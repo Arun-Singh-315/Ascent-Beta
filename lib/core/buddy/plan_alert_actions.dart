@@ -90,11 +90,15 @@ Future<void> schedulePlanAlerts(
   final rows = await store.between(today, today.add(const Duration(days: 2)));
   final plans = [for (final r in rows) await store.live(r)];
   await _scheduleRecaps(service, plans, days, now, redact: redact);
-  final alerts = planAlerts(
-    plans,
-    now,
+  // Steps of different plans in the same moment make one heads-up.
+  final alerts = clubPlanAlerts(
+    planAlerts(
+      plans,
+      now,
+      redact: redact,
+    ).where((a) => !dayHolds(days, a.at)).toList(),
     redact: redact,
-  ).where((a) => !dayHolds(days, a.at)).take(_noteId - planAlertIdBase);
+  ).take(_noteId - planAlertIdBase);
   for (final (i, a) in alerts.indexed) {
     await service.scheduleThingsCheckIn(
       id: planAlertIdBase + i,
@@ -106,15 +110,17 @@ Future<void> schedulePlanAlerts(
       channelName: _channelName,
       summary: 'Your plan',
       group: _group,
-      actions: const [
-        AndroidNotificationAction(
-          planActionStart,
-          'Start',
-          showsUserInterface: true,
-        ),
-        AndroidNotificationAction(planActionLater, '+15 min'),
-        AndroidNotificationAction(planActionSkip, 'Skip'),
-      ],
+      actions: a.actions.isEmpty
+          ? const []
+          : const [
+              AndroidNotificationAction(
+                planActionStart,
+                'Start',
+                showsUserInterface: true,
+              ),
+              AndroidNotificationAction(planActionLater, '+15 min'),
+              AndroidNotificationAction(planActionSkip, 'Skip'),
+            ],
     );
   }
 }

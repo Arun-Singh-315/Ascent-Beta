@@ -59,9 +59,11 @@ void main() {
     });
 
     test('a stopped medicine is not open; a snooze moves the alert', () {
-      final log = _log(1, 1, '08:00').copyWith(
-        snoozedUntil: Value(DateTime(2026, 12, 6, 8, 30)),
-      );
+      final log = _log(
+        1,
+        1,
+        '08:00',
+      ).copyWith(snoozedUntil: Value(DateTime(2026, 12, 6, 8, 30)));
       final o = doseOccurrences([log], {1: _med(1, active: false)}).single;
       expect(o.open, isFalse);
       expect(o.alertAt, DateTime(2026, 12, 6, 8, 30));
@@ -91,9 +93,9 @@ void main() {
     });
     tearDown(() => db.close());
 
-    Future<MedicineLog> log() =>
-        (db.select(db.medicineLogTable)..where((l) => l.id.equals(logId)))
-            .getSingle();
+    Future<MedicineLog> log() => (db.select(
+      db.medicineLogTable,
+    )..where((l) => l.id.equals(logId))).getSingle();
 
     test('skip records the reason; unskip reopens the dose', () async {
       await service.skipDose(logId, reason: 'Fasting');

@@ -25,7 +25,12 @@ class PlanAlert {
     required this.body,
     required this.payload,
     this.actions = const [],
+    this.what = '',
   });
+
+  /// The step and its plan ("Gym · Fitness"), for clubbing alerts that
+  /// come together.
+  final String what;
   final DateTime at;
   final String title;
   final String body;
@@ -85,6 +90,7 @@ List<PlanAlert> planAlerts(
           body: _sentence(body),
           payload: '/things?focus=${s.taskId}&plan=${p.id}',
           actions: const [planActionStart, planActionLater, planActionSkip],
+          what: redact ? '' : '${s.title} at ${_clock(s.at!)} · ${p.title}',
         ),
       );
     }
@@ -229,4 +235,40 @@ PlanShift? carryRest(LivePlan plan, DateTime now) {
     },
     note: 'Moved ${_list([for (final s in open) s.title])} to tomorrow.',
   );
+}
+
+/// Heads-ups from different plans that come within [window] of each other
+/// become one: "2 plan steps coming up" listing each step, its time and
+/// its plan; tapping
+/// opens Plans. One alert alone stays as it is, buttons and all.
+List<PlanAlert> clubPlanAlerts(
+  List<PlanAlert> alerts, {
+  Duration window = const Duration(minutes: 10),
+  bool redact = false,
+}) {
+  final sorted = [...alerts]..sort((a, b) => a.at.compareTo(b.at));
+  final out = <PlanAlert>[];
+  var i = 0;
+  while (i < sorted.length) {
+    final start = sorted[i].at;
+    final group = <PlanAlert>[];
+    while (i < sorted.length && sorted[i].at.difference(start) <= window) {
+      group.add(sorted[i++]);
+    }
+    if (group.length == 1) {
+      out.add(group.single);
+      continue;
+    }
+    out.add(
+      PlanAlert(
+        at: start,
+        title: '${group.length} plan steps coming up',
+        body: redact
+            ? 'Open Ascent to see them.'
+            : [for (final a in group) a.what].join('\n'),
+        payload: '/your-plans',
+      ),
+    );
+  }
+  return out;
 }

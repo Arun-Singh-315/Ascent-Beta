@@ -24,6 +24,7 @@ final _plan = {
 };
 
 void main() {
+  clubbing();
   late AppDatabase db;
   late BuddyPlans store;
   final now = DateTime(2026, 12, 9, 17);
@@ -115,4 +116,36 @@ void main() {
     // Gone plan or bad payload: nothing happens.
     expect(await applyPlanAction(db, planActionLater, '/things'), isNull);
   });
+}
+
+void clubbing() {
+  PlanAlert at(int h, int m, String what) => PlanAlert(
+    at: DateTime(2026, 12, 9, h, m),
+    title: what,
+    body: '',
+    payload: '/things',
+    actions: const [planActionStart],
+    what: what,
+  );
+
+  test(
+    'heads-ups that come together ring once; one alone keeps its buttons',
+    () {
+      final out = clubPlanAlerts([
+        at(18, 50, 'Gym at 7:00 pm · Fitness'),
+        at(18, 55, 'DSA at 7:05 pm · Interview prep'),
+        at(20, 0, 'Read at 8:10 pm · Evening'),
+      ]);
+      expect(out.length, 2);
+      expect(out.first.title, '2 plan steps coming up');
+      expect(
+        out.first.body,
+        'Gym at 7:00 pm · Fitness\nDSA at 7:05 pm · Interview prep',
+      );
+      expect(out.first.actions, isEmpty);
+      expect(out.first.payload, '/your-plans');
+      expect(out.last.actions, [planActionStart]);
+      expect(clubPlanAlerts(const []), isEmpty);
+    },
+  );
 }
