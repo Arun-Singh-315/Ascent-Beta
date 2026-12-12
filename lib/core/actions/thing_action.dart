@@ -20,6 +20,11 @@ enum ThingActionKind {
 typedef KnownApp = ({String name, String package, String web});
 
 const knownApps = <String, KnownApp>{
+  'telegram': (
+    name: 'Telegram',
+    package: 'org.telegram.messenger',
+    web: 'https://web.telegram.org',
+  ),
   'swiggy': (
     name: 'Swiggy',
     package: 'in.swiggy.android',
@@ -198,7 +203,10 @@ class ThingAction {
       'ThingAction($kind, $label, $target, $uri, ${app?.name})';
 }
 
-final _url = RegExp(r'https?://[^\s<>"]+', caseSensitive: false);
+final _url = RegExp(
+  r'https?://[^\s<>"]+|\b(?:t|telegram)\.me/[A-Za-z0-9_+/-]+',
+  caseSensitive: false,
+);
 final _tail = RegExp(
   r'\s+(?:at|on|tomorrow|today|tonight|in|by|before|after|about|re|regarding|for|to|this|next|every|morning|evening|afternoon)\b.*$',
   caseSensitive: false,
@@ -277,8 +285,9 @@ ThingAction? thingActionFor(String title, {String? notes}) {
   final link =
       _url.firstMatch(t) ?? (notes == null ? null : _url.firstMatch(notes));
   if (link != null) {
+    final raw = link.group(0)!.replaceFirst(RegExp(r'[.,)]+$'), '');
     final uri = Uri.tryParse(
-      link.group(0)!.replaceFirst(RegExp(r'[.,)]+$'), ''),
+      raw.toLowerCase().startsWith('http') ? raw : 'https://$raw',
     );
     if (uri != null && uri.host.isNotEmpty) {
       final yt = uri.host.contains('youtu');

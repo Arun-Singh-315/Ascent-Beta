@@ -126,6 +126,8 @@ class MainActivity : FlutterFragmentActivity() {
                     "status" -> result.success(MusicCompanion.status(this))
                     "settings" -> { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); result.success(null) }
                     "control" -> result.success(MusicCompanion.control(this, call.argument<String>("package"), call.argument<String>("action")))
+                    "history" -> result.success(MediaHistory.list(this))
+                    "forget" -> { MediaHistory.forget(this); result.success(null) }
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) { result.error("music_unavailable", "Music access unavailable", null) }
