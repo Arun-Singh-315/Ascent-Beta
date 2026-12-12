@@ -160,7 +160,6 @@ class _ReviewListState extends ConsumerState<ReviewList> {
   }
 }
 
-
 class _ReviewRow extends ConsumerWidget {
   const _ReviewRow({required this.item, required this.onSwiped});
   final FinReviewItem item;

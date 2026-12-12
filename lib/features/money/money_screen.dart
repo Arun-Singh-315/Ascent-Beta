@@ -20,7 +20,9 @@ import '../../shared/widgets/scroll_card.dart';
 import 'add_transaction_sheet.dart';
 import 'budgets_goals_screen.dart';
 import 'money_activity.dart';
+import 'money_chart.dart';
 import 'money_data.dart';
+import 'package:intl/intl.dart';
 import 'money_more_screens.dart';
 import 'money_review.dart';
 import 'money_sources_screen.dart';
@@ -67,9 +69,9 @@ class MoneyScreen extends ConsumerWidget {
         icon: AppIcons.add,
         onPressed: () => AddTransactionSheet.show(context),
       ),
-      // The summary stays put; Categories and Activity live in one card
-      // that fills the rest of the screen and scrolls inside (no endless
-      // page, no charts: the numbers themselves, well laid out).
+      // The summary (big number, the line, the pace) stays put;
+      // Categories and Activity live in one card that fills the rest of the
+      // screen and scrolls inside (no endless page).
       body: LayoutBuilder(
         builder: (context, box) {
           final top = <Widget>[
@@ -165,6 +167,10 @@ class _Hero extends StatelessWidget {
     final trend = o.trend;
     final left = o.budgetLeftMinor;
     String? perDay;
+    final pace = projectedSpend(o.now.spentMinor, o.today + 1, o.bars.length);
+    if (left == null && pace != null && o.today + 1 < o.bars.length) {
+      perDay = 'On pace for ${money(pace)} ${words.$1}';
+    }
     if (period == MoneyPeriod.month && left != null && left > 0) {
       final now = DateTime.now();
       final days = DateTime(now.year, now.month + 1, 0).day - now.day + 1;
@@ -244,11 +250,35 @@ class _Hero extends StatelessWidget {
             ),
           ),
           if (perDay != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             Text(
               perDay,
               key: const ValueKey('money_per_day'),
               style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+          ],
+          if (!nothing || o.prev.spentMinor > 0) ...[
+            const SizedBox(height: 14),
+            MoneyChart(
+              o: o,
+              lastWord: words.$2,
+              labelOf: (i) => switch (period) {
+                MoneyPeriod.week => const [
+                  'Mon',
+                  'Tue',
+                  'Wed',
+                  'Thu',
+                  'Fri',
+                  'Sat',
+                  'Sun',
+                ][i],
+                MoneyPeriod.month => DateFormat('d MMM').format(
+                  DateTime(o.range.from.year, o.range.from.month, i + 1),
+                ),
+                MoneyPeriod.year => DateFormat(
+                  'MMM',
+                ).format(DateTime(o.range.from.year, i + 1)),
+              },
             ),
           ],
           const SizedBox(height: 14),
@@ -534,6 +564,11 @@ class _MoneyListsState extends State<_MoneyLists> {
           category: e.key,
           amountMinor: e.value,
           share: total == 0 ? 0 : (e.value * 100 / total).round(),
+          change: switch (o.prev.byCategory[e.key]) {
+            final int before when before >= 10000 =>
+              (e.value - before) / before,
+            _ => null,
+          },
           count: list.length,
           open: open,
           onTap: () {
@@ -671,9 +706,14 @@ class _CategoryHeader extends StatelessWidget {
     required this.count,
     required this.open,
     required this.onTap,
+    this.change,
   });
   final String category;
   final int amountMinor, share, count;
+
+  /// Against the same stretch of last period (0.12 = 12% more), when
+  /// there is enough to compare with.
+  final double? change;
   final bool open;
   final VoidCallback onTap;
 
@@ -690,7 +730,23 @@ class _CategoryHeader extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GroupedRow.value(context, money(amountMinor)),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              GroupedRow.value(context, money(amountMinor)),
+              if (change case final c? when (c * 100).round() != 0)
+                Text(
+                  '${c > 0 ? '▲' : '▼'} ${(c.abs() * 100).round().clamp(1, 999)}%',
+                  key: ValueKey('money_change_$category'),
+                  style: AscentTextStyles.tabular(AscentTextStyles.meta)
+                      .copyWith(
+                        color: c > 0 ? t.warning : t.success,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+            ],
+          ),
           const SizedBox(width: 4),
           AnimatedRotation(
             turns: open ? .25 : 0,
