@@ -1,3 +1,4 @@
+import 'package:ascent/core/services/haptics.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
@@ -350,6 +351,21 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     }
   }
 
+  /// Deletes the payment being edited, with Undo.
+  Future<void> _delete() async {
+    final tx = widget.transactionToEdit!;
+    AscentHaptics.mediumImpact();
+    final dao = ref.read(financeDaoProvider);
+    await dao.deleteTransaction(tx.id);
+    if (!mounted) return;
+    AscentSnackBar.undo(
+      context,
+      message: '${tx.title} deleted',
+      onUndo: () => dao.restoreTransaction(tx),
+    );
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -370,6 +386,14 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                     style: AscentTextStyles.section.copyWith(color: t.label),
                   ),
                 ),
+                if (editing)
+                  AscentButton.destructive(
+                    key: const ValueKey('money_edit_delete'),
+                    compact: true,
+                    icon: AppIcons.deleteOutline,
+                    label: 'Delete',
+                    onPressed: _saving ? null : _delete,
+                  ),
                 AscentButton.icon(
                   icon: AppIcons.close,
                   tooltip: 'Close',

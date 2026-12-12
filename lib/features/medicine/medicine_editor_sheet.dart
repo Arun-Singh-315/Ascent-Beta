@@ -1,3 +1,5 @@
+import 'package:ascent/core/services/haptics.dart';
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
@@ -133,6 +135,22 @@ class _MedicineEditorSheetState extends ConsumerState<MedicineEditorSheet> {
       }
       _error = null;
     });
+  }
+
+  /// Removes this medicine, its doses and reminders, with Undo.
+  Future<void> _delete() async {
+    final med = widget.medicine!;
+    AscentHaptics.mediumImpact();
+    final restore = await ref
+        .read(medicineServiceProvider)
+        .removeWithUndo(med.id);
+    if (!mounted) return;
+    AscentSnackBar.undo(
+      context,
+      message: '${med.name} removed',
+      onUndo: () => restore(),
+    );
+    Navigator.pop(context);
   }
 
   Future<void> _save() async {
@@ -478,7 +496,16 @@ class _MedicineEditorSheetState extends ConsumerState<MedicineEditorSheet> {
               Wrap(
                 alignment: WrapAlignment.end,
                 spacing: 8,
+                runSpacing: 8,
                 children: [
+                  if (widget.medicine != null && _step == 0)
+                    AscentButton.destructive(
+                      key: const ValueKey('medicine_edit_delete'),
+                      compact: true,
+                      icon: AppIcons.deleteOutline,
+                      label: 'Delete',
+                      onPressed: _saving ? null : _delete,
+                    ),
                   AscentButton.ghost(
                     label: _step == 0 ? 'Cancel' : 'Back',
                     compact: true,

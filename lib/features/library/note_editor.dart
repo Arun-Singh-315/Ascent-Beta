@@ -48,6 +48,21 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
     super.dispose();
   }
 
+  /// Deletes the note being edited, with Undo.
+  Future<void> _delete() async {
+    final note = widget.editing!;
+    AscentHaptics.mediumImpact();
+    final lib = ref.read(libraryServiceProvider);
+    await lib.delete(note.id);
+    if (!mounted) return;
+    AscentSnackBar.undo(
+      context,
+      message: 'Deleted “${note.title}”',
+      onUndo: () => lib.restore(note.id),
+    );
+    Navigator.of(context).maybePop();
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     if (_body.text.trim().isEmpty && _title.text.trim().isEmpty) {
@@ -122,6 +137,13 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
                             );
                     },
                   ),
+                  if (widget.editing != null)
+                    AscentButton.icon(
+                      key: const ValueKey('note_delete'),
+                      icon: AppIcons.deleteOutline,
+                      tooltip: 'Delete this note',
+                      onPressed: _delete,
+                    ),
                   const SizedBox(width: 4),
                   AscentButton.primary(
                     key: const ValueKey('note_save'),
