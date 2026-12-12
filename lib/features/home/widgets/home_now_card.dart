@@ -1029,30 +1029,6 @@ class HomePlanStrip extends ConsumerWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween(
-                                end: plan.total == 0
-                                    ? 0
-                                    : plan.done / plan.total,
-                              ),
-                              duration: Duration(
-                                milliseconds: reduce ? 0 : 450,
-                              ),
-                              curve: Curves.easeOutCubic,
-                              builder: (context, v, _) =>
-                                  LinearProgressIndicator(
-                                    value: v,
-                                    minHeight: 4,
-                                    color: fill,
-                                    backgroundColor: quiet.withValues(
-                                      alpha: .22,
-                                    ),
-                                  ),
-                            ),
-                          ),
                           const SizedBox(height: 4),
                           Row(
                             children: [
