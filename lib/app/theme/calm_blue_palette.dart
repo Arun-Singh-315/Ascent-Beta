@@ -319,13 +319,17 @@ abstract final class CalmBluePalette {
   static const ringFocus = Color(0xFFF2BF66);
   static const summaryShadow = Color(0x990E2442);
 
-  // The "Dawn peak" logo: an open A climbing past a small first step, the
-  // sun just over the summit, on a navy dusk gradient.
-  static const logoBgTop = Color(0xFF22406B);
-  static const logoBgBottom = Color(0xFF0F1C30);
-  static const logoStep = Color(0xFF7FA4E3);
-  static const logoPeak = Color(0xFFEEF3FB);
-  static const logoSun = Color(0xFFF2C46D);
+  // The "Sunrise peak" logo (Dec 2026): a bright dawn tile (sky → mint →
+  // peach, no dark), a small first step, a bold blue peak, and the sun
+  // rising behind the summit. Drawn by scripts/draw_logo.py for the
+  // launcher icon and by AscentMarkPainter in the app.
+  static const logoSky = Color(0xFFBFDBFF);
+  static const logoMint = Color(0xFFCDEFE3);
+  static const logoPeach = Color(0xFFFFD7BD);
+  static const logoStep = Color(0xFF6F9BE6);
+  static const logoPeak = Color(0xFF2F68C8);
+  static const logoSunTop = Color(0xFFFFC35C);
+  static const logoSunBottom = Color(0xFFFF9466);
 
   // The first-run tour: the veil, the spotlight rim and the card shadow.
   static const tourScrim = Color(0xB3000000);

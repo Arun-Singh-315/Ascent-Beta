@@ -94,6 +94,8 @@ Plan = `action`, Think `#2F8F8A` teal (no purple anywhere; the user dislikes it)
 
 Rules: one filled `action` button per screen region. Color carries meaning; it is never decoration. No 2 px outlines; all borders are 1 px `separator`.
 
+**Logo: "Sunrise peak" (the user's call, Dec 2026).** A bright dawn tile (sky → mint → peach, never black or navy), a small first step, a bold `action`-blue peak and the sun rising behind the summit. One drawing everywhere: `scripts/draw_logo.py` makes the launcher icons (Android adaptive and iOS, via `flutter_launcher_icons`) and `assets/images/logo.*`; `AscentMarkPainter` paints the same mark in the app. The launch background is the light `#D7EAF6`.
+
 ### 3.2 Typography
 
 - Families, bundled in `assets/fonts` so they work offline: **Inter** for all UI, to-dos, numbers and, by default, thoughts (`AscentTextStyles.thought`); a person can switch thoughts to the book serif (**Source Serif 4**) in *Make it yours*, otherwise Source Serif 4 appears only inside the book reader; JetBrains Mono only for timers/code. Newsreader is not bundled. DM Sans, Plus Jakarta Sans, Bricolage Grotesque and Merriweather are retired. Numbers in timers/stats use tabular figures.

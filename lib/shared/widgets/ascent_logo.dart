@@ -32,14 +32,14 @@ class AscentLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         border: showBorder
             ? Border.all(
-                color: AppPalette.white.withValues(alpha: 0.12),
+                color: CalmBluePalette.logoPeak.withValues(alpha: 0.12),
                 width: AppBorderScale.w1point0,
               )
             : null,
         boxShadow: showShadow
             ? [
                 BoxShadow(
-                  color: AppPalette.black.withValues(alpha: 0.35),
+                  color: CalmBluePalette.logoPeak.withValues(alpha: 0.18),
                   blurRadius: size * 0.25,
                   offset: Offset(0, size * 0.08),
                 ),
@@ -57,9 +57,9 @@ class AscentLogo extends StatelessWidget {
   }
 }
 
-/// The mark on its dusk tile, in a 1024-unit box (see
-/// assets/icon/app_icon.prompt.txt): a small first step, an open A for
-/// the peak, and the sun just past the summit with a soft glow.
+/// The mark on its dawn tile, in a 1024-unit box (the same drawing as
+/// scripts/draw_logo.py): a sky → mint → peach wash, the sun rising behind
+/// the summit, a small first step and a bold blue peak.
 class AscentMarkPainter extends CustomPainter {
   const AscentMarkPainter();
 
@@ -71,20 +71,25 @@ class AscentMarkPainter extends CustomPainter {
       Offset.zero & size,
       Paint()
         ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [CalmBluePalette.logoBgTop, CalmBluePalette.logoBgBottom],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            CalmBluePalette.logoSky,
+            CalmBluePalette.logoMint,
+            CalmBluePalette.logoPeach,
+          ],
         ).createShader(Offset.zero & size),
     );
-    final sun = p(668, 282);
-    canvas.drawCircle(
+    final sun = Rect.fromCircle(center: p(650, 330), radius: 158 * u);
+    canvas.drawOval(
       sun,
-      170 * u,
       Paint()
-        ..color = CalmBluePalette.logoSun.withValues(alpha: .19)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 70 * u),
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [CalmBluePalette.logoSunTop, CalmBluePalette.logoSunBottom],
+        ).createShader(sun),
     );
-    canvas.drawCircle(sun, 54 * u, Paint()..color = CalmBluePalette.logoSun);
     Paint line(Color c, double w) => Paint()
       ..color = c
       ..style = PaintingStyle.stroke
@@ -92,19 +97,17 @@ class AscentMarkPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
-    canvas.drawPath(
-      Path()
-        ..moveTo(p(262, 756).dx, p(262, 756).dy)
-        ..lineTo(p(376, 596).dx, p(376, 596).dy)
-        ..lineTo(p(430, 666).dx, p(430, 666).dy),
-      line(CalmBluePalette.logoStep, 84),
+    canvas.drawLine(
+      p(210, 820),
+      p(330, 640),
+      line(CalmBluePalette.logoStep, 96),
     );
     canvas.drawPath(
       Path()
-        ..moveTo(p(400, 760).dx, p(400, 760).dy)
-        ..lineTo(p(560, 420).dx, p(560, 420).dy)
-        ..lineTo(p(760, 760).dx, p(760, 760).dy),
-      line(CalmBluePalette.logoPeak, 96),
+        ..moveTo(p(330, 820).dx, p(330, 820).dy)
+        ..lineTo(p(470, 300).dx, p(470, 300).dy)
+        ..lineTo(p(790, 820).dx, p(790, 820).dy),
+      line(CalmBluePalette.logoPeak, 120),
     );
   }
 
