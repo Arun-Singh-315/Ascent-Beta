@@ -319,6 +319,16 @@ abstract final class CalmBluePalette {
   static const ringFocus = Color(0xFFF2BF66);
   static const summaryShadow = Color(0x990E2442);
 
+  // Home's cards and page (the user's call, Dec 2026): white gradients
+  // with a clear border, nothing floating. Night keeps graphite.
+  static const cardTop = Color(0xFFFFFFFF);
+  static const cardBottom = Color(0xFFF2F6FD);
+  static const cardEdge = Color(0xFFD6DEE8);
+  static const darkCardTop = Color(0xFF1D2128);
+  static const darkCardBottom = Color(0xFF181B21);
+  static const pageTop = Color(0xFFFFFFFF);
+  static const pageBottom = Color(0xFFF1F5FB);
+
   // The "Sunrise peak" logo (Dec 2026): a bright dawn tile (sky → mint →
   // peach, no dark), a small first step, a bold blue peak, and the sun
   // rising behind the summit. Drawn by scripts/draw_logo.py for the

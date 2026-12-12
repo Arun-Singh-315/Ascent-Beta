@@ -9,8 +9,45 @@ import '../../../app/theme/text_styles.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import 'home_airy.dart';
 
-/// A Home section: a clean white card (graphite at night) with round
-/// corners and a soft shadow, floating on the page with room around it.
+/// Home's one card look (the user's call, Dec 2026): a white gradient
+/// (graphite at night) with a clear 1 px border and only a whisper of
+/// shadow, so nothing floats loose on the page.
+BoxDecoration homeCardDecoration(BuildContext context, {bool soft = false}) {
+  final t = context.tokens;
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: dark
+          ? const [CalmBluePalette.darkCardTop, CalmBluePalette.darkCardBottom]
+          : [
+              CalmBluePalette.cardTop,
+              soft
+                  ? Color.alphaBlend(
+                      t.action.withValues(alpha: .06),
+                      CalmBluePalette.cardBottom,
+                    )
+                  : CalmBluePalette.cardBottom,
+            ],
+    ),
+    borderRadius: BorderRadius.circular(HomeRegion.radius),
+    border: Border.all(color: dark ? t.separator : CalmBluePalette.cardEdge),
+    boxShadow: dark
+        ? null
+        : const [
+            BoxShadow(
+              color: CalmBluePalette.cardShadow,
+              blurRadius: 12,
+              spreadRadius: -8,
+              offset: Offset(0, 4),
+            ),
+          ],
+  );
+}
+
+/// A Home section: one bordered white-gradient card (see
+/// [homeCardDecoration]) with room around it.
 ///
 /// Padding and the gap below follow the person's Home density unless the
 /// caller sets them.
@@ -42,8 +79,6 @@ class HomeRegion extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.tokens;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final density = ref.watch(appearanceProvider.select((a) => a.density));
     return Padding(
       padding:
@@ -55,23 +90,7 @@ class HomeRegion extends ConsumerWidget {
             tight ? (density.gap * 2 / 3).roundToDouble() : density.gap,
           ),
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: soft
-              ? Color.alphaBlend(t.action.withValues(alpha: .045), t.surface)
-              : t.surface,
-          borderRadius: BorderRadius.circular(radius),
-          border: dark ? Border.all(color: t.separator) : null,
-          boxShadow: dark
-              ? null
-              : const [
-                  BoxShadow(
-                    color: CalmBluePalette.cardShadow,
-                    blurRadius: 22,
-                    spreadRadius: -6,
-                    offset: Offset(0, 8),
-                  ),
-                ],
-        ),
+        decoration: homeCardDecoration(context, soft: soft),
         child: Padding(
           padding: padding ?? EdgeInsets.all(density.padding),
           child: child,
