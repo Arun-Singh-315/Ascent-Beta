@@ -30,7 +30,7 @@ void main() {
     },
   );
   test(
-    'bare clocks resolve to the next one ahead; unsupported repeats need review',
+    'bare clocks resolve to the next one ahead; a weekly repeat is a reminder',
     () {
       final draft = parseQuickCapture('Reminder: call Sam at 7', now).single;
       expect(draft.validate(now), isNull);
@@ -39,8 +39,11 @@ void main() {
         'Routine: read every monday tomorrow at 7pm',
         now,
       ).single;
-      expect(repeat.recurrence, '');
-      expect(repeat.validate(now), isNotNull);
+      // A weekly repeat is a repeating reminder now, not an unsupported
+      // routine.
+      expect(repeat.kind, CaptureKind.reminder);
+      expect(repeat.repeat, 'weekly:1');
+      expect(repeat.validate(now), isNull);
     },
   );
   test(

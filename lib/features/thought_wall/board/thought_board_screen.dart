@@ -1,3 +1,6 @@
+import 'package:ascent/features/buddy/buddy_quick_add.dart';
+import 'package:ascent/core/services/quick_capture_service.dart'
+    show CaptureKind;
 import '../../../shared/widgets/ascent_throwable.dart';
 import '../../../shared/widgets/ascent_dismissible.dart';
 import '../../../core/services/haptics.dart';
@@ -396,6 +399,17 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         ref.read(thoughtCategoriesStreamProvider).value ??
         ThoughtDao.builtInCategories;
     final tag = parseSpaceTag(raw, categories);
+    // "todo: …", "remind me …", "spent 250": the shared capture adds them
+    // where they belong.
+    if (tag == null && capturedElsewhere(raw, CaptureKind.thought) != null) {
+      setState(() => _saving = true);
+      final added = await routeCapture(context, ref, raw);
+      if (mounted) setState(() => _saving = false);
+      if (added) {
+        if (_input.text.trim() == raw) _input.clear();
+        return null;
+      }
+    }
     setState(() => _saving = true);
     try {
       final id = await ref

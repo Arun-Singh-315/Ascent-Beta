@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:drift/drift.dart';
 import '../database/app_database.dart';
+import '../reminders/reminder_repeat.dart';
 import 'activity_entry_service.dart';
 import 'capture_router.dart';
 import 'home_capture_service.dart';
@@ -54,8 +55,12 @@ class CaptureDraft {
     this.recurrence = 'daily',
     this.needsClock = false,
     this.alternative,
+    this.repeat,
   });
   final String key;
+
+  /// How a reminder repeats ("monthly:10"; see reminder_repeat.dart).
+  String? repeat;
 
   /// A second likely kind when the router was unsure (not persisted).
   CaptureKind? alternative;
@@ -80,6 +85,7 @@ class CaptureDraft {
     'starred': starred,
     'recurrence': recurrence,
     'needsClock': needsClock,
+    'repeat': ?repeat,
   };
   factory CaptureDraft.fromJson(Map<String, dynamic> j) => CaptureDraft(
     key: j['key'] as String,
@@ -96,6 +102,7 @@ class CaptureDraft {
     starred: j['starred'] == true,
     recurrence: j['recurrence'] as String? ?? 'daily',
     needsClock: j['needsClock'] == true,
+    repeat: j['repeat'] as String?,
   );
 
   String? validate(DateTime now) {
@@ -282,6 +289,11 @@ CaptureDraft _parse(
       kind = CaptureKind.todo;
       text = original.trim();
     }
+  } else if (repeatFromText(text, now) case final said?
+      when !const {'daily', 'weekdays'}.contains(said.rule) &&
+          (allowed == null || allowed.contains(CaptureKind.reminder))) {
+    // "Pay SIP every 10th" is a repeating reminder, not a ₹10 expense.
+    kind = CaptureKind.reminder;
   } else {
     guess = guessCaptureKind(text);
     if (allowed == null || allowed.contains(guess.kind)) {
@@ -422,6 +434,40 @@ CaptureDraft _parse(
   if (draft.kind == CaptureKind.routine && draft.at != null) {
     draft.end ??= DateTime(draft.at!.year, draft.at!.month, draft.at!.day + 30);
   }
+  // A repeat said in words: "pay SIP every 10th", "call mom every
+  // Sunday", "remind me daily to stretch" become one repeating reminder.
+  // A plain "gym daily" stays a routine.
+  if (const {
+    CaptureKind.todo,
+    CaptureKind.reminder,
+    CaptureKind.routine,
+  }.contains(draft.kind)) {
+    final said = repeatFromText(draft.title, now) ?? repeatFromText(text, now);
+    final habit =
+        said != null && const {'daily', 'weekdays'}.contains(said.rule);
+    final asked = kind == CaptureKind.reminder;
+    if (said != null && (!habit || asked)) {
+      final clock = _resolveBareClock(text, now, null) ?? _clockIn(text);
+      final title = (repeatFromText(draft.title, now)?.text ?? draft.title)
+          .replaceFirst(
+            RegExp(r'^remind me(?: to)?\s+', caseSensitive: false),
+            '',
+          );
+      draft
+        ..kind = CaptureKind.reminder
+        ..repeat = said.rule
+        ..title = title.isEmpty
+            ? draft.title
+            : title[0].toUpperCase() + title.substring(1)
+        ..needsClock = false
+        ..at = firstRepeat(
+          said.rule,
+          now,
+          hour: clock?.hour ?? draft.at?.hour ?? 10,
+          minute: clock?.minute ?? draft.at?.minute ?? 0,
+        );
+    }
+  }
   if (draft.kind == CaptureKind.reminder &&
       draft.at == null &&
       !draft.needsClock) {
@@ -524,6 +570,7 @@ class QuickCaptureService {
               title: d.title.trim(),
               scheduledAt: d.at!,
               alertSyncPending: const Value(true),
+              repeatRule: Value(d.repeat),
             ),
           );
           alerts.add(id);
@@ -645,4 +692,20 @@ class QuickCaptureService {
     }
     return removed;
   });
+}
+
+/// A clock time written with am/pm or "at": "7pm", "8:30 am", "at 19:00".
+DateTime? _clockIn(String text) {
+  final m = RegExp(
+    r'\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\bat\s+(\d{1,2}):(\d{2})\b',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (m == null) return null;
+  var h = int.parse(m[1] ?? m[4]!);
+  final min = int.parse(m[2] ?? m[5] ?? '0');
+  final ap = m[3]?.toLowerCase();
+  if (ap == 'pm' && h < 12) h += 12;
+  if (ap == 'am' && h == 12) h = 0;
+  if (h > 23 || min > 59) return null;
+  return DateTime(2000, 1, 1, h, min);
 }

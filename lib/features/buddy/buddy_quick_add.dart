@@ -1,4 +1,7 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../shared/widgets/ascent_snack_bar.dart';
 
 import '../../core/buddy/buddy_answer.dart';
 import '../../core/buddy/day_state.dart';
@@ -66,4 +69,47 @@ String? buddyQuickPreview(WidgetRef ref, String said, String name) {
   final d = drafts.single;
   if (d.validate(now) case final problem?) return problem;
   return 'Adds ${draftPreview(d, now)}';
+}
+
+final _explicit = RegExp(
+  r'^\s*(todo|to-do|task|remind me|reminder|spent|expense|earned|income|water|idea|thought|note)\b',
+  caseSensitive: false,
+);
+
+/// Where a line typed in a box that makes [box] things really belongs, or
+/// null when it is that box's own. Things sends "spent 250 on lunch",
+/// "water 500", "idea: …", "remind me …" and "pay SIP every 10th" on;
+/// Mind only sends lines that say so at the start ("todo: …", "remind me
+/// …", "spent 250"), so a thought is never mistaken.
+CaptureKind? capturedElsewhere(String text, CaptureKind box, {DateTime? now}) {
+  final t = text.trim();
+  if (t.isEmpty || t.contains('\n')) return null;
+  final kind = parseCaptureLine(t, now ?? DateTime.now(), 0).kind;
+  if (box == CaptureKind.thought && !_explicit.hasMatch(t)) return null;
+  final own = box == CaptureKind.thought
+      ? const {CaptureKind.thought}
+      : const {CaptureKind.todo, CaptureKind.timer, CaptureKind.routine};
+  return own.contains(kind) ? null : kind;
+}
+
+/// Adds [text] where it belongs (see [capturedElsewhere]) and says so,
+/// with Undo. False when nothing was added.
+Future<bool> routeCapture(
+  BuildContext context,
+  WidgetRef ref,
+  String text,
+) async {
+  try {
+    final receipt = await buddyQuickAdd(ref, text);
+    if (!context.mounted) return true;
+    final where = {for (final i in receipt.items) i.destination}.join(', ');
+    AscentSnackBar.undo(
+      context,
+      message: 'Added to $where',
+      onUndo: () => buddyQuickUndo(ref, receipt),
+    );
+    return true;
+  } catch (_) {
+    return false;
+  }
 }

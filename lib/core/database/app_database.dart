@@ -552,7 +552,7 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 41) {
         // Reminders that repeat (weekly, monthly on a date…).
-        await m.addColumn(reminderTable, reminderTable.repeatRule);
+        await addColumnSafely(reminderTable, reminderTable.repeatRule);
       }
     },
   );
