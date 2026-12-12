@@ -16,3 +16,37 @@ int? hydrationBehindMl({
   if (behind < 250) return null;
   return (behind / 50).round() * 50;
 }
+
+/// What a steady pace would have you at by [now]: nothing before 8:00, the
+/// whole goal by 22:00, evenly in between.
+int steadyPaceMl(DateTime now, int goalMl) {
+  final minutes = (now.hour - 8) * 60 + now.minute;
+  if (goalMl <= 0 || minutes <= 0) return 0;
+  if (minutes >= 14 * 60) return goalMl;
+  return (goalMl * minutes / (14 * 60)).round();
+}
+
+/// One line on how today is going: "Goal reached", "On track",
+/// "250 ml behind" or "Ahead by 300 ml".
+String waterStatus(DateTime now, int drankMl, int goalMl) {
+  if (goalMl > 0 && drankMl >= goalMl) return 'Goal reached';
+  final gap = drankMl - steadyPaceMl(now, goalMl);
+  final rounded = (gap.abs() / 50).round() * 50;
+  if (rounded < 250) return 'On track';
+  return gap > 0 ? 'Ahead by $rounded ml' : '$rounded ml behind';
+}
+
+/// Water as read: "1.3 L" from 1300, "750 ml" under a litre, "–" for nothing.
+String waterAmount(int ml) => ml <= 0
+    ? '–'
+    : ml >= 1000
+    ? '${(ml / 1000).toStringAsFixed(ml % 1000 == 0 ? 0 : 1)} L'
+    : '$ml ml';
+
+/// The day's drinks as running totals: (hour of the day as a fraction,
+/// total so far), in time order.
+List<(double, int)> waterSteps(Iterable<(DateTime, int)> drinks) {
+  final sorted = [...drinks]..sort((a, b) => a.$1.compareTo(b.$1));
+  var sum = 0;
+  return [for (final (at, ml) in sorted) (at.hour + at.minute / 60, sum += ml)];
+}
