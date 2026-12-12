@@ -1,7 +1,8 @@
-Drawn in code (Python/PIL), not generated: "Dawn peak" mark chosen 2026-12-07.
-An open A (the peak) climbing past a small first step, with the sun just over the summit.
-1024-unit box: step stroke 84 through (262,756) (376,596) (430,666); peak stroke 96 through (400,760) (560,420) (760,760); round caps and joins.
-Sun r 54 at (668,282) with a soft glow (r 170, blur 70, 19% alpha).
-Colours: background gradient #22406B to #0F1C30, step #7FA4E3, peak #EEF3FB, sun #F2C46D.
-The adaptive foreground is scaled to 0.74 on the same gradient background (app_icon_background.png).
+Drawn in code (Python/PIL), not generated: "Sunrise peak" mark chosen 2026-12-12 (replaces the dark "Dawn peak").
+A bold blue peak (an open A) climbing past a small first step, with the sun rising behind the summit, on a bright dawn tile. No black or navy.
+1024-unit box: step stroke 96 from (210,820) to (330,640); peak stroke 120 through (330,820) (470,300) (790,820); round caps and joins.
+Sun r 158 at (650,330), gradient #FFC35C to #FF9466.
+Colours: background diagonal gradient #BFDBFF (sky) to #CDEFE3 (mint) to #FFD7BD (peach); step #6F9BE6; peak #2F68C8.
+Regenerate with: python3 scripts/draw_logo.py assets/icon/app_icon.png assets/icon/app_icon_background.png assets/icon/app_icon_foreground.png assets/images/logo.png /tmp/preview.png
+The adaptive foreground is the mark at 0.66 scale; the background is the dawn wash alone.
 The same mark is painted live by lib/shared/widgets/ascent_logo.dart.

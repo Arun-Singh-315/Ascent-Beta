@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#12243A</color>
+    <color name="ic_launcher_background">#D7EAF6</color>
     <!-- Home-screen widgets: Calm Blue (CLAUDE.md §3.1), light. -->
     <color name="widget_surface">#FFFFFF</color>
     <color name="widget_recessed">#E8EDF3</color>
