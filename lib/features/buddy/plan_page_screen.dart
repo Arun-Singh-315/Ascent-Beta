@@ -12,6 +12,7 @@ import '../../core/buddy/buddy_plan.dart';
 import '../../core/buddy/buddy_plans.dart';
 import '../../core/buddy/plan_book.dart';
 import '../../core/buddy/plan_checks.dart';
+import '../../core/buddy/plan_days.dart';
 import '../../core/database/app_database.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/time_tracking_provider.dart';
@@ -33,6 +34,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/grouped_list.dart';
 import '../../shared/widgets/skeleton_shimmer.dart';
 import 'buddy_plan_views.dart';
+import 'plan_knobs.dart';
 import 'your_plans_screen.dart';
 
 String _clock(DateTime t) => DateFormat('h:mm a').format(t).toLowerCase();
@@ -76,6 +78,12 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
   }
 
   void _things(int taskId) => context.open('/things?focus=$taskId');
+
+  /// A plan of many days takes today's hand-made changes for the days
+  /// after.
+  Future<void> _adopt(PlanPage p) async {
+    if (p.live.recipe != null) await _store.adoptToday(p.id);
+  }
 
   Future<void> _tick(PlanStep s) async {
     if (s.done) return _things(s.taskId!);
@@ -122,6 +130,8 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
         if (s.at != null) 'time': formatHm(s.at!.hour, s.at!.minute),
         'minutes': ?s.minutes,
         'remind': !p.live.quiet.contains(s.taskId),
+        'fixed': p.live.isFixed(s.taskId!),
+        'nice': p.live.isNice(s.taskId!),
       },
       onOpen: () => _things(s.taskId!),
     );
@@ -135,6 +145,10 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
       minutes: (result['minutes'] as num?)?.toInt(),
       remind: result['remind'] as bool? ?? true,
     );
+    final fixed = result['fixed'] as bool?, nice = result['nice'] as bool?;
+    if (fixed != null) await _store.setFixed(p.id, s.taskId!, fixed);
+    if (nice != null) await _store.setNice(p.id, s.taskId!, nice);
+    if (undo != null) await _adopt(p);
     _said(
       undo,
       'Changed “${result['title']}”',
@@ -169,6 +183,7 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
       parts,
       fit: s.minutes == null,
     );
+    if (undo != null) await _adopt(p);
     _said(undo, 'Split into ${parts.length} parts');
   }
 
@@ -192,8 +207,10 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
     ];
     final total = microTotal(parts);
     final fit = total != null && total != s.minutes;
+    final undo = await _store.setMicroSteps(p.id, s.taskId!, parts, fit: fit);
+    if (undo != null) await _adopt(p);
     _said(
-      await _store.setMicroSteps(p.id, s.taskId!, parts, fit: fit),
+      undo,
       parts.isEmpty
           ? 'Parts removed'
           : fit
@@ -202,8 +219,11 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
     );
   }
 
-  Future<void> _remove(PlanPage p, PlanStep s) async =>
-      _said(await _store.removeStep(p.id, s.taskId!), 'Removed “${s.title}”');
+  Future<void> _remove(PlanPage p, PlanStep s) async {
+    final undo = await _store.removeStep(p.id, s.taskId!);
+    if (undo != null) await _adopt(p);
+    _said(undo, 'Removed “${s.title}”');
+  }
 
   Future<void> _add(PlanPage p) async {
     AscentHaptics.selectionClick();
@@ -237,6 +257,7 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
       minutes: (result['minutes'] as num?)?.toInt(),
       remind: result['remind'] as bool? ?? true,
     );
+    if (undo != null) await _adopt(p);
     _said(undo, 'Added “${result['title']}”');
   }
 
@@ -428,6 +449,15 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
               ),
             ],
           ),
+          if (!over || p.live.recipe != null) ...[
+            const SizedBox(height: 12),
+            PlanKnobs(
+              plan: p.live,
+              now: _now,
+              onDone: (undo, message, nothing) =>
+                  _said(undo, message, failed: nothing),
+            ),
+          ],
           if (!over) ...[_heading('Reminders'), _Nudges(page: p)],
           if (p.reminders.isNotEmpty) ...[
             if (over) _heading('Reminders') else const SizedBox(height: 12),
@@ -525,6 +555,8 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
       if (away) planDayLabel(s.at!, _now),
       s.at == null ? 'Any time' : _clock(s.at!),
       if (timed) planLengthLabel(s.minutes!),
+      if (s.taskId != null && p.live.isFixed(s.taskId!)) 'fixed time',
+      if (s.taskId != null && p.live.isNice(s.taskId!)) 'nice to have',
     ].join(' · ');
     return AscentSpotlight(
       on: _lit == s.taskId,
@@ -800,7 +832,10 @@ class _Summary extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             [
-              planDayLabel(page.day, now),
+              if (live.recipe case final r?)
+                'Day ${r.dayNumber(now).clamp(1, r.totalDays)} of ${r.totalDays}'
+              else
+                planDayLabel(page.day, now),
               if (end != null) '${_clock(rows.first.$2)} – ${_clock(end)}',
             ].join(' · '),
             style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),

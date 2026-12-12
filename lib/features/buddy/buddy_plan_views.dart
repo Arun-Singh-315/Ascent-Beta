@@ -888,6 +888,8 @@ class _ItemEditorState extends State<_ItemEditor> {
   late String? _time = widget.item['time'] as String?;
   late int? _minutes = (widget.item['minutes'] as num?)?.toInt();
   late bool? _remind = widget.item['remind'] as bool?;
+  late bool? _fixed = widget.item['fixed'] as bool?;
+  late bool? _nice = widget.item['nice'] as bool?;
 
   /// The usual lengths, plus this step's own when it's another one.
   late final _lengths = {15, 30, 45, 60, 90, ?_minutes}.toList()..sort();
@@ -918,6 +920,8 @@ class _ItemEditorState extends State<_ItemEditor> {
       'title': title,
       'time': ?_time,
       'remind': ?_remind,
+      'fixed': ?_fixed,
+      'nice': ?_nice,
     }..remove('minutes');
     if (_minutes != null) next['minutes'] = _minutes;
     Navigator.of(context).pop(next);
@@ -1020,6 +1024,22 @@ class _ItemEditorState extends State<_ItemEditor> {
               onChanged: (v) => setState(() => _remind = v),
             ),
           ],
+          if (_fixed case final fixed?)
+            AscentSwitchRow(
+              key: const ValueKey('buddy_edit_fixed'),
+              title: 'Keep this time',
+              helper: 'Stays put when the rest of the plan moves',
+              value: fixed,
+              onChanged: (v) => setState(() => _fixed = v),
+            ),
+          if (_nice case final nice?)
+            AscentSwitchRow(
+              key: const ValueKey('buddy_edit_nice'),
+              title: 'Nice to have',
+              helper: 'The first to go when the day is short',
+              value: nice,
+              onChanged: (v) => setState(() => _nice = v),
+            ),
           if (widget.onOpen != null) ...[
             const SizedBox(height: 8),
             AscentButton.tonal(

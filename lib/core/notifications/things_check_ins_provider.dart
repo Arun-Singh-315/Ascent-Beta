@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../buddy/buddy_plans.dart';
+import '../buddy/plan_days.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../buddy/buddy_check_ins.dart';
 import '../database/app_database.dart';
@@ -29,6 +32,12 @@ final thingsCheckInsProvider = Provider<void>((ref) {
     try {
       do {
         dirty = false;
+        // Plans of many days make today's steps (once a day; cheap after).
+        try {
+          await BuddyPlans(db).rollOver(DateTime.now());
+        } catch (_) {
+          // A plan that can't roll over shouldn't stop the reminders.
+        }
         // Clear up to 30 potential slots for the 7-day horizon
         for (var id = 830100; id < 830130; id++) {
           await service.cancel(id);
