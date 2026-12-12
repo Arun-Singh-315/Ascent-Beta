@@ -32,11 +32,14 @@ export '../model/now_focus.dart';
 
 /// Home's "what should I do now?" card. One focus, one primary action.
 class HomeNowCard extends ConsumerStatefulWidget {
-  const HomeNowCard({super.key, this.onNavy = false});
+  const HomeNowCard({super.key, this.onNavy = false, this.bare = false});
 
   /// Drawn inside Home's navy summary card (one card for the day and what
   /// to do now): white text, white buttons, no frame and no rail.
   final bool onNavy;
+
+  /// Flat, inside another card (Home's top card): no box of its own.
+  final bool bare;
 
   @override
   ConsumerState<HomeNowCard> createState() => _HomeNowCardState();
@@ -183,10 +186,7 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
                   tone: _Tone.action,
                   title: 'Your day is wide open',
                   meta: 'Add one thing and it waits here for you.',
-                  primary: _main(
-                    'Plan your day',
-                    () => openPlanPad(context),
-                  ),
+                  primary: _main('Plan your day', () => openPlanPad(context)),
                 ),
               },
         ),
@@ -212,19 +212,21 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
         children: [body, under, plan],
       );
     }
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        body,
+        under,
+        plan,
+        const SizedBox(height: 10),
+        const _DayRail(),
+      ],
+    );
+    if (widget.bare) return column;
     return HomeRegion(
       soft: true,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          body,
-          under,
-          plan,
-          const SizedBox(height: 10),
-          const _DayRail(),
-        ],
-      ),
+      child: column,
     );
   }
 

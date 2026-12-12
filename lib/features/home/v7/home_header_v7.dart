@@ -17,22 +17,17 @@ import '../../../shared/widgets/ascent_icon.dart';
 import '../model/home_day_provider.dart';
 import '../widgets/home_weather.dart';
 
-/// Home masthead: date and weather, theme toggle, avatar, then a quiet
-/// hello over your name.
+/// Home masthead: date and weather, theme toggle and avatar. The hello
+/// with your name opens the top card below it (HomeNowPanel).
 class HomeMasthead extends ConsumerWidget {
   const HomeMasthead({super.key, required this.name});
   final String name;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.tokens;
-    final period = ref.watch(homePeriodProvider);
     final total = ref.watch(homeTodayListProvider.select((l) => l.total));
     final done = ref.watch(homeTodayListProvider.select((l) => l.done));
     final first = name.trim().split(RegExp(r'\s+')).first;
-    final big = first.isEmpty
-        ? 'Your day'
-        : '${first[0].toUpperCase()}${first.substring(1)}';
     return Padding(
       padding: EdgeInsets.fromLTRB(
         4,
@@ -64,30 +59,6 @@ class HomeMasthead extends ConsumerWidget {
               const SizedBox(width: 6),
               _Avatar(initial: first.isEmpty ? null : first[0].toUpperCase()),
             ],
-          ),
-          const SizedBox(height: 12),
-          Semantics(
-            header: true,
-            // A quiet hello, then your name, large. Nothing else.
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '${greetingFor(period)}\n',
-                    style: AscentTextStyles.hello.copyWith(
-                      color: t.labelSecondary,
-                      fontSize: 15,
-                      height: 1.5,
-                    ),
-                  ),
-                  TextSpan(
-                    text: big,
-                    style: AscentTextStyles.greeting.copyWith(color: t.label),
-                  ),
-                ],
-              ),
-              key: const ValueKey('home_headline'),
-            ),
           ),
         ],
       ),

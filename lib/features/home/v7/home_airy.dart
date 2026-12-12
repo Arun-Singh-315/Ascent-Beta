@@ -320,7 +320,7 @@ class HomeNowPanel extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const HomeNowCard(onNavy: false),
+          const HomeNowCard(bare: true),
           const HomeRitualRow(),
           const SizedBox(height: 12),
           Divider(height: 1, thickness: 1, color: t.separator),
@@ -416,17 +416,21 @@ class HomeRingCards extends ConsumerWidget {
         ],
       );
     }
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, c) in cards.indexed) ...[
-            if (i > 0)
-              VerticalDivider(width: 1, thickness: 1, color: t.separator),
-            Expanded(child: c),
-          ],
+    return Row(
+      children: [
+        for (final (i, c) in cards.indexed) ...[
+          if (i > 0)
+            SizedBox(
+              height: 40,
+              child: VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: t.separator,
+              ),
+            ),
+          Expanded(child: c),
         ],
-      ),
+      ],
     );
   }
 }
@@ -518,7 +522,10 @@ class _RingCard extends StatelessWidget {
           start,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AscentTextStyles.label.copyWith(color: color),
+          style: AscentTextStyles.meta.copyWith(
+            color: color,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ] else
         Text.rich(

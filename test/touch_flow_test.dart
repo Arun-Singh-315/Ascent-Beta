@@ -153,6 +153,9 @@ void main() {
               dailyWaterGoalStreamProvider.overrideWith(
                 (ref) => Stream.value(2000),
               ),
+              currentMonthSpendingStreamProvider.overrideWith(
+                (ref) => Stream.value(0),
+              ),
             ],
             child: _app(
               const Padding(
@@ -167,7 +170,7 @@ void main() {
         final card = find.byKey(const ValueKey('home_water_scrub'));
         final width = t.getSize(card).width;
         final g = await t.startGesture(
-          t.getTopLeft(card) + const Offset(4, 40),
+          t.getTopLeft(card) + Offset(4, t.getSize(card).height / 2),
         );
         await g.moveBy(const Offset(20, 0)); // past the drag slop
         await g.moveBy(Offset(width * .55, 0));

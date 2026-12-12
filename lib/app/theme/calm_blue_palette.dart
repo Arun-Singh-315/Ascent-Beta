@@ -86,13 +86,8 @@ abstract final class CalmBluePalette {
   static const darkSkyNightLight = Color(0xFF272542);
 
   // ── Backdrops (top → bottom), one identity per screen ────────────────
-  // Home: soft Apple blue.
-  // Home: white at the top easing into a light sky blue.
-  static const backdropLight = [
-    Color(0xFFFFFFFF),
-    Color(0xFFF4F8FD),
-    Color(0xFFE9F1FA),
-  ];
+  // Home: a plain white gradient (the user's call, Dec 2026), no tint.
+  static const backdropLight = [pageTop, Color(0xFFF8FAFD), pageBottom];
   static const backdropDark = [
     Color(0xFF0A0F17),
     Color(0xFF0C1421),
