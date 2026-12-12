@@ -11,6 +11,9 @@ import 'package:intl/intl.dart';
 import '../utils/uuid.dart';
 import 'buddy_plan.dart';
 import 'buddy_pulse.dart';
+import 'micro_steps.dart';
+
+export 'micro_steps.dart';
 
 /// One step of an added plan as it stands now.
 class PlanStep {
@@ -20,8 +23,12 @@ class PlanStep {
     this.minutes,
     this.taskId,
     this.done = false,
+    this.micro = const [],
   });
   final String title;
+
+  /// Its micro steps ("warm-up · 5 min"), from the to-do's notes.
+  final List<MicroStep> micro;
   final DateTime? at;
   final int? minutes;
   final int? taskId;
@@ -220,6 +227,7 @@ class BuddyPlans {
               minutes: t.estimatedMinutes,
               taskId: t.id,
               done: t.actualCompletedDate != null,
+              micro: microSteps(t.notes),
             ),
         ]..sort((a, b) {
           if (a.at == null) return b.at == null ? 0 : 1;

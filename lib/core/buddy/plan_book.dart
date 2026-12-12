@@ -283,6 +283,40 @@ extension PlanBook on BuddyPlans {
     });
   });
 
+  /// Sets a step's micro steps. With [fit], the step's length becomes their
+  /// total (when they have lengths). Ticking the last one does not finish
+  /// the step: that stays the person's tap.
+  Future<PlanUndo?> setMicroSteps(
+    String id,
+    int taskId,
+    List<MicroStep> steps, {
+    bool fit = false,
+  }) => db.transaction(() async {
+    final row = await _row(id);
+    final task = await db.taskDao.getTaskById(taskId);
+    if (row == null || task == null) return null;
+    final notes = withMicroSteps(task.notes, steps);
+    final total = fit ? microTotal(steps) : null;
+    if (notes == (task.notes ?? '').trim() &&
+        (total == null || total == task.estimatedMinutes)) {
+      return null;
+    }
+    Future<bool> put(String? notes, int? minutes) => db.taskDao.updateTask(
+      TaskTableCompanion(
+        id: Value(taskId),
+        notes: Value(notes == null || notes.isEmpty ? null : notes),
+        estimatedMinutes: Value(minutes),
+        updatedAt: Value(clock()),
+      ),
+    );
+    if (!await put(notes, total ?? task.estimatedMinutes)) return null;
+    if (total != null) await _respan(id);
+    return () => db.transaction(() async {
+      await put(task.notes, task.estimatedMinutes);
+      await _restoreRow(row);
+    });
+  });
+
   /// Deletes a step's to-do, and so takes it out of the plan.
   Future<PlanUndo?> removeStep(String id, int taskId) async {
     final row = await _row(id);

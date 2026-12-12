@@ -142,6 +142,66 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
     );
   }
 
+  /// Ticks one micro step (never the step itself: that stays a tap).
+  Future<void> _tickMicro(PlanPage p, PlanStep s, int i) async {
+    AscentHaptics.selectionClick();
+    final next = [
+      for (final (j, m) in s.micro.indexed)
+        j == i ? m.copyWith(done: !m.done) : m,
+    ];
+    await _store.setMicroSteps(p.id, s.taskId!, next);
+    if (!mounted || currentMicro(next) != null || s.micro[i].done) return;
+    AscentSnackBar.show(
+      context,
+      message: 'All parts of “${s.title}” done',
+      actionLabel: 'Mark it done',
+      onAction: () => _tick(s),
+    );
+  }
+
+  /// Suggests parts that fit the step's length; Undo takes them away.
+  Future<void> _breakDown(PlanPage p, PlanStep s) async {
+    AscentHaptics.lightImpact();
+    final parts = breakDown(s.title, minutes: s.minutes);
+    final undo = await _store.setMicroSteps(
+      p.id,
+      s.taskId!,
+      parts,
+      fit: s.minutes == null,
+    );
+    _said(undo, 'Split into ${parts.length} parts');
+  }
+
+  /// One line per part ("Warm-up · 10 min"); empty removes them.
+  Future<void> _editMicro(PlanPage p, PlanStep s) async {
+    final text = await showAscentSheet<String>(
+      context: context,
+      builder: (_) => _PartsPanel(step: s),
+    );
+    if (text == null || !mounted) return;
+    final old = {for (final m in s.micro) m.text: m.done};
+    final parts = [
+      for (final m in microSteps(
+        text
+            .split('\n')
+            .where((l) => l.trim().isNotEmpty)
+            .map((l) => '☐ ${l.trim()}')
+            .join('\n'),
+      ))
+        m.copyWith(done: old[m.text] ?? false),
+    ];
+    final total = microTotal(parts);
+    final fit = total != null && total != s.minutes;
+    _said(
+      await _store.setMicroSteps(p.id, s.taskId!, parts, fit: fit),
+      parts.isEmpty
+          ? 'Parts removed'
+          : fit
+          ? 'Parts saved · ${s.title} is now ${planLengthLabel(total)}'
+          : 'Parts saved',
+    );
+  }
+
   Future<void> _remove(PlanPage p, PlanStep s) async =>
       _said(await _store.removeStep(p.id, s.taskId!), 'Removed “${s.title}”');
 
@@ -455,6 +515,12 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
     final timed = (s.minutes ?? 0) > 0;
     final away = s.at != null && _ymd(s.at!) != _ymd(p.day);
     final quiet = p.live.lead == null || p.live.quiet.contains(s.taskId);
+    final now =
+        !s.done &&
+        s.at != null &&
+        !s.at!.isAfter(_now) &&
+        p.live.upNext(_now) == s;
+    final over = isRecap(p.live, _now);
     final detail = [
       if (away) planDayLabel(s.at!, _now),
       s.at == null ? 'Any time' : _clock(s.at!),
@@ -463,80 +529,222 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
     return AscentSpotlight(
       on: _lit == s.taskId,
       onDone: () => setState(() => _lit = null),
-      child: InkWell(
-        key: ValueKey('plan_step_${s.taskId}'),
-        onTap: () => _edit(p, s),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
-            child: Row(
-              children: [
-                Semantics(
-                  button: true,
-                  label: s.done ? '${s.title}, done' : 'Mark ${s.title} done',
-                  excludeSemantics: true,
-                  child: InkResponse(
-                    key: ValueKey('plan_tick_${s.taskId}'),
-                    radius: 22,
-                    onTap: () => _tick(s),
-                    child: SizedBox.square(
-                      dimension: 44,
-                      child: Center(child: AscentTick(done: s.done)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            key: ValueKey('plan_step_${s.taskId}'),
+            onTap: () => _edit(p, s),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 60),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+                child: Row(
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: s.done
+                          ? '${s.title}, done'
+                          : 'Mark ${s.title} done',
+                      excludeSemantics: true,
+                      child: InkResponse(
+                        key: ValueKey('plan_tick_${s.taskId}'),
+                        radius: 22,
+                        onTap: () => _tick(s),
+                        child: SizedBox.square(
+                          dimension: 44,
+                          child: Center(child: AscentTick(done: s.done)),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            s.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AscentTextStyles.row.copyWith(
+                              color: s.done ? t.labelSecondary : t.label,
+                              decoration: s.done
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                              decorationColor: t.labelTertiary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          if (now)
+                            Text(
+                              'Now · $detail',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: t.action,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            )
+                          else
+                            Text(
+                              detail,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: t.labelSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (!s.done && s.at != null && s.at!.isAfter(_now))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Icon(
+                          quiet
+                              ? AppIcons.notificationsOff
+                              : AppIcons.notificationsNone,
+                          size: 17,
+                          color: quiet ? t.labelTertiary : t.action,
+                          semanticLabel: quiet ? 'No reminder' : 'Reminder on',
+                        ),
+                      ),
+                    if (timed && !s.done)
+                      AscentButton.icon(
+                        key: ValueKey('plan_start_${s.taskId}'),
+                        icon: AppIcons.playCircleOutline,
+                        tooltip: 'Start ${s.title}',
+                        onPressed: () => _start(s),
+                      ),
+                  ],
                 ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+              ),
+            ),
+          ),
+          if (s.micro.isNotEmpty) _parts(p, s),
+          if (s.micro.isEmpty && !s.done && !over)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(50, 0, 8, 6),
+                child: AscentButton.ghost(
+                  key: ValueKey('plan_split_${s.taskId}'),
+                  compact: true,
+                  icon: AppIcons.add,
+                  label: 'Break it down',
+                  onPressed: () => _breakDown(p, s),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The step's parts: a thin rail, each part tickable, the current one lit.
+  Widget _parts(PlanPage p, PlanStep s) {
+    final t = context.tokens;
+    final current = s.done ? null : currentMicro(s.micro);
+    final done = s.micro.where((m) => m.done).length;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(30, 0, 8, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, m) in s.micro.indexed)
+            Semantics(
+              button: true,
+              label: m.done ? '${m.text}, done' : 'Mark ${m.text} done',
+              excludeSemantics: true,
+              child: InkWell(
+                key: ValueKey('plan_part_${s.taskId}_$i'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: s.done ? null : () => _tickMicro(p, s, i),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
                     children: [
-                      Text(
-                        s.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AscentTextStyles.row.copyWith(
-                          color: s.done ? t.labelSecondary : t.label,
-                          decoration: s.done
-                              ? TextDecoration.lineThrough
-                              : null,
-                          decorationColor: t.labelTertiary,
+                      SizedBox(
+                        width: 44,
+                        child: Center(
+                          child: Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: m.done
+                                  ? t.success.withValues(alpha: 0.16)
+                                  : null,
+                              border: Border.all(
+                                color: m.done
+                                    ? t.success
+                                    : i == current
+                                    ? t.action
+                                    : t.labelTertiary,
+                              ),
+                            ),
+                            child: m.done
+                                ? Icon(
+                                    AppIcons.check,
+                                    size: 12,
+                                    color: t.success,
+                                  )
+                                : null,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        detail,
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.labelSecondary,
+                      Expanded(
+                        child: Text(
+                          m.text,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: m.done
+                                ? t.labelTertiary
+                                : i == current
+                                ? t.label
+                                : t.labelSecondary,
+                            fontWeight: i == current ? FontWeight.w600 : null,
+                            decoration: m.done
+                                ? TextDecoration.lineThrough
+                                : null,
+                            decorationColor: t.labelTertiary,
+                          ),
                         ),
                       ),
+                      if (m.minutes != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8, right: 4),
+                          child: Text(
+                            planLengthLabel(m.minutes!),
+                            style: AscentTextStyles.meta.copyWith(
+                              color: t.labelTertiary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
-                if (!s.done && s.at != null && s.at!.isAfter(_now))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Icon(
-                      quiet
-                          ? AppIcons.notificationsOff
-                          : AppIcons.notificationsNone,
-                      size: 17,
-                      color: quiet ? t.labelTertiary : t.action,
-                      semanticLabel: quiet ? 'No reminder' : 'Reminder on',
-                    ),
-                  ),
-                if (timed && !s.done)
-                  AscentButton.icon(
-                    key: ValueKey('plan_start_${s.taskId}'),
-                    icon: AppIcons.playCircleOutline,
-                    tooltip: 'Start ${s.title}',
-                    onPressed: () => _start(s),
-                  ),
-              ],
+              ),
             ),
+          Row(
+            children: [
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  '$done of ${s.micro.length} parts',
+                  style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+                ),
+              ),
+              AscentButton.ghost(
+                key: ValueKey('plan_parts_edit_${s.taskId}'),
+                compact: true,
+                label: 'Edit parts',
+                onPressed: () => _editMicro(p, s),
+              ),
+            ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -757,4 +965,81 @@ String planShareText(PlanPage p, DateTime now) {
   }
   b.write('\n— shared from Ascent');
   return b.toString();
+}
+
+/// Edits a step's parts as plain lines: "Warm-up · 10 min".
+class _PartsPanel extends StatefulWidget {
+  const _PartsPanel({required this.step});
+  final PlanStep step;
+
+  @override
+  State<_PartsPanel> createState() => _PartsPanelState();
+}
+
+class _PartsPanelState extends State<_PartsPanel> {
+  late final _text = TextEditingController(
+    text: [
+      for (final m in widget.step.micro)
+        m.minutes == null ? m.text : '${m.text} · ${m.minutes} min',
+    ].join('\n'),
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AscentButton.ghost(
+                label: 'Cancel',
+                compact: true,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              Expanded(
+                child: Text(
+                  'Parts of ${widget.step.title}',
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.label.copyWith(color: t.label),
+                ),
+              ),
+              AscentButton.tonal(
+                key: const ValueKey('plan_parts_save'),
+                label: 'Save',
+                compact: true,
+                onPressed: () => Navigator.of(context).pop(_text.text),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          AppTextField(
+            key: const ValueKey('plan_parts_text'),
+            controller: _text,
+            autofocus: true,
+            minLines: 5,
+            maxLines: 10,
+            keyboardType: TextInputType.multiline,
+            hintText: 'e.g. Warm-up · 10 min',
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'One part per line. Add “· 10 min” to time it; the step grows to fit.',
+            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+          ),
+        ],
+      ),
+    );
+  }
 }
