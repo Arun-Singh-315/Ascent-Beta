@@ -314,11 +314,13 @@ abstract final class CalmBluePalette {
   static const ringFocus = Color(0xFFF2BF66);
   static const summaryShadow = Color(0x990E2442);
 
-  // Home's cards and page (the user's call, Dec 2026): white gradients
-  // with a clear border, nothing floating. Night keeps graphite.
+  // Home's cards and page (the user's call, Dec 2026): white into ocean
+  // blue with a clear border, nothing floating. Night keeps graphite.
+  // By day each card runs from white into a soft ocean blue (the user's
+  // call, Dec 2026), so Home feels coloured without loud fills.
   static const cardTop = Color(0xFFFFFFFF);
-  static const cardBottom = Color(0xFFF2F6FD);
-  static const cardEdge = Color(0xFFD6DEE8);
+  static const cardBottom = Color(0xFFD8ECFA);
+  static const cardEdge = Color(0xFFBCD9EE);
   static const darkCardTop = Color(0xFF1D2128);
   static const darkCardBottom = Color(0xFF181B21);
   static const pageTop = Color(0xFFFFFFFF);

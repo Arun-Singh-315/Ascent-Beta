@@ -9,16 +9,16 @@ import '../../../app/theme/text_styles.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import 'home_airy.dart';
 
-/// Home's one card look (the user's call, Dec 2026): a white gradient
-/// (graphite at night) with a clear 1 px border and only a whisper of
+/// Home's one card look (the user's call, Dec 2026): white easing into a
+/// soft ocean blue by day (graphite at night) with a clear 1 px border and only a whisper of
 /// shadow, so nothing floats loose on the page.
 BoxDecoration homeCardDecoration(BuildContext context, {bool soft = false}) {
   final t = context.tokens;
   final dark = Theme.of(context).brightness == Brightness.dark;
   return BoxDecoration(
     gradient: LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
       colors: dark
           ? const [CalmBluePalette.darkCardTop, CalmBluePalette.darkCardBottom]
           : [

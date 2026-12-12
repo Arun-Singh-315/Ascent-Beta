@@ -107,7 +107,7 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 
 - Continuous (squircle) corners: cards 20, grouped list 12, controls/inputs 12, panels 24, floating composer 24, chips/pills 999, icon tiles 8 (30 px) / 12 (44 px).
 - Spacing scale: 4 · 8 · 12 · 16 · 20 · 24 · 32 · 40. Screen gutter 16 (20 on ≥ 400 px). Section gap 28.
-- Depth: light cards use a soft shadow (`y 2, blur 12, black @ 5%`) and no border; dark cards use no shadow, a fill only, and an optional 1 px `separator`. **Home is the exception (the user's call, Dec 2026):** every Home card (`homeCardDecoration`, used by `HomeRegion`) is a white gradient (graphite at night) with a clear 1 px border and only a whisper of shadow, on a plain white-gradient page; nothing floats loose on the page.
+- Depth: light cards use a soft shadow (`y 2, blur 12, black @ 5%`) and no border; dark cards use no shadow, a fill only, and an optional 1 px `separator`. **Home is the exception (the user's call, Dec 2026):** every Home card (`homeCardDecoration`, used by `HomeRegion`) runs from white into a soft ocean blue by day (`cardTop` → `cardBottom`, diagonal; graphite at night) with a clear 1 px border and only a whisper of shadow, on a plain white-gradient page; nothing floats loose on the page.
 - Inset grouped lists: rounded group, hairline separators inset 16 from leading (after the icon tile), chevron trailing, 30 px rounded-square tinted icon tile.
 
 ### 3.4 Materials (glass)
