@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/ascent_tokens.dart';
-import '../../../core/contacts/phone_contacts.dart';
+import '../../../core/actions/thing_action.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_throwable.dart';
@@ -41,14 +41,21 @@ List<ThrowTarget> activityThrowTargets(
   return [
     if (!a.isLockedUntilScheduled)
       to('done', 'Done', AppIcons.checkCircleOutline, t.success),
-    if (callTarget(a.title) != null)
+    if (thingActionFor(a.title, notes: a.notes) case final act?)
       ThrowTarget(
-        id: 'call',
-        label: 'Call',
-        icon: AppIcons.phoneCall,
+        id: 'open',
+        label: act.label,
+        icon: thingActionIcon(act),
         color: t.action,
-        onThrow: () =>
-            unawaited(callForTask(context, ref, taskId: task, title: a.title)),
+        onThrow: () => unawaited(
+          runThingAction(
+            context,
+            ref,
+            taskId: task,
+            title: a.title,
+            action: act,
+          ),
+        ),
       )
     else if (isTimedActivity(a))
       ThrowTarget(

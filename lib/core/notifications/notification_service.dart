@@ -967,7 +967,9 @@ class NotificationService {
     bool alarmEnabled = false,
     String destination = remindersDestination,
     bool checkIn = false,
-    ({int taskId, String name})? call,
+
+    /// A to-do's one-tap action as a button ("Call Mom", "Watch").
+    ({String id, String label})? call,
   }) async {
     if (!_isInitialized) await initialize();
     await refreshLocalTimeZone();
@@ -1047,8 +1049,8 @@ class NotificationService {
             : call != null
             ? [
                 AndroidNotificationAction(
-                  'call_task:${call.taskId}',
-                  'Call ${call.name}',
+                  call.id,
+                  call.label,
                   showsUserInterface: true,
                 ),
               ]

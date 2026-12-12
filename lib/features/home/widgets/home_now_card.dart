@@ -22,7 +22,7 @@ import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../model/home_day_provider.dart';
 import '../v7/home_region.dart';
 import '../../buddy/your_plans_screen.dart';
-import '../../../core/contacts/phone_contacts.dart';
+import '../../../core/actions/thing_action.dart';
 import '../../today/add_activity_sheet.dart';
 import '../../today/call_flow.dart';
 import 'activity_row_item.dart';
@@ -399,17 +399,25 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
         _titleCase(a.categoryTag),
     ];
 
-    final call = a.linkedTaskId != null && callTarget(a.title) != null;
+    final act = a.linkedTaskId == null
+        ? null
+        : thingActionFor(a.title, notes: a.notes);
     Widget? extra;
     final Widget primary;
     // Lectures come from the retired Learning screens; their old sessions
     // can still appear, so they open their actions instead of a dead route.
-    if (call) {
-      // "Call mom": calling is the thing to do. Done stays beside it.
+    if (act != null) {
+      // "Call mom", "Watch Dune": doing it is the main action. Done stays
+      // beside it.
       primary = _main(
-        'Call',
-        () =>
-            callForTask(context, ref, taskId: a.linkedTaskId!, title: a.title),
+        act.label,
+        () => runThingAction(
+          context,
+          ref,
+          taskId: a.linkedTaskId,
+          title: a.title,
+          action: act,
+        ),
       );
       if (!focus.isLater) {
         extra = _quiet(

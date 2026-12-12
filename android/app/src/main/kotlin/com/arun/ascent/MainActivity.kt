@@ -184,6 +184,17 @@ class MainActivity : FlutterFragmentActivity() {
                 } catch (e: Exception) { result.error("health_unavailable", e.message, null) }
             }
         }
+        // A to-do's one-tap action: open a link, an app or a chat (OpenApps.kt).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/open").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "view" -> result.success(OpenApps.view(this, call.argument<String>("uri")!!, call.argument<String>("package")))
+                    "launch" -> result.success(OpenApps.launch(this, call.argument<String>("package")!!))
+                    "chat" -> result.success(OpenApps.chat(this, call.argument<String>("phone")!!))
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) { result.success(false) }
+        }
         // Share text straight into WhatsApp (or WhatsApp Business); false
         // when neither is installed, so Dart falls back to the share sheet.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/whatsapp").setMethodCallHandler { call, result ->

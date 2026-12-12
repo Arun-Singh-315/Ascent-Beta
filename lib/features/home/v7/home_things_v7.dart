@@ -21,7 +21,7 @@ import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/widgets/undo_snackbar.dart';
 import '../model/home_things.dart';
 import '../../../shared/widgets/ascent_throwable.dart';
-import '../../../core/contacts/phone_contacts.dart';
+import '../../../core/actions/thing_action.dart';
 import '../../today/call_flow.dart';
 import '../widgets/activity_actions.dart';
 import '../widgets/activity_throw.dart';
@@ -475,7 +475,7 @@ class _ThingRow extends ConsumerWidget {
         MediaQuery.textScalerOf(context).scale(1) > 1.4 &&
         !selecting &&
         item.linkedTaskId != null &&
-        (timed || callTarget(item.title) != null);
+        (timed || thingActionFor(item.title, notes: item.notes) != null);
     // Hold: it lifts off and can be thrown; letting go starts selecting.
     return AscentThrowable(
       title: item.title,
@@ -531,12 +531,13 @@ class _ThingRow extends ConsumerWidget {
                     ),
                   ),
                 ),
-                // The same call button as in Things.
+                // The same one-tap action as in Things (call, watch, map...).
                 if (!done && !selecting)
-                  ActivityCallButton(
-                    key: ValueKey('home_call_${item.id}'),
+                  ThingActionButton(
+                    key: ValueKey('home_open_${item.id}'),
                     taskId: item.linkedTaskId,
                     title: item.title,
+                    notes: item.notes,
                   ),
                 // Timed activities get a play button (to-dos never do).
                 if (timed && !done && !selecting && item.linkedTaskId != null)
