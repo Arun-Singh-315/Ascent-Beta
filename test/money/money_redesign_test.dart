@@ -295,8 +295,9 @@ void main() {
         );
         expect(
           tester.widget<Text>(find.byKey(const ValueKey('money_net'))).data,
-          '+₹38,750',
+          '₹38,750',
         );
+        expect(find.text('Saved'), findsOneWidget);
         expect(find.byKey(const ValueKey('money_found')), findsOneWidget);
         expect(find.text('1 payment to check'), findsOneWidget);
         expect(

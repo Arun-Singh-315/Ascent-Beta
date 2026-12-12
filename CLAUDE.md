@@ -168,6 +168,11 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 - **Keep reminding until taken** (on by default, a switch on the Medicines tab): a dose moment not marked taken reminds again 15 and 30 minutes later ("Still not taken: …"); marking it taken takes the follow-ups back.
 - The Medicines tab groups by care plan ("Heart · 4 medicines").
 
+### 5.1b Money — reasons to use it (Dec 2026)
+
+- The summary shows **Saved** (income − spent, green) or **Over by** instead of a signed "Net".
+- **Ways to save** (pure `moneyTips`, at most three, biggest first, only when there is one): food out this week and what cooking two of those at home keeps; what repeating payments cost a month and the one to drop; the category up most on the same days last time. Each opens the payments it is about. With tips showing, the whole Money page scrolls.
+
 ### 5.2 Things Hub — the planning hero
 
 - **Simple first.** A strip of days (swipe for other weeks) and **one list** for the chosen day: everything with a time (to-dos, timed activities, medicine, reminders) in time order, a red **Now** line on today, "any time" things after it, and a quiet trip line when one is on or coming up. A kind dot marks each row (action = thing, care = medicine, warning = reminder). No tabs, no extra cards.

@@ -26,6 +26,7 @@ import 'package:intl/intl.dart';
 import 'money_more_screens.dart';
 import 'money_review.dart';
 import 'money_sources_screen.dart';
+import 'money_tips.dart';
 
 /// Money: how much went out, where it went, what came in, and what Ascent
 /// found on its own. Summary first; every part opens its detail.
@@ -74,6 +75,7 @@ class MoneyScreen extends ConsumerWidget {
       // screen and scrolls inside (no endless page).
       body: LayoutBuilder(
         builder: (context, box) {
+          final tips = moneyTips(txns, DateTime.now(), overview: o);
           final top = <Widget>[
             AscentSegmentedControl<MoneyPeriod>(
               key: const ValueKey('money_period'),
@@ -92,6 +94,10 @@ class MoneyScreen extends ConsumerWidget {
             _Hero(o: o, period: period),
             const SizedBox(height: 12),
             const _Shortcuts(),
+            if (tips.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _Tips(tips: tips),
+            ],
             if (reviews.isNotEmpty) ...[
               const SizedBox(height: 12),
               _Found(count: reviews.length, spentMinor: foundSpent),
@@ -122,7 +128,10 @@ class MoneyScreen extends ConsumerWidget {
           }
           // Tall screens: the card takes the rest and scrolls inside. Short
           // screens or big text: the page scrolls and the card is capped.
+          // With tips on top there isn't room for a fixed summary: the
+          // whole page scrolls instead.
           final roomy =
+              tips.isEmpty &&
               box.maxHeight >= 640 &&
               MediaQuery.textScalerOf(context).scale(1) < 1.4;
           final card = _MoneyLists(o: o, fill: roomy);
@@ -309,12 +318,14 @@ class _Hero extends StatelessWidget {
                 ),
                 Expanded(
                   child: _Stat(
-                    label: 'Net',
-                    value: nothing
-                        ? '–'
-                        : '${o.now.netMinor < 0 ? '−' : '+'}${money(o.now.netMinor.abs())}',
+                    label: o.now.netMinor < 0 ? 'Over by' : 'Saved',
+                    value: nothing ? '–' : money(o.now.netMinor.abs()),
                     k: 'money_net',
-                    color: o.now.netMinor < 0 ? t.danger : null,
+                    color: o.now.netMinor < 0
+                        ? t.danger
+                        : o.now.netMinor > 0
+                        ? t.success
+                        : null,
                   ),
                 ),
                 VerticalDivider(
@@ -775,4 +786,58 @@ class _SeeAll extends StatelessWidget {
       child: AscentButton.ghost(label: label, onPressed: onTap),
     ),
   );
+}
+
+/// Ways to save: up to three tips from your own payments, each a tap from
+/// the payments it is about.
+class _Tips extends StatelessWidget {
+  const _Tips({required this.tips});
+  final List<MoneyTip> tips;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Text(
+            'Ways to save',
+            style: AscentTextStyles.label.copyWith(color: t.labelSecondary),
+          ),
+        ),
+        GroupedList(
+          key: const ValueKey('money_tips'),
+          rows: [
+            for (final tip in tips)
+              GroupedRow(
+                key: ValueKey('money_tip_${tip.kind.name}'),
+                leading: GroupedRow.tile(context, switch (tip.kind) {
+                  TipKind.food => AppIcons.restaurant,
+                  TipKind.subscriptions => AppIcons.repeat,
+                  TipKind.category => AppIcons.savings,
+                }, color: t.money),
+                title: tip.title,
+                subtitle: tip.detail,
+                trailing: Icon(
+                  AppIcons.chevronRight,
+                  size: 18,
+                  color: t.labelTertiary,
+                ),
+                onTap: () {
+                  AscentHaptics.selectionClick();
+                  pushMoney(
+                    context,
+                    tip.kind == TipKind.subscriptions
+                        ? const MoneySubscriptionsScreen()
+                        : MoneyTransactionsScreen(category: tip.category),
+                  );
+                },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }

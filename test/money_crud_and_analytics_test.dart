@@ -177,19 +177,18 @@ void main() {
               )
               .first,
         );
-        await tester.tap(find.text('Activity').last);
+        final activity = find.text('Activity', skipOffstage: false).last;
+        await tester.ensureVisible(activity);
         await tester.pump(const Duration(milliseconds: 300));
-        final scrollable = find
-            .byWidgetPredicate(
-              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            )
-            .first;
-        final itemFinder = find.textContaining('Metro Commute');
-        await tester.scrollUntilVisible(
-          itemFinder,
-          200,
-          scrollable: scrollable,
+        await tester.tap(activity);
+        await tester.pump(const Duration(milliseconds: 300));
+        final itemFinder = find.textContaining(
+          'Metro Commute',
+          findRichText: true,
+          skipOffstage: false,
         );
+        await tester.ensureVisible(itemFinder.first);
+        await tester.pump(const Duration(milliseconds: 300));
 
         // The row opens Edit / Change category / Delete.
         expect(itemFinder, findsWidgets);
