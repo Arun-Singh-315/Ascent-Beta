@@ -35,6 +35,7 @@ import '../../shared/widgets/grouped_list.dart';
 import '../../shared/widgets/skeleton_shimmer.dart';
 import 'buddy_plan_views.dart';
 import 'plan_knobs.dart';
+import 'plan_progress_card.dart';
 import 'your_plans_screen.dart';
 
 String _clock(DateTime t) => DateFormat('h:mm a').format(t).toLowerCase();
@@ -410,6 +411,14 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Summary(page: p, now: _now),
+          if (p.live.recipe != null) ...[
+            const SizedBox(height: 12),
+            PlanProgressCard(
+              plan: p.live,
+              now: _now,
+              onDone: (undo, message) => _said(undo, message),
+            ),
+          ],
           if (over) ...[
             const SizedBox(height: 12),
             Wrap(

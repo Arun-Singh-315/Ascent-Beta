@@ -443,6 +443,39 @@ void main() {
       await close(t);
     });
 
+    testWidgets('a plan of many days shows how it is going', (t) async {
+      late String id;
+      await t.runAsync(() async {
+        id = await add(_plan(date: '2026-12-07'));
+        await store.setDays(id, 10);
+        Future<void> finish(DateTime day, List<String> titles) async {
+          for (final s in (await store.page(id))!.live.steps) {
+            if (titles.contains(s.title)) {
+              await (db.update(db.taskTable)
+                    ..where((x) => x.id.equals(s.taskId!)))
+                  .write(TaskTableCompanion(actualCompletedDate: Value(day)));
+            }
+          }
+        }
+
+        await finish(DateTime(2026, 12, 7, 20), ['Gym']); // Call mom slips
+        await BuddyPlans(db, clock: () => now).rollOver(DateTime(2026, 12, 8));
+        await finish(DateTime(2026, 12, 8, 20), ['Gym']); // again
+        await BuddyPlans(db, clock: () => now).rollOver(DateTime(2026, 12, 9));
+        await finish(DateTime(2026, 12, 9, 17), ['Gym', 'Call mom']);
+      });
+      await pump(t, planRoute(id));
+      expect(find.byKey(const ValueKey('plan_progress_card')), findsOneWidget);
+      // 4 of 6 steps over three days; today all done; 1 of 3 days kept.
+      expect(find.text('67%'), findsOneWidget);
+      expect(find.text('1/3'), findsOneWidget);
+      expect(find.text('Call mom slipped 2 times'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('progress_make_nice')));
+      await settle(t);
+      expect(find.text('Call mom is now nice to have'), findsOneWidget);
+      await close(t);
+    });
+
     testWidgets('break a step down, tick a part, edit the parts', (t) async {
       late int gym;
       late String id;
