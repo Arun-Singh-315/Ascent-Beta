@@ -254,6 +254,7 @@
         <package android:name="com.spotify.music" />
         <package android:name="com.ubercab" />
         <package android:name="com.whatsapp" />
+        <package android:name="org.telegram.messenger" />
         <package android:name="com.whatsapp.w4b" />
         <package android:name="com.zeptoconsumerapp" />
         <package android:name="com.zerodha.kite3" />

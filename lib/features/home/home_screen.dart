@@ -13,6 +13,8 @@ import '../../app/theme/surface_tokens.dart';
 import 'package:flutter/rendering.dart'
     show RenderSliverMultiBoxAdaptor, SliverMultiBoxAdaptorParentData;
 import 'package:flutter/material.dart';
+
+import 'widgets/home_continue_row.dart';
 import '../tour/feature_tour.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -498,7 +500,12 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       'wrapup' => entrance(const HomeWrapUpSection()),
       'things' => entrance(const HomeThingsSection()),
       'thoughts' => entrance(const HomeThoughtsSection()),
-      'life' => entrance(const HomeLifeSection()),
+      'life' => entrance(
+        const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [HomeLifeSection(), HomeContinueRow()],
+        ),
+      ),
       'promises' => entrance(const HomePromiseSection()),
       'travel' => entrance(const HomeTravelCard()),
       'checkin'

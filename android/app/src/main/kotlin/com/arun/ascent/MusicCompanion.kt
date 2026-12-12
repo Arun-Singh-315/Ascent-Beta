@@ -15,6 +15,7 @@ import android.service.notification.NotificationListenerService
 class MusicNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: android.service.notification.StatusBarNotification) {
         try { MoneyNotifications.capture(this, sbn) } catch (e: Exception) { }
+        try { MediaHistory.record(this, sbn) } catch (e: Exception) { }
     }
 }
 
@@ -125,6 +126,12 @@ object MusicCompanion {
     }
 
     fun control(context: Context, packageName: String?, action: String?): Boolean {
+        // "Continue" only ever plays the same app's player, never another.
+        if (action == "resume") {
+            val own = sessions(context).firstOrNull { it.packageName == packageName } ?: return false
+            own.transportControls.play()
+            return true
+        }
         val targetPkg = packageName ?: lastPackage
         val controller = sessions(context).firstOrNull { it.packageName == targetPkg }
             ?: sessions(context).firstOrNull() ?: return false

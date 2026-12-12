@@ -31,6 +31,7 @@ class OpenApps {
 final openAppsProvider = Provider<OpenApps>((_) => const OpenApps());
 
 const _youtube = 'com.google.android.youtube';
+const _telegram = 'org.telegram.messenger';
 const _ytMusic = 'com.google.android.apps.youtube.music';
 const _spotify = 'com.spotify.music';
 const _maps = 'com.google.android.apps.maps';
@@ -61,6 +62,10 @@ Future<bool> openThing(
     case ThingActionKind.watch:
     case ThingActionKind.link:
       final yt = uri!.host.contains('youtu');
+      // A Telegram channel opens in Telegram (its web page otherwise).
+      if (uri.host == 't.me' || uri.host == 'telegram.me') {
+        return await apps.view(uri, package: _telegram) || await apps.view(uri);
+      }
       return apps.view(uri, package: yt ? _youtube : null);
     case ThingActionKind.listen:
       if (uri!.scheme == 'spotify') {

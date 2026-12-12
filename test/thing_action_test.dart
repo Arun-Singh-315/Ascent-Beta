@@ -64,6 +64,13 @@ void main() {
     expect(kind('Watch Panchayat on youtube'), ThingActionKind.watch);
   });
 
+  test('a Telegram channel opens in Telegram', () {
+    final a = thingActionFor('Movie night t.me/cinemahub');
+    expect(a?.kind, ThingActionKind.link);
+    expect(a?.uri.toString(), 'https://t.me/cinemahub');
+    expect(thingActionFor('Open Telegram')?.label, 'Open Telegram');
+  });
+
   test('plain to-dos have no action', () {
     for (final t in [
       'Buy milk',
