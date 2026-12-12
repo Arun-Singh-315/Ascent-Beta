@@ -81,6 +81,34 @@ void main() {
       expect(planName('Your evening', day), 'Your evening');
     });
 
+    test(
+      'micro steps live in the step, can fit its length, and undo',
+      () async {
+        final id = await add();
+        final gym = (await store.page(id))!.live.steps.first;
+        final undo = await store.setMicroSteps(
+          id,
+          gym.taskId!,
+          breakDown('Gym', minutes: 60),
+          fit: true,
+        );
+        var step = (await store.page(id))!.live.steps.first;
+        expect(step.micro.first.text, 'Warm-up');
+        expect(step.minutes, 60);
+        // Ticking one is not finishing the step.
+        await store.setMicroSteps(id, gym.taskId!, [
+          step.micro.first.copyWith(done: true),
+          ...step.micro.skip(1),
+        ]);
+        step = (await store.page(id))!.live.steps.first;
+        expect((step.micro.first.done, step.done), (true, false));
+        await undo!();
+        step = (await store.page(id))!.live.steps.first;
+        expect(step.micro, isEmpty);
+        expect(step.minutes, 45);
+      },
+    );
+
     test('a step changes everywhere, and Undo puts it back', () async {
       final id = await add();
       final gym = (await store.page(id))!.live.steps.first;
@@ -338,6 +366,9 @@ void main() {
         step = (await store.page(id))!.live.steps.last.taskId!;
       });
       await pump(t, planRoute(id, step: step));
+      // It scrolls into view first (the page is taller with "Break it down").
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pump(const Duration(milliseconds: 100));
       expect(find.byKey(const ValueKey('spotlight_lit')), findsOneWidget);
       await t.pump(const Duration(seconds: 2));
       await t.pump();
@@ -356,6 +387,41 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
       await settle(t);
       expect(find.text('Call dad'), findsOneWidget);
+      await close(t);
+    });
+
+    testWidgets('break a step down, tick a part, edit the parts', (t) async {
+      late int gym;
+      late String id;
+      await t.runAsync(() async {
+        id = await add();
+        gym = (await store.page(id))!.live.steps.first.taskId!;
+      });
+      await pump(t, planRoute(id));
+      await t.tap(find.byKey(ValueKey('plan_split_$gym')));
+      await settle(t);
+      expect(find.text('Warm-up'), findsOneWidget);
+      expect(find.byKey(ValueKey('plan_split_$gym')), findsNothing);
+
+      await t.tap(find.byKey(ValueKey('plan_part_${gym}_0')));
+      await settle(t);
+      expect(find.text('1 of 5 parts'), findsOneWidget);
+
+      await t.tap(find.byKey(ValueKey('plan_parts_edit_$gym')));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('plan_parts_text')),
+          matching: find.byType(EditableText),
+        ),
+        'Warm-up · 10 min\nSquats · 30 min',
+      );
+      await t.tap(find.byKey(const ValueKey('plan_parts_save')));
+      await t.pump(const Duration(milliseconds: 400));
+      await settle(t);
+      // The tick is kept, and the step grows to fit its parts.
+      expect(find.text('1 of 2 parts'), findsOneWidget);
+      expect(find.textContaining('40 min'), findsWidgets);
       await close(t);
     });
 
