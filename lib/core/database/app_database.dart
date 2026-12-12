@@ -184,7 +184,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 40;
+  int get schemaVersion => 41;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -549,6 +549,10 @@ class AppDatabase extends _$AppDatabase {
         // Rest days: what a day was when it didn't go to plan.
         await createTableSafely(dayStateTable);
         await _createLookupIndexes();
+      }
+      if (from < 41) {
+        // Reminders that repeat (weekly, monthly on a date…).
+        await m.addColumn(reminderTable, reminderTable.repeatRule);
       }
     },
   );

@@ -3,6 +3,8 @@ import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
+
+import '../../../core/reminders/reminder_repeat.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -19,17 +21,6 @@ import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_sheet.dart';
 import '../../../shared/widgets/ascent_switch_row.dart';
-
-enum ReminderRepeatSchedule {
-  none('Never', AppIcons.timerOff),
-  daily7('Daily (7 days)', AppIcons.repeat),
-  daily30('Daily (30 days)', AppIcons.calendarMonth),
-  weekdays('Weekdays (Mon-Fri)', AppIcons.dateRange);
-
-  const ReminderRepeatSchedule(this.label, this.icon);
-  final String label;
-  final IconData icon;
-}
 
 /// The reminder create/edit sheet.
 ///
@@ -73,7 +64,9 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
   late final TextEditingController _titleController;
   late DateTime _scheduledDate;
   late TimeOfDay _scheduledTime;
-  ReminderRepeatSchedule _repeatSchedule = ReminderRepeatSchedule.none;
+
+  /// How it repeats (see reminder_repeat.dart); null for once.
+  late String? _repeat = widget.existing?.repeatRule;
   bool _alarmEnabled = false;
   bool _saving = false;
   String? _alarmInfo;
@@ -85,7 +78,8 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
     _titleController = TextEditingController(
       text: widget.existing?.title ?? widget.initialTitle ?? '',
     );
-    final base = widget.existing?.scheduledAt ??
+    final base =
+        widget.existing?.scheduledAt ??
         (widget.initialDate != null
             ? DateTime(
                 widget.initialDate!.year,
@@ -107,12 +101,12 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
   }
 
   DateTime get _fullScheduledDateTime => DateTime(
-        _scheduledDate.year,
-        _scheduledDate.month,
-        _scheduledDate.day,
-        _scheduledTime.hour,
-        _scheduledTime.minute,
-      );
+    _scheduledDate.year,
+    _scheduledDate.month,
+    _scheduledDate.day,
+    _scheduledTime.hour,
+    _scheduledTime.minute,
+  );
 
   Future<void> _pickDate() async {
     AscentHaptics.selectionClick();
@@ -158,15 +152,28 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
   Future<void> _showRepeatPicker() async {
     AscentHaptics.selectionClick();
     FocusScope.of(context).unfocus();
-    final picked = await showAscentActionMenu<ReminderRepeatSchedule>(
+    final at = _fullScheduledDateTime;
+    final picked = await showAscentActionMenu<String>(
       context: context,
       title: 'Repeat',
       actions: [
-        for (final s in ReminderRepeatSchedule.values)
-          AscentAction(s, s.label, s.icon),
+        const AscentAction('', 'Never', AppIcons.timerOff),
+        for (final k in RepeatKind.values)
+          if (k != RepeatKind.everyDays)
+            AscentAction(
+              ruleFor(k, at),
+              repeatName(ruleFor(k, at))!,
+              k == RepeatKind.monthly
+                  ? AppIcons.calendarMonth
+                  : AppIcons.repeat,
+            ),
+        for (final n in const [2, 3])
+          AscentAction('every:$n', 'Every $n days', AppIcons.repeat),
       ],
     );
-    if (picked != null && mounted) setState(() => _repeatSchedule = picked);
+    if (picked != null && mounted) {
+      setState(() => _repeat = picked.isEmpty ? null : picked);
+    }
   }
 
   Future<void> _save() async {
@@ -190,27 +197,6 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
     try {
       if (isNew) {
         final dates = <DateTime>[finalScheduled];
-        if (_repeatSchedule == ReminderRepeatSchedule.daily7) {
-          for (int i = 1; i < 7; i++) {
-            dates.add(finalScheduled.add(Duration(days: i)));
-          }
-        } else if (_repeatSchedule == ReminderRepeatSchedule.daily30) {
-          for (int i = 1; i < 30; i++) {
-            dates.add(finalScheduled.add(Duration(days: i)));
-          }
-        } else if (_repeatSchedule == ReminderRepeatSchedule.weekdays) {
-          var cursor = finalScheduled.add(const Duration(days: 1));
-          var added = 0;
-          while (added < 19) {
-            if (cursor.weekday >= DateTime.monday &&
-                cursor.weekday <= DateTime.friday) {
-              dates.add(cursor);
-              added++;
-            }
-            cursor = cursor.add(const Duration(days: 1));
-          }
-        }
-
         final insertedIds = <int>[];
         for (final d in dates) {
           final id = await db.reminderDao.insertReminder(
@@ -219,34 +205,36 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
               scheduledAt: d,
               isActive: const drift.Value(true),
               alarmEnabled: drift.Value(_alarmEnabled),
+              repeatRule: drift.Value(_repeat),
             ),
           );
           insertedIds.add(id);
         }
 
-        await ReminderAlertSync.device(db).sync(
-          ids: insertedIds,
-          onlyPending: true,
-        );
+        await ReminderAlertSync.device(
+          db,
+        ).sync(ids: insertedIds, onlyPending: true);
 
         if (insertedIds.isNotEmpty) {
-          resultReminder =
-              await db.reminderDao.getReminderById(insertedIds.first);
+          resultReminder = await db.reminderDao.getReminderById(
+            insertedIds.first,
+          );
         }
       } else {
         final existing = widget.existing!;
-        await (db.update(db.reminderTable)..where((r) => r.id.equals(existing.id)))
-            .write(
+        await (db.update(
+          db.reminderTable,
+        )..where((r) => r.id.equals(existing.id))).write(
           ReminderTableCompanion(
             title: drift.Value(title),
             scheduledAt: drift.Value(finalScheduled),
             alarmEnabled: drift.Value(_alarmEnabled),
+            repeatRule: drift.Value(_repeat),
           ),
         );
-        await ReminderAlertSync.device(db).sync(
-          ids: [existing.id],
-          onlyPending: true,
-        );
+        await ReminderAlertSync.device(
+          db,
+        ).sync(ids: [existing.id], onlyPending: true);
         resultReminder = await db.reminderDao.getReminderById(existing.id);
       }
 
@@ -279,9 +267,7 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
   Widget build(BuildContext context) {
     final g = context.glass;
     final isNew = widget.existing == null;
-    final repeatValue = _repeatSchedule == ReminderRepeatSchedule.none
-        ? 'Never'
-        : _repeatSchedule.label;
+    final repeatValue = repeatName(_repeat) ?? 'Never';
     return SingleChildScrollView(
       key: const ValueKey('ios_reminder_scroll'),
       primary: true,
@@ -361,13 +347,13 @@ class _IOSReminderDialogState extends ConsumerState<_IOSReminderDialog> {
                 value: _scheduledTime.format(context),
                 onTap: _pickTime,
               ),
-              if (isNew)
-                _GroupRow(
-                  icon: AppIcons.repeat,
-                  label: 'Repeat',
-                  value: repeatValue,
-                  onTap: _showRepeatPicker,
-                ),
+              _GroupRow(
+                key: const ValueKey('reminder_repeat'),
+                icon: AppIcons.repeat,
+                label: 'Repeat',
+                value: repeatValue,
+                onTap: _showRepeatPicker,
+              ),
             ],
           ),
           const SizedBox(height: AppSpace.s16),
@@ -432,6 +418,7 @@ class _Group extends StatelessWidget {
 
 class _GroupRow extends StatelessWidget {
   const _GroupRow({
+    super.key,
     required this.icon,
     required this.label,
     required this.value,

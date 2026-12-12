@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../buddy/buddy_plans.dart';
 import '../buddy/plan_days.dart';
+import '../services/reminder_actions.dart';
+import 'reminder_alert_sync.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../buddy/buddy_check_ins.dart';
 import '../database/app_database.dart';
@@ -35,6 +37,9 @@ final thingsCheckInsProvider = Provider<void>((ref) {
         // Plans of many days make today's steps (once a day; cheap after).
         try {
           await BuddyPlans(db).rollOver(DateTime.now());
+          if (await rollRepeatingReminders(db, DateTime.now()) > 0) {
+            await ReminderAlertSync.device(db).sync(onlyPending: true);
+          }
         } catch (_) {
           // A plan that can't roll over shouldn't stop the reminders.
         }
