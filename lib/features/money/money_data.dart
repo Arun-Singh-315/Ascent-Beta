@@ -108,8 +108,17 @@ class MoneyOverview {
     required this.bars,
     required this.barLabels,
     required this.current,
+    this.prevBars = const [],
+    this.today = 0,
     this.budgetMinor,
   });
+
+  /// Spending per bucket in the whole previous period (as many buckets as
+  /// it had), for the dashed line.
+  final List<int> prevBars;
+
+  /// The bucket today falls in.
+  final int today;
   final MoneyRange range;
   final FinSummary now, prev;
 
@@ -168,9 +177,42 @@ class MoneyOverview {
       if (l.kind.isSpending) bars[i] += l.amountMinor;
       if (l.kind.reducesSpending) bars[i] -= l.amountMinor;
     }
+    final pn = switch (p) {
+      MoneyPeriod.week => 7,
+      MoneyPeriod.month => DateTime(r.from.year, r.from.month, 0).day,
+      MoneyPeriod.year => 12,
+    };
+    final prevBars = List<int>.filled(pn, 0);
+    for (final l in lines) {
+      if (l.currency != 'INR' ||
+          l.at.isBefore(r.prevFrom) ||
+          !l.at.isBefore(r.from)) {
+        continue;
+      }
+      final i = switch (p) {
+        MoneyPeriod.week => l.at.weekday - 1,
+        MoneyPeriod.month => l.at.day - 1,
+        MoneyPeriod.year => l.at.month - 1,
+      };
+      if (l.kind.isSpending) prevBars[i] += l.amountMinor;
+      if (l.kind.reducesSpending) prevBars[i] -= l.amountMinor;
+    }
     for (var i = 0; i < n; i++) {
       if (bars[i] < 0) bars[i] = 0;
     }
+    for (var i = 0; i < pn; i++) {
+      if (prevBars[i] < 0) prevBars[i] = 0;
+    }
+    final clock = DateTime.now();
+    final today = clock.isBefore(r.from)
+        ? 0
+        : !clock.isBefore(r.to)
+        ? n - 1
+        : switch (p) {
+            MoneyPeriod.week => clock.weekday - 1,
+            MoneyPeriod.month => clock.day - 1,
+            MoneyPeriod.year => clock.month - 1,
+          };
     final labels = switch (p) {
       MoneyPeriod.week => const ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
       MoneyPeriod.month => [for (var d = 1; d <= n; d++) '$d'],
@@ -187,6 +229,8 @@ class MoneyOverview {
       now: now,
       prev: prev,
       bars: bars,
+      prevBars: prevBars,
+      today: today,
       barLabels: labels,
       current: [
         for (final t in all)
@@ -281,4 +325,18 @@ List<Recurring> detectRecurring(List<FinanceTransaction> txns, DateTime now) {
   }
   out.sort((a, b) => a.next.compareTo(b.next));
   return out;
+}
+
+/// Running totals of [bars]: what had gone out by the end of each bucket.
+List<int> runningTotal(List<int> bars) {
+  var sum = 0;
+  return [for (final b in bars) sum += b];
+}
+
+/// Where spending is heading by the end of the period, at the pace so far
+/// ([spent] over [done] of [total] buckets). Null too early to say (under a
+/// fifth of the period, or nothing spent).
+int? projectedSpend(int spent, int done, int total) {
+  if (spent <= 0 || total <= 0 || done * 5 < total) return null;
+  return (spent * total / done).round();
 }
