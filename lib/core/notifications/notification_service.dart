@@ -10,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../buddy/plan_alert_actions.dart';
 import 'boost_notification_copy.dart';
 import 'medicine_actions.dart';
+import 'water_alerts.dart';
 import 'notification_presentation.dart';
 import 'reminder_alarm_bridge.dart';
 import '../../app/theme/color_tokens.dart';
@@ -34,6 +35,10 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
       notificationResponse.actionId!,
       notificationResponse.payload,
     );
+  } else if (notificationResponse.actionId == 'water_250' ||
+      notificationResponse.actionId == 'water_500') {
+    // Ascent is closed: log the water right here.
+    logWaterWhileClosed(notificationResponse.actionId!);
   } else if (isMedicineAction(notificationResponse.actionId ?? '')) {
     // Ascent is closed: answer the dose right here.
     applyMedicineActionWhileClosed(
@@ -1324,7 +1329,7 @@ class NotificationService {
       }
     }
 
-    const title = '💧 Stay Hydrated';
+    const title = 'Time for some water';
     final body =
         customMessage ??
         'Take a sip of water to keep your mind clear and your energy high.';

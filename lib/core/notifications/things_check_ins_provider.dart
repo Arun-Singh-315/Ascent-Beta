@@ -7,6 +7,7 @@ import '../buddy/buddy_plans.dart';
 import '../buddy/plan_days.dart';
 import '../services/reminder_actions.dart';
 import 'reminder_alert_sync.dart';
+import 'water_alerts.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../buddy/buddy_check_ins.dart';
 import '../database/app_database.dart';
@@ -37,6 +38,7 @@ final thingsCheckInsProvider = Provider<void>((ref) {
         // Plans of many days make today's steps (once a day; cheap after).
         try {
           await BuddyPlans(db).rollOver(DateTime.now());
+          await WaterAlertSync(db, service: service).sync();
           if (await rollRepeatingReminders(db, DateTime.now()) > 0) {
             await ReminderAlertSync.device(db).sync(onlyPending: true);
           }
@@ -194,6 +196,7 @@ final thingsCheckInsProvider = Provider<void>((ref) {
       .watch()
       .listen((_) => refresh());
   final plans = db.select(db.buddyPlanTable).watch().listen((_) => refresh());
+  final water = db.select(db.waterLogTable).watch().listen((_) => refresh());
   final rest = db.select(db.dayStateTable).watch().listen((_) => refresh());
   final sessions = db
       .select(db.timeSessionTable)
@@ -214,6 +217,7 @@ final thingsCheckInsProvider = Provider<void>((ref) {
     unawaited(followUps.cancel());
     unawaited(reminders.cancel());
     unawaited(plans.cancel());
+    unawaited(water.cancel());
     unawaited(rest.cancel());
     unawaited(sessions.cancel());
   });
