@@ -173,6 +173,7 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 ### 5.1b Money — reasons to use it (Dec 2026)
 
 - The summary shows **Saved** (income − spent, green) or **Over by** instead of a signed "Net".
+- **Coming up** (pure `upcomingPayments`): repeating payments due within 10 days, as subscriptions ("Netflix · ₹649, Renews in 3 days"), SIPs and other savings ("SIP · Axis Bluechip", from the Investments category or words like SIP, mutual fund, Groww), and bills, with what SIPs come to a month. **Remind me** adds a reminder that repeats with the payment (monthly on its date, or weekly).
 - **Ways to save** (pure `moneyTips`, at most three, biggest first, only when there is one): food out this week and what cooking two of those at home keeps; what repeating payments cost a month and the one to drop; the category up most on the same days last time. Each opens the payments it is about. With tips showing, the whole Money page scrolls.
 
 ### 5.2 Things Hub — the planning hero

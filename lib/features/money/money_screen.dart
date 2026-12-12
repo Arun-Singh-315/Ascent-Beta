@@ -1,5 +1,9 @@
 import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
+import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../core/reminders/reminder_repeat.dart';
+import '../../core/notifications/reminder_alert_sync.dart';
+import 'package:drift/drift.dart' as drift;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -76,6 +80,8 @@ class MoneyScreen extends ConsumerWidget {
       body: LayoutBuilder(
         builder: (context, box) {
           final tips = moneyTips(txns, DateTime.now(), overview: o);
+          final upcoming = upcomingPayments(txns, DateTime.now());
+          final saving = monthlySaving(txns, DateTime.now());
           final top = <Widget>[
             AscentSegmentedControl<MoneyPeriod>(
               key: const ValueKey('money_period'),
@@ -94,6 +100,10 @@ class MoneyScreen extends ConsumerWidget {
             _Hero(o: o, period: period),
             const SizedBox(height: 12),
             const _Shortcuts(),
+            if (upcoming.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _ComingUp(upcoming: upcoming, savingMinor: saving),
+            ],
             if (tips.isNotEmpty) ...[
               const SizedBox(height: 12),
               _Tips(tips: tips),
@@ -132,6 +142,7 @@ class MoneyScreen extends ConsumerWidget {
           // whole page scrolls instead.
           final roomy =
               tips.isEmpty &&
+              upcoming.isEmpty &&
               box.maxHeight >= 640 &&
               MediaQuery.textScalerOf(context).scale(1) < 1.4;
           final card = _MoneyLists(o: o, fill: roomy);
@@ -834,6 +845,115 @@ class _Tips extends StatelessWidget {
                         : MoneyTransactionsScreen(category: tip.category),
                   );
                 },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Repeating payments due in the next ten days, each with "Remind me"
+/// (a reminder that repeats with it), and what SIPs come to a month.
+class _ComingUp extends ConsumerWidget {
+  const _ComingUp({required this.upcoming, required this.savingMinor});
+  final List<Upcoming> upcoming;
+  final int savingMinor;
+
+  Future<void> _remind(BuildContext context, WidgetRef ref, Upcoming u) async {
+    final db = ref.read(databaseProvider);
+    final p = u.payment;
+    final title = u.kind == PaymentKind.sip
+        ? 'SIP: ${p.title} ${money(p.amountMinor)}'
+        : 'Pay ${p.title} ${money(p.amountMinor)}';
+    final existing = await (db.select(
+      db.reminderTable,
+    )..where((r) => r.title.equals(title) & r.isActive.equals(true))).get();
+    if (!context.mounted) return;
+    if (existing.isNotEmpty) {
+      AscentSnackBar.show(context, message: 'Already reminding you');
+      return;
+    }
+    final now = DateTime.now();
+    var at = DateTime(u.on.year, u.on.month, u.on.day, 10);
+    if (!at.isAfter(now)) at = now.add(const Duration(hours: 1));
+    final rule = switch (p.everyDays) {
+      7 => 'weekly:${u.on.weekday}',
+      30 => 'monthly:${u.on.day}',
+      _ => null,
+    };
+    final id = await db.reminderDao.insertReminder(
+      ReminderTableCompanion.insert(
+        title: title,
+        scheduledAt: at,
+        alertSyncPending: const drift.Value(true),
+        repeatRule: drift.Value(rule),
+      ),
+    );
+    try {
+      await ReminderAlertSync.device(db).sync(ids: [id], onlyPending: true);
+    } catch (_) {}
+    if (!context.mounted) return;
+    AscentSnackBar.undo(
+      context,
+      message: rule == null
+          ? 'I’ll remind you on the day'
+          : 'I’ll remind you ${repeatName(rule)!.toLowerCase()}',
+      onUndo: () => db.reminderDao.deleteReminder(id),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Coming up',
+                  style: AscentTextStyles.label.copyWith(
+                    color: t.labelSecondary,
+                  ),
+                ),
+              ),
+              if (savingMinor > 0)
+                Text(
+                  'SIPs ${money(savingMinor)} a month',
+                  key: const ValueKey('money_sips'),
+                  style: AscentTextStyles.meta.copyWith(color: t.success),
+                ),
+            ],
+          ),
+        ),
+        GroupedList(
+          key: const ValueKey('money_coming_up'),
+          rows: [
+            for (final u in upcoming.take(4))
+              GroupedRow(
+                key: ValueKey('money_upcoming_${u.payment.title}'),
+                leading: GroupedRow.tile(context, switch (u.kind) {
+                  PaymentKind.sip => AppIcons.savings,
+                  PaymentKind.subscription => AppIcons.playCircleOutline,
+                  PaymentKind.bill => AppIcons.repeat,
+                }, color: u.kind == PaymentKind.sip ? t.success : t.money),
+                title:
+                    '${u.kind == PaymentKind.sip ? 'SIP · ' : ''}${u.payment.title} · ${money(u.payment.amountMinor)}',
+                subtitle: upcomingWhen(u),
+                trailing: AscentButton.ghost(
+                  key: ValueKey('money_remind_${u.payment.title}'),
+                  compact: true,
+                  label: 'Remind me',
+                  onPressed: () => _remind(context, ref, u),
+                ),
+                onTap: () => pushMoney(
+                  context,
+                  MoneyTransactionsScreen(search: u.payment.title),
+                ),
               ),
           ],
         ),

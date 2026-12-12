@@ -72,4 +72,31 @@ void main() {
     final tips = moneyTips(txns, now, overview: o);
     expect(tips.single.title, 'Shopping up ₹1,000');
   });
+
+  test('coming up: subscriptions, SIPs and bills due soon', () async {
+    for (final m in [9, 10, 11]) {
+      await pay(
+        'Netflix',
+        649,
+        DateTime(2026, m, 15),
+        FinCategory.subscriptions,
+      );
+      await pay(
+        'Axis Bluechip SIP',
+        2000,
+        DateTime(2026, m, 20),
+        FinCategory.investments,
+      );
+      await pay('Electricity', 1200, DateTime(2026, m, 2), FinCategory.bills);
+    }
+    final up = upcomingPayments(await all(), DateTime(2026, 12, 12));
+    expect(
+      [for (final u in up) u.payment.title],
+      ['Netflix', 'Axis Bluechip SIP'],
+    );
+    expect(up.first.kind, PaymentKind.subscription);
+    expect(upcomingWhen(up.first), 'Renews in 3 days');
+    expect(up.last.kind, PaymentKind.sip);
+    expect(monthlySaving(await all(), DateTime(2026, 12, 12)), 200000);
+  });
 }
