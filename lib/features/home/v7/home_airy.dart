@@ -110,8 +110,6 @@ List<HomeAppShortcut> homeAppShortcuts(
 class HomeAppRow extends ConsumerWidget {
   const HomeAppRow({super.key});
 
-  static const _minItem = 68.0;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
@@ -121,39 +119,39 @@ class HomeAppRow extends ConsumerWidget {
       dark: Theme.of(context).brightness == Brightness.dark,
     );
     if (items.isEmpty) return const SizedBox.shrink();
-    return LayoutBuilder(
-      builder: (context, box) {
-        final fits = items.length * _minItem <= box.maxWidth;
-        final width = fits ? box.maxWidth / items.length : _minItem;
-        final row = Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final s in items)
-              SizedBox(
-                width: width,
-                child: _AppIcon(shortcut: s),
-              ),
-          ],
-        );
-        return KeyedSubtree(
-          key: const ValueKey('home_apps'),
-          child: fits
-              ? row
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  clipBehavior: Clip.none,
-                  child: row,
+    // One thin-bordered strip; every feature fits across, icons shrink to
+    // make room (never a sideways scroll).
+    return Container(
+      key: const ValueKey('home_apps'),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: t.label.withValues(alpha: .14)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final width = box.maxWidth / items.length;
+          final icon = (width - 18).clamp(26.0, 38.0);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final s in items)
+                SizedBox(
+                  width: width,
+                  child: _AppIcon(shortcut: s, size: icon),
                 ),
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 }
 
 class _AppIcon extends StatelessWidget {
-  const _AppIcon({required this.shortcut});
+  const _AppIcon({required this.shortcut, this.size = 52});
   final HomeAppShortcut shortcut;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -172,16 +170,15 @@ class _AppIcon extends StatelessWidget {
         child: AscentPressFeedback(
           child: Column(
             children: [
-              AppIcon3D(icon: shortcut.icon, color: shortcut.color),
-              const SizedBox(height: 7),
+              AppIcon3D(icon: shortcut.icon, color: shortcut.color, size: size),
+              const SizedBox(height: 5),
               Text(
                 shortcut.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: AscentTextStyles.meta.copyWith(
+                style: AscentTextStyles.caption.copyWith(
                   color: t.labelSecondary,
-                  fontSize: 12,
                 ),
               ),
             ],
@@ -288,22 +285,16 @@ class AppIcon3D extends StatelessWidget {
   }
 }
 
-/// The top of Home, in one bordered white-gradient card (the user's call,
-/// Dec 2026): "Good evening, Arun", what to do now with its one main
-/// button, any rituals, then three numbers (left today, water, spent) that
-/// each open their screen. Nothing floats loose on the page.
-class HomeNowPanel extends ConsumerWidget {
-  const HomeNowPanel({super.key, this.name = ''});
-  final String name;
+/// The top card of Home (the user's call, Dec 2026): what to do now with
+/// its one main button, any rituals, then three numbers (left today,
+/// water, spent) that each open their screen. The hello and your name sit
+/// above it, under the date.
+class HomeNowPanel extends StatelessWidget {
+  const HomeNowPanel({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final t = context.tokens;
-    final period = ref.watch(homePeriodProvider);
-    final first = name.trim().split(RegExp(r'\s+')).first;
-    final who = first.isEmpty
-        ? ''
-        : ', ${first[0].toUpperCase()}${first.substring(1)}';
     return Container(
       key: const ValueKey('home_now_panel'),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
@@ -311,15 +302,6 @@ class HomeNowPanel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              '${greetingFor(period)}$who',
-              key: const ValueKey('home_headline'),
-              style: AscentTextStyles.hello.copyWith(color: t.labelSecondary),
-            ),
-          ),
-          const SizedBox(height: 6),
           const HomeNowCard(bare: true),
           const HomeRitualRow(),
           const SizedBox(height: 12),
