@@ -24,8 +24,11 @@ final buddyPulseProvider = FutureProvider.autoDispose<BuddyPulse>(
 /// Undo. [onPlan] asks the buddy to plan the day; without it the button
 /// opens Things.
 class BuddyPulseCard extends ConsumerWidget {
-  const BuddyPulseCard({super.key, this.onPlan});
+  const BuddyPulseCard({super.key, this.onPlan, this.quietWhenEmpty = false});
   final VoidCallback? onPlan;
+
+  /// Shows nothing when there is nothing to nudge about.
+  final bool quietWhenEmpty;
 
   static IconData _icon(NudgeKind k) => switch (k) {
     NudgeKind.followUp => AppIcons.checklist,
@@ -50,6 +53,9 @@ class BuddyPulseCard extends ConsumerWidget {
     final pulse = ref.watch(buddyPulseProvider).value;
     if (pulse == null) return const SizedBox.shrink();
     final nudges = nudgesFor(pulse);
+    if (quietWhenEmpty && nudges.every((n) => n.kind == NudgeKind.empty)) {
+      return const SizedBox.shrink();
+    }
     return Container(
       key: const ValueKey('buddy_pulse'),
       margin: const EdgeInsets.only(top: 8, bottom: 4),

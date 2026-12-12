@@ -32,6 +32,7 @@ import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/live_rotator.dart';
 import 'buddy_look.dart';
@@ -351,6 +352,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
                     turns: _session.turns,
                     scroll: _scroll,
                     onPick: _startLocal,
+                    onSay: _phoneSay,
                     onConnect: () => setState(() => _showConnect = true),
                   ),
                 ),
@@ -623,7 +625,8 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
     final latest = _latestPlan(turns);
     final last = turns.isEmpty ? null : turns.last;
     final children = <Widget>[
-      BuddyPulseCard(onPlan: () => _send(c, 'Plan my day')),
+      if (turns.isNotEmpty)
+        BuddyPulseCard(onPlan: () => _send(c, 'Plan my day')),
       if (turns.isEmpty) _Welcome(name: name, onPick: (p) => _send(c, p)),
       for (final turn in turns)
         switch (turn.role) {
@@ -716,12 +719,16 @@ class _PhoneWelcome extends StatelessWidget {
     required this.turns,
     required this.scroll,
     required this.onPick,
+    required this.onSay,
     required this.onConnect,
   });
   final String name;
   final List<BuddyTurn> turns;
   final ScrollController scroll;
   final ValueChanged<String> onPick;
+
+  /// Says something that isn't a plan (a question about today).
+  final ValueChanged<String> onSay;
   final VoidCallback onConnect;
 
   static const _starters = [
@@ -730,56 +737,71 @@ class _PhoneWelcome extends StatelessWidget {
     (AppIcons.calendarToday, 'Plan tomorrow'),
   ];
 
+  /// The plan that fits the hour comes first: the day in the morning,
+  /// the evening later on, tomorrow at night.
+  static List<(IconData, String)> _byHour(int h) {
+    final first = h >= 5 && h < 12
+        ? 0
+        : h >= 12 && h < 20
+        ? 1
+        : 2;
+    return [
+      _starters[first],
+      for (final (i, x) in _starters.indexed)
+        if (i != first) x,
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return ListView(
-      key: const ValueKey('buddy_phone_welcome'),
-      controller: scroll,
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [
-        BuddyPulseCard(onPlan: () => onPick('Plan my day')),
-        const SizedBox(height: 12),
-        Text(
-          'Hey, I’m $name.',
-          style: AscentTextStyles.greeting.copyWith(color: t.label),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Tell me what has to happen and I’ll fit it into your free time, '
-          'or just say what to add: “call mom at 6”, “spent 250 on lunch”. '
-          'This works right here on your phone, even offline.',
-          style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
-        ),
-        const _RecordStrip(),
-        const SizedBox(height: 16),
-        for (final (icon, label) in _starters)
-          _Starter(icon: icon, label: label, onTap: () => onPick(label)),
-        const BuddyHowItWorks(),
-        const SizedBox(height: 16),
-        Text(
-          'Want me to also chat, remember things and plan whole weeks? '
-          'Connect your Claude key.',
-          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AscentButton.ghost(
-            key: const ValueKey('buddy_connect_open'),
-            compact: true,
-            icon: AppIcons.key,
-            label: 'Connect Claude',
-            onPressed: onConnect,
+    return LayoutBuilder(
+      builder: (context, box) => ListView(
+        key: const ValueKey('buddy_phone_welcome'),
+        controller: scroll,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          ConstrainedBox(
+            // Alone, the hello sits in the middle, like a fresh chat.
+            constraints: BoxConstraints(
+              minHeight: turns.isEmpty ? box.maxHeight - 40 : 0,
+            ),
+            child: _Hello(
+              name: name,
+              starters: [
+                for (final (icon, label) in _byHour(DateTime.now().hour))
+                  (icon, label, () => onPick(label)),
+                (
+                  AppIcons.checklist,
+                  'What’s left today?',
+                  () => onSay('What’s left today?'),
+                ),
+              ],
+              footer: AscentButton.ghost(
+                key: const ValueKey('buddy_connect_open'),
+                compact: true,
+                icon: AppIcons.key,
+                label: 'Add chat and memory with Claude',
+                onPressed: onConnect,
+              ),
+            ),
           ),
-        ),
-        for (final turn in turns)
-          turn.role == 'user'
-              ? _UserBubble(text: turn.text)
-              : _Reply(text: turn.text),
-      ],
+          for (final turn in turns)
+            turn.role == 'user'
+                ? _UserBubble(text: turn.text)
+                : _Reply(text: turn.text),
+          if (turns.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Plans, questions or “call mom at 6”: just type below.',
+                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -941,31 +963,119 @@ class _Welcome extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 24, bottom: 8),
+    child: _Hello(
+      name: name,
+      starters: [
+        for (final (icon, label) in _starters)
+          (icon, label, () => onPick(label)),
+      ],
+    ),
+  );
+}
+
+/// The person's name, read once for the hello (a one-off read, so
+/// closing Buddy leaves no live query behind).
+final _helloNameProvider = FutureProvider.autoDispose<String>(
+  (ref) async =>
+      (await ref.watch(userProfileDaoProvider).getProfile())?.name ?? '',
+);
+
+/// The first thing Buddy shows, calm like a fresh chat: its mark, a
+/// greeting by name, one question, four starters in a grid, how it
+/// works in one line, and the record when there is one.
+class _Hello extends ConsumerWidget {
+  const _Hello({required this.name, required this.starters, this.footer});
+  final String name;
+  final List<(IconData, String, VoidCallback)> starters;
+  final Widget? footer;
+
+  static String _greeting(int h) => h >= 5 && h < 12
+      ? 'Good morning'
+      : h >= 12 && h < 17
+      ? 'Good afternoon'
+      : h >= 17 && h < 21
+      ? 'Good evening'
+      : 'Hi';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
-    return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Hey, I’m $name.',
-            style: AscentTextStyles.greeting.copyWith(color: t.label),
+    final who = (ref.watch(_helloNameProvider).value ?? '')
+        .trim()
+        .split(' ')
+        .first;
+    final first = who.isEmpty
+        ? ''
+        : '${who[0].toUpperCase()}${who.substring(1)}';
+    final hello = _greeting(DateTime.now().hour);
+    return Column(
+      key: const ValueKey('buddy_hello'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const BuddyPulseCard(quietWhenEmpty: true),
+        const SizedBox(height: 20),
+        const Center(child: BuddyMark(size: 52)),
+        const SizedBox(height: 16),
+        Text(
+          first.isEmpty ? '$hello.' : '$hello, $first.',
+          textAlign: TextAlign.center,
+          style: AscentTextStyles.greeting.copyWith(color: t.label),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'What should we plan?',
+          textAlign: TextAlign.center,
+          style: AscentTextStyles.section.copyWith(
+            color: t.labelSecondary,
+            fontWeight: FontWeight.w500,
           ),
-          const SizedBox(height: 6),
-          Text(
-            'I can see your things, reminders, medicine, water, focus, money '
-            'and trips. Tell me about your routine and goals and I’ll plan '
-            'around them.',
-            style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
+        ),
+        const SizedBox(height: 6),
+        Center(
+          child: AscentButton.ghost(
+            key: const ValueKey('buddy_how'),
+            compact: true,
+            label: 'Tell me · I shape it · You add it',
+            icon: AppIcons.infoOutline,
+            tooltip: 'How planning with $name works',
+            onPressed: () => showAscentSheet<void>(
+              context: context,
+              builder: (_) => const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: BuddyHowItWorks(),
+              ),
+            ),
           ),
-          const _RecordStrip(),
-          const SizedBox(height: 16),
-          for (final (icon, label) in _starters)
-            _Starter(icon: icon, label: label, onTap: () => onPick(label)),
-          const BuddyHowItWorks(),
+        ),
+        const SizedBox(height: 20),
+        LayoutBuilder(
+          builder: (context, box) {
+            final two =
+                box.maxWidth >= 300 &&
+                MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+            final w = two ? (box.maxWidth - 10) / 2 : box.maxWidth;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final (icon, label, onTap) in starters)
+                  SizedBox(
+                    width: w,
+                    child: _Starter(icon: icon, label: label, onTap: onTap),
+                  ),
+              ],
+            );
+          },
+        ),
+        const _RecordStrip(),
+        if (footer != null) ...[
+          const SizedBox(height: 12),
+          Center(child: footer!),
         ],
-      ),
+      ],
     );
   }
 }
@@ -1152,35 +1262,37 @@ class _Starter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: t.surface,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: t.separator),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: ValueKey('buddy_start_$label'),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                children: [
-                  Icon(icon, size: 20, color: t.action),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: AscentTextStyles.row.copyWith(color: t.label),
-                    ),
+    return Material(
+      color: t.surface,
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: t.separator),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: ValueKey('buddy_start_$label'),
+        onTap: () {
+          AscentHaptics.selectionClick();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 84),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Icon(icon, size: 20, color: t.action),
+                const SizedBox(height: 10),
+                Text(
+                  label,
+                  style: AscentTextStyles.label.copyWith(
+                    color: t.label,
+                    fontWeight: FontWeight.w500,
                   ),
-                  Icon(AppIcons.arrowForward, size: 18, color: t.action),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
