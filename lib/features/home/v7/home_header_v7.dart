@@ -27,8 +27,6 @@ class HomeMasthead extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final period = ref.watch(homePeriodProvider);
-    final total = ref.watch(homeTodayListProvider.select((l) => l.total));
-    final done = ref.watch(homeTodayListProvider.select((l) => l.done));
     final first = name.trim().split(RegExp(r'\s+')).first;
     final big = first.isEmpty
         ? 'Your day'
@@ -51,43 +49,48 @@ class HomeMasthead extends ConsumerWidget {
                 flex: 3,
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: TourTarget(
-                    id: 'home_date',
-                    child: _DateChip(total: total, done: done),
-                  ),
+                  child: const TourTarget(id: 'home_date', child: _DateChip()),
                 ),
               ),
-              // Shrinks before the date chip does on a narrow phone.
-              const Flexible(child: _WeatherWord()),
-              const SizedBox(width: 2),
               const _ThemeToggle(),
               const SizedBox(width: 6),
               _Avatar(initial: first.isEmpty ? null : first[0].toUpperCase()),
             ],
           ),
           const SizedBox(height: 12),
-          Semantics(
-            header: true,
-            // A quiet hello, then your name, large. Nothing else.
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '${greetingFor(period)}\n',
-                    style: AscentTextStyles.hello.copyWith(
-                      color: t.labelSecondary,
-                      fontSize: 15,
-                      height: 1.5,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  // A quiet hello, then your name, large.
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${greetingFor(period)}\n',
+                          style: AscentTextStyles.hello.copyWith(
+                            color: t.labelSecondary,
+                            fontSize: 15,
+                            height: 1.5,
+                          ),
+                        ),
+                        TextSpan(
+                          text: big,
+                          style: AscentTextStyles.greeting.copyWith(
+                            color: t.label,
+                          ),
+                        ),
+                      ],
                     ),
+                    key: const ValueKey('home_headline'),
                   ),
-                  TextSpan(
-                    text: big,
-                    style: AscentTextStyles.greeting.copyWith(color: t.label),
-                  ),
-                ],
+                ),
               ),
-              key: const ValueKey('home_headline'),
-            ),
+              // The weather sits with the hello, where it has room.
+              const _WeatherWord(),
+            ],
           ),
         ],
       ),
@@ -514,19 +517,13 @@ class _Pill extends StatelessWidget {
 
 /// "Mon 30 Nov · 6 things" with a calendar mark: opens Your days.
 class _DateChip extends StatelessWidget {
-  const _DateChip({required this.total, required this.done});
-  final int total, done;
+  const _DateChip();
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final label = [
-      DateFormat('EEE d MMM').format(DateTime.now()),
-      if (total > 0 && done > 0)
-        '$done of $total done'
-      else if (total > 0)
-        '$total ${total == 1 ? 'thing' : 'things'}',
-    ].join(' · ');
+    // Just the date: how the day is going is one tap away (Your days).
+    final label = DateFormat('EEE d MMM').format(DateTime.now());
     return Semantics(
       button: true,
       label: 'Open your calendar, $label',
@@ -552,10 +549,7 @@ class _DateChip extends StatelessWidget {
                 builder: (context, box) => Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (total == 0)
-                      Icon(AppIcons.calendarMonth, size: 16, color: t.action)
-                    else
-                      DayRing(done: done, total: total),
+                    Icon(AppIcons.calendarMonth, size: 16, color: t.action),
                     // Very tight (narrow phone, huge text): the icon alone.
                     if (box.maxWidth >= 72) ...[
                       const SizedBox(width: 6),
@@ -582,66 +576,4 @@ class _DateChip extends StatelessWidget {
   }
 }
 
-/// Today's things done, as a small ring in the date chip. It fills with a
-/// little overshoot when something gets done and turns green with a check
-/// once everything is (instant under reduce-motion).
-class DayRing extends StatelessWidget {
-  const DayRing({super.key, required this.done, required this.total});
-  final int done, total;
 
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final share = total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
-    final complete = total > 0 && done >= total;
-    final color = complete ? t.success : t.action;
-    final still = MediaQuery.disableAnimationsOf(context);
-    return TweenAnimationBuilder<double>(
-      key: const ValueKey('home_day_ring'),
-      tween: Tween(end: share),
-      duration: still ? Duration.zero : const Duration(milliseconds: 650),
-      curve: Curves.easeOutBack,
-      builder: (context, p, _) => SizedBox.square(
-        dimension: 18,
-        child: CustomPaint(
-          painter: _DayRingPainter(
-            p.clamp(0.0, 1.0),
-            color,
-            t.action.withValues(alpha: .22),
-          ),
-          child: complete ? Icon(AppIcons.check, size: 11, color: color) : null,
-        ),
-      ),
-    );
-  }
-}
-
-class _DayRingPainter extends CustomPainter {
-  _DayRingPainter(this.progress, this.color, this.track);
-  final double progress;
-  final Color color, track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 2.5;
-    final rect = (Offset.zero & size).deflate(stroke / 2);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(rect, 0, 6.2832, false, paint..color = track);
-    if (progress > 0) {
-      canvas.drawArc(
-        rect,
-        -1.5708,
-        6.2832 * progress,
-        false,
-        paint..color = color,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DayRingPainter old) =>
-      old.progress != progress || old.color != color || old.track != track;
-}
