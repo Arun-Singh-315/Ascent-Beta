@@ -15,7 +15,6 @@ import '../../../core/providers/database_provider.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_icon.dart';
-import '../../../shared/widgets/ascent_press_feedback.dart';
 import '../../../shared/widgets/live_rotator.dart';
 import '../model/home_day_provider.dart';
 import '../widgets/home_now_card.dart';
@@ -119,11 +118,11 @@ class HomeAppRow extends ConsumerWidget {
       dark: Theme.of(context).brightness == Brightness.dark,
     );
     if (items.isEmpty) return const SizedBox.shrink();
-    // One thin-bordered strip; every feature fits across, icons shrink to
-    // make room (never a sideways scroll).
+    // One thin-bordered strip of plain dark icons; every feature fits
+    // across (never a sideways scroll).
     return Container(
       key: const ValueKey('home_apps'),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: t.label.withValues(alpha: .14)),
@@ -131,14 +130,12 @@ class HomeAppRow extends ConsumerWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           final width = box.maxWidth / items.length;
-          final icon = (width - 18).clamp(26.0, 38.0);
           return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final s in items)
                 SizedBox(
                   width: width,
-                  child: _AppIcon(shortcut: s, size: icon),
+                  child: _AppIcon(shortcut: s),
                 ),
             ],
           );
@@ -149,39 +146,30 @@ class HomeAppRow extends ConsumerWidget {
 }
 
 class _AppIcon extends StatelessWidget {
-  const _AppIcon({required this.shortcut, this.size = 52});
+  const _AppIcon({required this.shortcut});
   final HomeAppShortcut shortcut;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Semantics(
-      button: true,
-      label: shortcut.label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: ValueKey('home_app_${shortcut.id}'),
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          AscentHaptics.selectionClick();
-          context.open(shortcut.route);
-        },
-        child: AscentPressFeedback(
-          child: Column(
-            children: [
-              AppIcon3D(icon: shortcut.icon, color: shortcut.color, size: size),
-              const SizedBox(height: 5),
-              Text(
-                shortcut.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: AscentTextStyles.caption.copyWith(
-                  color: t.labelSecondary,
-                ),
-              ),
-            ],
+    // A plain dark glyph: no tile, no name (the name is its tooltip and
+    // what a screen reader says).
+    return Tooltip(
+      message: shortcut.label,
+      child: Semantics(
+        button: true,
+        label: shortcut.label,
+        excludeSemantics: true,
+        child: InkResponse(
+          key: ValueKey('home_app_${shortcut.id}'),
+          radius: 24,
+          onTap: () {
+            AscentHaptics.selectionClick();
+            context.open(shortcut.route);
+          },
+          child: SizedBox(
+            height: 44,
+            child: Center(child: Icon(shortcut.icon, size: 22, color: t.label)),
           ),
         ),
       ),
