@@ -86,8 +86,8 @@ const youGroups = [
     YouEntry(
       icon: AppIcons.eventNote,
       tint: PillarTints.plan,
-      title: 'Your plans',
-      subtitle: 'Every plan you made, now and past',
+      title: 'Plans',
+      subtitle: 'Every plan, running and past',
       route: '/your-plans',
     ),
     YouEntry(

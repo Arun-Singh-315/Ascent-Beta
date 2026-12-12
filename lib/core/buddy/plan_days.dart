@@ -701,3 +701,34 @@ extension PlanDays on BuddyPlans {
     );
   }
 }
+
+/// Two plans that want the same time today.
+typedef PlanClash = ({LivePlan first, PlanStep a, LivePlan second, PlanStep b});
+
+/// Open steps of different plans that overlap on [now]'s day, earliest
+/// first (one per pair of plans).
+List<PlanClash> planClashes(List<LivePlan> plans, DateTime now) {
+  final today = _d(now);
+  final steps = [
+    for (final p in plans)
+      for (final s in p.steps)
+        if (!s.done && _timed(s.at) && _d(s.at!) == today) (p, s),
+  ]..sort((x, y) => x.$2.at!.compareTo(y.$2.at!));
+  final out = <PlanClash>[];
+  final seen = <String>{};
+  for (var i = 0; i < steps.length; i++) {
+    final (pa, a) = steps[i];
+    final aEnd = a.at!.add(
+      Duration(minutes: (a.minutes ?? 0) > 0 ? a.minutes! : 30),
+    );
+    for (var j = i + 1; j < steps.length; j++) {
+      final (pb, b) = steps[j];
+      if (!b.at!.isBefore(aEnd)) break;
+      if (pa.id == pb.id) continue;
+      final key = ([pa.id, pb.id]..sort()).join();
+      if (!seen.add(key)) continue;
+      out.add((first: pa, a: a, second: pb, b: b));
+    }
+  }
+  return out;
+}

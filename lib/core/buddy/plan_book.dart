@@ -9,6 +9,7 @@ import 'buddy_plan.dart';
 import 'buddy_plan_writer.dart';
 import 'buddy_plans.dart';
 import 'plan_alerts.dart';
+import 'plan_recipe.dart';
 
 /// Puts back what an edit changed.
 typedef PlanUndo = Future<void> Function();
@@ -46,6 +47,11 @@ enum PlanShelf { now, upcoming, past }
 
 /// Pure: today's plans until they're over, later days, then the past.
 PlanShelf planShelf(LivePlan plan, DateTime now) {
+  // A plan of many days runs from its first day to its last.
+  if (PlanRecipe.fromJson(plan.plan['recipe']) case final r?) {
+    if (_day(r.from).isAfter(_day(now))) return PlanShelf.upcoming;
+    return _day(now).isAfter(r.lastDay) ? PlanShelf.past : PlanShelf.now;
+  }
   if (_day(plan.row.startsAt).isAfter(_day(now))) return PlanShelf.upcoming;
   return isRecap(plan, now) ? PlanShelf.past : PlanShelf.now;
 }

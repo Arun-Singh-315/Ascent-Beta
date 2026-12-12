@@ -3,6 +3,7 @@ import 'package:ascent/core/buddy/buddy_plan_writer.dart';
 import 'package:ascent/core/buddy/buddy_plans.dart';
 import 'package:ascent/core/buddy/plan_alerts.dart';
 import 'package:ascent/core/buddy/plan_book.dart';
+import 'package:ascent/core/buddy/plan_days.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/features/buddy/plan_page_screen.dart';
@@ -318,7 +319,7 @@ void main() {
       });
       await pump(t, '/your-plans');
       double y(String s) => t.getTopLeft(find.text(s)).dy;
-      expect(y('Now') < y('Your evening'), isTrue);
+      expect(y('Running') < y('Your evening'), isTrue);
       expect(y('Your evening') < y('Friday'), isTrue);
       expect(y('Past') < y('Old one'), isTrue);
       await t.tap(find.text('Old one'));
@@ -328,6 +329,39 @@ void main() {
       expect(find.text('Gym'), findsOneWidget);
       expect(find.text('Lights out'), findsOneWidget);
       expect(find.text('Move the rest to tomorrow'), findsOneWidget);
+      await close(t);
+    });
+
+    testWidgets('running plans are live cards; a clash is fixed in a tap', (
+      t,
+    ) async {
+      late String evening, swim;
+      await t.runAsync(() async {
+        evening = await add();
+        await store.setDays(evening, 5);
+        swim = await add({
+          'title': 'Swim',
+          'items': [
+            {
+              'kind': 'todo',
+              'title': 'Pool',
+              'date': '2026-12-09',
+              'time': '18:15',
+              'minutes': 30,
+            },
+          ],
+        });
+      });
+      await pump(t, '/your-plans');
+      expect(find.byKey(ValueKey('plan_card_$evening')), findsOneWidget);
+      expect(find.textContaining('Day 1 of 5'), findsOneWidget);
+      expect(find.text('Running · 2'), findsOneWidget);
+      final fix = find.byKey(ValueKey('plans_clash_fix_$swim'));
+      expect(fix, findsOneWidget);
+      await t.tap(fix);
+      await settle(t);
+      expect(find.text('Swim moved 30 min later'), findsOneWidget);
+      expect(find.byKey(ValueKey('plans_clash_fix_$swim')), findsNothing);
       await close(t);
     });
 

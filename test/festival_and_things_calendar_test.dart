@@ -115,7 +115,9 @@ void main() {
       expect(find.text('Calendar'), findsOneWidget);
       expect(find.text('Reminders'), findsOneWidget);
       expect(find.text('Routines'), findsOneWidget);
-      expect(find.text('Your plans'), findsOneWidget);
+      expect(find.text('Plans'), findsOneWidget);
+      // Plans is also right on the header.
+      expect(find.byKey(const ValueKey('things_plans_button')), findsOneWidget);
     });
 
     testWidgets('Reminders opens the one shared Calendar', (tester) async {
