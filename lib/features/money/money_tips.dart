@@ -129,3 +129,69 @@ List<MoneyTip> moneyTips(
   tips.sort((a, b) => b.keepMinor.compareTo(a.keepMinor));
   return tips.take(3).toList();
 }
+
+/// What a repeating payment is, for how it reads.
+enum PaymentKind { subscription, sip, bill }
+
+/// A repeating payment coming up: a subscription, a SIP or a bill.
+typedef Upcoming = ({
+  Recurring payment,
+  PaymentKind kind,
+  DateTime on,
+  int inDays,
+});
+
+final _sipWords = RegExp(
+  r'\b(sip|mutual\s*fund|mf|groww|zerodha|coin|kuvera|paytm\s*money|etmoney|nps|ppf|rd)\b',
+  caseSensitive: false,
+);
+
+/// Whether [r] is a SIP or other saving, a subscription, or a bill.
+PaymentKind paymentKind(Recurring r) {
+  if (r.category == FinCategory.investments || _sipWords.hasMatch(r.title)) {
+    return PaymentKind.sip;
+  }
+  if (r.category == FinCategory.subscriptions ||
+      r.category == FinCategory.entertainment) {
+    return PaymentKind.subscription;
+  }
+  return PaymentKind.bill;
+}
+
+/// Repeating payments due within [within] days, soonest first (a payment
+/// whose day passed this cycle counts from its next one).
+List<Upcoming> upcomingPayments(
+  List<FinanceTransaction> txns,
+  DateTime now, {
+  int within = 10,
+}) {
+  final today = DateTime(now.year, now.month, now.day);
+  final out = <Upcoming>[];
+  for (final r in detectRecurring(txns, now)) {
+    var on = DateTime(r.next.year, r.next.month, r.next.day);
+    while (on.isBefore(today)) {
+      on = on.add(Duration(days: r.everyDays));
+    }
+    final days = on.difference(today).inDays;
+    if (days > within) continue;
+    out.add((payment: r, kind: paymentKind(r), on: on, inDays: days));
+  }
+  return out..sort((a, b) => a.on.compareTo(b.on));
+}
+
+/// What SIPs and other savings come to a month.
+int monthlySaving(List<FinanceTransaction> txns, DateTime now) => [
+  for (final r in detectRecurring(txns, now))
+    if (paymentKind(r) == PaymentKind.sip) r.monthlyMinor,
+].fold(0, (n, m) => n + m);
+
+/// "Renews today", "Renews tomorrow", "Renews in 3 days" (or "Due" for
+/// bills and SIPs).
+String upcomingWhen(Upcoming u) {
+  final verb = u.kind == PaymentKind.subscription ? 'Renews' : 'Due';
+  return switch (u.inDays) {
+    0 => '$verb today',
+    1 => '$verb tomorrow',
+    _ => '$verb in ${u.inDays} days',
+  };
+}
