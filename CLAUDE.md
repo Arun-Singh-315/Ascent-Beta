@@ -257,6 +257,7 @@ All buttons: press scale 0.97 with spring, haptic, disabled = 40% opacity, a loa
 - A data feed that only one screen watches is `autoDispose` (it closes with the screen); hot lookups (by day, by time) have an index.
 - New tables must be sync-ready: a `uuid` text key, `createdAt`, `updatedAt`, a nullable `deletedAt` (soft delete), and writes recorded through a single DAO path (so an outbox can be added).
 - Vault data is only ever synced as ciphertext. API keys never ship in the app.
+- **One alert per moment (the user's call, Dec 2026).** Doses due within 10 minutes of each other ring as one notification (`DoseMoment` / `doseMoments` in `dose_alarm_sync.dart`: "3 medicines now", each dose listed, **All taken** / 10 min / 1 hour later acting on all of them), and it names the doses from earlier that day still open ("Still open: Zinc 9:00 am"); it is rebuilt whenever a dose changes, so that line stays true. Plan heads-ups from different plans in the same moment ring as one ("2 plan steps coming up", each step, time and plan; `clubPlanAlerts`). A lone alert keeps its own buttons. Never schedule one notification per item when items share a moment.
 
 ---
 

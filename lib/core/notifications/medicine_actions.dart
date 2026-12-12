@@ -24,15 +24,20 @@ Future<bool> applyMedicineAction(
   String? payload, {
   Future<void> Function(AppDatabase db)? resync,
 }) async {
-  final logId = int.tryParse(
-    Uri.tryParse(payload ?? '')?.queryParameters['logId'] ?? '',
-  );
-  if (logId == null || !isMedicineAction(actionId)) return false;
+  final query = Uri.tryParse(payload ?? '')?.queryParameters ?? const {};
+  // Doses due together come as one alert and are answered together.
+  final ids = [
+    for (final part in (query['logIds'] ?? query['logId'] ?? '').split(','))
+      ?int.tryParse(part.trim()),
+  ];
+  if (ids.isEmpty || !isMedicineAction(actionId)) return false;
   final medicines = MedicineService(db);
   if (actionId == NotificationService.actionMedicineTaken) {
-    await medicines.setDoses([logId], true);
+    await medicines.setDoses(ids, true);
   } else {
-    await medicines.snoozeDose(logId, duration: medicineSnoozes[actionId]!);
+    for (final id in ids) {
+      await medicines.snoozeDose(id, duration: medicineSnoozes[actionId]!);
+    }
   }
   await (resync ?? (db) => DoseAlarmSync.device(db).sync())(db);
   return true;

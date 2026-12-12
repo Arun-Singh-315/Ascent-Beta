@@ -14,6 +14,7 @@ void main() {
   late MedicineService medicines;
   late Set<int> onPhone;
   late List<Occurrence> scheduled;
+  late List<DoseMoment> moments;
   late List<int> cancelled;
   final now = DateTime(2026, 12, 6, 7);
 
@@ -21,9 +22,10 @@ void main() {
     db,
     enabled: () async => true,
     pending: () async => {...onPhone},
-    schedule: (o) async {
-      scheduled.add(o);
-      onPhone.add(DoseAlarmSync.alarmId(o.sourceId));
+    schedule: (m) async {
+      moments.add(m);
+      scheduled.addAll(m.doses);
+      onPhone.add(DoseAlarmSync.alarmId(m.first.sourceId));
       return true;
     },
     cancel: (id) async {
@@ -42,6 +44,7 @@ void main() {
     medicines = MedicineService(db, syncAlerts: false, clock: () => now);
     onPhone = {};
     scheduled = [];
+    moments = [];
     cancelled = [];
   });
   tearDown(() => db.close());
@@ -91,13 +94,56 @@ void main() {
         DoseAlarmSync.alarmId(logs[1].id),
       ]),
     );
-    expect(scheduled.single.sourceId, logs[2].id);
-    expect(scheduled.single.alertAt, now.add(const Duration(days: 2)));
+    final ids = [for (final o in scheduled) o.sourceId];
+    expect(ids, isNot(contains(logs[0].id)));
+    expect(ids, isNot(contains(logs[1].id)));
+    // The snoozed dose rings two days on (and the 8 am alert that day,
+    // which now lists it as still open, is rebuilt too).
+    expect(
+      scheduled.firstWhere((o) => o.sourceId == logs[2].id).alertAt,
+      now.add(const Duration(days: 2)),
+    );
 
     await medicines.unskipDose(logs[1].id);
     scheduled.clear();
     await sync().sync();
-    expect(scheduled.single.sourceId, logs[1].id);
+    expect([for (final o in scheduled) o.sourceId], contains(logs[1].id));
+  });
+
+  test('doses due together ring once, naming what was missed', () async {
+    for (final (name, at) in [
+      ('Dolo', '20:00'),
+      ('Vitamin D', '20:00'),
+      ('Iron', '20:05'),
+      ('Zinc', '09:00'),
+    ]) {
+      await medicines.addMedicine(
+        name: name,
+        dosage: '1 tablet',
+        scheduledTimes: [at],
+        durationDays: 1,
+        startDate: DateTime(2026, 12, 6),
+      );
+    }
+    await sync().sync();
+    // 9 am alone, then one alert at 8 pm for three doses.
+    expect([for (final m in moments) m.doses.length], [1, 3]);
+    final evening = moments.last;
+    expect(momentTitle(evening), '3 medicines now');
+    expect(evening.missed.single.title, 'Zinc');
+    expect(
+      momentBody(evening),
+      'Dolo 1 tablet · Vitamin D 1 tablet · Iron 1 tablet\n'
+      'Still open: Zinc 9:00 am',
+    );
+    // Zinc taken: the 8 pm alert is rebuilt without it.
+    final zinc = (await db.select(db.medicineLogTable).get()).firstWhere(
+      (l) => l.timeSlot == '09:00',
+    );
+    await medicines.setDoses([zinc.id], true);
+    moments.clear();
+    await sync().sync();
+    expect(moments.single.missed, isEmpty);
   });
 
   test('stopping a medicine cancels its alarms', () async {
