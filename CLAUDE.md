@@ -185,6 +185,7 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 - Timed rows show a play control; starting one shows the shared `LiveSessionBar`.
 - Done items stay in place, faded and struck through, so the list reads as the day's story; completing offers Undo.
 - Overdue items are grouped at the top with a single "Move all to today" action.
+- **Reminders can repeat** (`repeatRule` on the reminder, pure `reminder_repeat.dart`): every day, weekdays, weekly on a day, monthly on a date ("Monthly on the 10th" for a SIP; a short month uses its last day), or every 2–3 days. One reminder that moves on, never copies: **Done** moves it to its next time (with Undo), and one missed on an earlier day rolls forward on its own. Rows show how it repeats.
 
 ### 5.3 Thought Wall / Mind Space — the thinking hero
 

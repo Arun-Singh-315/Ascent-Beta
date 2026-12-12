@@ -27,6 +27,10 @@ class ReminderTable extends Table {
 
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
 
+  /// How it repeats ("daily", "weekdays", "weekly:3", "monthly:10",
+  /// "every:3"; see `reminder_repeat.dart`), or null for once.
+  TextColumn get repeatRule => text().nullable()();
+
   DateTimeColumn get createdAt =>
       dateTime().withDefault(currentDateAndTime)();
 }

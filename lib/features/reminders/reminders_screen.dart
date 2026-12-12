@@ -20,6 +20,8 @@ import '../../shared/widgets/ascent_spotlight.dart';
 import '../../core/notifications/reminder_alert_sync.dart';
 import '../../core/providers/settings_provider.dart';
 import 'package:flutter/material.dart';
+
+import '../../core/reminders/reminder_repeat.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
@@ -857,7 +859,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     final g = context.glass;
     final isOverdue =
         reminder.isActive && reminder.scheduledAt.isBefore(DateTime.now());
-    final formattedTime = _rowTime.format(reminder.scheduledAt);
+    final formattedTime = [
+      _rowTime.format(reminder.scheduledAt),
+      ?repeatName(reminder.repeatRule),
+    ].join(' · ');
     // One shared map for the whole list; no per-row lookups while scrolling.
     final protection = ref.watch(
       reminderPlanLabelsProvider.select((m) => m.value?[reminder.id]),

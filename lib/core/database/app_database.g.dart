@@ -10755,6 +10755,17 @@ class $ReminderTableTable extends ReminderTable
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _repeatRuleMeta = const VerificationMeta(
+    'repeatRule',
+  );
+  @override
+  late final GeneratedColumn<String> repeatRule = GeneratedColumn<String>(
+    'repeat_rule',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -10776,6 +10787,7 @@ class $ReminderTableTable extends ReminderTable
     alarmEnabled,
     alertSyncPending,
     isActive,
+    repeatRule,
     createdAt,
   ];
   @override
@@ -10845,6 +10857,12 @@ class $ReminderTableTable extends ReminderTable
         isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
       );
     }
+    if (data.containsKey('repeat_rule')) {
+      context.handle(
+        _repeatRuleMeta,
+        repeatRule.isAcceptableOrUnknown(data['repeat_rule']!, _repeatRuleMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -10888,6 +10906,10 @@ class $ReminderTableTable extends ReminderTable
         DriftSqlType.bool,
         data['${effectivePrefix}is_active'],
       )!,
+      repeatRule: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}repeat_rule'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -10918,6 +10940,10 @@ class Reminder extends DataClass implements Insertable<Reminder> {
   final bool alarmEnabled;
   final bool alertSyncPending;
   final bool isActive;
+
+  /// How it repeats ("daily", "weekdays", "weekly:3", "monthly:10",
+  /// "every:3"; see `reminder_repeat.dart`), or null for once.
+  final String? repeatRule;
   final DateTime createdAt;
   const Reminder({
     required this.id,
@@ -10927,6 +10953,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     required this.alarmEnabled,
     required this.alertSyncPending,
     required this.isActive,
+    this.repeatRule,
     required this.createdAt,
   });
   @override
@@ -10941,6 +10968,9 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     map['alarm_enabled'] = Variable<bool>(alarmEnabled);
     map['alert_sync_pending'] = Variable<bool>(alertSyncPending);
     map['is_active'] = Variable<bool>(isActive);
+    if (!nullToAbsent || repeatRule != null) {
+      map['repeat_rule'] = Variable<String>(repeatRule);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -10956,6 +10986,9 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       alarmEnabled: Value(alarmEnabled),
       alertSyncPending: Value(alertSyncPending),
       isActive: Value(isActive),
+      repeatRule: repeatRule == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repeatRule),
       createdAt: Value(createdAt),
     );
   }
@@ -10973,6 +11006,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       alarmEnabled: serializer.fromJson<bool>(json['alarmEnabled']),
       alertSyncPending: serializer.fromJson<bool>(json['alertSyncPending']),
       isActive: serializer.fromJson<bool>(json['isActive']),
+      repeatRule: serializer.fromJson<String?>(json['repeatRule']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -10987,6 +11021,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       'alarmEnabled': serializer.toJson<bool>(alarmEnabled),
       'alertSyncPending': serializer.toJson<bool>(alertSyncPending),
       'isActive': serializer.toJson<bool>(isActive),
+      'repeatRule': serializer.toJson<String?>(repeatRule),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -10999,6 +11034,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     bool? alarmEnabled,
     bool? alertSyncPending,
     bool? isActive,
+    Value<String?> repeatRule = const Value.absent(),
     DateTime? createdAt,
   }) => Reminder(
     id: id ?? this.id,
@@ -11008,6 +11044,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     alarmEnabled: alarmEnabled ?? this.alarmEnabled,
     alertSyncPending: alertSyncPending ?? this.alertSyncPending,
     isActive: isActive ?? this.isActive,
+    repeatRule: repeatRule.present ? repeatRule.value : this.repeatRule,
     createdAt: createdAt ?? this.createdAt,
   );
   Reminder copyWithCompanion(ReminderTableCompanion data) {
@@ -11027,6 +11064,9 @@ class Reminder extends DataClass implements Insertable<Reminder> {
           ? data.alertSyncPending.value
           : this.alertSyncPending,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      repeatRule: data.repeatRule.present
+          ? data.repeatRule.value
+          : this.repeatRule,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -11041,6 +11081,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
           ..write('alarmEnabled: $alarmEnabled, ')
           ..write('alertSyncPending: $alertSyncPending, ')
           ..write('isActive: $isActive, ')
+          ..write('repeatRule: $repeatRule, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -11055,6 +11096,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     alarmEnabled,
     alertSyncPending,
     isActive,
+    repeatRule,
     createdAt,
   );
   @override
@@ -11068,6 +11110,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
           other.alarmEnabled == this.alarmEnabled &&
           other.alertSyncPending == this.alertSyncPending &&
           other.isActive == this.isActive &&
+          other.repeatRule == this.repeatRule &&
           other.createdAt == this.createdAt);
 }
 
@@ -11079,6 +11122,7 @@ class ReminderTableCompanion extends UpdateCompanion<Reminder> {
   final Value<bool> alarmEnabled;
   final Value<bool> alertSyncPending;
   final Value<bool> isActive;
+  final Value<String?> repeatRule;
   final Value<DateTime> createdAt;
   const ReminderTableCompanion({
     this.id = const Value.absent(),
@@ -11088,6 +11132,7 @@ class ReminderTableCompanion extends UpdateCompanion<Reminder> {
     this.alarmEnabled = const Value.absent(),
     this.alertSyncPending = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.repeatRule = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   ReminderTableCompanion.insert({
@@ -11098,6 +11143,7 @@ class ReminderTableCompanion extends UpdateCompanion<Reminder> {
     this.alarmEnabled = const Value.absent(),
     this.alertSyncPending = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.repeatRule = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : title = Value(title),
        scheduledAt = Value(scheduledAt);
@@ -11109,6 +11155,7 @@ class ReminderTableCompanion extends UpdateCompanion<Reminder> {
     Expression<bool>? alarmEnabled,
     Expression<bool>? alertSyncPending,
     Expression<bool>? isActive,
+    Expression<String>? repeatRule,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -11119,6 +11166,7 @@ class ReminderTableCompanion extends UpdateCompanion<Reminder> {
       if (alarmEnabled != null) 'alarm_enabled': alarmEnabled,
       if (alertSyncPending != null) 'alert_sync_pending': alertSyncPending,
       if (isActive != null) 'is_active': isActive,
+      if (repeatRule != null) 'repeat_rule': repeatRule,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -11131,6 +11179,7 @@ class ReminderTableCompanion extends UpdateCompanion<Reminder> {
     Value<bool>? alarmEnabled,
     Value<bool>? alertSyncPending,
     Value<bool>? isActive,
+    Value<String?>? repeatRule,
     Value<DateTime>? createdAt,
   }) {
     return ReminderTableCompanion(
@@ -11141,6 +11190,7 @@ class ReminderTableCompanion extends UpdateCompanion<Reminder> {
       alarmEnabled: alarmEnabled ?? this.alarmEnabled,
       alertSyncPending: alertSyncPending ?? this.alertSyncPending,
       isActive: isActive ?? this.isActive,
+      repeatRule: repeatRule ?? this.repeatRule,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -11169,6 +11219,9 @@ class ReminderTableCompanion extends UpdateCompanion<Reminder> {
     if (isActive.present) {
       map['is_active'] = Variable<bool>(isActive.value);
     }
+    if (repeatRule.present) {
+      map['repeat_rule'] = Variable<String>(repeatRule.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -11185,6 +11238,7 @@ class ReminderTableCompanion extends UpdateCompanion<Reminder> {
           ..write('alarmEnabled: $alarmEnabled, ')
           ..write('alertSyncPending: $alertSyncPending, ')
           ..write('isActive: $isActive, ')
+          ..write('repeatRule: $repeatRule, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -49463,6 +49517,7 @@ typedef $$ReminderTableTableCreateCompanionBuilder =
       Value<bool> alarmEnabled,
       Value<bool> alertSyncPending,
       Value<bool> isActive,
+      Value<String?> repeatRule,
       Value<DateTime> createdAt,
     });
 typedef $$ReminderTableTableUpdateCompanionBuilder =
@@ -49474,6 +49529,7 @@ typedef $$ReminderTableTableUpdateCompanionBuilder =
       Value<bool> alarmEnabled,
       Value<bool> alertSyncPending,
       Value<bool> isActive,
+      Value<String?> repeatRule,
       Value<DateTime> createdAt,
     });
 
@@ -49609,6 +49665,11 @@ class $$ReminderTableTableFilterComposer
 
   ColumnFilters<bool> get isActive => $composableBuilder(
     column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get repeatRule => $composableBuilder(
+    column: $table.repeatRule,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -49759,6 +49820,11 @@ class $$ReminderTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get repeatRule => $composableBuilder(
+    column: $table.repeatRule,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -49820,6 +49886,11 @@ class $$ReminderTableTableAnnotationComposer
 
   GeneratedColumn<bool> get isActive =>
       $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<String> get repeatRule => $composableBuilder(
+    column: $table.repeatRule,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -49967,6 +50038,7 @@ class $$ReminderTableTableTableManager
                 Value<bool> alarmEnabled = const Value.absent(),
                 Value<bool> alertSyncPending = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
+                Value<String?> repeatRule = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => ReminderTableCompanion(
                 id: id,
@@ -49976,6 +50048,7 @@ class $$ReminderTableTableTableManager
                 alarmEnabled: alarmEnabled,
                 alertSyncPending: alertSyncPending,
                 isActive: isActive,
+                repeatRule: repeatRule,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -49987,6 +50060,7 @@ class $$ReminderTableTableTableManager
                 Value<bool> alarmEnabled = const Value.absent(),
                 Value<bool> alertSyncPending = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
+                Value<String?> repeatRule = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => ReminderTableCompanion.insert(
                 id: id,
@@ -49996,6 +50070,7 @@ class $$ReminderTableTableTableManager
                 alarmEnabled: alarmEnabled,
                 alertSyncPending: alertSyncPending,
                 isActive: isActive,
+                repeatRule: repeatRule,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0
