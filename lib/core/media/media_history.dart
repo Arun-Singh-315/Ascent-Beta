@@ -34,10 +34,34 @@ MediaItem? continueItem(
   DateTime now, {
   Duration within = const Duration(hours: 12),
 }) {
+  final recent = continueItems(items, now, within: within, max: 1);
+  return recent.isEmpty ? null : recent.first;
+}
+
+/// What Home's "Back to it" card shows: the newest few played within
+/// [within], each title once (a song played twice shows once).
+List<MediaItem> continueItems(
+  List<MediaItem> items,
+  DateTime now, {
+  Duration within = const Duration(hours: 12),
+  int max = 3,
+}) {
+  final out = <MediaItem>[];
+  final seen = <String>{};
   for (final i in items) {
-    if (now.difference(i.at) <= within) return i;
+    if (out.length >= max) break;
+    if (now.difference(i.at) > within) continue;
+    if (seen.add('${i.package}|${i.title.toLowerCase()}')) out.add(i);
   }
-  return null;
+  return out;
+}
+
+/// "Just now", "12 min ago", "2 h ago".
+String playedAgo(DateTime at, DateTime now) {
+  final d = now.difference(at);
+  if (d.inMinutes < 1) return 'Just now';
+  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+  return '${d.inHours} h ago';
 }
 
 /// Reads and forgets the phone's media history; resumes playback.

@@ -33,4 +33,23 @@ void main() {
     );
     expect(MediaItem.fromMap({'title': '', 'package': 'x'}), isNull);
   });
+
+  test('Back to it lists the newest few, each title once', () {
+    final items = [
+      item('Tum Hi Ho', DateTime(2026, 12, 12, 20, 48)),
+      item('tum hi ho', DateTime(2026, 12, 12, 19)),
+      item('Kesariya', DateTime(2026, 12, 12, 18)),
+      item('Raabta', DateTime(2026, 12, 12, 17)),
+      item('Apna Bana Le', DateTime(2026, 12, 12, 16)),
+      item('Old', DateTime(2026, 12, 11, 6)),
+    ];
+    expect(continueItems(items, now).map((i) => i.title), [
+      'Tum Hi Ho',
+      'Kesariya',
+      'Raabta',
+    ]);
+    expect(playedAgo(DateTime(2026, 12, 12, 20, 48), now), '12 min ago');
+    expect(playedAgo(DateTime(2026, 12, 12, 19), now), '2 h ago');
+    expect(playedAgo(now, now), 'Just now');
+  });
 }

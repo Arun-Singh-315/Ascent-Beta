@@ -15,6 +15,7 @@ import '../../../core/features/feature_registry.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/streak/study_streak_provider.dart';
 import '../../../shared/widgets/ascent_icon.dart';
+import '../../../shared/widgets/ascent_segmented_control.dart';
 import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../hydration/hydration_pace.dart';
@@ -49,36 +50,124 @@ String _slot(String slot) {
 /// its number large, a picture of the day (a glass that fills, a focus
 /// ring, one line per medicine moment, spending by category) and its one-tap
 /// action right there. Water and medicine take the full width; focus and money sit side by side when there is room.
-class HomeLifeSection extends ConsumerWidget {
+class HomeLifeSection extends ConsumerStatefulWidget {
   const HomeLifeSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeLifeSection> createState() => _HomeLifeSectionState();
+}
+
+/// Life is two small labelled boxes (the user's call, Dec 2026), each with
+/// a two-way toggle that swaps its card in place, so nothing runs off the
+/// screen: **Life** (Water | Medicine, on Medicine while a dose is due)
+/// and **Work & wallet** (Focus | Money).
+class _HomeLifeSectionState extends ConsumerState<HomeLifeSection> {
+  String? _body, _work;
+
+  @override
+  Widget build(BuildContext context) {
     final on = ref.watch(unlockedFeaturesProvider);
-    final t = context.tokens;
     final care = on.contains(AscentFeature.care);
     final focus = on.contains(AscentFeature.focus);
     final money = on.contains(AscentFeature.money);
     if (!care && !focus && !money) return const SizedBox.shrink();
 
+    // A dose due now opens Life on Medicine, until the person picks.
+    final logs = ref.watch(todayMedicineLogsStreamProvider).value ?? const [];
+    final dueNow = care && dueDoses(logs, DateTime.now()).isNotEmpty;
+    final body = _body ?? (dueNow ? 'medicine' : 'water');
+    final work = _work ?? (focus ? 'focus' : 'money');
+
     return Column(
-      key: const ValueKey('home_day_card'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-          child: HomeRegionHeader(
+        if (care)
+          HomeGroup(
+            key: const ValueKey('home_day_card'),
             glyph: AscentGlyph.life,
             title: 'Life',
-            tint: t.care,
+            child: _Switched(
+              picked: body,
+              tabs: const [('water', 'Water'), ('medicine', 'Medicine')],
+              onPick: (id) => setState(() => _body = id),
+              child: body == 'medicine'
+                  ? const _MedicinePanel()
+                  : const _WaterPanel(),
+            ),
           ),
-        ),
-        if (care) ...[const _WaterPanel(), const _MedicinePanel()],
         if (focus || money)
-          _Pair(
-            left: focus ? const _FocusPanel() : null,
-            right: money ? const _MoneyPanel() : null,
+          HomeGroup(
+            key: const ValueKey('home_work_card'),
+            glyph: AscentGlyph.focus,
+            title: 'Work & wallet',
+            child: _Switched(
+              picked: work,
+              tabs: [
+                if (focus) ('focus', 'Focus'),
+                if (money) ('money', 'Money'),
+              ],
+              onPick: (id) => setState(() => _work = id),
+              child: work == 'money' && money
+                  ? const _MoneyPanel()
+                  : const _FocusPanel(),
+            ),
           ),
+      ],
+    );
+  }
+}
+
+/// A box's toggle (when it holds two) and the picked card under it.
+class _Switched extends StatelessWidget {
+  const _Switched({
+    required this.picked,
+    required this.tabs,
+    required this.onPick,
+    required this.child,
+  });
+  final String picked;
+  final List<(String, String)> tabs;
+  final ValueChanged<String> onPick;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (tabs.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HomeGroup.inset,
+              0,
+              HomeGroup.inset,
+              12,
+            ),
+            child: AscentSegmentedControl<String>(
+              segments: [
+                for (final (id, name) in tabs)
+                  AscentSegment(
+                    key: ValueKey('home_life_tab_$id'),
+                    value: id,
+                    label: name,
+                  ),
+              ],
+              selected: picked,
+              onChanged: onPick,
+            ),
+          ),
+        AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.topCenter,
+            children: [...previous, ?current],
+          ),
+          child: KeyedSubtree(key: ValueKey(picked), child: child),
+        ),
       ],
     );
   }
@@ -99,11 +188,7 @@ class _Panel extends StatelessWidget {
     key: ValueKey('home_life_$id'),
     // The same frame as every Home section; the feature colour lives only
     // in the panel's icon tile, so Home reads as one calm page.
-    child: HomeRegion(
-      margin: _Unpadded.of(context) ? EdgeInsets.zero : null,
-      tight: true,
-      child: child,
-    ),
+    child: HomeRegion(tight: true, child: child),
   );
 }
 
@@ -223,54 +308,6 @@ class _Line extends StatelessWidget {
       fontSize: 14,
     ),
   );
-}
-
-/// Focus and money side by side when there is room; stacked on narrow
-/// screens or with large text.
-class _Pair extends StatelessWidget {
-  const _Pair({this.left, this.right});
-  final Widget? left, right;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [?left, ?right];
-    if (items.length == 1) return items.single;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final roomy =
-            box.maxWidth >= 360 &&
-            MediaQuery.textScalerOf(context).scale(1) < 1.25;
-        if (!roomy) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: items,
-          );
-        }
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: _Unpadded(child: items[0])),
-                const SizedBox(width: 12),
-                Expanded(child: _Unpadded(child: items[1])),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Tells a panel inside [_Pair] to drop its own outer margin.
-class _Unpadded extends InheritedWidget {
-  const _Unpadded({required super.child});
-  static bool of(BuildContext c) =>
-      c.dependOnInheritedWidgetOfExactType<_Unpadded>() != null;
-  @override
-  bool updateShouldNotify(_Unpadded old) => false;
 }
 
 // Water ------------------------------------------------------------------------
@@ -739,7 +776,6 @@ class _FocusPanel extends ConsumerWidget {
           if (sessions > 0)
             _Line('$sessions ${sessions == 1 ? 'session' : 'sessions'} today'),
           // Side by side, actions line up at the bottom of both panels.
-          if (_Unpadded.of(context)) const Spacer(),
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerLeft,

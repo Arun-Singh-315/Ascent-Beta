@@ -90,13 +90,15 @@ class HomeRegion extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final density = ref.watch(appearanceProvider.select((a) => a.density));
+    // Inside a group the card sits closer to the group's own edge.
+    final side = HomeGroupScope.of(context) ? HomeGroup.inset : 16.0;
     return Padding(
       padding:
           margin ??
           EdgeInsets.fromLTRB(
-            16,
+            side,
             0,
-            16,
+            side,
             tight ? (density.gap * 2 / 3).roundToDouble() : density.gap,
           ),
       child: DecoratedBox(
@@ -190,4 +192,144 @@ class HomeOutlineIcon extends StatelessWidget {
       child: AscentIcon(glyph, size: size * .52, color: t.label),
     );
   }
+}
+
+/// A group of Home cards (the user's call, Dec 2026): one rounded outline
+/// with its title written into the top edge, like a label on a box, and
+/// the group's own cards inside. [HomeRegion]s inside sit a little closer
+/// to the edge (see [HomeGroupScope]).
+class HomeGroup extends ConsumerWidget {
+  const HomeGroup({
+    super.key,
+    required this.title,
+    required this.child,
+    this.glyph,
+    this.icon,
+  });
+
+  final String title;
+  final AscentGlyph? glyph;
+
+  /// For groups without a glyph of their own.
+  final IconData? icon;
+  final Widget child;
+
+  /// Inner gap between the outline and the cards inside.
+  static const inset = 10.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final density = ref.watch(appearanceProvider.select((a) => a.density));
+    final style = AscentTextStyles.section.copyWith(color: t.label);
+    final scaler = MediaQuery.textScalerOf(context);
+    final text = TextPainter(
+      text: TextSpan(text: title, style: style),
+      textScaler: scaler,
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+    )..layout();
+    const iconSize = 20.0, legendStart = 18.0, pad = 8.0;
+    final legendWidth = iconSize + 8 + text.width;
+    final legendHeight = text.height > iconSize ? text.height : iconSize;
+    text.dispose();
+    final legend = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (glyph != null)
+          AscentIcon(glyph!, size: iconSize, color: t.label)
+        else
+          Icon(icon, size: iconSize, color: t.label),
+        const SizedBox(width: 8),
+        Text(title, style: style, maxLines: 1),
+      ],
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, density.gap),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Padding(
+            padding: EdgeInsets.only(top: legendHeight / 2),
+            child: CustomPaint(
+              painter: _LegendEdge(
+                color: t.line,
+                fill: t.recessed.withValues(alpha: .35),
+                gapStart: legendStart - pad,
+                gapWidth: legendWidth + pad * 2,
+              ),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  0,
+                  legendHeight / 2 + 12,
+                  0,
+                  inset,
+                ),
+                child: HomeGroupScope(child: child),
+              ),
+            ),
+          ),
+          Positioned(
+            left: legendStart,
+            top: 0,
+            child: Semantics(header: true, child: legend),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tells a [HomeRegion] it sits inside a [HomeGroup].
+class HomeGroupScope extends InheritedWidget {
+  const HomeGroupScope({super.key, required super.child});
+  static bool of(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<HomeGroupScope>() != null;
+  @override
+  bool updateShouldNotify(HomeGroupScope old) => false;
+}
+
+/// The group's outline, with a gap in the top edge for its title.
+class _LegendEdge extends CustomPainter {
+  _LegendEdge({
+    required this.color,
+    required this.fill,
+    required this.gapStart,
+    required this.gapWidth,
+  });
+  final Color color, fill;
+  final double gapStart, gapWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(HomeRegion.radius),
+    );
+    canvas.drawRRect(box, Paint()..color = fill);
+    canvas.save();
+    final gap = Rect.fromLTWH(gapStart, -2, gapWidth, 4);
+    canvas.clipPath(
+      Path.combine(
+        PathOperation.difference,
+        Path()..addRect((Offset.zero & size).inflate(2)),
+        Path()..addRect(gap),
+      ),
+    );
+    canvas.drawRRect(
+      box.deflate(.5),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LegendEdge old) =>
+      old.color != color ||
+      old.fill != fill ||
+      old.gapStart != gapStart ||
+      old.gapWidth != gapWidth;
 }
