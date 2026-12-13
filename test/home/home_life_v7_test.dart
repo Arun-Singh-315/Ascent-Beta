@@ -110,29 +110,46 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('one row per feature with today’s value in its colour', (
+  Future<void> pick(WidgetTester tester, String id) async {
+    await tester.tap(find.byKey(ValueKey('home_life_tab_$id')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('two labelled boxes, one card each, a toggle swaps it', (
     tester,
   ) async {
     await pump(tester);
-    for (final id in ['water', 'medicine', 'focus', 'money']) {
-      expect(find.byKey(ValueKey('home_life_$id')), findsOneWidget, reason: id);
-    }
-    expect(find.textContaining('Life'), findsOneWidget);
-    // Water starts open with its log action.
-    expect(find.byKey(const ValueKey('home_bento_water_add')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_day_card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_work_card')), findsOneWidget);
+    expect(find.text('Life'), findsOneWidget);
+    expect(find.text('Work & wallet'), findsOneWidget);
+    // Nothing due: Water and Focus open first, the others a tap away.
+    expect(find.byKey(const ValueKey('home_life_water')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_life_focus')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_life_medicine')), findsNothing);
+    expect(find.byKey(const ValueKey('home_life_money')), findsNothing);
+    await pick(tester, 'medicine');
+    await pick(tester, 'money');
+    expect(find.byKey(const ValueKey('home_life_medicine')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_life_water')), findsNothing);
+    expect(find.byKey(const ValueKey('home_life_money')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_life_focus')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('every panel shows its action without a tap', (tester) async {
+  testWidgets('each card shows its action without opening it', (tester) async {
     await pump(tester, dark: true);
-    for (final k in [
-      'home_bento_water_add',
-      'home_bento_water_add_500',
-      'home_bento_focus_start',
-      'home_bento_money_add',
-    ]) {
-      expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
-    }
+    expect(find.byKey(const ValueKey('home_bento_water_add')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home_bento_water_add_500')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('home_bento_focus_start')),
+      findsOneWidget,
+    );
+    await pick(tester, 'money');
+    expect(find.byKey(const ValueKey('home_bento_money_add')), findsOneWidget);
   });
 
   testWidgets('no water yet: a centred start, never 0', (tester) async {
@@ -153,6 +170,7 @@ void main() {
     tester,
   ) async {
     await pump(tester, spentToday: 0);
+    await pick(tester, 'money');
     expect(find.text('Nothing spent today'), findsOneWidget);
     expect(find.byKey(const ValueKey('home_money_empty')), findsNothing);
     expect(find.byKey(const ValueKey('home_bento_money_add')), findsOneWidget);
@@ -162,6 +180,7 @@ void main() {
     tester,
   ) async {
     await pump(tester, spentToday: 0, spentMonth: 0);
+    await pick(tester, 'money');
     expect(find.byKey(const ValueKey('home_money_empty')), findsOneWidget);
     expect(find.text('Nothing spent this month'), findsOneWidget);
     final texts = tester
@@ -183,6 +202,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pump(tester, scale: 2);
+    expect(tester.takeException(), isNull);
+    await pick(tester, 'medicine');
+    await pick(tester, 'money');
     expect(tester.takeException(), isNull);
   });
 
@@ -231,7 +253,10 @@ void main() {
     expect(find.text('Aspirin · Statin'), findsOneWidget);
     expect(find.byKey(ValueKey('home_medicine_take_$nowSlot')), findsOne);
     // The taken moment has no button, and the count is by moments.
-    expect(find.byKey(const ValueKey('home_medicine_take_00:00')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('home_medicine_take_00:00')),
+      findsNothing,
+    );
     expect(find.text('1/2'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -114,7 +114,11 @@ void main() {
     await settle(t);
     final plans = await t.runAsync(() => BuddyPlans(db).all());
     expect(plans!.single.title, 'Evening');
-    expect(plans.single.steps.map((s) => s.title), ['Gym', 'Call mom']);
+    // Order follows the clock: after 7 pm, Gym (starting now) comes later.
+    expect(
+      plans.single.steps.map((s) => s.title),
+      unorderedEquals(['Gym', 'Call mom']),
+    );
     expect(find.byKey(const ValueKey('plan_page')), findsOneWidget);
     await close(t);
   });
