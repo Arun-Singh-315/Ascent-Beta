@@ -29,140 +29,146 @@ final thingsCheckInsProvider = Provider<void>((ref) {
   Timer? debounce, midnight;
   var disposed = false, running = false, dirty = false;
 
+  Future<void> pass() async {
+    do {
+      dirty = false;
+      // Plans of many days make today's steps (once a day; cheap after).
+      try {
+        await BuddyPlans(db).rollOver(DateTime.now());
+        await WaterAlertSync(db, service: service).sync();
+        if (await rollRepeatingReminders(db, DateTime.now()) > 0) {
+          await ReminderAlertSync.device(db).sync(onlyPending: true);
+        }
+      } catch (_) {
+        // A plan that can't roll over shouldn't stop the reminders.
+      }
+      // Clear up to 30 potential slots for the 7-day horizon
+      for (var id = 830100; id < 830130; id++) {
+        await service.cancel(id);
+      }
+      // The buddy's follow-ups and morning plans.
+      for (var id = 830200; id < 830242; id++) {
+        await service.cancel(id);
+      }
+      if (disposed) break;
+      final enabled = ref.read(thingsCheckInsEnabledProvider);
+      final lock = ref.read(appLockProvider);
+      final muted = lock.isEnabled && !lock.allowNotifications;
+      // A plan the person made asked for these, so they come even with
+      // the general check-ins off.
+      if (muted) {
+        await cancelPlanAlerts(service);
+        // Nobody can be told why, so nothing is kept silent.
+        await holdReminders(db, service, const {});
+      } else {
+        await schedulePlanAlerts(
+          db,
+          service,
+          redact: lock.isEnabled && lock.redactNotificationContent,
+        );
+      }
+      if (disposed || dirty) continue;
+      if (!enabled || muted) {
+        continue;
+      }
+      final tasks = await db.select(db.taskTable).get();
+      final reminders = await db.select(db.reminderTable).get();
+      if (disposed || dirty) continue;
+      final days = await dayPictures(db, DateTime.now());
+      final plan = ThingsCheckIn.plan(
+        now: DateTime.now(),
+        tasks: tasks,
+        reminders: reminders,
+        privateThoughtIds: const <int>{},
+        redact: lock.isEnabled && lock.redactNotificationContent,
+        horizonDays: 7,
+      ).where((c) => !dayHolds(days, c.at)).toList();
+      for (var i = 0; i < plan.length && !disposed && !dirty; i++) {
+        final item = plan[i];
+        final actions = <AndroidNotificationAction>[];
+        for (final a in item.actions) {
+          switch (a) {
+            case 'things_start':
+              actions.add(
+                const AndroidNotificationAction(
+                  'things_start',
+                  'Start',
+                  showsUserInterface: true,
+                ),
+              );
+              break;
+            case 'things_done':
+              actions.add(
+                const AndroidNotificationAction(
+                  'things_done',
+                  'Done',
+                  showsUserInterface: true,
+                ),
+              );
+              break;
+            case 'things_snooze':
+              actions.add(
+                const AndroidNotificationAction(
+                  'things_snooze',
+                  'Snooze (30m)',
+                  showsUserInterface: true,
+                ),
+              );
+              break;
+            case 'things_carry':
+              actions.add(
+                const AndroidNotificationAction(
+                  'things_carry',
+                  'Carry over',
+                  showsUserInterface: true,
+                ),
+              );
+              break;
+            case 'things_review':
+              actions.add(
+                const AndroidNotificationAction(
+                  'things_review',
+                  'Review',
+                  showsUserInterface: true,
+                ),
+              );
+              break;
+          }
+        }
+
+        final isWrapup = item.type == ThingsNotificationType.eveningWrapUp;
+        await service.scheduleThingsCheckIn(
+          id: 830100 + i,
+          at: item.at,
+          title: item.message.title,
+          body: item.message.body,
+          payload: item.payload ?? '/things',
+          channelId: isWrapup
+              ? 'ascent_things_wrapup_v1'
+              : 'ascent_things_check_ins_v1',
+          channelName: isWrapup
+              ? 'Dayboard evening wrap-up'
+              : 'Dayboard check-ins',
+          actions: actions.isNotEmpty ? actions : null,
+        );
+      }
+      if (disposed || dirty) continue;
+      await _scheduleBuddy(
+        db,
+        service,
+        days,
+        redact: lock.isEnabled && lock.redactNotificationContent,
+      );
+    } while (dirty && !disposed);
+  }
+
   Future<void> sync() async {
     if (running || disposed) return;
     running = true;
     try {
-      do {
-        dirty = false;
-        // Plans of many days make today's steps (once a day; cheap after).
-        try {
-          await BuddyPlans(db).rollOver(DateTime.now());
-          await WaterAlertSync(db, service: service).sync();
-          if (await rollRepeatingReminders(db, DateTime.now()) > 0) {
-            await ReminderAlertSync.device(db).sync(onlyPending: true);
-          }
-        } catch (_) {
-          // A plan that can't roll over shouldn't stop the reminders.
-        }
-        // Clear up to 30 potential slots for the 7-day horizon
-        for (var id = 830100; id < 830130; id++) {
-          await service.cancel(id);
-        }
-        // The buddy's follow-ups and morning plans.
-        for (var id = 830200; id < 830242; id++) {
-          await service.cancel(id);
-        }
-        if (disposed) break;
-        final enabled = ref.read(thingsCheckInsEnabledProvider);
-        final lock = ref.read(appLockProvider);
-        final muted = lock.isEnabled && !lock.allowNotifications;
-        // A plan the person made asked for these, so they come even with
-        // the general check-ins off.
-        if (muted) {
-          await cancelPlanAlerts(service);
-          // Nobody can be told why, so nothing is kept silent.
-          await holdReminders(db, service, const {});
-        } else {
-          await schedulePlanAlerts(
-            db,
-            service,
-            redact: lock.isEnabled && lock.redactNotificationContent,
-          );
-        }
-        if (disposed || dirty) continue;
-        if (!enabled || muted) {
-          continue;
-        }
-        final tasks = await db.select(db.taskTable).get();
-        final reminders = await db.select(db.reminderTable).get();
-        if (disposed || dirty) continue;
-        final days = await dayPictures(db, DateTime.now());
-        final plan = ThingsCheckIn.plan(
-          now: DateTime.now(),
-          tasks: tasks,
-          reminders: reminders,
-          privateThoughtIds: const <int>{},
-          redact: lock.isEnabled && lock.redactNotificationContent,
-          horizonDays: 7,
-        ).where((c) => !dayHolds(days, c.at)).toList();
-        for (var i = 0; i < plan.length && !disposed && !dirty; i++) {
-          final item = plan[i];
-          final actions = <AndroidNotificationAction>[];
-          for (final a in item.actions) {
-            switch (a) {
-              case 'things_start':
-                actions.add(
-                  const AndroidNotificationAction(
-                    'things_start',
-                    'Start',
-                    showsUserInterface: true,
-                  ),
-                );
-                break;
-              case 'things_done':
-                actions.add(
-                  const AndroidNotificationAction(
-                    'things_done',
-                    'Done',
-                    showsUserInterface: true,
-                  ),
-                );
-                break;
-              case 'things_snooze':
-                actions.add(
-                  const AndroidNotificationAction(
-                    'things_snooze',
-                    'Snooze (30m)',
-                    showsUserInterface: true,
-                  ),
-                );
-                break;
-              case 'things_carry':
-                actions.add(
-                  const AndroidNotificationAction(
-                    'things_carry',
-                    'Carry over',
-                    showsUserInterface: true,
-                  ),
-                );
-                break;
-              case 'things_review':
-                actions.add(
-                  const AndroidNotificationAction(
-                    'things_review',
-                    'Review',
-                    showsUserInterface: true,
-                  ),
-                );
-                break;
-            }
-          }
-
-          final isWrapup = item.type == ThingsNotificationType.eveningWrapUp;
-          await service.scheduleThingsCheckIn(
-            id: 830100 + i,
-            at: item.at,
-            title: item.message.title,
-            body: item.message.body,
-            payload: item.payload ?? '/things',
-            channelId: isWrapup
-                ? 'ascent_things_wrapup_v1'
-                : 'ascent_things_check_ins_v1',
-            channelName: isWrapup
-                ? 'Dayboard evening wrap-up'
-                : 'Dayboard check-ins',
-            actions: actions.isNotEmpty ? actions : null,
-          );
-        }
-        if (disposed || dirty) continue;
-        await _scheduleBuddy(
-          db,
-          service,
-          days,
-          redact: lock.isEnabled && lock.redactNotificationContent,
-        );
-      } while (dirty && !disposed);
+      // One batch: alerts that come out the same are left alone, so a
+      // tick that changes nothing costs (almost) nothing.
+      await service.batch(pass);
     } catch (error) {
       debugPrint('Things check-ins deferred: $error');
     } finally {
@@ -186,39 +192,45 @@ final thingsCheckInsProvider = Provider<void>((ref) {
     );
   }
 
-  final tasks = db.select(db.taskTable).watch().listen((_) => refresh());
-  final followUps = db
-      .select(db.buddyFollowUpTable)
-      .watch()
+  // Only "something changed" (never whole tables), and for sessions only
+  // a start or stop: a running timer's saves don't wake this.
+  final changes = db
+      .tableUpdates(
+        TableUpdateQuery.onAllTables([
+          db.taskTable,
+          db.buddyFollowUpTable,
+          db.reminderTable,
+          db.buddyPlanTable,
+          db.waterLogTable,
+          db.dayStateTable,
+        ]),
+      )
       .listen((_) => refresh());
-  final reminders = db
-      .select(db.reminderTable)
-      .watch()
-      .listen((_) => refresh());
-  final plans = db.select(db.buddyPlanTable).watch().listen((_) => refresh());
-  final water = db.select(db.waterLogTable).watch().listen((_) => refresh());
-  final rest = db.select(db.dayStateTable).watch().listen((_) => refresh());
-  final sessions = db
-      .select(db.timeSessionTable)
-      .watch()
-      .map((rows) => rows.where((s) => s.status == 'running').length)
-      .distinct()
-      .listen((_) => refresh());
+  final isRunning = db.timeSessionTable.status.equals('running');
+  final sessions =
+      (db.selectOnly(db.timeSessionTable)
+            ..addColumns([db.timeSessionTable.id.count()])
+            ..where(isRunning))
+          .map((r) => r.read(db.timeSessionTable.id.count()) ?? 0)
+          .watchSingle()
+          .distinct()
+          .listen((_) => refresh());
   ref.listen(thingsCheckInsEnabledProvider, (_, _) => refresh());
   ref.listen(appLockProvider, (_, _) => refresh());
-  final lifecycle = AppLifecycleListener(onResume: refresh);
+  final lifecycle = AppLifecycleListener(
+    onResume: () {
+      // A notification button may have acted while we were away.
+      service.forgetScheduled();
+      refresh();
+    },
+  );
   refresh();
   ref.onDispose(() {
     disposed = true;
     debounce?.cancel();
     midnight?.cancel();
     lifecycle.dispose();
-    unawaited(tasks.cancel());
-    unawaited(followUps.cancel());
-    unawaited(reminders.cancel());
-    unawaited(plans.cancel());
-    unawaited(water.cancel());
-    unawaited(rest.cancel());
+    unawaited(changes.cancel());
     unawaited(sessions.cancel());
   });
 });

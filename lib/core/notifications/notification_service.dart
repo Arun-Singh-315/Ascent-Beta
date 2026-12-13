@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../../app/app_navigation.dart';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -13,6 +14,7 @@ import 'medicine_actions.dart';
 import 'water_alerts.dart';
 import 'notification_presentation.dart';
 import 'reminder_alarm_bridge.dart';
+import 'schedule_memo.dart';
 import '../../app/theme/color_tokens.dart';
 
 /// Top-level background notification response callback required by flutter_local_notifications.
@@ -59,6 +61,32 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
+
+  /// What this run last scheduled or cancelled, so a resync that changes
+  /// nothing makes no calls to Android (see [ScheduleMemo]).
+  final _memo = ScheduleMemo();
+
+  /// Forget [ScheduleMemo]: the next resync checks every alert again. Call
+  /// on resume, when a notification button may have acted in the
+  /// background.
+  void forgetScheduled() => _memo.clear();
+
+  static final _batchZone = Object();
+
+  /// Runs a resync as one batch: cancels wait until it ends and are
+  /// dropped for alerts it sets again, so an unchanged alert is left alone.
+  Future<T> batch<T>(Future<T> Function() body) async {
+    _memo.beginBatch();
+    try {
+      // Only this resync's own cancels wait (the zone follows its awaits);
+      // a cancel from anywhere else, like a tapped "Taken", goes at once.
+      return await runZoned(body, zoneValues: {_batchZone: true});
+    } finally {
+      for (final id in _memo.endBatch()) {
+        await cancel(id);
+      }
+    }
+  }
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -778,6 +806,7 @@ class NotificationService {
     required String body,
     int id = 101,
   }) async {
+    _memo.clear();
     if (!_isInitialized) await initialize();
 
     final scheduledTz = _nextInstanceOfTime(time);
@@ -813,6 +842,7 @@ class NotificationService {
     TimeOfDay time = const TimeOfDay(hour: 20, minute: 0),
     int id = 102,
   }) async {
+    _memo.clear();
     await scheduleDailyReminder(
       time: time,
       title: 'Keep Your Streak Alive! ⚡',
@@ -852,8 +882,22 @@ class NotificationService {
     List<AndroidNotificationAction>? actions,
   }) async {
     if (!_isInitialized) await initialize();
+    if (!at.isAfter(DateTime.now())) return;
+    // The same alert is already set: nothing to tell Android.
+    final signature = [
+      at.toIso8601String(),
+      title,
+      body,
+      payload,
+      channelId,
+      group,
+      for (final a in actions ?? const <AndroidNotificationAction>[]) a.id,
+    ].join('\u0000');
+    _memo.filling(id);
+    if (!_memo.needsSchedule(id, signature)) return;
     await refreshLocalTimeZone();
-    if (!at.isAfter(DateTime.now()) || !await areNotificationsEnabled()) return;
+    if (!await areNotificationsEnabled()) return;
+    _memo.forget(id);
     await _plugin.zonedSchedule(
       id: id,
       title: title,
@@ -882,6 +926,7 @@ class NotificationService {
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       payload: payload,
     );
+    _memo.scheduled(id, signature);
   }
 
   /// One shared, personal check-in for today's promises; no reminder records.
@@ -892,6 +937,7 @@ class NotificationService {
     required DateTime scheduledAt,
     String? promiseId,
   }) async {
+    _memo.forget(id);
     if (!_isInitialized) await initialize();
     await refreshLocalTimeZone();
     if (!scheduledAt.isAfter(DateTime.now()) ||
@@ -955,6 +1001,7 @@ class NotificationService {
     bool scheduleFollowUp = false,
     bool alarmEnabled = false,
   }) async {
+    _memo.forget(id);
     await scheduleReminderNotificationChecked(
       id: id,
       title: title,
@@ -976,6 +1023,7 @@ class NotificationService {
     /// A to-do's one-tap action as a button ("Call Mom", "Watch").
     ({String id, String label})? call,
   }) async {
+    _memo.forget(id);
     if (!_isInitialized) await initialize();
     await refreshLocalTimeZone();
 
@@ -1182,6 +1230,7 @@ class NotificationService {
     required String instructions,
     required DateTime scheduledAt,
   }) async {
+    _memo.forget(id);
     await scheduleMedicineReminderChecked(
       id: id,
       medicineName: medicineName,
@@ -1202,6 +1251,7 @@ class NotificationService {
     /// Every dose this one alert stands for (several due together).
     List<int>? logIds,
   }) async {
+    _memo.forget(id);
     if (!_isInitialized) await initialize();
     if (!await areNotificationsEnabled()) return false;
     await refreshLocalTimeZone();
@@ -1314,6 +1364,13 @@ class NotificationService {
     String? customMessage,
   }) async {
     if (!_isInitialized) await initialize();
+    final signature = '${scheduledAt.toIso8601String()}\u0000$customMessage';
+    _memo.filling(id);
+    if (scheduledAt.isAfter(DateTime.now()) &&
+        !_memo.needsSchedule(id, signature)) {
+      return true;
+    }
+    _memo.forget(id);
     if (!await areNotificationsEnabled()) return false;
     await refreshLocalTimeZone();
 
@@ -1368,6 +1425,7 @@ class NotificationService {
         payload: '/hydration',
       );
       debugPrint('Scheduled exact hydration reminder id=$id at $scheduledTz');
+      _memo.scheduled(id, signature);
       return true;
     } catch (e) {
       try {
@@ -1383,6 +1441,7 @@ class NotificationService {
         debugPrint(
           'Scheduled fallback hydration reminder id=$id at $scheduledTz',
         );
+        _memo.scheduled(id, signature);
         return true;
       } catch (_) {
         return false;
@@ -1392,11 +1451,16 @@ class NotificationService {
 
   /// Cancels a notification by id and also cancels any linked follow-up accountability nudge.
   Future<void> cancel(int id) async {
+    // In a resync, wait: it may set this id again.
+    if (Zone.current[_batchZone] == true && _memo.defer(id)) return;
+    // Already gone in this run: three calls to Android saved.
+    if (!_memo.needsCancel(id)) return;
     await ReminderAlarmBridge.cancel(id);
     try {
       await _plugin.cancel(id: id);
       await _plugin.cancel(id: id + followUpIdOffset);
       await _updateGroup('cancel', {'id': id});
+      _memo.cancelled(id);
     } catch (e) {
       debugPrint('Failed to cancel notification: $e');
     }
@@ -1414,6 +1478,7 @@ class NotificationService {
   }
 
   Future<bool> cancelChecked(int id) async {
+    _memo.forget(id);
     try {
       await ReminderAlarmBridge.cancel(id);
       await _plugin.cancel(id: id);
@@ -1431,6 +1496,7 @@ class NotificationService {
   }
 
   Future<bool> cancelAllChecked() async {
+    _memo.clear();
     try {
       await ReminderAlarmBridge.cancelAll();
       for (final route in ['/focus', '/learning']) {
@@ -1555,6 +1621,7 @@ class NotificationService {
 
   /// Cancels ongoing session notification (cancels both lecture and focus by default).
   Future<void> cancelOngoingSessionNotification() async {
+    _memo.clear();
     await cancelOngoingFocusNotification();
     await cancelOngoingLectureNotification();
     try {
@@ -1568,6 +1635,7 @@ class NotificationService {
 
   /// Cancels focus session notification.
   Future<void> cancelOngoingFocusNotification() async {
+    _memo.clear();
     try {
       await liveSessionChannel.invokeMethod('cancel', {'route': '/focus'});
     } catch (_) {}
@@ -1580,6 +1648,7 @@ class NotificationService {
 
   /// Cancels ongoing lecture playback notification.
   Future<void> cancelOngoingLectureNotification() async {
+    _memo.clear();
     try {
       await liveSessionChannel.invokeMethod('cancel', {'route': '/learning'});
     } catch (_) {}
