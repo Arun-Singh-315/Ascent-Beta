@@ -223,7 +223,7 @@ class _BackdropPainter extends CustomPainter {
       ),
       BackdropTone.homeIce => (
         CalmBluePalette.cloudBlue,
-        CalmBluePalette.iceCardBottom,
+        CalmBluePalette.cloudBlue,
       ),
       BackdropTone.mind => (
         CalmBluePalette.mindCloudA,
