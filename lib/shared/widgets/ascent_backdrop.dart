@@ -8,7 +8,17 @@ import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/glass_theme.dart';
 
 /// Which screen a backdrop belongs to. Each has its own colours and doodle.
-enum BackdropTone { home, mind, riya, things, money, calm, care, buddy }
+enum BackdropTone {
+  home,
+  homeMint,
+  mind,
+  riya,
+  things,
+  money,
+  calm,
+  care,
+  buddy,
+}
 
 /// A soft gradient backdrop with two faint colour clouds and, for Mind and
 /// Things,
@@ -36,6 +46,8 @@ class AscentBackdrop extends StatelessWidget {
   static List<Color> _colors(BackdropTone tone, bool dark) => switch (tone) {
     BackdropTone.home =>
       dark ? CalmBluePalette.backdropDark : CalmBluePalette.backdropLight,
+    BackdropTone.homeMint =>
+      dark ? CalmBluePalette.backdropDark : CalmBluePalette.mintLight,
     BackdropTone.mind =>
       dark ? CalmBluePalette.mindDark : CalmBluePalette.mindLight,
     BackdropTone.riya =>
@@ -208,6 +220,10 @@ class _BackdropPainter extends CustomPainter {
       BackdropTone.home => (
         CalmBluePalette.cloudBlue,
         CalmBluePalette.cloudLilac,
+      ),
+      BackdropTone.homeMint => (
+        CalmBluePalette.mintCardBottom,
+        CalmBluePalette.mintCardTop,
       ),
       BackdropTone.mind => (
         CalmBluePalette.mindCloudA,
