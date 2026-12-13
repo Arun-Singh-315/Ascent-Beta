@@ -6,13 +6,12 @@ import '../../../core/providers/appearance_provider.dart';
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
-import '../../../shared/widgets/ascent_backdrop.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import 'home_airy.dart';
 
-/// Home's top card (the user's call, Dec 2026): a deep ocean blue by day
-/// (graphite at night) with a clear border; what sits on it reads in the
-/// night colours (see [HomeNowPanel]).
+/// Home's top card (the user's call, Dec 2026): white easing into the
+/// palest sky by day (graphite at night), with a soft blue hairline edge
+/// and a gentle shadow, so it leads without shouting.
 BoxDecoration homeTopCardDecoration(BuildContext context) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return BoxDecoration(
@@ -21,44 +20,41 @@ BoxDecoration homeTopCardDecoration(BuildContext context) {
       end: Alignment.bottomRight,
       colors: dark
           ? const [CalmBluePalette.darkCardTop, CalmBluePalette.darkCardBottom]
-          : const [
-              CalmBluePalette.oceanCardTop,
-              CalmBluePalette.oceanCardBottom,
-            ],
+          : const [CalmBluePalette.cardTop, CalmBluePalette.homeTopBottom],
     ),
     borderRadius: BorderRadius.circular(HomeRegion.radius),
     border: Border.all(
-      color: dark
-          ? CalmBluePalette.darkCardEdge
-          : CalmBluePalette.oceanCardEdge,
+      color: dark ? CalmBluePalette.darkCardEdge : CalmBluePalette.homeTopEdge,
     ),
-    boxShadow: dark
-        ? null
-        : const [
-            BoxShadow(
-              color: CalmBluePalette.cardShadow,
-              blurRadius: 16,
-              spreadRadius: -6,
-              offset: Offset(0, 6),
-            ),
-          ],
+    boxShadow: dark ? null : _shadow,
   );
 }
 
-/// Every other Home section (the user's call, Dec 2026): just a clear
-/// 1 px border with the page showing through inside, no fill and no
-/// shadow.
+/// Every other Home section (the user's call, Dec 2026): a white card by
+/// day (graphite at night) with a hairline edge and a soft shadow.
 BoxDecoration homeCardDecoration(BuildContext context) {
-  final t = context.tokens;
   final dark = Theme.of(context).brightness == Brightness.dark;
   return BoxDecoration(
+    color: dark ? CalmBluePalette.darkCardBottom : CalmBluePalette.cardTop,
     borderRadius: BorderRadius.circular(HomeRegion.radius),
-    border: Border.all(color: dark ? t.separator : CalmBluePalette.iceCardEdge),
+    border: Border.all(
+      color: dark ? CalmBluePalette.darkCardEdge : CalmBluePalette.homeCardEdge,
+    ),
+    boxShadow: dark ? null : _shadow,
   );
 }
 
-/// A Home section: a bordered, see-through card (see [homeCardDecoration])
-/// with room around it.
+const _shadow = [
+  BoxShadow(
+    color: CalmBluePalette.homeCardShadow,
+    blurRadius: 14,
+    spreadRadius: -6,
+    offset: Offset(0, 4),
+  ),
+];
+
+/// A Home section: a white bordered card (see [homeCardDecoration]) with
+/// room around it.
 ///
 /// Padding and the gap below follow the person's Home density unless the
 /// caller sets them.
@@ -87,7 +83,9 @@ class HomeRegion extends ConsumerWidget {
 
   /// A section's own fill, for fades that blend a scrolling list into it.
   static Color solid(BuildContext context) =>
-      AscentBackdrop.bottomOf(context, BackdropTone.homeIce);
+      Theme.of(context).brightness == Brightness.dark
+      ? CalmBluePalette.darkCardBottom
+      : CalmBluePalette.cardTop;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

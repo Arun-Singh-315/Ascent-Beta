@@ -10,7 +10,7 @@ import '../../app/theme/glass_theme.dart';
 /// Which screen a backdrop belongs to. Each has its own colours and doodle.
 enum BackdropTone {
   home,
-  homeIce,
+  homeWhite,
   mind,
   riya,
   things,
@@ -46,8 +46,8 @@ class AscentBackdrop extends StatelessWidget {
   static List<Color> _colors(BackdropTone tone, bool dark) => switch (tone) {
     BackdropTone.home =>
       dark ? CalmBluePalette.backdropDark : CalmBluePalette.backdropLight,
-    BackdropTone.homeIce =>
-      dark ? CalmBluePalette.backdropDark : CalmBluePalette.iceLight,
+    BackdropTone.homeWhite =>
+      dark ? CalmBluePalette.backdropDark : CalmBluePalette.homePage,
     BackdropTone.mind =>
       dark ? CalmBluePalette.mindDark : CalmBluePalette.mindLight,
     BackdropTone.riya =>
@@ -221,7 +221,7 @@ class _BackdropPainter extends CustomPainter {
         CalmBluePalette.cloudBlue,
         CalmBluePalette.cloudLilac,
       ),
-      BackdropTone.homeIce => (
+      BackdropTone.homeWhite => (
         CalmBluePalette.cloudBlue,
         CalmBluePalette.cloudBlue,
       ),

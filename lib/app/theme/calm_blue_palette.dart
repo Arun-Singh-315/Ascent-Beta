@@ -314,29 +314,19 @@ abstract final class CalmBluePalette {
   static const ringFocus = Color(0xFFF2BF66);
   static const summaryShadow = Color(0x990E2442);
 
-  // Home's cards and page (the user's call, Dec 2026): white into ocean
-  // blue with a clear border, nothing floating. Night keeps graphite.
-  // By day each card runs from white into a soft ocean blue (the user's
-  // call, Dec 2026), so Home feels coloured without loud fills.
-  // Home by day (the user's call, Dec 2026): a frozen ice-blue page,
-  // bordered white-into-ice section cards, and one deep ocean top card.
-  static const iceLight = [
-    Color(0xFFD9EBF8),
-    Color(0xFFC9E1F5),
-    Color(0xFFB9D7F0),
+  // Home by day (the user's call, Dec 2026): calm white. A near-white
+  // page with a faint cool wash, white section cards with a hairline edge
+  // and a soft shadow, and a top card easing from white into the palest sky.
+  static const homePage = [
+    Color(0xFFFFFFFF),
+    Color(0xFFF7F9FC),
+    Color(0xFFF0F4F9),
   ];
-  static const iceCardEdge = Color(0xFF86AFD4);
-  static const oceanCardTop = Color(0xFF15405F);
-  static const oceanCardBottom = Color(0xFF0A2840);
-  static const oceanCardEdge = Color(0xFF2F5F86);
-  // On the ocean card: see-through whites so the blue shows through.
-  static const oceanInner = Color(0x14FFFFFF);
-  static const oceanInnerStrong = Color(0x24FFFFFF);
-  static const oceanLine = Color(0x33FFFFFF);
-  static const oceanLineFaint = Color(0x1FFFFFFF);
+  static const homeCardEdge = Color(0xFFE1E7EF);
+  static const homeTopBottom = Color(0xFFECF3FC);
+  static const homeTopEdge = Color(0xFFD0DDEC);
+  static const homeCardShadow = Color(0x121A2332);
   static const cardTop = Color(0xFFFFFFFF);
-  static const cardBottom = Color(0xFFD8ECFA);
-  static const cardEdge = Color(0xFFBCD9EE);
   static const darkCardTop = Color(0xFF1D2128);
   static const darkCardBottom = Color(0xFF181B21);
   static const darkCardEdge = Color(0xFF2B3038);
