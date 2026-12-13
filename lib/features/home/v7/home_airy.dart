@@ -284,7 +284,25 @@ class AppIcon3D extends StatelessWidget {
 class HomeNowPanel extends StatelessWidget {
   const HomeNowPanel({super.key});
 
-  static final _onOcean = AscentTheme.dark();
+  static final _onOcean = () {
+    final night = AscentTheme.dark();
+    return night.copyWith(
+      extensions: [
+        for (final e in night.extensions.values)
+          if (e is AscentTokens)
+            e.copyWith(
+              surface: CalmBluePalette.oceanInner,
+              raised: CalmBluePalette.oceanInner,
+              recessed: CalmBluePalette.oceanInnerStrong,
+              separator: CalmBluePalette.oceanLine,
+              line: CalmBluePalette.oceanLine,
+              lineFaint: CalmBluePalette.oceanLineFaint,
+            )
+          else
+            e,
+      ],
+    );
+  }();
 
   @override
   Widget build(BuildContext context) {

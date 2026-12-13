@@ -325,11 +325,15 @@ abstract final class CalmBluePalette {
     Color(0xFFC9E1F5),
     Color(0xFFB9D7F0),
   ];
-  static const iceCardBottom = Color(0xFFEAF4FC);
-  static const iceCardEdge = Color(0xFFAFCDE6);
-  static const oceanCardTop = Color(0xFF2C6496);
-  static const oceanCardBottom = Color(0xFF1A4470);
-  static const oceanCardEdge = Color(0xFF4F86B8);
+  static const iceCardEdge = Color(0xFF86AFD4);
+  static const oceanCardTop = Color(0xFF15405F);
+  static const oceanCardBottom = Color(0xFF0A2840);
+  static const oceanCardEdge = Color(0xFF2F5F86);
+  // On the ocean card: see-through whites so the blue shows through.
+  static const oceanInner = Color(0x14FFFFFF);
+  static const oceanInnerStrong = Color(0x24FFFFFF);
+  static const oceanLine = Color(0x33FFFFFF);
+  static const oceanLineFaint = Color(0x1FFFFFFF);
   static const cardTop = Color(0xFFFFFFFF);
   static const cardBottom = Color(0xFFD8ECFA);
   static const cardEdge = Color(0xFFBCD9EE);

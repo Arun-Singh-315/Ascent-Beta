@@ -6,6 +6,7 @@ import '../../../core/providers/appearance_provider.dart';
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
+import '../../../shared/widgets/ascent_backdrop.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import 'home_airy.dart';
 
@@ -44,37 +45,20 @@ BoxDecoration homeTopCardDecoration(BuildContext context) {
   );
 }
 
-/// Every other Home section (the user's call, Dec 2026): white easing into
-/// frozen ice blue by day (graphite at night) with a clear 1 px border, so
-/// each section has a firm edge on the ice page.
+/// Every other Home section (the user's call, Dec 2026): just a clear
+/// 1 px border with the page showing through inside, no fill and no
+/// shadow.
 BoxDecoration homeCardDecoration(BuildContext context) {
   final t = context.tokens;
   final dark = Theme.of(context).brightness == Brightness.dark;
   return BoxDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: dark
-          ? const [CalmBluePalette.darkCardTop, CalmBluePalette.darkCardBottom]
-          : const [CalmBluePalette.cardTop, CalmBluePalette.iceCardBottom],
-    ),
     borderRadius: BorderRadius.circular(HomeRegion.radius),
     border: Border.all(color: dark ? t.separator : CalmBluePalette.iceCardEdge),
-    boxShadow: dark
-        ? null
-        : const [
-            BoxShadow(
-              color: CalmBluePalette.cardShadow,
-              blurRadius: 12,
-              spreadRadius: -8,
-              offset: Offset(0, 4),
-            ),
-          ],
   );
 }
 
-/// A Home section: one bordered white-into-ice card (see
-/// [homeCardDecoration]) with room around it.
+/// A Home section: a bordered, see-through card (see [homeCardDecoration])
+/// with room around it.
 ///
 /// Padding and the gap below follow the person's Home density unless the
 /// caller sets them.
@@ -103,9 +87,7 @@ class HomeRegion extends ConsumerWidget {
 
   /// A section's own fill, for fades that blend a scrolling list into it.
   static Color solid(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? CalmBluePalette.darkCardBottom
-      : CalmBluePalette.iceCardBottom;
+      AscentBackdrop.bottomOf(context, BackdropTone.homeIce);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

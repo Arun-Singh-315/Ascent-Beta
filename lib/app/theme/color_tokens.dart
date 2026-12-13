@@ -90,8 +90,9 @@ extension AscentColorsX on BuildContext {
   /// instead of jumping at the end.
   Color get bgBase => tokens.canvas;
 
-  Color get bgSurface =>
-      isDark ? AscentColors.bgSurfaceDark : AscentColors.bgSurface;
+  /// Card fill. Reads [AscentTokens] (same values) so a card on Home's
+  /// ocean top card turns see-through with it.
+  Color get bgSurface => tokens.surface;
 
   Color get bgSurfaceElevated => isDark
       ? AscentColors.bgSurfaceElevatedDark
