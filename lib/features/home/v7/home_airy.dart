@@ -1,6 +1,7 @@
 import '../../../core/services/haptics.dart';
 
 import 'package:flutter/material.dart';
+import '../../../app/theme/app_theme.dart';
 import 'home_region.dart';
 import '../../rituals/home_ritual_row.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
@@ -277,28 +278,38 @@ class AppIcon3D extends StatelessWidget {
 /// The top card of Home (the user's call, Dec 2026): what to do now with
 /// its one main button, any rituals, then three numbers (left today,
 /// water, spent) that each open their screen. The hello and your name sit
-/// above it, under the date.
+/// above it, under the date. By day the card is deep ocean blue and what
+/// sits on it reads in the night colours, so it pairs with the white
+/// section cards below.
 class HomeNowPanel extends StatelessWidget {
   const HomeNowPanel({super.key});
 
+  static final _onOcean = AscentTheme.dark();
+
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
+    final light = Theme.of(context).brightness == Brightness.light;
+    final body = Builder(builder: (context) => _body(context));
     return Container(
       key: const ValueKey('home_now_panel'),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
-      decoration: homeCardDecoration(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const HomeNowCard(bare: true),
-          const HomeRitualRow(),
-          const SizedBox(height: 12),
-          Divider(height: 1, thickness: 1, color: t.separator),
-          const SizedBox(height: 6),
-          const HomeRingCards(),
-        ],
-      ),
+      decoration: homeTopCardDecoration(context),
+      child: light ? Theme(data: _onOcean, child: body) : body,
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const HomeNowCard(bare: true),
+        const HomeRitualRow(),
+        const SizedBox(height: 12),
+        Divider(height: 1, thickness: 1, color: t.separator),
+        const SizedBox(height: 6),
+        const HomeRingCards(),
+      ],
     );
   }
 }
