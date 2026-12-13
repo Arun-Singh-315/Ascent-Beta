@@ -318,6 +318,16 @@ abstract final class CalmBluePalette {
   // blue with a clear border, nothing floating. Night keeps graphite.
   // By day each card runs from white into a soft ocean blue (the user's
   // call, Dec 2026), so Home feels coloured without loud fills.
+  // Home by day (the user's call, Dec 2026): an ice mint page with the
+  // sections open on it, and one deeper mint top card with a clear border.
+  static const mintLight = [
+    Color(0xFFF2FBF8),
+    Color(0xFFE9F7F2),
+    Color(0xFFDFF2EB),
+  ];
+  static const mintCardTop = Color(0xFFD5EEE5);
+  static const mintCardBottom = Color(0xFFC3E5D9);
+  static const mintCardEdge = Color(0xFF86C2AE);
   static const cardTop = Color(0xFFFFFFFF);
   static const cardBottom = Color(0xFFD8ECFA);
   static const cardEdge = Color(0xFFBCD9EE);

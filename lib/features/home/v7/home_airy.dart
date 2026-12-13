@@ -151,8 +151,7 @@ class _AppIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    // A plain dark glyph: no tile, no name (the name is its tooltip and
+    // A plain glyph in its feature colour: no tile, no name (the name is its tooltip and
     // what a screen reader says).
     return Tooltip(
       message: shortcut.label,
@@ -169,7 +168,9 @@ class _AppIcon extends StatelessWidget {
           },
           child: SizedBox(
             height: 44,
-            child: Center(child: Icon(shortcut.icon, size: 22, color: t.label)),
+            child: Center(
+              child: Icon(shortcut.icon, size: 22, color: shortcut.color),
+            ),
           ),
         ),
       ),

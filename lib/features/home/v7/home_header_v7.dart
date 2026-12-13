@@ -575,5 +575,3 @@ class _DateChip extends StatelessWidget {
     );
   }
 }
-
-

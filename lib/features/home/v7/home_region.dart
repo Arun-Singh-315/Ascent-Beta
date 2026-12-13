@@ -6,13 +6,15 @@ import '../../../core/providers/appearance_provider.dart';
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
+import '../../../shared/widgets/ascent_backdrop.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import 'home_airy.dart';
 
-/// Home's one card look (the user's call, Dec 2026): white easing into a
-/// soft ocean blue by day (graphite at night) with a clear 1 px border and only a whisper of
-/// shadow, so nothing floats loose on the page.
-BoxDecoration homeCardDecoration(BuildContext context, {bool soft = false}) {
+/// Home's one card (the user's call, Dec 2026): the top card, a deeper
+/// mint than the ice mint page by day (graphite at night), with a clear
+/// 1 px border so its edge reads at a glance. Every other section sits open
+/// on the page.
+BoxDecoration homeCardDecoration(BuildContext context) {
   final t = context.tokens;
   final dark = Theme.of(context).brightness == Brightness.dark;
   return BoxDecoration(
@@ -21,18 +23,12 @@ BoxDecoration homeCardDecoration(BuildContext context, {bool soft = false}) {
       end: Alignment.bottomRight,
       colors: dark
           ? const [CalmBluePalette.darkCardTop, CalmBluePalette.darkCardBottom]
-          : [
-              CalmBluePalette.cardTop,
-              soft
-                  ? Color.alphaBlend(
-                      t.action.withValues(alpha: .06),
-                      CalmBluePalette.cardBottom,
-                    )
-                  : CalmBluePalette.cardBottom,
-            ],
+          : const [CalmBluePalette.mintCardTop, CalmBluePalette.mintCardBottom],
     ),
     borderRadius: BorderRadius.circular(HomeRegion.radius),
-    border: Border.all(color: dark ? t.separator : CalmBluePalette.cardEdge),
+    border: Border.all(
+      color: dark ? t.separator : CalmBluePalette.mintCardEdge,
+    ),
     boxShadow: dark
         ? null
         : const [
@@ -46,11 +42,11 @@ BoxDecoration homeCardDecoration(BuildContext context, {bool soft = false}) {
   );
 }
 
-/// A Home section: one bordered white-gradient card (see
-/// [homeCardDecoration]) with room around it.
+/// A Home section, open on the page (no box of its own: only the top card
+/// is boxed), with room around it.
 ///
-/// Padding and the gap below follow the person's Home density unless the
-/// caller sets them.
+/// The gap below follows the person's Home density unless the caller sets
+/// it.
 class HomeRegion extends ConsumerWidget {
   const HomeRegion({
     super.key,
@@ -68,14 +64,15 @@ class HomeRegion extends ConsumerWidget {
   /// A smaller gap below, for cards that stack as one group.
   final bool tight;
 
-  /// A whisper of blue inside, for the one thing that should stand out.
+  /// Kept for callers; sections are open now, so it changes nothing.
   final bool soft;
 
   /// Corner radius of every Home section.
   static const radius = 24.0;
 
   /// A section's own fill, for fades that blend a scrolling list into it.
-  static Color solid(BuildContext context) => context.tokens.surface;
+  static Color solid(BuildContext context) =>
+      AscentBackdrop.bottomOf(context, BackdropTone.homeMint);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -89,12 +86,10 @@ class HomeRegion extends ConsumerWidget {
             16,
             tight ? (density.gap * 2 / 3).roundToDouble() : density.gap,
           ),
-      child: DecoratedBox(
-        decoration: homeCardDecoration(context, soft: soft),
-        child: Padding(
-          padding: padding ?? EdgeInsets.all(density.padding),
-          child: child,
-        ),
+      // Open on the page: the content lines up with the header above.
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: child,
       ),
     );
   }
