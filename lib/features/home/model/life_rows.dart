@@ -46,12 +46,3 @@ int missedDoses(Iterable<(String slot, bool taken)> doses, DateTime now) {
   }
   return n;
 }
-
-/// "All on track", "1 needs a look", or null with nothing to judge. Never
-/// "0 of n".
-String? onTrackLabel(List<bool> rows) {
-  if (rows.isEmpty) return null;
-  final off = rows.where((r) => !r).length;
-  if (off == 0) return 'All on track';
-  return '$off ${off == 1 ? 'needs' : 'need'} a look';
-}

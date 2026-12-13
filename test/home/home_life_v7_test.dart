@@ -38,6 +38,8 @@ void main() {
     double spentMonth = 4200,
     bool dark = false,
     double scale = 1,
+    List<Medicine> meds = const [],
+    List<MedicineLog> doses = const [],
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -65,10 +67,10 @@ void main() {
             ]),
           ),
           todayMedicineLogsStreamProvider.overrideWith(
-            (ref) => Stream.value(const <MedicineLog>[]),
+            (ref) => Stream.value(doses),
           ),
           activeMedicinesStreamProvider.overrideWith(
-            (ref) => Stream.value(const <Medicine>[]),
+            (ref) => Stream.value(meds),
           ),
           homeLifeSessionsProvider.overrideWith(
             (ref) => Stream.value(const <TimeSession>[]),
@@ -181,6 +183,56 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pump(tester, scale: 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('medicine: one line per moment, one Take for what is due', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final nowSlot = '${two(now.hour)}:${two(now.minute)}';
+    Medicine med(int id, String name) => Medicine(
+      id: id,
+      name: name,
+      purpose: '',
+      dosage: '',
+      scheduledTimes: '[]',
+      durationDays: 0,
+      startDate: now,
+      instructions: '',
+      type: 'tablet',
+      isActive: true,
+      unitsPerDose: 1,
+      system: 'allopathy',
+      everyDays: 1,
+      createdAt: now,
+    );
+    var logId = 0;
+    MedicineLog dose(int medId, String slot, {bool taken = false}) =>
+        MedicineLog(
+          id: ++logId,
+          medicineId: medId,
+          dateStr: '',
+          timeSlot: slot,
+          isTaken: taken,
+          createdAt: now,
+        );
+    await pump(
+      tester,
+      meds: [med(1, 'Vitamin D3'), med(2, 'Aspirin'), med(3, 'Statin')],
+      doses: [
+        dose(1, '00:00', taken: true),
+        dose(2, nowSlot),
+        dose(3, nowSlot),
+      ],
+    );
+    expect(find.byKey(ValueKey('home_medicine_moment_$nowSlot')), findsOne);
+    expect(find.text('Aspirin · Statin'), findsOneWidget);
+    expect(find.byKey(ValueKey('home_medicine_take_$nowSlot')), findsOne);
+    // The taken moment has no button, and the count is by moments.
+    expect(find.byKey(const ValueKey('home_medicine_take_00:00')), findsNothing);
+    expect(find.text('1/2'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

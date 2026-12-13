@@ -9,9 +9,10 @@ import '../../../shared/widgets/ascent_small_button.dart';
 typedef HomeStarter = ({String label, VoidCallback onTap});
 
 /// How a Home card looks before there's anything in it (CLAUDE.md §6.1):
-/// centred, never a lonely line at the left. A tinted icon, what will live
-/// here, one line on why, up to three examples that create real items, and
-/// one clear button.
+/// centred, never a lonely line at the left. A quiet outline icon, what
+/// will live here, up to three examples that create real items, and one
+/// clear button. The why is kept short for screen readers only (the
+/// user's call, Dec 2026: no sub text on Home).
 class HomeEmpty extends StatelessWidget {
   const HomeEmpty({
     super.key,
@@ -35,6 +36,8 @@ class HomeEmpty extends StatelessWidget {
   final AscentGlyph glyph;
   final Color color;
   final String title;
+
+  /// Read out with the title; not shown.
   final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -54,41 +57,25 @@ class HomeEmpty extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 52,
-            height: 52,
+            width: 48,
+            height: 48,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: .12),
               shape: BoxShape.circle,
+              border: Border.all(color: t.separator),
             ),
-            child: AscentIcon(glyph, size: 26, color: color),
+            child: AscentIcon(glyph, size: 22, color: t.label),
           ),
           const SizedBox(height: 12),
           Text(
             title,
+            semanticsLabel: message == null ? null : '$title. $message',
             textAlign: TextAlign.center,
             style: AscentTextStyles.label.copyWith(
               color: t.label,
               fontSize: 17,
             ),
           ),
-          if (message != null) ...[
-            const SizedBox(height: 4),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 300),
-              child: Text(
-                message!,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AscentTextStyles.meta.copyWith(
-                  color: t.labelSecondary,
-                  fontSize: 14,
-                  height: 1.35,
-                ),
-              ),
-            ),
-          ],
           if (starters.isNotEmpty) ...[
             const SizedBox(height: 14),
             Wrap(

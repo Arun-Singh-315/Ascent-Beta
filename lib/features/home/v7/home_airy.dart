@@ -1,6 +1,7 @@
 import '../../../core/services/haptics.dart';
 
 import 'package:flutter/material.dart';
+import '../../../app/theme/app_theme.dart';
 import 'home_region.dart';
 import '../../rituals/home_ritual_row.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
@@ -178,102 +179,6 @@ class _AppIcon extends StatelessWidget {
   }
 }
 
-/// A soft, toy-like 3D tile: a lit top, a shaded base, a coloured shadow
-/// under it and a white glyph with a little depth.
-class AppIcon3D extends StatelessWidget {
-  const AppIcon3D({
-    super.key,
-    this.icon,
-    this.glyph,
-    required this.color,
-    this.size = 52,
-  }) : assert(icon != null || glyph != null);
-  final IconData? icon;
-
-  /// Ascent's own drawn glyph, used instead of [icon] when set.
-  final AscentGlyph? glyph;
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    // Dark mode's feature colours are already light, so lift them less and
-    // shade them more, or the tiles turn pastel.
-    final light = Color.lerp(color, t.onAction, dark ? .08 : .30)!;
-    final deep = Color.lerp(
-      color,
-      CalmBluePalette.summaryBottom,
-      dark ? .5 : .22,
-    )!;
-    final radius = BorderRadius.circular(size * .32);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [light, color, deep],
-          stops: const [0, .55, 1],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: dark ? .25 : .38),
-            blurRadius: 14,
-            spreadRadius: -4,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          // The lit top: a soft sheen over the upper half.
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: radius,
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.center,
-                  colors: [
-                    t.onAction.withValues(alpha: .28),
-                    t.onAction.withValues(alpha: 0),
-                  ],
-                ),
-                border: Border(
-                  bottom: BorderSide(
-                    color: deep.withValues(alpha: .55),
-                    width: 2.5,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Center(
-            child: glyph != null
-                ? AscentIcon(glyph!, size: size * .5, color: t.onAction)
-                : Icon(
-                    icon,
-                    size: size * .46,
-                    color: t.onAction,
-                    shadows: [
-                      Shadow(
-                        color: deep.withValues(alpha: .6),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The top card of Home (the user's call, Dec 2026): what to do now with
 /// its one main button, any rituals, then three numbers (left today,
 /// water, spent) that each open their screen. The hello and your name sit
@@ -281,13 +186,37 @@ class AppIcon3D extends StatelessWidget {
 class HomeNowPanel extends StatelessWidget {
   const HomeNowPanel({super.key});
 
+  /// By day the card is dark, so what sits on it takes the night colours
+  /// with see-through whites for anything boxed.
+  static final _onDark = () {
+    final night = AscentTheme.dark();
+    return night.copyWith(
+      extensions: [
+        for (final e in night.extensions.values)
+          if (e is AscentTokens)
+            e.copyWith(
+              surface: CalmBluePalette.onTopFill,
+              raised: CalmBluePalette.onTopFill,
+              recessed: CalmBluePalette.onTopFillStrong,
+              separator: CalmBluePalette.onTopLine,
+              line: CalmBluePalette.onTopLine,
+              lineFaint: CalmBluePalette.onTopLineFaint,
+            )
+          else
+            e,
+      ],
+    );
+  }();
+
   @override
   Widget build(BuildContext context) {
+    final light = Theme.of(context).brightness == Brightness.light;
+    final body = Builder(builder: _body);
     return Container(
       key: const ValueKey('home_now_panel'),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
       decoration: homeTopCardDecoration(context),
-      child: _body(context),
+      child: light ? Theme(data: _onDark, child: body) : body,
     );
   }
 

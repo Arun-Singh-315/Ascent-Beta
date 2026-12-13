@@ -40,11 +40,10 @@ class HomeRitualRow extends ConsumerWidget {
               color: morning ? t.warning : t.action,
             ),
             title: morning ? 'Your morning brief' : 'Review your day',
-            subtitle: morning
-                ? (slept != null && slept > 0
-                      ? 'You slept ${sleepText(slept)} · hear your day'
-                      : 'Hear your day in 30 seconds')
-                : 'What got done, what moves to tomorrow',
+            // One line only; sleep is the one detail worth showing.
+            subtitle: slept != null && slept > 0
+                ? 'You slept ${sleepText(slept)}'
+                : null,
             trailing: AscentButton.icon(
               icon: AppIcons.close,
               tooltip: 'Not today',

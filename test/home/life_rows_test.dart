@@ -29,11 +29,4 @@ void main() {
       1,
     );
   });
-
-  test('on-track label', () {
-    expect(onTrackLabel(const []), isNull);
-    expect(onTrackLabel([true, true]), 'All on track');
-    expect(onTrackLabel([true, false, true]), '1 needs a look');
-    expect(onTrackLabel([false, false]), '2 need a look');
-  });
 }

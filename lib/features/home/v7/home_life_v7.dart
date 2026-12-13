@@ -17,10 +17,11 @@ import '../../../core/streak/study_streak_provider.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
-import '../../../shared/widgets/scroll_card.dart';
 import '../../hydration/hydration_pace.dart';
 import '../../medicine/care_forms.dart' show carePlansProvider;
-import '../../medicine/medicine_today.dart' show dueDoses;
+import '../../../core/medicine/medicine_moments.dart' show momentSummary;
+import '../../../shared/widgets/ascent_tick.dart';
+import '../../medicine/medicine_today.dart' show DoseState, doseState, dueDoses;
 import '../model/life_rows.dart';
 import 'home_airy.dart';
 import 'home_region.dart';
@@ -46,7 +47,7 @@ String _slot(String slot) {
 
 /// Home v7 Life: every feature gets its own roomy panel, always open, with
 /// its number large, a picture of the day (a glass that fills, a focus
-/// ring, dose dots per course, spending by category) and its one-tap
+/// ring, one line per medicine moment, spending by category) and its one-tap
 /// action right there. Water and medicine take the full width; focus and money sit side by side when there is room.
 class HomeLifeSection extends ConsumerWidget {
   const HomeLifeSection({super.key});
@@ -60,27 +61,6 @@ class HomeLifeSection extends ConsumerWidget {
     final money = on.contains(AscentFeature.money);
     if (!care && !focus && !money) return const SizedBox.shrink();
 
-    // What needs a look, for the header.
-    final track = <bool>[];
-    if (care) {
-      final ml = ref.watch(todayWaterMlStreamProvider).value ?? 0;
-      final goal = ref.watch(dailyWaterGoalStreamProvider).value ?? 2000;
-      track.add(
-        hydrationBehindMl(now: DateTime.now(), drankMl: ml, goalMl: goal) ==
-            null,
-      );
-      final doses =
-          ref.watch(todayMedicineLogsStreamProvider).value ?? const [];
-      if (doses.isNotEmpty) {
-        track.add(
-          missedDoses([
-                for (final d in doses) (d.timeSlot, d.isTaken),
-              ], DateTime.now()) ==
-              0,
-        );
-      }
-    }
-
     return Column(
       key: const ValueKey('home_day_card'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,7 +71,6 @@ class HomeLifeSection extends ConsumerWidget {
             glyph: AscentGlyph.life,
             title: 'Life',
             tint: t.care,
-            count: onTrackLabel(track),
           ),
         ),
         if (care) ...[const _WaterPanel(), const _MedicinePanel()],
@@ -157,7 +136,7 @@ class _PanelTitle extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 44),
           child: Row(
             children: [
-              AppIcon3D(glyph: glyph, color: color, size: 32),
+              HomeOutlineIcon(glyph: glyph),
               const SizedBox(width: 10),
               Expanded(
                 flex: 3,
@@ -518,24 +497,15 @@ class _MedicinePanel extends ConsumerWidget {
         if (!p.isArchived) p.id: p,
     };
     final now = DateTime.now();
-    final taken = doses.where((d) => d.isTaken).length;
-    final missed = missedDoses([
-      for (final d in doses) (d.timeSlot, d.isTaken),
-    ], now);
-    final next = doses.where((d) => !d.isTaken).firstOrNull;
-    final nextMed = next == null ? null : meds[next.medicineId];
-    // Everything due at the next dose time is taken together: four pills
-    // at 4 pm are one tap, not four.
-    final slot = [
-      for (final d in doses)
-        if (next != null && !d.isTaken && d.timeSlot == next.timeSlot) d,
-    ];
-    final slotNames = [
-      for (final d in slot) meds[d.medicineId]?.name ?? 'Medicine',
-    ];
-    final nextLate =
-        next != null && missedDoses([(next.timeSlot, false)], now) > 0;
-    final groups = _byCourse(doses, meds, plans);
+    // One line per moment (the user's call, Dec 2026), like the Medicine
+    // screen: the time, what is due in a few words, and one tap for all.
+    final moments = <String, List<MedicineLog>>{};
+    for (final d in doses) {
+      (moments[d.timeSlot] ??= []).add(d);
+    }
+    final done = moments.values.where((l) => l.every((d) => d.isTaken)).length;
+    const cap = 4;
+    final shown = moments.entries.take(cap).toList();
 
     return _Panel(
       id: 'medicine',
@@ -548,9 +518,9 @@ class _MedicinePanel extends ConsumerWidget {
             color: t.care,
             title: 'Medicine',
             route: '/medicine',
-            trailing: doses.isEmpty ? null : '$taken of ${doses.length} taken',
+            trailing: moments.isEmpty ? null : '$done/${moments.length}',
           ),
-          if (doses.isEmpty) ...[
+          if (doses.isEmpty)
             HomeEmpty(
               key: const ValueKey('home_medicine_empty'),
               glyph: AscentGlyph.medicine,
@@ -559,119 +529,37 @@ class _MedicinePanel extends ConsumerWidget {
               message: 'Add a medicine and we’ll remind you on time.',
               actionLabel: 'Add medicine',
               onAction: () => context.open('/medicine'),
-            ),
-          ] else ...[
-            const SizedBox(height: 8),
-            if (next != null)
-              // The next dose, called out with its action.
-              Container(
-                key: const ValueKey('home_life_next_dose'),
-                padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-                decoration: BoxDecoration(
-                  color: t.care.withValues(alpha: .08),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${nextLate ? 'DUE' : 'NEXT'} · '
-                            '${_slot(next.timeSlot).toUpperCase()}',
-                            style: AscentTextStyles.eyebrow.copyWith(
-                              color: nextLate ? t.danger : t.care,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            slot.length > 1
-                                ? '${slot.length} medicines'
-                                : nextMed?.name ?? 'Medicine',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AscentTextStyles.nowTitle.copyWith(
-                              color: t.label,
-                              fontSize: 18,
-                            ),
-                          ),
-                          if (slot.length > 1 ||
-                              (nextMed?.dosage.trim() ?? '').isNotEmpty)
-                            Text(
-                              slot.length > 1
-                                  ? slotNames.join(', ')
-                                  : nextMed!.dosage.trim(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AscentTextStyles.meta.copyWith(
-                                color: t.labelSecondary,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    AscentSmallButton.filled(
-                      key: const ValueKey('home_bento_medicine_take'),
-                      label: slot.length > 1 ? 'Take all' : 'Take',
-                      semanticLabel: slot.length > 1
-                          ? 'Take all ${slot.length} medicines'
-                          : 'Take ${nextMed?.name ?? 'medicine'}',
-                      onPressed: () => slot.length > 1
-                          ? _takeAll(context, ref, slot)
-                          : _take(
-                              context,
-                              ref,
-                              next,
-                              nextMed?.name ?? 'Medicine',
-                            ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              _Line('All doses taken today', color: t.success, bold: true),
-            if (missed > 0) ...[
-              const SizedBox(height: 8),
-              _Line(
-                '$missed ${missed == 1 ? 'dose' : 'doses'} still to take',
-                color: t.warning,
-                bold: true,
+            )
+          else ...[
+            const SizedBox(height: 4),
+            for (final (i, e) in shown.indexed)
+              _MomentLine(
+                key: ValueKey('home_medicine_moment_${e.key}'),
+                slot: e.key,
+                logs: e.value,
+                now: now,
+                first: i == 0,
+                summary: momentSummary([
+                  for (final l in e.value) ?meds[l.medicineId],
+                ], (m) => plans[m.carePlanId]?.title),
+                onTake: (due) => due.length == 1
+                    ? _take(
+                        context,
+                        ref,
+                        due.single,
+                        meds[due.single.medicineId]?.name ?? 'Medicine',
+                      )
+                    : _takeAll(context, ref, due),
               ),
-            ],
-            const SizedBox(height: 8),
-            // One line per course: its dose dots and how far along it is.
-            ScrollCard(
-              key: const ValueKey('home_life_doses'),
-              bare: true,
-              divider: false,
-              scrollAfter: 5,
-              maxHeight: 5 * 46.0,
-              fadeColor: HomeRegion.solid(context),
-              itemCount: groups.length,
-              itemBuilder: (context, i) {
-                final (name, list) = groups[i];
-                final done = list.where((d) => d.isTaken).length;
-                final due = dueDoses(list, now);
-                return _CourseLine(
-                  key: ValueKey('home_course_$name'),
-                  name: name,
-                  onTakeAll: due.length > 1
-                      ? () => _takeAll(context, ref, due)
-                      : null,
-                  states: [
-                    for (final d in list)
-                      d.isTaken
-                          ? _DotState.done
-                          : missedDoses([(d.timeSlot, false)], now) > 0
-                          ? _DotState.missed
-                          : _DotState.open,
-                  ],
-                  count: '$done/${list.length}',
-                );
-              },
-            ),
+            if (moments.length > cap)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AscentSmallButton.ghost(
+                  key: const ValueKey('home_medicine_more'),
+                  label: '${moments.length - cap} more',
+                  onPressed: () => context.open('/medicine'),
+                ),
+              ),
           ],
         ],
       ),
@@ -679,155 +567,94 @@ class _MedicinePanel extends ConsumerWidget {
   }
 }
 
-class _CourseLine extends StatelessWidget {
-  const _CourseLine({
+/// One medicine moment: "9:00 am  Heart · 3" with a tick once it is all
+/// taken, a Take button while it is due, or a quiet "Later".
+class _MomentLine extends StatelessWidget {
+  const _MomentLine({
     super.key,
-    required this.name,
-    required this.states,
-    required this.count,
-    this.onTakeAll,
+    required this.slot,
+    required this.logs,
+    required this.now,
+    required this.first,
+    required this.summary,
+    required this.onTake,
   });
-  final String name, count;
-  final List<_DotState> states;
 
-  /// Takes every due dose of this course in one tap (a whole pack).
-  final VoidCallback? onTakeAll;
+  final String slot;
+  final List<MedicineLog> logs;
+  final DateTime now;
+  final bool first;
+  final String summary;
+  final ValueChanged<List<MedicineLog>> onTake;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return DecoratedBox(
+    final due = dueDoses(logs, now);
+    final taken = logs.every((l) => l.isTaken);
+    final late = logs.any((l) => doseState(l, now) == DoseState.late);
+    final time = _slot(slot).toLowerCase();
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: t.lineFaint)),
+        border: first ? null : Border(top: BorderSide(color: t.lineFaint)),
       ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 46),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 5,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 72,
+            child: Text(
+              time,
+              maxLines: 1,
+              style: AscentTextStyles.tabular(AscentTextStyles.meta).copyWith(
+                color: late ? t.warning : t.labelSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              summary,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.row.copyWith(
+                color: taken ? t.labelTertiary : t.label,
+                decoration: taken ? TextDecoration.lineThrough : null,
+                decorationColor: t.labelTertiary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (taken)
+            Semantics(
+              label: 'Taken',
+              child: const SizedBox(
+                width: 44,
+                height: 44,
+                child: Center(child: AscentTick(done: true)),
+              ),
+            )
+          else if (due.isNotEmpty)
+            AscentSmallButton.filled(
+              key: ValueKey('home_medicine_take_$slot'),
+              label: 'Take',
+              semanticLabel:
+                  'Take ${logs.length == 1 ? summary : '$summary, ${due.length} doses'}',
+              color: late ? t.warning : null,
+              onPressed: () => onTake(due),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
               child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AscentTextStyles.label.copyWith(color: t.label),
+                'Later',
+                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(flex: 4, child: _Dots(states: states)),
-            const SizedBox(width: 8),
-            Text(
-              count,
-              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-            ),
-            if (onTakeAll != null) ...[
-              const SizedBox(width: 6),
-              Flexible(
-                flex: 3,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: AscentSmallButton.filled(
-                    key: ValueKey('home_course_take_all_$name'),
-                    label: 'Take all',
-                    onPressed: onTakeAll,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
+        ],
       ),
     );
   }
-}
-
-enum _DotState { done, missed, open }
-
-/// As many dots as fit on one line, then "+N".
-class _Dots extends StatelessWidget {
-  const _Dots({required this.states});
-  final List<_DotState> states;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final fit = ((box.maxWidth - 30) / 14).floor().clamp(1, 24);
-        final cap = states.length <= fit + 1 ? states.length : fit;
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            for (final s in states.take(cap)) ...[
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: switch (s) {
-                    _DotState.done => t.success,
-                    _DotState.missed => t.danger,
-                    _DotState.open => Colors.transparent,
-                  },
-                  border: s == _DotState.open
-                      ? Border.all(color: t.labelTertiary, width: 1.5)
-                      : null,
-                ),
-              ),
-              const SizedBox(width: 4),
-            ],
-            if (states.length > cap)
-              Flexible(
-                child: Text(
-                  '+${states.length - cap}',
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.labelTertiary,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// Doses grouped the way a prescription reads: each course ("Fever",
-/// "Medicines for Mum") together, then anything on its own by part of the
-/// day. Time order inside each group.
-List<(String, List<MedicineLog>)> _byCourse(
-  List<MedicineLog> doses,
-  Map<int, Medicine> meds,
-  Map<int, CarePlan> plans,
-) {
-  String part(String slot) {
-    final h = int.tryParse(slot.split(':').first) ?? 0;
-    return h < 12
-        ? 'Morning'
-        : h < 17
-        ? 'Afternoon'
-        : h < 21
-        ? 'Evening'
-        : 'Night';
-  }
-
-  final courses = <String, List<MedicineLog>>{};
-  final loose = <String, List<MedicineLog>>{};
-  for (final d in doses) {
-    final plan = plans[meds[d.medicineId]?.carePlanId];
-    if (plan != null) {
-      (courses[plan.title] ??= []).add(d);
-    } else {
-      (loose[part(d.timeSlot)] ??= []).add(d);
-    }
-  }
-  return [
-    for (final e in courses.entries) (e.key, e.value),
-    for (final e in loose.entries) (e.key, e.value),
-  ];
 }
 
 // Focus ------------------------------------------------------------------------
@@ -1013,10 +840,6 @@ class _MoneyPanel extends ConsumerWidget {
                             style: AscentTextStyles.label.copyWith(
                               color: t.label,
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          const _Line(
-                            'Log a spend, or let Money read bank SMS',
                           ),
                         ],
                       )

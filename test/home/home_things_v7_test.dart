@@ -103,7 +103,8 @@ void main() {
       _item('Read', hour: 20),
       _item('Plan week', hour: 21),
     ]);
-    expect(find.textContaining('2 of 6'), findsOneWidget);
+    // Headers carry no counts (the user's call, Dec 2026).
+    expect(find.textContaining('2 of 6'), findsNothing);
     expect(find.byKey(const ValueKey('home_things_overdue')), findsOneWidget);
     expect(find.text('Move to today'), findsOneWidget);
     final rows = find.byWidgetPredicate(

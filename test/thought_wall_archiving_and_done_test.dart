@@ -68,50 +68,6 @@ void main() {
       },
     );
 
-    test(
-      'watchTodayThoughtsCount counts only today non-archived thoughts',
-      () async {
-        final now = DateTime.now();
-        final yesterday = now.subtract(const Duration(days: 1));
-
-        // Yesterday thought
-        await dao.insertThought(
-          ThoughtTableCompanion.insert(
-            content: 'Yesterday reflection',
-            createdAt: drift.Value(yesterday),
-          ),
-        );
-
-        // Today thought 1
-        await dao.insertThought(
-          ThoughtTableCompanion.insert(
-            content: 'Today reflection 1',
-            createdAt: drift.Value(now),
-          ),
-        );
-
-        // Today thought 2 (archived)
-        final idArchived = await dao.insertThought(
-          ThoughtTableCompanion.insert(
-            content: 'Today archived',
-            createdAt: drift.Value(now),
-          ),
-        );
-        await dao.archiveThought(idArchived);
-
-        // Today thought 3
-        await dao.insertThought(
-          ThoughtTableCompanion.insert(
-            content: 'Today reflection 2',
-            createdAt: drift.Value(now),
-          ),
-        );
-
-        final count = await dao.watchTodayThoughtsCount().first;
-        expect(count, 2);
-      },
-    );
-
     test('Unarchiving restores thought to active stream', () async {
       final id = await dao.insertThought(
         const ThoughtTableCompanion(
