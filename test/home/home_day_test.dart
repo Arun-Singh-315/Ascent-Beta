@@ -311,4 +311,23 @@ void main() {
       expect(sw.elapsedMilliseconds, lessThan(50));
     });
   });
+
+  test('header lines: greeting first, then the hour, time left, streak', () {
+    expect(mastheadLines(DateTime(2026, 12, 13, 19, 50), streak: 4), [
+      'Good evening',
+      'Golden hour',
+      '4 h 10 min left today',
+      '4 days in a row',
+    ]);
+    expect(mastheadLines(DateTime(2026, 12, 13, 8)), [
+      'Good morning',
+      'A fresh start',
+      '16 h left today',
+    ]);
+    // Late at night: no hours left (they mean sleep), no 1-day streak.
+    expect(mastheadLines(DateTime(2026, 12, 13, 23, 30), streak: 1), [
+      'Good night',
+      'Time to slow down',
+    ]);
+  });
 }

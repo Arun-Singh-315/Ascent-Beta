@@ -8,9 +8,9 @@ import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 
-/// Home's top card (the user's call, Dec 2026): a dark slate by day
-/// (graphite at night) with a soft edge, the one dark thing on a calm
-/// white page. What sits on it reads in the night colours (see
+/// Home's top card (the user's call, Dec 2026): steel blue by day, a
+/// deep night blue in dark mode, with a soft edge: the one coloured thing
+/// on a calm white page. What sits on it reads in the night colours (see
 /// [HomeNowPanel]).
 BoxDecoration homeTopCardDecoration(BuildContext context) {
   final dark = Theme.of(context).brightness == Brightness.dark;
@@ -19,12 +19,17 @@ BoxDecoration homeTopCardDecoration(BuildContext context) {
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: dark
-          ? const [CalmBluePalette.darkCardTop, CalmBluePalette.darkCardBottom]
+          ? const [
+              CalmBluePalette.homeTopNightTop,
+              CalmBluePalette.homeTopNightBottom,
+            ]
           : const [CalmBluePalette.homeTopTop, CalmBluePalette.homeTopBottom],
     ),
     borderRadius: BorderRadius.circular(HomeRegion.radius),
     border: Border.all(
-      color: dark ? CalmBluePalette.darkCardEdge : CalmBluePalette.homeTopEdge,
+      color: dark
+          ? CalmBluePalette.homeTopNightEdge
+          : CalmBluePalette.homeTopEdge,
     ),
     boxShadow: dark ? null : _shadow,
   );
