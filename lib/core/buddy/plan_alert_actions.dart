@@ -79,6 +79,12 @@ Future<void> schedulePlanAlerts(
   AppDatabase db,
   NotificationService service, {
   required bool redact,
+}) => service.batch(() => _schedulePlanAlerts(db, service, redact: redact));
+
+Future<void> _schedulePlanAlerts(
+  AppDatabase db,
+  NotificationService service, {
+  required bool redact,
 }) async {
   await cancelPlanAlerts(service);
   final now = DateTime.now();

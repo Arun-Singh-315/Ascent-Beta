@@ -71,6 +71,9 @@ class TimeTrackingNotifier extends Notifier<TimeTrackingState> {
   Timer? _ticker;
   Timer? _heartbeatTimer;
 
+  /// How often a running session's time is saved.
+  static const heartbeatEvery = Duration(seconds: 30);
+
   @override
   TimeTrackingState build() {
     final dao = ref.watch(timeSessionDaoProvider);
@@ -259,8 +262,10 @@ class TimeTrackingNotifier extends Notifier<TimeTrackingState> {
 
   void _startHeartbeat() {
     _heartbeatTimer?.cancel();
-    // Flush active duration every 5 seconds to SQLite for durable write-ahead state (§3.4)
-    _heartbeatTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+    // Save the running time every 30 s (it is always worked out from the
+    // start, so this is only a safety copy). Every save wakes whatever
+    // watches sessions, so more often only slows the app.
+    _heartbeatTimer = Timer.periodic(heartbeatEvery, (_) async {
       final session = state.activeSession;
       if (session == null || state.isPaused) return;
       try {

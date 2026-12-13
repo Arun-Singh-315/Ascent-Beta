@@ -94,7 +94,10 @@ class WaterAlertSync {
 
   static const base = 840000, slots = 40;
 
-  Future<List<DateTime>> sync() async {
+  /// One batch: unchanged alerts are left alone.
+  Future<List<DateTime>> sync() => service.batch(_sync);
+
+  Future<List<DateTime>> _sync() async {
     final now = clock?.call() ?? DateTime.now();
     final prefs = await SharedPreferences.getInstance();
     final s = WaterAlertSettings.read(prefs);
