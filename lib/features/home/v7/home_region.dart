@@ -6,14 +6,47 @@ import '../../../core/providers/appearance_provider.dart';
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
-import '../../../shared/widgets/ascent_backdrop.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import 'home_airy.dart';
 
-/// Home's one card (the user's call, Dec 2026): the top card, a deeper
-/// mint than the ice mint page by day (graphite at night), with a clear
-/// 1 px border so its edge reads at a glance. Every other section sits open
-/// on the page.
+/// Home's top card (the user's call, Dec 2026): a deep ocean blue by day
+/// (graphite at night) with a clear border; what sits on it reads in the
+/// night colours (see [HomeNowPanel]).
+BoxDecoration homeTopCardDecoration(BuildContext context) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: dark
+          ? const [CalmBluePalette.darkCardTop, CalmBluePalette.darkCardBottom]
+          : const [
+              CalmBluePalette.oceanCardTop,
+              CalmBluePalette.oceanCardBottom,
+            ],
+    ),
+    borderRadius: BorderRadius.circular(HomeRegion.radius),
+    border: Border.all(
+      color: dark
+          ? CalmBluePalette.darkCardEdge
+          : CalmBluePalette.oceanCardEdge,
+    ),
+    boxShadow: dark
+        ? null
+        : const [
+            BoxShadow(
+              color: CalmBluePalette.cardShadow,
+              blurRadius: 16,
+              spreadRadius: -6,
+              offset: Offset(0, 6),
+            ),
+          ],
+  );
+}
+
+/// Every other Home section (the user's call, Dec 2026): white easing into
+/// frozen ice blue by day (graphite at night) with a clear 1 px border, so
+/// each section has a firm edge on the ice page.
 BoxDecoration homeCardDecoration(BuildContext context) {
   final t = context.tokens;
   final dark = Theme.of(context).brightness == Brightness.dark;
@@ -23,12 +56,10 @@ BoxDecoration homeCardDecoration(BuildContext context) {
       end: Alignment.bottomRight,
       colors: dark
           ? const [CalmBluePalette.darkCardTop, CalmBluePalette.darkCardBottom]
-          : const [CalmBluePalette.mintCardTop, CalmBluePalette.mintCardBottom],
+          : const [CalmBluePalette.cardTop, CalmBluePalette.iceCardBottom],
     ),
     borderRadius: BorderRadius.circular(HomeRegion.radius),
-    border: Border.all(
-      color: dark ? t.separator : CalmBluePalette.mintCardEdge,
-    ),
+    border: Border.all(color: dark ? t.separator : CalmBluePalette.iceCardEdge),
     boxShadow: dark
         ? null
         : const [
@@ -42,11 +73,11 @@ BoxDecoration homeCardDecoration(BuildContext context) {
   );
 }
 
-/// A Home section, open on the page (no box of its own: only the top card
-/// is boxed), with room around it.
+/// A Home section: one bordered white-into-ice card (see
+/// [homeCardDecoration]) with room around it.
 ///
-/// The gap below follows the person's Home density unless the caller sets
-/// it.
+/// Padding and the gap below follow the person's Home density unless the
+/// caller sets them.
 class HomeRegion extends ConsumerWidget {
   const HomeRegion({
     super.key,
@@ -64,7 +95,7 @@ class HomeRegion extends ConsumerWidget {
   /// A smaller gap below, for cards that stack as one group.
   final bool tight;
 
-  /// Kept for callers; sections are open now, so it changes nothing.
+  /// Kept for callers; every section wears the same card.
   final bool soft;
 
   /// Corner radius of every Home section.
@@ -72,7 +103,9 @@ class HomeRegion extends ConsumerWidget {
 
   /// A section's own fill, for fades that blend a scrolling list into it.
   static Color solid(BuildContext context) =>
-      AscentBackdrop.bottomOf(context, BackdropTone.homeMint);
+      Theme.of(context).brightness == Brightness.dark
+      ? CalmBluePalette.darkCardBottom
+      : CalmBluePalette.iceCardBottom;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -86,10 +119,12 @@ class HomeRegion extends ConsumerWidget {
             16,
             tight ? (density.gap * 2 / 3).roundToDouble() : density.gap,
           ),
-      // Open on the page: the content lines up with the header above.
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: child,
+      child: DecoratedBox(
+        decoration: homeCardDecoration(context),
+        child: Padding(
+          padding: padding ?? EdgeInsets.all(density.padding),
+          child: child,
+        ),
       ),
     );
   }

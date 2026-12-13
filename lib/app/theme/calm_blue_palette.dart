@@ -318,21 +318,24 @@ abstract final class CalmBluePalette {
   // blue with a clear border, nothing floating. Night keeps graphite.
   // By day each card runs from white into a soft ocean blue (the user's
   // call, Dec 2026), so Home feels coloured without loud fills.
-  // Home by day (the user's call, Dec 2026): an ice mint page with the
-  // sections open on it, and one deeper mint top card with a clear border.
-  static const mintLight = [
-    Color(0xFFF2FBF8),
-    Color(0xFFE9F7F2),
-    Color(0xFFDFF2EB),
+  // Home by day (the user's call, Dec 2026): a frozen ice-blue page,
+  // bordered white-into-ice section cards, and one deep ocean top card.
+  static const iceLight = [
+    Color(0xFFD9EBF8),
+    Color(0xFFC9E1F5),
+    Color(0xFFB9D7F0),
   ];
-  static const mintCardTop = Color(0xFFD5EEE5);
-  static const mintCardBottom = Color(0xFFC3E5D9);
-  static const mintCardEdge = Color(0xFF86C2AE);
+  static const iceCardBottom = Color(0xFFEAF4FC);
+  static const iceCardEdge = Color(0xFFAFCDE6);
+  static const oceanCardTop = Color(0xFF2C6496);
+  static const oceanCardBottom = Color(0xFF1A4470);
+  static const oceanCardEdge = Color(0xFF4F86B8);
   static const cardTop = Color(0xFFFFFFFF);
   static const cardBottom = Color(0xFFD8ECFA);
   static const cardEdge = Color(0xFFBCD9EE);
   static const darkCardTop = Color(0xFF1D2128);
   static const darkCardBottom = Color(0xFF181B21);
+  static const darkCardEdge = Color(0xFF2B3038);
   static const pageTop = Color(0xFFFFFFFF);
   static const pageBottom = Color(0xFFF1F5FB);
 
