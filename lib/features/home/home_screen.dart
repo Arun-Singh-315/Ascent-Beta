@@ -263,7 +263,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       extendBody: true,
       body: SafeArea(
         child: AscentBackdrop(
-          tone: BackdropTone.homeIce,
+          tone: BackdropTone.homeWhite,
           child: Stack(
             children: [
               Positioned.fill(

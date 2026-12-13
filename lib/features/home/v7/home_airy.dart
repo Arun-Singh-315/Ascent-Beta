@@ -1,7 +1,6 @@
 import '../../../core/services/haptics.dart';
 
 import 'package:flutter/material.dart';
-import '../../../app/theme/app_theme.dart';
 import 'home_region.dart';
 import '../../rituals/home_ritual_row.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
@@ -278,41 +277,17 @@ class AppIcon3D extends StatelessWidget {
 /// The top card of Home (the user's call, Dec 2026): what to do now with
 /// its one main button, any rituals, then three numbers (left today,
 /// water, spent) that each open their screen. The hello and your name sit
-/// above it, under the date. By day the card is deep ocean blue and what
-/// sits on it reads in the night colours, so it pairs with the white
-/// section cards below.
+/// above it, under the date.
 class HomeNowPanel extends StatelessWidget {
   const HomeNowPanel({super.key});
 
-  static final _onOcean = () {
-    final night = AscentTheme.dark();
-    return night.copyWith(
-      extensions: [
-        for (final e in night.extensions.values)
-          if (e is AscentTokens)
-            e.copyWith(
-              surface: CalmBluePalette.oceanInner,
-              raised: CalmBluePalette.oceanInner,
-              recessed: CalmBluePalette.oceanInnerStrong,
-              separator: CalmBluePalette.oceanLine,
-              line: CalmBluePalette.oceanLine,
-              lineFaint: CalmBluePalette.oceanLineFaint,
-            )
-          else
-            e,
-      ],
-    );
-  }();
-
   @override
   Widget build(BuildContext context) {
-    final light = Theme.of(context).brightness == Brightness.light;
-    final body = Builder(builder: (context) => _body(context));
     return Container(
       key: const ValueKey('home_now_panel'),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
       decoration: homeTopCardDecoration(context),
-      child: light ? Theme(data: _onOcean, child: body) : body,
+      child: _body(context),
     );
   }
 
