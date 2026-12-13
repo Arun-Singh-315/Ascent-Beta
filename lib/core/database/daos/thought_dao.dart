@@ -43,21 +43,6 @@ class ThoughtDao extends DatabaseAccessor<AppDatabase> with _$ThoughtDaoMixin {
         .watch();
   }
 
-  /// Watch count of thoughts created today (active non-archived).
-  Stream<int> watchTodayThoughtsCount() {
-    final now = DateTime.now();
-    final dayStart = DateTime(now.year, now.month, now.day);
-    final dayEnd = dayStart.add(const Duration(days: 1));
-    final countExp = thoughtTable.id.count();
-    final query = selectOnly(thoughtTable)
-      ..addColumns([countExp])
-      ..where(
-        thoughtTable.isArchived.equals(false) &
-            thoughtTable.createdAt.isBiggerOrEqualValue(dayStart) &
-            thoughtTable.createdAt.isSmallerThanValue(dayEnd),
-      );
-    return query.map((row) => row.read(countExp) ?? 0).watchSingle();
-  }
 
   /// Watch all thoughts (legacy helper).
   Stream<List<Thought>> watchAllThoughts() => watchActiveThoughts();

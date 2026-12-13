@@ -64,9 +64,6 @@ class HomePromiseSection extends ConsumerWidget {
             glyph: AscentGlyph.promise,
             title: 'Promises',
             tint: t.commit,
-            count: active.isEmpty
-                ? null
-                : '${active.length - open} of ${active.length} answered',
             trailing: AscentSmallButton.ghost(
               label: 'All',
               semanticLabel: 'Open promises',

@@ -304,7 +304,6 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
           HomeRegionHeader(
             glyph: AscentGlyph.things,
             title: 'Today',
-            count: today.total == 0 ? null : '${today.done} of ${today.total}',
             trailing: _selecting
                 ? AscentSmallButton.ghost(
                     key: const ValueKey('home_things_select_cancel'),

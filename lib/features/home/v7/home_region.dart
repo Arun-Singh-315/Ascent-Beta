@@ -7,11 +7,11 @@ import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../shared/widgets/ascent_icon.dart';
-import 'home_airy.dart';
 
-/// Home's top card (the user's call, Dec 2026): white easing into the
-/// palest sky by day (graphite at night), with a soft blue hairline edge
-/// and a gentle shadow, so it leads without shouting.
+/// Home's top card (the user's call, Dec 2026): a dark slate by day
+/// (graphite at night) with a soft edge, the one dark thing on a calm
+/// white page. What sits on it reads in the night colours (see
+/// [HomeNowPanel]).
 BoxDecoration homeTopCardDecoration(BuildContext context) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return BoxDecoration(
@@ -20,7 +20,7 @@ BoxDecoration homeTopCardDecoration(BuildContext context) {
       end: Alignment.bottomRight,
       colors: dark
           ? const [CalmBluePalette.darkCardTop, CalmBluePalette.darkCardBottom]
-          : const [CalmBluePalette.cardTop, CalmBluePalette.homeTopBottom],
+          : const [CalmBluePalette.homeTopTop, CalmBluePalette.homeTopBottom],
     ),
     borderRadius: BorderRadius.circular(HomeRegion.radius),
     border: Border.all(
@@ -125,7 +125,7 @@ class HomeRegionHeader extends StatelessWidget {
   final AscentGlyph glyph;
   final String title;
 
-  /// The feature colour; action blue when null.
+  /// Kept for callers; headers wear one quiet outline icon now.
   final Color? tint;
   final String? count;
   final Widget? trailing;
@@ -139,7 +139,7 @@ class HomeRegionHeader extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 34),
         child: Row(
           children: [
-            AppIcon3D(glyph: glyph, color: tint ?? t.action, size: 34),
+            HomeOutlineIcon(glyph: glyph),
             const SizedBox(width: 12),
             // Title first; the count gives way when space is short.
             Expanded(
@@ -165,6 +165,29 @@ class HomeRegionHeader extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Home's section icon (the user's call, Dec 2026): a dark glyph in a
+/// see-through square with a thin grey edge. No colour, no tile.
+class HomeOutlineIcon extends StatelessWidget {
+  const HomeOutlineIcon({super.key, required this.glyph, this.size = 32});
+  final AscentGlyph glyph;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * .3),
+        border: Border.all(color: t.separator),
+      ),
+      child: AscentIcon(glyph, size: size * .52, color: t.label),
     );
   }
 }

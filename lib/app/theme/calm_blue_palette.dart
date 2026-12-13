@@ -316,15 +316,21 @@ abstract final class CalmBluePalette {
 
   // Home by day (the user's call, Dec 2026): calm white. A near-white
   // page with a faint cool wash, white section cards with a hairline edge
-  // and a soft shadow, and a top card easing from white into the palest sky.
+  // and a soft shadow, and one dark slate top card that leads the page.
   static const homePage = [
     Color(0xFFFFFFFF),
     Color(0xFFF7F9FC),
     Color(0xFFF0F4F9),
   ];
   static const homeCardEdge = Color(0xFFE1E7EF);
-  static const homeTopBottom = Color(0xFFECF3FC);
-  static const homeTopEdge = Color(0xFFD0DDEC);
+  static const homeTopTop = Color(0xFF243142);
+  static const homeTopBottom = Color(0xFF151D29);
+  static const homeTopEdge = Color(0xFF34445A);
+  // On the dark top card: see-through whites, never grey blocks.
+  static const onTopFill = Color(0x14FFFFFF);
+  static const onTopFillStrong = Color(0x22FFFFFF);
+  static const onTopLine = Color(0x2EFFFFFF);
+  static const onTopLineFaint = Color(0x1AFFFFFF);
   static const homeCardShadow = Color(0x121A2332);
   static const cardTop = Color(0xFFFFFFFF);
   static const darkCardTop = Color(0xFF1D2128);

@@ -384,12 +384,6 @@ final archivedThoughtsStreamProvider = StreamProvider.autoDispose<List<Thought>>
   return dao.watchArchivedThoughts();
 });
 
-final todayThoughtsCountStreamProvider = StreamProvider<int>((ref) {
-  ref.watch(localDayProvider);
-  final dao = ref.watch(thoughtDaoProvider);
-  return dao.watchTodayThoughtsCount();
-});
-
 final recentThoughtsStreamProvider = StreamProvider<List<Thought>>((ref) {
   final dao = ref.watch(thoughtDaoProvider);
   return dao.watchRecentThoughts(limit: 6);

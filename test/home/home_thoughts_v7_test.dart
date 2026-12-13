@@ -1,7 +1,6 @@
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/features/feature_registry.dart';
-import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/home/v7/home_thoughts_v7.dart';
 import 'package:flutter/material.dart';
@@ -54,9 +53,6 @@ void main() {
           homeChatThoughtsProvider.overrideWith(
             (ref) => Stream.value(thoughts),
           ),
-          todayThoughtsCountStreamProvider.overrideWith(
-            (ref) => Stream.value(thoughts.length),
-          ),
         ],
         child: MaterialApp(
           theme: dark ? AscentTheme.dark() : AscentTheme.light(),
@@ -84,7 +80,8 @@ void main() {
       _t(2, 'Just a note'),
     ]);
     expect(find.textContaining('Thoughts'), findsOneWidget);
-    expect(find.textContaining('2 today'), findsOneWidget);
+    // Headers carry no counts (the user's call, Dec 2026).
+    expect(find.textContaining('2 today'), findsNothing);
     expect(find.byKey(const ValueKey('home_thought_1')), findsOneWidget);
     expect(
       find.textContaining('Kept in Ideas', findRichText: true),

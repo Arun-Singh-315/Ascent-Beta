@@ -118,7 +118,6 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
       return const SizedBox.shrink();
     }
     final chat = ref.watch(homeThoughtChatProvider);
-    final today = ref.watch(todayThoughtsCountStreamProvider).value ?? 0;
     return HomeRegion(
       key: const ValueKey('home_mind_card'),
       child: Column(
@@ -128,7 +127,6 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
             glyph: AscentGlyph.mind,
             title: 'Thoughts',
             tint: homeMindTint(context),
-            count: today == 0 ? null : '$today today',
             trailing: AscentSmallButton.ghost(
               label: 'All',
               semanticLabel: 'Open all thoughts',

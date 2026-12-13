@@ -394,13 +394,11 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
         : lateDose
         ? 'Late'
         : 'Now';
+    // Only what helps (the user's call, Dec 2026): how long, never a
+    // kind label like "Task".
     final metaParts = <String>[
       if (a.targetMinutes != null && a.targetMinutes! > 0)
         _duration(a.targetMinutes!),
-      if (medicine) 'Medicine',
-      if (lecture) 'Lecture',
-      if (!medicine && !lecture && a.categoryTag.isNotEmpty)
-        _titleCase(a.categoryTag),
     ];
 
     final act = a.linkedTaskId == null
@@ -961,12 +959,6 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) =>
       old.progress != progress || old.color != color || old.track != track;
 }
-
-String _titleCase(String s) => s
-    .split(RegExp(r'\s+'))
-    .where((w) => w.isNotEmpty)
-    .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
-    .join(' ');
 
 /// The plan made with Buddy that is under way (or next today): how far
 /// along it is and what's next. Tapping opens the plan's own page. Nothing

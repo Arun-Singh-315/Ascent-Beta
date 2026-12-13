@@ -87,9 +87,10 @@ void main() {
     await flush(t);
     expect(find.byKey(ValueKey('promise_card_$id')), findsOneWidget);
     expect(find.byKey(const ValueKey('promise_new_card')), findsOneWidget);
+    // Headers carry no counts (the user's call, Dec 2026).
     expect(
-      find.textContaining('0 of 1 answered', findRichText: true),
-      findsOneWidget,
+      find.textContaining('answered', findRichText: true),
+      findsNothing,
     );
     await t.tap(find.byKey(ValueKey('promise_kept_$id')));
     await flush(t);
