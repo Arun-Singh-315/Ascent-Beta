@@ -323,10 +323,21 @@ abstract final class CalmBluePalette {
     Color(0xFFF0F4F9),
   ];
   static const homeCardEdge = Color(0xFFE1E7EF);
-  static const homeTopTop = Color(0xFF243142);
-  static const homeTopBottom = Color(0xFF151D29);
-  static const homeTopEdge = Color(0xFF34445A);
-  // On the dark top card: see-through whites, never grey blocks.
+  // The top card is blue (the user's call, Dec 2026): steel blue by day,
+  // a deep night blue in dark mode, with the logo's peak drawn faintly in
+  // its corner.
+  static const homeTopTop = Color(0xFF2B5C9E);
+  static const homeTopBottom = Color(0xFF1B3D70);
+  static const homeTopEdge = Color(0xFF3A6AAE);
+  static const homeTopNightTop = Color(0xFF1B2D4D);
+  static const homeTopNightBottom = Color(0xFF121E35);
+  static const homeTopNightEdge = Color(0xFF2A3F63);
+  // Text on the blue card: blue-tinted whites (≥ 4.5:1 on both blues).
+  static const onTopLabelSecondary = Color(0xFFDCE5F3);
+  static const onTopLabelTertiary = Color(0xFFCCD8EE);
+  // The faint peak drawn into the card.
+  static const onTopMark = Color(0x14FFFFFF);
+  // On the top card: see-through whites, never grey blocks.
   static const onTopFill = Color(0x14FFFFFF);
   static const onTopFillStrong = Color(0x22FFFFFF);
   static const onTopLine = Color(0x2EFFFFFF);

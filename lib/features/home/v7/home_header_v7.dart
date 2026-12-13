@@ -14,6 +14,8 @@ import '../../../app/theme/text_styles.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
 import '../../../shared/widgets/ascent_icon.dart';
+import '../../../shared/widgets/live_rotator.dart';
+import '../../../core/providers/database_provider.dart';
 import '../model/home_day_provider.dart';
 import '../widgets/home_weather.dart';
 
@@ -26,7 +28,9 @@ class HomeMasthead extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
+    // Rebuilds with the period; the lines' own minutes catch up then too.
     final period = ref.watch(homePeriodProvider);
+    final now = DateTime.now();
     final first = name.trim().split(RegExp(r'\s+')).first;
     final big = first.isEmpty
         ? 'Your day'
@@ -64,27 +68,26 @@ class HomeMasthead extends ConsumerWidget {
               Expanded(
                 child: Semantics(
                   header: true,
-                  // A quiet hello, then your name, large.
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '${greetingFor(period)}\n',
-                          style: AscentTextStyles.hello.copyWith(
-                            color: t.labelSecondary,
-                            fontSize: 15,
-                            height: 1.5,
-                          ),
-                        ),
-                        TextSpan(
-                          text: big,
-                          style: AscentTextStyles.greeting.copyWith(
-                            color: t.label,
-                          ),
-                        ),
-                      ],
-                    ),
+                  // A line that comes and goes, then your name, large.
+                  child: Column(
                     key: const ValueKey('home_headline'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _HeaderLines(
+                        lines: mastheadLines(
+                          now,
+                          period: period,
+                          streak:
+                              ref.watch(currentStreakStreamProvider).value ?? 0,
+                        ),
+                      ),
+                      Text(
+                        big,
+                        style: AscentTextStyles.greeting.copyWith(
+                          color: t.label,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -94,6 +97,32 @@ class HomeMasthead extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The quiet line over your name, turning by itself every few seconds
+/// (still with reduce motion on; a tap turns it).
+class _HeaderLines extends StatelessWidget {
+  const _HeaderLines({required this.lines});
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final style = AscentTextStyles.hello.copyWith(
+      color: t.labelSecondary,
+      fontSize: 15,
+      height: 1.5,
+    );
+    return LiveRotator(
+      key: const ValueKey('home_header_lines'),
+      hold: const Duration(seconds: 4),
+      dots: false,
+      children: [
+        for (final l in lines)
+          Text(l, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ],
     );
   }
 }

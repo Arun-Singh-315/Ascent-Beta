@@ -106,36 +106,41 @@ void main() {
         .widgetList<RichText>(find.byType(RichText))
         .map((r) => r.text.toPlainText())
         .join('\n');
-    // The hello and the name sit under the date, above the top card.
-    expect(text, contains('Good morning\nArun'));
+    // A line that turns by itself (the hello first) over the name.
+    expect(find.byKey(const ValueKey('home_header_lines')), findsOneWidget);
+    expect(find.text('Good morning'), findsOneWidget);
+    expect(find.text('Arun'), findsOneWidget);
+    final hello = tester.getTopLeft(find.text('Good morning')).dy;
+    expect(hello, lessThan(tester.getTopLeft(find.text('Arun')).dy));
     expect(text, isNot(contains('%')));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('top numbers: things, water and spent; empty ones say how to start', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const HomeRingCards(),
-      day: _day(done: 3, open: 2, water: 900),
-      dark: true,
-    );
-    expect(find.byKey(const ValueKey('home_ring_0')), findsOneWidget);
-    expect(find.text('Things'), findsOneWidget);
-    expect(find.text('Water'), findsOneWidget);
-    // With Money on, the third number is this month's spending.
-    expect(find.text('spent'), findsOneWidget);
-    final texts = tester
-        .widgetList<RichText>(find.byType(RichText))
-        .map((r) => r.text.toPlainText())
-        .toList();
-    expect(texts, contains('3/5'));
-    expect(texts, contains('0.9 L'));
-    // Nothing spent yet says how to start instead of a dash or ₹0.
-    expect(texts, contains('Log spending'));
-    expect(texts.any((t) => t.startsWith('0 min')), isFalse);
-  });
+  testWidgets(
+    'top numbers: things, water and spent; empty ones say how to start',
+    (tester) async {
+      await _pump(
+        tester,
+        const HomeRingCards(),
+        day: _day(done: 3, open: 2, water: 900),
+        dark: true,
+      );
+      expect(find.byKey(const ValueKey('home_ring_0')), findsOneWidget);
+      expect(find.text('Things'), findsOneWidget);
+      expect(find.text('Water'), findsOneWidget);
+      // With Money on, the third number is this month's spending.
+      expect(find.text('spent'), findsOneWidget);
+      final texts = tester
+          .widgetList<RichText>(find.byType(RichText))
+          .map((r) => r.text.toPlainText())
+          .toList();
+      expect(texts, contains('3/5'));
+      expect(texts, contains('0.9 L'));
+      // Nothing spent yet says how to start instead of a dash or ₹0.
+      expect(texts, contains('Log spending'));
+      expect(texts.any((t) => t.startsWith('0 min')), isFalse);
+    },
+  );
 
   testWidgets('app row shows only the features you have on', (tester) async {
     SharedPreferences.setMockInitialValues({
@@ -176,9 +181,7 @@ void main() {
               size: Size(320, 800),
               textScaler: TextScaler.linear(2),
             ),
-            child: Scaffold(
-              body: Column(children: [HomeAppRow()]),
-            ),
+            child: Scaffold(body: Column(children: [HomeAppRow()])),
           ),
         ),
       ),

@@ -71,9 +71,12 @@ void main() {
     tester.view.physicalSize = const Size(320, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await pump(tester, [
-      for (var i = 0; i < 120; i++) play('Song number $i', 5 + i),
-    ], dark: true, scale: 2);
+    await pump(
+      tester,
+      [for (var i = 0; i < 120; i++) play('Song number $i', 5 + i)],
+      dark: true,
+      scale: 2,
+    );
     expect(find.text('Song number 0'), findsOneWidget);
     expect(find.textContaining('Song number 2'), findsOneWidget);
     expect(find.textContaining('Song number 3'), findsNothing);
