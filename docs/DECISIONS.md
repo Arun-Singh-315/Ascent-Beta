@@ -6,6 +6,7 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **16 Dec — Alerts are checked with Ascent closed.** `scripts/test_closed_app_alerts.py` (emulator only, QA package) proves water and dose alerts and their buttons work closed, after a restart and after an update. A tapped button goes to the running app only if it answers; otherwise it is done in the background.
 - **15 Dec — Long lists are summary, groups, detail, from the V2 spec.** `CalmSummary` and `CalmGroups`: at most three numbers and one action, then five rows a group with "+12 more". Medicine first; each medicine has its own page.
 - **15 Dec — Adding a medicine is one screen, from the V2 spec.** It replaces the quick-add sheet and the three-tab editor. One change from the spec: "vitamin d3 … for 30 days" stays once a week, because the catalog's Vitamin D3 is a 60000 IU weekly dose; saying "daily" changes it.
 - **15 Dec — Notifications V2, from the spec.** Four stacks, at most 8 a day, quiet hours 10:30 pm to 7:00 am, one silent brief at 8:00 am and one silent wrap at 8:30 pm. They replace the 8:30 am plan and the 11:30 am and 6:30 pm check-ins, which used to ring. One change from the spec: six channels rather than four, because Android sets loudness per channel and water should not ring like a medicine.

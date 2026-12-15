@@ -148,13 +148,14 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_capture_info" />
         </receiver>
 
-        <!-- Boot receiver to re-schedule notifications after device restart -->
+        <!-- Boot receiver to re-schedule notifications after a restart or an app update -->
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 
