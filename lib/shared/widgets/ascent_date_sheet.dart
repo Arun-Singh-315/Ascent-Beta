@@ -42,11 +42,18 @@ Future<TimeOfDay?> showAscentTimePicker({
   required BuildContext context,
   required TimeOfDay initialTime,
   String? helpText,
+
+  /// 1 where the exact minute matters (medicine).
+  int minuteStep = 5,
 }) {
   FocusScope.of(context).unfocus();
   return showAscentSheet<TimeOfDay>(
     context: context,
-    builder: (_) => _TimePanel(initial: initialTime, title: helpText),
+    builder: (_) => _TimePanel(
+      initial: initialTime,
+      title: helpText,
+      minuteStep: minuteStep,
+    ),
   );
 }
 
@@ -178,7 +185,12 @@ class _DatePanelState extends State<_DatePanel> {
 }
 
 class _TimePanel extends StatefulWidget {
-  const _TimePanel({required this.initial, this.title});
+  const _TimePanel({
+    required this.initial,
+    this.title,
+    required this.minuteStep,
+  });
+  final int minuteStep;
   final TimeOfDay initial;
   final String? title;
 
@@ -248,13 +260,13 @@ class _TimePanelState extends State<_TimePanel> {
               key: ValueKey(_wheelKey),
               mode: CupertinoDatePickerMode.time,
               use24hFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-              minuteInterval: 5,
+              minuteInterval: widget.minuteStep,
               initialDateTime: DateTime(
                 now.year,
                 now.month,
                 now.day,
                 _time.hour,
-                _time.minute - _time.minute % 5,
+                _time.minute - _time.minute % widget.minuteStep,
               ),
               onDateTimeChanged: (d) =>
                   setState(() => _time = TimeOfDay.fromDateTime(d)),

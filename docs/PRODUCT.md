@@ -74,6 +74,9 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 - **Only what needs a hand** shows above it (`MedicineHeadsUp`): a medicine running low within 5 days (pure `runningLow`, from stock and doses a day; not when the course ends first) with **Remind me to buy** (a reminder at 6 pm, or 10 am tomorrow), and a course ending within 3 days (`endingSoon`).
 - **Keep reminding until taken** (on by default, a switch on the Medicines tab): a dose moment not marked taken reminds once more 20 minutes later ("Still not taken: …"); marking it taken takes the follow-ups back.
 - The Medicines tab groups by care plan ("Heart · 4 medicines").
+- **Adding is one field and one tap (V2 spec, 15 Dec 2026).** `MedicineFormScreen` adds and edits on one screen; there are no tabs. The line can be typed whole, spoken, picked from suggestions, repeated from **Taken before**, pasted as a list (one medicine a line, untick what you don't want, **Add all**) or read from a photo of a prescription or strip (on the phone; a photo taken here is deleted once read). The pure engine `lib/core/entry/smart_draft.dart` fills the rest: what the line says wins, then how he had that medicine last time, then the catalog. Every value is a chip on the card (how often, times, dose, days, food) that opens its choices in place.
+- **Times follow his routine:** Morning, Afternoon and Night chips use the time most of his medicines have, else 8:30 am, 2:00 pm and 9:30 pm; **Other** picks an exact minute. A weekly medicine (Vitamin D3 60000 IU) stays weekly until the line says daily. One nobody knows starts at once a day for 7 days and claims nothing about food.
+- **More details**, closed until wanted: who it's for, care plan, kind, form, notes, what it helps with, stock, start date.
 
 ### 5.1b Money — reasons to use it (Dec 2026)
 

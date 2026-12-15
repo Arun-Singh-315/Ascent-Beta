@@ -35,10 +35,7 @@ void main() {
       final d = parseMedicineText('Crocin 3x a day');
       expect(d.system, MedicineSystem.allopathy);
       expect(d.strength, isNot('3X'));
-      final h = parseMedicineText(
-        'Kali phos 6x 3x a day',
-        hint: MedicineSystem.homeopathy,
-      );
+      final h = parseMedicineText('Kali phos biochemic 6x 3x a day');
       expect(h.strength, '6X');
     });
 
@@ -56,15 +53,6 @@ void main() {
       expect(d.frequency, DoseFrequency.weekly);
       expect(d.everyDays, 7);
       expect(d.days, 56);
-    });
-
-    test('the picked system is used when the text names none', () {
-      final d = parseMedicineText(
-        'Kali phos 4 pills',
-        hint: MedicineSystem.homeopathy,
-      );
-      expect(d.system, MedicineSystem.homeopathy);
-      expect(d.form, 'globules');
     });
 
     test('switching system moves form, food and amount to its defaults', () {

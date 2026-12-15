@@ -4,7 +4,7 @@ import 'package:ascent/core/medicine/medicine_service.dart';
 import 'package:ascent/core/medicine/refill.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
-import 'package:ascent/features/medicine/medicine_quick_add_sheet.dart';
+import 'package:ascent/features/medicine/medicine_form_screen.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,7 +101,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: AscentTheme.light(),
-          home: const Scaffold(body: MedicineQuickAddSheet()),
+          home: const Scaffold(body: MedicineFormScreen()),
         ),
       ),
     );
@@ -116,11 +116,13 @@ void main() {
 
     await tester.enterText(
       find.descendant(
-        of: find.byKey(const ValueKey('medicine_quick_text')),
+        of: find.byKey(const ValueKey('medicine_line')),
         matching: find.byType(EditableText),
       ),
       'Telma 40 every morning',
     );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('medicine_more')));
     await tester.pump();
     await tester.ensureVisible(
       find.byKey(const ValueKey('medicine_person_add')),
@@ -139,22 +141,18 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('medicine_person_save')));
     await settle();
     expect(find.byKey(const ValueKey('medicine_person_Mum')), findsOneWidget);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('medicine_quick_stock')),
-    );
+    await tester.ensureVisible(find.byKey(const ValueKey('medicine_stock')));
     await tester.pump();
     await tester.enterText(
       find.descendant(
-        of: find.byKey(const ValueKey('medicine_quick_stock')),
+        of: find.byKey(const ValueKey('medicine_stock')),
         matching: find.byType(EditableText),
       ),
       '30',
     );
     await tester.pump();
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('medicine_quick_save')),
-    );
-    await tester.tap(find.byKey(const ValueKey('medicine_quick_save')));
+    await tester.ensureVisible(find.byKey(const ValueKey('medicine_save')));
+    await tester.tap(find.byKey(const ValueKey('medicine_save')));
     await settle();
 
     final m = (await tester.runAsync(
