@@ -491,52 +491,45 @@ class _Pill extends StatelessWidget {
       label: '$label $value',
       excludeSemantics: true,
       child: ExcludeSemantics(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(99),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-            child: Container(
-              height: 30,
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.sizeOf(context).width - 120,
+        // No blur of its own: the compact bar is the one frosted thing on
+        // Home, and two blurs cost a frame on a 120 Hz screen.
+        child: Container(
+          height: 30,
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width - 120,
+          ),
+          padding: const EdgeInsets.fromLTRB(9, 0, 12, 0),
+          decoration: BoxDecoration(
+            color: t.canvas.withValues(alpha: .96),
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: t.separator),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
               ),
-              padding: const EdgeInsets.fromLTRB(9, 0, 12, 0),
-              decoration: BoxDecoration(
-                color: t.canvas.withValues(alpha: .82),
-                borderRadius: BorderRadius.circular(99),
-                border: Border.all(color: t.separator),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.button.copyWith(color: t.label),
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: dot,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AscentTextStyles.button.copyWith(color: t.label),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    value,
-                    style: AscentTextStyles.button.copyWith(
-                      color: dot,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 6),
+              Text(
+                value,
+                style: AscentTextStyles.button.copyWith(
+                  color: dot,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

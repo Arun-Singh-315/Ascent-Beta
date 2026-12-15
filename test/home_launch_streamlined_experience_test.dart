@@ -5,6 +5,7 @@ import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/providers/time_tracking_provider.dart';
 import 'package:ascent/core/streak/study_streak_provider.dart';
 import 'package:ascent/features/home/home_screen.dart';
+import 'package:ascent/features/home/v7/home_header_v7.dart';
 import 'package:ascent/features/home/widgets/day_one_tutorial_card.dart';
 import 'package:ascent/features/home/widgets/welcome_back_card.dart';
 import 'package:ascent/features/settings/settings_screen.dart';
@@ -186,11 +187,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         // The card is part of Home's list (it never floats over it) and,
-        // with nothing missed, draws nothing.
-        expect(find.byType(WelcomeBackCard), findsOneWidget);
+        // with nothing missed, draws nothing (so it counts as offstage).
+        final card = find.byType(WelcomeBackCard, skipOffstage: false);
+        expect(card, findsOneWidget);
         expect(
           find.ancestor(
-            of: find.byType(WelcomeBackCard),
+            of: card,
             matching: find.byKey(const ValueKey('home_scroll')),
           ),
           findsOneWidget,
@@ -202,6 +204,47 @@ void main() {
         await unmount(tester);
       },
     );
+
+    testWidgets('Scrolling Home: the bar waits until the top card has '
+        'gone, its tab follows the sections, and Now goes back to the top', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(buildApp());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      final list = find.byKey(const ValueKey('home_scroll'));
+      final position = tester
+          .widget<CustomScrollView>(list)
+          .controller!
+          .position;
+      HomeCompactBar bar() =>
+          tester.widget<HomeCompactBar>(find.byType(HomeCompactBar));
+
+      position.jumpTo(200);
+      await tester.pump();
+      expect(find.byType(HomeCompactBar), findsNothing);
+      // Go through Home once; every section is measured on the way.
+      for (var y = 400.0; y < position.maxScrollExtent; y += 300) {
+        position.jumpTo(y);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(bar().tabs[bar().current], isNot('Now'));
+      // A tab lands its own section under the bar.
+      final life = bar().tabs.indexOf('Life');
+      bar().onTab(life);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(bar().current, life);
+
+      bar().onTab(0);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(position.pixels, 0);
+      await unmount(tester);
+    });
 
     testWidgets(
       '4. Resume from background: zero modals or bottom sheets pop up',

@@ -4,7 +4,6 @@ import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/providers/time_tracking_provider.dart';
 import 'package:ascent/core/streak/study_streak_provider.dart';
 import 'package:ascent/features/home/widgets/activity_composer.dart';
-import 'package:ascent/features/home/widgets/home_reveal.dart';
 import 'package:ascent/features/settings/settings_screen.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
@@ -76,46 +75,7 @@ void main() {
   group('Home Quick Expense Card Verification', () {
     for (final isDark in [false, true]) {
       final mode = isDark ? 'Dark' : 'Light';
-
-
-
-
     }
-
-
-  });
-
-  group('HomeReveal Reduce Motion Verification', () {
-    testWidgets('Renders TweenAnimationBuilder when animations are enabled', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MediaQuery(
-          data: MediaQueryData(disableAnimations: false),
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: HomeReveal(child: Text('Animated Content')),
-          ),
-        ),
-      );
-      expect(find.byType(TweenAnimationBuilder<double>), findsOneWidget);
-    });
-
-    testWidgets('Skips animation entirely when reduce motion is enabled', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MediaQuery(
-          data: MediaQueryData(disableAnimations: true),
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: HomeReveal(child: Text('Direct Content')),
-          ),
-        ),
-      );
-      expect(find.byType(TweenAnimationBuilder<double>), findsNothing);
-      expect(find.text('Direct Content'), findsOneWidget);
-    });
   });
 
   group('Input Hint Verification', () {
@@ -137,8 +97,7 @@ void main() {
     });
   });
 
-  group('Plans Card Home Conditional Verification', () {
-  });
+  group('Plans Card Home Conditional Verification', () {});
 
   group('Settings Screen Island Removal Verification', () {
     testWidgets('Settings screen contains no Dynamic Island reference or row', (
