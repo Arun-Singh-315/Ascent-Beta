@@ -7,7 +7,9 @@ import 'settings_provider.dart';
 
 export '../../app/theme/look_recipe.dart' show HeroTone, LookRecipe;
 
-const lookPreferenceKey = 'ascent_look_lab_v1';
+/// Renamed when a new standard look is frozen, so an old try-out never
+/// hides it.
+const lookPreferenceKey = 'ascent_look_lab_v2';
 
 /// The card look being tried in Design Lab. Saved, so a look can be lived
 /// with for a day before it is chosen.

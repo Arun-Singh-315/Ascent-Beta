@@ -46,7 +46,7 @@ In light mode every screen but Buddy wears the white shade picked in *Make it yo
 
 ### 3.1b Card recipe and Design Lab (Dec 2026)
 
-Every Home card and the top card are drawn by one `LookRecipe` (`lib/app/theme/look_recipe.dart`, handed down by `LookScope`): corner radius, border strength, lift (a two-layer soft shadow, light mode only) and the top card's colour (Steel, Midnight, Sea, Forest or Graphite, all with text at 4.5:1 or better). *Make it yours › Design Lab* changes it live and saves the try-out. It is left out of release builds and is removed once the look is frozen into `LookRecipe.standard`.
+Every Home card and the top card are drawn by one `LookRecipe` (`lib/app/theme/look_recipe.dart`, handed down by `LookScope`): corner radius, border strength, lift (a two-layer soft shadow, light mode only) and the top card's colour (Steel, Midnight, Sea, Forest or Graphite, all with text at 4.5:1 or better). *Make it yours › Design Lab* changes it live and saves the try-out. The look Arun picked is `LookRecipe.standard`: radius 22, border 40%, lift 80%, Steel. The lab is left out of release builds; when a new standard is frozen, rename `lookPreferenceKey` so old try-outs don't hide it.
 
 ### 3.2 Typography
 
