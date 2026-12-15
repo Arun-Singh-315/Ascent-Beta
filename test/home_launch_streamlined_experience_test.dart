@@ -170,6 +170,11 @@ void main() {
     testWidgets(
       '3. Launch after days away: the welcome back card sits in the list, never floating',
       (tester) async {
+        // Tall enough that the list builds the card in the evening too, when
+        // "Review your day" makes the top card taller.
+        tester.view.physicalSize = const Size(800, 2000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
         await tester.pumpWidget(
           buildApp(
             extraOverrides: [
