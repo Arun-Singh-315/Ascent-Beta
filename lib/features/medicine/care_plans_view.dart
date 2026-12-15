@@ -13,6 +13,7 @@ import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'care_forms.dart';
+import 'medicine_detail_screen.dart';
 import 'medicine_form_screen.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 
@@ -338,8 +339,7 @@ class CarePlanScreen extends ConsumerWidget {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 10),
                             child: CarePanel(
-                              onTap: () =>
-                                  showMedicineForm(context, medicine: medicine),
+                              onTap: () => openMedicine(context, medicine.id),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [

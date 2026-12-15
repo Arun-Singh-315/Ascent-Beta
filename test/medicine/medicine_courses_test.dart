@@ -47,8 +47,9 @@ void main() {
       await add('Glimepiride', planId: plan);
       await add('Thyroxine');
       final old = await add('Amoxicillin');
-      await (db.update(db.medicineTable)..where((m) => m.id.equals(old)))
-          .write(const MedicineTableCompanion(isActive: Value(false)));
+      await (db.update(db.medicineTable)..where((m) => m.id.equals(old))).write(
+        const MedicineTableCompanion(isActive: Value(false)),
+      );
     });
     t.view.physicalSize = const Size(390, 900);
     t.view.devicePixelRatio = 1;
@@ -80,16 +81,16 @@ void main() {
     await t.tap(find.byKey(const ValueKey('medicine_view_medicines')));
     await settle();
 
-    expect(find.text('Diabetes · 2 medicines'), findsOneWidget);
-    expect(find.text('Your medicines · 1 medicine'), findsOneWidget);
-    expect(find.text('Ended · 1 medicine'), findsOneWidget);
+    expect(find.text('Diabetes · 2'), findsOneWidget);
+    expect(find.text('Your medicines · 1'), findsOneWidget);
+    expect(find.text('Ended · 1'), findsOneWidget);
     expect(find.text('Metformin'), findsOneWidget);
     expect(find.text('Amoxicillin'), findsNothing, reason: 'ended is folded');
 
-    await t.tap(find.byKey(const ValueKey('medicine_course_Diabetes')));
+    await t.tap(find.byKey(const ValueKey('group_Diabetes')));
     await settle();
     expect(find.text('Metformin'), findsNothing);
-    await t.tap(find.byKey(const ValueKey('medicine_course_Ended')));
+    await t.tap(find.byKey(const ValueKey('group_Ended')));
     await settle();
     expect(find.text('Amoxicillin'), findsOneWidget);
 

@@ -77,20 +77,28 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const ValueKey('medicine_view_medicines')));
     await tester.pumpAndSettle();
+    final row = find.byWidgetPredicate(
+      (w) => '${w.key}'.contains('medicine_row_'),
+    );
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final edit = find.byKey(const ValueKey('medicine_edit'));
     await tester.scrollUntilVisible(
-      find.byTooltip('Edit Prescription'),
-      250,
+      edit,
+      200,
       scrollable: find
           .descendant(
-            of: find.byType(ListView).last,
+            of: find.byKey(const ValueKey('medicine_detail')),
             matching: find.byType(Scrollable),
           )
           .first,
     );
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.byTooltip('Edit Prescription'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
     expect(find.text('Edit medicine'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.enterText(find.byType(TextField).first, 'Renamed schedule');

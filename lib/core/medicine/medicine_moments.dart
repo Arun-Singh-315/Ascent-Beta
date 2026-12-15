@@ -94,3 +94,24 @@ List<(Medicine, DateTime)> endingSoon(
           (m, end),
   ]..sort((a, b) => a.$2.compareTo(b.$2));
 }
+
+/// Whether [m] has a dose on any of the [days] days from [now]'s.
+bool takenWithin(Medicine m, DateTime now, {int days = 1}) {
+  if (!m.isActive) return false;
+  final every = m.everyDays < 1 ? 1 : m.everyDays;
+  for (var i = 0; i < days; i++) {
+    // UTC days, so a clock change never moves one.
+    final at = DateTime.utc(now.year, now.month, now.day + i)
+        .difference(
+          DateTime.utc(m.startDate.year, m.startDate.month, m.startDate.day),
+        )
+        .inDays;
+    if (at >= 0 && at < m.durationDays && at % every == 0) return true;
+  }
+  return false;
+}
+
+/// Archived, or past its last day.
+bool hasEnded(Medicine m, DateTime now) =>
+    !m.isActive ||
+    (lastDay(m)?.isBefore(DateTime(now.year, now.month, now.day)) ?? false);
