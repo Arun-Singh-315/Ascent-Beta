@@ -44,6 +44,7 @@ void main() {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
+    final now = DateTime.now();
     final router = GoRouter(
       initialLocation: '/your-plans',
       routes: [
@@ -51,7 +52,13 @@ void main() {
           path: '/your-plans',
           builder: (_, _) => const YourPlansScreen(),
           routes: [
-            GoRoute(path: 'new', builder: (_, _) => const PlanPadScreen()),
+            // Noon, so the pad's own start time never matches a typed one.
+            GoRoute(
+              path: 'new',
+              builder: (_, _) => PlanPadScreen(
+                clock: DateTime(now.year, now.month, now.day, 12),
+              ),
+            ),
             GoRoute(
               path: 'edit',
               builder: (_, s) =>
