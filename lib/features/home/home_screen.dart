@@ -42,7 +42,7 @@ import '../../shared/widgets/ascent_backdrop.dart';
 import 'widgets/home_feed_entrance.dart';
 import '../vault/widgets/vault_home_preview.dart';
 import 'widgets/planning_notification_handler.dart';
-import 'widgets/welcome_back_banner.dart';
+import 'widgets/welcome_back_card.dart';
 import '../travel/home_travel_card.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 
@@ -191,7 +191,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
     _maybeCapture();
     _homeScroll.addListener(_updateCompactHeader);
     final daysAway = ref.read(daysSinceLastOpenProvider);
-    if (!_welcomeBackShownThisLaunch && daysAway >= 3 && daysAway < 999) {
+    if (!_welcomeBackShownThisLaunch && daysAway >= 2 && daysAway < 999) {
       _welcomeBackShownThisLaunch = true;
       _welcomeBackDays = daysAway;
     }
@@ -366,6 +366,16 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
 
                           const SizedBox(height: AppSpace.s16),
 
+                          // Back after 2+ days: what was missed, folded
+                          // into one card until it is opened.
+                          if (_welcomeBackDays != null)
+                            WelcomeBackCard(
+                              days: _welcomeBackDays!,
+                              name: profile?.name ?? '',
+                              onClose: () =>
+                                  setState(() => _welcomeBackDays = null),
+                            ),
+
                           // Home's cards in the person's order (Your Home).
                           for (final (i, id) in shown.indexed) ?_section(id, i),
 
@@ -448,21 +458,6 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                   left: 0,
                   right: 0,
                   child: Center(child: HomeLivePill()),
-                ),
-              // Return-user greeting: floats at the top for a few seconds and
-              // never pushes the Dayboard down, positioned below header controls.
-              if (_welcomeBackDays != null)
-                Positioned(
-                  top: 96,
-                  left: AppSpace.s24,
-                  right: AppSpace.s24,
-                  child: WelcomeBackBanner(
-                    days: _welcomeBackDays!,
-                    visibleFor: const Duration(seconds: 3),
-                    onDismissed: () {
-                      if (mounted) setState(() => _welcomeBackDays = null);
-                    },
-                  ),
                 ),
             ],
           ),
