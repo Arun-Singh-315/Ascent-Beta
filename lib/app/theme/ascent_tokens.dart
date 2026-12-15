@@ -5,7 +5,7 @@ import 'calm_blue_palette.dart';
 
 export '../../core/home/home_zone.dart';
 
-/// The one set of colour roles for the Day Page (CLAUDE.md §3.1).
+/// The one set of colour roles for the Day Page (docs/DESIGN_SYSTEM.md §3.1).
 ///
 /// Light and dark are each designed on their own: Calm Blue by day,
 /// charcoal by night. Read it with `context.tokens`, which never fails: if a

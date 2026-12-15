@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Mindspace colours: the soft thought hues and card fills. The board itself
-/// uses the plain app canvas. Literals live here, not in feature code (CLAUDE.md §2.1).
+/// uses the plain app canvas. Literals live here, not in feature code (CLAUDE.md).
 abstract final class MindspacePalette {
   /// Thought hues (blue, violet, rose, teal, amber, sage): soft pastels for
   /// light mode, quiet jewel tones for dark. Used for the card tint, mood

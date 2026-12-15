@@ -106,7 +106,7 @@ int _daysBetween(DateTime a, DateTime b) => DateTime.utc(
 
 /// Works out streaks, grace and the dot row. Pure: same input, same output.
 ///
-/// Grace (CLAUDE.md §1.8, never shame): one forgiven day per 7 days of the
+/// Grace (docs/PRODUCT.md §1.8, never shame): one forgiven day per 7 days of the
 /// run (at least one). A missed day uses a grace if one is left, so the
 /// streak carries on. Days older than yesterday that were never answered
 /// count as missed; yesterday can still be answered.
@@ -278,7 +278,7 @@ const promiseLengths = <int?>[7, 21, 30, 66, null];
 
 String promiseLengthLabel(int? days) => days == null ? 'Ongoing' : '$days days';
 
-/// The one write path for promises (CLAUDE.md §7: single DAO path).
+/// The one write path for promises (docs/PRODUCT.md §7: single DAO path).
 class PromiseService {
   PromiseService(this.db, {DateTime Function()? clock, this.nudger})
     : clock = clock ?? DateTime.now;

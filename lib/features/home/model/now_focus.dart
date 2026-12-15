@@ -4,7 +4,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../today/models/things_sections.dart';
 
-/// What the Now card is showing (CLAUDE.md §5.1).
+/// What the Now card is showing (docs/PRODUCT.md §5.1).
 enum NowFocusKind { session, overdueReminder, activity, allDone, empty }
 
 /// The single answer to "what should I do now?".

@@ -1,6 +1,6 @@
 # Feature script: Travel, Promises, Things & Thoughts actions, Buttons, Icons, Home audit
 
-Temporary plan (CLAUDE.md §9): delete this file when the work ships.
+Temporary plan (CLAUDE.md (workflow)): delete this file when the work ships.
 
 ---
 
@@ -209,7 +209,7 @@ Found by rendering Home, Things, Mind and Travel in light and dark, and by scann
 | A5 | Legacy fonts still referenced | 5 files | Migrate to DM Sans |
 | A6 | Travel: "Open trip ›" is a text link, and place tiles are all grey | – | A button, and kind-coloured tiles (§4) |
 | A7 | Mind: unlabeled ⚡ / 🔍 / sliders icons, and a busy doodle background behind the cards | – | Labelled icon buttons, and a fainter doodle (about 50% of today) |
-| A8 | After a fresh install, every screen starts empty | – | Check each empty state teaches and has one-tap starters (CLAUDE.md §6.1) |
+| A8 | After a fresh install, every screen starts empty | – | Check each empty state teaches and has one-tap starters (docs/DESIGN_SYSTEM.md §6.1) |
 
 ---
 

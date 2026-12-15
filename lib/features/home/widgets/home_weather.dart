@@ -63,7 +63,7 @@ IconData weatherIconForCode(int code) => switch (code) {
   _ => AppIcons.wbSunny,
 };
 
-/// Weather is opt-in (CLAUDE.md §1.3, §7): nothing is fetched until the
+/// Weather is opt-in (docs/PRODUCT.md §1.3, §7): nothing is fetched until the
 /// person picks a city in the forecast sheet.
 bool weatherConfigured(SharedPreferences prefs) =>
     prefs.getDouble('weather_lat') != null &&

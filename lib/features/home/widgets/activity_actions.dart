@@ -521,7 +521,7 @@ Future<void> runActivityAction(
       }
       await AddActivitySheet.show(context, existingTask: task);
     } else if (action == 'delete') {
-      // Undo-first (CLAUDE.md §1.8): no confirmation, Undo in the snackbar.
+      // Undo-first (docs/PRODUCT.md §1.8): no confirmation, Undo in the snackbar.
       AscentHaptics.mediumImpact();
       final container = ProviderScope.containerOf(context, listen: false);
       final removed = activity;

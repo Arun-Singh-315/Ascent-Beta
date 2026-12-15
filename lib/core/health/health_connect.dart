@@ -198,7 +198,7 @@ List<int> sleepByNight(
 
 /// Keeps Health Connect's water in step with Ascent's: logs from the last
 /// 7 days are written once, and logs deleted here are deleted there too
-/// (CLAUDE.md §2.10). Runs one at a time; does nothing when turned off.
+/// (CLAUDE.md). Runs one at a time; does nothing when turned off.
 class HealthWaterSync {
   HealthWaterSync(
     this.db,

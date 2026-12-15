@@ -385,7 +385,7 @@ CaptureDraft _parse(
     draft.at = null;
     return draft;
   }
-  // Smart defaults (CLAUDE.md §1.4): never leave a line blocked on a time.
+  // Smart defaults (docs/PRODUCT.md §1.4): never leave a line blocked on a time.
   if (draft.needsClock || (draft.at == null && _bareClock.hasMatch(text))) {
     final resolved = _resolveBareClock(text, now, draft.day);
     if (resolved != null) {

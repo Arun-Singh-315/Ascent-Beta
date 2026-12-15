@@ -24,7 +24,7 @@ import '../../home/widgets/activity_detail_sheet.dart';
 
 final _time = DateFormat('h:mm a');
 
-/// A light Things list row (CLAUDE.md §5.2): circle · title · one meta line
+/// A light Things list row (docs/PRODUCT.md §5.2): circle · title · one meta line
 /// · star · play for timed items. More actions: long-press or swipe left.
 ///
 /// Stateless and cheap to build, so lists of thousands scroll smoothly.

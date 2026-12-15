@@ -3,7 +3,7 @@
 /// Waking hours run 8:00–22:00; by each hour the goal is expected in equal
 /// parts. Less than 250 ml behind counts as on track, so the nudge only shows
 /// when it is worth a glass. Replaces the Home "Hydration check" pop-up: the
-/// Water tile shows this quietly instead (CLAUDE.md §1.8).
+/// Water tile shows this quietly instead (docs/PRODUCT.md §1.8).
 int? hydrationBehindMl({
   required DateTime now,
   required int drankMl,

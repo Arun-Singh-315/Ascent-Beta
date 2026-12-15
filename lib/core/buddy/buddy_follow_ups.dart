@@ -6,7 +6,7 @@ import '../utils/uuid.dart';
 /// How a follow-up ended.
 enum FollowUpStatus { open, done, notYet, dropped }
 
-/// The one write path for buddy follow-ups (CLAUDE.md §2.10, §7).
+/// The one write path for buddy follow-ups (CLAUDE.md, §7).
 class BuddyFollowUps {
   BuddyFollowUps(this.db, {DateTime Function()? clock})
     : clock = clock ?? DateTime.now;

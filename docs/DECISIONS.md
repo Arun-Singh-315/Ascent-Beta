@@ -1,0 +1,34 @@
+# Arun's decisions
+
+Arun's calls about how Ascent should look and work, newest first. A newer call replaces an older one on the same subject; when that happens, update the older line to say what replaced it. These are preferences to follow, not laws: if Arun asks for something different, do it and add a new line here.
+
+Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md); this page is the short history.
+
+## December 2026
+
+- **15 Dec — Arun's request wins over old rules.** The 48 KB constitution was split: `CLAUDE.md` keeps only guardrails, engineering basics and workflow; the look moved to `DESIGN_SYSTEM.md`, product behaviour to `PRODUCT.md`, and his calls to this page. No design change is refused because an older note says "never".
+- **15 Dec — Fresh install for V2.** Arun asked for the V2 build to replace the old app on his phone even if that means uninstalling it (an exception to guardrail 1, for this install only). Steps: make a backup in Ascent (Settings › Backup) and copy it off the phone, uninstall the old app, install the fresh APK, restore the backup. If the CI build is signed with the phone's key (`DEBUG_KEYSTORE_BASE64` secret), `adb install -r` works and nothing needs uninstalling.
+- **15 Dec — CI builds the APK.** Every push runs analyze and tests on GitHub Actions; every push to `main` builds the release APK and publishes it as the `latest` pre-release.
+- **15 Dec — Background chosen by hand.** The page background is a soft top-to-bottom white gradient that Arun picks in Make it yours › Background: Pearl `#FBFCFE → #EAF0F7` (default), Linen `#FFFDF9 → #F2ECE3`, Mist `#F9FCFB → #E6EFEC`, Dawn `#FFF8F2 → #E9F0F8`, Cloud `#FBFBFC → #ECEDF0`. Every area sits in a white card with a visible 1 px `#D3DCE6` border. Replaces "one palette, no pickers" (DESIGN_SYSTEM §3.1) for the background only. Not built yet (V2 phase 1).
+- **15 Dec — Anything tappable looks like a button.** Every word that does something (Later, Take, Show all, Remind me, Undo) is an outline button: transparent fill, 1 px action-coloured border, pill shape. Amber or red for urgent states. Plain text is never tappable on its own. Not built yet (V2 phase 1).
+- **15 Dec — Coming back after missed days stays folded.** After 2+ days away, missed items fold into one "Welcome back" card with counts and four choices (Plan a catch-up, Move all to today, Let them go, Go one by one). Overdue bills and medicine never disappear silently. Not built yet (V2 phase 1).
+- **15 Dec — Bills and dues from SMS and Gmail (Life Radar).** Ascent finds mandates, pre-debit notices, card statements, bills, EMIs, renewals and failed payments in the messages it already reads, and shows them before they are due. Ascent is a personal, side-loaded app, so reading SMS and Gmail fully is fine. Not built yet (V2 phase 4).
+- **13 Dec — Home is calm white with a steel-blue top card** (#185). Replaced ice mint, ice blue, ocean and minimal variants from #173–#184.
+- **13 Dec — Life shelf in labelled boxes** with a toggle, and a "Back to it" card for what was playing.
+- **12 Dec — Minimal text on Home.** Section headers are an outline icon and a title, no counts or sub-lines.
+- **12 Dec — Home has no separate capture bar.** Capture goes through Buddy's "Ask or add anything" field.
+- **12 Dec — Sunrise peak logo.** Bright dawn tile, never black or navy.
+- **Dec — One alert per moment.** Doses or plan steps due within 10 minutes ring as one notification.
+- **Dec — Medicine is a list of moments**, one line per time, with one tick for everything due then.
+- **Dec — Plans live on the plan pad**, not in Buddy's chat. Plans of many days are stored once, without copies. No rings, bars or progress cards on plans for now.
+- **Dec — A tap moves you forward.** Tapping an item opens the screen it lives on, scrolled to it and lit for a moment.
+- **Dec — Delete is never hidden.** Every detail and edit panel shows a Delete button in plain sight, with Undo.
+- **Dec — Buddy has its own sky look**, the only screen with a look of its own.
+- **Dec — Each finished piece ships on its own** (format, analyze, test, PR, merge, then the next piece).
+
+## Standing preferences
+
+- **No half-height bottom sheets.** Use a full-screen page or a centred panel.
+- **No purple anywhere.**
+- **Name and birthday are required in onboarding**; everything else has a default.
+- **No swipe-to-delete on Thought Wall cards** (triggers by accident).

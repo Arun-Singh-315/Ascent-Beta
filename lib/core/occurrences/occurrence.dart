@@ -9,7 +9,7 @@ enum OccurrenceKind { dose }
 
 /// One moment something is due ("Iron at 8:00 AM on 6 Dec"). Generated from
 /// a source row, never stored on its own: the engine reads it, every screen
-/// shows it, and one write path changes it (CLAUDE.md §2.10).
+/// shows it, and one write path changes it (CLAUDE.md).
 @immutable
 class Occurrence {
   const Occurrence({

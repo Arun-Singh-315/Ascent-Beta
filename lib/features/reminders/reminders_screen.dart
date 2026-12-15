@@ -376,7 +376,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     return AscentScaffold(
       title: 'Reminders',
       actions: [
-        // One calendar for everything (CLAUDE.md §5.2): Things' Calendar.
+        // One calendar for everything (docs/PRODUCT.md §5.2): Things' Calendar.
         IconButton(
           key: const ValueKey('reminders_open_calendar'),
           tooltip: 'Calendar',

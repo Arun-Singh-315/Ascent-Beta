@@ -64,7 +64,7 @@ class AscentTheme {
   /// Assistant routes share the app theme.
   static ThemeData assistant(ThemeData parent) => parent;
 
-  /// JetBrains Mono for timers and code (CLAUDE.md §3.2).
+  /// JetBrains Mono for timers and code (docs/DESIGN_SYSTEM.md §3.2).
   static TextStyle monoStyle(TextStyle base) =>
       GoogleFonts.jetBrainsMono(textStyle: base);
 
@@ -108,7 +108,7 @@ class AscentTheme {
       outline: separator,
       outlineVariant: separator,
       shadow: glass.shadow,
-      scrim: const Color(0x66000000), // black @ 40% (CLAUDE.md §3.4)
+      scrim: const Color(0x66000000), // black @ 40% (docs/DESIGN_SYSTEM.md §3.4)
       inverseSurface: isDark
           ? CalmBluePalette.label
           : CalmBluePalette.darkLabel,

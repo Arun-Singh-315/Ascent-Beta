@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
-/// Root locations of the five main tabs, in tab-bar order (CLAUDE.md §4).
+/// Root locations of the five main tabs, in tab-bar order (docs/PRODUCT.md §4).
 class AscentTabs {
   AscentTabs._();
 

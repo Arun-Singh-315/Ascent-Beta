@@ -189,7 +189,7 @@ class AppTextField extends StatelessWidget {
   }
 }
 
-/// A quiet label above a field (CLAUDE.md §6.2): small, readable, and
+/// A quiet label above a field (docs/DESIGN_SYSTEM.md §6.2): small, readable, and
 /// never drawn on the field's border.
 class FieldLabel extends StatelessWidget {
   const FieldLabel({super.key, required this.label, required this.child});

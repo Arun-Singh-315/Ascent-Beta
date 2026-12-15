@@ -12,7 +12,7 @@ import '../utils/smart_list_input_formatter.dart';
 import 'glass_chrome.dart';
 import 'note_list_button.dart';
 
-/// The one capture and chat input (CLAUDE.md §2.3, §6.5).
+/// The one capture and chat input (CLAUDE.md, §6.5).
 ///
 /// Tap, write, go: a single enclosure at least 56 pt tall with 17 pt text,
 /// an example placeholder, a 1 px action border on focus, a mic while empty

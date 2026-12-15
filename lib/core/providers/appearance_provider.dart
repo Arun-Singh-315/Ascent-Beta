@@ -73,7 +73,7 @@ enum HomeDensity {
 }
 
 /// Everything a person can choose about how Ascent looks and feels. Colours
-/// stay Calm Blue (CLAUDE.md §3.1); these change size, room, motion and touch.
+/// stay Calm Blue (docs/DESIGN_SYSTEM.md §3.1); these change size, room, motion and touch.
 class AppearancePrefs {
   const AppearancePrefs({
     this.textSize = TextSizeChoice.standard,

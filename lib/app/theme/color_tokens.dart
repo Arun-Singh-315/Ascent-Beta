@@ -64,7 +64,7 @@ class AscentColors {
   static const Color dividerDark = CalmBluePalette.darkSeparator;
   static const Color shadowDark = CalmBluePalette.darkShadow;
 
-  /// Pillar accents for hydration and finance (CLAUDE.md §3.1).
+  /// Pillar accents for hydration and finance (docs/DESIGN_SYSTEM.md §3.1).
   static const Color waterPrimary = PillarTints.water;
   static const Color waterBright = PillarTints.waterDark;
   static const Color financePrimary = PillarTints.money;

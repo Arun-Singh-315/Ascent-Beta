@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 /// Where on screen a tapped card is, so the panel it opens can grow out of
-/// that spot (CLAUDE.md §3.5: card → detail feels connected). Null when the
+/// that spot (docs/DESIGN_SYSTEM.md §3.5: card → detail feels connected). Null when the
 /// card isn't laid out.
 Rect? panelOriginOf(BuildContext context) {
   final box = context.findRenderObject();

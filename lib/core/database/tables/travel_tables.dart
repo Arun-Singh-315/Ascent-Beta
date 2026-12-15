@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
 
-// Travel (CLAUDE.md §7): every table has a uuid key, timestamps and a
+// Travel (docs/PRODUCT.md §7): every table has a uuid key, timestamps and a
 // soft-delete column so sync can follow.
 
 /// A trip: a name, optional dates, and the people sharing it.

@@ -99,7 +99,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
   }
 
   // ---------------------------------------------------------------------------
-  // Swipes (CLAUDE.md §5.2): right = complete, left = reschedule or delete.
+  // Swipes (docs/PRODUCT.md §5.2): right = complete, left = reschedule or delete.
   // Both are Undo-first; nothing asks for confirmation.
   // ---------------------------------------------------------------------------
 
@@ -817,7 +817,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
     final timed =
         activity.kind != ActivityKind.todo || (activity.targetMinutes ?? 0) > 0;
 
-    // When it was created is noise on a to-do row (CLAUDE.md §5.2: one meta
+    // When it was created is noise on a to-do row (docs/PRODUCT.md §5.2: one meta
     // line of time · duration · category).
     const String? createdLabel = null;
     final String? finishedLabel = (visualDone && activity.completedAt != null)
@@ -1011,7 +1011,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
     }
 
     // In the Things Hub an idle timed row gets a compact trailing play
-    // button, so it stays one line tall (CLAUDE.md §5.2).
+    // button, so it stays one line tall (docs/PRODUCT.md §5.2).
     final hubInlinePlay =
         widget.hubStyle &&
         timed &&

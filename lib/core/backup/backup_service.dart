@@ -54,7 +54,7 @@ class BackupException implements Exception {
   String toString() => message;
 }
 
-/// Local backup and restore (CLAUDE.md §7: always offline).
+/// Local backup and restore (docs/PRODUCT.md §7: always offline).
 ///
 /// A backup is one file: a consistent copy of the database made with
 /// `VACUUM INTO`, with the app's preferences stored inside it in

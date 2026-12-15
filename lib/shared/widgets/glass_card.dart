@@ -7,7 +7,7 @@ import '../../app/theme/glass_theme.dart';
 
 /// iOS-style glass card: frosted white (graphite by night) over the
 /// [AscentBackdrop], a bright 1 px rim and a soft blue shadow. Use for Home
-/// feed cards; overlays stay opaque (CLAUDE.md §3.4).
+/// feed cards; overlays stay opaque (docs/DESIGN_SYSTEM.md §3.4).
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,

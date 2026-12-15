@@ -13,7 +13,7 @@ class DayGlassMaterial extends ThemeExtension<DayGlassMaterial> {
     required this.shadow,
   });
 
-  /// Light-mode cards are solid white with a soft shadow (CLAUDE.md §3.3).
+  /// Light-mode cards are solid white with a soft shadow (docs/DESIGN_SYSTEM.md §3.3).
   /// Translucent "frosted" cards were removed: glass is for persistent
   /// chrome only (§3.4), and frosted panes read grey and glossy.
   factory DayGlassMaterial.from(AscentGlass glass) => DayGlassMaterial(

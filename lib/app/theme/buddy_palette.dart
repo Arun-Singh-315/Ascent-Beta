@@ -8,7 +8,7 @@ import 'monochrome_surfaces.dart';
 /// gradient behind see-through cards, every card, chip and field outlined
 /// with a clear 1 px border so nothing floats loose, and a friendly blue for
 /// what you can tap. The one approved exception to the single Calm Blue
-/// palette (CLAUDE.md §3.1), used only inside Buddy so it feels like its own
+/// palette (docs/DESIGN_SYSTEM.md §3.1), used only inside Buddy so it feels like its own
 /// place, a friend's room, not another list. No purple anywhere.
 ///
 /// Meaning colours (done, due soon, overdue) stay the app's own.

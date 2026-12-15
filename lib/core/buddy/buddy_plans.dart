@@ -118,7 +118,7 @@ class LivePlan {
       Map<String, dynamic>.from(jsonDecode(row.receipt) as Map);
 }
 
-/// The one write path for added plans (CLAUDE.md §2.10, §7).
+/// The one write path for added plans (CLAUDE.md, §7).
 class BuddyPlans {
   BuddyPlans(this.db, {DateTime Function()? clock})
     : clock = clock ?? DateTime.now;

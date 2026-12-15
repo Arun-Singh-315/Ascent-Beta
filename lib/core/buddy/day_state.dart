@@ -207,7 +207,7 @@ class DayReplan {
   final Future<void> Function() undo;
 }
 
-/// The one write path for how a day went (CLAUDE.md §2.10, §7).
+/// The one write path for how a day went (CLAUDE.md, §7).
 class DayStates {
   DayStates(this.db, {DateTime Function()? clock})
     : clock = clock ?? DateTime.now;

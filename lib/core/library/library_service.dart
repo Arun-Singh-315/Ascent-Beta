@@ -95,7 +95,7 @@ String docxToText(Uint8List bytes) {
   return out.join('\n').trim();
 }
 
-/// The one write path for the Library (CLAUDE.md §7).
+/// The one write path for the Library (docs/PRODUCT.md §7).
 class LibraryService {
   LibraryService(this.db, {DateTime Function()? clock, this.folder})
     : clock = clock ?? DateTime.now;

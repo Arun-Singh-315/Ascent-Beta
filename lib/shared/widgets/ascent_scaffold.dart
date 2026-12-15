@@ -42,7 +42,7 @@ class AscentScaffold extends StatelessWidget {
   final bool safeAreaBottom;
 
   /// Shows [title] as an iOS large title above the body that collapses into
-  /// the nav bar as the body scrolls (root tabs, CLAUDE.md §4).
+  /// the nav bar as the body scrolls (root tabs, docs/PRODUCT.md §4).
   final bool largeTitle;
 
   const AscentScaffold({

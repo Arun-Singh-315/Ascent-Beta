@@ -1438,7 +1438,7 @@ class _ConversationMessageBubbleState
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // User: action-tint bubble on the right. Assistant: a calm surface
-    // card, full width, name label at the start of a turn (CLAUDE.md §5.4).
+    // card, full width, name label at the start of a turn (docs/PRODUCT.md §5.4).
     final chat = ChatPalette.of(context);
     final Color bubbleFill = isUser ? chat.userBubble : chat.surface;
     final Color messageTextColor = isUser ? chat.userText : chat.label;
@@ -2158,7 +2158,7 @@ class _SoftChatWelcomeState extends State<_SoftChatWelcome> {
                 const SizedBox(height: 12),
                 const SizedBox(height: 16),
 
-                // Four suggestion tiles in a 2x2 grid (CLAUDE.md §5.4); one
+                // Four suggestion tiles in a 2x2 grid (docs/PRODUCT.md §5.4); one
                 // column only when text is very large.
                 LayoutBuilder(
                   builder: (context, constraints) {

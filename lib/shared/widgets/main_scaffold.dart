@@ -15,7 +15,7 @@ import 'ascent_snack_bar.dart';
 import 'glass_chrome.dart';
 import 'live_session_bar.dart';
 
-/// The persistent shell around the five main tabs (CLAUDE.md §4):
+/// The persistent shell around the five main tabs (docs/PRODUCT.md §4):
 /// Home · Things · Assistant (centre) · Mind · You.
 ///
 /// Each tab keeps its own navigation stack via
@@ -102,7 +102,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
         extendBody: true,
         body: widget.shell,
         // A running timer sits right above the tab bar on every tab, so it
-        // never runs out of sight (CLAUDE.md §5.2).
+        // never runs out of sight (docs/PRODUCT.md §5.2).
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -144,7 +144,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   Future<void> _handleDelete() async {
     if (widget.existingTask == null) return;
 
-    // Undo-first (CLAUDE.md §1.8): delete now, offer Undo. The snackbar lives
+    // Undo-first (docs/PRODUCT.md §1.8): delete now, offer Undo. The snackbar lives
     // on the app-level messenger, so it stays after this screen closes.
     AscentHaptics.mediumImpact();
     final dao = ref.read(databaseProvider).taskDao;

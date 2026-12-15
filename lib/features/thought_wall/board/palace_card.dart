@@ -562,7 +562,7 @@ class _PalaceCardState extends State<PalaceCard> {
             !thought.isCompleted &&
             !thought.isArchived &&
             allItemsDone(displayContent(thought.content));
-        // CLAUDE.md §3.3: light cards are a soft paper with a shadow and no
+        // docs/DESIGN_SYSTEM.md §3.3: light cards are a soft paper with a shadow and no
         // outline; dark cards are a fill with a hairline. Selection keeps an
         // accent border.
         final accentBorder = widget.isSelected;

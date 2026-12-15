@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../shared/widgets/ascent_button.dart';
 import 'capture_sheet.dart';
 
-/// The global capture entry (CLAUDE.md §1.5, §4).
+/// The global capture entry (docs/PRODUCT.md §1.5, §4).
 ///
 /// A nav-bar button on Things and Mind, and in Home's compact header once
 /// the Home capture card has scrolled away. Nothing floats over content.

@@ -249,7 +249,7 @@ Future<bool> moveThoughtsToSpace(
 
 /// Deletes thoughts and offers Undo. Returns how many were removed.
 ///
-/// Undo-first (CLAUDE.md §1.8): no confirmation, because Undo restores
+/// Undo-first (docs/PRODUCT.md §1.8): no confirmation, because Undo restores
 /// everything, including links and reminders.
 Future<int> deleteThoughtsWithUndo(
   BuildContext context,

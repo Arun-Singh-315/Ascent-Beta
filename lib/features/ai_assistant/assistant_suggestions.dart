@@ -2,7 +2,7 @@ import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 
 /// Four starter prompts for an empty chat, matched to the time of day
-/// (CLAUDE.md §5.4). Each is something the assistant can do offline.
+/// (docs/PRODUCT.md §5.4). Each is something the assistant can do offline.
 List<String> assistantSuggestions(DateTime now) {
   final h = now.hour;
   if (h >= 5 && h < 12) {

@@ -29,7 +29,7 @@ import 'onboarding_art.dart';
 
 const _pageCount = 5;
 
-/// First run: five swipeable screens (CLAUDE.md §1.2).
+/// First run: five swipeable screens (docs/PRODUCT.md §1.2).
 ///
 /// 1. Welcome: the logo reveal over a slow aurora.
 /// 2. Name (required): a live greeting as you type.

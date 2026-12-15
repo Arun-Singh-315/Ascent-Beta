@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
 
-/// A book, document or note in the Library (CLAUDE.md §7: uuid key,
+/// A book, document or note in the Library (docs/PRODUCT.md §7: uuid key,
 /// timestamps and a soft-delete column so sync can follow).
 @DataClassName('LibraryItemRow')
 class LibraryItemTable extends Table {
