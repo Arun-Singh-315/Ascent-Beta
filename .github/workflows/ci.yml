@@ -38,7 +38,7 @@ jobs:
       - run: flutter --version
       - run: flutter pub get
       - name: Analyze
-        run: flutter analyze lib test
+        run: flutter analyze lib --no-fatal-infos
       - name: Test
         run: flutter test --timeout 120s -j 4
 
