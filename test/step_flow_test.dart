@@ -74,7 +74,9 @@ void main() {
     });
   }
 
-  testWidgets('soft small button has a visible pill', (t) async {
+  testWidgets('outline small button: transparent pill with a clear edge', (
+    t,
+  ) async {
     await t.pumpWidget(
       MaterialApp(
         theme: AscentTheme.light(),
@@ -91,9 +93,11 @@ void main() {
         ),
       ),
     );
+    final deco = box.decoration! as BoxDecoration;
+    expect(deco.color, Colors.transparent);
     expect(
-      (box.decoration! as BoxDecoration).color,
-      AscentTokens.light.actionTint,
+      (deco.border! as Border).top.color,
+      AscentTokens.light.action.withValues(alpha: .45),
     );
   });
 }
