@@ -342,7 +342,6 @@ abstract final class CalmBluePalette {
   static const onTopFillStrong = Color(0x22FFFFFF);
   static const onTopLine = Color(0x2EFFFFFF);
   static const onTopLineFaint = Color(0x1AFFFFFF);
-  static const homeCardShadow = Color(0x121A2332);
   static const cardTop = Color(0xFFFFFFFF);
   static const darkCardTop = Color(0xFF1D2128);
   static const darkCardBottom = Color(0xFF181B21);
