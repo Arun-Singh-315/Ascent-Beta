@@ -128,6 +128,31 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  /// The medicine's row, its own page, Edit.
+  Future<void> openEdit(WidgetTester t) async {
+    final row = find.byWidgetPredicate(
+      (w) => '${w.key}'.contains('medicine_row_'),
+    );
+    await t.ensureVisible(row);
+    await t.pumpAndSettle();
+    await t.tap(row);
+    await t.pumpAndSettle();
+    final edit = find.byKey(const ValueKey('medicine_edit'));
+    await t.scrollUntilVisible(
+      edit,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('medicine_detail')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await t.pumpAndSettle();
+    await t.tap(edit);
+    await t.pumpAndSettle();
+  }
+
   Future<void> tapKey(WidgetTester t, String key) async {
     final f = find.byKey(ValueKey(key));
     await t.ensureVisible(f);
@@ -199,19 +224,7 @@ void main() {
           await t.tap(find.byKey(const ValueKey('medicine_view_medicines')));
           await t.pumpAndSettle();
           await capture(t, '${dark ? 'night' : 'day'}-medicines');
-          await t.scrollUntilVisible(
-            find.text('Edit schedule'),
-            250,
-            scrollable: find
-                .descendant(
-                  of: find.byType(ListView).last,
-                  matching: find.byType(Scrollable),
-                )
-                .first,
-          );
-          await t.pumpAndSettle();
-          await t.tap(find.byTooltip('Edit Prescription'));
-          await t.pumpAndSettle();
+          await openEdit(t);
           // Its own four times are the usual ones now, or extra chips.
           expect(find.textContaining('6:23 am'), findsOneWidget);
           expect(find.textContaining('11:08 pm'), findsOneWidget);
@@ -246,19 +259,7 @@ void main() {
           );
           await t.tap(find.byKey(const ValueKey('medicine_view_medicines')));
           await t.pumpAndSettle();
-          await t.scrollUntilVisible(
-            find.text('Edit schedule'),
-            250,
-            scrollable: find
-                .descendant(
-                  of: find.byType(ListView).last,
-                  matching: find.byType(Scrollable),
-                )
-                .first,
-          );
-          await t.pumpAndSettle();
-          await t.tap(find.byTooltip('Edit Prescription'));
-          await t.pumpAndSettle();
+          await openEdit(t);
           await tapKey(t, 'medicine_chip_times');
           await addTime(t, const TimeOfDay(hour: 23, minute: 8));
           await t.tap(find.byKey(const ValueKey('medicine_save')));
