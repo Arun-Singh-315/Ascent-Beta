@@ -13,6 +13,8 @@ import 'fin_photo_import.dart';
 import 'fin_receipt.dart';
 import 'fin_sms_sync.dart';
 import 'fin_types.dart';
+import '../notifications/reminder_alert_sync.dart';
+import '../radar/radar_reminders.dart';
 
 /// The SMS inbox (a fake in tests).
 final smsGatewayProvider = Provider<SmsGateway>((ref) => DeviceSmsGateway());
@@ -32,10 +34,21 @@ final finCipherProvider = FutureProvider<FinCipher>((ref) async {
 });
 
 final finEngineProvider = FutureProvider<FinEngine>(
-  (ref) async => FinEngine(
-    ref.watch(databaseProvider),
-    cipher: await ref.watch(finCipherProvider.future),
-  ),
+  (ref) async {
+    final db = ref.watch(databaseProvider);
+    final radar = RadarReminders(
+      db,
+      alert: (id) =>
+          ReminderAlertSync.device(db).sync(ids: [id], onlyPending: true),
+    );
+    return FinEngine(
+      db,
+      cipher: await ref.watch(finCipherProvider.future),
+      onRadar: (signal, at) async {
+        await radar.take(signal, receivedAt: at);
+      },
+    );
+  },
 );
 
 final finSmsSyncProvider = FutureProvider<FinSmsSync>(

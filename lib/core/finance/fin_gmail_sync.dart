@@ -198,7 +198,9 @@ class FinGmailSync {
 
   /// What Gmail is asked for: transaction words, nothing from spam or bin.
   static const _words =
-      '(debited OR credited OR "transaction alert" OR "UPI" OR refund OR refunded OR "payment of" OR "payment received" OR "spent" OR "withdrawn")';
+      '(debited OR credited OR "transaction alert" OR "UPI" OR refund OR refunded OR "payment of" OR "payment received" OR "spent" OR "withdrawn" '
+      // Life Radar: what is coming up, and payments that failed.
+      'OR mandate OR "e-mandate" OR autopay OR "auto pay" OR "due date" OR "amount due" OR renew OR renews OR "premium due" OR "could not be completed" OR declined)';
 
   String? get account => prefs.getString(accountKey);
 

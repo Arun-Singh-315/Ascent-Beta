@@ -9,6 +9,7 @@ import 'fin_cipher.dart';
 import 'fin_matcher.dart';
 import 'fin_merchants.dart';
 import 'fin_parser.dart';
+import '../radar/radar_parser.dart';
 import 'fin_receipt.dart';
 import 'fin_summary.dart';
 import 'fin_types.dart';
@@ -60,8 +61,14 @@ class FinEngine {
     this.cipher = const PlainFinCipher(),
     this.receiptParser = const FinReceiptParser(),
     this.matcher = const FinMatcher(),
+    this.onRadar,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
+
+  /// Life Radar: a message that is not money moved, but something coming
+  /// up (a mandate, a bill, a renewal, a failed payment), goes here.
+  final Future<void> Function(RadarSignal signal, DateTime receivedAt)?
+  onRadar;
 
   final AppDatabase db;
   final FinParser parser;
@@ -232,6 +239,18 @@ class FinEngine {
     );
     if (parsed == null) {
       await _setRaw(rawId, 'ignored');
+      if (onRadar != null && !fromPhoto) {
+        try {
+          final signal = parseRadar(
+            body: cipher.open(raw.body),
+            sender: raw.sender,
+            receivedAt: raw.receivedAt,
+          );
+          if (signal != null) await onRadar!(signal, raw.receivedAt);
+        } catch (_) {
+          // Radar is extra: a problem here never blocks the money engine.
+        }
+      }
       return FinIngestResult(FinOutcome.ignored, rawEventId: rawId);
     }
     final source = FinSource.values.byName(raw.source);
