@@ -78,6 +78,10 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 - **Times follow his routine:** Morning, Afternoon and Night chips use the time most of his medicines have, else 8:30 am, 2:00 pm and 9:30 pm; **Other** picks an exact minute. A weekly medicine (Vitamin D3 60000 IU) stays weekly until the line says daily. One nobody knows starts at once a day for 7 days and claims nothing about food.
 - **More details**, closed until wanted: who it's for, care plan, kind, form, notes, what it helps with, stock, start date.
 
+### 5.1c Long lists (V2 spec, 15 Dec 2026)
+
+All payments, Water history and History open on three numbers, then groups by time (pure `groupByTime`: Today, Yesterday, Last 7 days, then a month each), five rows a group with "+12 more". In payments and History, older months start folded unless searched. Tapping a payment opens its page (`MoneyPaymentScreen`: facts, Edit, Change category, Delete, and the others with the same shop); tapping a day of water opens that day, where each drink can be deleted.
+
 ### 5.1b Money — reasons to use it (Dec 2026)
 
 - The summary shows **Saved** (income − spent, green) or **Over by** instead of a signed "Net".

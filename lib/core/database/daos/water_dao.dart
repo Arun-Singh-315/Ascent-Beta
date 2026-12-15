@@ -37,6 +37,11 @@ class WaterDao extends DatabaseAccessor<AppDatabase> with _$WaterDaoMixin {
         .watch();
   }
 
+  /// Every drink ever logged, newest first.
+  Stream<List<WaterLog>> watchAllWaterLogs() => (select(
+    waterLogTable,
+  )..orderBy([(l) => OrderingTerm.desc(l.timestamp)])).watch();
+
   /// Add a water log (e.g. 250 mL).
   Future<int> addWater(int amountMl) {
     final now = DateTime.now();

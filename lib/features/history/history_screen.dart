@@ -12,6 +12,8 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../core/utils/time_groups.dart';
+import '../../shared/widgets/calm_groups.dart';
 import '../../shared/widgets/grouped_list.dart';
 import '../../app/theme/ascent_tokens.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
@@ -29,7 +31,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   String _query = '', _outcome = 'all', _domainCategory = 'all';
   String? _module;
   DateTimeRange? _range;
-  int _limit = 60;
   String _getDomainForModule(String module) {
     final mod = historyModule(module);
     switch (mod) {
@@ -271,7 +272,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   textInputAction: TextInputAction.search,
                   onChanged: (v) => setState(() {
                     _query = v.trim().toLowerCase();
-                    _limit = 60;
                   }),
                 ),
                 const SizedBox(height: 12),
@@ -286,7 +286,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   selected: _domainCategory,
                   onChanged: (v) => setState(() {
                     _domainCategory = v;
-                    _limit = 60;
                   }),
                 ),
                 const SizedBox(height: 12),
@@ -305,7 +304,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             ? null
                             : (v) => setState(() {
                                 _module = v == 'all' ? null : v;
-                                _limit = 60;
                               }),
                       ),
                     ),
@@ -329,7 +327,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         if (result != null && mounted) {
                           setState(() {
                             _range = result;
-                            _limit = 60;
                           });
                         }
                       },
@@ -362,7 +359,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   selected: _outcome,
                   onChanged: (v) => setState(() {
                     _outcome = v;
-                    _limit = 60;
                   }),
                 ),
               ],
@@ -380,29 +376,28 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     ),
                   ),
                   data: (all) {
-                    final matches = all
-                        .where(_matches)
-                        .where(
-                          (e) =>
-                              !(_module == null &&
-                                  widget.entity == null &&
-                                  e.module == 'focus' &&
-                                  e.action == 'completed' &&
-                                  e.parentEntityId != null &&
-                                  all.any(
-                                    (t) =>
-                                        t.module == 'tasks' &&
-                                        t.entityId == e.parentEntityId &&
-                                        t.action == 'completed' &&
-                                        DateFormat(
-                                              'yyyy-MM-dd',
-                                            ).format(t.occurredAt) ==
-                                            DateFormat(
-                                              'yyyy-MM-dd',
-                                            ).format(e.occurredAt),
-                                  )),
-                        )
-                        .toList();
+                    String onDay(String? id, DateTime at) =>
+                        '$id/${at.year}-${at.month}-${at.day}';
+                    // A focus session that finished its task the same day
+                    // is already told by the task.
+                    final doneTasks = {
+                      for (final e in all)
+                        if (e.module == 'tasks' && e.action == 'completed')
+                          onDay(e.entityId, e.occurredAt),
+                    };
+                    final together = _module == null && widget.entity == null;
+                    final matches = [
+                      for (final e in all)
+                        if (_matches(e) &&
+                            !(together &&
+                                e.module == 'focus' &&
+                                e.action == 'completed' &&
+                                e.parentEntityId != null &&
+                                doneTasks.contains(
+                                  onDay(e.parentEntityId, e.occurredAt),
+                                )))
+                          e,
+                    ];
                     if (matches.isEmpty) {
                       return const Center(
                         child: Padding(
@@ -413,110 +408,57 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         ),
                       );
                     }
-                    final visible = matches.take(_limit).toList();
-                    final dayGroups = <String, List<HistoryEvent>>{};
-                    final now = DateTime.now();
-                    for (final e in visible) {
-                      final isToday =
-                          e.occurredAt.year == now.year &&
-                          e.occurredAt.month == now.month &&
-                          e.occurredAt.day == now.day;
-                      final yesterday = now.subtract(const Duration(days: 1));
-                      final isYesterday =
-                          e.occurredAt.year == yesterday.year &&
-                          e.occurredAt.month == yesterday.month &&
-                          e.occurredAt.day == yesterday.day;
-                      final label = isToday
-                          ? 'Today'
-                          : (isYesterday
-                                ? 'Yesterday'
-                                : DateFormat.yMMMMd().format(e.occurredAt));
-                      dayGroups.putIfAbsent(label, () => []).add(e);
-                    }
-                    final groupEntries = dayGroups.entries.toList();
-
-                    return ListView.builder(
+                    final groups = groupByTime(
+                      matches,
+                      (e) => e.occurredAt,
+                      DateTime.now(),
+                    );
+                    int count(Set<String> ids) => groups
+                        .where((g) => ids.contains(g.id))
+                        .fold(0, (a, g) => a + g.items.length);
+                    return CustomScrollView(
                       key: const ValueKey('history_timeline'),
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                      itemCount:
-                          groupEntries.length +
-                          (_limit < matches.length ? 1 : 0),
-                      itemBuilder: (ctx, i) {
-                        if (i == groupEntries.length) {
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Center(
-                              child: TextButton.icon(
-                                onPressed: () => setState(() => _limit += 60),
-                                icon: const Icon(
-                                  AppIcons.arrowDownward,
-                                  size: 16,
-                                ),
-                                label: Text(
-                                  'Show more · ${matches.length - _limit} remaining',
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                        final group = groupEntries[i];
-                        final dayLabel = group.key;
-                        final events = group.value;
-
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
-                                child: Row(
-                                  children: [
-                                    Text(
-                                      dayLabel,
-                                      style: TextStyle(
-                                        color: g.ink,
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 15,
-                                      ),
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                          sliver: SliverMainAxisGroup(
+                            slivers: [
+                              SliverToBoxAdapter(
+                                child: CalmSummary(
+                                  numbers: [
+                                    ('${count({'today'})}', 'Today'),
+                                    (
+                                      '${count({'today', 'yesterday', 'week'})}',
+                                      'Last 7 days',
                                     ),
-                                    const Spacer(),
-                                    Text(
-                                      '${events.length} ${events.length == 1 ? "event" : "events"}',
-                                      style: TextStyle(
-                                        color: g.inkMuted,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
+                                    ('${matches.length}', 'In all'),
                                   ],
                                 ),
                               ),
-                              GroupedList(
-                                indent: 62,
-                                rows: [
-                                  for (final e in events)
-                                    GroupedRow(
-                                      leading: GroupedRow.tile(
+                              CalmGroups(
+                                groups: [
+                                  for (final (i, g) in groups.indexed)
+                                    CalmGroup(
+                                      id: g.id,
+                                      title: g.title,
+                                      count: g.items.length,
+                                      // Older months wait folded, unless
+                                      // searched for.
+                                      folded: i > 3 && _query.isEmpty,
+                                      row: (ctx, i) => _row(
                                         ctx,
-                                        _moduleIcon(e.module),
-                                        color: _moduleTint(ctx, e.module),
+                                        g.items[i],
+                                        dated:
+                                            g.id != 'today' &&
+                                            g.id != 'yesterday',
                                       ),
-                                      title: e.title,
-                                      subtitle: [
-                                        _getDomainBadgeLabel(e.module),
-                                        historyAction(e.action),
-                                        DateFormat.jm().format(e.occurredAt),
-                                        if (e.imported) 'Imported',
-                                      ].join(' · '),
-                                      onTap: () => _detail(e),
                                     ),
                                 ],
                               ),
                             ],
                           ),
-                        );
-                      },
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -525,4 +467,22 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ),
     );
   }
+
+  Widget _row(BuildContext context, HistoryEvent e, {required bool dated}) =>
+      GroupedRow(
+        key: ValueKey('history_event_${e.id}'),
+        leading: GroupedRow.tile(
+          context,
+          _moduleIcon(e.module),
+          color: _moduleTint(context, e.module),
+        ),
+        title: e.title,
+        subtitle: [
+          _getDomainBadgeLabel(e.module),
+          historyAction(e.action),
+          DateFormat(dated ? 'd MMM, h:mm a' : 'h:mm a').format(e.occurredAt),
+          if (e.imported) 'Imported',
+        ].join(' · '),
+        onTap: () => _detail(e),
+      );
 }

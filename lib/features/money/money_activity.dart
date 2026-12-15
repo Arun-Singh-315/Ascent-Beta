@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
-import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
 import '../../core/finance/fin_engine.dart';
 import '../../core/finance/fin_merchants.dart';
@@ -18,8 +17,8 @@ import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/grouped_list.dart';
-import 'add_transaction_sheet.dart';
 import 'money_format.dart';
+import 'money_payment_screen.dart';
 
 /// The icon for a category.
 IconData categoryIcon(String category) =>
@@ -168,24 +167,24 @@ String money(int minor, [String currency = 'INR']) => currency == 'INR'
 /// where the eye looks for it. Spending reads plain, money in (income,
 /// refunds) green with a plus, money that only moved (transfers, card
 /// bills, investments) quiet.
-class MoneyTxnRow extends ConsumerWidget {
+class MoneyTxnRow extends StatelessWidget {
   const MoneyTxnRow({super.key, required this.tx, this.showDate = false});
   final FinanceTransaction tx;
   final bool showDate;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final t = context.tokens;
     final line = FinEngine.lineOf(tx);
     final kind = line.kind;
     final inflow = kind == FinKind.income || kind.reducesSpending;
     final moved = !inflow && !kind.isSpending;
     final what = switch (kind) {
-      FinKind.refund => 'Refund',
-      FinKind.reversal => 'Reversed',
-      FinKind.transfer => 'Between your accounts',
-      FinKind.cardBillPayment => 'Card bill',
-      FinKind.investment => 'Invested',
+      FinKind.refund ||
+      FinKind.reversal ||
+      FinKind.transfer ||
+      FinKind.cardBillPayment ||
+      FinKind.investment => txnKindLabel(kind),
       _ => line.category,
     };
     final when = showDate
@@ -199,7 +198,7 @@ class MoneyTxnRow extends ConsumerWidget {
       title: tx.title,
       subtitle: '$what · $when',
       semanticLabel: '${tx.title}, $what, $amount',
-      onTap: () => showTxnActions(context, ref, tx),
+      onTap: () => openPayment(context, tx),
       trailing: GroupedRow.value(
         context,
         amount,
@@ -220,121 +219,49 @@ String dayLabel(DateTime d, DateTime now) {
   return DateFormat(d.year == now.year ? 'EEE d MMM' : 'd MMM y').format(d);
 }
 
-/// Transactions under day headings, each day with what was spent.
-class MoneyDayGroups extends StatelessWidget {
-  const MoneyDayGroups({super.key, required this.txns, this.limit});
-  final List<FinanceTransaction> txns;
-
-  /// Shows at most this many rows.
-  final int? limit;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final now = DateTime.now();
-    final shown = limit == null ? txns : txns.take(limit!).toList();
-    final days = <DateTime, List<FinanceTransaction>>{};
-    for (final x in shown) {
-      (days[DateTime(x.date.year, x.date.month, x.date.day)] ??= []).add(x);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final e in days.entries) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    dayLabel(e.key, now),
-                    style: AscentTextStyles.label.copyWith(
-                      color: t.labelSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-                Text(
-                  () {
-                    var spent = 0;
-                    for (final x in e.value) {
-                      final l = FinEngine.lineOf(x);
-                      if (l.currency != 'INR') continue;
-                      if (l.kind.isSpending) spent += l.amountMinor;
-                      if (l.kind.reducesSpending) spent -= l.amountMinor;
-                    }
-                    return spent > 0 ? '${money(spent)} spent' : '';
-                  }(),
-                  style: AscentTextStyles.tabular(AscentTextStyles.meta)
-                      .copyWith(
-                        color: t.labelSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-              ],
-            ),
-          ),
-          GroupedList(
-            indent: 66,
-            rows: [for (final x in e.value) MoneyTxnRow(tx: x)],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Edit, change category (and teach the merchant), or delete with Undo.
-Future<void> showTxnActions(
+/// Teaches the merchant a category too, so its next payments follow.
+Future<void> changeTxnCategory(
   BuildContext context,
   WidgetRef ref,
   FinanceTransaction tx,
 ) async {
-  final pick = await showAscentActionMenu<String>(
+  final cat = await showAscentActionMenu<String>(
     context: context,
-    title: tx.title,
-    actions: const [
-      AscentAction('edit', 'Edit', AppIcons.edit),
-      AscentAction('category', 'Change category', AppIcons.labelOutline),
-      AscentAction('delete', 'Delete', AppIcons.deleteOutline),
+    title: 'Category',
+    actions: [
+      for (final c in FinCategory.all)
+        if (c != FinCategory.income && c != FinCategory.refunds)
+          AscentAction(c, c, categoryIcon(c)),
     ],
   );
-  if (!context.mounted || pick == null) return;
-  switch (pick) {
-    case 'edit':
-      AddTransactionSheet.show(context, transactionToEdit: tx);
-    case 'category':
-      final cat = await showAscentActionMenu<String>(
-        context: context,
-        title: 'Category',
-        actions: [
-          for (final c in FinCategory.all)
-            if (c != FinCategory.income && c != FinCategory.refunds)
-              AscentAction(c, c, categoryIcon(c)),
-        ],
-      );
-      if (cat == null || !context.mounted) return;
-      AscentHaptics.selectionClick();
-      final engine = await ref.read(finEngineProvider.future);
-      await engine.setCategory(tx.id, cat);
-      if (context.mounted) {
-        AscentSnackBar.show(
-          context,
-          message: tx.merchantKey == null
-              ? 'Moved to $cat'
-              : 'Moved to $cat. ${tx.title} will go there from now on.',
-        );
-      }
-    case 'delete':
-      AscentHaptics.mediumImpact();
-      final dao = ref.read(databaseProvider).financeDao;
-      await dao.deleteTransaction(tx.id);
-      if (context.mounted) {
-        AscentSnackBar.undo(
-          context,
-          message: '${tx.title} deleted',
-          onUndo: () => dao.restoreTransaction(tx),
-        );
-      }
+  if (cat == null || !context.mounted) return;
+  AscentHaptics.selectionClick();
+  final engine = await ref.read(finEngineProvider.future);
+  await engine.setCategory(tx.id, cat);
+  if (context.mounted) {
+    AscentSnackBar.show(
+      context,
+      message: tx.merchantKey == null
+          ? 'Moved to $cat'
+          : 'Moved to $cat. ${tx.title} will go there from now on.',
+    );
+  }
+}
+
+/// Deletes a payment, with Undo.
+Future<void> deleteTxn(
+  BuildContext context,
+  WidgetRef ref,
+  FinanceTransaction tx,
+) async {
+  AscentHaptics.mediumImpact();
+  final dao = ref.read(databaseProvider).financeDao;
+  await dao.deleteTransaction(tx.id);
+  if (context.mounted) {
+    AscentSnackBar.undo(
+      context,
+      message: '${tx.title} deleted',
+      onUndo: () => dao.restoreTransaction(tx),
+    );
   }
 }

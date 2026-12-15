@@ -12,7 +12,10 @@ import '../../core/finance/fin_summary.dart';
 import '../../core/finance/fin_types.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/icons/app_icons.dart';
+import '../../app/theme/surface_tokens.dart';
+import '../../core/utils/time_groups.dart';
 import '../../shared/widgets/app_chip.dart';
+import '../../shared/widgets/calm_groups.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
@@ -90,61 +93,120 @@ class _MoneyTransactionsScreenState
   Widget build(BuildContext context) {
     final all = ref.watch(allTxnsProvider).value ?? const [];
     final shown = all.where(_keep).toList();
+    var spent = 0, income = 0;
+    for (final x in shown) {
+      final l = FinEngine.lineOf(x);
+      if (l.currency != 'INR') continue;
+      if (l.kind.isSpending) spent += l.amountMinor;
+      if (l.kind.reducesSpending) spent -= l.amountMinor;
+      if (l.kind == FinKind.income) income += l.amountMinor;
+    }
+    final now = DateTime.now();
+    final groups = groupByTime(shown, (x) => x.date, now);
     return MoneyScaffold(
       title: widget.category ?? 'Transactions',
-      body: ListView(
+      body: CustomScrollView(
+        key: const ValueKey('money_transactions'),
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-        children: [
-          AppTextField(
-            key: const ValueKey('money_search'),
-            controller: _search,
-            hintText: 'Search, e.g. Swiggy',
-            prefixIcon: const Icon(AppIcons.search),
-            onChanged: (v) => setState(() => _q = v.trim()),
-          ),
-          const SizedBox(height: 10),
-          if (widget.category == null)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: [
-                  for (final (f, label) in const [
-                    (_Filter.all, 'All'),
-                    (_Filter.spent, 'Spent'),
-                    (_Filter.income, 'Income'),
-                    (_Filter.refunds, 'Refunds'),
-                    (_Filter.moved, 'Moved'),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: AppChip(
-                        key: ValueKey('money_filter_${f.name}'),
-                        label: label,
-                        isSelected: _filter == f,
-                        onTap: () {
-                          AscentHaptics.selectionClick();
-                          setState(() => _filter = f);
-                        },
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: AppTextField(
+                    key: const ValueKey('money_search'),
+                    controller: _search,
+                    hintText: 'Search, e.g. Swiggy',
+                    prefixIcon: const Icon(AppIcons.search),
+                    onChanged: (v) => setState(() => _q = v.trim()),
+                  ),
+                ),
+                if (widget.category == null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.s12),
+                      child: Wrap(
+                        spacing: AppSpace.s8,
+                        runSpacing: AppSpace.s8,
+                        children: [
+                          for (final (f, label) in const [
+                            (_Filter.all, 'All'),
+                            (_Filter.spent, 'Spent'),
+                            (_Filter.income, 'Income'),
+                            (_Filter.refunds, 'Refunds'),
+                            (_Filter.moved, 'Moved'),
+                          ])
+                            AppChip(
+                              key: ValueKey('money_filter_${f.name}'),
+                              label: label,
+                              height: 44,
+                              isSelected: _filter == f,
+                              onTap: () {
+                                AscentHaptics.selectionClick();
+                                setState(() => _filter = f);
+                              },
+                            ),
+                        ],
                       ),
                     ),
-                ],
-              ),
+                  ),
+                const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s12)),
+                if (shown.isEmpty)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: AppSpace.s32),
+                      child: EmptyState.inline(
+                        icon: AppIcons.search,
+                        title: 'Nothing here',
+                      ),
+                    ),
+                  )
+                else
+                  SliverToBoxAdapter(
+                    child: CalmSummary(
+                      numbers: [
+                        ('${shown.length}', 'Payments'),
+                        (money(spent), 'Spent'),
+                        if (widget.category == null) (money(income), 'Income'),
+                      ],
+                    ),
+                  ),
+                CalmGroups(
+                  groups: [
+                    for (final (i, g) in groups.indexed)
+                      CalmGroup(
+                        id: g.id,
+                        title: g.title,
+                        count: g.items.length,
+                        trailing: _spent(g.items),
+                        // Older months wait folded, unless searched for.
+                        folded: i > 3 && _q.isEmpty,
+                        row: (_, i) => MoneyTxnRow(
+                          tx: g.items[i],
+                          showDate: g.id != 'today' && g.id != 'yesterday',
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ),
-          if (shown.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 32),
-              child: EmptyState.inline(
-                icon: AppIcons.search,
-                title: 'Nothing here',
-              ),
-            )
-          else
-            MoneyDayGroups(txns: shown),
+          ),
         ],
       ),
     );
+  }
+
+  /// "₹1,240 spent", or nothing when more came back than went out.
+  static String _spent(List<FinanceTransaction> txns) {
+    var spent = 0;
+    for (final x in txns) {
+      final l = FinEngine.lineOf(x);
+      if (l.currency != 'INR') continue;
+      if (l.kind.isSpending) spent += l.amountMinor;
+      if (l.kind.reducesSpending) spent -= l.amountMinor;
+    }
+    return spent > 0 ? '${money(spent)} spent' : '';
   }
 }
 
