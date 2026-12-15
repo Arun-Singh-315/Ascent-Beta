@@ -3,18 +3,17 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/app_database.dart';
+import '../notifications/notification_channels.dart';
+import '../notifications/notification_copy.dart';
 import '../notifications/notification_service.dart';
 import 'day_state.dart';
 
 /// Buttons on "Everything okay?". They work with the app closed.
 const dayActionReplan = 'day_replan';
-const dayActionUnwell = 'day_unwell';
 const dayActionOff = 'day_off';
 
 bool isDayAction(String actionId) =>
-    actionId == dayActionReplan ||
-    actionId == dayActionUnwell ||
-    actionId == dayActionOff;
+    actionId == dayActionReplan || actionId == dayActionOff;
 
 /// One slot for today and one for tomorrow.
 const dayCheckIdBase = 830260;
@@ -38,7 +37,7 @@ bool dayHolds(List<DayPicture> days, DateTime at) =>
 /// "Everything okay?": sent once, at the moment a day counts as slipped, in
 /// place of every plan alarm after it. Null when the day is fine, already a
 /// rest day, or that moment has passed (Home asks instead).
-({DateTime at, String title, String body})? dayCheckNotice(
+({DateTime at, NotificationCopy copy})? dayCheckNotice(
   DayPicture day,
   DateTime now, {
   bool redact = false,
@@ -46,46 +45,41 @@ bool dayHolds(List<DayPicture> days, DateTime at) =>
   if (day.resting) return null;
   final at = slipMoment(day.tasks, day.lastSign);
   if (at == null || !at.isAfter(now)) return null;
-  final slip = day.slip(at)!;
   return (
     at: at,
-    title: 'Everything okay?',
-    body: redact
-        ? 'I’ve paused the rest of today’s plan reminders. Want to replan, or '
-              'take today off?'
-        : '${slip.line} I’ve paused the rest of today’s plan reminders. '
-              'Want to replan, or take today off?',
+    copy: notificationCopyFor(NotifyKind.dayCheck, [
+      NotifyItem(day.slip(at)!.line),
+    ], redact: redact),
   );
 }
 
-/// Cancels and re-sets the "Everything okay?" check for today and tomorrow.
-Future<void> scheduleDayChecks(
+/// Cancels and re-sets the "Everything okay?" check for today and tomorrow;
+/// returns when they come. "Not well" is asked on Home, where a tap leads.
+Future<List<DateTime>> scheduleDayChecks(
   NotificationService service,
   List<DayPicture> days,
   DateTime now, {
   required bool redact,
 }) async {
+  final times = <DateTime>[];
   for (final (i, d) in days.indexed) {
     await service.cancel(dayCheckIdBase + i);
     final n = dayCheckNotice(d, now, redact: redact);
     if (n == null) continue;
-    await service.scheduleThingsCheckIn(
+    times.add(n.at);
+    await service.scheduleNotice(
       id: dayCheckIdBase + i,
       at: n.at,
-      title: n.title,
-      body: n.body,
+      copy: n.copy,
+      channel: NotifyChannel.steps,
       payload: '/home',
-      channelId: 'ascent_buddy_v1',
-      channelName: 'Buddy check-ins',
-      summary: 'Checking in',
-      group: 'ascent.plan',
       actions: const [
         AndroidNotificationAction(dayActionReplan, 'Replan from now'),
-        AndroidNotificationAction(dayActionUnwell, 'Not well'),
         AndroidNotificationAction(dayActionOff, 'Day off'),
       ],
     );
   }
+  return times;
 }
 
 /// The reminders that stay silent on [days]: those that belong to a planned
@@ -167,7 +161,7 @@ Future<String> applyDayAction(
 }) async {
   final days = DayStates(db, clock: clock);
   if (actionId == dayActionReplan) return (await days.replan()).note;
-  final kind = actionId == dayActionUnwell ? DayKind.unwell : DayKind.off;
-  final row = await days.takeOff(kind);
-  return '${restTitle(kind, '')}. ${restDetail(kind, row.movedTasks.length)}';
+  final row = await days.takeOff(DayKind.off);
+  return '${restTitle(DayKind.off, '')}. '
+      '${restDetail(DayKind.off, row.movedTasks.length)}';
 }

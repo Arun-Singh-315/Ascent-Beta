@@ -135,10 +135,10 @@ void main() {
     // 9 am alone, then one alert at 8 pm for three doses.
     expect([for (final m in moments) m.doses.length], [1, 3]);
     final evening = moments.last;
-    expect(momentTitle(evening), '3 medicines now');
+    expect(doseCopy(evening).title, '3 medicines now');
     expect(evening.missed.single.title, 'Zinc');
     expect(
-      momentBody(evening),
+      doseCopy(evening).body,
       'Dolo · 1 tablet\nVitamin D · 1 tablet\nIron · 1 tablet\n'
       'Still open: Zinc 9:00 am',
     );
@@ -152,36 +152,30 @@ void main() {
     expect(moments.single.missed, isEmpty);
   });
 
-  test(
-    'a dose not taken reminds once more at 20 min; off stays off',
-    () async {
-      await addIron(days: 1);
-      await sync().sync();
-      expect(
-        [for (final m in nudges) m.at],
-        [
-          DateTime(2026, 12, 6, 8, 20),
-          DateTime(2026, 12, 6, 20, 20),
-        ],
-      );
-      expect(momentTitle(nudges.first), 'Still not taken: Iron');
-      expect(momentBody(nudges.first), startsWith('From 8:00 am · '));
-      // Taken: its follow-ups are taken back too.
-      final morning = (await db.select(db.medicineLogTable).get()).firstWhere(
-        (l) => l.timeSlot == '08:00',
-      );
-      await medicines.setDoses([morning.id], true);
-      await sync().sync();
-      expect(onPhone, isNot(contains(DoseAlarmSync.nudgeId(morning.id, 1))));
-      // Turned off: no follow-ups at all.
-      (await SharedPreferences.getInstance()).setBool(
-        DoseAlarmSync.keepRemindingKey,
-        false,
-      );
-      await sync().sync();
-      expect(onPhone.where((id) => id >= DoseAlarmSync.nudgeBase), isEmpty);
-    },
-  );
+  test('a dose not taken reminds once more at 20 min; off stays off', () async {
+    await addIron(days: 1);
+    await sync().sync();
+    expect(
+      [for (final m in nudges) m.at],
+      [DateTime(2026, 12, 6, 8, 20), DateTime(2026, 12, 6, 20, 20)],
+    );
+    expect(doseCopy(nudges.first).title, 'Still not taken: Iron');
+    expect(doseCopy(nudges.first).body, startsWith('From 8:00 am'));
+    // Taken: its follow-ups are taken back too.
+    final morning = (await db.select(db.medicineLogTable).get()).firstWhere(
+      (l) => l.timeSlot == '08:00',
+    );
+    await medicines.setDoses([morning.id], true);
+    await sync().sync();
+    expect(onPhone, isNot(contains(DoseAlarmSync.nudgeId(morning.id, 1))));
+    // Turned off: no follow-ups at all.
+    (await SharedPreferences.getInstance()).setBool(
+      DoseAlarmSync.keepRemindingKey,
+      false,
+    );
+    await sync().sync();
+    expect(onPhone.where((id) => id >= DoseAlarmSync.nudgeBase), isEmpty);
+  });
 
   test('stopping a medicine cancels its alarms', () async {
     final id = await addIron();

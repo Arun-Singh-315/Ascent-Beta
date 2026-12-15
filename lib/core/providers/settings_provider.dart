@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../notifications/notification_policy.dart';
 import '../constants/app_constants.dart';
 import '../database/app_database.dart';
 
@@ -129,60 +131,9 @@ final assistantNameProvider = NotifierProvider<AssistantNameNotifier, String>(
   AssistantNameNotifier.new,
 );
 
-// ── Reminder follow-up preferences ───────────────────────────────────────
+// ── Notifications ─────────────────────────────────────────────────────────────
 
-const _rawBoostToneKey = 'ascent_raw_boost_tone_enabled';
-const _accountabilityFollowUpKey = 'ascent_accountability_followup_enabled';
-
-class RawBoostToneNotifier extends Notifier<bool> {
-  @override
-  bool build() {
-    try {
-      final prefs = ref.watch(sharedPreferencesProvider);
-      return prefs.getBool(_rawBoostToneKey) ?? true;
-    } catch (_) {
-      return true;
-    }
-  }
-
-  Future<void> setEnabled(bool enabled) async {
-    try {
-      final prefs = ref.read(sharedPreferencesProvider);
-      await prefs.setBool(_rawBoostToneKey, enabled);
-    } catch (_) {}
-    state = enabled;
-  }
-}
-
-final rawBoostToneEnabledProvider =
-    NotifierProvider<RawBoostToneNotifier, bool>(RawBoostToneNotifier.new);
-
-class AccountabilityFollowUpNotifier extends Notifier<bool> {
-  @override
-  bool build() {
-    try {
-      final prefs = ref.watch(sharedPreferencesProvider);
-      return prefs.getBool(_accountabilityFollowUpKey) ?? true;
-    } catch (_) {
-      return true;
-    }
-  }
-
-  Future<void> setEnabled(bool enabled) async {
-    try {
-      final prefs = ref.read(sharedPreferencesProvider);
-      await prefs.setBool(_accountabilityFollowUpKey, enabled);
-    } catch (_) {}
-    state = enabled;
-  }
-}
-
-final accountabilityFollowUpEnabledProvider =
-    NotifierProvider<AccountabilityFollowUpNotifier, bool>(
-      AccountabilityFollowUpNotifier.new,
-    );
-
-/// Bounded, combined Dayboard check-ins, independent of explicit reminders.
+/// The silent morning brief and evening wrap, and "did you get to it?".
 final thingsCheckInsEnabledProvider =
     NotifierProvider<ThingsCheckInsNotifier, bool>(ThingsCheckInsNotifier.new);
 
@@ -196,5 +147,20 @@ class ThingsCheckInsNotifier extends Notifier<bool> {
         .read(sharedPreferencesProvider)
         .setBool('things_check_ins_v1', value);
     state = value;
+  }
+}
+
+/// When only medicine and alarms ring.
+final quietHoursProvider = NotifierProvider<QuietHoursNotifier, QuietHours>(
+  QuietHoursNotifier.new,
+);
+
+class QuietHoursNotifier extends Notifier<QuietHours> {
+  @override
+  QuietHours build() => QuietHours.read(ref.watch(sharedPreferencesProvider));
+
+  Future<void> set(QuietHours hours) async {
+    await hours.save(ref.read(sharedPreferencesProvider));
+    state = hours;
   }
 }

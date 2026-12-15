@@ -1,9 +1,8 @@
-import 'package:intl/intl.dart';
-
+import '../notifications/notification_copy.dart';
+import '../notifications/notification_policy.dart';
 import 'buddy_plans.dart';
 
 /// Buttons on a plan heads-up.
-const planActionStart = 'plan_start';
 const planActionLater = 'plan_later';
 const planActionSkip = 'plan_skip';
 
@@ -21,8 +20,7 @@ final planTomorrowRoute = Uri(
 class PlanAlert {
   const PlanAlert({
     required this.at,
-    required this.title,
-    required this.body,
+    required this.copy,
     required this.payload,
     this.actions = const [],
     this.what = '',
@@ -32,8 +30,7 @@ class PlanAlert {
   /// come together.
   final String what;
   final DateTime at;
-  final String title;
-  final String body;
+  final NotificationCopy copy;
 
   /// `/things?focus=<task>&plan=<plan>`: opens the plan's page with the
   /// step lit; buttons read it.
@@ -41,16 +38,16 @@ class PlanAlert {
   final List<String> actions;
 }
 
-String _clock(DateTime t) => DateFormat('h:mm a').format(t).toLowerCase();
-
 /// The heads-ups for [plans] after [now]: one per open timed step, as long
 /// before it as the plan asks (none when the plan or the step is quiet),
-/// with Start, +15 min and Skip. The body says what comes after, so the
+/// with +15 min and Skip (a tap opens it to start). The body says what comes after, so the
 /// whole evening is in view from the lock screen. [redact] hides titles
-/// (app lock).
+/// (app lock). [sent] are heads-ups that already came today: a step whose
+/// own has come isn't announced twice.
 List<PlanAlert> planAlerts(
   List<LivePlan> plans,
   DateTime now, {
+  List<DateTime> sent = const [],
   bool redact = false,
 }) {
   final out = <PlanAlert>[];
@@ -68,29 +65,30 @@ List<PlanAlert> planAlerts(
       // Starting sooner than that: tell them now-ish rather than never.
       final at = lead.isAfter(now) ? lead : now.add(const Duration(minutes: 1));
       if (!s.at!.isAfter(now)) continue;
+      if (!lead.isAfter(now) && sent.any((t) => !t.isBefore(lead))) continue;
       final next = i + 1 < open.length ? open[i + 1] : null;
       final mins = s.at!.difference(at).inMinutes;
-      final title = redact
-          ? 'Next in your plan'
-          : mins <= 1
-          ? '${s.title} now'
-          : '${s.title} in $mins min';
-      final body = redact
-          ? 'Open Ascent to see it.'
-          : [
-              if (s.minutes != null) '${s.minutes} min',
-              next == null
-                  ? 'last one in ${p.title.replaceFirst(RegExp('^Your '), 'your ')}'
-                  : 'then ${next.title} at ${_clock(next.at!)}',
-            ].join(' · ');
+      final note = [
+        if (s.minutes != null) '${s.minutes} min',
+        next == null
+            ? 'last one in ${p.title.replaceFirst(RegExp('^Your '), 'your ')}'
+            : 'then ${next.title} at ${notifyClock(next.at!)}',
+      ].join(' · ');
       out.add(
         PlanAlert(
           at: at,
-          title: title,
-          body: _sentence(body),
+          copy: notificationCopyFor(NotifyKind.planStep, [
+            NotifyItem(
+              s.title,
+              detail: mins <= 1 ? 'now' : 'in $mins min',
+              note: _sentence(note),
+            ),
+          ], redact: redact),
           payload: '/things?focus=${s.taskId}&plan=${p.id}',
-          actions: const [planActionStart, planActionLater, planActionSkip],
-          what: redact ? '' : '${s.title} at ${_clock(s.at!)} · ${p.title}',
+          actions: const [planActionLater, planActionSkip],
+          what: redact
+              ? ''
+              : '${s.title} at ${notifyClock(s.at!)} · ${p.title}',
         ),
       );
     }
@@ -140,8 +138,8 @@ PlanShift? replanRest(
     return PlanShift(
       times: times,
       note: rest.isEmpty
-          ? '${step.title} moved to ${_clock(step.at!.add(by))}'
-          : '${step.title} moved to ${_clock(step.at!.add(by))}, '
+          ? '${step.title} moved to ${notifyClock(step.at!.add(by))}'
+          : '${step.title} moved to ${notifyClock(step.at!.add(by))}, '
                 'the rest ${by.inMinutes} min later',
     );
   }
@@ -172,7 +170,7 @@ PlanShift? replanRest(
     times: times,
     note: moved == null
         ? 'Skipped ${step.title}. It’s on tomorrow.'
-        : 'Skipped ${step.title}. ${first!.title} moved to ${_clock(moved)}.',
+        : 'Skipped ${step.title}. ${first!.title} moved to ${notifyClock(moved)}.',
   );
 }
 
@@ -187,20 +185,15 @@ PlanAlert? planRecap(LivePlan plan, DateTime now, {bool redact = false}) {
     for (final s in plan.steps)
       if (!s.done) s.title,
   ];
-  final title = redact
-      ? 'How your plan went'
-      : '${plan.title}: ${plan.done} of ${plan.total} done';
-  final body = redact
-      ? 'Open Ascent to see it.'
-      : left.isEmpty
-      ? 'All of it. Nice work. Want to plan tomorrow?'
-      : '${_list(left)} ${left.length == 1 ? 'is' : 'are'} still open. '
-            'Move ${left.length == 1 ? 'it' : 'them'} to tomorrow, or plan '
-            'tomorrow fresh.';
   return PlanAlert(
     at: at,
-    title: title,
-    body: body,
+    copy: notificationCopyFor(NotifyKind.recap, [
+      NotifyItem(
+        plan.title,
+        detail: '${plan.done} of ${plan.total} done',
+        note: left.isEmpty ? 'All of it' : 'Open: ${_list(left)}',
+      ),
+    ], redact: redact),
     payload: '/buddy?plan=${plan.id}',
     actions: [planActionTomorrow, if (left.isNotEmpty) planActionCarry],
   );
@@ -237,38 +230,21 @@ PlanShift? carryRest(LivePlan plan, DateTime now) {
   );
 }
 
-/// Heads-ups from different plans that come within [window] of each other
+/// Heads-ups from different plans that come within ten minutes of each other
 /// become one: "2 plan steps coming up" listing each step, its time and
 /// its plan; tapping
 /// opens Plans. One alert alone stays as it is, buttons and all.
-List<PlanAlert> clubPlanAlerts(
-  List<PlanAlert> alerts, {
-  Duration window = const Duration(minutes: 10),
-  bool redact = false,
-}) {
-  final sorted = [...alerts]..sort((a, b) => a.at.compareTo(b.at));
-  final out = <PlanAlert>[];
-  var i = 0;
-  while (i < sorted.length) {
-    final start = sorted[i].at;
-    final group = <PlanAlert>[];
-    while (i < sorted.length && sorted[i].at.difference(start) <= window) {
-      group.add(sorted[i++]);
-    }
-    if (group.length == 1) {
-      out.add(group.single);
-      continue;
-    }
-    out.add(
-      PlanAlert(
-        at: start,
-        title: '${group.length} plan steps coming up',
-        body: redact
-            ? 'Open Ascent to see them.'
-            : [for (final a in group) a.what].join('\n'),
-        payload: '/your-plans',
-      ),
-    );
-  }
-  return out;
-}
+List<PlanAlert> clubPlanAlerts(List<PlanAlert> alerts, {bool redact = false}) =>
+    [
+      for (final group in byMoment(alerts, (a) => a.at))
+        if (group.length == 1)
+          group.single
+        else
+          PlanAlert(
+            at: group.first.at,
+            copy: notificationCopyFor(NotifyKind.planStep, [
+              for (final a in group) NotifyItem(a.what),
+            ], redact: redact),
+            payload: '/your-plans',
+          ),
+    ];

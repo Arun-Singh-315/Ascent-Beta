@@ -29,6 +29,7 @@ import 'app/app_navigation.dart';
 import 'core/services/share_intake.dart';
 import 'app/router.dart';
 import 'core/notifications/notification_service.dart';
+import 'core/notifications/reminder_button.dart';
 import 'core/notifications/water_alerts.dart';
 import 'core/providers/settings_provider.dart';
 import 'core/providers/time_tracking_provider.dart';
@@ -172,22 +173,41 @@ Future<void> main() async {
       }
       return;
     }
-    if ({'home_done', 'home_later', 'home_skip'}.contains(actionId) &&
+    void later(Map<String, String> about) => NotificationService
+        .onNotificationNavigate
+        ?.call(remindLaterRoute(about: about));
+    if (reminderDoneId(actionId) case final int id) {
+      final db = container.read(databaseProvider);
+      unawaited(
+        finishReminder(db, id, sync: (id) => syncReminderOnDevice(db, id)),
+      );
+      return;
+    }
+    if (actionId.startsWith(reminderLaterAction)) {
+      later({'reminder': actionId.substring(reminderLaterAction.length)});
+      return;
+    }
+    if (actionId == NotificationService.actionMedicineLater) {
+      final ids = doseIdsIn(effectivePayload);
+      if (ids.isNotEmpty) later({'logIds': ids.join(',')});
+      return;
+    }
+    if ({'home_done', 'home_later'}.contains(actionId) &&
         effectivePayload != null &&
         RegExp(
           r'^/home\?checkin=\d+&at=\d+(?:&occ=[a-zA-Z0-9_:.\-]+)?$',
         ).hasMatch(effectivePayload)) {
-      NotificationService.onNotificationNavigate?.call(
-        '$effectivePayload&answer=${actionId.substring(5)}',
-      );
+      if (actionId == 'home_later') {
+        later(Uri.parse(effectivePayload).queryParameters);
+      } else {
+        NotificationService.onNotificationNavigate?.call(
+          '$effectivePayload&answer=done',
+        );
+      }
       return;
     }
     if (actionId == planActionTomorrow) {
       NotificationService.onNotificationNavigate?.call(planTomorrowRoute);
-      return;
-    }
-    if (actionId == planActionStart && effectivePayload != null) {
-      NotificationService.onNotificationNavigate?.call(effectivePayload);
       return;
     }
     if (isPlanAction(actionId)) {
@@ -199,10 +219,6 @@ Future<void> main() async {
           await postPlanNote(NotificationService.instance, note);
         }
       }());
-      return;
-    }
-    if (actionId == 'things_start' && effectivePayload != null) {
-      NotificationService.onNotificationNavigate?.call(effectivePayload);
       return;
     }
     if ((actionId == 'buddy_done' || actionId == 'buddy_later') &&
@@ -226,29 +242,6 @@ Future<void> main() async {
     }
     if (actionId == 'things_review') {
       NotificationService.onNotificationNavigate?.call('/review');
-      return;
-    }
-    if (actionId == 'things_done' && effectivePayload != null) {
-      final uri = Uri.tryParse(effectivePayload);
-      final idStr =
-          uri?.queryParameters['focus'] ?? uri?.queryParameters['task'];
-      final taskId = int.tryParse(idStr ?? '');
-      if (taskId != null) {
-        final db = container.read(databaseProvider);
-        unawaited(db.taskDao.markComplete(taskId));
-      }
-      return;
-    }
-    if (actionId == 'things_snooze' && effectivePayload != null) {
-      unawaited(
-        NotificationService.instance.scheduleThingsCheckIn(
-          id: 830199,
-          at: DateTime.now().add(const Duration(minutes: 30)),
-          title: 'Snoozed check-in',
-          body: 'Ready to take on this item now?',
-          payload: effectivePayload,
-        ),
-      );
       return;
     }
     if (actionId == NotificationService.actionPromiseKept ||
@@ -377,12 +370,13 @@ Future<void> _reconcileStartupAlerts(
 
     try {
       await RiyaAlertEffects.device(db).syncPending();
-      final grouped = prefs.getBool('ascent_notification_groups_v1') ?? false;
+      // Alerts set by older versions move to the new channels, once.
+      final moved = prefs.getBool('ascent_notification_channels_v2') ?? false;
       final result = await ReminderAlertSync.device(
         db,
-      ).sync(onlyPending: grouped);
+      ).sync(onlyPending: moved);
       if (result.complete) {
-        await prefs.setBool('ascent_notification_groups_v1', true);
+        await prefs.setBool('ascent_notification_channels_v2', true);
       }
     } catch (e) {
       // Pending rows remain durable for retry when alerts become available.

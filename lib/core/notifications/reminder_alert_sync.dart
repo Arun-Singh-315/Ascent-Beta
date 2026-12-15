@@ -1,6 +1,7 @@
 import '../buddy/day_alarms.dart';
 import '../database/app_database.dart';
 import '../services/home_capture_service.dart';
+import 'notification_copy.dart';
 import 'notification_service.dart';
 import '../actions/thing_action.dart';
 import '../contacts/phone_contacts.dart';
@@ -21,9 +22,14 @@ Future<bool> scheduleReminderOnDevice(AppDatabase db, Reminder r) async {
     if (medicine != null) {
       return NotificationService.instance.scheduleMedicineReminderChecked(
         id: r.id,
-        medicineName: medicine.name,
-        dosage: medicine.dosage,
-        instructions: medicine.instructions,
+        copy: notificationCopyFor(NotifyKind.dose, [
+          NotifyItem(
+            medicine.name,
+            detail: medicine.dosage,
+            note: medicine.instructions,
+            at: r.scheduledAt,
+          ),
+        ]),
         scheduledAt: r.scheduledAt,
       );
     }
@@ -52,7 +58,6 @@ Future<bool> scheduleReminderOnDevice(AppDatabase db, Reminder r) async {
     title: r.title,
     scheduledAt: r.scheduledAt,
     alarmEnabled: r.alarmEnabled,
-    scheduleFollowUp: false,
     destination: payload,
     checkIn: checkIn,
   );

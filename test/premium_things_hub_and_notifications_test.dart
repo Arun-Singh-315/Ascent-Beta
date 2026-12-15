@@ -1,10 +1,8 @@
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/notifications/notification_service.dart';
-import 'package:ascent/core/notifications/things_check_in.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/shared/widgets/ascent_button.dart';
-import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,47 +73,9 @@ void main() {
         );
       },
     );
-
-    test('ThingsCheckIn carries task id, payload and actions', () async {
-      final taskId = await db.taskDao.insertTask(
-        TaskTableCompanion.insert(
-          title: 'Ship Beta release',
-          priority: const drift.Value('high'),
-        ),
-      );
-
-      final plan = ThingsCheckIn.plan(
-        now: DateTime(2026, 11, 2, 9),
-        tasks: await db.select(db.taskTable).get(),
-        reminders: await db.select(db.reminderTable).get(),
-        horizonDays: 7,
-      );
-
-      expect(plan.length, 14);
-      final firstMidday = plan.firstWhere(
-        (p) => p.type == ThingsNotificationType.middayCheckIn,
-      );
-      expect(firstMidday.taskId, taskId);
-      expect(firstMidday.payload, '/things?focus=$taskId');
-      expect(
-        firstMidday.actions,
-        containsAll(['things_start', 'things_done', 'things_snooze']),
-      );
-
-      final firstWrapup = plan.firstWhere(
-        (p) => p.type == ThingsNotificationType.eveningWrapUp,
-      );
-      expect(firstWrapup.taskId, taskId);
-      expect(firstWrapup.payload, '/things?focus=$taskId&mode=wrapup');
-      expect(
-        firstWrapup.actions,
-        containsAll(['things_carry', 'things_review']),
-      );
-    });
   });
 
-  group('Phase 2: Things Hub Hero & Day Progress Line', () {
-  });
+  group('Phase 2: Things Hub Hero & Day Progress Line', () {});
 
   group('Button Accessibility & Semantics', () {
     testWidgets(

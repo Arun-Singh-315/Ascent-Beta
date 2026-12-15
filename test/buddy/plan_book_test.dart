@@ -132,7 +132,7 @@ void main() {
       final task = await db.taskDao.getTaskById(gym.taskId!);
       expect((task!.title, task.estimatedMinutes), ('Swim', 60));
       // Quieted: only the other step is nudged.
-      expect(planAlerts([p.live], now).map((a) => a.title), [
+      expect(planAlerts([p.live], now).map((a) => a.copy.title), [
         'Call mom in 10 min',
       ]);
       await undo!();

@@ -23,6 +23,7 @@ import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/ascent_stepper.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../home/v7/home_region.dart';
+import 'widgets/notification_samples.dart';
 
 /// Design Lab: pick how Ascent's cards look, on the real phone. The top
 /// half shows every kind of card in light or dark; the bottom half holds
@@ -218,6 +219,8 @@ class _DesignLabScreenState extends ConsumerState<DesignLabScreen> {
                       ? null
                       : look.copyWith(shadow: tenth(look.shadow, 1)),
                 ),
+                heading('Notifications'),
+                const NotificationSamples(),
                 const SizedBox(height: AppSpace.s12),
                 AscentButton.primary(
                   key: const ValueKey('lab_see_home'),

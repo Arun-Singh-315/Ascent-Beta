@@ -11,9 +11,11 @@ import org.json.JSONObject
 object NotificationGroups {
     private const val channel = "ascent_group_summaries"
     private val groups = linkedMapOf(
-        "ascent.group.medicine" to Triple(-1900000001, "Medicine", "/medicine"),
-        "ascent.group.reminders" to Triple(-1900000002, "Reminders", "/reminders"),
-        "ascent.group.plans" to Triple(-1900000003, "Plans & check-ins", "/home")
+        // Same keys as NotifyGroup in notification_channels.dart.
+        "ascent.group.care" to Triple(-1900000001, "Care", "/medicine"),
+        "ascent.group.plan" to Triple(-1900000002, "Plan", "/things"),
+        "ascent.group.money" to Triple(-1900000003, "Money", "/reminders"),
+        "ascent.group.brief" to Triple(-1900000004, "Ascent", "/home")
     )
     private fun prefs(c: Context) = c.getSharedPreferences("ascent_notification_groups", Context.MODE_PRIVATE)
     // Older builds armed one alarm per notification (legacy, cancelled on
@@ -105,10 +107,14 @@ object NotificationGroups {
     fun refresh(c: Context, removedId: Int? = null) {
         val manager = c.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
-        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(channel, "Grouped reminder summaries", NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) })
+        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(channel, "Stacks", NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) })
         val children = manager.activeNotifications.filter { it.id != removedId && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+        // "Still not taken" takes the place of the card it follows up (see
+        // DoseAlarmSync.nudgeId): never two cards for the same doses.
+        val replaced = children.filter { it.id in 2000000000 until 2140000000 }.map { 1500000000 + (it.id - 2000000000) / 2 }.toSet()
+        for (row in children) if (row.id in replaced) manager.cancel(row.tag, row.id)
         for ((key, meta) in groups) {
-            val rows = children.filter { it.notification.group == key || key == "ascent.group.medicine" && Build.VERSION.SDK_INT >= 26 && it.notification.channelId == "ascent_medicine_reminders" }
+            val rows = children.filter { it.notification.group == key && it.id !in replaced }
             if (rows.isEmpty()) { manager.cancel(meta.first); continue }
             for (row in rows) {
                 val deletion = Intent(c, NotificationGroupReceiver::class.java).setAction("ascent.group.dismiss").setData(Uri.parse("ascent://notification-dismiss/${row.id}")).putExtra("id", row.id)
@@ -118,13 +124,14 @@ object NotificationGroups {
             }
             val open = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("ascent_route", meta.third)
             val content = PendingIntent.getActivity(c, meta.first, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val inbox = Notification.InboxStyle().setBigContentTitle("${meta.second} · ${rows.size} reminders")
-            rows.sortedByDescending { it.postTime }.take(6).forEach { row ->
+            val inbox = Notification.InboxStyle().setBigContentTitle("${meta.second} · ${rows.size} due")
+            rows.sortedByDescending { it.postTime }.take(5).forEach { row ->
                 inbox.addLine("${row.notification.extras.getCharSequence(Notification.EXTRA_TITLE) ?: "Reminder"} · ${row.notification.extras.getCharSequence(Notification.EXTRA_TEXT) ?: ""}")
             }
+            if (rows.size > 5) inbox.addLine("+${rows.size - 5} more")
             val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, channel) else Notification.Builder(c)
             manager.notify(meta.first, builder.setSmallIcon(com.arun.ascent.R.drawable.ic_notification_ascent)
-                .setContentTitle("${meta.second} · ${rows.size} reminders").setContentText("Expand to see each reminder")
+                .setContentTitle("${meta.second} · ${rows.size} due").setContentText(rows.map { it.notification.extras.getCharSequence(Notification.EXTRA_TITLE) ?: "Reminder" }.joinToString(" · "))
                 .setContentIntent(content).setStyle(inbox).setGroup(key).setGroupSummary(true)
                 .setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN).setOnlyAlertOnce(true).setShowWhen(false).build())
         }

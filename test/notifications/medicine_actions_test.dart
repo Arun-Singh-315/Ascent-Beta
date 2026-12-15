@@ -72,15 +72,12 @@ void main() {
   });
 
   test('10 min and 1 hour later push the dose back by that much', () async {
-    for (final (action, minutes) in [
-      (NotificationService.actionMedicineSnooze, 10),
-      (NotificationService.actionMedicineSnoozeHour, 60),
-    ]) {
+    for (final minutes in [10, 60]) {
       final before = DateTime.now();
-      await applyMedicineAction(
+      await remindDosesLater(
         db,
-        action,
-        '/medicine?logId=$logId',
+        doseIdsIn('/medicine?logIds=$logId&logId=$logId'),
+        Duration(minutes: minutes),
         resync: resync,
       );
       final until = (await log()).snoozedUntil!;

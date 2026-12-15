@@ -21,6 +21,7 @@ import '../../app/theme/glass_theme.dart';
 import '../../core/database/app_database.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/notifications/reminder_alarm_bridge.dart';
+import 'widgets/quiet_hours_row.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../features/home/widgets/day_one_tutorial_card.dart';
@@ -342,12 +343,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               AscentSwitchRow(
                 title: 'Check-ins',
                 helper:
-                    'A morning plan at 8:30, short bundles at 11:30 and 18:30, and your buddy asking how things went when you said you’d do them.',
+                    'A silent brief at 8:00 am, a silent wrap at 8:30 pm, and one question when something you said you’d do is due.',
                 value: ref.watch(thingsCheckInsEnabledProvider),
                 onChanged: ref
                     .read(thingsCheckInsEnabledProvider.notifier)
                     .setEnabled,
               ),
+              _Divider(color: g.line),
+              const QuietHoursRow(),
               _Divider(color: g.line),
               _buildPermissionTile(
                 icon: AppIcons.alarmOn,

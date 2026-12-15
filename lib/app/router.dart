@@ -45,7 +45,9 @@ import '../features/today/screens/add_activity_screen.dart';
 import '../features/vault/vault_screen.dart';
 import '../shared/widgets/main_scaffold.dart';
 import '../shared/widgets/feature_guide.dart';
+import '../core/notifications/reminder_button.dart';
 import '../features/promises/promises_screen.dart';
+import '../features/reminders/remind_later_screen.dart';
 import '../features/travel/travel_screen.dart';
 import '../features/travel/trip_screen.dart';
 
@@ -362,6 +364,18 @@ final ascentRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.appearance,
       builder: (context, state) => const MakeItYoursScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: remindLaterPath,
+      pageBuilder: (context, state) => CustomTransitionPage(
+        opaque: false,
+        barrierDismissible: true,
+        barrierColor: Theme.of(context).colorScheme.scrim,
+        child: RemindLaterScreen(about: state.uri.queryParameters),
+        transitionsBuilder: (context, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

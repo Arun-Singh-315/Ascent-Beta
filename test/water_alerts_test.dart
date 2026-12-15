@@ -1,3 +1,4 @@
+import 'package:ascent/core/notifications/notification_policy.dart';
 import 'package:ascent/core/notifications/water_alerts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,9 +30,40 @@ void main() {
     expect(early.first, at(12, 8));
   });
 
+  test('an alert that already came starts the wait again', () {
+    final slots = waterSlots(
+      now: at(12, 13),
+      s: s,
+      lastDrink: at(12, 9),
+      lastAlert: at(12, 12, 30),
+      goal: 2500,
+    );
+    expect(slots.first, at(12, 14));
+  });
+
+  test('keeps clear of medicine and quiet hours', () {
+    expect(
+      clearWaterSlots(
+        [at(12, 8), at(12, 14), at(12, 22, 25)],
+        [at(12, 8, 5), at(12, 22, 25)],
+        const QuietHours(),
+      ),
+      [at(12, 8, 16), at(12, 14)],
+    );
+  });
+
+  test('a day with little room keeps the next one and spreads the rest', () {
+    final slots = [for (var h = 8; h <= 16; h++) at(12, h)];
+    expect(spreadSlots(slots, 3), [at(12, 8), at(12, 12), at(12, 16)]);
+    expect(spreadSlots(slots, 1), [at(12, 8)]);
+    expect(spreadSlots(slots, 0), isEmpty);
+    expect(spreadSlots(slots, 20), slots);
+  });
+
   test('the message says how far along you are', () {
-    expect(waterAlertLine(0, 2500), 'Start with a glass of water');
-    expect(waterAlertLine(1300, 2500), '1.3 L of 2.5 L · 5 glasses to go');
-    expect(waterAlertLine(2400, 2500), '2.4 L of 2.5 L · 1 glass to go');
+    expect(waterCopy(0, 2500).title, 'Water · 0 of 2.5 L');
+    expect(waterCopy(1300, 2500).title, 'Water · 1.3 of 2.5 L');
+    expect(waterCopy(1300, 2500).body, '5 glasses to go');
+    expect(waterCopy(2400, 2500).body, '1 glass to go');
   });
 }

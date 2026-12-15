@@ -1,6 +1,7 @@
 import 'package:ascent/core/buddy/buddy_plan_writer.dart';
 import 'package:ascent/core/buddy/buddy_plans.dart';
 import 'package:ascent/core/buddy/plan_alert_actions.dart';
+import 'package:ascent/core/notifications/notification_copy.dart';
 import 'package:ascent/core/buddy/plan_alerts.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:drift/native.dart';
@@ -50,25 +51,30 @@ void main() {
       DateTime(2026, 12, 9, 18, 50),
       DateTime(2026, 12, 9, 20, 20),
     ]);
-    expect(alerts.first.title, 'Gym in 10 min');
-    expect(alerts.first.body, '45 min · then DSA at 7:00 pm');
-    expect(alerts.last.body, '30 min · last one in your evening');
-    expect(alerts.first.actions, [
-      planActionStart,
-      planActionLater,
-      planActionSkip,
-    ]);
+    expect(alerts.first.copy.title, 'Gym in 10 min');
+    expect(alerts.first.copy.body, '45 min · then DSA at 7:00 pm');
+    expect(alerts.last.copy.body, '30 min · last one in your evening');
+    expect(alerts.first.actions, [planActionLater, planActionSkip]);
     expect(alerts.first.payload, startsWith('/things?focus='));
     // App lock hides what it is.
     final hidden = planAlerts([await live()], now, redact: true).first;
     expect(
-      (hidden.title, hidden.body),
-      ('Next in your plan', 'Open Ascent to see it.'),
+      (hidden.copy.title, hidden.copy.body),
+      ('Next in your plan', 'Open Ascent to see it'),
     );
     // Past steps get none; one about to start is told now.
     final late = planAlerts([await live()], DateTime(2026, 12, 9, 18, 55));
-    expect(late.first.title, 'DSA in 4 min');
+    expect(late.first.copy.title, 'DSA in 4 min');
     expect(late, hasLength(2));
+    // Its heads-up already came at 6:50: not announced twice.
+    expect(
+      planAlerts(
+        [await live()],
+        DateTime(2026, 12, 9, 18, 55),
+        sent: [DateTime(2026, 12, 9, 18, 50)],
+      ).single.copy.title,
+      'Read in 10 min',
+    );
   });
 
   test('+15 min moves this step and the rest', () async {
@@ -121,10 +127,9 @@ void main() {
 void clubbing() {
   PlanAlert at(int h, int m, String what) => PlanAlert(
     at: DateTime(2026, 12, 9, h, m),
-    title: what,
-    body: '',
+    copy: NotificationCopy(what, const [], ''),
     payload: '/things',
-    actions: const [planActionStart],
+    actions: const [planActionLater],
     what: what,
   );
 
@@ -137,14 +142,14 @@ void clubbing() {
         at(20, 0, 'Read at 8:10 pm · Evening'),
       ]);
       expect(out.length, 2);
-      expect(out.first.title, '2 plan steps coming up');
+      expect(out.first.copy.title, '2 plan steps coming up');
       expect(
-        out.first.body,
+        out.first.copy.body,
         'Gym at 7:00 pm · Fitness\nDSA at 7:05 pm · Interview prep',
       );
       expect(out.first.actions, isEmpty);
       expect(out.first.payload, '/your-plans');
-      expect(out.last.actions, [planActionStart]);
+      expect(out.last.actions, [planActionLater]);
       expect(clubPlanAlerts(const []), isEmpty);
     },
   );
