@@ -38,8 +38,7 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
-import 'medicine_editor_sheet.dart';
-import 'medicine_quick_add_sheet.dart';
+import 'medicine_form_screen.dart';
 import 'medicine_dose_cards.dart';
 import 'medicine_heads_up.dart';
 import 'medicine_share.dart';
@@ -685,7 +684,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                   message: 'Edit Prescription',
                   child: TextButton.icon(
                     onPressed: () =>
-                        showMedicineEditor(context, medicine: medicine),
+                        showMedicineForm(context, medicine: medicine),
                     icon: const Icon(AppIcons.edit, size: 18),
                     label: const Text('Edit schedule'),
                   ),
@@ -950,7 +949,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
         label: 'Add Medicine',
         icon: AppIcons.add,
         expanded: false,
-        onPressed: () => showMedicineQuickAdd(context),
+        onPressed: () => showMedicineForm(context),
       ),
     ],
   );
@@ -977,7 +976,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
         const HistoryAction(module: 'medicines'),
         IconButton(
           tooltip: 'Add Medicine',
-          onPressed: () => showMedicineQuickAdd(context),
+          onPressed: () => showMedicineForm(context),
           icon: const Icon(AppIcons.add),
         ),
       ],

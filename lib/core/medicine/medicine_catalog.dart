@@ -927,8 +927,7 @@ class MedicineDraft {
 /// Reads a sentence such as "Dolo 650 twice a day after food for 5 days",
 /// "Pan 40 before breakfast 14 days" or "Arnica 30C 4 pills thrice daily".
 /// Anything not said keeps the known medicine's default (or a sensible one).
-/// [hint] is the system the person picked, used when the text names none.
-MedicineDraft parseMedicineText(String text, {MedicineSystem? hint}) {
+MedicineDraft parseMedicineText(String text) {
   final lower = ' ${_norm(text)} ';
 
   // Name: the known medicine mentioned, else the words before the first
@@ -964,9 +963,8 @@ MedicineDraft parseMedicineText(String text, {MedicineSystem? hint}) {
           ).hasMatch(lower)
         ? MedicineSystem.supplement
         : null;
-    final chosen = system ?? hint;
-    if (chosen != null && chosen != draft.system) {
-      draft = draft.withSystem(chosen);
+    if (system != null && system != draft.system) {
+      draft = draft.withSystem(system);
     }
   }
 
@@ -1031,6 +1029,20 @@ MedicineDraft parseMedicineText(String text, {MedicineSystem? hint}) {
     }
   }
 
+  final said = medicineWordsIn(text);
+  return draft.copyWith(
+    frequency: said.frequency,
+    food: said.food,
+    days: said.days,
+  );
+}
+
+/// The schedule words a line says itself, each null when it doesn't: how
+/// often, with or without food, and for how long.
+({DoseFrequency? frequency, FoodTiming? food, int? days}) medicineWordsIn(
+  String text,
+) {
+  final lower = ' ${_norm(text)} ';
   final DoseFrequency? freq =
       RegExp(
         r' (weekly|once a week|every week|once weekly|per week) ',
@@ -1055,38 +1067,37 @@ MedicineDraft parseMedicineText(String text, {MedicineSystem? hint}) {
       : RegExp(r' (once|daily|od|once a day) ').hasMatch(lower)
       ? DoseFrequency.once
       : null;
-  if (freq != null) draft = draft.copyWith(frequency: freq);
-
   final FoodTiming? food =
       RegExp(r' (away from food|apart from food) ').hasMatch(lower)
       ? FoodTiming.apart
       : RegExp(r' (empty stomach) ').hasMatch(lower)
       ? FoodTiming.empty
       : RegExp(
-          r' (before food|before meal|before meals|before breakfast) ',
+          r' (before food|before meal|before meals|before breakfast|before lunch|before dinner) ',
         ).hasMatch(lower)
       ? FoodTiming.before
       : RegExp(r' (with food|with meal|with meals) ').hasMatch(lower)
       ? FoodTiming.withFood
-      : RegExp(r' (after food|after meal|after meals) ').hasMatch(lower)
+      : RegExp(
+          r' (after food|after meal|after meals|after breakfast|after lunch|after dinner) ',
+        ).hasMatch(lower)
       ? FoodTiming.after
       : null;
-  if (food != null) draft = draft.copyWith(food: food);
-
   final days = RegExp(
     r'(\d{1,3})\s*(day|days|week|weeks|month|months)\b',
   ).firstMatch(lower);
+  int? total;
   if (days != null) {
     final n = int.parse(days.group(1)!);
     final unit = days.group(2)!;
-    final total = unit.startsWith('week')
+    total = unit.startsWith('week')
         ? n * 7
         : unit.startsWith('month')
         ? n * 30
         : n;
-    draft = draft.copyWith(days: total.clamp(1, 366));
+    total = total.clamp(1, 366);
   }
-  return draft;
+  return (frequency: freq, food: food, days: total);
 }
 
 String _guessName(String text) {

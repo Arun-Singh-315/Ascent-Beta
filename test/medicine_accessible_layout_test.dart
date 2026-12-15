@@ -89,18 +89,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byTooltip('Edit Prescription'));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Edit medicine'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.enterText(find.byType(TextField).first, 'Renamed schedule');
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.ensureVisible(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.ensureVisible(find.text('Save medicine'));
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('Save medicine'));
+    await tester.tap(find.byKey(const ValueKey('medicine_save')));
     for (var i = 0; i < 10; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),

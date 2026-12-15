@@ -7,8 +7,8 @@ import 'package:ascent/core/medicine/medicine_service.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/medicine/medicine_screen.dart';
-import 'package:ascent/features/medicine/medicine_time_dialog.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -112,37 +112,34 @@ void main() {
     });
   }
 
-  Future<void> setTime(WidgetTester t, TimeOfDay time) async {
-    await t.enterText(
-      find
-          .descendant(
-            of: find.byType(MedicineTimeDialog),
-            matching: find.byType(TextFormField),
-          )
-          .first,
-      '${time.hour}',
+  /// Other, the exact minute, Done.
+  Future<void> addTime(WidgetTester t, TimeOfDay time) async {
+    final other = find.byKey(const ValueKey('medicine_time_other'));
+    await t.ensureVisible(other);
+    await t.tap(other);
+    await t.pumpAndSettle();
+    final wheel = t.widget<CupertinoDatePicker>(
+      find.byType(CupertinoDatePicker),
     );
-    await t.enterText(
-      find
-          .descendant(
-            of: find.byType(MedicineTimeDialog),
-            matching: find.byType(TextFormField),
-          )
-          .last,
-      '${time.minute}',
-    );
-    await t.ensureVisible(find.text('Save time'));
-    await t.tap(find.text('Save time'));
+    expect(wheel.minuteInterval, 1);
+    wheel.onDateTimeChanged(DateTime(2026, 1, 1, time.hour, time.minute));
+    await t.pump();
+    await t.tap(find.text('Done'));
     await t.pumpAndSettle();
   }
 
-  Future<void> pick(WidgetTester t, int index, TimeOfDay time) async {
-    final target = find.byKey(ValueKey('medicine_time_$index'));
-    await t.ensureVisible(target);
-    await t.tap(target);
+  Future<void> tapKey(WidgetTester t, String key) async {
+    final f = find.byKey(ValueKey(key));
+    await t.ensureVisible(f);
     await t.pumpAndSettle();
-    await setTime(t, time);
+    await t.tap(f);
+    await t.pumpAndSettle();
   }
+
+  Finder input(String key) => find.descendant(
+    of: find.byKey(ValueKey(key)),
+    matching: find.byType(EditableText),
+  );
 
   for (final dark in [false, true]) {
     testWidgets(
@@ -152,42 +149,24 @@ void main() {
         try {
           await t.tap(find.byTooltip('Add Medicine'));
           await t.pumpAndSettle();
-          // Exact custom times live in the full form.
-          await t.tap(find.byKey(const ValueKey('medicine_full_editor')));
+          await t.enterText(input('medicine_line'), 'My prescribed medicine');
           await t.pumpAndSettle();
-          await t.enterText(
-            find.byKey(const ValueKey('medicine_name')),
-            'My prescribed medicine',
-          );
-          await t.enterText(
-            find.byKey(const ValueKey('medicine_dosage')),
-            'Recorded dose',
-          );
-          FocusManager.instance.primaryFocus?.unfocus();
+          await tapKey(t, 'medicine_chip_dose');
+          await t.enterText(input('medicine_dose'), 'Recorded dose');
           await t.pumpAndSettle();
-          await t.ensureVisible(find.text('Continue'));
-          await t.tap(find.text('Continue'));
-          await t.pumpAndSettle();
-          for (final entry in [
-            const TimeOfDay(hour: 6, minute: 23),
-            const TimeOfDay(hour: 11, minute: 47),
-            const TimeOfDay(hour: 17, minute: 16),
-            const TimeOfDay(hour: 23, minute: 8),
-          ].indexed) {
-            if (entry.$1 == 0) {
-              await pick(t, 0, entry.$2);
-            } else {
-              await t.ensureVisible(find.text('Add time'));
-              await t.tap(find.text('Add time'));
-              await t.pumpAndSettle();
-              await setTime(t, entry.$2);
-            }
+          await tapKey(t, 'medicine_chip_times');
+          for (final time in const [
+            TimeOfDay(hour: 6, minute: 23),
+            TimeOfDay(hour: 11, minute: 47),
+            TimeOfDay(hour: 17, minute: 16),
+            TimeOfDay(hour: 23, minute: 8),
+          ]) {
+            await addTime(t, time);
           }
-          await t.ensureVisible(find.byKey(const ValueKey('medicine_time_0')));
-          await t.pumpAndSettle();
+          // The usual morning it started with goes.
+          await tapKey(t, 'medicine_slot_morning');
           await capture(t, '${dark ? 'night' : 'day'}-times');
-          await t.ensureVisible(find.text('Save medicine'));
-          await t.tap(find.text('Save medicine'));
+          await t.tap(find.byKey(const ValueKey('medicine_save')));
           await settle(t);
           final medicines = await t.runAsync(
             () => db.medicineDao.watchAllMedicines().first,
@@ -233,16 +212,14 @@ void main() {
           await t.pumpAndSettle();
           await t.tap(find.byTooltip('Edit Prescription'));
           await t.pumpAndSettle();
-          await t.ensureVisible(find.text('Schedule'));
-          await t.tap(find.text('Schedule'));
-          await t.pumpAndSettle();
-          expect(find.byKey(const ValueKey('medicine_time_3')), findsOneWidget);
-          await t.ensureVisible(find.text('Add time'));
-          await t.tap(find.text('Add time'));
-          await t.pumpAndSettle();
-          await setTime(t, const TimeOfDay(hour: 6, minute: 23));
+          // Its own four times are the usual ones now, or extra chips.
+          expect(find.textContaining('6:23 am'), findsOneWidget);
+          expect(find.textContaining('11:08 pm'), findsOneWidget);
+          await tapKey(t, 'medicine_chip_times');
+          // Adding a time twice keeps one.
+          await addTime(t, const TimeOfDay(hour: 6, minute: 23));
           expect(
-            find.text('That time is already on your schedule.'),
+            find.text('6:23 am · 11:47 am · 5:16 pm · 11:08 pm'),
             findsOneWidget,
           );
           expect(t.takeException(), isNull);
@@ -282,16 +259,9 @@ void main() {
           await t.pumpAndSettle();
           await t.tap(find.byTooltip('Edit Prescription'));
           await t.pumpAndSettle();
-          await t.ensureVisible(find.text('Schedule'));
-          await t.tap(find.text('Schedule'));
-          await t.pumpAndSettle();
-          await t.ensureVisible(find.text('Add time'));
-          await t.tap(find.text('Add time'));
-          await t.pumpAndSettle();
-          await setTime(t, const TimeOfDay(hour: 23, minute: 8));
-          await t.ensureVisible(find.text('Save medicine'));
-          await t.ensureVisible(find.text('Save medicine'));
-          await t.tap(find.text('Save medicine'));
+          await tapKey(t, 'medicine_chip_times');
+          await addTime(t, const TimeOfDay(hour: 23, minute: 8));
+          await t.tap(find.byKey(const ValueKey('medicine_save')));
           await settle(t);
           final rows = await t.runAsync(
             () => db.medicineDao.watchAllMedicines().first,
@@ -334,22 +304,18 @@ void main() {
         try {
           await t.tap(find.byTooltip('Add Medicine'));
           await t.pumpAndSettle();
-          // Exact custom times live in the full form.
-          await t.tap(find.byKey(const ValueKey('medicine_full_editor')));
-          await t.pumpAndSettle();
           t.view.viewInsets = const FakeViewPadding(bottom: 270);
           await t.pumpAndSettle();
           await t.enterText(
-            find.byKey(const ValueKey('medicine_name')),
+            input('medicine_line'),
             'A longer medicine name typed by the user',
           );
           await t.pumpAndSettle();
-          expect(find.text('Medicine name'), findsOneWidget);
-          final label = t.getRect(find.text('Medicine name'));
-          final field = t.getRect(find.byKey(const ValueKey('medicine_name')));
-          expect(label.bottom, lessThanOrEqualTo(field.bottom));
-          await t.ensureVisible(find.text('Continue'));
-          expect(find.text('Continue').hitTestable(), findsOneWidget);
+          expect(input('medicine_line').hitTestable(), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('medicine_save')).hitTestable(),
+            findsOneWidget,
+          );
           expect(t.takeException(), isNull);
           await capture(t, '${dark ? 'night' : 'day'}-keyboard');
         } finally {

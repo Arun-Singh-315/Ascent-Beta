@@ -13,7 +13,7 @@ import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'care_forms.dart';
-import 'medicine_editor_sheet.dart';
+import 'medicine_form_screen.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 
 class CarePlansView extends ConsumerWidget {
@@ -338,10 +338,8 @@ class CarePlanScreen extends ConsumerWidget {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 10),
                             child: CarePanel(
-                              onTap: () => showMedicineEditor(
-                                context,
-                                medicine: medicine,
-                              ),
+                              onTap: () =>
+                                  showMedicineForm(context, medicine: medicine),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -427,7 +425,7 @@ class CarePlanScreen extends ConsumerWidget {
                           label: 'Add medicine',
                           icon: AppIcons.add,
                           onPressed: () =>
-                              showMedicineEditor(context, carePlanId: planId),
+                              showMedicineForm(context, carePlanId: planId),
                         ),
                       ],
                     );
