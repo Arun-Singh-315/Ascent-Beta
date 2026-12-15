@@ -248,19 +248,15 @@ void main() {
       expect(copy.title, 'Review architecture design');
 
       // Smart body depending on destination
-      expect(
-        copy.bodyFor('/things?focus=10'),
-        '🎯 Time to focus · Tap to start this activity',
-      );
-      expect(
-        copy.bodyFor('/hydration'),
-        '💧 Time to hydrate · Keep your mind refreshed',
-      );
-      expect(
-        copy.bodyFor('/thought-wall?thought=5'),
-        '✨ Mindspace · Tap to reflect on your thought',
-      );
-      expect(copy.bodyFor('/reminders'), 'Due now · Tap to open Reminders');
+      expect(copy.bodyFor('/things?focus=10'), 'Now · Things');
+      expect(copy.bodyFor('/hydration'), 'Now · Water');
+      expect(copy.bodyFor('/thought-wall?thought=5'), 'From Mind');
+      expect(copy.bodyFor('/reminders'), 'Due now · Reminder');
+      // Short facts only: no emoji, no "Tap to".
+      for (final d in ['/things', '/hydration', '/thought-wall', '/home', '/x']) {
+        expect(copy.bodyFor(d), isNot(contains('Tap')));
+        expect(copy.bodyFor(d).runes.every((r) => r < 0x2000 || r == 0x00B7 || r == 0x2026), isTrue);
+      }
     });
 
     test(

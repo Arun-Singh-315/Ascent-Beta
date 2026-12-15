@@ -139,7 +139,7 @@ void main() {
     expect(evening.missed.single.title, 'Zinc');
     expect(
       momentBody(evening),
-      'Dolo 1 tablet · Vitamin D 1 tablet · Iron 1 tablet\n'
+      'Dolo · 1 tablet\nVitamin D · 1 tablet\nIron · 1 tablet\n'
       'Still open: Zinc 9:00 am',
     );
     // Zinc taken: the 8 pm alert is rebuilt without it.
@@ -153,17 +153,15 @@ void main() {
   });
 
   test(
-    'a dose not taken reminds again at 15 and 30 min; off stays off',
+    'a dose not taken reminds once more at 20 min; off stays off',
     () async {
       await addIron(days: 1);
       await sync().sync();
       expect(
         [for (final m in nudges) m.at],
         [
-          DateTime(2026, 12, 6, 8, 15),
-          DateTime(2026, 12, 6, 8, 30),
-          DateTime(2026, 12, 6, 20, 15),
-          DateTime(2026, 12, 6, 20, 30),
+          DateTime(2026, 12, 6, 8, 20),
+          DateTime(2026, 12, 6, 20, 20),
         ],
       );
       expect(momentTitle(nudges.first), 'Still not taken: Iron');

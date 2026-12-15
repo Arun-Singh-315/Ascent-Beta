@@ -169,7 +169,7 @@ class _KeepRemindingSwitchState extends ConsumerState<KeepRemindingSwitch> {
   Widget build(BuildContext context) => AscentSwitchRow(
     key: const ValueKey('medicine_keep_reminding'),
     title: 'Keep reminding until taken',
-    helper: 'Again 15 and 30 min later if a dose isn’t marked',
+    helper: 'Once more 20 min later if a dose isn’t marked',
     value: _on,
     onChanged: _set,
   );

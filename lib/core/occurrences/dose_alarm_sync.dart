@@ -24,12 +24,12 @@ class DoseMoment {
   /// Earlier the same day and still open.
   final List<Occurrence> missed;
 
-  /// 0 for the alert itself; 1 and 2 for "still not taken" 15 and 30
-  /// minutes later.
+  /// 0 for the alert itself; 1 for the one "still not taken" reminder 20
+  /// minutes later (Arun's call, 15 Dec 2026: one follow-up, not two).
   final int nudge;
 
   Occurrence get first => doses.first;
-  DateTime get at => first.alertAt.add(Duration(minutes: 15 * nudge));
+  DateTime get at => first.alertAt.add(Duration(minutes: 20 * nudge));
 
   /// The same moment, [n] nudges on.
   DoseMoment nudged(int n) => DoseMoment(doses, missed: missed, nudge: n);
@@ -141,7 +141,7 @@ class DoseAlarmSync {
       : nudgeId(m.first.sourceId, m.nudge);
   static bool isDoseAlarm(int id) => id >= base && id < 2140000000;
 
-  /// Whether a dose not marked taken reminds again 15 and 30 minutes later
+  /// Whether a dose not marked taken reminds once more 20 minutes later
   /// (on unless turned off).
   static const keepRemindingKey = 'dose_keep_reminding_v1';
 
@@ -194,7 +194,7 @@ class DoseAlarmSync {
     ];
     final wanted = <int, DoseMoment>{};
     for (final m in doseMoments(due, open: open)) {
-      for (var n = 0; n <= (nudge ? 2 : 0); n++) {
+      for (var n = 0; n <= (nudge ? 1 : 0); n++) {
         final at = m.nudged(n);
         if (at.at.isAfter(now)) wanted[momentId(at)] = at;
       }
@@ -252,14 +252,16 @@ String momentTitle(DoseMoment m) => m.nudge > 0
           : '${m.first.title} · ${m.first.detail}')
     : '${m.doses.length} medicines now';
 
-/// "Dolo 650 · Vitamin D 1 tablet · Iron" then "Still open: Iron 8:00 am".
+/// One line per dose ("Dolo 1 tablet", "Iron 1 tablet") then
+/// "Still open: Zinc 9:00 am". Several lines show as a list in the
+/// notification, one dose per row.
 String momentBody(DoseMoment m) {
   final now = m.doses.length == 1
-      ? (m.first.note.trim().isEmpty ? 'Dose due now' : m.first.note.trim())
+      ? (m.first.note.trim().isEmpty ? 'Due now' : m.first.note.trim())
       : [
           for (final d in m.doses)
-            d.detail.trim().isEmpty ? d.title : '${d.title} ${d.detail}',
-        ].join(' · ');
+            d.detail.trim().isEmpty ? d.title : '${d.title} · ${d.detail}',
+        ].join('\n');
   final from = m.nudge > 0 ? 'From ${_clock(m.first.alertAt)} · ' : '';
   if (m.missed.isEmpty) return '$from$now';
   final missed = [
