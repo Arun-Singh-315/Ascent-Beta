@@ -44,6 +44,10 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 
 In light mode every screen but Buddy wears the white shade picked in *Make it yours › Background* (`PageShade` in `lib/app/theme/page_shades.dart`, handed down by `PageShadeScope`): Pearl (default), Linen, Mist, Dawn or Cloud, each a soft top-to-bottom gradient with no colour clouds. Cards on it keep a clear 1 px `#D3DCE6` edge. Dark mode keeps its charcoal canvas.
 
+### 3.1b Card recipe and Design Lab (Dec 2026)
+
+Every Home card and the top card are drawn by one `LookRecipe` (`lib/app/theme/look_recipe.dart`, handed down by `LookScope`): corner radius, border strength, lift (a two-layer soft shadow, light mode only) and the top card's colour (Steel, Midnight, Sea, Forest or Graphite, all with text at 4.5:1 or better). *Make it yours › Design Lab* changes it live and saves the try-out. It is left out of release builds and is removed once the look is frozen into `LookRecipe.standard`.
+
 ### 3.2 Typography
 
 - Families, bundled in `assets/fonts` so they work offline: **Inter** for all UI, to-dos, numbers and, by default, thoughts (`AscentTextStyles.thought`); a person can switch thoughts to the book serif (**Source Serif 4**) in *Make it yours*, otherwise Source Serif 4 appears only inside the book reader; JetBrains Mono only for timers/code. Newsreader is not bundled. DM Sans, Plus Jakarta Sans, Bricolage Grotesque and Merriweather are retired. Numbers in timers/stats use tabular figures.

@@ -17,6 +17,7 @@ import '../../shared/widgets/grouped_list.dart';
 import '../../shared/widgets/row_chevron.dart';
 import '../../shared/widgets/undo_snackbar.dart';
 import '../home/v7/home_region.dart';
+import 'design_lab_screen.dart';
 
 /// Make it yours: how Ascent looks and feels, with a live preview at the
 /// top that changes the moment a choice is tapped. The choices are light or
@@ -149,6 +150,19 @@ class MakeItYoursScreen extends ConsumerWidget {
                 trailing: const RowChevron(),
                 onTap: () => context.push('/home-layout'),
               ),
+              if (DesignLabScreen.available)
+                GroupedRow(
+                  key: const ValueKey('make_it_yours_design_lab'),
+                  leading: GroupedRow.tile(
+                    context,
+                    AppIcons.tune,
+                    color: t.action,
+                  ),
+                  title: 'Design Lab',
+                  subtitle: 'Try card shapes, borders and colours live',
+                  trailing: const RowChevron(),
+                  onTap: () => context.push(DesignLabScreen.route),
+                ),
             ],
           ),
           const SizedBox(height: AppSpace.s24),

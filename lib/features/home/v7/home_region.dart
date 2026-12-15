@@ -5,58 +5,22 @@ import '../../../core/providers/appearance_provider.dart';
 
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/calm_blue_palette.dart';
+import '../../../app/theme/look_recipe.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 
-/// Home's top card (the user's call, Dec 2026): steel blue by day, a
-/// deep night blue in dark mode, with a soft edge: the one coloured thing
-/// on a calm white page. What sits on it reads in the night colours (see
-/// [HomeNowPanel]).
-BoxDecoration homeTopCardDecoration(BuildContext context) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  return BoxDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: dark
-          ? const [
-              CalmBluePalette.homeTopNightTop,
-              CalmBluePalette.homeTopNightBottom,
-            ]
-          : const [CalmBluePalette.homeTopTop, CalmBluePalette.homeTopBottom],
-    ),
-    borderRadius: BorderRadius.circular(HomeRegion.radius),
-    border: Border.all(
-      color: dark
-          ? CalmBluePalette.homeTopNightEdge
-          : CalmBluePalette.homeTopEdge,
-    ),
-    boxShadow: dark ? null : _shadow,
-  );
-}
+/// Home's top card: the one coloured thing on the page, drawn from the
+/// chosen [LookRecipe] (steel blue by default, deep night blue in dark
+/// mode). What sits on it reads in the night colours (see [HomeNowPanel]).
+BoxDecoration homeTopCardDecoration(BuildContext context) => LookScope.of(
+  context,
+).heroCard(dark: Theme.of(context).brightness == Brightness.dark);
 
-/// Every other Home section (the user's call, Dec 2026): a white card by
-/// day (graphite at night) with a hairline edge and a soft shadow.
-BoxDecoration homeCardDecoration(BuildContext context) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  return BoxDecoration(
-    color: dark ? CalmBluePalette.darkCardBottom : CalmBluePalette.cardTop,
-    borderRadius: BorderRadius.circular(HomeRegion.radius),
-    border: Border.all(
-      color: dark ? CalmBluePalette.darkCardEdge : CalmBluePalette.homeCardEdge,
-    ),
-    boxShadow: dark ? null : _shadow,
-  );
-}
-
-const _shadow = [
-  BoxShadow(
-    color: CalmBluePalette.homeCardShadow,
-    blurRadius: 14,
-    spreadRadius: -6,
-    offset: Offset(0, 4),
-  ),
-];
+/// Every other Home section: a white card by day (graphite at night),
+/// drawn from the chosen [LookRecipe].
+BoxDecoration homeCardDecoration(BuildContext context) => LookScope.of(
+  context,
+).card(dark: Theme.of(context).brightness == Brightness.dark);
 
 /// A Home section: a white bordered card (see [homeCardDecoration]) with
 /// room around it.
@@ -82,9 +46,6 @@ class HomeRegion extends ConsumerWidget {
 
   /// Kept for callers; every section wears the same card.
   final bool soft;
-
-  /// Corner radius of every Home section.
-  static const radius = 24.0;
 
   /// A section's own fill, for fades that blend a scrolling list into it.
   static Color solid(BuildContext context) =>
@@ -259,6 +220,7 @@ class HomeGroup extends ConsumerWidget {
             child: CustomPaint(
               painter: _LegendEdge(
                 color: t.line,
+                radius: LookScope.of(context).radius,
                 fill: t.recessed.withValues(alpha: .35),
                 gapStart: legendStart - pad,
                 gapWidth: legendWidth + pad * 2,
@@ -301,15 +263,16 @@ class _LegendEdge extends CustomPainter {
     required this.fill,
     required this.gapStart,
     required this.gapWidth,
+    required this.radius,
   });
   final Color color, fill;
-  final double gapStart, gapWidth;
+  final double gapStart, gapWidth, radius;
 
   @override
   void paint(Canvas canvas, Size size) {
     final box = RRect.fromRectAndRadius(
       Offset.zero & size,
-      const Radius.circular(HomeRegion.radius),
+      Radius.circular(radius),
     );
     canvas.drawRRect(box, Paint()..color = fill);
     canvas.save();
@@ -336,5 +299,6 @@ class _LegendEdge extends CustomPainter {
       old.color != color ||
       old.fill != fill ||
       old.gapStart != gapStart ||
-      old.gapWidth != gapWidth;
+      old.gapWidth != gapWidth ||
+      old.radius != radius;
 }

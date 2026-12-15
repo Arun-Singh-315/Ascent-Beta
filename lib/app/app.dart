@@ -7,9 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
 import 'theme/ascent_scroll_behavior.dart';
+import 'theme/look_recipe.dart';
 import 'theme/page_shades.dart';
 import '../core/providers/settings_provider.dart';
 import '../core/providers/appearance_provider.dart';
+import '../core/providers/look_provider.dart' show lookProvider;
 import '../core/services/haptics.dart';
 import 'theme/text_styles.dart';
 import '../core/notifications/pending_reminder_effects_provider.dart';
@@ -24,6 +26,7 @@ class AscentApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final look = ref.watch(appearanceProvider);
+    final cards = ref.watch(lookProvider);
     AscentHaptics.choice = look.haptics;
     final serif = look.thoughtFont == ThoughtFont.book;
     if (AscentTextStyles.thoughtSerif != serif) {
@@ -55,10 +58,13 @@ class AscentApp extends ConsumerWidget {
       routerConfig: ascentRouter,
       builder: (context, child) => PageShadeScope(
         shade: look.shade,
-        child: _Appearance(
-          prefs: look,
-          child: WorkspaceLifecycle(
-            child: AppLockGate(child: child ?? const SizedBox.shrink()),
+        child: LookScope(
+          look: cards,
+          child: _Appearance(
+            prefs: look,
+            child: WorkspaceLifecycle(
+              child: AppLockGate(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         ),
       ),

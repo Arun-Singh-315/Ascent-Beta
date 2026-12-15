@@ -110,6 +110,16 @@ class MainActivity : FlutterFragmentActivity() {
         if (existing != null) { reusedEngine = true; return existing }
         val engine = FlutterEngine(context.applicationContext)
         cache.put("ascent_main", engine)
+        // FlutterFragmentActivity destroys an engine it was given here when
+        // the Activity closes, whatever shouldDestroyEngineWithHost says. A
+        // dead engine must never reach a reopened Activity: Android then
+        // crashes on the first rotation or resize.
+        engine.addEngineLifecycleListener(object : FlutterEngine.EngineLifecycleListener {
+            override fun onPreEngineRestart() {}
+            override fun onEngineWillDestroy() {
+                if (cache.get("ascent_main") === engine) cache.remove("ascent_main")
+            }
+        })
         engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
         return engine
     }
