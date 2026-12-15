@@ -4,8 +4,12 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/app_database.dart';
+import '../notifications/notification_channels.dart';
+import '../notifications/notification_copy.dart';
+import '../notifications/notification_policy.dart';
 import '../notifications/notification_service.dart';
 import '../notifications/reminder_alert_sync.dart';
+import '../notifications/water_alerts.dart';
 import '../security/app_lock_provider.dart'
     show
         kAppLockEnabledKey,
@@ -13,7 +17,6 @@ import '../security/app_lock_provider.dart'
         kAppLockRedactContentKey;
 import 'buddy_plans.dart';
 import 'day_alarms.dart';
-import 'day_state.dart';
 import 'plan_alerts.dart';
 
 /// First notification id for plan heads-ups (40 slots; the last one says
@@ -24,9 +27,8 @@ const _noteId = planAlertIdBase + 39;
 /// Recaps after plans end (5 slots).
 const _recapIdBase = planAlertIdBase + 40;
 
-const _channel = 'ascent_plan_v1';
-const _channelName = 'Plan heads-ups';
-const _group = 'ascent.plan';
+/// What plans take of the day's notifications.
+const _source = 'plans';
 
 /// Whether [actionId] is a button on a plan heads-up.
 bool isPlanAction(String actionId) =>
@@ -73,8 +75,8 @@ Future<String?> applyPlanAction(
 }
 
 /// Cancels and re-schedules a heads-up before each open step of today's and
-/// tomorrow's plans, with Start, +15 min and Skip. None come once a day has
-/// slipped or on a rest day ([days]); one "Everything okay?" comes instead.
+/// tomorrow's plans, with +15 min and Skip, as many as the day's
+/// limit allows. None come once a day has slipped or on a rest day; one "Everything okay?" comes instead.
 Future<void> schedulePlanAlerts(
   AppDatabase db,
   NotificationService service, {
@@ -89,69 +91,67 @@ Future<void> _schedulePlanAlerts(
   await cancelPlanAlerts(service);
   final now = DateTime.now();
   final days = await dayPictures(db, now);
-  await scheduleDayChecks(service, days, now, redact: redact);
+  final checks = await scheduleDayChecks(service, days, now, redact: redact);
   await holdReminders(db, service, await remindersToHold(db, days, now));
   final store = BuddyPlans(db);
   final today = DateTime(now.year, now.month, now.day);
   final rows = await store.between(today, today.add(const Duration(days: 2)));
   final plans = [for (final r in rows) await store.live(r)];
-  await _scheduleRecaps(service, plans, days, now, redact: redact);
-  // Steps of different plans in the same moment make one heads-up.
-  final alerts = clubPlanAlerts(
-    planAlerts(
-      plans,
-      now,
+  // Steps of different plans in the same moment make one heads-up; a recap
+  // only comes when the day's limit has room for it.
+  final budget = await NotifyBudget.open(now);
+  final heads = budget.fit(
+    _source,
+    clubPlanAlerts(
+      planAlerts(
+        plans,
+        now,
+        sent: budget.sent(_source),
+        redact: redact,
+      ).where((a) => !dayHolds(days, a.at)).toList(),
       redact: redact,
-    ).where((a) => !dayHolds(days, a.at)).toList(),
-    redact: redact,
-  ).take(_noteId - planAlertIdBase);
-  for (final (i, a) in alerts.indexed) {
-    await service.scheduleThingsCheckIn(
+    ).take(_noteId - planAlertIdBase).toList(),
+    (a) => a.at,
+    taken: checks,
+  );
+  final recaps = budget
+      .fit(
+        _source,
+        [
+          for (final p in plans) ?planRecap(p, now, redact: redact),
+        ].where((r) => !dayHolds(days, r.at)).toList(),
+        (r) => r.at,
+        taken: [...checks, for (final a in heads) a.at],
+      )
+      .take(5)
+      .toList();
+  await budget.plan(_source, [
+    ...checks,
+    for (final a in heads) a.at,
+    for (final r in recaps) r.at,
+  ]);
+  for (final (i, a) in heads.indexed) {
+    await service.scheduleNotice(
       id: planAlertIdBase + i,
       at: a.at,
-      title: a.title,
-      body: a.body,
+      copy: a.copy,
+      channel: NotifyChannel.steps,
       payload: a.payload,
-      channelId: _channel,
-      channelName: _channelName,
-      summary: 'Your plan',
-      group: _group,
       actions: a.actions.isEmpty
-          ? const []
+          ? null
           : const [
-              AndroidNotificationAction(
-                planActionStart,
-                'Start',
-                showsUserInterface: true,
-              ),
               AndroidNotificationAction(planActionLater, '+15 min'),
               AndroidNotificationAction(planActionSkip, 'Skip'),
             ],
     );
   }
-}
-
-Future<void> _scheduleRecaps(
-  NotificationService service,
-  List<LivePlan> plans,
-  List<DayPicture> days,
-  DateTime now, {
-  required bool redact,
-}) async {
-  final recaps = [
-    for (final p in plans) ?planRecap(p, now, redact: redact),
-  ].where((r) => !dayHolds(days, r.at)).take(5);
   for (final (i, r) in recaps.indexed) {
-    await service.scheduleThingsCheckIn(
+    await service.scheduleNotice(
       id: _recapIdBase + i,
       at: r.at,
-      title: r.title,
-      body: r.body,
+      copy: r.copy,
+      channel: NotifyChannel.steps,
       payload: r.payload,
-      channelId: _channel,
-      channelName: _channelName,
-      summary: 'Your plan',
-      group: _group,
       actions: [
         const AndroidNotificationAction(
           planActionTomorrow,
@@ -167,6 +167,7 @@ Future<void> _scheduleRecaps(
 
 /// Takes back every scheduled plan heads-up (not the last note).
 Future<void> cancelPlanAlerts(NotificationService service) async {
+  await (await NotifyBudget.open(DateTime.now())).plan(_source, const []);
   for (var id = planAlertIdBase; id < _noteId; id++) {
     await service.cancel(id);
   }
@@ -180,16 +181,12 @@ Future<void> cancelPlanAlerts(NotificationService service) async {
 
 /// Says, in the plan's group, what a button changed ("DSA moved to 8:30 pm").
 Future<void> postPlanNote(NotificationService service, String note) =>
-    service.scheduleThingsCheckIn(
+    service.scheduleNotice(
       id: _noteId,
       at: DateTime.now().add(const Duration(seconds: 2)),
-      title: 'Plan updated',
-      body: note,
+      copy: notificationCopyFor(NotifyKind.changed, [NotifyItem(note)]),
+      channel: NotifyChannel.brief,
       payload: '/buddy',
-      channelId: _channel,
-      channelName: _channelName,
-      summary: 'Your plan',
-      group: _group,
     );
 
 /// +15 min or Skip tapped while Ascent is closed: runs in a fresh
@@ -215,6 +212,8 @@ Future<void> applyPlanActionWhileClosed(
     await schedulePlanAlerts(db, service, redact: redact);
     // Reminders that moved or may ring again.
     await ReminderAlertSync.device(db).sync(onlyPending: true);
+    // What the plans no longer take, water may.
+    await WaterAlertSync(db, service: service).sync();
     await postPlanNote(service, note);
   } finally {
     await db.close();

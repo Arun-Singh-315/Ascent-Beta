@@ -1,21 +1,24 @@
 import 'dart:async';
 import '../../app/app_navigation.dart';
 import 'dart:isolate';
-import 'dart:typed_data';
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../buddy/plan_alert_actions.dart';
-import 'boost_notification_copy.dart';
 import 'medicine_actions.dart';
 import 'water_alerts.dart';
+import 'notification_channels.dart';
+import 'notification_copy.dart';
+import 'notification_policy.dart';
 import 'notification_presentation.dart';
+import 'reminder_button.dart';
 import 'reminder_alarm_bridge.dart';
 import 'schedule_memo.dart';
-import '../../app/theme/color_tokens.dart';
+import '../../app/theme/calm_blue_palette.dart';
 
 /// Top-level background notification response callback required by flutter_local_notifications.
 @pragma('vm:entry-point')
@@ -41,6 +44,10 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
       notificationResponse.actionId == 'water_500') {
     // Ascent is closed: log the water right here.
     logWaterWhileClosed(notificationResponse.actionId!);
+  } else if (reminderDoneId(notificationResponse.actionId ?? '')
+      case final int id) {
+    // Ascent is closed: finish the reminder right here.
+    finishReminderWhileClosed(id);
   } else if (isMedicineAction(notificationResponse.actionId ?? '')) {
     // Ascent is closed: answer the dose right here.
     applyMedicineActionWhileClosed(
@@ -56,8 +63,8 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
 }
 
 /// Notification Service for Ascent.
-/// Provides modern, stylish notifications with rich typography, custom vibration,
-/// accent colouring, and short, list-style alerts.
+/// Every alert goes out on one of the [NotifyChannel]s, laid out the same way
+/// and silent in quiet hours unless it is a medicine or an alarm.
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
@@ -109,9 +116,6 @@ class NotificationService {
     return id == null || id.isEmpty ? null : id;
   }
 
-  static const groupMedicine = 'ascent.group.medicine';
-  static const groupReminders = 'ascent.group.reminders';
-  static const groupPlans = 'ascent.group.plans';
   static const _groupChannel = MethodChannel('ascent/notification-groups');
 
   Future<void> _updateGroup(
@@ -127,25 +131,14 @@ class NotificationService {
     }
   }
 
-  // Offset used to pair a task reminder with its 20-minute follow-up nudge
+  // Older versions paired each reminder with a second nudge at this offset;
+  // cancelling one still clears it.
   static const int followUpIdOffset = 500000;
   static const actionMedicineTaken = 'medicine_taken';
-  static const actionMedicineSnooze = 'medicine_snooze';
-  static const actionMedicineSnoozeHour = 'medicine_snooze_hour';
 
-  // Notification Channel Constants
-  static const String channelBoostNudgesId = 'ascent_boost_nudges';
-  static const String channelBoostNudgesName = 'Raw Momentum & Streak Guardian';
-  static const String channelStudyId = 'ascent_study_reminders';
-  static const String channelStudyName = 'Study & Task Reminders';
-  static const String channelCatchUpId = 'ascent_catch_up';
-  static const String channelCatchUpName = 'Daily Catch-up Nudge';
-  static const String channelTimerId = 'ascent_timer_alerts';
-  static const String channelTimerName = 'Live Session & Timer Alerts';
-  static const String channelMedicineId = 'ascent_medicine_reminders';
-  static const String channelMedicineName = 'Medicine & Prescription Reminders';
-  static const String channelHydrationId = 'ascent_hydration_reminders';
-  static const String channelHydrationName = 'Hydration & Fluid Health';
+  /// Opens "10 min or 1 hour" ([remindLaterRoute]).
+  static const actionMedicineLater = 'medicine_later';
+
   static const String channelOngoingSessionId = 'ascent_ongoing_session';
   static const String channelOngoingSessionName = 'Ongoing Timers & Sessions';
   static const int ongoingLectureNotificationId = 888800;
@@ -219,6 +212,7 @@ class NotificationService {
       'id',
       'key',
       'logId',
+      'logIds',
       'mode',
       'module',
       'occ',
@@ -245,6 +239,7 @@ class NotificationService {
       '/your-plans',
       '/your-plans/plan',
       '/reminders',
+      remindLaterPath,
       '/calendar',
       '/plans',
       '/promises',
@@ -433,12 +428,7 @@ class NotificationService {
             ),
             DarwinNotificationAction.plain(
               'home_later',
-              'Later (30 min)',
-              options: {DarwinNotificationActionOption.foreground},
-            ),
-            DarwinNotificationAction.plain(
-              'home_skip',
-              'Skip check-in',
+              'Later',
               options: {DarwinNotificationActionOption.foreground},
             ),
           ],
@@ -495,77 +485,18 @@ class NotificationService {
             AndroidFlutterLocalNotificationsPlugin
           >();
       if (androidImpl != null) {
-        await androidImpl.createNotificationChannel(
-          const AndroidNotificationChannel(
-            channelBoostNudgesId,
-            channelBoostNudgesName,
-            description:
-                'Raw brotherly momentum nudges, 5-minute rule, and streak guardian',
-            importance: Importance.max,
-            playSound: true,
-            enableVibration: true,
-            enableLights: true,
-            ledColor: AscentColors.accentSecondary,
-          ),
-        );
-        await androidImpl.createNotificationChannel(
-          const AndroidNotificationChannel(
-            channelStudyId,
-            channelStudyName,
-            description: 'Daily study session and goal reminders',
-            importance: Importance.max,
-            playSound: true,
-            enableVibration: true,
-          ),
-        );
-        await androidImpl.createNotificationChannel(
-          const AndroidNotificationChannel(
-            channelCatchUpId,
-            channelCatchUpName,
-            description:
-                'Evening reminder to log your daily study and consistency',
-            importance: Importance.defaultImportance,
-          ),
-        );
-        await androidImpl.createNotificationChannel(
-          const AndroidNotificationChannel(
-            channelTimerId,
-            channelTimerName,
-            description: 'Alerts when sessions or breaks conclude',
-            importance: Importance.high,
-          ),
-        );
-        // Momentum was retired on 21 Nov 2026; remove its old channels from
-        // the phone's notification settings.
-        for (final id in const [
-          'ascent_momentum_wake',
-          'ascent_momentum_commitments',
-          'ascent_momentum_winddown',
-        ]) {
+        for (final g in NotifyGroup.values) {
+          await androidImpl.createNotificationChannelGroup(
+            AndroidNotificationChannelGroup(g.key, g.label),
+          );
+        }
+        for (final c in NotifyChannel.values) {
+          await androidImpl.createNotificationChannel(c.android);
+        }
+        // Their alerts are set again on the new channels at this start.
+        for (final id in retiredNotifyChannels) {
           await androidImpl.deleteNotificationChannel(channelId: id);
         }
-        await androidImpl.createNotificationChannel(
-          const AndroidNotificationChannel(
-            channelMedicineId,
-            channelMedicineName,
-            description:
-                'Timely reminders for prescribed medicines, tablets, and doses',
-            importance: Importance.max,
-            playSound: true,
-            enableVibration: true,
-          ),
-        );
-        await androidImpl.createNotificationChannel(
-          const AndroidNotificationChannel(
-            channelHydrationId,
-            channelHydrationName,
-            description:
-                'Gentle nudges to stay hydrated and refreshed throughout the day',
-            importance: Importance.high,
-            playSound: true,
-            enableVibration: true,
-          ),
-        );
         await androidImpl.createNotificationChannel(
           const AndroidNotificationChannel(
             channelOngoingSessionId,
@@ -659,360 +590,205 @@ class NotificationService {
     return true;
   }
 
-  /// Builds a modern, stylized NotificationDetails payload with expandable text,
-  /// tactile vibration, and Ascent cyan brand accent color.
-  NotificationDetails _buildModernNotificationDetails({
-    required String channelId,
-    required String channelName,
-    required String channelDescription,
-    required String title,
-    required String body,
-    String? summaryText,
-    Importance importance = Importance.max,
-    Priority priority = Priority.max,
-    String? groupKey,
+  /// The channel [wanted] becomes at [at]: in quiet hours only medicine
+  /// rings, so everything else arrives silently.
+  Future<NotifyChannel> _channelAt(NotifyChannel wanted, DateTime at) async {
+    if (wanted == NotifyChannel.care || wanted.silent) return wanted;
+    try {
+      final quiet = QuietHours.read(await SharedPreferences.getInstance());
+      return quiet.covers(at) ? NotifyChannel.brief : wanted;
+    } catch (_) {
+      return wanted;
+    }
+  }
+
+  /// One look for every alert: the area's picture, steel blue, its lines as
+  /// a list, stacked with the rest of [group].
+  NotificationDetails _details(
+    NotifyChannel channel,
+    NotificationCopy copy, {
+    required NotifyGroup group,
     List<AndroidNotificationAction>? actions,
+    String? darwinCategory,
   }) {
-    final androidDetails = AndroidNotificationDetails(
-      channelId,
-      channelName,
-      channelDescription: channelDescription,
-      importance: importance,
-      priority: priority,
-      actions: actions,
-      icon: '@drawable/ic_launcher_foreground',
-      color: AscentColors.accentSecondary,
-      enableLights: true,
-      ledColor: AscentColors.accentSecondary,
-      ledOnMs: 500,
-      ledOffMs: 500,
-      enableVibration: true,
-      vibrationPattern: Int64List.fromList([0, 150, 80, 220]),
-      subText: groupKey == groupMedicine ? 'Medicine' : 'Ascent',
-      category: AndroidNotificationCategory.reminder,
-      groupKey: groupKey,
-      groupAlertBehavior: GroupAlertBehavior.children,
-
-      styleInformation: notificationStyleFor(
-        title: title,
-        body: body,
-        summaryText: summaryText,
-      ),
-      playSound: true,
-    );
-
-    final darwinDetails = DarwinNotificationDetails(
-      threadIdentifier: groupKey,
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-      interruptionLevel: InterruptionLevel.timeSensitive,
-      subtitle: groupKey == groupMedicine ? 'Medicine' : 'Ascent',
-    );
-
-    const linuxDetails = LinuxNotificationDetails();
-
+    assert((actions?.length ?? 0) <= 2);
     return NotificationDetails(
-      android: androidDetails,
-      iOS: darwinDetails,
-      macOS: darwinDetails,
-      linux: linuxDetails,
+      android: AndroidNotificationDetails(
+        channel.id,
+        channel.label,
+        channelDescription: channel.about,
+        importance: channel.importance,
+        priority: switch (channel.importance) {
+          Importance.high => Priority.high,
+          Importance.low => Priority.low,
+          _ => Priority.defaultPriority,
+        },
+        playSound: !channel.silent,
+        enableVibration: !channel.silent,
+        icon: '@drawable/ic_notification_ascent',
+        largeIcon: DrawableResourceAndroidBitmap(group.glyph),
+        color: CalmBluePalette.action,
+        subText: copy.summary,
+        category: AndroidNotificationCategory.reminder,
+        visibility: NotificationVisibility.private,
+        groupKey: group.key,
+        groupAlertBehavior: GroupAlertBehavior.children,
+        onlyAlertOnce: true,
+        actions: actions,
+        styleInformation: notificationStyleFor(
+          title: copy.title,
+          body: copy.body,
+        ),
+      ),
+      iOS: DarwinNotificationDetails(
+        threadIdentifier: group.key,
+        categoryIdentifier: darwinCategory,
+        presentSound: !channel.silent,
+        interruptionLevel: channel == NotifyChannel.care
+            ? InterruptionLevel.timeSensitive
+            : channel.silent
+            ? InterruptionLevel.passive
+            : InterruptionLevel.active,
+      ),
     );
   }
 
-  /// Shows an immediate stylized notification.
-  Future<bool> showInstantNotification({
-    int id = 999,
-    required String title,
-    required String body,
-    String? summaryText,
-    String? payload,
-    String channelId = channelBoostNudgesId,
-    String channelName = channelBoostNudgesName,
+  /// Hands one alert to Android: to the minute when [exact] (and allowed),
+  /// else about then. Its stack's summary is refreshed just after.
+  Future<bool> _put({
+    required int id,
+    required DateTime at,
+    required NotifyChannel channel,
+    required NotificationCopy copy,
+    required String payload,
+    List<AndroidNotificationAction>? actions,
+    String? darwinCategory,
+    bool exact = false,
   }) async {
-    if (!_isInitialized) await initialize();
-
-    // Ensure permissions on Android 13+ / iOS
-    final enabled = await areNotificationsEnabled();
-    if (!enabled) {
-      final granted = await requestPermissions();
-      if (!granted) {
-        debugPrint(
-          'Cannot show instant notification: permissions denied by user.',
-        );
+    final when = tz.TZDateTime.from(at, tz.local);
+    final details = _details(
+      await _channelAt(channel, at),
+      copy,
+      group: channel.group,
+      actions: actions,
+      darwinCategory: darwinCategory,
+    );
+    Future<void> set(AndroidScheduleMode mode) => _plugin.zonedSchedule(
+      id: id,
+      title: copy.title,
+      body: copy.body,
+      scheduledDate: when,
+      notificationDetails: details,
+      androidScheduleMode: mode,
+      payload: payload,
+    );
+    try {
+      await set(
+        exact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    } catch (e) {
+      debugPrint('Alert $id could not be set: $e');
+      if (!exact) return false;
+      try {
+        await set(AndroidScheduleMode.inexactAllowWhileIdle);
+      } catch (e) {
+        debugPrint('Alert $id could not be set at all: $e');
         return false;
       }
     }
-
-    final notificationDetails = _buildModernNotificationDetails(
-      channelId: channelId,
-      channelName: channelName,
-      channelDescription: 'Ascent instant alerts',
-      title: title,
-      body: body,
-      summaryText: summaryText,
-      importance: Importance.high,
-      priority: Priority.high,
-    );
-
-    try {
-      await _plugin.show(
-        id: id,
-        title: title,
-        body: body,
-        notificationDetails: notificationDetails,
-        payload: payload ?? '/home',
-      );
-      return true;
-    } catch (e) {
-      debugPrint('Failed to show notification: $e');
-      return false;
-    }
+    await _updateGroup('schedule', {
+      'id': id,
+      'at': when.millisecondsSinceEpoch + 1500,
+    });
+    return true;
   }
 
-  /// Alias for showInstantNotification with fixed id 999
-  Future<bool> sendInstantNotification({
-    int id = 999,
-    required String title,
-    required String body,
-    String? payload,
-  }) => showInstantNotification(
-    id: id,
-    title: title,
-    body: body,
-    payload: payload,
-  );
-
-  /// Sends the test notification from Settings.
-  Future<bool> sendTestBoostNotification() async {
-    final msg = BoostNotificationCopy.forTestBoost();
-    return showInstantNotification(
-      id: 777,
-      title: msg.title,
-      body: msg.body,
-      summaryText: msg.summary,
-      channelId: channelBoostNudgesId,
-      channelName: channelBoostNudgesName,
-    );
+  /// A time that slipped by while saving becomes ten seconds from now; one
+  /// longer ago is null.
+  DateTime? _soon(DateTime at) {
+    final now = DateTime.now();
+    if (!at.isBefore(now)) return at;
+    return now.difference(at).inSeconds < 45
+        ? now.add(const Duration(seconds: 10))
+        : null;
   }
 
-  /// Schedules daily repeating reminder at given TimeOfDay using safe inexact idle alarms.
-  Future<void> scheduleDailyReminder({
-    required TimeOfDay time,
-    required String title,
-    required String body,
-    int id = 101,
-  }) async {
-    _memo.clear();
-    if (!_isInitialized) await initialize();
-
-    final scheduledTz = _nextInstanceOfTime(time);
-    final notificationDetails = _buildModernNotificationDetails(
-      channelId: channelStudyId,
-      channelName: channelStudyName,
-      channelDescription: 'Daily study session and goal reminders',
-      title: title,
-      body: body,
-      summaryText: '⚡ Daily Prime',
-      importance: Importance.high,
-      priority: Priority.high,
-    );
-
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: scheduledTz,
-        notificationDetails: notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-        payload: '/home',
-      );
-    } catch (e) {
-      debugPrint('Failed to schedule daily reminder: $e');
-    }
-  }
-
-  /// Schedules 8:00 PM catch-up reminder if consistency has not been logged.
-  Future<void> scheduleEveningCatchUpNudge({
-    TimeOfDay time = const TimeOfDay(hour: 20, minute: 0),
-    int id = 102,
-  }) async {
-    _memo.clear();
-    await scheduleDailyReminder(
-      time: time,
-      title: 'Keep Your Streak Alive! ⚡',
-      body:
-          'Take 25 minutes to log your focus session or record your progress for today.',
-      id: id,
-    );
-  }
-
-  tz.TZDateTime _nextInstanceOfTime(TimeOfDay time) {
-    final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
-    tz.TZDateTime scheduledDate = tz.TZDateTime(
-      tz.local,
-      now.year,
-      now.month,
-      now.day,
-      time.hour,
-      time.minute,
-    );
-    if (scheduledDate.isBefore(now)) {
-      scheduledDate = scheduledDate.add(const Duration(days: 1));
-    }
-    return scheduledDate;
-  }
-
-  /// Replaces a bounded Dayboard bundle; never creates reminder records.
-  Future<void> scheduleThingsCheckIn({
+  /// Sets one alert, unless the very same one is already set.
+  Future<bool> scheduleNotice({
     required int id,
     required DateTime at,
-    required String title,
-    required String body,
-    String payload = '/things',
-    String channelId = 'ascent_things_check_ins_v1',
-    String channelName = 'Dayboard check-ins',
-    String summary = 'Dayboard · A gentle check-in',
-    String group = 'ascent.things',
+    required NotificationCopy copy,
+    required NotifyChannel channel,
+    required String payload,
     List<AndroidNotificationAction>? actions,
+    bool exact = false,
   }) async {
     if (!_isInitialized) await initialize();
-    if (!at.isAfter(DateTime.now())) return;
-    // The same alert is already set: nothing to tell Android.
+    if (!at.isAfter(DateTime.now())) return false;
     final signature = [
       at.toIso8601String(),
-      title,
-      body,
+      copy.title,
+      copy.body,
+      copy.summary,
       payload,
-      channelId,
-      group,
+      (await _channelAt(channel, at)).id,
       for (final a in actions ?? const <AndroidNotificationAction>[]) a.id,
     ].join('\u0000');
     _memo.filling(id);
-    if (!_memo.needsSchedule(id, signature)) return;
+    if (!_memo.needsSchedule(id, signature)) return true;
     await refreshLocalTimeZone();
-    if (!await areNotificationsEnabled()) return;
+    if (!await areNotificationsEnabled()) return false;
     _memo.forget(id);
-    await _plugin.zonedSchedule(
+    final set = await _put(
       id: id,
-      title: title,
-      body: body,
-      scheduledDate: tz.TZDateTime.from(at, tz.local),
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          channelId,
-          channelName,
-          channelDescription:
-              'Gentle check-ins and wrap-ups for unfinished things',
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-          groupKey: group,
-          onlyAlertOnce: true,
-          visibility: NotificationVisibility.private,
-          actions: actions,
-          styleInformation: notificationStyleFor(
-            title: title,
-            body: body,
-            summaryText: summary,
-          ),
-        ),
-        iOS: DarwinNotificationDetails(threadIdentifier: group),
-      ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      at: at,
+      channel: channel,
+      copy: copy,
       payload: payload,
+      actions: actions,
+      exact: exact,
     );
-    _memo.scheduled(id, signature);
+    if (set) _memo.scheduled(id, signature);
+    return set;
   }
 
-  /// One shared, personal check-in for today's promises; no reminder records.
+  /// Today's check-in for one promise, answered from the shade.
   Future<bool> schedulePromiseCheckIn({
     required int id,
     required String title,
     required String body,
     required DateTime scheduledAt,
     String? promiseId,
-  }) async {
-    _memo.forget(id);
-    if (!_isInitialized) await initialize();
-    await refreshLocalTimeZone();
-    if (!scheduledAt.isAfter(DateTime.now()) ||
-        !await areNotificationsEnabled()) {
-      return false;
-    }
-    final details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'ascent_promises_v1',
-        'Promise check-ins',
-        channelDescription: 'Gentle check-ins for your daily promises',
-        importance: Importance.defaultImportance,
-        priority: Priority.defaultPriority,
-        onlyAlertOnce: true,
-        groupKey: 'ascent.promises',
-        // Answer from the shade: Kept it / Not today (docs/PRODUCT.md §1.5).
-        actions: promiseId == null
-            ? null
-            : const [
-                AndroidNotificationAction(
-                  actionPromiseKept,
-                  'Kept it',
-                  showsUserInterface: true,
-                ),
-                AndroidNotificationAction(
-                  actionPromiseMissed,
-                  'Not today',
-                  showsUserInterface: true,
-                ),
-              ],
-        styleInformation: notificationStyleFor(
-          title: title,
-          body: body,
-          summaryText: 'Promises',
-        ),
-      ),
-      iOS: const DarwinNotificationDetails(threadIdentifier: 'ascent.promises'),
-    );
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: tz.TZDateTime.from(scheduledAt, tz.local),
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: promiseCheckInPayload(promiseId),
-      );
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// Schedules a one-time reminder at a specific DateTime with raw boost copy
-  /// and an automated 20-minute follow-up accountability nudge.
-  Future<void> scheduleReminderNotification({
-    required int id,
-    required String title,
-    required DateTime scheduledAt,
-    bool scheduleFollowUp = false,
-    bool alarmEnabled = false,
-  }) async {
-    _memo.forget(id);
-    await scheduleReminderNotificationChecked(
-      id: id,
-      title: title,
-      scheduledAt: scheduledAt,
-      scheduleFollowUp: scheduleFollowUp,
-      alarmEnabled: alarmEnabled,
-    );
-  }
+  }) => scheduleNotice(
+    id: id,
+    at: scheduledAt,
+    copy: notificationCopyFor(NotifyKind.promise, [
+      NotifyItem(title, note: body),
+    ]),
+    channel: NotifyChannel.steps,
+    payload: promiseCheckInPayload(promiseId),
+    actions: promiseId == null
+        ? null
+        : const [
+            AndroidNotificationAction(
+              actionPromiseKept,
+              'Kept it',
+              showsUserInterface: true,
+            ),
+            AndroidNotificationAction(
+              actionPromiseMissed,
+              'Not today',
+              showsUserInterface: true,
+            ),
+          ],
+  );
 
   Future<bool> scheduleReminderNotificationChecked({
     required int id,
     required String title,
     required DateTime scheduledAt,
-    bool scheduleFollowUp = false,
     bool alarmEnabled = false,
     String destination = remindersDestination,
     bool checkIn = false,
@@ -1023,21 +799,8 @@ class NotificationService {
     _memo.forget(id);
     if (!_isInitialized) await initialize();
     await refreshLocalTimeZone();
-
-    final nowTz = tz.TZDateTime.now(tz.local);
-    var scheduledTz = tz.TZDateTime.from(scheduledAt, tz.local);
-
-    // If within 30 seconds in past (boundary latency during saving), schedule for 10 seconds ahead
-    if (scheduledTz.isBefore(nowTz)) {
-      if (nowTz.difference(scheduledTz).inSeconds < 45) {
-        scheduledTz = nowTz.add(const Duration(seconds: 10));
-      } else {
-        debugPrint(
-          'Cannot schedule reminder in the past: $scheduledTz (now: $nowTz)',
-        );
-        return false;
-      }
-    }
+    final at = _soon(scheduledAt);
+    if (at == null) return false;
 
     if (alarmEnabled) {
       // Changing modes replaces the old delivery path, including legacy nudges.
@@ -1048,405 +811,105 @@ class NotificationService {
         return false;
       }
       try {
-        return await ReminderAlarmBridge.schedule(
-          id: id,
-          title: title,
-          at: scheduledTz,
-        );
+        return await ReminderAlarmBridge.schedule(id: id, title: title, at: at);
       } catch (_) {
         return false;
       }
     }
     await ReminderAlarmBridge.cancel(id);
-    if (!scheduleFollowUp) {
-      try {
-        await _plugin.cancel(id: id + followUpIdOffset);
-      } catch (_) {
-        return false;
-      }
+    try {
+      await _plugin.cancel(id: id + followUpIdOffset);
+    } catch (_) {
+      return false;
     }
     if (!await areNotificationsEnabled()) return false;
-    final copy = ReminderNotificationCopy(title);
-    final notificationDetails = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'ascent_quiet_reminders_v2',
-        'Reminder notifications',
-        channelDescription: 'Simple reminders with expandable full content',
-        importance: Importance.high,
-        priority: Priority.high,
-        color: AscentColors.accentPrimary,
-        category: AndroidNotificationCategory.reminder,
-        groupKey: destination.startsWith('/home') ? groupPlans : groupReminders,
-        groupAlertBehavior: GroupAlertBehavior.children,
-        actions: checkIn
-            ? const [
-                AndroidNotificationAction(
-                  'home_done',
-                  'Done',
-                  showsUserInterface: true,
-                ),
-                AndroidNotificationAction(
-                  'home_later',
-                  'Later (30 min)',
-                  showsUserInterface: true,
-                ),
-                AndroidNotificationAction(
-                  'home_skip',
-                  'Skip check-in',
-                  showsUserInterface: true,
-                ),
-              ]
-            : call != null
-            ? [
+    // A planned activity is answered on its own card, which asks first.
+    final activity = destination.startsWith('/home?session=');
+    return _put(
+      id: id,
+      at: at,
+      copy: notificationCopyFor(
+        checkIn ? NotifyKind.checkIn : NotifyKind.reminder,
+        [NotifyItem(title, at: at)],
+      ),
+      channel: isMoneyTitle(title) ? NotifyChannel.money : NotifyChannel.plan,
+      payload: destination,
+      exact: true,
+      darwinCategory: checkIn ? 'home_checkin' : null,
+      actions: checkIn
+          ? const [
+              AndroidNotificationAction(
+                'home_done',
+                'Done',
+                showsUserInterface: true,
+              ),
+              AndroidNotificationAction(
+                'home_later',
+                'Later',
+                showsUserInterface: true,
+              ),
+            ]
+          : activity
+          ? null
+          : [
+              if (call != null)
                 AndroidNotificationAction(
                   call.id,
                   call.label,
                   showsUserInterface: true,
-                ),
-              ]
-            : null,
-        styleInformation: notificationStyleFor(
-          title: copy.title,
-          body: copy.expandedBody,
-          summaryText: checkIn
-              ? 'Today'
-              : (destination.startsWith('/things')
-                    ? 'Things'
-                    : destination.startsWith('/thought-wall')
-                    ? 'Mind'
-                    : 'Plan'),
-        ),
-      ),
-      iOS: DarwinNotificationDetails(
-        threadIdentifier: destination.startsWith('/home')
-            ? groupPlans
-            : groupReminders,
-        categoryIdentifier: checkIn ? 'home_checkin' : null,
-        presentAlert: true,
-        presentSound: true,
-      ),
-    );
-
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: copy.title,
-        body: copy.bodyFor(destination),
-        scheduledDate: scheduledTz,
-        notificationDetails: notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: destination,
-      );
-      debugPrint(
-        'Successfully scheduled exact reminder id=$id at $scheduledTz',
-      );
-    } catch (exactErr) {
-      debugPrint(
-        'Exact alarm failed ($exactErr), falling back to inexactAllowWhileIdle for id=$id',
-      );
-      try {
-        await _plugin.zonedSchedule(
-          id: id,
-          title: copy.title,
-          body: copy.bodyFor(destination),
-          scheduledDate: scheduledTz,
-          notificationDetails: notificationDetails,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: destination,
-        );
-        debugPrint(
-          'Successfully scheduled inexact reminder fallback id=$id at $scheduledTz',
-        );
-      } catch (e) {
-        debugPrint('Failed to schedule reminder notification fallback: $e');
-        return false;
-      }
-    }
-
-    await _updateGroup('schedule', {
-      'id': id,
-      'at': scheduledTz.millisecondsSinceEpoch + 1500,
-    });
-
-    // The one follow-up 20 minutes later, when it still is not done.
-    if (scheduleFollowUp) {
-      final followUpTz = scheduledTz.add(const Duration(minutes: 20));
-      final followUpBoost = BoostNotificationCopy.forMissingYouFollowUp(title);
-      final followUpDetails = _buildModernNotificationDetails(
-        channelId: channelBoostNudgesId,
-        channelName: channelBoostNudgesName,
-        channelDescription: 'Accountability follow-up nudges',
-        title: followUpBoost.title,
-        body: followUpBoost.body,
-        summaryText: followUpBoost.summary,
-      );
-
-      try {
-        await _plugin.zonedSchedule(
-          id: id + followUpIdOffset,
-          title: followUpBoost.title,
-          body: followUpBoost.body,
-          scheduledDate: followUpTz,
-          notificationDetails: followUpDetails,
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-          payload: remindersDestination,
-        );
-        debugPrint(
-          'Scheduled exact accountability follow-up nudge id=${id + followUpIdOffset} at $followUpTz',
-        );
-      } catch (exactErr) {
-        debugPrint(
-          'Exact follow-up failed ($exactErr), falling back to inexactAllowWhileIdle for id=${id + followUpIdOffset}',
-        );
-        try {
-          await _plugin.zonedSchedule(
-            id: id + followUpIdOffset,
-            title: followUpBoost.title,
-            body: followUpBoost.body,
-            scheduledDate: followUpTz,
-            notificationDetails: followUpDetails,
-            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-            payload: remindersDestination,
-          );
-          debugPrint(
-            'Scheduled inexact follow-up fallback id=${id + followUpIdOffset} at $followUpTz',
-          );
-        } catch (e) {
-          debugPrint('Failed to schedule follow-up nudge: $e');
-        }
-      }
-    }
-    return true;
-  }
-
-  /// Schedules a dedicated reminder for taking medicine/prescriptions.
-  Future<void> scheduleMedicineReminder({
-    required int id,
-    required String medicineName,
-    required String dosage,
-    required String instructions,
-    required DateTime scheduledAt,
-  }) async {
-    _memo.forget(id);
-    await scheduleMedicineReminderChecked(
-      id: id,
-      medicineName: medicineName,
-      dosage: dosage,
-      instructions: instructions,
-      scheduledAt: scheduledAt,
+                )
+              else
+                AndroidNotificationAction('$reminderDoneAction$id', 'Done'),
+              AndroidNotificationAction(
+                '$reminderLaterAction$id',
+                'Later',
+                showsUserInterface: true,
+              ),
+            ],
     );
   }
 
+  /// One alert for doses due together ([logIds]), answered together.
   Future<bool> scheduleMedicineReminderChecked({
     required int id,
-    required String medicineName,
-    required String dosage,
-    required String instructions,
+    required NotificationCopy copy,
     required DateTime scheduledAt,
-    int? logId,
-
-    /// Every dose this one alert stands for (several due together).
-    List<int>? logIds,
+    List<int> logIds = const [],
   }) async {
     _memo.forget(id);
     if (!_isInitialized) await initialize();
     if (!await areNotificationsEnabled()) return false;
     await refreshLocalTimeZone();
-
-    final nowTz = tz.TZDateTime.now(tz.local);
-    var scheduledTz = tz.TZDateTime.from(scheduledAt, tz.local);
-
-    if (scheduledTz.isBefore(nowTz)) {
-      if (nowTz.difference(scheduledTz).inSeconds < 45) {
-        scheduledTz = nowTz.add(const Duration(seconds: 10));
-      } else {
-        debugPrint('Cannot schedule medicine in past: $scheduledTz');
-        return false;
-      }
-    }
-
-    final title = dosage.trim().isEmpty
-        ? medicineName
-        : '$medicineName · $dosage';
-    final together = (logIds?.length ?? 0) > 1;
-    final body = together
-        ? instructions
-        : instructions.trim().isEmpty
-        ? 'Due now'
-        : instructions;
-    // A dose from the occurrence engine can be answered from the alert;
-    // doses due together are answered together.
-    final payload = together
-        ? '/medicine?logIds=${logIds!.join(',')}&logId=$logId'
-        : logId == null
-        ? '/medicine'
-        : '/medicine?logId=$logId';
-
-    final details = _buildModernNotificationDetails(
-      channelId: channelMedicineId,
-      channelName: channelMedicineName,
-      channelDescription: 'Medicine and prescription dose alerts',
-      title: title,
-      body: body,
-      summaryText: 'Medicine',
-      groupKey: groupMedicine,
-      importance: Importance.high,
-      priority: Priority.high,
-      actions: logId == null
+    final at = _soon(scheduledAt);
+    if (at == null) return false;
+    return _put(
+      id: id,
+      at: at,
+      copy: copy,
+      channel: NotifyChannel.care,
+      payload: logIds.isEmpty
+          ? '/medicine'
+          : logIds.length == 1
+          ? '/medicine?logId=${logIds.single}'
+          : '/medicine?logIds=${logIds.join(',')}&logId=${logIds.first}',
+      exact: true,
+      actions: logIds.isEmpty
           ? null
           : [
               AndroidNotificationAction(
                 actionMedicineTaken,
-                together ? 'All taken' : 'Taken',
-                showsUserInterface: false,
+                logIds.length > 1 ? 'All taken' : 'Taken',
               ),
               const AndroidNotificationAction(
-                actionMedicineSnooze,
-                '10 min later',
-                showsUserInterface: false,
-              ),
-              const AndroidNotificationAction(
-                actionMedicineSnoozeHour,
-                '1 hour later',
-                showsUserInterface: false,
+                actionMedicineLater,
+                'Later',
+                showsUserInterface: true,
               ),
             ],
     );
-
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: scheduledTz,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: payload,
-      );
-      debugPrint('Scheduled exact medicine reminder id=$id at $scheduledTz');
-      await _updateGroup('schedule', {
-        'id': id,
-        'at': scheduledTz.millisecondsSinceEpoch + 1500,
-      });
-      return true;
-    } catch (e) {
-      try {
-        await _plugin.zonedSchedule(
-          id: id,
-          title: title,
-          body: body,
-          scheduledDate: scheduledTz,
-          notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: payload,
-        );
-        debugPrint(
-          'Scheduled fallback medicine reminder id=$id at $scheduledTz',
-        );
-        await _updateGroup('schedule', {
-          'id': id,
-          'at': scheduledTz.millisecondsSinceEpoch + 1500,
-        });
-        return true;
-      } catch (err) {
-        debugPrint('Failed to schedule medicine reminder: $err');
-        return false;
-      }
-    }
   }
 
-  Future<bool> scheduleHydrationReminderChecked({
-    required int id,
-    required DateTime scheduledAt,
-    String? customMessage,
-  }) async {
-    if (!_isInitialized) await initialize();
-    final signature = '${scheduledAt.toIso8601String()}\u0000$customMessage';
-    _memo.filling(id);
-    if (scheduledAt.isAfter(DateTime.now()) &&
-        !_memo.needsSchedule(id, signature)) {
-      return true;
-    }
-    _memo.forget(id);
-    if (!await areNotificationsEnabled()) return false;
-    await refreshLocalTimeZone();
-
-    final nowTz = tz.TZDateTime.now(tz.local);
-    var scheduledTz = tz.TZDateTime.from(scheduledAt, tz.local);
-
-    if (scheduledTz.isBefore(nowTz)) {
-      if (nowTz.difference(scheduledTz).inSeconds < 45) {
-        scheduledTz = nowTz.add(const Duration(seconds: 10));
-      } else {
-        debugPrint('Cannot schedule hydration in past: $scheduledTz');
-        return false;
-      }
-    }
-
-    const title = 'Time for some water';
-    final body =
-        customMessage ??
-        'Take a sip of water to keep your mind clear and your energy high.';
-
-    final details = _buildModernNotificationDetails(
-      channelId: channelHydrationId,
-      channelName: channelHydrationName,
-      channelDescription: 'Hydration and fluid health alerts',
-      title: title,
-      body: body,
-      summaryText: 'Tap to log water',
-      importance: Importance.high,
-      priority: Priority.high,
-      actions: const [
-        AndroidNotificationAction(
-          'water_250',
-          '+250ml',
-          showsUserInterface: false,
-        ),
-        AndroidNotificationAction(
-          'water_500',
-          '+500ml',
-          showsUserInterface: false,
-        ),
-      ],
-    );
-
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: scheduledTz,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: '/hydration',
-      );
-      debugPrint('Scheduled exact hydration reminder id=$id at $scheduledTz');
-      _memo.scheduled(id, signature);
-      return true;
-    } catch (e) {
-      try {
-        await _plugin.zonedSchedule(
-          id: id,
-          title: title,
-          body: body,
-          scheduledDate: scheduledTz,
-          notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: '/hydration',
-        );
-        debugPrint(
-          'Scheduled fallback hydration reminder id=$id at $scheduledTz',
-        );
-        _memo.scheduled(id, signature);
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-  }
-
-  /// Cancels a notification by id and also cancels any linked follow-up accountability nudge.
+  /// Cancels a notification by id and also clears the old follow-up paired with it.
   Future<void> cancel(int id) async {
     // In a resync, wait: it may set this id again.
     if (Zone.current[_batchZone] == true && _memo.defer(id)) return;
@@ -1585,12 +1048,10 @@ class NotificationService {
         showWhen: true,
         usesChronometer: !isPaused,
         when: chronometerStart,
-        color: AscentColors.accentSecondary,
+        color: CalmBluePalette.action,
         subText:
             subText ??
-            (isPaused
-                ? 'Session Paused'
-                : (isLecture ? 'Ascent • Growth' : 'Ascent • Active Focus')),
+            (isPaused ? 'Paused' : (isLecture ? 'Learning' : 'Focus')),
         category: AndroidNotificationCategory.status,
         actions: actions,
         showProgress: totalSeconds != null && totalSeconds > 0,
@@ -1603,7 +1064,7 @@ class NotificationService {
       );
       await _plugin.show(
         id: notificationId,
-        title: isPaused ? '⏸️ $title' : title,
+        title: title,
         body: body,
         payload: payload,
         notificationDetails: NotificationDetails(

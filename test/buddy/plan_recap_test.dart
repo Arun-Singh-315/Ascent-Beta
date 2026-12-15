@@ -47,18 +47,14 @@ void main() {
     var p = await live();
     var recap = planRecap(p, now)!;
     expect(recap.at, DateTime(2026, 12, 9, 20, 15));
-    expect(recap.title, 'Your evening: 0 of 2 done');
-    expect(
-      recap.body,
-      'Gym and DSA are still open. Move them to tomorrow, or plan tomorrow '
-      'fresh.',
-    );
+    expect(recap.copy.title, 'Your evening · 0 of 2 done');
+    expect(recap.copy.body, 'Open: Gym and DSA');
     expect(recap.actions, [planActionTomorrow, planActionCarry]);
     await done(p.steps.first.taskId!);
     await done(p.steps.last.taskId!);
     p = await live();
     recap = planRecap(p, now)!;
-    expect(recap.body, 'All of it. Nice work. Want to plan tomorrow?');
+    expect(recap.copy.body, 'All of it');
     expect(recap.actions, [planActionTomorrow]);
     expect(planRecap(p, DateTime(2026, 12, 9, 21)), isNull);
     expect(planTomorrowRoute, '/buddy?prompt=Plan+tomorrow');

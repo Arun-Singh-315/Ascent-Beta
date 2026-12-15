@@ -1,5 +1,4 @@
 import 'package:ascent/core/database/app_database.dart';
-import 'package:ascent/core/notifications/notification_presentation.dart';
 import 'package:ascent/core/notifications/notification_service.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/features/home/widgets/activity_composer.dart';
@@ -218,45 +217,26 @@ void main() {
   });
 
   group('Caring Notifications & Deep Linking', () {
-    test(
-      'A reminder keeps the to-do it belongs to',
-      () async {
-        final taskId = await db.taskDao.insertTask(
-          TaskTableCompanion.insert(
-            title: 'Deep Work Session',
-            plannedDate: drift.Value(DateTime.now()),
-          ),
-        );
+    test('A reminder keeps the to-do it belongs to', () async {
+      final taskId = await db.taskDao.insertTask(
+        TaskTableCompanion.insert(
+          title: 'Deep Work Session',
+          plannedDate: drift.Value(DateTime.now()),
+        ),
+      );
 
-        await db.reminderDao.insertReminder(
-          ReminderTableCompanion.insert(
-            title: 'Deep Work Session',
-            scheduledAt: DateTime.now().add(const Duration(hours: 2)),
-            linkedTaskId: drift.Value(taskId),
-          ),
-        );
+      await db.reminderDao.insertReminder(
+        ReminderTableCompanion.insert(
+          title: 'Deep Work Session',
+          scheduledAt: DateTime.now().add(const Duration(hours: 2)),
+          linkedTaskId: drift.Value(taskId),
+        ),
+      );
 
-        final reminder = (await db.reminderDao.getRemindersByTaskId(
-          taskId,
-        )).first;
-        expect(reminder.linkedTaskId, taskId);
-      },
-    );
-
-    test('ReminderNotificationCopy provides caring, context-aware copy', () {
-      final copy = ReminderNotificationCopy('Review architecture design');
-      expect(copy.title, 'Review architecture design');
-
-      // Smart body depending on destination
-      expect(copy.bodyFor('/things?focus=10'), 'Now · Things');
-      expect(copy.bodyFor('/hydration'), 'Now · Water');
-      expect(copy.bodyFor('/thought-wall?thought=5'), 'From Mind');
-      expect(copy.bodyFor('/reminders'), 'Due now · Reminder');
-      // Short facts only: no emoji, no "Tap to".
-      for (final d in ['/things', '/hydration', '/thought-wall', '/home', '/x']) {
-        expect(copy.bodyFor(d), isNot(contains('Tap')));
-        expect(copy.bodyFor(d).runes.every((r) => r < 0x2000 || r == 0x00B7 || r == 0x2026), isTrue);
-      }
+      final reminder = (await db.reminderDao.getRemindersByTaskId(
+        taskId,
+      )).first;
+      expect(reminder.linkedTaskId, taskId);
     });
 
     test(

@@ -1,4 +1,3 @@
-import 'package:ascent/core/buddy/buddy_check_ins.dart';
 import 'package:ascent/core/buddy/buddy_pulse.dart';
 import 'package:ascent/core/buddy/day_alarms.dart';
 import 'package:ascent/core/buddy/day_state.dart';
@@ -43,9 +42,9 @@ void main() {
       expect(p.holds(at(0, 0, 10)), isFalse);
       final n = dayCheckNotice(p, at(6))!;
       expect(n.at, at(8, 15));
-      expect(n.body, contains('“Wake up” and 1 more went by.'));
+      expect(n.copy.body, contains('“Wake up” and 1 more went by.'));
       expect(
-        dayCheckNotice(p, at(6), redact: true)!.body,
+        dayCheckNotice(p, at(6), redact: true)!.copy.body,
         isNot(contains('Wake up')),
       );
       // Already asked: Home takes it from there.
@@ -163,8 +162,8 @@ void main() {
     test('the notification buttons answer too', () async {
       final gym = await add('Gym', at(8));
       expect(
-        await applyDayAction(db, dayActionUnwell, clock: () => now),
-        startsWith('Get well soon. 1 thing moved to tomorrow.'),
+        await applyDayAction(db, dayActionOff, clock: () => now),
+        contains('1 thing moved to tomorrow.'),
       );
       expect(await when(gym), at(8, 0, 10));
     });
@@ -190,10 +189,5 @@ void main() {
       final hold = await remindersToHold(db, [await days.picture(now)], now);
       expect(hold, {read});
     });
-  });
-
-  test('the morning after a sick day asks first', () {
-    final n = morningNotice(at(0), const [], at(6), afterSick: true)!;
-    expect(n.title, 'Feeling better today?');
   });
 }

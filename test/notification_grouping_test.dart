@@ -1,3 +1,5 @@
+import 'package:ascent/core/notifications/notification_channels.dart';
+import 'package:ascent/core/notifications/notification_copy.dart';
 import 'package:ascent/core/notifications/notification_service.dart';
 import 'package:ascent/core/notifications/reminder_alarm_bridge.dart';
 import 'package:flutter/foundation.dart';
@@ -42,9 +44,14 @@ void main() {
         expect(
           await service.scheduleMedicineReminderChecked(
             id: 41,
-            medicineName: 'Recorded medicine',
-            dosage: 'Recorded dose',
-            instructions: 'Recorded instructions',
+            copy: notificationCopyFor(NotifyKind.dose, [
+              NotifyItem(
+                'Recorded medicine',
+                detail: 'Recorded dose',
+                note: 'Recorded instructions',
+                at: at,
+              ),
+            ]),
             scheduledAt: at,
           ),
           isTrue,
@@ -52,9 +59,14 @@ void main() {
         expect(
           await service.scheduleMedicineReminderChecked(
             id: 42,
-            medicineName: 'Second medicine',
-            dosage: 'Second dose',
-            instructions: '',
+            copy: notificationCopyFor(NotifyKind.dose, [
+              NotifyItem(
+                'Second medicine',
+                detail: 'Second dose',
+                note: '',
+                at: at,
+              ),
+            ]),
             scheduledAt: at,
           ),
           isTrue,
@@ -82,10 +94,10 @@ void main() {
         expect(
           requests.map((r) => (r['platformSpecifics'] as Map)['groupKey']),
           [
-            NotificationService.groupMedicine,
-            NotificationService.groupMedicine,
-            NotificationService.groupReminders,
-            NotificationService.groupPlans,
+            NotifyGroup.care.key,
+            NotifyGroup.care.key,
+            NotifyGroup.plan.key,
+            NotifyGroup.plan.key,
           ],
         );
         expect(requests.first['title'], 'Recorded medicine · Recorded dose');
@@ -109,16 +121,16 @@ void main() {
           await service.schedulePromiseCheckIn(
             id: 1800000000,
             title: 'Hey Arun',
-            body: '1. Walk\n2. Read',
+            body: '1. Walk 2. Read',
             scheduledAt: at,
           ),
           isTrue,
         );
         expect(requests.last['payload'], '/promises');
-        expect(requests.last['body'], '1. Walk\n2. Read');
+        expect(requests.last['body'], '1. Walk 2. Read');
         expect(
           (requests.last['platformSpecifics'] as Map)['channelId'],
-          'ascent_promises_v1',
+          anyOf('ascent_steps_v2', 'ascent_brief_v2'),
         );
         expect(
           NotificationService.destinationForPayload('/promises'),

@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/app_database.dart';
+import '../notifications/notification_copy.dart';
+import '../notifications/notification_policy.dart';
 import '../notifications/notification_service.dart';
 import 'occurrence.dart';
 
@@ -42,33 +44,25 @@ class DoseMoment {
 List<DoseMoment> doseMoments(
   List<Occurrence> due, {
   List<Occurrence> open = const [],
-  Duration window = const Duration(minutes: 10),
+  Duration window = notifyMoment,
 }) {
-  final sorted = [...due]..sort((a, b) => a.alertAt.compareTo(b.alertAt));
-  final out = <DoseMoment>[];
-  var i = 0;
-  while (i < sorted.length) {
-    final start = sorted[i].alertAt;
-    final group = <Occurrence>[];
-    while (i < sorted.length && sorted[i].alertAt.difference(start) <= window) {
-      group.add(sorted[i++]);
-    }
-    final ids = {for (final d in group) d.sourceId};
-    final day = DateTime(start.year, start.month, start.day);
-    out.add(
-      DoseMoment(
-        group,
-        missed: [
-          for (final o in open)
-            if (!ids.contains(o.sourceId) &&
-                o.alertAt.isBefore(start) &&
-                !o.alertAt.isBefore(day))
-              o,
-        ]..sort((a, b) => a.alertAt.compareTo(b.alertAt)),
-      ),
-    );
-  }
-  return out;
+  return [
+    for (final group in byMoment(due, (o) => o.alertAt, window: window))
+      DoseMoment(group, missed: _missedBefore(group, open)),
+  ];
+}
+
+List<Occurrence> _missedBefore(List<Occurrence> group, List<Occurrence> open) {
+  final ids = {for (final d in group) d.sourceId};
+  final start = group.first.alertAt;
+  final day = DateTime(start.year, start.month, start.day);
+  return [
+    for (final o in open)
+      if (!ids.contains(o.sourceId) &&
+          o.alertAt.isBefore(start) &&
+          !o.alertAt.isBefore(day))
+        o,
+  ]..sort((a, b) => a.alertAt.compareTo(b.alertAt));
 }
 
 /// Keeps the phone's dose alarms in step with `medicine_logs`, the only dose
@@ -94,24 +88,12 @@ class DoseAlarmSync {
       db,
       enabled: n.areNotificationsEnabled,
       pending: n.pendingIds,
-      schedule: (m) => m.doses.length == 1 && m.missed.isEmpty && m.nudge == 0
-          ? n.scheduleMedicineReminderChecked(
-              id: alarmId(m.first.sourceId),
-              medicineName: m.first.title,
-              dosage: m.first.detail,
-              instructions: m.first.note,
-              scheduledAt: m.at,
-              logId: m.first.sourceId,
-            )
-          : n.scheduleMedicineReminderChecked(
-              id: momentId(m),
-              medicineName: momentTitle(m),
-              dosage: '',
-              instructions: momentBody(m),
-              scheduledAt: m.at,
-              logId: m.first.sourceId,
-              logIds: m.logIds,
-            ),
+      schedule: (m) => n.scheduleMedicineReminderChecked(
+        id: momentId(m),
+        copy: doseCopy(m),
+        scheduledAt: m.at,
+        logIds: m.logIds,
+      ),
       cancel: n.cancelChecked,
       prefs: SharedPreferences.getInstance,
     );
@@ -230,7 +212,9 @@ class DoseAlarmSync {
     await store.setString(_key, jsonEncode(next));
   }
 
+  // "v2": alerts set by older versions sit on channels that are gone.
   static String _signature(DoseMoment m) => [
+    'v2',
     'n${m.nudge}',
     for (final o in m.doses)
       [o.alertAt.millisecondsSinceEpoch, o.title, o.detail, o.note].join('|'),
@@ -238,35 +222,13 @@ class DoseAlarmSync {
   ].join(';');
 }
 
-String _clock(DateTime t) => DateFormat('h:mm a').format(t).toLowerCase();
-
-/// "3 medicines now" (or the one dose's name when it carries what was
-/// missed).
-String momentTitle(DoseMoment m) => m.nudge > 0
-    ? (m.doses.length == 1
-          ? 'Still not taken: ${m.first.title}'
-          : 'Still not taken: ${m.doses.length} medicines')
-    : m.doses.length == 1
-    ? (m.first.detail.trim().isEmpty
-          ? m.first.title
-          : '${m.first.title} · ${m.first.detail}')
-    : '${m.doses.length} medicines now';
-
-/// One line per dose ("Dolo 1 tablet", "Iron 1 tablet") then
-/// "Still open: Zinc 9:00 am". Several lines show as a list in the
-/// notification, one dose per row.
-String momentBody(DoseMoment m) {
-  final now = m.doses.length == 1
-      ? (m.first.note.trim().isEmpty ? 'Due now' : m.first.note.trim())
-      : [
-          for (final d in m.doses)
-            d.detail.trim().isEmpty ? d.title : '${d.title} · ${d.detail}',
-        ].join('\n');
-  final from = m.nudge > 0 ? 'From ${_clock(m.first.alertAt)} · ' : '';
-  if (m.missed.isEmpty) return '$from$now';
-  final missed = [
-    for (final o in m.missed.take(3)) '${o.title} ${_clock(o.at)}',
-    if (m.missed.length > 3) '+${m.missed.length - 3} more',
-  ].join(', ');
-  return '$from$now\nStill open: $missed';
-}
+/// "3 medicines now" with a line per dose, and what is still open from
+/// earlier that day.
+NotificationCopy doseCopy(DoseMoment m) => notificationCopyFor(
+  m.nudge > 0 ? NotifyKind.doseAgain : NotifyKind.dose,
+  [
+    for (final d in m.doses)
+      NotifyItem(d.title, detail: d.detail, note: d.note, at: m.first.alertAt),
+  ],
+  alsoOpen: [for (final o in m.missed) NotifyItem(o.title, at: o.at)],
+);

@@ -63,7 +63,6 @@ void main() {
         expect(actions.map((a) => (a as Map)['id']).toList(), [
           'home_done',
           'home_later',
-          'home_skip',
         ]);
         expect(
           actions.every((a) => (a as Map)['showsUserInterface'] == true),
