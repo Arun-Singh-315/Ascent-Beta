@@ -20,21 +20,15 @@ import 'reminder_alarm_bridge.dart';
 import 'schedule_memo.dart';
 import '../../app/theme/calm_blue_palette.dart';
 
-/// Top-level background notification response callback required by flutter_local_notifications.
+/// A notification button tapped while Ascent is not in front (Android runs
+/// this in a background isolate). The running app does it when there is
+/// one, without opening; otherwise it is done right here.
 @pragma('vm:entry-point')
-void notificationTapBackground(NotificationResponse notificationResponse) {
-  // If an action button was tapped in the background with showsUserInterface: false,
-  // relay it to the main running isolate via IsolateNameServer port so Riverpod notifiers
-  // execute silently in memory without opening the app or causing screen flicker.
-  final port = IsolateNameServer.lookupPortByName(
-    NotificationService.isolatePortName,
-  );
-  if (port != null) {
-    port.send({
-      'actionId': notificationResponse.actionId,
-      'payload': notificationResponse.payload,
-    });
-  } else if (isPlanAction(notificationResponse.actionId ?? '')) {
+Future<void> notificationTapBackground(
+  NotificationResponse notificationResponse,
+) async {
+  if (await NotificationService.handToApp(notificationResponse)) return;
+  if (isPlanAction(notificationResponse.actionId ?? '')) {
     // Ascent is closed: move the plan right here.
     applyPlanActionWhileClosed(
       notificationResponse.actionId!,
@@ -307,12 +301,65 @@ class NotificationService {
     void Function(String actionId, String? payload) handler,
   ) {
     onNotificationAction = handler;
+    _listenForActions();
     if (_pendingActionId != null) {
       final actionId = _pendingActionId!;
       final payload = _pendingActionPayload;
       _pendingActionId = null;
       _pendingActionPayload = null;
       handler(actionId, payload);
+    }
+  }
+
+  /// How long the app may take to say it has a tapped button.
+  static const _handOver = Duration(seconds: 2);
+
+  /// Takes button taps from [notificationTapBackground]. Only the app
+  /// itself does: a background isolate has no handler to run them.
+  static void _listenForActions() {
+    if (_actionReceivePort != null) return;
+    final port = _actionReceivePort = ReceivePort();
+    IsolateNameServer.removePortNameMapping(isolatePortName);
+    IsolateNameServer.registerPortWithName(port.sendPort, isolatePortName);
+    port.listen((message) {
+      if (message case {
+        'actionId': final String actionId,
+        'payload': final String? payload,
+        'reply': final SendPort reply,
+        'until': final int until,
+      }) {
+        // Too late: it is being done in the background.
+        if (DateTime.now().millisecondsSinceEpoch > until) return;
+        reply.send(true);
+        onNotificationAction?.call(actionId, payload);
+      }
+    });
+  }
+
+  /// Gives a tapped button to the running app. False when there is none, or
+  /// it is gone and only its name is left (Ascent swiped from recents).
+  static Future<bool> handToApp(NotificationResponse response) async {
+    final app = IsolateNameServer.lookupPortByName(isolatePortName);
+    final actionId = response.actionId;
+    if (app == null || actionId == null || actionId.isEmpty) return false;
+    final reply = ReceivePort();
+    try {
+      app.send({
+        'actionId': actionId,
+        'payload': response.payload,
+        'reply': reply.sendPort,
+        // Earlier than the wait ends, so a tap is never done twice.
+        'until': DateTime.now().add(_handOver * 0.75).millisecondsSinceEpoch,
+      });
+      await reply.first.timeout(_handOver);
+      return true;
+    } on TimeoutException {
+      if (IsolateNameServer.lookupPortByName(isolatePortName) == app) {
+        IsolateNameServer.removePortNameMapping(isolatePortName);
+      }
+      return false;
+    } finally {
+      reply.close();
     }
   }
 
@@ -454,30 +501,6 @@ class NotificationService {
         },
         onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
       );
-
-      // Register cross-isolate communication port so background actions dispatch silently
-      if (_actionReceivePort == null) {
-        _actionReceivePort = ReceivePort();
-        IsolateNameServer.removePortNameMapping(isolatePortName);
-        IsolateNameServer.registerPortWithName(
-          _actionReceivePort!.sendPort,
-          isolatePortName,
-        );
-        _actionReceivePort!.listen((dynamic message) {
-          if (message is Map) {
-            final actionId = message['actionId'] as String?;
-            final payload = message['payload'] as String?;
-            if (actionId != null && actionId.isNotEmpty) {
-              if (onNotificationAction != null) {
-                onNotificationAction!(actionId, payload);
-              } else {
-                _pendingActionId = actionId;
-                _pendingActionPayload = payload;
-              }
-            }
-          }
-        });
-      }
 
       // Create Android Notification Channels
       final androidImpl = _plugin
