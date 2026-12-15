@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
 import 'theme/ascent_scroll_behavior.dart';
+import 'theme/page_shades.dart';
 import '../core/providers/settings_provider.dart';
 import '../core/providers/appearance_provider.dart';
 import '../core/services/haptics.dart';
@@ -52,10 +53,13 @@ class AscentApp extends ConsumerWidget {
 
       // Router
       routerConfig: ascentRouter,
-      builder: (context, child) => _Appearance(
-        prefs: look,
-        child: WorkspaceLifecycle(
-          child: AppLockGate(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => PageShadeScope(
+        shade: look.shade,
+        child: _Appearance(
+          prefs: look,
+          child: WorkspaceLifecycle(
+            child: AppLockGate(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
     );

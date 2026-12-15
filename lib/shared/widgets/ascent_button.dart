@@ -326,13 +326,17 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
         width: AscentDimensions.controlOutlineWidth,
       );
     } else if (isGhost) {
-      // Soft: a light action-tint pill, so a tappable word always looks like
-      // a button (never bare text). Link ink keeps dark-mode contrast.
-      final base = context.tokens.actionTint;
-      bg = _pressed
-          ? Color.alphaBlend(g.ink.withValues(alpha: 0.06), base)
-          : base;
+      // Anything tappable looks like a button (Arun's call, 15 Dec 2026): a
+      // transparent pill with a clear 1 px action-coloured border, so a word
+      // that does something never reads as plain text. Pressed, it fills
+      // with the soft action tint.
+      final t = context.tokens;
+      bg = _pressed ? t.actionTint : Colors.transparent;
       fg = g.actionInk;
+      border = Border.all(
+        color: t.action.withValues(alpha: 0.45),
+        width: AscentDimensions.controlOutlineWidth,
+      );
     } else {
       // isIcon: a faint circle behind the glyph so it reads as a button.
       final base = g.ink.withValues(alpha: 0.06);
@@ -393,7 +397,9 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
         ),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(AscentDimensions.radiusMd),
+          borderRadius: BorderRadius.circular(
+            isGhost ? AscentDimensions.radiusFull : AscentDimensions.radiusMd,
+          ),
           border: border,
         ),
         padding: EdgeInsets.symmetric(
