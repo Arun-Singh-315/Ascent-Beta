@@ -6,7 +6,7 @@ import 'package:ascent/core/providers/time_tracking_provider.dart';
 import 'package:ascent/core/streak/study_streak_provider.dart';
 import 'package:ascent/features/home/home_screen.dart';
 import 'package:ascent/features/home/widgets/day_one_tutorial_card.dart';
-import 'package:ascent/features/home/widgets/welcome_back_banner.dart';
+import 'package:ascent/features/home/widgets/welcome_back_card.dart';
 import 'package:ascent/features/settings/settings_screen.dart';
 import 'package:ascent/shared/widgets/feature_guide.dart';
 import 'package:drift/drift.dart' as drift;
@@ -168,7 +168,7 @@ void main() {
     );
 
     testWidgets(
-      '3. Launch with 3+ days away: WelcomeBackBanner appears at top 96 and auto-dismisses',
+      '3. Launch after days away: the welcome back card sits in the list, never floating',
       (tester) async {
         await tester.pumpWidget(
           buildApp(
@@ -180,27 +180,20 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        // Banner should appear
-        expect(find.byType(WelcomeBackBanner), findsOneWidget);
-
-        // Verify positioned top is 96 (below header controls)
-        final positioned = tester.widget<Positioned>(
-          find
-              .ancestor(
-                of: find.byType(WelcomeBackBanner),
-                matching: find.byType(Positioned),
-              )
-              .first,
+        // The card is part of Home's list (it never floats over it) and,
+        // with nothing missed, draws nothing.
+        expect(find.byType(WelcomeBackCard), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.byType(WelcomeBackCard),
+            matching: find.byKey(const ValueKey('home_scroll')),
+          ),
+          findsOneWidget,
         );
-        expect(positioned.top, equals(96));
+        expect(find.textContaining('things waiting'), findsNothing);
 
-        // Advance by 3 seconds to fire timer, then 300ms to complete reverse animation
-        await tester.pump(const Duration(seconds: 3));
-        await tester.pump(const Duration(milliseconds: 350));
-        await tester.pump();
-
-        expect(find.byType(WelcomeBackBanner), findsNothing);
-
+        // Let Home's start-up timers finish before tearing down.
+        await tester.pump(const Duration(milliseconds: 400));
         await unmount(tester);
       },
     );
