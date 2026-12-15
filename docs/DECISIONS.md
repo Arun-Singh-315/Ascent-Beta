@@ -6,7 +6,7 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
-- **15 Dec — The look is picked in Design Lab.** Arun tries card shapes, borders, lift and top-card colours on his phone (Make it yours › Design Lab, not in release builds) and sees them on Home at once. Until he picks, cards stay as they were: radius 24, full border. His pick becomes `LookRecipe.standard` and the lab goes.
+- **15 Dec — The look is “V2 plan”.** Arun picked it in Design Lab on his phone: radius 22, a light border (40%), a soft two-layer lift and the steel-blue top card. It is now `LookRecipe.standard`. Design Lab stays in test builds for trying later changes; release builds leave it out.
 - **15 Dec — Calmer notifications.** Short facts, no emoji or pep talk, several items as a list, and one medicine follow-up at 20 minutes instead of two (#189).
 
 - **15 Dec — Arun's request wins over old rules.** The 48 KB constitution was split: `CLAUDE.md` keeps only guardrails, engineering basics and workflow; the look moved to `DESIGN_SYSTEM.md`, product behaviour to `PRODUCT.md`, and his calls to this page. No design change is refused because an older note says "never".

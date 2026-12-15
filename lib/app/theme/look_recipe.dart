@@ -29,13 +29,13 @@ enum HeroTone {
 }
 
 /// How Ascent's cards are drawn: one set of numbers behind every Home
-/// card and the hero card. Design Lab changes them live so the look can be
-/// chosen on the phone; the chosen numbers then become [standard].
+/// card and the hero card. [standard] is the look Arun picked on his phone
+/// (15 Dec 2026). Design Lab tries other numbers live.
 class LookRecipe {
   const LookRecipe({
-    this.radius = 24,
-    this.edge = 1,
-    this.shadow = .3,
+    this.radius = 22,
+    this.edge = .4,
+    this.shadow = .8,
     this.hero = HeroTone.steel,
   });
 
@@ -53,8 +53,8 @@ class LookRecipe {
 
   /// Ready-made looks to start from.
   static const presets = {
-    'Today': standard,
-    'V2 plan': LookRecipe(radius: 22, edge: .4, shadow: .8),
+    'Standard': standard,
+    'Before V2': LookRecipe(radius: 24, edge: 1, shadow: .3),
     'Floating': LookRecipe(
       radius: 28,
       edge: 0,

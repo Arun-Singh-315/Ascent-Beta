@@ -107,7 +107,7 @@ void main() {
                     as BoxDecoration)
                 .borderRadius!
             as BorderRadius;
-    expect(hero().topLeft.x, 24);
+    expect(hero().topLeft.x, 22);
     await t.tap(find.byKey(const ValueKey('lab_preset_Crisp')));
     await t.pump();
     expect(hero().topLeft.x, 16);
