@@ -1,13 +1,12 @@
 import '../../core/services/haptics.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
-import '../../shared/widgets/ascent_snack_bar.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'water_alert_card.dart';
 import 'water_charts.dart';
+import 'water_history_screen.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/color_tokens.dart';
@@ -469,20 +468,8 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                                     color: context.textMuted,
                                   ),
                                   tooltip: 'Delete Log',
-                                  onPressed: () async {
-                                    AscentHaptics.lightImpact();
-                                    final dao = ref.read(waterDaoProvider);
-                                    await dao.deleteWater(log.id);
-                                    if (!context.mounted) return;
-                                    AscentSnackBar.undo(
-                                      context,
-                                      message: '${log.amountMl} ml removed',
-                                      onUndo: () => dao.addWaterForDate(
-                                        log.amountMl,
-                                        log.timestamp,
-                                      ),
-                                    );
-                                  },
+                                  onPressed: () =>
+                                      deleteDrink(context, ref, log),
                                 ),
                               ],
                             ),
@@ -526,8 +513,12 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                             label: 'Full history',
                             icon: AppIcons.history,
                             compact: true,
-                            onPressed: () =>
-                                context.push('/history?module=hydration'),
+                            key: const ValueKey('water_full_history'),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const WaterHistoryScreen(),
+                              ),
+                            ),
                           ),
                         ),
                       ),

@@ -425,6 +425,7 @@ void main() {
 
         await tester.tap(find.text('Swiggy'));
         await settle(tester);
+        expect(find.byKey(const ValueKey('money_payment')), findsOneWidget);
         await tester.tap(find.text('Change category'));
         await settle(tester);
         await tester.scrollUntilVisible(

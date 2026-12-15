@@ -88,9 +88,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Rollup header "Today" and "2 events"
+      // Rollup header "Today · 2"
       expect(find.text('Today'), findsOneWidget);
-      expect(find.text('2 events'), findsOneWidget);
+      expect(find.text('Today · 2'), findsOneWidget);
 
       // Event titles exist within the ledger
       expect(find.text('Morning Yoga'), findsOneWidget);
