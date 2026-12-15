@@ -605,7 +605,7 @@ class _MedicinePanel extends ConsumerWidget {
 }
 
 /// One medicine moment: "9:00 am  Heart · 3" with a tick once it is all
-/// taken, a Take button while it is due, or a quiet "Later".
+/// taken, a Take button while it is due, or a Later button that opens it.
 class _MomentLine extends StatelessWidget {
   const _MomentLine({
     super.key,
@@ -681,11 +681,14 @@ class _MomentLine extends StatelessWidget {
               onPressed: () => onTake(due),
             )
           else
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Text(
-                'Later',
-                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+            // Not due yet: still a button (Arun's call, 15 Dec 2026), which
+            // opens this moment on the Medicine screen.
+            AscentSmallButton.ghost(
+              key: ValueKey('home_medicine_later_$slot'),
+              label: 'Later',
+              semanticLabel: 'Later: $summary at $time. Open in Medicine',
+              onPressed: () => context.open(
+                '/medicine?logIds=${logs.map((l) => l.id).join(',')}&logId=${logs.first.id}',
               ),
             ),
         ],

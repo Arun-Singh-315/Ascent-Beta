@@ -322,7 +322,7 @@ abstract final class CalmBluePalette {
     Color(0xFFF7F9FC),
     Color(0xFFF0F4F9),
   ];
-  static const homeCardEdge = Color(0xFFE1E7EF);
+  static const homeCardEdge = Color(0xFFD3DCE6);
   // The top card is blue (the user's call, Dec 2026): steel blue by day,
   // a deep night blue in dark mode, with the logo's peak drawn faintly in
   // its corner.

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/buddy_palette.dart';
 import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/glass_theme.dart';
+import '../../app/theme/page_shades.dart';
 
 /// Which screen a backdrop belongs to. Each has its own colours and doodle.
 enum BackdropTone {
@@ -20,11 +21,12 @@ enum BackdropTone {
   buddy,
 }
 
-/// A soft gradient backdrop with two faint colour clouds and, for Mind and
-/// Things,
-/// a chat-wallpaper doodle of small faint glyphs. Still (no
-/// animation), so it costs nothing while scrolling and never sits behind
-/// text loudly.
+/// The page background. In light mode every screen but Buddy wears the
+/// white shade the person picked in Make it yours (Arun's call, 15 Dec
+/// 2026): a soft top-to-bottom gradient with nothing loud behind the text,
+/// plus the faint doodle on Mind and Things. Dark mode and Buddy keep their
+/// own gradient with two faint colour clouds. Still (no animation), so it
+/// costs nothing while scrolling.
 class AscentBackdrop extends StatelessWidget {
   const AscentBackdrop({
     super.key,
@@ -40,8 +42,17 @@ class AscentBackdrop extends StatelessWidget {
 
   /// The colour at the bottom edge of [tone]'s backdrop, so a docked input
   /// can fade into the screen instead of sitting on a slab of its own.
-  static Color bottomOf(BuildContext context, BackdropTone tone) =>
-      _colors(tone, context.glass.isDark).last;
+  static Color bottomOf(BuildContext context, BackdropTone tone) {
+    final dark = context.glass.isDark;
+    if (_shaded(tone, dark)) {
+      return PageShadeScope.of(context).bottom;
+    }
+    return _colors(tone, dark).last;
+  }
+
+  /// Whether [tone] wears the person's chosen white shade.
+  static bool _shaded(BackdropTone tone, bool dark) =>
+      !dark && tone != BackdropTone.buddy;
 
   static List<Color> _colors(BackdropTone tone, bool dark) => switch (tone) {
     BackdropTone.home =>
@@ -67,7 +78,10 @@ class AscentBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = context.glass.isDark;
-    final colors = _colors(tone, dark);
+    final shaded = _shaded(tone, dark);
+    final colors = shaded
+        ? PageShadeScope.of(context).colors
+        : _colors(tone, dark);
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -77,7 +91,7 @@ class AscentBackdrop extends StatelessWidget {
         ),
       ),
       child: CustomPaint(
-        painter: _BackdropPainter(dark: dark, tone: tone),
+        painter: _BackdropPainter(dark: dark, tone: tone, shaded: shaded),
         child: child,
       ),
     );
@@ -85,9 +99,17 @@ class AscentBackdrop extends StatelessWidget {
 }
 
 class _BackdropPainter extends CustomPainter {
-  _BackdropPainter({required this.dark, required this.tone});
+  _BackdropPainter({
+    required this.dark,
+    required this.tone,
+    this.shaded = false,
+  });
   final bool dark;
   final BackdropTone tone;
+
+  /// A chosen white shade: no colour clouds, only the doodle where it
+  /// belongs.
+  final bool shaded;
 
   static const _mindGlyphs = [
     AppIcons.lightbulbOutline,
@@ -128,6 +150,10 @@ class _BackdropPainter extends CustomPainter {
       );
     }
 
+    if (shaded) {
+      _doodle(canvas, size);
+      return;
+    }
     final w = size.width, h = size.height;
     final a = dark ? .10 : .26;
     // Buddy: a soft sky room. Sky light from the top, a breath of mint on
@@ -244,9 +270,13 @@ class _BackdropPainter extends CustomPainter {
     };
     cloud(cloudA, Offset(w * .9, h * .1), w * .8, a);
     cloud(cloudB, Offset(w * .05, h * .6), w * .7, a * .8);
+    _doodle(canvas, size);
+  }
 
-    // Only Mind and Things wear the doodle; Riya and the rest stay plain.
+  /// The faint glyph wallpaper. Only Mind and Things wear it.
+  void _doodle(Canvas canvas, Size size) {
     if (tone != BackdropTone.mind && tone != BackdropTone.things) return;
+    final w = size.width, h = size.height;
     final ink = switch (tone) {
       BackdropTone.mind =>
         dark ? CalmBluePalette.mindDoodleDark : CalmBluePalette.mindDoodleLight,
@@ -289,5 +319,5 @@ class _BackdropPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BackdropPainter old) =>
-      old.dark != dark || old.tone != tone;
+      old.dark != dark || old.tone != tone || old.shaded != shaded;
 }

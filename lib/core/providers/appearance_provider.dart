@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/page_shades.dart';
 import 'settings_provider.dart';
+
+export '../../app/theme/page_shades.dart' show PageShade;
 
 /// How big text is, on top of the phone's own text size.
 enum TextSizeChoice {
@@ -72,8 +75,8 @@ enum HomeDensity {
   final double gap;
 }
 
-/// Everything a person can choose about how Ascent looks and feels. Colours
-/// stay Calm Blue (docs/DESIGN_SYSTEM.md §3.1); these change size, room, motion and touch.
+/// Everything a person can choose about how Ascent looks and feels: the
+/// page's white shade, size, room, motion and touch.
 class AppearancePrefs {
   const AppearancePrefs({
     this.textSize = TextSizeChoice.standard,
@@ -82,6 +85,7 @@ class AppearancePrefs {
     this.thoughtFont = ThoughtFont.clean,
     this.startScreen = StartScreen.home,
     this.density = HomeDensity.balanced,
+    this.shade = PageShade.pearl,
   });
 
   final TextSizeChoice textSize;
@@ -90,6 +94,9 @@ class AppearancePrefs {
   final ThoughtFont thoughtFont;
   final StartScreen startScreen;
   final HomeDensity density;
+
+  /// The page background in light mode.
+  final PageShade shade;
 
   bool get isDefault => mapEquals(toJson(), const AppearancePrefs().toJson());
 
@@ -100,6 +107,7 @@ class AppearancePrefs {
     ThoughtFont? thoughtFont,
     StartScreen? startScreen,
     HomeDensity? density,
+    PageShade? shade,
   }) => AppearancePrefs(
     textSize: textSize ?? this.textSize,
     motion: motion ?? this.motion,
@@ -107,6 +115,7 @@ class AppearancePrefs {
     thoughtFont: thoughtFont ?? this.thoughtFont,
     startScreen: startScreen ?? this.startScreen,
     density: density ?? this.density,
+    shade: shade ?? this.shade,
   );
 
   Map<String, String> toJson() => {
@@ -116,6 +125,7 @@ class AppearancePrefs {
     'thoughtFont': thoughtFont.name,
     'startScreen': startScreen.name,
     'density': density.name,
+    'shade': shade.name,
   };
 
   static T _pick<T extends Enum>(List<T> values, Object? name, T fallback) =>
@@ -139,6 +149,7 @@ class AppearancePrefs {
         d.startScreen,
       ),
       density: _pick(HomeDensity.values, json['density'], d.density),
+      shade: _pick(PageShade.values, json['shade'], d.shade),
     );
   }
 }

@@ -14,8 +14,8 @@ enum AscentSmallButtonStyle {
   /// A 1 pt edge, no fill: neutral actions next to the main one.
   plain,
 
-  /// Soft: a light action-tint pill with the action-coloured label
-  /// ("Select", "Move to today"). Never bare text.
+  /// Outline: a transparent pill with an action-coloured edge and label
+  /// ("Later", "Select", "Move to today"). Never bare text.
   ghost,
 
   /// On a dark navy surface: white fill, navy label (the main action).
@@ -110,10 +110,12 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
         widget.color ?? t.label,
         t.separator,
       ),
+      // A transparent pill with a clear action-coloured edge (Arun's call,
+      // 15 Dec 2026: anything tappable looks like a button).
       AscentSmallButtonStyle.ghost => (
-        t.actionTint,
+        Colors.transparent,
         widget.color ?? t.action,
-        t.actionTint,
+        (widget.color ?? t.action).withValues(alpha: .45),
       ),
       AscentSmallButtonStyle.inverse => (t.onAction, t.actionFill, t.onAction),
       AscentSmallButtonStyle.inverseQuiet => (

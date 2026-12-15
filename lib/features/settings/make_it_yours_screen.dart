@@ -19,9 +19,9 @@ import '../../shared/widgets/undo_snackbar.dart';
 import '../home/v7/home_region.dart';
 
 /// Make it yours: how Ascent looks and feels, with a live preview at the
-/// top that changes the moment a choice is tapped. Colours stay Calm Blue;
-/// the choices are light or dark, text size, room, writing, motion, touch
-/// and where Ascent opens.
+/// top that changes the moment a choice is tapped. The choices are light or
+/// dark, the page's white shade, text size, room, writing, motion, touch and
+/// where Ascent opens.
 class MakeItYoursScreen extends ConsumerWidget {
   const MakeItYoursScreen({super.key});
 
@@ -60,6 +60,10 @@ class MakeItYoursScreen extends ConsumerWidget {
             },
             onChanged: (v) =>
                 ref.read(themeModeProvider.notifier).setThemeMode(v),
+          ),
+          _ShadeChoice(
+            selected: look.shade,
+            onChanged: (v) => notifier.update((a) => a.copyWith(shade: v)),
           ),
           _Choice<TextSizeChoice>(
             id: 'text_size',
@@ -222,6 +226,102 @@ class _Choice<T> extends StatelessWidget {
               key: ValueKey(helper),
               style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The page background, picked by hand from five white shades. Each swatch
+/// shows its own gradient; the chosen one carries a ring and a tick.
+class _ShadeChoice extends StatelessWidget {
+  const _ShadeChoice({required this.selected, required this.onChanged});
+
+  final PageShade selected;
+  final ValueChanged<PageShade> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.s20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Background',
+            style: AscentTextStyles.label.copyWith(color: t.label),
+          ),
+          const SizedBox(height: AppSpace.s8),
+          Row(
+            key: const ValueKey('make_it_yours_shade'),
+            children: [
+              for (final shade in PageShade.values)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: shade == selected,
+                    label: '${shade.label} background',
+                    child: GestureDetector(
+                      key: ValueKey('make_it_yours_shade_${shade.name}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        AscentHaptics.selectionClick();
+                        onChanged(shade);
+                      },
+                      child: Column(
+                        children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: AppSpace.s40,
+                            height: AppSpace.s40,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: shade.colors,
+                              ),
+                              border: Border.all(
+                                color: shade == selected
+                                    ? t.action
+                                    : PageShade.cardBorder,
+                                width: shade == selected
+                                    ? AppSpace.s2
+                                    : AppSpace.s1,
+                              ),
+                            ),
+                            child: shade == selected
+                                ? Icon(
+                                    AppIcons.check,
+                                    size: AppSpace.s18,
+                                    color: t.action,
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(height: AppSpace.s6),
+                          Text(
+                            shade.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AscentTextStyles.meta.copyWith(
+                              color: shade == selected
+                                  ? t.label
+                                  : t.labelTertiary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.s6),
+          Text(
+            '${selected.feel}. Light mode only.',
+            style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
           ),
         ],
       ),
