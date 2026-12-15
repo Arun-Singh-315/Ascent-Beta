@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/color_tokens.dart';
 import 'ascent_button.dart';
 
-/// A tappable example shown under an [EmptyState] (CLAUDE.md §6.1).
+/// A tappable example shown under an [EmptyState] (docs/DESIGN_SYSTEM.md §6.1).
 ///
 /// Tapping a starter should create a real, editable item straight away
 /// (with Undo), so the user sees value without typing.
@@ -22,7 +22,7 @@ class EmptyStarter {
 
 /// The single empty-state component for every empty list, section or screen.
 ///
-/// Anatomy (CLAUDE.md §6.1): tinted icon tile → inviting title → value
+/// Anatomy (docs/DESIGN_SYSTEM.md §6.1): tinted icon tile → inviting title → value
 /// message → one filled primary action → up to three starter chips.
 /// Use [EmptyState.inline] inside Home cards and other compact sections.
 class EmptyState extends StatelessWidget {

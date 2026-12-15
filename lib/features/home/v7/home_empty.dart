@@ -8,7 +8,7 @@ import '../../../shared/widgets/ascent_small_button.dart';
 /// A tap-to-try example under an empty card ("Call mom", "Walk 20 minutes").
 typedef HomeStarter = ({String label, VoidCallback onTap});
 
-/// How a Home card looks before there's anything in it (CLAUDE.md §6.1):
+/// How a Home card looks before there's anything in it (docs/DESIGN_SYSTEM.md §6.1):
 /// centred, never a lonely line at the left. A quiet outline icon, what
 /// will live here, up to three examples that create real items, and one
 /// clear button. The why is kept short for screen readers only (the

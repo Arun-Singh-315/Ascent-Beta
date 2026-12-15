@@ -243,7 +243,7 @@ void main() {
         expect(dismissibleFinder, findsOneWidget);
 
         final dismissible = tester.widget<AscentDismissible>(dismissibleFinder);
-        // Right completes, left moves or deletes (CLAUDE.md §5.2).
+        // Right completes, left moves or deletes (docs/PRODUCT.md §5.2).
         expect(dismissible.direction, DismissDirection.horizontal);
 
         // Perform swipe left

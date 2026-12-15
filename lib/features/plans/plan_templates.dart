@@ -72,7 +72,7 @@ class PlanTemplate {
   final int weeks;
 }
 
-/// Starter plans (CLAUDE.md §1.7: starters that create real, editable items).
+/// Starter plans (docs/PRODUCT.md §1.7: starters that create real, editable items).
 const planTemplates = <PlanTemplate>[
   PlanTemplate(
     id: 'study',

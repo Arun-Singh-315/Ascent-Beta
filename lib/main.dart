@@ -67,7 +67,7 @@ Future<void> main() async {
   }
   await touchLastOpened(prefs);
 
-  // Online features (CLAUDE.md §7) exist only when a Supabase project is
+  // Online features (docs/PRODUCT.md §7) exist only when a Supabase project is
   // configured at build time; otherwise the app is fully offline.
   CloudGateway cloud = const OfflineCloudGateway();
   const cloudConfig = CloudConfig.fromEnvironment;

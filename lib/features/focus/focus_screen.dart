@@ -267,7 +267,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     final t = context.tokens;
     final things =
         (ref.watch(_todayTasksProvider(_today)).value ?? const <Task>[])
-            // Doses are taken, not focused on (CLAUDE.md §2.11).
+            // Doses are taken, not focused on (CLAUDE.md).
             .where(
               (x) =>
                   x.actualCompletedDate == null &&

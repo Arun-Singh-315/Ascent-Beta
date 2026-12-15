@@ -71,7 +71,7 @@ class SharedControlColors {
       isDark ? disabledFgDark : disabledFgLight;
 }
 
-/// Pillar tints (CLAUDE.md §3.1): small icon tiles, charts and header accents
+/// Pillar tints (docs/DESIGN_SYSTEM.md §3.1): small icon tiles, charts and header accents
 /// only — never full-screen fills.
 class PillarTints {
   PillarTints._();

@@ -5,7 +5,7 @@ import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/text_styles.dart';
 import 'ascent_card.dart';
 
-/// The inset grouped list (CLAUDE.md §3.3): many rows in one rounded card,
+/// The inset grouped list (docs/DESIGN_SYSTEM.md §3.3): many rows in one rounded card,
 /// split by hairlines that start after the leading tile. Use it for any
 /// list of user data, so a screen shows many items at once instead of one
 /// tall card each.

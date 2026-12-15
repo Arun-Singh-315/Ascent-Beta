@@ -2,7 +2,7 @@ import 'dart:math';
 
 final _random = Random.secure();
 
-/// A random version-4 UUID, for sync-ready keys (CLAUDE.md §7).
+/// A random version-4 UUID, for sync-ready keys (docs/PRODUCT.md §7).
 String newUuid() {
   final b = List<int>.generate(16, (_) => _random.nextInt(256));
   b[6] = (b[6] & 0x0f) | 0x40;

@@ -197,9 +197,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    const outDir =
-        '/home/arunsinghvisen/.gemini/antigravity/brain/c4562752-ff66-4729-a56a-7b6c5dbf97f2';
-    Directory(outDir).createSync(recursive: true);
+    // A render photo for looking at, not a check: written to the system
+    // temp folder so it runs anywhere (CI included).
+    final outDir = Directory.systemTemp.createTempSync('ascent_home_photo').path;
 
     for (final isDark in [false, true]) {
       final repaintKey = GlobalKey();

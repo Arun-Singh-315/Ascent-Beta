@@ -21,7 +21,7 @@ import '../../shared/widgets/ascent_snack_bar.dart';
 
 /// "Cloud" on the Backup screen: sign in with an emailed code, keep
 /// password-protected backups in your own private folder, restore on any
-/// phone. Shown only when this build has a cloud project (CLAUDE.md §7).
+/// phone. Shown only when this build has a cloud project (docs/PRODUCT.md §7).
 class CloudBackupSection extends ConsumerStatefulWidget {
   const CloudBackupSection({super.key, required this.onRestore});
 

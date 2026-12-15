@@ -276,7 +276,7 @@ class VisitPrompt {
   final int photos;
 }
 
-/// The one write path for Travel (CLAUDE.md §7).
+/// The one write path for Travel (docs/PRODUCT.md §7).
 class TravelService {
   TravelService(this.db, {DateTime Function()? clock})
     : clock = clock ?? DateTime.now;

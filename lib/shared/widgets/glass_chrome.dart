@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_theme.dart';
 
-/// iOS-style glass for persistent chrome only (CLAUDE.md §3.4): the tab bar,
+/// iOS-style glass for persistent chrome only (docs/DESIGN_SYSTEM.md §3.4): the tab bar,
 /// docked composers, the running-session bar and chips over the header sky.
 ///
 /// * Real blur (24) with a tinted fill strong enough that text on it stays

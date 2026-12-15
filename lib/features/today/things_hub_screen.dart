@@ -48,7 +48,7 @@ bool _same(DateTime a, DateTime b) =>
 final _time = DateFormat('h:mm a');
 final _dueDay = DateFormat('d MMM');
 
-/// The planning hero (CLAUDE.md §5.2), kept simple: a strip of days and one
+/// The planning hero (docs/PRODUCT.md §5.2), kept simple: a strip of days and one
 /// list for the chosen day with everything that has a time (to-dos, timed
 /// activities, medicine, reminders) in time order, a Now line, "any time"
 /// things after it, and one add bar. Someday (no date) and Routines are a

@@ -1,6 +1,6 @@
 # Plan: calendar shortcut, Things view, new logo, onboarding, then Gmail + WhatsApp
 
-Temporary plan (CLAUDE.md §9): delete when shipped.
+Temporary plan (CLAUDE.md (workflow)): delete when shipped.
 
 ---
 
@@ -58,7 +58,7 @@ Professional, animated, with graphics. You swipe between screens and also have b
 
 **Graphics:** drawn in code (vector), so there are no large image files and they work in light and dark.
 
-**Rule change:** CLAUDE.md §1.2 currently says "asks only for a first name (optional)… never block entry". I'll update it to "name and birthday are required at onboarding; everything else optional", so the rules match what you asked for.
+**Rule change:** docs/PRODUCT.md §1.2 currently says "asks only for a first name (optional)… never block entry". I'll update it to "name and birthday are required at onboarding; everything else optional", so the rules match what you asked for.
 
 ## 5. Then: Gmail and WhatsApp (scoped, done after 1–4)
 

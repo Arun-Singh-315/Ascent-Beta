@@ -8,7 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 /// Text('Hello', style: AscentTextStyles.row.copyWith(color: context.tokens.label))
 /// ```
 ///
-/// Fonts (CLAUDE.md §3.2), bundled in `assets/fonts` so they work offline:
+/// Fonts (docs/DESIGN_SYSTEM.md §3.2), bundled in `assets/fonts` so they work offline:
 /// - **Headings and numbers** → Inter Tight
 /// - **Text, rows and thoughts** → Inter
 /// - **Code** → JetBrains Mono
@@ -407,7 +407,7 @@ class AscentTextStyles {
   );
 
   /// Title 21 / 27 · 700 (Plus Jakarta Sans) — Crisp geometric section heading
-  /// Home section headings: Title 3, DM Sans 20/600 (CLAUDE.md §3.2).
+  /// Home section headings: Title 3, DM Sans 20/600 (docs/DESIGN_SYSTEM.md §3.2).
   static TextStyle get homeTitle => GoogleFonts.inter(
     fontSize: 20,
     fontWeight: FontWeight.w600,
@@ -455,7 +455,7 @@ class AppTypography {
 
   /// Dedicated typography for thought reflections and notes: crisp, readable,
   /// breathable line-height, and gentle letter-spacing.
-  // DM Sans like the rest of the app (CLAUDE.md §3.2: serif only in the
+  // DM Sans like the rest of the app (docs/DESIGN_SYSTEM.md §3.2: serif only in the
   // book reader), a touch larger and airier for easy reading.
   static TextStyle thoughtContent({Color? color, TextDecoration? decoration}) =>
       AscentTextStyles.thoughtSerif

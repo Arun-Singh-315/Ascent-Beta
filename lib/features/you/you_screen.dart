@@ -43,7 +43,7 @@ class YouGroup {
 
 /// Every destination the You tab offers, as app icons grouped like a phone
 /// home screen. It keeps every entry point the old More tab and side drawer
-/// had (CLAUDE.md §9); Backup, Phone access and the tour live in Settings.
+/// had (CLAUDE.md (workflow)); Backup, Phone access and the tour live in Settings.
 const youGroups = [
   YouGroup('Your day', [
     YouEntry(
@@ -189,7 +189,7 @@ void showMeAround(BuildContext context) {
 }
 
 /// The You tab: your profile, then every module as app icons in a few
-/// groups (tap to open), then Settings (CLAUDE.md §4).
+/// groups (tap to open), then Settings (docs/PRODUCT.md §4).
 class YouScreen extends ConsumerWidget {
   const YouScreen({super.key});
 
@@ -338,7 +338,7 @@ class _AppIcon extends StatelessWidget {
   }
 }
 
-/// Icon tile edge (CLAUDE.md §3.3: 30 px tiles in grouped lists).
+/// Icon tile edge (docs/DESIGN_SYSTEM.md §3.3: 30 px tiles in grouped lists).
 const _tileSize = 34.0;
 
 String _titleCase(String value) => value

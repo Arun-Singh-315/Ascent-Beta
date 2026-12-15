@@ -19,7 +19,7 @@ class NextStep {
   final VoidCallback onTap;
 }
 
-/// A short row of suggested next steps (CLAUDE.md §1: never "later").
+/// A short row of suggested next steps (docs/PRODUCT.md §1: never "later").
 /// Fades and rises in; renders nothing when [steps] is empty.
 class NextStepChips extends StatelessWidget {
   const NextStepChips({super.key, required this.steps});

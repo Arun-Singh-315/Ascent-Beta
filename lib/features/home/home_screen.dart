@@ -199,7 +199,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       if (mounted) setState(() => _heavierModulesReady = true);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // Home never opens pop-ups on entry (CLAUDE.md §1): no daily welcome,
+      // Home never opens pop-ups on entry (docs/PRODUCT.md §1): no daily welcome,
       // catch-up or celebration dialogs. Only a restore notice, and once,
       // right after onboarding, the guided tour of what is where.
       await Future.delayed(const Duration(milliseconds: 350));

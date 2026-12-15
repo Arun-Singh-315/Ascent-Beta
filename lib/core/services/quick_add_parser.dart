@@ -1,4 +1,4 @@
-/// Natural-language quick add for Things (CLAUDE.md §1.5, §5.2).
+/// Natural-language quick add for Things (docs/PRODUCT.md §1.5, §5.2).
 ///
 /// Turns "gym 7am tomorrow 45m" into a title plus optional day, time,
 /// duration, reminder and star. Pure and clock-injected so it can be tested.

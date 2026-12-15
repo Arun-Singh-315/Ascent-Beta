@@ -1,6 +1,6 @@
 # Plans: product and system design
 
-**21 November 2026 · Living document.** CLAUDE.md wins on any visual or UX rule. The October proposal ([ROUTINES_AND_PLAN_UX_SPEC.md](ROUTINES_AND_PLAN_UX_SPEC.md)) is kept for history and its delivery/recovery requirements.
+**21 November 2026 · Living document.** Arun's current request wins; the current look is in DESIGN_SYSTEM.md. The October proposal ([ROUTINES_AND_PLAN_UX_SPEC.md](ROUTINES_AND_PLAN_UX_SPEC.md)) is kept for history and its delivery/recovery requirements.
 
 ## 1. What a Plan is for
 
@@ -8,7 +8,7 @@ A Plan turns "I want to study every morning for a month" into real, dated things
 
 **Promise:** describe or pick once, adjust in place, then each session simply appears in Things on its day with its reminder. Progress is visible in one place.
 
-Principles (from CLAUDE.md §1):
+Principles (from docs/PRODUCT.md §1):
 
 - **One tap to start.** Every plan has defaults (times, weeks, repeat). Nothing is required except pressing *Start plan*.
 - **Plans are not a fourth list.** Sessions live where the user already works: Things (to-dos) and Reminders. The Plans screen is for setup and progress, not for daily ticking.
@@ -72,7 +72,7 @@ Rules for the sheet: a time already passed today starts tomorrow; weekday steps 
 - **Not today:** swipe left → *Move to tomorrow* or *Delete* (Undo-first), like any to-do.
 - **Pause** a plan (holiday, exams): its future sessions stop appearing and their reminders are cancelled. **Resume** brings them back from today.
 - **Archive** when finished: history is kept; nothing new is scheduled.
-- **Delete** a plan: its to-dos, reminders and scheduled notifications are removed in one transaction (CLAUDE.md §2.10), with confirmation because it cannot be undone in one step.
+- **Delete** a plan: its to-dos, reminders and scheduled notifications are removed in one transaction (CLAUDE.md), with confirmation because it cannot be undone in one step.
 
 ## 7. Progress and adapting (next slices)
 

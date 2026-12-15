@@ -4,7 +4,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/medicine/medicine_service.dart';
 import '../../../core/providers/database_provider.dart';
 
-/// The four Things Hub segments (CLAUDE.md §5.2).
+/// The four Things Hub segments (docs/PRODUCT.md §5.2).
 /// A to-do with no date or time that isn't a daily routine.
 bool isAnytimeThing(TodayActivityItem a) =>
     a.linkedTaskId != null &&

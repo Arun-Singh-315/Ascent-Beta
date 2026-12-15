@@ -4,7 +4,7 @@ import '../../app/theme/ascent_tokens.dart';
 import 'ascent_icon.dart';
 
 /// The trailing "opens something" mark on a tappable row: a chevron in a
-/// small soft circle, so the row reads as a button (CLAUDE.md §0 of the
+/// small soft circle, so the row reads as a button (docs/PRODUCT.md §0 of the
 /// feature script). Decoration only; the row itself handles the tap.
 class RowChevron extends StatelessWidget {
   const RowChevron({super.key});

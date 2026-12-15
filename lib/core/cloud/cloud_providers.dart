@@ -37,7 +37,7 @@ final cloudBackupServiceProvider = Provider<CloudBackupService>(
 );
 
 /// Cloud backup = the normal backup file, always password-protected, so
-/// only ciphertext leaves the phone (CLAUDE.md §7: Vault data is only ever
+/// only ciphertext leaves the phone (docs/PRODUCT.md §7: Vault data is only ever
 /// synced as ciphertext).
 class CloudBackupService {
   CloudBackupService(this.cloud, this.backups);

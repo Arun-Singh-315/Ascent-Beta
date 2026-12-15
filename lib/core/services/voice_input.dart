@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 /// Dictation. The microphone permission is asked the first time the user taps
-/// the mic, never before (CLAUDE.md §1.3). When speech isn't available (no
+/// the mic, never before (docs/PRODUCT.md §1.3). When speech isn't available (no
 /// permission, no recogniser, offline without an on-device model) [start]
 /// returns false and typing keeps working.
 abstract class VoiceInput {

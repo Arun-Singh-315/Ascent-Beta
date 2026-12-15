@@ -23,7 +23,7 @@ import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/schedule_picker.dart';
 
-/// Opens the one global capture sheet (CLAUDE.md §1.5).
+/// Opens the one global capture sheet (docs/PRODUCT.md §1.5).
 ///
 /// Type anything, one item per line. Each line is routed on the device
 /// ("spent 250 on lunch" → Money, "idea: …" → Mind, "call mom at 6" → a to-do

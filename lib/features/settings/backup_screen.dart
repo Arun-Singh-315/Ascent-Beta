@@ -23,7 +23,7 @@ import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
 import 'cloud_backup_section.dart';
 
-/// Backup and restore (CLAUDE.md §7). One tap makes a backup file you can
+/// Backup and restore (docs/PRODUCT.md §7). One tap makes a backup file you can
 /// keep anywhere; a daily one stays on the phone; restoring shows what is
 /// inside first and keeps a safety copy of the current data.
 class BackupScreen extends ConsumerStatefulWidget {

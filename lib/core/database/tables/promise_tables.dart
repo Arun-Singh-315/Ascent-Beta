@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
 
-/// A promise to yourself: "I promise to ___ for N days" (CLAUDE.md §7:
+/// A promise to yourself: "I promise to ___ for N days" (docs/PRODUCT.md §7:
 /// uuid key, timestamps and a soft-delete column so sync can follow).
 @DataClassName('PromiseRow')
 class PromiseTable extends Table {

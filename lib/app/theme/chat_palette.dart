@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'calm_blue_palette.dart';
 
-/// Assistant chat colours (CLAUDE.md §3.1, §5.4), light and dark as one swap.
+/// Assistant chat colours (docs/DESIGN_SYSTEM.md §3.1, §5.4), light and dark as one swap.
 ///
 /// Grouped canvas, an action-tint bubble for the user, no bubble for the
 /// assistant and recessed suggestion tiles on a plain canvas. Literals live

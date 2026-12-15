@@ -15,7 +15,7 @@ export 'now_focus.dart';
 /// `homeDayProvider.select(...)`; each slice has value equality so a
 /// section rebuilds only when its own data changes.
 
-/// Time of day (CLAUDE.md §2.6: morning 5–12, afternoon 12–17,
+/// Time of day (CLAUDE.md: morning 5–12, afternoon 12–17,
 /// evening 17–21, night 21–5).
 enum DayPeriod { morning, afternoon, evening, night }
 
@@ -227,7 +227,7 @@ class NeedsYouItem {
   int get hashCode => Object.hash(kind, title, detail, action, targetId);
 }
 
-/// Home previews show at most 4 items (CLAUDE.md §1.9).
+/// Home previews show at most 4 items (docs/PRODUCT.md §1.9).
 const needsYouCap = 4;
 
 /// Water, focus, medicine and money, each against its goal.

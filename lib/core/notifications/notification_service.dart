@@ -953,7 +953,7 @@ class NotificationService {
         priority: Priority.defaultPriority,
         onlyAlertOnce: true,
         groupKey: 'ascent.promises',
-        // Answer from the shade: Kept it / Not today (CLAUDE.md §1.5).
+        // Answer from the shade: Kept it / Not today (docs/PRODUCT.md §1.5).
         actions: promiseId == null
             ? null
             : const [

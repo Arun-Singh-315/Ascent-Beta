@@ -66,7 +66,7 @@ class AscentGlass extends ThemeExtension<AscentGlass> {
     required this.inkMuted,
   });
 
-  // ── Semantic roles (CLAUDE.md §3.1) ──────────────────────────────────────
+  // ── Semantic roles (docs/DESIGN_SYSTEM.md §3.1) ──────────────────────────────────────
 
   bool get isDark => bg.computeLuminance() < 0.2;
 

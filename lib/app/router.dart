@@ -130,7 +130,7 @@ final ascentRouter = GoRouter(
       ),
     ),
 
-    // ── Main shell: Home · Things · Assistant · Mind · You (CLAUDE.md §4) ──
+    // ── Main shell: Home · Things · Assistant · Mind · You (docs/PRODUCT.md §4) ──
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => MainScaffold(shell: shell),
       branches: [

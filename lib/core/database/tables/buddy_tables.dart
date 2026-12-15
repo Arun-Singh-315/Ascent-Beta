@@ -2,7 +2,7 @@ import 'package:drift/drift.dart';
 
 /// Something the person said they'd do ("call the bank tomorrow", "finish
 /// chapter 3 tonight") that the buddy asks about later. Sync-ready per
-/// CLAUDE.md §7: uuid key, timestamps and a soft-delete column.
+/// docs/PRODUCT.md §7: uuid key, timestamps and a soft-delete column.
 @DataClassName('BuddyFollowUpRow')
 class BuddyFollowUpTable extends Table {
   @override
@@ -34,7 +34,7 @@ class BuddyFollowUpTable extends Table {
 /// A plan made with Buddy and added to the day: what it was, when it runs,
 /// and the things it made (a receipt of task, reminder and routine ids), so
 /// Home can show its progress and Things can mark its rows. Sync-ready per
-/// CLAUDE.md §7.
+/// docs/PRODUCT.md §7.
 @DataClassName('BuddyPlanRow')
 class BuddyPlanTable extends Table {
   @override
@@ -63,7 +63,7 @@ class BuddyPlanTable extends Table {
 
 /// How one day went when it didn't go to plan: a rest day (fever, tired,
 /// something came up) or "I'm on it". One row per day, kept so the calendar
-/// remembers. Sync-ready per CLAUDE.md §7.
+/// remembers. Sync-ready per docs/PRODUCT.md §7.
 @DataClassName('DayStateRow')
 class DayStateTable extends Table {
   @override

@@ -117,7 +117,7 @@ class GlassSurface extends StatelessWidget {
             child: pane,
           );
     // Cards are solid; explicitly requested glass (persistent chrome such as
-    // the collapsing nav bar, CLAUDE.md §3.4) still blurs at 24.
+    // the collapsing nav bar, docs/DESIGN_SYSTEM.md §3.4) still blurs at 24.
     final blurVal = material != null && material.blur > 0.01
         ? material.blur
         : (context.surfaces.blur > 0 ? context.surfaces.blur : 24.0);

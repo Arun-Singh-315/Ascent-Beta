@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 
-/// Calm Blue, Harbor edition: Ascent's one colour palette (CLAUDE.md §3.1).
+/// Calm Blue, Harbor edition: Ascent's one colour palette (docs/DESIGN_SYSTEM.md §3.1).
 /// A light blue-tinted page with a navy theme; red, green and amber are used
 /// only where they mean something (overdue, done, due soon).
 ///

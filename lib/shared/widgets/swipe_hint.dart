@@ -7,7 +7,7 @@ import 'ascent_dismissible.dart';
 
 /// What a row says while it is swiped ("Complete", "To-do", "Archive"):
 /// a soft tint of [color] with the icon and label on the side the swipe
-/// starts from. Every swipeable row uses this one look (CLAUDE.md §2.2).
+/// starts from. Every swipeable row uses this one look (CLAUDE.md).
 class SwipeHint extends StatelessWidget {
   const SwipeHint({
     super.key,

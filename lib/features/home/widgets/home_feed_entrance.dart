@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 /// Home sections fade and rise 8 px into place, 30 ms apart, first six only
-/// (CLAUDE.md §3.5). It plays once per app session, so returning to the Home
+/// (docs/DESIGN_SYSTEM.md §3.5). It plays once per app session, so returning to the Home
 /// tab never replays it; reduce-motion shows everything at once.
 class HomeFeedEntrance extends StatefulWidget {
   const HomeFeedEntrance({super.key, required this.index, required this.child});

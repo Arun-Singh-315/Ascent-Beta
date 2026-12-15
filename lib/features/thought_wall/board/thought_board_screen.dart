@@ -591,7 +591,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     _focus.requestFocus();
   }
 
-  /// Undo-first (CLAUDE.md §1.8): bring everything over, offer Undo.
+  /// Undo-first (docs/PRODUCT.md §1.8): bring everything over, offer Undo.
   Future<void> _bringAll() async {
     AscentHaptics.lightImpact();
     final dao = ref.read(thoughtDaoProvider);
@@ -2057,7 +2057,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         );
       }
       if (loading) {
-        // Skeletons shaped like thought cards (CLAUDE.md §6.2).
+        // Skeletons shaped like thought cards (docs/DESIGN_SYSTEM.md §6.2).
         return ListView(
           key: const ValueKey('palace_loading'),
           physics: const NeverScrollableScrollPhysics(),

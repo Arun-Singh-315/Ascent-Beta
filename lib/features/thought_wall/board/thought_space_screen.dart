@@ -141,7 +141,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
   }
 
   Future<void> _deleteSpace(String name) async {
-    // Can't be undone in one step, so this one asks first (CLAUDE.md §1.8).
+    // Can't be undone in one step, so this one asks first (docs/PRODUCT.md §1.8).
     final ok = await AscentDialog.confirm(
       context: context,
       title: 'Delete “$name”?',
@@ -194,7 +194,7 @@ class _ThoughtSpaceScreenState extends ConsumerState<ThoughtSpaceScreen> {
     }
   }
 
-  /// Skeletons shaped like entries (CLAUDE.md §6.2), never a bare spinner.
+  /// Skeletons shaped like entries (docs/DESIGN_SYSTEM.md §6.2), never a bare spinner.
   Widget _loadingScaffold() => AscentScaffold(
     title: 'Space',
     showFeatureHelp: false,

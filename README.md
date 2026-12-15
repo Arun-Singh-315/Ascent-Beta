@@ -3,7 +3,7 @@
 > **One calm, premium place to plan your day, capture your thoughts, take care of yourself and grow.**
 > Offline-first: everything works on your device; online features (sync, weather, an online assistant, integrations) are optional extras.
 
-Hero surfaces: **Home** (your day at a glance), **Things Hub** (plan), **Thought Wall / Mind Space** (think). Product, design and engineering rules: [CLAUDE.md](CLAUDE.md).
+Hero surfaces: **Home** (your day at a glance), **Things Hub** (plan), **Thought Wall / Mind Space** (think). Working rules: [CLAUDE.md](CLAUDE.md). How it works and looks today: [docs/PRODUCT.md](docs/PRODUCT.md), [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md), [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ---
 

@@ -43,7 +43,7 @@ class PlanProgress {
   final List<(DateTime, PlanDayState)> week;
 
   /// Days in a row with every session done (one missed day per week is
-  /// forgiven, CLAUDE.md §1.8).
+  /// forgiven, docs/PRODUCT.md §1.8).
   final int streak;
 
   /// Past sessions not done or skipped.
