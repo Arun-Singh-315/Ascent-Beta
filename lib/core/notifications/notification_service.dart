@@ -57,7 +57,7 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
 
 /// Notification Service for Ascent.
 /// Provides modern, stylish notifications with rich typography, custom vibration,
-/// accent coloring, and raw brotherly momentum boosts (5-Minute Rule & Streak Guardian).
+/// accent colouring, and short, list-style alerts.
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();

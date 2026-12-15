@@ -129,7 +129,7 @@ final assistantNameProvider = NotifierProvider<AssistantNameNotifier, String>(
   AssistantNameNotifier.new,
 );
 
-// ── Raw Boost Tone & Follow-up Nudges Preferences ─────────────────────────
+// ── Reminder follow-up preferences ───────────────────────────────────────
 
 const _rawBoostToneKey = 'ascent_raw_boost_tone_enabled';
 const _accountabilityFollowUpKey = 'ascent_accountability_followup_enabled';
