@@ -72,7 +72,7 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 
 - **Today** is one list of moments, not a card per pill: each time is one line ("9:00 am · Heart · 3 · Vitamin D3", pure `momentSummary` folds a care plan's medicines into its name and a count), with how it stands (Late, Now, Later, Done) and **one tick** that takes everything due then (Undo). The top counts *times* ("2 of 6 times done today"), never pills, and has no bar. Tapping a moment opens a panel with each dose, **Take all** and **Later**.
 - **Only what needs a hand** shows above it (`MedicineHeadsUp`): a medicine running low within 5 days (pure `runningLow`, from stock and doses a day; not when the course ends first) with **Remind me to buy** (a reminder at 6 pm, or 10 am tomorrow), and a course ending within 3 days (`endingSoon`).
-- **Keep reminding until taken** (on by default, a switch on the Medicines tab): a dose moment not marked taken reminds again 15 and 30 minutes later ("Still not taken: …"); marking it taken takes the follow-ups back.
+- **Keep reminding until taken** (on by default, a switch on the Medicines tab): a dose moment not marked taken reminds once more 20 minutes later ("Still not taken: …"); marking it taken takes the follow-ups back.
 - The Medicines tab groups by care plan ("Heart · 4 medicines").
 
 ### 5.1b Money — reasons to use it (Dec 2026)

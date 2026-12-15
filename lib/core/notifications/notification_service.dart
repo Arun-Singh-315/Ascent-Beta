@@ -693,13 +693,10 @@ class NotificationService {
       groupKey: groupKey,
       groupAlertBehavior: GroupAlertBehavior.children,
 
-      styleInformation: BigTextStyleInformation(
-        body,
-        htmlFormatBigText: false,
-        contentTitle: title,
-        htmlFormatContentTitle: false,
-        summaryText: summaryText ?? '⚡ 5-Min Rule',
-        htmlFormatSummaryText: false,
+      styleInformation: notificationStyleFor(
+        title: title,
+        body: body,
+        summaryText: summaryText,
       ),
       playSound: true,
     );
@@ -786,7 +783,7 @@ class NotificationService {
     payload: payload,
   );
 
-  /// Fires an instant raw brotherly boost preview for user testing.
+  /// Sends the test notification from Settings.
   Future<bool> sendTestBoostNotification() async {
     final msg = BoostNotificationCopy.forTestBoost();
     return showInstantNotification(
@@ -915,9 +912,9 @@ class NotificationService {
           onlyAlertOnce: true,
           visibility: NotificationVisibility.private,
           actions: actions,
-          styleInformation: BigTextStyleInformation(
-            body,
-            contentTitle: title,
+          styleInformation: notificationStyleFor(
+            title: title,
+            body: body,
             summaryText: summary,
           ),
         ),
@@ -968,10 +965,10 @@ class NotificationService {
                   showsUserInterface: true,
                 ),
               ],
-        styleInformation: BigTextStyleInformation(
-          body,
-          contentTitle: title,
-          summaryText: 'Your promises, together',
+        styleInformation: notificationStyleFor(
+          title: title,
+          body: body,
+          summaryText: 'Promises',
         ),
       ),
       iOS: const DarwinNotificationDetails(threadIdentifier: 'ascent.promises'),
@@ -1108,16 +1105,16 @@ class NotificationService {
                 ),
               ]
             : null,
-        styleInformation: BigTextStyleInformation(
-          copy.expandedBody,
-          contentTitle: copy.title,
+        styleInformation: notificationStyleFor(
+          title: copy.title,
+          body: copy.expandedBody,
           summaryText: checkIn
-              ? 'Tap to answer on Home'
+              ? 'Today'
               : (destination.startsWith('/things')
-                    ? 'Tap to open activity'
+                    ? 'Things'
                     : destination.startsWith('/thought-wall')
-                    ? 'Tap to open in Mindspace'
-                    : 'Tap to open your plan'),
+                    ? 'Mind'
+                    : 'Plan'),
         ),
       ),
       iOS: DarwinNotificationDetails(
@@ -1171,7 +1168,7 @@ class NotificationService {
       'at': scheduledTz.millisecondsSinceEpoch + 1500,
     });
 
-    // Schedule the 20-minute follow-up accountability nudge ("Yo bro where you at?")
+    // The one follow-up 20 minutes later, when it still is not done.
     if (scheduleFollowUp) {
       final followUpTz = scheduledTz.add(const Duration(minutes: 20));
       final followUpBoost = BoostNotificationCopy.forMissingYouFollowUp(title);
@@ -1275,8 +1272,8 @@ class NotificationService {
     final body = together
         ? instructions
         : instructions.trim().isEmpty
-        ? 'Dose due now · Tap to open Medicines'
-        : '$instructions · Tap to open Medicines';
+        ? 'Due now'
+        : instructions;
     // A dose from the occurrence engine can be answered from the alert;
     // doses due together are answered together.
     final payload = together
@@ -1291,7 +1288,7 @@ class NotificationService {
       channelDescription: 'Medicine and prescription dose alerts',
       title: title,
       body: body,
-      summaryText: 'Prescription Schedule',
+      summaryText: 'Medicine',
       groupKey: groupMedicine,
       importance: Importance.high,
       priority: Priority.high,
