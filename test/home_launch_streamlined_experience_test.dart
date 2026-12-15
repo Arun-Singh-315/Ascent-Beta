@@ -192,6 +192,8 @@ void main() {
         );
         expect(find.textContaining('things waiting'), findsNothing);
 
+        // Let Home's start-up timers finish before tearing down.
+        await tester.pump(const Duration(milliseconds: 400));
         await unmount(tester);
       },
     );
