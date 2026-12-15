@@ -3,7 +3,6 @@ import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../core/theme/app_colors.dart';
 import 'widgets/home_content_transition.dart';
-import 'widgets/home_reveal.dart';
 import '../../core/providers/local_day_provider.dart';
 import '../../shared/widgets/skeleton_shimmer.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -11,7 +10,11 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../app/theme/surface_tokens.dart';
 
 import 'package:flutter/rendering.dart'
-    show RenderSliverMultiBoxAdaptor, SliverMultiBoxAdaptorParentData;
+    show
+        RenderSliver,
+        RenderSliverMultiBoxAdaptor,
+        ScrollCacheExtent,
+        SliverMultiBoxAdaptorParentData;
 import 'package:flutter/material.dart';
 
 import 'widgets/home_continue_row.dart';
@@ -38,6 +41,7 @@ import 'v7/home_buddy_v7.dart';
 import 'v7/home_wrap_up_v7.dart';
 import 'widgets/home_section_menu.dart';
 import 'widgets/home_pull_actions.dart';
+import 'widgets/home_scroll_motion.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
 import 'widgets/home_feed_entrance.dart';
 import '../vault/widgets/vault_home_preview.dart';
@@ -73,9 +77,11 @@ bool _welcomeBackShownThisLaunch = false;
 class _HomeScreenState extends ConsumerState<_HomeContent>
     with WidgetsBindingObserver {
   final _homeScroll = ScrollController();
-  final _headerKey = GlobalKey();
+
+  /// The only things that follow the scroll: the header's motion, the
+  /// compact bar's fade and its current tab. None of them rebuilds Home.
+  final _headerOffset = ValueNotifier<double>(0);
   final _headerCollapse = ValueNotifier<double>(0);
-  double _expandedHeaderHeight = 280;
 
   /// Sections the compact bar's tabs can jump to.
   static const _tabTitles = {
@@ -88,52 +94,51 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
   /// The tabs shown now: Now, then the jumpable sections in Home's order.
   List<String> _tabIds = const ['now', 'things', 'thoughts', 'life'];
 
-  final _sectionKeys = {for (final id in _tabTitles.keys) id: GlobalKey()};
-  final _sectionTops = <String, double>{};
+  final _sectionKeys = {
+    for (final id in _tabTitles.keys)
+      if (id != 'now') id: GlobalKey(),
+  };
+  // The top card is in the header, always at the very start.
+  final _sectionTops = <String, double>{'now': 0};
   final _tab = ValueNotifier<int>(0);
 
   /// Height of the compact bar below the top inset, so a jump lands the
   /// section just under it.
   static const _barHeight = 150.0;
 
-  void _updateCompactHeader() {
-    final render = _headerKey.currentContext?.findRenderObject();
-    if (render is RenderBox && render.hasSize) {
-      _expandedHeaderHeight = render.size.height;
-    }
-    if (!_homeScroll.hasClients) return;
-    final start = (_expandedHeaderHeight - 120).clamp(0.0, double.infinity);
-    final value = ((_homeScroll.offset - start) / 80).clamp(0.0, 1.0);
-    if (_headerCollapse.value != value) _headerCollapse.value = value;
-    // Scroll-spy: the last section whose top has passed under the bar.
-    // Children laid out by this scroll only get their real offsets after
-    // the frame, so look once more then.
-    if (!_spyAgainScheduled) {
-      _spyAgainScheduled = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _spyAgainScheduled = false;
-        if (mounted) _spy();
-      });
-    }
-    _spy();
-  }
-
-  bool _spyAgainScheduled = false;
-
-  /// Tops are remembered because the list drops boxes far off-screen.
-  void _spy() {
-    if (!_homeScroll.hasClients) return;
+  void _onScroll() {
     final offset = _homeScroll.offset;
-    for (final MapEntry(:key, :value) in _sectionKeys.entries) {
-      final top = _scrollTop(value);
-      if (top != null) _sectionTops[key] = top;
-    }
+    _headerOffset.value = HomeScrollMotion.clamp(offset);
+    _headerCollapse.value = HomeScrollMotion.barOpacity(
+      offset,
+      headerHeight: _headerHeight,
+    );
+    // The last section whose top has passed under the bar.
     var current = 0;
     for (final (i, id) in _tabIds.indexed) {
       final top = _sectionTops[id];
       if (top != null && top - offset <= _barHeight + 24) current = i;
     }
-    if (_tab.value != current) _tab.value = current;
+    _tab.value = current;
+  }
+
+  final _headerKey = GlobalKey();
+  double _headerHeight = 480;
+
+  /// Notes where each section starts. Runs only when the list's size
+  /// changed (a section was built, grew, moved or went), never per frame.
+  bool _onMetrics(ScrollMetricsNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final header = _headerKey.currentContext?.findRenderObject();
+    if (header is RenderBox && header.hasSize) {
+      _headerHeight = header.size.height;
+    }
+    for (final MapEntry(:key, :value) in _sectionKeys.entries) {
+      final top = _scrollTop(value);
+      if (top != null) _sectionTops[key] = top;
+    }
+    if (mounted && _homeScroll.hasClients) _onScroll();
+    return false;
   }
 
   /// A section's top in scroll coordinates (the list's own layout offset,
@@ -145,15 +150,20 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       node = node.parent;
     }
     final data = node?.parentData;
-    return data is SliverMultiBoxAdaptorParentData ? data.layoutOffset : null;
+    final list = node?.parent;
+    if (data is! SliverMultiBoxAdaptorParentData || list is! RenderSliver) {
+      return null;
+    }
+    final top = data.layoutOffset;
+    return top == null ? null : list.constraints.precedingScrollExtent + top;
   }
 
   void _jumpTo(int i) {
     if (!_homeScroll.hasClients) return;
     final id = _tabIds[i];
-    final top = _scrollTop(_sectionKeys[id]!) ?? _sectionTops[id];
-    // Not measured yet (never scrolled to): head for the end; the spy
-    // measures it on the way.
+    final top = _sectionTops[id];
+    // Not measured yet (never scrolled to): head for the end; it is
+    // measured on the way.
     final target = (top == null ? double.infinity : top - _barHeight + 8).clamp(
       0.0,
       _homeScroll.position.maxScrollExtent,
@@ -165,6 +175,28 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       ),
       curve: Curves.easeOutCubic,
     );
+  }
+
+  /// How far past the screen Home builds its sections. It grows step by
+  /// step once Home has settled, so every section is ready before the first
+  /// fling reaches it, then goes back to normal (built sections stay).
+  static const _buildAhead = 250.0;
+  final _ahead = ValueNotifier<double>(_buildAhead);
+  Timer? _aheadTimer;
+
+  void _buildRestQuietly() {
+    _aheadTimer = Timer(const Duration(milliseconds: 900), () {
+      _aheadTimer = Timer.periodic(const Duration(milliseconds: 120), (timer) {
+        if (!_homeScroll.hasClients) return;
+        final position = _homeScroll.position;
+        if (_ahead.value >= position.extentAfter) {
+          timer.cancel();
+          _ahead.value = _buildAhead;
+        } else {
+          _ahead.value += 400;
+        }
+      });
+    });
   }
 
   int? _welcomeBackDays;
@@ -189,7 +221,8 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _maybeCapture();
-    _homeScroll.addListener(_updateCompactHeader);
+    _homeScroll.addListener(_onScroll);
+    _buildRestQuietly();
     final daysAway = ref.read(daysSinceLastOpenProvider);
     if (!_welcomeBackShownThisLaunch && daysAway >= 2 && daysAway < 999) {
       _welcomeBackShownThisLaunch = true;
@@ -233,9 +266,12 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
   @override
   void dispose() {
     _tourTimer?.cancel();
+    _aheadTimer?.cancel();
+    _ahead.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    _homeScroll.removeListener(_updateCompactHeader);
+    _homeScroll.removeListener(_onScroll);
     _homeScroll.dispose();
+    _headerOffset.dispose();
     _headerCollapse.dispose();
     _tab.dispose();
     super.dispose();
@@ -244,9 +280,6 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
   @override
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(userProfileStreamProvider);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _updateCompactHeader();
-    });
     final layout = ref.watch(homeLayoutProvider);
     final shown = layout.shown;
     _tabIds = [
@@ -320,97 +353,111 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                           const Duration(milliseconds: 500),
                         );
                       },
-                      child: ListView(
-                        key: const ValueKey('home_scroll'),
-                        controller: _homeScroll,
-                        physics: const BouncingScrollPhysics(
-                          parent: AlwaysScrollableScrollPhysics(),
-                        ),
-                        padding: EdgeInsets.zero,
-                        // Sections stay built once seen: rebuilt ones start
-                        // empty until their data streams back, and the list
-                        // jumps when they grow (the shake near Promises).
-                        children: _keptAlive([
-                          // Hello, the add pill, your apps, now and rings.
-                          KeyedSubtree(
-                            key: _headerKey,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpace.s16,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  HomeMasthead(name: profile?.name ?? ''),
-                                  const SizedBox(height: AppSpace.s16),
-                                  // What to do now, then the day in numbers.
-                                  KeyedSubtree(
-                                    key: _sectionKeys['now'],
-                                    child: const TourTarget(
-                                      id: 'home_summary',
-                                      child: HomeNowPanel(),
+                      child: NotificationListener<ScrollMetricsNotification>(
+                        onNotification: _onMetrics,
+                        child: _HomeScrollView(
+                          controller: _homeScroll,
+                          ahead: _ahead,
+                          slivers: [
+                            SliverToBoxAdapter(
+                              // Hello, now and rings, your apps.
+                              child: Padding(
+                                key: _headerKey,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpace.s16,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    HomeGreetingMotion(
+                                      offset: _headerOffset,
+                                      child: HomeMasthead(
+                                        name: profile?.name ?? '',
+                                      ),
                                     ),
-                                  ),
-                                  // Your features, small, in one strip.
-                                  if (shown.contains('apps')) ...[
-                                    const SizedBox(height: AppSpace.s12),
-                                    const HomeSectionMenu(
-                                      id: 'apps',
-                                      child: HomeAppRow(),
+                                    const SizedBox(height: AppSpace.s16),
+                                    // What to do now, then the day in numbers.
+                                    HomeTopCardMotion(
+                                      offset: _headerOffset,
+                                      child: const TourTarget(
+                                        id: 'home_summary',
+                                        child: HomeNowPanel(),
+                                      ),
                                     ),
+                                    // Your features, small, in one strip.
+                                    if (shown.contains('apps')) ...[
+                                      const SizedBox(height: AppSpace.s12),
+                                      const HomeSectionMenu(
+                                        id: 'apps',
+                                        child: HomeAppRow(),
+                                      ),
+                                    ],
+                                    const SizedBox(height: AppSpace.s16),
                                   ],
-                                ],
+                                ),
                               ),
                             ),
-                          ),
+                            // Each section paints on its own layer (the
+                            // sliver list adds the boundaries) and stays
+                            // built once seen: rebuilt ones start empty until
+                            // their data streams back, and the list jumps
+                            // when they grow (the shake near Promises).
+                            SliverList.list(
+                              children: _keptAlive([
+                                // Back after 2+ days: what was missed, folded
+                                // into one card until it is opened.
+                                if (_welcomeBackDays != null)
+                                  WelcomeBackCard(
+                                    days: _welcomeBackDays!,
+                                    name: profile?.name ?? '',
+                                    onClose: () =>
+                                        setState(() => _welcomeBackDays = null),
+                                  ),
 
-                          const SizedBox(height: AppSpace.s16),
+                                // Home's cards in the person's order (Your Home).
+                                for (final (i, id) in shown.indexed)
+                                  ?_section(id, i),
 
-                          // Back after 2+ days: what was missed, folded
-                          // into one card until it is opened.
-                          if (_welcomeBackDays != null)
-                            WelcomeBackCard(
-                              days: _welcomeBackDays!,
-                              name: profile?.name ?? '',
-                              onClose: () =>
-                                  setState(() => _welcomeBackDays = null),
+                                PlanningNotificationHandler(
+                                  uri: widget.notificationUri,
+                                ),
+
+                                if (shown.isEmpty)
+                                  EmptyState(
+                                    icon: AppIcons.dashboardCustomize,
+                                    title: 'Make this space yours',
+                                    subtitle:
+                                        'Choose the cards you want to see each day.',
+                                    actionLabel: 'Choose cards',
+                                    onAction: () =>
+                                        context.push('/home-layout'),
+                                  ),
+
+                                // Suggests the next feature; comes and goes.
+                                const HomeUnlockNextCard(),
+
+                                Center(
+                                  child: AscentButton.ghost(
+                                    key: const ValueKey('home_customize'),
+                                    onPressed: () =>
+                                        context.push('/home-layout'),
+                                    icon: AppIcons.tune,
+                                    label: 'Customize Home',
+                                  ),
+                                ),
+
+                                // Scroll bottom padding = bottom nav height (64) + safe-area inset + 16
+                                SizedBox(
+                                  height:
+                                      64 +
+                                      MediaQuery.paddingOf(context).bottom +
+                                      16,
+                                ),
+                              ]),
                             ),
-
-                          // Home's cards in the person's order (Your Home).
-                          for (final (i, id) in shown.indexed) ?_section(id, i),
-
-                          PlanningNotificationHandler(
-                            uri: widget.notificationUri,
-                          ),
-
-                          if (shown.isEmpty)
-                            EmptyState(
-                              icon: AppIcons.dashboardCustomize,
-                              title: 'Make this space yours',
-                              subtitle:
-                                  'Choose the cards you want to see each day.',
-                              actionLabel: 'Choose cards',
-                              onAction: () => context.push('/home-layout'),
-                            ),
-
-                          // Suggests the next feature; comes and goes.
-                          const HomeUnlockNextCard(),
-
-                          Center(
-                            child: AscentButton.ghost(
-                              key: const ValueKey('home_customize'),
-                              onPressed: () => context.push('/home-layout'),
-                              icon: AppIcons.tune,
-                              label: 'Customize Home',
-                            ),
-                          ),
-
-                          // Scroll bottom padding = bottom nav height (64) + safe-area inset + 16
-                          SizedBox(
-                            height:
-                                64 + MediaQuery.paddingOf(context).bottom + 16,
-                          ),
-                        ]),
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -473,11 +520,10 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       id: id,
       child: HomeFeedEntrance(index: index + 1, child: child),
     );
-    Widget module(Widget child) => HomeSectionMenu(
-      id: id,
-      child: Padding(
+    Widget module(Widget child) => entrance(
+      Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: HomeReveal(child: HomeContentTransition(child: child)),
+        child: HomeContentTransition(child: child),
       ),
     );
     final jumpKey = _sectionKeys[id];
@@ -511,6 +557,33 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       child: card,
     );
   }
+}
+
+/// Home's scroll view. A change of [ahead] rebuilds only this shell; the
+/// slivers inside stay the same.
+class _HomeScrollView extends StatelessWidget {
+  const _HomeScrollView({
+    required this.controller,
+    required this.ahead,
+    required this.slivers,
+  });
+  final ScrollController controller;
+  final ValueNotifier<double> ahead;
+  final List<Widget> slivers;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<double>(
+    valueListenable: ahead,
+    builder: (context, pixels, _) => CustomScrollView(
+      key: const ValueKey('home_scroll'),
+      controller: controller,
+      scrollCacheExtent: ScrollCacheExtent.pixels(pixels),
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      slivers: slivers,
+    ),
+  );
 }
 
 class _HomeLoadingView extends StatelessWidget {

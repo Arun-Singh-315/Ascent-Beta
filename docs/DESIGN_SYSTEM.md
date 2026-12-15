@@ -71,6 +71,7 @@ Every Home card and the top card are drawn by one `LookRecipe` (`lib/app/theme/l
 
 - Springs over curves: default `SpringDescription(mass: 1, stiffness: 300, damping: 30)`; fallback `Curves.easeOutCubic` 250–350 ms. Exits 200 ms.
 - Press: scale 0.97 with spring back (`AscentPressFeedback`). Lists: staggered fade+rise 8 px, 30 ms apart, first 6 items only.
+- **Home's scroll (Dec 2026, `HomeScrollMotion`):** over the first 120 px the greeting fades and lags a little while the top card settles to 0.96; the frosted compact bar (the only blur on Home) fades in once the top card has mostly gone, so it never covers the card's buttons; a pull stretches the top card up to 1.03. Sections fade and rise 12 px over 280 ms the first time each is seen, first six, once per session (`HomeFeedEntrance`). Transform and opacity only; reduce motion keeps the fades and drops the movement. Only the header follows the scroll: section positions are measured when the list changes size, never per frame. Numbers from the phone: [`perf/home_scroll.md`](perf/home_scroll.md).
 - Card → detail uses a shared-element (`Hero`) transition. Panels fade and scale in (0.96 → 1); full-screen pages slide in.
 - **Hold and throw** (`AscentThrowable`, the one shared widget): holding a thing or a Home thought lifts it off the page as a small floating card while up to five actions float up around it. Drag it onto one or flick it that way and it flies there (pure `throwHit`); let go without moving for the old long press (select on Home, menu in Things); let go elsewhere and it springs back. Throws run the same actions as the menu (`runActivityAction`), with the same Undo. Mind's board lifts its own card and can be flicked at its dock (To-do, Archive, spaces). Matte, no glow; nothing animates unless an item is held.
 - Completion moments: the one done mark is `AscentTick` (a matte tinted disc with a thin stroke; never a solid, shiny badge, and no tick icons on worded buttons); its check draws itself (250 ms) + `AscentHaptics.lightImpact`; streak milestones get one tasteful celebration (no confetti storms).
@@ -155,7 +156,7 @@ All buttons: press scale 0.97 with spring, haptic, disabled = 40% opacity, a loa
 | §3.2 Typography | `lib/app/theme/text_styles.dart` (`AscentTextStyles`, `AppTypeRoles`) |
 | §3.3 Shape and space | `lib/app/theme/dimension_tokens.dart`, `surface_tokens.dart` (`AppSpace`, `AppGeometry`, `AppBorderScale`) |
 | §3.4 Materials | `shared/widgets/glass_surface.dart` (chrome), `shared/widgets/opaque_overlay_surface.dart` (overlays) |
-| §3.5 Motion | `shared/widgets/ascent_press_feedback.dart`, `features/home/widgets/home_reveal.dart` |
+| §3.5 Motion | `shared/widgets/ascent_press_feedback.dart`, `features/home/widgets/home_feed_entrance.dart`, `features/home/widgets/home_scroll_motion.dart` |
 | §5.1 Home header scenes | `features/home/widgets/home_header.dart`, `home_header_scene.dart`, `home_header_landscape.dart` |
 | §6.1 Empty states | `shared/widgets/empty_state.dart` (`EmptyState`, `EmptyState.inline`, `EmptyStarter`) |
 | §6.3 Buttons | `shared/widgets/ascent_button.dart` |
