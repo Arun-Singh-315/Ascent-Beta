@@ -40,6 +40,10 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 
 **Logo: "Sunrise peak" (the user's call, Dec 2026).** A bright dawn tile (sky → mint → peach, never black or navy), a small first step, a bold `action`-blue peak and the sun rising behind the summit. One drawing everywhere: `scripts/draw_logo.py` makes the launcher icons (Android adaptive and iOS, via `flutter_launcher_icons`) and `assets/images/logo.*`; `AscentMarkPainter` paints the same mark in the app. The launch background is the light `#D7EAF6`.
 
+### 3.1a Page background (Dec 2026)
+
+In light mode every screen but Buddy wears the white shade picked in *Make it yours › Background* (`PageShade` in `lib/app/theme/page_shades.dart`, handed down by `PageShadeScope`): Pearl (default), Linen, Mist, Dawn or Cloud, each a soft top-to-bottom gradient with no colour clouds. Cards on it keep a clear 1 px `#D3DCE6` edge. Dark mode keeps its charcoal canvas.
+
 ### 3.2 Typography
 
 - Families, bundled in `assets/fonts` so they work offline: **Inter** for all UI, to-dos, numbers and, by default, thoughts (`AscentTextStyles.thought`); a person can switch thoughts to the book serif (**Source Serif 4**) in *Make it yours*, otherwise Source Serif 4 appears only inside the book reader; JetBrains Mono only for timers/code. Newsreader is not bundled. DM Sans, Plus Jakarta Sans, Bricolage Grotesque and Merriweather are retired. Numbers in timers/stats use tabular figures.
@@ -107,7 +111,7 @@ Cards that show data are never frozen (Home's ring cards turn their label with n
 | `primary` | Filled `action`, `onAction` label, Headline 17/600, height 50 (compact 36), pill radius | The one main action in a region |
 | `tonal` | `actionTint` fill, `action` label | Secondary actions next to a primary |
 | `secondary` | `surfaceRecessed` fill, `label` text | Neutral actions (Cancel, Skip) |
-| `ghost` / text | No fill, `action` label | Inline actions, "Show all" |
+| `ghost` | Transparent pill, 1 px `action` edge at 45%, `action` label (pressed: `actionTint`) | Every word that does something: Later, Show all, Remind me |
 | `destructive` | `danger` label on `surfaceRecessed` (filled `danger` only in confirmations) | Delete, remove |
 | `icon` | 44 px hit area, 22 px glyph, `labelSecondary` or `action` | Toolbar and row actions |
 | `fab` / capture | 56 px circle, filled `action`, plus glyph, soft shadow | Global capture |
