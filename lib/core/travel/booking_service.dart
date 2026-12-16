@@ -397,7 +397,7 @@ class BookingService {
   }
 
   /// The names a trip goes by on a ticket: its own, its place, and the
-  /// stations and airports its plan found ("Hosapete", "HPT" for Hampi).
+  /// stations and airports its plan and tickets know ("Hosapete" for Hampi).
   Future<Set<String>> _placesOf(TripView t) async {
     final plan =
         await (db.select(db.tripPlanTable)
@@ -406,8 +406,19 @@ class BookingService {
     final facts = plan?.facts == null
         ? const TripFacts()
         : TripFacts.fromJson(jsonDecode(plan!.facts!) as Map<String, dynamic>);
+    // Where its tickets arrive ("Madgaon" for Goa), so the way home from
+    // there finds it. Where the later ones go is home, not the trip.
+    final s = t.trip.startDay, e = t.trip.endDay ?? t.trip.startDay;
+    final arrives = [
+      if (s != null && e != null)
+        for (final b in await bookings(tripId: t.id))
+          if (b.kind.moves &&
+              _days(s, b.row.startAt) <= _days(b.row.startAt, e))
+            b.toDraft().to,
+    ];
     return {
       for (final n in [
+        ...arrives,
         t.trip.name,
         plan?.place,
         facts.station?.name,
@@ -424,7 +435,8 @@ class BookingService {
       .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ');
 
   /// The trip a ticket belongs to: one whose days touch it, and of those the
-  /// one the ticket is going to. Null means a new trip.
+  /// one the ticket goes to or leaves; else one whose days hold it, before one
+  /// a day away. Null means a new trip.
   Future<TripView?> tripFor(TicketDraft d) async {
     final start = d.start;
     if (start == null) return null;
@@ -433,13 +445,20 @@ class BookingService {
       [d.to, d.from, d.address, d.title].whereType<String>().join(' , '),
     );
     TripView? best, there;
+    var bestInside = false;
     for (final t in await travel.trips()) {
       if (t.ended) continue;
       final s = t.trip.startDay;
       if (s == null) continue;
       final e = t.trip.endDay ?? s;
       if (_days(s, end) >= -1 && _days(e, start) <= 1) {
-        if (best == null || s.isAfter(best.trip.startDay!)) best = t;
+        final inside = _days(s, end) >= 0 && _days(e, start) <= 0;
+        if (best == null ||
+            (inside && !bestInside) ||
+            (inside == bestInside && s.isAfter(best.trip.startDay!))) {
+          best = t;
+          bestInside = inside;
+        }
         if ((there == null || s.isAfter(there.trip.startDay!)) &&
             (await _placesOf(
               t,
@@ -698,15 +717,31 @@ class BookingService {
   }
 
   /// A trip that took its name from a station ("Anuppur") takes the town you
-  /// stay in ("Amarkantak") once a room is added. A name you chose is kept.
+  /// stay in ("Amarkantak") once a room is added. A name you chose is kept, and
+  /// so is the state the town is in.
   Future<void> _rename(String tripId, TicketDraft d) async {
     if (d.kind != BookingKind.stay || d.address == null) return;
     final t = await travel.trip(tripId);
     final have = await bookings(tripId: tripId);
     if (t == null || have.any((b) => b.kind == BookingKind.stay)) return;
-    if (!have.any((b) => tripNameFor(b.toDraft()) == t.trip.name)) return;
+    // Only a trip its first ticket made: one you planned has your own name.
+    if (!have.any(
+      (b) =>
+          tripNameFor(b.toDraft()) == t.trip.name &&
+          b.row.createdAt.difference(t.trip.createdAt).inSeconds.abs() < 5,
+    )) {
+      return;
+    }
     final name = tripNameFor(d);
     if (name == d.title) return;
+    // "Calangute, Goa 403516" is still Goa.
+    final state = d.address!
+        .replaceAll(RegExp(r'[\d.-]+|,?\s*\bindia\b', caseSensitive: false), '')
+        .replaceFirst(RegExp(r'[\s,]+$'), '')
+        .split(',')
+        .last
+        .trim();
+    if (state.toLowerCase() == t.trip.name.toLowerCase()) return;
     await (db.update(db.tripTable)..where((x) => x.id.equals(tripId))).write(
       TripTableCompanion(name: Value(name), updatedAt: Value(clock())),
     );

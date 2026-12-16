@@ -670,7 +670,7 @@ class TicketParser {
     final no = _flightNo.firstMatch(t);
     final ref =
         RegExp(
-              r'(?:pnr|booking ref(?:erence)?|confirmation (?:code|number|no)|record locator)(?:\s*(?:no|number))?\.?[^A-Z0-9\n]{0,6}\n?\s*((?=[A-Z0-9]*[A-Z])[A-Z0-9]{6})\b',
+              r'(?:pnr|booking ref(?:erence)?|confirmation (?:code|number|no)|record locator)(?:\s*(?:no|number))?(?:\s+is\b)?\.?[^A-Z0-9\n]{0,6}\n?\s*((?=[A-Z0-9]*[A-Z])[A-Z0-9]{6})\b',
               caseSensitive: false,
             )
             .allMatches(t)
@@ -844,6 +844,7 @@ class TicketParser {
     if (start != null && inT != null) start = _at(start, inT);
     if (end != null && outT != null) end = _at(end, outT);
 
+    String? town;
     String? title = _first(
       t,
       r'^\s*(?:hotel name|property(?: name)?|hotel|accommodation)\s*:\s*([^\n]{3,60})',
@@ -851,7 +852,7 @@ class TicketParser {
     );
     title ??= _first(
       t,
-      r'(?:booking|reservation|stay|room)s?\s+(?:at|in|with)\s+([A-Z][^\n,.;]{2,50}?)(?=\s+(?:is|has|from|for|on)\b|[\n,.;]|$)',
+      r'(?:booking|reservation|stay|room)s?\s+(?:(?:id|no|number|ref(?:erence)?)\b\.?\s*:?\s*\S+\s+)?(?:is\s+)?(?:confirmed\s+)?(?:at|in|with)\s+([A-Z][^\n,.;]{2,50}?)(?=\s+(?:is|has|from|for|on)\b|[\n,.;]|$)',
     );
     if (title == null && typed) {
       // "Shreemata Sadan 20 dec to 22 dec 6000": the words before the date.
@@ -867,13 +868,20 @@ class TicketParser {
       for (final line in t.split('\n')) {
         final l = line.trim();
         if (l.length < 4 || l.length > 60) continue;
-        if (!_stayWords.hasMatch(l)) continue;
+        if (!_stayWords.hasMatch(l) || _dates(l, now).isNotEmpty) continue;
         if (_r(
           r'check[ -]?(in|out)|booking|voucher|policy|contact|confirm|address|details|your|@|www|http|thank|:',
         ).hasMatch(l)) {
           continue;
         }
-        title = l;
+        // "Hotel Sea Breeze, Calangute, Goa." is a name and where it is.
+        final cut = l.indexOf(',');
+        title = (cut > 3 ? l.substring(0, cut) : l)
+            .replaceFirst(_r(r'^at\s+'), '')
+            .replaceFirst(RegExp(r'[\s.,]+$'), '');
+        if (cut > 3) {
+          town = l.substring(cut + 1).replaceFirst(RegExp(r'[\s.,]+$'), '');
+        }
         break;
       }
     }
@@ -909,6 +917,7 @@ class TicketParser {
       r'^\s*([^\n:]{6,130},[^\n:]{2,60}\b\d{6})\b\s*$',
       multi: true,
     );
+    if (town != null && town.trim().length > 2) address ??= town;
     final rooms =
         _first(t, r'\b(\d{1,2}\s*(?:x\s*)?(?:rooms?)\b)') ??
         _first(t, r'\brooms?\s*:\s*(\d{1,2})\b');
@@ -1239,8 +1248,17 @@ class TicketParser {
     return (clean(from), clean(to));
   }
 
-  static String? _ref(String t) => RegExp(
-    r'(?:booking|reservation|confirmation|ticket|voucher|order|pnr|crn)\s*(?:id|no|number|ref(?:erence)?|code|pin)?\.?\s*[:#-]\s*#?\s*((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{3,23})',
+  static String? _ref(String t) =>
+      RegExp(
+        r'(?:booking|reservation|confirmation|ticket|voucher|order|pnr|crn)\s*(?:id|no|number|ref(?:erence)?|code|pin)?\.?\s*[:#-]\s*#?\s*((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{3,23})',
+        caseSensitive: false,
+      ).firstMatch(t)?.group(1)?.toUpperCase() ??
+      _refSaid(t);
+
+  /// As a message says it, with no colon: "Booking Reference GO88123",
+  /// "Ticket no TS123", "PNR is QX7K2P". Never a date.
+  static String? _refSaid(String t) => RegExp(
+    r'(?:\bpnr|\b(?:booking|reservation|confirmation|ticket|voucher)\s+(?:id|no|number|ref(?:erence)?|code))\.?\s+(?:is\s+)?(?!\d{1,2}-\d{1,2}-)((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,23})\b',
     caseSensitive: false,
   ).firstMatch(t)?.group(1)?.toUpperCase();
 

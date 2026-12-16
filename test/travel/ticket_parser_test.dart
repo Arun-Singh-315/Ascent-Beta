@@ -552,4 +552,36 @@ Total fare: Rs. 1,840''');
     expect(d.seats.single.name, 'Arun');
     expect(d.seats.single.seat, '14');
   });
+
+  test('messages as companies word them', () {
+    TicketDraft read(String m) =>
+        const TicketParser().parse(m, now: DateTime(2026, 12, 16));
+    final a = read(
+      'Your Goibibo Booking Reference GO88123 is confirmed. Hotel Sea Breeze, '
+      'Calangute, Goa. Check-in: 25 Dec 2026, Check-out: 28 Dec 2026. '
+      'Total paid Rs 5400',
+    );
+    expect(
+      (a.ref, a.title, a.address, a.price),
+      ('GO88123', 'Hotel Sea Breeze', 'Calangute, Goa', 5400.0),
+    );
+    final b = read(
+      'Dear Guest, your OYO booking no. CXKS1234 at OYO 4521 Sea View, Baga '
+      'is confirmed from 25 Dec to 28 Dec. Pay Rs 3200 at hotel.',
+    );
+    expect((b.ref, b.title), ('CXKS1234', 'OYO 4521 Sea View'));
+    expect(b.end, DateTime(2026, 12, 28));
+    final c = read(
+      'Your IndiGo PNR is QX7K2P. Flight 6E 2134 DEL-GOI on 25 Dec 2026, '
+      'departs 10:40, arrives 13:20.',
+    );
+    expect((c.ref, c.number, c.to), ('QX7K2P', '6E 2134', 'Goa'));
+    final d = read(
+      'redBus: Ticket no TS12345678, Pune to Goa, 24 Dec 2026 21:30, seat L4, '
+      'Paulo Travels. Fare Rs 1100',
+    );
+    expect((d.ref, d.from, d.to), ('TS12345678', 'Pune', 'Goa'));
+    // A date after the word is not a number.
+    expect(read('Bus ticket no 24-12-2026 Pune to Goa 21:30').ref, isNull);
+  });
 }
