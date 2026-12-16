@@ -269,4 +269,29 @@ Total Amount: 6,000''', now: now);
       expect((await s2.bookings()).length, 1);
     },
   );
+
+  test('a trip named after a station takes the town you stay in', () async {
+    final t = await s.save(train());
+    await s.save(hotel(), tripId: t.tripId);
+    expect((await s.travel.trip(t.tripId))!.trip.name, 'Amarkantak');
+  });
+
+  test('a trip name you chose is kept', () async {
+    final id = await s.travel.createTrip(name: 'Narmada with friends');
+    await s.save(train(), tripId: id);
+    await s.save(hotel(), tripId: id);
+    expect((await s.travel.trip(id))!.trip.name, 'Narmada with friends');
+  });
+
+  test('the missing way home comes after a bus already booked', () async {
+    final t = await s.save(train());
+    final bus = await s.save(
+      read('bus amarkantak to jabalpur 22 dec 2:30 pm 1840'),
+      tripId: t.tripId,
+    );
+    final list = await s.bookings(tripId: t.tripId);
+    final home = tripGaps(list).singleWhere((g) => g.kind == GapKind.wayHome);
+    final last = list.singleWhere((b) => b.id == bus.id);
+    expect(home.at.isBefore(last.row.startAt), isFalse);
+  });
 }

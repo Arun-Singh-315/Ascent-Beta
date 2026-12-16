@@ -539,7 +539,12 @@ class TravelFace extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+      // The ring keeps the circle visible on a panel of its own colour.
+      decoration: BoxDecoration(
+        color: bg,
+        shape: BoxShape.circle,
+        border: Border.all(color: context.travel.card, width: 2),
+      ),
       child: Text(
         name.isEmpty ? '?' : name.characters.first.toUpperCase(),
         textScaler: TextScaler.noScaling,

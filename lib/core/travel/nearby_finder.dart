@@ -35,7 +35,7 @@ class OnlineNearbyFinder implements NearbyFinder {
     // Two open sources; either one may be slow or down.
     final found = await Future.wait([
       _wikipedia(at).then<List<NearbyPlace>?>((v) => v).catchError((_) => null),
-      _openMap(at).then<List<NearbyPlace>?>((v) => v).catchError((_) => null),
+      _wikidata(at).then<List<NearbyPlace>?>((v) => v).catchError((_) => null),
     ]);
     if (found.every((f) => f == null)) {
       throw const SocketException('No answer from the maps');
@@ -67,12 +67,14 @@ class OnlineNearbyFinder implements NearbyFinder {
     throw const PlaceNotFound();
   }
 
-  static Future<dynamic> _json(Uri uri, Duration limit) async {
+  static Future<dynamic> _json(Uri uri, Duration limit, {String? type}) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 8)
       ..userAgent = 'AscentTravel/1.0';
     try {
-      final res = await (await client.getUrl(uri)).close().timeout(limit);
+      final req = await client.getUrl(uri);
+      if (type != null) req.headers.set('accept', type);
+      final res = await req.close().timeout(limit);
       if (res.statusCode != 200) throw HttpException('${res.statusCode}');
       return jsonDecode(
         await res.transform(utf8.decoder).join().timeout(limit),
@@ -103,23 +105,27 @@ class OnlineNearbyFinder implements NearbyFinder {
         at,
       );
 
-  static Future<List<NearbyPlace>> _openMap(LocationFix at) async {
-    final a = 'around:8000,${at.lat},${at.lon}';
-    return parseOpenMap(
-      await _json(
-        Uri.https('overpass-api.de', '/api/interpreter', {
-          'data':
-              '[out:json][timeout:12];('
-              'nwr($a)[tourism~"attraction|viewpoint|museum|zoo"][name];'
-              'nwr($a)[historic][name];'
-              'nwr($a)[natural~"beach|peak|waterfall"][name];'
-              'nwr($a)[waterway=waterfall][name];);out center 50;',
-        }),
-        const Duration(seconds: 14),
-      ),
-      at,
-    );
-  }
+  static Future<List<NearbyPlace>> _wikidata(LocationFix at) async =>
+      parseWikidata(
+        await _json(
+          Uri.https('query.wikidata.org', '/sparql', {
+            'format': 'json',
+            'query':
+                'SELECT ?i ?name ?type ?at ?photo ?fame WHERE { '
+                'SERVICE wikibase:around { ?i wdt:P625 ?at. '
+                'bd:serviceParam wikibase:center '
+                '"Point(${at.lon} ${at.lat})"^^geo:wktLiteral; '
+                'wikibase:radius "10". } '
+                '?i wdt:P31 ?t; rdfs:label ?name; wikibase:sitelinks ?fame. '
+                '?t rdfs:label ?type. '
+                'FILTER(LANG(?name)="en" && LANG(?type)="en") '
+                'OPTIONAL { ?i wdt:P18 ?photo } } LIMIT 800',
+          }),
+          const Duration(seconds: 25),
+          type: 'application/sparql-results+json',
+        ),
+        at,
+      );
 }
 
 /// Metres between two points.
@@ -168,37 +174,49 @@ List<NearbyPlace> parseWikipedia(dynamic json, LocationFix at) {
   return out;
 }
 
+/// What is worth a visit, by its Wikidata type. Everything else near a town
+/// (banks, petrol pumps, schools, hotels) is left out.
+final _worth = RegExp(
+  r'\b(temple|shrine|waterfall|lake|beach|fort|fortress|citadel|palace|museum|monument|memorial|mosque|church|cathedral|basilica|gurdwara|monastery|stupa|matha|cave|garden|park|zoo|sanctuary|protected area|viewpoint|scenic|spring|mountain pass|cliff|island|tomb|mausoleum|cenotaph|stepwell|ruins|archaeological|lighthouse|pilgrimage|market|bazaar|tourist attraction|heritage|aquarium|planetarium|amphitheatre|castle|tower|dargah|ghat)\b',
+  caseSensitive: false,
+);
+
 @visibleForTesting
-List<NearbyPlace> parseOpenMap(dynamic json, LocationFix at) {
-  final out = <NearbyPlace>[];
-  for (final e
-      in ((json as Map)['elements'] as List? ?? const []).cast<Map>()) {
-    final tags = e['tags'] as Map? ?? const {};
-    final la = (e['lat'] ?? e['center']?['lat']) as num?;
-    final lo = (e['lon'] ?? e['center']?['lon']) as num?;
-    final name = (tags['name:en'] ?? tags['name']) as String?;
-    if (la == null || lo == null || name == null) continue;
-    final kind =
-        (tags['waterway'] ??
-                tags['natural'] ??
-                (tags['historic'] == 'yes'
-                    ? 'historic place'
-                    : tags['historic']) ??
-                tags['tourism'])
-            as String?;
-    out.add(
+List<NearbyPlace> parseWikidata(dynamic json, LocationFix at) {
+  final out = <String, (NearbyPlace, int)>{};
+  for (final r
+      in ((json as Map)['results']?['bindings'] as List? ?? const [])
+          .cast<Map>()) {
+    String? v(String k) => r[k]?['value'] as String?;
+    final id = v('i'), name = v('name'), type = v('type');
+    final p = RegExp(r'Point\(([-\d.]+) ([-\d.]+)\)').firstMatch(v('at') ?? '');
+    if (id == null || name == null || type == null || p == null) continue;
+    if (!_worth.hasMatch(type) || out.containsKey(id)) continue;
+    final lo = double.parse(p.group(1)!), la = double.parse(p.group(2)!);
+    final photo = v('photo');
+    out[id] = (
       NearbyPlace(
-        name: name,
-        about: kind == null
+        // "Karan Temple, Amarkantak": the town is known.
+        name: name.split(',').first.trim(),
+        about: '${type[0].toUpperCase()}${type.substring(1)}',
+        photo: photo == null
             ? null
-            : '${kind[0].toUpperCase()}${kind.substring(1).replaceAll('_', ' ')}',
-        lat: la.toDouble(),
-        lon: lo.toDouble(),
-        meters: metersBetween(at.lat, at.lon, la.toDouble(), lo.toDouble()),
+            : '${photo.replaceFirst('http://', 'https://')}?width=330',
+        lat: la,
+        lon: lo,
+        meters: metersBetween(at.lat, at.lon, la, lo),
       ),
+      int.tryParse(v('fame') ?? '') ?? 0,
     );
   }
-  return out;
+  // Where there are many, the better known ones; a photo counts too.
+  int score((NearbyPlace, int) x) => x.$2 * 2 + (x.$1.photo == null ? 0 : 3);
+  final best = out.values.toList()
+    ..sort((a, b) {
+      final c = score(b).compareTo(score(a));
+      return c != 0 ? c : a.$1.meters.compareTo(b.$1.meters);
+    });
+  return [for (final x in best.take(24)) x.$1];
 }
 
 /// One entry for each place, with a photo when any source has one; nearest

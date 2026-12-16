@@ -1,11 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/app_database.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../providers/database_provider.dart';
+import '../providers/settings_provider.dart';
 import 'booking_service.dart';
 
+const _ticketNamesKey = 'travel_my_ticket_names';
+
+/// Remembers that [name] on a ticket is the person themself.
+Future<void> rememberMyTicketName(SharedPreferences prefs, String name) =>
+    prefs.setStringList(
+      _ticketNamesKey,
+      {...?prefs.getStringList(_ticketNamesKey), name}.toList(),
+    );
+
 final bookingServiceProvider = Provider<BookingService>(
-  (ref) => BookingService(ref.watch(databaseProvider)),
+  (ref) => BookingService(
+    ref.watch(databaseProvider),
+    myTicketNames: () =>
+        ref.read(sharedPreferencesProvider).getStringList(_ticketNamesKey) ??
+        const [],
+  ),
 );
 
 /// Ticks whenever a booking, seat, original or stop changes.

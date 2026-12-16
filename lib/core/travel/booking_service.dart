@@ -54,7 +54,7 @@ class BookingView {
           ? row.startAt.add(const Duration(hours: 3))
           : DateTime(row.startAt.year, row.startAt.month, row.startAt.day + 1));
 
-  /// "S4, 33 to 36", "12A, 12B", "2 rooms", "Waiting 12".
+  /// "S4, 33 to 36", "Seats 12A, 12B", "2 rooms", "Waiting 12".
   String? get seatLine {
     final s = seats.where((x) => x.status != 'cancelled').toList();
     if (s.every((x) => x.seat == null)) {
@@ -79,7 +79,9 @@ class BookingView {
                 for (var i = 1; i < n.length; i++) n[i]! - n[i - 1]! == 1,
               ].every((x) => x);
           final seats = run ? '${n.first} to ${n.last}' : e.value.join(', ');
-          return e.key.isEmpty ? seats : '${e.key}, $seats';
+          return e.key.isEmpty
+              ? '${s.length == 1 ? 'Seat' : 'Seats'} $seats'
+              : '${e.key}, $seats';
         })
         .join(' · ');
   }
@@ -232,7 +234,11 @@ List<TripGap> tripGaps(List<BookingView> bookings) {
     out.add(
       TripGap(
         GapKind.wayHome,
-        leave ?? arrive,
+        // After everything already booked.
+        [
+          leave ?? arrive,
+          for (final r in rides) r.row.endAt ?? r.row.startAt,
+        ].reduce((a, b) => a.isAfter(b) ? a : b),
         'The way back to ${cityOf(home)}',
         'I don’t have this ticket',
         from: rides.last.row.toPlace,
@@ -269,11 +275,15 @@ String _dm(DateTime d) => '${d.day} ${_mon[d.month - 1]}';
 
 /// Bookings: the one write path for tickets and rooms (docs/PRODUCT.md §7).
 class BookingService {
-  BookingService(this.db, {DateTime Function()? clock})
+  BookingService(this.db, {DateTime Function()? clock, this.myTicketNames})
     : clock = clock ?? DateTime.now;
   final AppDatabase db;
   final DateTime Function() clock;
   late final travel = TravelService(db, clock: clock);
+
+  /// Names on tickets that the person has said are theirs, beside the name
+  /// in their profile ("Arun" here, "ARUNSINGH VISEN" on the railway's).
+  final List<String> Function()? myTicketNames;
 
   Stream<void> changes() => db
       .customSelect(
@@ -427,6 +437,22 @@ class BookingService {
     db.userProfileTable,
   )..limit(1)).getSingleOrNull())?.name;
 
+  Future<bool> _isMe(String name, [String? me]) async => [
+    ?await _myName(),
+    ...?myTicketNames?.call(),
+    ?me,
+  ].any((m) => _sameName(m, name));
+
+  /// Names on this ticket when none of them is known to be the person, so
+  /// the screen can ask "Which one is you?" instead of counting them twice.
+  Future<List<String>> whoIsMe(TicketDraft d) async {
+    final names = [for (final s in d.seats) ?s.name];
+    for (final n in names) {
+      if (await _isMe(n)) return const [];
+    }
+    return names;
+  }
+
   static bool _sameName(String a, String b) {
     String f(String s) => s.trim().toLowerCase().split(RegExp(r'\s+')).first;
     return f(a).length > 1 && f(a) == f(b);
@@ -435,9 +461,13 @@ class BookingService {
   /// Points each seat at the trip person with that name.
   Future<List<TicketSeat>> match(
     List<TicketSeat> seats,
-    List<TripPersonRow> people,
-  ) async {
-    final mine = await _myName();
+    List<TripPersonRow> people, {
+    String? me,
+  }) async {
+    final mine = {
+      for (final s in seats)
+        if (s.name != null && await _isMe(s.name!, me)) s.name!,
+    };
     final used = <String>{};
     return [
       for (final s in seats)
@@ -452,8 +482,9 @@ class BookingService {
                   (p) =>
                       !used.contains(p.id) &&
                       (p.isMe
-                          ? mine != null && _sameName(mine, n)
-                          : _sameName(p.name, n)),
+                          ? mine.contains(n)
+                          : !mine.contains(n) &&
+                                (p.name == n || _sameName(p.name, n))),
                 )
                 .firstOrNull;
             if (p == null) return s;
@@ -465,7 +496,8 @@ class BookingService {
 
   /// Saves a ticket. The same PNR updates the booking already there. With
   /// no [tripId] it joins the trip on those days, or starts a new one named
-  /// after where it goes. Returns the booking and whether it was an update.
+  /// after where it goes. [me] is the name on this ticket that is the
+  /// person's own. Returns the booking and whether it was an update.
   Future<({String id, String tripId, bool updated, bool newTrip})> save(
     TicketDraft draft, {
     String? tripId,
@@ -475,6 +507,7 @@ class BookingService {
     bool addBill = false,
     String? paidBy,
     bool remind = false,
+    String? me,
   }) async {
     final d = draft;
     if (d.missing.isNotEmpty) {
@@ -489,7 +522,6 @@ class BookingService {
       var trip =
           tripId ??
           (newTrip ? null : old?.row.tripId ?? (await tripFor(d))?.id);
-      final mine = await _myName();
       final made = trip == null;
       if (trip == null) {
         trip = await travel.createTrip(
@@ -498,15 +530,25 @@ class BookingService {
           end: d.end ?? d.start,
           people: [
             for (final s in d.seats)
-              if (s.name != null && !(mine != null && _sameName(mine, s.name!)))
-                _first(s.name!),
+              if (s.name != null && !await _isMe(s.name!, me))
+                // Two Ravis keep their full names.
+                d.seats
+                            .where(
+                              (x) =>
+                                  x.name != null && _sameName(x.name!, s.name!),
+                            )
+                            .length >
+                        1
+                    ? s.name!
+                    : _first(s.name!),
           ],
         );
       } else {
         await _stretch(trip, d);
+        if (old == null) await _rename(trip, d);
       }
       final people = (await travel.trip(trip))?.people ?? const [];
-      final seats = await match(d.seats, people);
+      final seats = await match(d.seats, people, me: me);
       final id = old?.id ?? newUuid();
       final row = BookingTableCompanion(
         id: Value(id),
@@ -613,6 +655,21 @@ class BookingService {
       }
       return (id: id, tripId: trip, updated: old != null, newTrip: made);
     });
+  }
+
+  /// A trip that took its name from a station ("Anuppur") takes the town you
+  /// stay in ("Amarkantak") once a room is added. A name you chose is kept.
+  Future<void> _rename(String tripId, TicketDraft d) async {
+    if (d.kind != BookingKind.stay || d.address == null) return;
+    final t = await travel.trip(tripId);
+    final have = await bookings(tripId: tripId);
+    if (t == null || have.any((b) => b.kind == BookingKind.stay)) return;
+    if (!have.any((b) => tripNameFor(b.toDraft()) == t.trip.name)) return;
+    final name = tripNameFor(d);
+    if (name == d.title) return;
+    await (db.update(db.tripTable)..where((x) => x.id.equals(tripId))).write(
+      TripTableCompanion(name: Value(name), updatedAt: Value(clock())),
+    );
   }
 
   static String _first(String name) => name.trim().split(RegExp(r'\s+')).first;

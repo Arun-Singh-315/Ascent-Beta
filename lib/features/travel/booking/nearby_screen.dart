@@ -203,9 +203,21 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
             ),
         if (places != null && places.isNotEmpty) ...[
           const SizedBox(height: 14),
-          Text(
-            'Places from Wikipedia and OpenStreetMap contributors.',
-            style: travelSmall(context),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Places from Wikipedia and Wikidata. Saved on this phone.',
+                  style: travelSmall(context),
+                ),
+              ),
+              const SizedBox(width: 10),
+              TravelChip(
+                'Look again',
+                key: const ValueKey('nearby_again'),
+                onTap: () => _find(b),
+              ),
+            ],
           ),
         ],
       ],

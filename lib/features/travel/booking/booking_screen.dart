@@ -409,7 +409,10 @@ class _Big extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.end,
     children: [
-      Flexible(
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .42,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

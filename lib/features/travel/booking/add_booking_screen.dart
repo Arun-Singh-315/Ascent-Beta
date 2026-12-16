@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
+import '../../../core/providers/settings_provider.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
@@ -64,6 +65,10 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   bool _bill = true, _remind = true;
   String? _tripId, _paidBy, _lastTrip;
   bool _newTrip = false;
+
+  /// Names to choose from when none on the ticket is known to be you.
+  List<String> _who = const [];
+  String? _me;
   final _line = TextEditingController();
 
   /// Fields the person set by hand: typing the line again never undoes them.
@@ -246,9 +251,13 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       _line.clear();
       _bill = (i.draft.price ?? 0) > 0;
       _remind = true;
+      _who = const [];
+      _me = null;
       _stage = _Stage.check;
     });
     await _findTrip();
+    final who = await ref.read(bookingServiceProvider).whoIsMe(_draft);
+    if (mounted) setState(() => _who = who);
   }
 
   /// Shows which trip this will join.
@@ -343,7 +352,11 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
         addBill: _bill && widget.bookingId == null,
         paidBy: _paidBy,
         remind: _remind,
+        me: _me,
       );
+      if (_me case final me?) {
+        await rememberMyTicketName(ref.read(sharedPreferencesProvider), me);
+      }
       if (widget.bookingId != null && !_remind) {
         await s.setReminder(r.id, on: false);
       }
@@ -621,12 +634,16 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       title: busy
           ? (n == 1 ? 'Reading your ticket' : 'Reading $n tickets')
           : good == 0
-          ? 'I couldn’t read ${n == 1 ? 'this one' : 'these'}'
+          ? _items.any((i) => i.locked?.canAsk ?? false)
+                ? 'This one is locked'
+                : 'I couldn’t read ${n == 1 ? 'this one' : 'these'}'
           : good == 1
           ? 'Found one booking'
           : 'Found $good bookings',
       lead: busy || good > 0
           ? 'On this phone. Nothing is uploaded.'
+          : _items.any((i) => i.locked?.canAsk ?? false)
+          ? 'Banks and booking sites often use your birth date or phone number.'
           : 'A sharper photo, the PDF, or one typed line will do it.',
       footer: busy
           ? null
@@ -742,7 +759,12 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
           'Save booking',
           key: const ValueKey('ticket_save'),
           busy: _saving,
-          onTap: d.missing.isEmpty && d.priceOr == null ? _save : null,
+          onTap:
+              d.missing.isEmpty &&
+                  d.priceOr == null &&
+                  (_who.isEmpty || _me != null)
+              ? _save
+              : null,
         ),
       ]),
       children: [
@@ -766,6 +788,52 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
                   ),
                 ),
                 const TravelArrow(),
+              ],
+            ),
+          ),
+        ],
+        if (_who.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          TravelNote(
+            key: const ValueKey('ticket_who'),
+            tone: TravelTone.honey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Which one is you?',
+                  style: travelStrong(
+                    context,
+                  ).copyWith(color: context.travel.honeyInk),
+                ),
+                Text(
+                  'So your share of the bills is right. I’ll remember it.',
+                  style: travelSmall(
+                    context,
+                  ).copyWith(color: context.travel.honeyInk),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final n in _who)
+                      TravelChip(
+                        n,
+                        key: ValueKey('who_$n'),
+                        on: _me == n,
+                        onTap: () => setState(() => _me = _me == n ? null : n),
+                      ),
+                    TravelChip(
+                      'Not on it',
+                      key: const ValueKey('who_none'),
+                      onTap: () => setState(() {
+                        _me = null;
+                        _who = const [];
+                      }),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),

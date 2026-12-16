@@ -16,6 +16,7 @@ import 'package:ascent/features/travel/booking/add_booking_screen.dart';
 import 'package:ascent/features/travel/booking/booking_screen.dart';
 import 'package:ascent/features/travel/booking/bookings_screen.dart';
 import 'package:ascent/features/travel/booking/nearby_screen.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -121,6 +122,9 @@ void main() {
       ],
     );
     service = BookingService(db);
+    await db
+        .into(db.userProfileTable)
+        .insert(UserProfileTableCompanion.insert(name: 'Arun Singh'));
   });
   tearDown(() async {
     box.dispose();
@@ -317,6 +321,39 @@ void main() {
     expect(find.byKey(const ValueKey('ticket_price_check')), findsNothing);
     await tap(t, 'ticket_save');
     expect((await all(t)).single.row.price, 6000);
+    await done(t);
+  });
+
+  testWidgets('an unknown name asks which one is you, once', (t) async {
+    await t.runAsync(
+      () => db
+          .update(db.userProfileTable)
+          .write(const UserProfileTableCompanion(name: Value('Chintu'))),
+    );
+    String slip(String pnr) =>
+        'PNR $pnr Train No 12824\n'
+        'From DELHI NZM (NZM) To PENDRA ROAD (PND)\n'
+        'Departure 17:25 ${_dmy(_in(5))}\n'
+        '1 ARUN SINGH 28 M CNF/S4/33/LB\n2 RAVI KUMAR 29 M CNF/S4/34/MB\n'
+        'Total Fare Rs. 1000';
+    source.copied = slip('8524163970');
+    await open(t, '/travel/add-booking');
+    await tap(t, 'ticket_paste');
+    await tap(t, 'ticket_check');
+    await tap(t, 'ticket_save');
+    expect(await all(t), isEmpty);
+    await tap(t, 'who_Arun Singh');
+    await tap(t, 'ticket_save');
+    final trip = (await all(t)).single.row.tripId;
+    final v = (await t.runAsync(() => service.travel.trip(trip)))!;
+    expect(v.people.length, 2);
+    expect(v.myShare, 500);
+    // The next ticket knows.
+    source.copied = slip('8524163971');
+    await open(t, '/travel/add-booking');
+    await tap(t, 'ticket_paste');
+    await tap(t, 'ticket_check');
+    expect(find.byKey(const ValueKey('ticket_who')), findsNothing);
     await done(t);
   });
 
