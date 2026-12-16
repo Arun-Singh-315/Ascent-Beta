@@ -493,6 +493,7 @@ class _BillSheetState extends ConsumerState<BillSheet> {
                   key: const ValueKey('bill_veg_part'),
                   controller: _veg,
                   hint: 'Veg part',
+                  named: true,
                   money: true,
                   onChanged: (_) => setState(() {}),
                 ),
@@ -503,6 +504,7 @@ class _BillSheetState extends ConsumerState<BillSheet> {
                   key: const ValueKey('bill_drinks_part'),
                   controller: _wine,
                   hint: 'Drinks',
+                  named: true,
                   money: true,
                   onChanged: (_) => setState(() {}),
                 ),
@@ -651,7 +653,9 @@ class _BillSheetState extends ConsumerState<BillSheet> {
           Semantics(
             button: true,
             selected: inIt,
-            label: inIt ? 'Leave ${p.name} out' : 'Add ${p.name} back',
+            label: inIt
+                ? 'Leave ${p.isMe ? 'yourself' : p.name} out'
+                : 'Add ${p.isMe ? 'yourself' : p.name} back',
             child: InkResponse(
               key: ValueKey('bill_share_${p.name}'),
               radius: 28,

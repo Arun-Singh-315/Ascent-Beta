@@ -216,6 +216,7 @@ class _Where extends StatelessWidget {
           child: SizedBox(
             height: 14,
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final (i, (k, v)) in parts.indexed) ...[
                   if (i > 0) const SizedBox(width: 2),

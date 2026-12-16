@@ -318,6 +318,7 @@ class _PayScreenState extends ConsumerState<PayScreen> {
             key: const ValueKey('pay_upi'),
             controller: _upi,
             hint: 'name@bank',
+            id: true,
             onChanged: (_) => setState(() => _error = null),
           ),
           if (_error != null)
@@ -572,6 +573,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                     key: const ValueKey('bills_my_upi'),
                     controller: _upi,
                     hint: 'name@bank',
+                    id: true,
                     onDone: _keepUpi,
                   ),
                   const SizedBox(height: 8),
@@ -685,7 +687,7 @@ class BillPaper extends StatelessWidget {
             color: bill.todo.isEmpty ? c.leafTint : c.honeyTint,
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
                   [

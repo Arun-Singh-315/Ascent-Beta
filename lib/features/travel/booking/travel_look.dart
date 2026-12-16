@@ -394,6 +394,7 @@ class TravelChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.travel;
     return Semantics(
+      container: true,
       button: true,
       selected: on,
       child: Material(
@@ -615,6 +616,8 @@ class TravelField extends StatelessWidget {
     required this.hint,
     this.money = false,
     this.focus = false,
+    this.named = false,
+    this.id = false,
     this.align = TextAlign.start,
     this.onChanged,
     this.onDone,
@@ -622,6 +625,12 @@ class TravelField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
   final bool money, focus;
+
+  /// Keeps [hint] as a small name above what was typed.
+  final bool named;
+
+  /// An address like name@bank: no capitals, no guessing.
+  final bool id;
   final TextAlign align;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onDone;
@@ -639,16 +648,24 @@ class TravelField extends StatelessWidget {
       textAlign: align,
       keyboardType: money
           ? const TextInputType.numberWithOptions(decimal: true)
+          : id
+          ? TextInputType.emailAddress
           : null,
-      textCapitalization: TextCapitalization.sentences,
+      autocorrect: !id,
+      textCapitalization: id
+          ? TextCapitalization.none
+          : TextCapitalization.sentences,
       textInputAction: onDone == null ? TextInputAction.next : null,
       onChanged: onChanged,
       onSubmitted: onDone == null ? null : (_) => onDone!(),
       cursorColor: p.leafInk,
       style: travelStrong(context).copyWith(fontSize: 16),
       decoration: InputDecoration(
-        hintText: hint,
+        hintText: named ? null : hint,
         hintStyle: travelBody(context).copyWith(fontSize: 16),
+        labelText: named ? hint : null,
+        labelStyle: travelBody(context).copyWith(fontSize: 16),
+        floatingLabelStyle: travelSmall(context),
         prefixText: money && align == TextAlign.start ? '₹ ' : null,
         prefixStyle: travelStrong(context).copyWith(fontSize: 16),
         filled: true,

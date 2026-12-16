@@ -160,6 +160,15 @@ The trip page (`trip_screen.dart`) with `lib/features/travel/live/`. Logic in `t
 - **Share hub**: plan, checklist, where I am, bills, each on its own.
 - **Delete** brings the whole trip back with Undo, reminders included. A deleted path is cleared for good a day later.
 
+### 5.3e Travel — money, and after the trip (design v5, 16 Dec 2026)
+
+- **A bill is one page** (`bill_sheet.dart`): amount, what for, who paid, how to split, each person's part live. Tap a saved bill to change it.
+- **Ways to split:** by food (everyone shares the veg part, only those who ate it share the rest, only those who drank share the drinks), equally, by dish (tax follows what each person had), only me, and under More nights or own amounts. Veg, non-veg and drinks start from each person's profile and can be changed for one bill.
+- **Money tab** (`money/money_tab.dart`): your own cost first, which is your share and not what you paid out, then what you paid and what is owed. Payments Ascent saw in Money on the trip's days are offered once; saying no is remembered.
+- **Settle up** (`money/settle_screens.dart`): the fewest payments that make everyone even. Pay opens a UPI app with the amount filled in. Ascent never counts it as paid until "I paid" is tapped. Paying can always be done by copying the ID.
+- **Each person's bill:** what to pay, then why, with a payment code once you add your UPI ID. Sent as a message, picture or PDF. Costs that were only yours never appear in anything shared.
+- **Evening page, story, passport** (`story/story_screens.dart`): each day is written from what was saved, never guessed, with room for one thing to remember. The story gathers photos, the way you went, days and your cost, and can be kept as a PDF. The passport holds every finished trip.
+
 ### 5.4 Buddy and the quick-commands chat
 
 Buddy (`BuddyScreen`, §3.1 exception for its look) is the centre tab. The rules below describe the quick-commands chat it opens.

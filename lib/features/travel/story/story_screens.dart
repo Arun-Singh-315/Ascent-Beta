@@ -436,6 +436,14 @@ class PassportScreen extends ConsumerWidget {
         onTap: () => context.open('/travel/plan'),
       ),
       children: [
+        if (been.isEmpty)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: const SizedBox(
+              height: 260,
+              child: PlacePhoto(null, full: true),
+            ),
+          ),
         Wrap(
           spacing: 10,
           runSpacing: 10,

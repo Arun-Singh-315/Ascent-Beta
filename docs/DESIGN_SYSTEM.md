@@ -46,6 +46,8 @@ The one exception to "one palette". The new Travel pages read `context.travel` (
 
 **Live map** (`live/trail_map.dart`): a drawn map with soft contour lines, the path in leaf, places as honey numbers and you in clay. No map tiles, so it works with no signal.
 
+**Bills on paper** (`money/settle_screens.dart`): a friend's bill is white paper with a honey head in both light and dark, and payment codes are always dark on white (`codeInk`, `codePaper`) so any phone can scan them.
+
 **Photos** (`plan/plan_look.dart`): `PhotoPage` puts white words over a full photo with `PhotoShade`; `PhotoStep` curves a page over one. `PlacePhoto` shows a place's own photo, kept on the phone, or drawn hills. `InvitePhoto` (the arch) belongs only behind "Where to next?". Round tiles, the road and the paper ticket are Travel's own shapes.
 
 ### 3.1a Page background (Dec 2026)

@@ -207,6 +207,7 @@ void main() {
     final id = (await t.runAsync(
       () => travel.createTrip(name: 'Goa', people: ['Ravi', 'Neha']),
     ))!;
+    _tall(t);
     await t.pumpWidget(
       app(opener((c) => showBillSheet(c, tripId: id, title: 'Dinner'))),
     );
