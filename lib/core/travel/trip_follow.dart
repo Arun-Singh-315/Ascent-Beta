@@ -60,6 +60,8 @@ class DeviceTrailSource implements TrailSource {
         locationSettings: Platform.isAndroid
             ? AndroidSettings(
                 accuracy: LocationAccuracy.high,
+                // The phone's own reading, so no Google pop-up can stop it.
+                forceLocationManager: true,
                 // A reading when you have moved, at most three a minute: enough
                 // for a path, kind to the battery.
                 distanceFilter: 40,

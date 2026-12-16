@@ -471,6 +471,7 @@ class _Sun extends StatelessWidget {
               painter: _Arc(
                 context.travel.honey,
                 rain ? context.travel.river : null,
+                sunAt(w, DateTime.now()),
               ),
             ),
           ),
@@ -501,8 +502,18 @@ class _Sun extends StatelessWidget {
   }
 }
 
+/// How far across the sky the sun is. Null before sunrise and after sunset
+/// today; on any other day, a pleasant mid-morning.
+double? sunAt(DayWeather w, DateTime now) {
+  if (!DateUtils.isSameDay(w.day, now)) return .3;
+  final t =
+      (now.hour * 60 + now.minute - w.sunrise!) / (w.sunset! - w.sunrise!);
+  return t < 0 || t > 1 ? null : t;
+}
+
 class _Arc extends CustomPainter {
-  const _Arc(this.sun, this.rain);
+  const _Arc(this.sun, this.rain, this.at);
+  final double? at;
   final Color sun;
   final Color? rain;
   @override
@@ -521,8 +532,8 @@ class _Arc extends CustomPainter {
         final t = m.getTangentForOffset(d);
         if (t != null) canvas.drawCircle(t.position, 2.1, ink);
       }
-      final s = m.getTangentForOffset(m.length * .3)!.position;
-      canvas.drawCircle(s, 9, ink);
+      final s = m.getTangentForOffset(m.length * (at ?? .3))!.position;
+      if (at != null) canvas.drawCircle(s, 9, ink);
       if (rain != null) {
         final drop = Paint()
           ..color = rain!
@@ -541,5 +552,5 @@ class _Arc extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Arc o) => o.sun != sun || o.rain != rain;
+  bool shouldRepaint(_Arc o) => o.sun != sun || o.rain != rain || o.at != at;
 }

@@ -3,16 +3,21 @@ import 'dart:io';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/travel/booking_service.dart';
 import 'package:ascent/core/travel/day_planner.dart';
+import 'package:ascent/core/travel/here_locator.dart';
 import 'package:ascent/core/travel/hubs.dart';
 import 'package:ascent/core/travel/nearby_finder.dart';
 import 'package:ascent/core/travel/ticket_parser.dart';
 import 'package:ascent/core/travel/travel_service.dart';
 import 'package:ascent/core/travel/travel_web.dart';
+import 'package:ascent/core/travel/trip_draft.dart';
 import 'package:ascent/core/travel/trip_facts.dart';
 import 'package:ascent/core/travel/trip_plan_service.dart';
 import 'package:ascent/core/travel/trip_scout.dart';
+import 'package:ascent/features/travel/plan/days_screen.dart' show sunAt;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'trip_fixtures.dart';
 
 NearbyPlace place(String n, double la, double lo, [String? about]) =>
     NearbyPlace(name: n, lat: la, lon: lo, meters: 0, about: about);
@@ -485,5 +490,33 @@ Departure 17:25 19-Dec-2026 Arrival 12:35 20-Dec-2026
       expect(b.spare(), isFalse);
       expect(b.wait.inSeconds, 50);
     });
+  });
+
+  test('an old saved position is never taken for where you are', () {
+    final now = DateTime(2026, 12, 16, 18);
+    expect(freshFix(now.subtract(const Duration(minutes: 3)), now), isTrue);
+    expect(freshFix(now.subtract(const Duration(hours: 5)), now), isFalse);
+  });
+
+  test('your own town needs no way there', () {
+    TripDraft from(PlacePick? p) =>
+        TripDraft(to: jabalpur, start: DateTime(2026, 12, 16), from: p);
+    expect(from(jabalpur).atHome, isTrue);
+    expect(from(amarkantak).atHome, isFalse);
+    expect(from(null).atHome, isFalse);
+  });
+
+  test('the sun stands where it is today, and is gone at night', () {
+    final w = DayWeather(
+      day: DateTime(2026, 12, 16),
+      high: 25,
+      low: 11,
+      rain: 0,
+      sunrise: 6 * 60,
+      sunset: 18 * 60,
+    );
+    expect(sunAt(w, DateTime(2026, 12, 16, 12)), .5);
+    expect(sunAt(w, DateTime(2026, 12, 16, 19)), isNull);
+    expect(sunAt(w, DateTime(2026, 12, 14, 19)), .3);
   });
 }

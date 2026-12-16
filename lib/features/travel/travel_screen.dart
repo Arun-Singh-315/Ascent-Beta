@@ -436,14 +436,16 @@ class _Hero extends StatelessWidget {
     final numbers = [
       (rupees(t.total), 'spent'),
       ('${t.visits.length}', t.visits.length == 1 ? 'place' : 'places'),
-      (
-        owe.abs() < .01 ? 'Even' : rupees(owe.abs()),
-        owe > .009
-            ? 'you owe'
-            : owe < -.009
-            ? 'owed to you'
-            : 'all settled',
-      ),
+      // On your own there is nobody to be even with.
+      if (t.people.length > 1)
+        (
+          owe.abs() < .01 ? 'Even' : rupees(owe.abs()),
+          owe > .009
+              ? 'you owe'
+              : owe < -.009
+              ? 'owed to you'
+              : 'all settled',
+        ),
     ];
     return [
       if (t.dayLabel(DateTime.now()) case final d?)

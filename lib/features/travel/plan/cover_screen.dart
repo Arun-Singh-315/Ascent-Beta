@@ -144,6 +144,8 @@ class _TripCoverScreenState extends ConsumerState<TripCoverScreen> {
               icon: AppIcons.home,
               label: d.from == null
                   ? 'Where do you start from?'
+                  : d.atHome
+                  ? 'Your own town'
                   : 'From ${d.from!.name}',
               onTap: _from,
             ),
@@ -195,7 +197,7 @@ class _TripCoverScreenState extends ConsumerState<TripCoverScreen> {
           key: const ValueKey('cover_go'),
           look: TravelButtonLook.photo,
           busy: _keeping,
-          onTap: () => _keep('way'),
+          onTap: () => _keep(d.atHome ? 'places' : 'way'),
         ),
         Semantics(
           button: true,
