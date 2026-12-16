@@ -11,10 +11,8 @@ import '../../../core/travel/trip_facts.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../booking/travel_look.dart';
 
-const travelArch = 'assets/travel/arch.jpg';
-
 /// A place's photo: from the phone once seen. Until it arrives, or when
-/// there is none, a calm coloured tile (or the arch on full pages).
+/// there is none, a calm coloured tile (or drawn hills on full pages).
 class PlacePhoto extends ConsumerWidget {
   const PlacePhoto(this.url, {super.key, this.name, this.full = false});
   final String? url;
@@ -51,12 +49,7 @@ class _Blank extends StatelessWidget {
   final bool full;
   @override
   Widget build(BuildContext context) => full
-      ? Image.asset(
-          travelArch,
-          fit: BoxFit.cover,
-          alignment: Alignment.topCenter,
-          excludeFromSemantics: true,
-        )
+      ? const CustomPaint(painter: _Hills(), child: SizedBox.expand())
       : ColoredBox(
           color: context.travel.leafTint,
           child: Center(
@@ -67,6 +60,73 @@ class _Blank extends StatelessWidget {
             ),
           ),
         );
+}
+
+/// Evening hills with a road, drawn: what a trip wears until it has its own
+/// photo. Never a photo of somewhere else.
+class _Hills extends CustomPainter {
+  const _Hills();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: TravelPalette.dusk,
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawCircle(
+      Offset(w * .72, h * .3),
+      w * .085,
+      Paint()..color = TravelPalette.light.honey,
+    );
+    Path ridge(double y, double lift, double lean) => Path()
+      ..moveTo(0, h * y)
+      ..cubicTo(
+        w * (.2 + lean),
+        h * (y - lift),
+        w * (.34 + lean),
+        h * (y - lift * .4),
+        w * (.52 + lean),
+        h * (y - lift * .1),
+      )
+      ..cubicTo(
+        w * (.7 + lean),
+        h * (y + lift * .2),
+        w * .86,
+        h * (y - lift),
+        w,
+        h * (y - lift * .6),
+      )
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    for (final (i, c) in TravelPalette.hills.indexed) {
+      canvas.drawPath(
+        ridge(.44 + i * .13, .12 - i * .02, i.isOdd ? .1 : -.04),
+        Paint()..color = c,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Hills old) => false;
+}
+
+/// The photo behind "Where to next?", and only there.
+class InvitePhoto extends StatelessWidget {
+  const InvitePhoto({super.key});
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/travel/arch.jpg',
+    fit: BoxFit.cover,
+    alignment: Alignment.topCenter,
+    excludeFromSemantics: true,
+  );
 }
 
 /// A small rounded photo for rows.

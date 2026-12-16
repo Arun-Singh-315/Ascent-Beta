@@ -61,10 +61,13 @@ class PhotoStep extends StatelessWidget {
     return Scaffold(
       backgroundColor: p.page,
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          SizedBox(
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
             height: tall + 30,
-            width: double.infinity,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -73,22 +76,21 @@ class PhotoStep extends StatelessWidget {
               ],
             ),
           ),
-          SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                children: [
-                  TravelRoundButton(
-                    icon: AppIcons.arrowBack,
-                    label: 'Back',
-                    onPhoto: true,
-                    onTap: () => Navigator.of(context).maybePop(),
-                  ),
-                  const Spacer(),
-                  ...actions,
-                ],
-              ),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top,
+            left: 8,
+            right: 8,
+            child: Row(
+              children: [
+                TravelRoundButton(
+                  icon: AppIcons.arrowBack,
+                  label: 'Back',
+                  onPhoto: true,
+                  onTap: () => Navigator.of(context).maybePop(),
+                ),
+                const Spacer(),
+                ...actions,
+              ],
             ),
           ),
           Positioned.fill(

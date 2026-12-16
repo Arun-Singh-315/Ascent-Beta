@@ -362,7 +362,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
         me: _me,
       );
       // Days already planned fit around the real times.
-      if (r.tripId case final trip?) {
+      if (r.tripId case final trip) {
         await ref.read(tripPlanServiceProvider).refit(trip);
       }
       if (_me case final me?) {

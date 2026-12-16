@@ -44,6 +44,15 @@ class TravelPalette {
   static const photoShadeTop = Color(0x660C1410);
   static const photoShadeNone = Color(0x000C1410);
 
+  /// Drawn evening hills, for a trip with no photo of its own.
+  static const dusk = [Color(0xFF8FC3D1), Color(0xFFCFE3DA), Color(0xFFFCF1D2)];
+  static const hills = [
+    Color(0xFF7FAE9A),
+    Color(0xFF568873),
+    Color(0xFF3F6D5A),
+    Color(0xFF2B4D40),
+  ];
+
   static const light = TravelPalette._(
     page: Color(0xFFFFFFFF),
     wash: Color(0xFFF4F7F5),

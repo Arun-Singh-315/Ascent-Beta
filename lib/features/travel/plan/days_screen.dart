@@ -468,19 +468,25 @@ class _Sun extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 10,
-            children: [
-              Text('Sunrise ${clock(w.sunrise!)}', style: travelSmall(context)),
-              Text(
-                '${w.high}° / ${w.low}°${rain ? ', rain' : ''}${lastYear ? ' last year' : ''}',
-                style: travelSmall(
-                  context,
-                ).copyWith(color: rain ? context.travel.skyInk : null),
-              ),
-              Text('Sunset ${clock(w.sunset!)}', style: travelSmall(context)),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 10,
+              children: [
+                Text(
+                  'Sunrise ${clock(w.sunrise!)}',
+                  style: travelSmall(context),
+                ),
+                Text(
+                  '${w.high}° / ${w.low}°${rain ? ', rain' : ''}${lastYear ? ' last year' : ''}',
+                  style: travelSmall(
+                    context,
+                  ).copyWith(color: rain ? context.travel.skyInk : null),
+                ),
+                Text('Sunset ${clock(w.sunset!)}', style: travelSmall(context)),
+              ],
+            ),
           ),
         ],
       ),

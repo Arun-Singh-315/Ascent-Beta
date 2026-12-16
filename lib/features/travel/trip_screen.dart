@@ -31,7 +31,7 @@ import '../../shared/widgets/scroll_edge_fade.dart';
 import 'bill_sheet.dart';
 import 'travel_screen.dart';
 import 'booking/bookings_screen.dart';
-import 'plan/plan_row.dart';
+import 'plan/plan_card.dart';
 import 'travel_ui.dart';
 import 'trip_sheet.dart';
 import 'visit_sheet.dart';
@@ -178,7 +178,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                         _Header(trip: t),
                         _NextStep(trip: t),
                         TripBookingsRow(tripId: t.id),
-                        TripPlanRow(trip: t),
+                        TripPlanCard(trip: t),
                         const SizedBox(height: AppSpace.s16),
                         tabs,
                         const SizedBox(height: AppSpace.s16),
@@ -201,7 +201,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                         _Header(trip: t),
                         _NextStep(trip: t),
                         TripBookingsRow(tripId: t.id),
-                        TripPlanRow(trip: t),
+                        TripPlanCard(trip: t),
                         const SizedBox(height: AppSpace.s12),
                         tabs,
                         const SizedBox(height: AppSpace.s12),

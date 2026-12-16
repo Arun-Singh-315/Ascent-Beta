@@ -233,7 +233,11 @@ class _Hero extends StatelessWidget {
       constraints: BoxConstraints(minHeight: height),
       child: Stack(
         children: [
-          Positioned.fill(child: PlacePhoto(photo, full: true)),
+          Positioned.fill(
+            child: trip == null && photo == null
+                ? const InvitePhoto()
+                : PlacePhoto(photo, full: true),
+          ),
           const Positioned.fill(child: PhotoShade(low: .8)),
           SizedBox(
             width: double.infinity,

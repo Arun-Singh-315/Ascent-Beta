@@ -323,6 +323,112 @@ Departure 17:25 19-Dec-2026 Arrival 12:35 20-Dec-2026
       expect(r.map((p) => p.name), isNot(contains('Ooty railway station')));
     });
 
+    test('beaches filed under a village count, and kinds are mixed', () {
+      Map page(int i, String title, String about, double la, double lo) => {
+        'index': i,
+        'title': title,
+        'description': about,
+        'coordinates': [
+          {'lat': la, 'lon': lo},
+        ],
+      };
+      final beaches = {
+        'query': {
+          'pages': {
+            '1': page(1, 'Calangute', 'Town in Goa, India', 15.54, 73.76),
+            '2': page(2, 'Cabo Fort', 'Historic site in Goa', 15.08, 73.92),
+          },
+        },
+      };
+      expect(parseBeaches(beaches).map((b) => b.name), ['Calangute Beach']);
+      final r = bestPlaces(
+        wide: {
+          'query': {
+            'pages': {
+              for (var i = 1; i < 6; i++)
+                '$i': page(i, 'Fort $i', 'Fort in Goa', 15.4 + i / 50, 73.9),
+              '9': page(9, 'Sun Temple', 'World Heritage Site', 15.5, 73.9),
+            },
+          },
+        },
+        beaches: beaches,
+        guide: const [],
+        near: const [],
+        at: const LocationFix(15.4989, 73.8278),
+        name: 'Goa',
+      );
+      expect(
+        r.take(3).map((p) => p.name),
+        containsAll(['Calangute Beach', 'Fort 1', 'Sun Temple']),
+      );
+    });
+
+    test('a waterfall without an English name is still found', () {
+      final near = {
+        'query': {
+          'pages': {
+            '1': {
+              'title': 'Q1',
+              'entityterms': {
+                'description': ['waterfall in India'],
+              },
+              'coordinates': [
+                {'lat': 22.7, 'lon': 81.7},
+              ],
+            },
+            '2': {
+              'title': 'Q2',
+              'entityterms': {
+                'description': ['mountain in India'],
+              },
+              'coordinates': [
+                {'lat': 22.7, 'lon': 81.7},
+              ],
+            },
+          },
+        },
+      };
+      expect(namelessSights(near), ['Q1']);
+      final names = parseNames({
+        'entities': {
+          'Q1': {
+            'labels': {
+              'sv': {'value': 'Kapildhāra Falls'},
+            },
+          },
+        },
+      });
+      final got = parseWikidata(
+        near,
+        const LocationFix(22.67, 81.75),
+        names: names,
+      );
+      expect(got.values.single.name, 'Kapildhara Falls');
+    });
+
+    test('a city hides the hamlets that share its name', () {
+      Map<String, Object?> at(double la, double lo, int people, String state) =>
+          {
+            'name': 'Jabalpur',
+            'feature_code': 'PPL',
+            'latitude': la,
+            'longitude': lo,
+            'country_code': 'IN',
+            'population': people,
+            'admin1': state,
+            'country': 'India',
+          };
+      final r = rankPlaces('jabalpur', null, {
+        'results': [
+          at(24.1, 78.4, 0, 'Madhya Pradesh'),
+          at(23.17, 79.95, 1267564, 'Madhya Pradesh'),
+          at(21.5, 84.2, 0, 'Odisha'),
+        ],
+      });
+      expect(r, hasLength(1));
+      expect(r.single.lat, 23.17);
+    });
+
     test('two spellings of one sight become one; neighbours stay', () {
       final m = mergeNearby([
         place('Hidimba Temple', 32.2480, 77.1800),

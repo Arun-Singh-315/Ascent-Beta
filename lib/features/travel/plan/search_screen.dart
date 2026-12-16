@@ -225,7 +225,7 @@ class _TripSearchScreenState extends ConsumerState<TripSearchScreen> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            const PlacePhoto(null, full: true),
+            const InvitePhoto(),
             const PhotoShade(low: .9),
             SafeArea(
               child: Column(
@@ -330,7 +330,7 @@ class _TripSearchScreenState extends ConsumerState<TripSearchScreen> {
                         controller: _text,
                         autofocus: !widget.near,
                         textInputAction: TextInputAction.go,
-                        textCapitalization: TextCapitalization.words,
+                        textCapitalization: TextCapitalization.sentences,
                         onChanged: _typed,
                         onSubmitted: (_) => _go(),
                         cursorColor: p.leafInk,

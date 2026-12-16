@@ -100,26 +100,47 @@ class OnlineNearbyFinder implements NearbyFinder {
     LocationFix at, {
     Duration patience = const Duration(seconds: 10),
   }) async {
-    final best = parseWikidata(
-      await travelJson(
-        Uri.https('www.wikidata.org', '/w/api.php', {
-          'action': 'query',
-          'format': 'json',
-          'generator': 'geosearch',
-          'ggscoord': '${at.lat}|${at.lon}',
-          'ggsradius': '10000',
-          'ggslimit': '500',
-          'prop': 'coordinates|entityterms|pageprops',
-          'colimit': 'max',
-          'wbetterms': 'label|description',
-          'wbetlanguage': 'en',
-          'ppprop': 'wb-sitelinks',
-        }),
-        const Duration(seconds: 15),
-        patience: patience,
-      ),
-      at,
+    final found = await travelJson(
+      Uri.https('www.wikidata.org', '/w/api.php', {
+        'action': 'query',
+        'format': 'json',
+        'generator': 'geosearch',
+        'ggscoord': '${at.lat}|${at.lon}',
+        'ggsradius': '10000',
+        'ggslimit': '500',
+        'prop': 'coordinates|entityterms|pageprops',
+        'colimit': 'max',
+        'wbetterms': 'label|description',
+        'wbetlanguage': 'en',
+        'ppprop': 'wb-sitelinks',
+      }),
+      const Duration(seconds: 15),
+      patience: patience,
     );
+    // Many waterfalls and springs have no English name there, only one in
+    // another language.
+    var names = const <String, String>{};
+    final bare = namelessSights(found);
+    if (bare.isNotEmpty) {
+      try {
+        names = parseNames(
+          await travelJson(
+            Uri.https('www.wikidata.org', '/w/api.php', {
+              'action': 'wbgetentities',
+              'format': 'json',
+              'ids': bare.take(40).join('|'),
+              'props': 'labels',
+              'languages': 'en|mul|sv|ceb|hi',
+            }),
+            const Duration(seconds: 12),
+            patience: patience,
+          ),
+        );
+      } catch (_) {
+        // The named ones still help.
+      }
+    }
+    final best = parseWikidata(found, at, names: names);
     if (best.isEmpty) return const [];
     // Photos only for the places shown; without them the names still help.
     Map photos = const {};
@@ -183,7 +204,13 @@ List<NearbyPlace> parseWikipedia(dynamic json, LocationFix at) {
     out.add(
       NearbyPlace(
         name: title.split(',').first,
-        about: about,
+        // "Building in India" says nothing.
+        about:
+            RegExp(
+              r'^(building|structure|place) in ',
+            ).hasMatch(about?.toLowerCase() ?? '')
+            ? null
+            : about,
         photo: p['thumbnail']?['source'] as String?,
         lat: la,
         lon: lo,
@@ -223,14 +250,18 @@ bool _visit(String name, String? about) {
 /// The places worth a visit among everything near [at], by their Wikidata
 /// id; the better known ones where there are many.
 @visibleForTesting
-Map<String, NearbyPlace> parseWikidata(dynamic json, LocationFix at) {
+Map<String, NearbyPlace> parseWikidata(
+  dynamic json,
+  LocationFix at, {
+  Map<String, String> names = const {},
+}) {
   final pages = (json as Map)['query']?['pages'] as Map? ?? const {};
   final out = <(String, NearbyPlace, int)>[];
   for (final p in pages.values.cast<Map>()) {
     String? term(String k) =>
         ((p['entityterms'] as Map?)?[k] as List?)?.firstOrNull as String?;
     final id = p['title'] as String?;
-    final name = term('label');
+    final name = term('label') ?? names[id];
     final about = term('description') ?? '';
     final c = (p['coordinates'] as List?)?.firstOrNull as Map?;
     if (id == null || name == null || c == null) continue;
@@ -256,6 +287,37 @@ Map<String, NearbyPlace> parseWikidata(dynamic json, LocationFix at) {
     return c != 0 ? c : a.$2.meters.compareTo(b.$2.meters);
   });
   return {for (final x in out.take(24)) x.$1: x.$2};
+}
+
+/// The ones worth seeing that came without an English name.
+List<String> namelessSights(dynamic json) => [
+  for (final p
+      in ((json as Map)['query']?['pages'] as Map? ?? const {}).values
+          .cast<Map>())
+    if ((p['entityterms'] as Map?)?['label'] == null && p['title'] is String)
+      if (_visit(
+        '',
+        ((p['entityterms'] as Map?)?['description'] as List?)?.firstOrNull
+            as String?,
+      ))
+        p['title'] as String,
+];
+
+/// A name for each, in the first language that has one, in plain letters.
+Map<String, String> parseNames(dynamic json) {
+  final all = (json as Map)['entities'] as Map? ?? const {};
+  const plain = {
+    'ā': 'a', 'ī': 'i', 'ū': 'u', 'ē': 'e', 'ō': 'o', 'ṛ': 'ri', //
+    'ṭ': 't', 'ḍ': 'd', 'ṇ': 'n', 'ś': 'sh', 'ṣ': 'sh', 'ṅ': 'n',
+  };
+  return {
+    for (final MapEntry(:key, :value) in all.entries)
+      for (final l in [
+        for (final k in const ['en', 'mul', 'sv', 'ceb', 'hi'])
+          ?((value as Map)['labels'] as Map?)?[k]?['value'] as String?,
+      ].take(1))
+        key as String: l.split('').map((c) => plain[c] ?? c).join(),
+  };
 }
 
 /// "Hidimba Temple" and "Hidimba Devi Temple", or "Rahala waterfalls" and

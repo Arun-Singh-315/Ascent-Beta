@@ -11,8 +11,8 @@ import '../booking/travel_look.dart';
 import 'plan_look.dart';
 
 /// Trip screen: the next thing on the plan, or an invitation to make one.
-class TripPlanRow extends ConsumerWidget {
-  const TripPlanRow({super.key, required this.trip});
+class TripPlanCard extends ConsumerWidget {
+  const TripPlanCard({super.key, required this.trip});
   final TripView trip;
 
   @override

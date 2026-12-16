@@ -143,7 +143,7 @@ class OnlineTripScout implements TripScout {
   Future<(String?, String?)> story(String name, double lat, double lon) async =>
       _stories[name] ??= await _story(
         PlacePick(name: name, lat: lat, lon: lon),
-        sentences: 4,
+        sentences: 3,
         patience: const Duration(seconds: 12),
       );
 
@@ -426,6 +426,22 @@ class OnlineTripScout implements TripScout {
         ),
       ),
       calm(_voyage(to)),
+      calm(
+        travelJson(
+          Uri.https(_api, '/w/api.php', {
+            'action': 'query',
+            'format': 'json',
+            'generator': 'search',
+            'gsrsearch': 'nearcoord:${km}km,${to.lat},${to.lon} intitle:beach',
+            'gsrsort': 'incoming_links_desc',
+            'gsrlimit': '20',
+            'prop': 'coordinates|description',
+            'colimit': 'max',
+          }),
+          const Duration(seconds: 15),
+          patience: _patience,
+        ),
+      ),
     ]);
     // Small towns have few pages of their own; the map knows more sights.
     final few = _pages(got[0]).length < 60;
@@ -437,20 +453,23 @@ class OnlineTripScout implements TripScout {
     }
     final best = bestPlaces(
       wide: got[0],
+      beaches: got[2],
       guide: (got[1] as List<NearbyPlace>?) ?? const [],
       near: near ?? const [],
       at: at,
       name: to.name,
     );
-    return await calm(_withPhotos(best, got[0])) ?? best;
+    return await calm(_withPhotos(best, got[0], got[2])) ?? best;
   }
 
   /// Photos for the places that came from the wide search without one.
   Future<List<NearbyPlace>> _withPhotos(
     List<NearbyPlace> best,
     dynamic wide,
+    dynamic beaches,
   ) async {
     final titles = {
+      for (final b in parseBeaches(beaches)) plainName(b.name): b.title,
       for (final p in _pages(wide))
         plainName('${p['title']}'.split(',').first): p['title'] as String,
     };
@@ -476,7 +495,7 @@ class OnlineTripScout implements TripScout {
       for (final p in _pages(j))
         p['title'] as String: p['thumbnail']?['source'] as String?,
     };
-    return [
+    final out = [
       for (final p in best)
         p.photo != null
             ? p
@@ -489,6 +508,11 @@ class OnlineTripScout implements TripScout {
                 meters: p.meters,
               ),
     ];
+    // With nothing to show, a place waits behind the ones that have a photo.
+    // Waterfalls don't: rural ones are rarely pictured, and worth it.
+    bool first(NearbyPlace p) =>
+        p.photo != null || RegExp(r'\bfalls?\b').hasMatch(p.name.toLowerCase());
+    return [...out.where(first), ...out.where((p) => !first(p))];
   }
 
   static Iterable<Map> _pages(dynamic j) =>
@@ -552,7 +576,7 @@ final _wideWord = RegExp(
 @visibleForTesting
 List<PlacePick> rankPlaces(String typed, dynamic wiki, dynamic map) {
   final q = plainName(typed);
-  final rows = <({PlacePick pick, double score})>[];
+  final rows = <({PlacePick pick, double score, double people})>[];
   final query = (wiki as Map?)?['query'] as Map? ?? const {};
   final renamed = {
     for (final r in (query['redirects'] as List? ?? const []).cast<Map>())
@@ -602,6 +626,7 @@ List<PlacePick> rankPlaces(String typed, dynamic wiki, dynamic map) {
           (photo == null ? 0 : 30) -
           ((p['index'] as num?)?.toDouble() ?? 10) * 1.5 -
           (district && label == title ? 25 : 0),
+      people: 0,
     ));
   }
   for (final m
@@ -621,7 +646,11 @@ List<PlacePick> rankPlaces(String typed, dynamic wiki, dynamic map) {
     );
     final size = people > 0 ? math.log(people) / math.ln10 * 5 : 0.0;
     if (i >= 0) {
-      rows[i] = (pick: rows[i].pick, score: rows[i].score + size);
+      rows[i] = (
+        pick: rows[i].pick,
+        score: rows[i].score + size,
+        people: math.max(rows[i].people, people),
+      );
       continue;
     }
     rows.add((
@@ -638,7 +667,18 @@ List<PlacePick> rankPlaces(String typed, dynamic wiki, dynamic map) {
       ),
       // The map knows other spellings: Udhagamandalam for "ooty".
       score: math.max(name(label), 12) + (india ? 30 : 0) + size,
+      people: people,
     ));
+  }
+  // A city hides the hamlets that share its name; "Goa, Philippines" still
+  // finds that one.
+  for (final big in [...rows].where((r) => r.people >= 50000)) {
+    rows.removeWhere(
+      (r) =>
+          r.pick.photo == null &&
+          r.people < big.people / 50 &&
+          plainName(r.pick.name) == plainName(big.pick.name),
+    );
   }
   rows.sort((a, b) => b.score.compareTo(a.score));
   final out = <PlacePick>[];
@@ -646,7 +686,9 @@ List<PlacePick> rankPlaces(String typed, dynamic wiki, dynamic map) {
     final twin = out.any(
       (o) =>
           plainName(o.name) == plainName(r.pick.name) &&
-          metersBetween(o.lat, o.lon, r.pick.lat, r.pick.lon) < 60000,
+          // Two rows that read the same can't be told apart.
+          (o.about == r.pick.about ||
+              metersBetween(o.lat, o.lon, r.pick.lat, r.pick.lon) < 60000),
     );
     if (!twin) out.add(r.pick);
   }
@@ -742,6 +784,7 @@ List<NearbyPlace> parseGuide(String text, LocationFix at) {
 @visibleForTesting
 List<NearbyPlace> bestPlaces({
   required dynamic wide,
+  dynamic beaches,
   required List<NearbyPlace> guide,
   required List<NearbyPlace> near,
   required LocationFix at,
@@ -752,11 +795,21 @@ List<NearbyPlace> bestPlaces({
     for (final p in OnlineTripScout._pages(wide))
       plainName('${p['title']}'.split(',').first):
           (p['index'] as num?)?.toDouble() ?? 100,
+    for (final (i, b) in parseBeaches(beaches).indexed)
+      plainName(b.name): i + 2.0,
   };
   final far = wide == null ? const <NearbyPlace>[] : parseWikipedia(wide, at);
   final listed = {for (final g in guide) plainName(g.name)};
   final town = plainName(name);
   final all = mergeNearby([
+    for (final b in parseBeaches(beaches))
+      NearbyPlace(
+        name: b.name,
+        about: 'Beach',
+        lat: b.lat,
+        lon: b.lon,
+        meters: metersBetween(at.lat, at.lon, b.lat, b.lon),
+      ),
     ...far,
     ...near,
     ...guide,
@@ -765,16 +818,80 @@ List<NearbyPlace> bestPlaces({
   bool named(NearbyPlace p) =>
       listed.contains(plainName(p.name)) ||
       guide.any((g) => metersBetween(g.lat, g.lon, p.lat, p.lon) < 120);
-  double score(NearbyPlace p) =>
-      (named(p) ? 2.2 : 0) +
-      (p.photo == null ? 0 : 1.4) +
-      (fame[plainName(p.name)] == null
-          ? 0
-          : 3.4 - math.log(fame[plainName(p.name)]!) / math.ln10 * 1.2) -
-      p.meters / 16000;
+  double score(NearbyPlace p) {
+    final known = fame[plainName(p.name)];
+    // The famous are worth a drive; the rest should be close.
+    final famous = known == null
+        ? 0.0
+        : 4.2 - math.log(known) / math.ln10 * 1.5;
+    return (named(p) ? 2.2 : 0) +
+        // Photos for the famous come later, so they aren't marked down.
+        (p.photo == null && known == null ? 0 : 1.4) +
+        (RegExp('world heritage', caseSensitive: false).hasMatch(p.about ?? '')
+            ? 1.5
+            : 0) +
+        famous -
+        p.meters / (famous > 2.5 ? 40000 : 16000);
+  }
+
   final s = {for (final p in all) p: score(p)};
-  all.sort((a, b) => s[b]!.compareTo(s[a]!));
-  return all.take(24).toList();
+  // A mix: each fort after the first makes the next fort count for less.
+  final kinds = <int, int>{};
+  final out = <NearbyPlace>[];
+  while (out.length < 24 && all.isNotEmpty) {
+    double now(NearbyPlace p) => s[p]! - (kinds[_kindOf(p)] ?? 0) * .6;
+    final best = all.reduce((a, b) => now(b) > now(a) ? b : a);
+    all.remove(best);
+    out.add(best);
+    final k = _kindOf(best);
+    if (k >= 0) kinds[k] = (kinds[k] ?? 0) + 1;
+  }
+  return out;
+}
+
+final _kinds = [
+  RegExp(r'\bfort|fortress|palace|castle|mahal'),
+  RegExp(r'temple|mandir|gurdwara|monastery|gompa'),
+  RegExp(r'church|basilica|cathedral|convent|chapel'),
+  RegExp(r'mosque|masjid|tomb|dargah'),
+  RegExp(r'museum|gallery'),
+  RegExp(r'beach'),
+  RegExp(r'falls'),
+];
+
+int _kindOf(NearbyPlace p) {
+  final t = '${p.name} ${p.about ?? ''}'.toLowerCase();
+  return _kinds.indexWhere((k) => k.hasMatch(t));
+}
+
+/// Beaches are often written up under their village ("Calangute"). The
+/// search matched "Calangute Beach", so that is what it's called here.
+@visibleForTesting
+List<({String name, String title, double lat, double lon})> parseBeaches(
+  dynamic json,
+) {
+  final pages = OnlineTripScout._pages(json).toList()
+    ..sort(
+      (a, b) =>
+          ((a['index'] as num?) ?? 99).compareTo((b['index'] as num?) ?? 99),
+    );
+  return [
+    for (final p in pages)
+      if ((p['coordinates'] as List?)?.firstOrNull case final Map c?)
+        if (RegExp(
+          r'beach|village|town|neighbou?rhood|place|locality|suburb',
+          caseSensitive: false,
+        ).hasMatch('${p['title']} ${p['description'] ?? ''}'))
+          (
+            name: switch ('${p['title']}'.split(',').first) {
+              final n when n.toLowerCase().contains('beach') => n,
+              final n => '$n Beach',
+            },
+            title: p['title'] as String,
+            lat: (c['lat'] as num).toDouble(),
+            lon: (c['lon'] as num).toDouble(),
+          ),
+  ];
 }
 
 final tripScoutProvider = Provider<TripScout>((ref) => OnlineTripScout());
