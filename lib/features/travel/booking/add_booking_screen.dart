@@ -224,6 +224,8 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       setState(() => i.done = true);
     }
     _join();
+    // They already said yes to this one: straight to its details.
+    if (_sms != null && _good.length == 1) return _check(0);
     setState(() {});
   }
 
@@ -470,6 +472,16 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     }
     final here = '/travel/bookings?trip=$trip&built=1';
     if (trip == widget.tripId && Navigator.of(context).canPop()) {
+      if (_sms != null) {
+        final router = GoRouter.of(context);
+        AscentSnackBar.show(
+          context,
+          message: 'Added to your trip',
+          duration: const Duration(seconds: 6),
+          actionLabel: 'See it',
+          onAction: () => router.push(here),
+        );
+      }
       // Opened from this trip's bookings: go back to them.
       Navigator.of(context).pop(true);
     } else {

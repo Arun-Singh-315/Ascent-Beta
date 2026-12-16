@@ -390,6 +390,36 @@ Total Amount: 6,000''', now: now);
     expect((await s.travel.trip(id))!.trip.name, 'Narmada with friends');
   });
 
+  test(
+    'a trip you planned keeps its town when a room nearby is added',
+    () async {
+      final id = await s.travel.createTrip(name: 'Anuppur');
+      // The ticket comes a day after the plan.
+      final later = BookingService(
+        s.db,
+        clock: () => DateTime.now().add(const Duration(days: 1)),
+      );
+      await later.save(train(), tripId: id);
+      await later.save(hotel(), tripId: id);
+      expect((await s.travel.trip(id))!.trip.name, 'Anuppur');
+    },
+  );
+
+  test('Calangute, Goa is still Goa', () async {
+    final t = await s.save(
+      read('IndiGo 6E 2134 DEL-GOI 25 Dec 2026 10:40 PNR QX7K2P'),
+    );
+    expect((await s.travel.trip(t.tripId))!.trip.name, 'Goa');
+    await s.save(
+      read(
+        'Booking ID NH7712345 confirmed. Hotel Sea Breeze, Calangute, Goa. '
+        'Check-in: 25 Dec 2026, Check-out: 28 Dec 2026',
+      ),
+      tripId: t.tripId,
+    );
+    expect((await s.travel.trip(t.tripId))!.trip.name, 'Goa');
+  });
+
   test('the missing way home comes after a bus already booked', () async {
     final t = await s.save(train());
     final bus = await s.save(

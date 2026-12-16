@@ -192,8 +192,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('sms_add')));
     await flush(t);
     await flush(t);
-    await t.tap(find.byKey(const ValueKey('ticket_check')));
-    await flush(t);
+    expect(find.text('Is this right?'), findsOneWidget);
     await t.ensureVisible(find.byKey(const ValueKey('ticket_save')));
     await t.tap(find.byKey(const ValueKey('ticket_save')));
     await flush(t);
@@ -201,6 +200,7 @@ void main() {
     expect(saved.single.tripId, id);
     expect(saved.single.ref, '2453180967');
     expect(find.byKey(const ValueKey('sms_ticket')), findsNothing);
+    expect(find.text('Added to your trip'), findsOneWidget);
     await close(t);
   });
 
