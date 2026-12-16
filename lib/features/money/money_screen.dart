@@ -6,13 +6,18 @@ import '../../core/notifications/reminder_alert_sync.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_navigation.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
 import '../../core/finance/fin_engine.dart';
 import '../../core/finance/fin_providers.dart';
+import '../../core/features/feature_registry.dart';
 import '../../core/finance/fin_types.dart';
 import '../../core/providers/database_provider.dart';
+import '../../core/travel/travel_providers.dart';
+import '../../core/travel/travel_service.dart';
+import '../../core/travel/trip_money.dart' show inr;
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
@@ -82,6 +87,12 @@ class MoneyScreen extends ConsumerWidget {
           final tips = moneyTips(txns, DateTime.now(), overview: o);
           final upcoming = upcomingPayments(txns, DateTime.now());
           final saving = monthlySaving(txns, DateTime.now());
+          final trips =
+              !ref
+                  .watch(unlockedFeaturesProvider)
+                  .contains(AscentFeature.travel)
+              ? const <TripView>[]
+              : tripsIn(ref.watch(tripsProvider).value ?? const [], range);
           final top = <Widget>[
             AscentSegmentedControl<MoneyPeriod>(
               key: const ValueKey('money_period'),
@@ -103,6 +114,10 @@ class MoneyScreen extends ConsumerWidget {
             if (upcoming.isNotEmpty) ...[
               const SizedBox(height: 12),
               _ComingUp(upcoming: upcoming, savingMinor: saving),
+            ],
+            if (trips.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _Trips(trips: trips),
             ],
             if (tips.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -143,6 +158,7 @@ class MoneyScreen extends ConsumerWidget {
           final roomy =
               tips.isEmpty &&
               upcoming.isEmpty &&
+              trips.isEmpty &&
               box.maxHeight >= 640 &&
               MediaQuery.textScalerOf(context).scale(1) < 1.4;
           final card = _MoneyLists(o: o, fill: roomy);
@@ -545,6 +561,68 @@ class _Shortcuts extends StatelessWidget {
             ),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Trips with a bill in [r], the latest first.
+List<TripView> tripsIn(List<TripView> all, MoneyRange r) {
+  DateTime last(TripView t) =>
+      t.expenses.map((e) => e.at).reduce((a, b) => a.isAfter(b) ? a : b);
+  return [
+    for (final t in all)
+      if (t.expenses.any(
+        (e) =>
+            e.kind == 'expense' &&
+            !e.at.isBefore(r.from) &&
+            e.at.isBefore(r.to),
+      ))
+        t,
+  ]..sort((a, b) => last(b).compareTo(last(a)));
+}
+
+/// What each trip cost you, and what is still owed. What you paid on a trip
+/// is already in the totals above.
+class _Trips extends StatelessWidget {
+  const _Trips({required this.trips});
+  final List<TripView> trips;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Text(
+            'Trips',
+            style: AscentTextStyles.label.copyWith(color: t.labelSecondary),
+          ),
+        ),
+        GroupedList(
+          key: const ValueKey('money_trips'),
+          rows: [
+            for (final trip in trips.take(3))
+              GroupedRow(
+                key: ValueKey('money_trip_${trip.id}'),
+                leading: GroupedRow.tile(
+                  context,
+                  AppIcons.luggage,
+                  color: t.think,
+                ),
+                title: '${trip.trip.name} · ${inr(trip.myShare)}',
+                subtitle: [
+                  'Your own cost',
+                  if (trip.myNet > .5) 'you owe ${inr(trip.myNet)}',
+                  if (trip.myNet < -.5) '${inr(-trip.myNet)} owed to you',
+                ].join(' · '),
+                onTap: () =>
+                    context.open('/travel/trip?id=${trip.id}&tab=money'),
+              ),
+          ],
+        ),
       ],
     );
   }

@@ -40,6 +40,7 @@ import 'models/things_sections.dart';
 import 'screens/add_activity_screen.dart';
 import 'things_providers.dart';
 import 'widgets/things_row.dart';
+import 'widgets/trip_packing.dart';
 import '../../shared/share/share_out.dart';
 
 DateTime _d0(DateTime t) => DateTime(t.year, t.month, t.day);
@@ -549,39 +550,42 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
   List<Widget> _list(ThingsDay view, List<TripView> trips, AscentTokens t) {
     final isToday = _same(_day, _today);
     final trip = _tripLine(trips);
+    final pack = isToday && _query.isEmpty
+        ? tripToPack(trips, DateTime.now())
+        : null;
     if (view.isEmpty) {
+      final nothing = _query.isNotEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: EmptyState.inline(
+                icon: AppIcons.searchOff,
+                title: 'No things match “$_query”',
+                actionLabel: 'Clear search',
+                onAction: _clearSearch,
+              ),
+            )
+          : EmptyState(
+              icon: AppIcons.checkCircleOutline,
+              title: isToday
+                  ? 'Your day is wide open'
+                  : 'Nothing planned for ${DateFormat('EEE d MMM').format(_day)}',
+              subtitle:
+                  'Add one thing you want to get done. You can add a time or reminder whenever you like.',
+              actionLabel: 'Add a thing',
+              onAction: _focusComposer,
+              starters: [
+                for (final title in _starters)
+                  EmptyStarter(label: title, onTap: () => _addStarter(title)),
+              ],
+            );
       return [
         if (trip != null) SliverToBoxAdapter(child: trip),
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: _query.isNotEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: EmptyState.inline(
-                    icon: AppIcons.searchOff,
-                    title: 'No things match “$_query”',
-                    actionLabel: 'Clear search',
-                    onAction: _clearSearch,
-                  ),
-                )
-              : EmptyState(
-                  icon: AppIcons.checkCircleOutline,
-                  title: isToday
-                      ? 'Your day is wide open'
-                      : 'Nothing planned for ${DateFormat('EEE d MMM').format(_day)}',
-                  subtitle:
-                      'Add one thing you want to get done. You can add a time or reminder whenever you like.',
-                  actionLabel: 'Add a thing',
-                  onAction: _focusComposer,
-                  starters: [
-                    for (final title in _starters)
-                      EmptyStarter(
-                        label: title,
-                        onTap: () => _addStarter(title),
-                      ),
-                  ],
-                ),
-        ),
+        if (pack != null) SliverToBoxAdapter(child: TripPacking(trip: pack)),
+        // Under a packing list there is no height left to centre it in.
+        if (pack != null)
+          SliverToBoxAdapter(child: nothing)
+        else
+          SliverFillRemaining(hasScrollBody: false, child: nothing),
       ];
     }
     final pending = [
@@ -652,6 +656,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       ],
       if (view.timed.isNotEmpty) _rows(view.timed, t),
       if (view.anytime.isNotEmpty) _rows(view.anytime, t, anyTime: true),
+      if (pack != null) SliverToBoxAdapter(child: TripPacking(trip: pack)),
     ];
   }
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../finance/fin_merchants.dart';
 import '../utils/uuid.dart';
 import 'travel_split.dart';
 
@@ -596,6 +597,7 @@ class TravelService {
       )..where((x) => x.tripId.equals(id) & x.deletedAt.isNull())).write(
         TripCheckTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
       );
+      await moneyInStep(trip: id);
     });
     return now;
   }
@@ -794,6 +796,7 @@ class TravelService {
       )..where((p) => p.visitId.equals(id) & p.deletedAt.isNull())).write(
         VisitPhotoTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
       );
+      await moneyInStep(visit: id);
     });
     return now;
   }
@@ -825,6 +828,7 @@ class TravelService {
               deletedAt: const Value(null),
             ),
           );
+      await moneyInStep(visit: id);
     });
   }
 
@@ -920,6 +924,8 @@ class TravelService {
     final now = clock();
     final bill = id ?? newUuid();
     final cat = category ?? guessBillCategory(t);
+    final before = id == null ? null : await _billRow(id);
+    final wasMine = before != null && await _mine(before);
     await db.transaction(() async {
       Map<String, double> parts = const {};
       String? payer = paidBy;
@@ -1000,20 +1006,138 @@ class TravelService {
               ),
             );
       }
+      await _toMoney(bill, add: !wasMine);
     });
     return bill;
   }
 
-  Future<void> deleteBill(String id, {bool undo = false}) {
+  Future<void> deleteBill(String id, {bool undo = false}) async {
     final now = clock();
-    return (db.update(
-      db.tripExpenseTable,
-    )..where((e) => e.id.equals(id))).write(
-      TripExpenseTableCompanion(
-        updatedAt: Value(now),
-        deletedAt: Value(undo ? null : now),
-      ),
+    await db.transaction(() async {
+      await (db.update(
+        db.tripExpenseTable,
+      )..where((e) => e.id.equals(id))).write(
+        TripExpenseTableCompanion(
+          updatedAt: Value(now),
+          deletedAt: Value(undo ? null : now),
+        ),
+      );
+      await _toMoney(id, add: undo);
+    });
+  }
+
+  // ── The same spending in Money ─────────────────────────────────────────
+
+  Future<TripExpenseRow?> _billRow(String id) => (db.select(
+    db.tripExpenseTable,
+  )..where((e) => e.id.equals(id))).getSingleOrNull();
+
+  /// Paid out of my pocket: a bill I paid, or one outside any trip.
+  Future<bool> _mine(TripExpenseRow e) async {
+    if (e.kind != 'expense') return false;
+    if (e.tripId == null) return true;
+    final who = await (db.select(
+      db.tripPersonTable,
+    )..where((p) => p.id.equals(e.paidBy ?? ''))).getSingleOrNull();
+    return who?.isMe ?? false;
+  }
+
+  /// Keeps Money in step with one bill. What I paid is spending there, once:
+  /// a payment Money already has (picked on the bill, or the same amount
+  /// within a day) is linked, not added again. Only a payment written here is
+  /// ever changed or removed, and never after the person edited it in Money
+  /// or a bank message confirmed it.
+  Future<void> _toMoney(String billId, {required bool add}) async {
+    final e = await _billRow(billId);
+    if (e == null) return;
+    final money = db.financeTransactionTable;
+    final uuid = 'trip:$billId';
+    final own = await (db.select(
+      money,
+    )..where((m) => m.uuid.equals(uuid))).getSingleOrNull();
+    if (e.deletedAt != null || !await _mine(e)) {
+      if (own == null || own.userEdited) return;
+      final seen =
+          await (db.select(db.finExtractionTable)
+                ..where((x) => x.transactionId.equals(own.id))
+                ..limit(1))
+              .get();
+      if (seen.isEmpty) await db.financeDao.deleteTransaction(own.id);
+      return;
+    }
+    final trip = e.tripId == null
+        ? null
+        : await (db.select(
+            db.tripTable,
+          )..where((t) => t.id.equals(e.tripId!))).getSingleOrNull();
+    final row = FinanceTransactionTableCompanion(
+      title: Value(e.title),
+      amount: Value(e.amount),
+      type: const Value('expense'),
+      category: Value(switch (BillCategory.from(e.category)) {
+        BillCategory.food || BillCategory.drinks => FinCategory.food,
+        BillCategory.shopping => FinCategory.shopping,
+        _ => FinCategory.travel,
+      }),
+      date: Value(e.at),
+      notes: Value(trip == null ? null : '${trip.name} trip'),
+      uuid: Value(uuid),
     );
+    if (own != null) {
+      if (own.userEdited) return;
+      await (db.update(money)..where((m) => m.id.equals(own.id))).write(
+        FinanceDao.withEngineFields(row),
+      );
+      return;
+    }
+    if (!add) return;
+    if (e.moneyId != null) {
+      final linked = await (db.select(
+        money,
+      )..where((m) => m.id.equals(e.moneyId!))).getSingleOrNull();
+      if (linked != null) return;
+    }
+    const day = Duration(days: 1);
+    final near =
+        await (db.select(money)..where(
+              (m) =>
+                  (m.kind.equals('purchase') |
+                      (m.kind.isNull() & m.type.equals('expense'))) &
+                  m.deletedAt.isNull() &
+                  m.amount.isBetweenValues(e.amount - .99, e.amount + .99) &
+                  m.date.isBetweenValues(e.at.subtract(day), e.at.add(day)),
+            ))
+            .get();
+    final taken = {
+      for (final x
+          in await (db.select(db.tripExpenseTable)..where(
+                (x) =>
+                    x.moneyId.isNotNull() &
+                    x.deletedAt.isNull() &
+                    x.id.equals(billId).not(),
+              ))
+              .get())
+        x.moneyId,
+    };
+    final free = near.where((m) => !taken.contains(m.id)).firstOrNull;
+    final id = free?.id ?? await db.financeDao.insertTransaction(row);
+    await (db.update(db.tripExpenseTable)..where((x) => x.id.equals(billId)))
+        .write(TripExpenseTableCompanion(moneyId: Value(id)));
+  }
+
+  /// After many bills went or came back together.
+  Future<void> moneyInStep({String? trip, String? visit}) async {
+    final rows =
+        await (db.select(db.tripExpenseTable)..where(
+              (e) => trip != null
+                  ? e.tripId.equals(trip)
+                  : e.visitId.equals(visit!),
+            ))
+            .get();
+    for (final e in rows) {
+      // Older bills that never reached Money stay out of it.
+      await _toMoney(e.id, add: e.deletedAt == null && e.moneyId != null);
+    }
   }
 
   /// Records one settle-up payment ([s.from] paid [s.to]). Returns its id

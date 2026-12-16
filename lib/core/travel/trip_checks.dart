@@ -246,6 +246,7 @@ class TripCheckService {
       await (db.update(db.tripCheckTable)
             ..where((t) => t.tripId.equals(trip) & t.deletedAt.equals(at)))
           .write(TripCheckTableCompanion(deletedAt: back, updatedAt: now));
+      await plans.travel.moneyInStep(trip: trip);
     });
     for (final b in await plans.bookings.bookings(tripId: trip)) {
       if (b.row.reminderId != null) {

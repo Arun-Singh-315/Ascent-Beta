@@ -6,6 +6,7 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **16 Dec — Trips show up where you already look.** What you pay on a trip counts in Money, once, and the bags to pack show in Things. Arun: "start rest also". Bills added before this are not moved into Money, so past totals don't change.
 - **16 Dec — One tap plans the trip.** Arun: "Yes, build them". The way, the stay and the places are chosen for you and changed only if wanted, instead of three pages to pass through.
 - **16 Dec — A live trip shows now, next and one main button.** Two rows of buttons became three small ones. Papers, lists, adding a place and sharing moved under More; nothing was removed.
 - **16 Dec — Ascent may spot ticket messages, with permission.** Off until asked for. Read on the phone, filtered before the app sees anything, never stored, and nothing is added without a tap.
