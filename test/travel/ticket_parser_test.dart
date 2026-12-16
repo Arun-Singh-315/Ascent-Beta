@@ -309,4 +309,110 @@ Total Fare: Rs. 2,398
     expect(p.looksLikeTicket('Check in with mom on 20 December'), isFalse);
     expect(p.looksLikeTicket('https://example.com/article'), isFalse);
   });
+
+  group('one typed line in everyday words', () {
+    // A Wednesday.
+    final now = DateTime(2026, 12, 16, 10);
+    for (final (line, kind, from, to, title, start, price) in [
+      (
+        'delhi to manali bus 21 dec 9:30 pm 1200',
+        BookingKind.bus,
+        'Delhi',
+        'Manali',
+        null,
+        DateTime(2026, 12, 21, 21, 30),
+        1200.0,
+      ),
+      (
+        'taxi from pendra road to amarkantak tomorrow 11am',
+        BookingKind.cab,
+        'Pendra Road',
+        'Amarkantak',
+        null,
+        DateTime(2026, 12, 17, 11),
+        null,
+      ),
+      (
+        'rajdhani to mumbai on friday 4:30 pm',
+        BookingKind.train,
+        null,
+        'Mumbai',
+        null,
+        DateTime(2026, 12, 18, 16, 30),
+        null,
+      ),
+      (
+        'goa flight 3 jan 6am 5400',
+        BookingKind.flight,
+        null,
+        'Goa',
+        null,
+        DateTime(2027, 1, 3, 6),
+        5400.0,
+      ),
+      (
+        'bhopal to ujjain by bus on 21/12 at 6:15 am rs 350',
+        BookingKind.bus,
+        'Bhopal',
+        'Ujjain',
+        null,
+        DateTime(2026, 12, 21, 6, 15),
+        350.0,
+      ),
+      (
+        'manali to delhi bus sat 26 dec 8pm 1100',
+        BookingKind.bus,
+        'Manali',
+        'Delhi',
+        null,
+        DateTime(2026, 12, 26, 20),
+        1100.0,
+      ),
+      (
+        'Hotel Blue 20 to 22 dec, 6000',
+        BookingKind.stay,
+        null,
+        null,
+        'Hotel Blue',
+        DateTime(2026, 12, 20),
+        6000.0,
+      ),
+      (
+        'sun city resort 2 jan to 4 jan 5000',
+        BookingKind.stay,
+        null,
+        null,
+        'Sun City Resort',
+        DateTime(2027, 1, 2),
+        5000.0,
+      ),
+      (
+        'blue lagoon 2 jan to 4 jan 5000',
+        BookingKind.stay,
+        null,
+        null,
+        'Blue Lagoon',
+        DateTime(2027, 1, 2),
+        5000.0,
+      ),
+    ]) {
+      test(line, () {
+        final d = const TicketParser().parse(line, now: now, typed: true);
+        expect(
+          (d.kind, d.from, d.to, d.title, d.start, d.price),
+          (kind, from, to, title, start, price),
+        );
+      });
+    }
+  });
+
+  test('a hotel whose name has no telling word is still found', () {
+    final d = const TicketParser().parse(
+      'Booking Confirmed\nHi Arun\nZinnia Amarkantak\n'
+      'Check-in: 20 Dec 2026\nCheck-out: 22 Dec 2026\nTotal paid: 6000',
+      now: DateTime(2026, 12, 16),
+    );
+    expect(d.title, 'Zinnia Amarkantak');
+    expect(d.missing, isEmpty);
+  });
 }

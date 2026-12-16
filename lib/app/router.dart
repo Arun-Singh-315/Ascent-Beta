@@ -48,6 +48,11 @@ import '../shared/widgets/feature_guide.dart';
 import '../core/notifications/reminder_button.dart';
 import '../features/promises/promises_screen.dart';
 import '../features/reminders/remind_later_screen.dart';
+import '../core/travel/ticket_parser.dart' show BookingKind;
+import '../features/travel/booking/add_booking_screen.dart';
+import '../features/travel/booking/booking_screen.dart';
+import '../features/travel/booking/bookings_screen.dart';
+import '../features/travel/booking/nearby_screen.dart';
 import '../features/travel/travel_screen.dart';
 import '../features/travel/trip_screen.dart';
 
@@ -87,6 +92,10 @@ class AscentRoutes {
   static const quickCommands = '/quick-commands';
   static const widgets = '/widgets';
   static const trip = '/travel/trip';
+  static const addBooking = '/travel/add-booking';
+  static const bookings = '/travel/bookings';
+  static const booking = '/travel/booking';
+  static const nearby = '/travel/nearby';
   static const focus = '/focus';
   static const reminders = '/reminders';
   static const calendar = '/calendar';
@@ -406,6 +415,40 @@ final ascentRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.travel,
       builder: (context, state) => const TravelScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.addBooking,
+      builder: (context, state) {
+        final q = state.uri.queryParameters;
+        return AddBookingScreen(
+          // A new share while this is open starts fresh.
+          key: ValueKey(q['share'] ?? q['id'] ?? 'add'),
+          tripId: q['trip'],
+          bookingId: q['id'],
+          kind: q['kind'] == null ? null : BookingKind.from(q['kind']),
+        );
+      },
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.bookings,
+      builder: (context, state) => BookingsScreen(
+        tripId: state.uri.queryParameters['trip'] ?? '',
+        built: state.uri.queryParameters['built'] == '1',
+      ),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.booking,
+      builder: (context, state) =>
+          BookingScreen(id: state.uri.queryParameters['id'] ?? ''),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.nearby,
+      builder: (context, state) =>
+          NearbyScreen(bookingId: state.uri.queryParameters['booking'] ?? ''),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

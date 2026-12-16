@@ -188,7 +188,7 @@ class TicketParser {
     '\\b(${_airlines.keys.join('|')})[ -]{0,3}(\\d{2,4})\\b(?!\\s*(?:%|rs))',
   );
   static final _stayWords = _r(
-    r'\b(hotel|resort|inn|homestay|home stay|lodge|villa|hostel|residency|guest ?house|ashram|dharamshala|palace|suites?|retreat|cottages?|sadan|oyo)\b',
+    r'\b(hotel|resort|inn|homestay|home stay|lodge|villa|hostel|residency|guest ?house|ashram|dharamshala|palace|suites?|retreat|cottages?|sadan|oyo|zostel|bnb|homes|haveli|farm ?stay|camps?|tents?|bhawan|bhavan|niwas)\b',
   );
   static final _money = _r(
     r'(?:₹|\brs\b\.?|\binr\b)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)|([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:/-|\brupees\b|\binr\b)',
@@ -225,7 +225,7 @@ class TicketParser {
     BookingKind? hint,
     bool typed = false,
   }) {
-    final text = _tidy(raw);
+    final text = typed ? _spoken(_tidy(raw), now) : _tidy(raw);
     if (text.trim().isEmpty) {
       return TicketDraft(kind: hint ?? BookingKind.other);
     }
@@ -236,6 +236,10 @@ class TicketParser {
       BookingKind.stay => _stay(text, now, typed),
       _ => _road(text, now, typed, kind),
     };
+    // "goa flight 3 jan": the place comes before the ride.
+    final place = typed && kind.moves && d.from == null && d.to == null
+        ? _first(text, '^\\s*([A-Za-z][A-Za-z ]{2,28}?)\\s+(?:$_rideWords)\\b')
+        : null;
     final cancelled =
         _r(
           r'\b(has been|is|was|successfully|booking|ticket)\s+cancell?ed\b',
@@ -249,8 +253,80 @@ class TicketParser {
           : waiting
           ? BookingStatus.waiting
           : null,
+      to: place == null ? null : () => _nice(place),
       price: () => d.price ?? _price(text, typed: typed),
     );
+  }
+
+  static const _trainNames =
+      r'rajdhani|shatabdi|duronto|vande bharat|garib rath|jan shatabdi|tejas|humsafar|express|superfast|passenger';
+  static const _rideWords = r'bus|train|flight|cab|taxi|auto|volvo|sleeper';
+  static const _weekdays = [
+    'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun', //
+  ];
+
+  static const _mon = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
+  static const _weekdayFull =
+      'monday|tuesday|wednesday|thursday|friday|saturday|sunday';
+  static const _weekday = '$_weekdayFull|mon|tues?|wed|thurs?|thu|fri|sat|sun';
+
+  /// How people write a day, made plain: "tomorrow", "on friday", "21/12"
+  /// and "20 to 22 dec" all become "21 dec 2026".
+  static String _spoken(String t, DateTime now) {
+    final mon = _months.keys.toList();
+    String say(DateTime d) => '${d.day} ${mon[d.month - 1]} ${d.year}';
+    DateTime plus(int n) => DateTime(now.year, now.month, now.day + n);
+    return t
+        .replaceAllMapped(
+          _r(
+            r'\b(?:on )?(day after tomorrow|tomorrow|tmrw|tmr|today|tonight)\b',
+          ),
+          (m) {
+            final w = m.group(1)!.toLowerCase();
+            final n = w.startsWith('day')
+                ? 2
+                : w.startsWith('tm') || w == 'tomorrow'
+                ? 1
+                : 0;
+            return say(plus(n));
+          },
+        )
+        // A weekday beside a date only repeats it; alone it is the next one.
+        // "Sun City" and "Mon Repos" are names, so short forms need a clue.
+        .replaceAllMapped(
+          _r(
+            '\\b(?:$_weekday),?\\s+(?=\\d{1,2}(?:st|nd|rd|th)?[ /-]*(?:$_mon|\\d{1,2}\\b))',
+          ),
+          (_) => '',
+        )
+        .replaceAllMapped(
+          _r(
+            '\\b(?:(?:on|this|next|coming) +($_weekday)|($_weekdayFull)|($_weekday)(?= +(?:at +)?\\d{1,2}(?:[:.]\\d{2})? *[ap]m))\\b',
+          ),
+          (m) {
+            if (_dates(t, now).isNotEmpty) return m.group(0)!;
+            final w = (m.group(1) ?? m.group(2) ?? m.group(3))!
+                .toLowerCase()
+                .substring(0, 3);
+            final want = _weekdays.indexOf(w) + 1;
+            return say(plus((want - now.weekday + 7) % 7));
+          },
+        )
+        .replaceAllMapped(
+          RegExp(r'(?<![\d/.:-])(\d{1,2})[/-](\d{1,2})(?![\d/:-])'),
+          (m) {
+            final d = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
+            if (d < 1 || d > 31 || mo < 1 || mo > 12) return m.group(0)!;
+            return '$d ${mon[mo - 1]}';
+          },
+        )
+        .replaceAllMapped(
+          _r(
+            r'(?<![\d:/.])(\d{1,2})(?:st|nd|rd|th)?\s*(?:to|-|–)\s*(\d{1,2})(?:st|nd|rd|th)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*',
+          ),
+          (m) => '${m.group(1)} ${m.group(3)} to ${m.group(2)} ${m.group(3)}',
+        )
+        .replaceAll(RegExp(r' {2,}'), ' ');
   }
 
   // ── Kind ───────────────────────────────────────────────────────────────
@@ -263,6 +339,7 @@ class TicketParser {
 
     add(BookingKind.train, r'irctc|electronic reservation|\btrn\b|\bdoj\b', 4);
     add(BookingKind.train, r'\btrain\b', 3);
+    if (typed) add(BookingKind.train, '\\b($_trainNames)\\b', 3);
     add(BookingKind.train, r'\b(berth|quota|coach|gnwl|chart)\b', 2);
     add(BookingKind.train, r'\bpnr\b\D{0,6}\d{10}\b', 3);
     add(BookingKind.flight, r'\b(airlines?|boarding pass|flight)\b', 3);
@@ -295,6 +372,13 @@ class TicketParser {
     add(BookingKind.cab, r'\b(cab|taxi|driver|ola|uber|savaari)\b', 3);
     if (typed && RegExp(r'(^|\s)\d{5}\b').hasMatch(t)) {
       s[BookingKind.train] = (s[BookingKind.train] ?? 0) + 2;
+    }
+    // "Blue Lagoon 2 jan to 4 jan": two days and no route is a place to stay.
+    if (typed &&
+        s.isEmpty &&
+        _dates(t, DateTime.now()).length >= 2 &&
+        _fromTo(t) == (null, null)) {
+      return BookingKind.stay;
     }
     if (s.isEmpty) return BookingKind.other;
     final best = s.entries.reduce((a, b) => b.value > a.value ? b : a);
@@ -715,6 +799,27 @@ class TicketParser {
         break;
       }
     }
+    // A name with no telling word ("Zinnia Amarkantak"): the first short line
+    // above the dates that reads like a name and not like the app's own words.
+    if (title == null && !typed) {
+      final until = _r(r'check[ -]?in\b').firstMatch(t)?.start ?? t.length;
+      for (final line in t.substring(0, until).split('\n')) {
+        final l = line.trim();
+        if (l.length < 4 || l.length > 50) continue;
+        if (!RegExp(
+          r"^[A-Z][A-Za-z&'’.-]*(?: (?:[A-Z&][A-Za-z&'’.-]*|by|the|of|and)){0,6}$",
+        ).hasMatch(l)) {
+          continue;
+        }
+        if (_r(
+          r'\b(booking|confirm\w*|reservation|voucher|receipt|invoice|hi|hello|dear|thanks?|congratulations|details|guest|itinerary|payment|paid|stay|trip|makemytrip|goibibo|agoda|airbnb|yatra|cleartrip|easemytrip|expedia|gmail|whatsapp|share|print|download|help)\b',
+        ).hasMatch(l)) {
+          continue;
+        }
+        title = l;
+        break;
+      }
+    }
     final address = _first(
       t,
       r'^\s*(?:hotel |property )?(?:address|location)\s*:?\s*\n?\s*([^\n]{8,140}(?:\n(?=[^\n:]*\b\d{6}\b)[^\n]{4,80})?)',
@@ -978,7 +1083,7 @@ class TicketParser {
       final s = v
           ?.replaceAll(
             _r(
-              r'\s+(on|at|via|by|date|seat|seats|dep|departure|for|is|has|with)\b.*$',
+              r'\s+(on|at|via|by|date|seat|seats|dep|departure|for|is|has|with|bus|train|flight|cab|taxi)\b.*$',
             ),
             '',
           )
@@ -1010,7 +1115,15 @@ class TicketParser {
             ),
             '',
           );
-      final a = clean(head), b = clean(m.group(2));
+      final b = clean(m.group(2));
+      // "Train to Goa", "rajdhani to Mumbai": a ride, not where it starts.
+      if (b != null &&
+          _r(
+            '^(?:the )?(?:$_rideWords|$_trainNames)\$',
+          ).hasMatch(head.trim())) {
+        return (null, b);
+      }
+      final a = clean(head);
       if (a == null || b == null) continue;
       bool bad(String s) => _r(
         r'^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|check|the|your|you|please|subject|welcome|how|due|able|want|need|have|valid|liable)\b',

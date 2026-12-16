@@ -30,6 +30,7 @@ import '../../shared/widgets/glass_card.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
 import 'bill_sheet.dart';
 import 'travel_screen.dart';
+import 'booking/bookings_screen.dart';
 import 'travel_ui.dart';
 import 'trip_sheet.dart';
 import 'visit_sheet.dart';
@@ -175,6 +176,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                       children: [
                         _Header(trip: t),
                         _NextStep(trip: t),
+                        TripBookingsRow(tripId: t.id),
                         const SizedBox(height: AppSpace.s16),
                         tabs,
                         const SizedBox(height: AppSpace.s16),
@@ -196,6 +198,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                       children: [
                         _Header(trip: t),
                         _NextStep(trip: t),
+                        TripBookingsRow(tripId: t.id),
                         const SizedBox(height: AppSpace.s12),
                         tabs,
                         const SizedBox(height: AppSpace.s12),

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/app_database.dart';
 import '../promises/promise_service.dart';
+import '../travel/booking_service.dart';
 import '../travel/travel_service.dart';
 import 'buddy_follow_ups.dart';
 import 'buddy_pulse.dart';
@@ -74,7 +75,11 @@ const buddyTools = <Map<String, dynamic>>[
   },
   {
     'name': 'list_trips',
-    'description': 'Trips: name, dates, budget, people and places visited.',
+    'description':
+        'Trips: name, dates, budget, people, places visited, and what is '
+        'booked (trains, flights, buses, rooms: times, coach and seats, '
+        'status) plus anything still missing. Booking numbers and tickets '
+        'stay on the phone; the user sees them under Travel.',
     'input_schema': {
       'type': 'object',
       'properties': {},
@@ -380,6 +385,10 @@ class BuddyToolRunner {
         ]);
       case 'list_trips':
         final trips = await TravelService(db).trips();
+        final booked = <String, List<BookingView>>{};
+        for (final b in await BookingService(db).bookings()) {
+          (booked[b.row.tripId] ??= []).add(b);
+        }
         return jsonEncode([
           for (final t in trips)
             {
@@ -393,6 +402,24 @@ class BuddyToolRunner {
               'people': t.people.length,
               'places': [for (final v in t.visits) v.name],
               'spent': t.expenses.fold<double>(0, (a, e) => a + e.amount),
+              if (booked[t.id] case final list?) ...{
+                'bookings': [
+                  for (final b in list)
+                    {
+                      'kind': b.kind.label,
+                      'what': b.headline,
+                      'start': b.row.startTimed
+                          ? _stamp(b.row.startAt)
+                          : _ymd.format(b.row.startAt),
+                      if (b.row.endAt case final end?)
+                        'end': b.row.endTimed ? _stamp(end) : _ymd.format(end),
+                      'status': b.status.name,
+                      'seats': ?b.seatLine,
+                      'address': ?b.row.address,
+                    },
+                ],
+                'still_to_book': [for (final g in tripGaps(list)) g.title],
+              },
             },
         ]);
       case 'get_pulse':

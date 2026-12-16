@@ -122,8 +122,8 @@ Future<void> main() async {
     }
   });
 
-  // Text shared from another app becomes a thought in Mindspace. It opens
-  // through the same path as a notification tap, which waits for splash.
+  // Tickets shared from another app go to Travel, other text to Mindspace.
+  // It opens through the same path as a notification tap, which waits for splash.
   unawaited(
     ShareIntake.start(
       container: () => container,

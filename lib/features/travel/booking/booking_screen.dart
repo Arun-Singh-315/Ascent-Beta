@@ -1,0 +1,641 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_pdfview/flutter_pdfview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../../../app/app_navigation.dart';
+import '../../../app/theme/text_styles.dart';
+import '../../../app/theme/travel_palette.dart';
+import '../../../core/actions/open_apps.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/services/haptics.dart';
+import '../../../core/travel/booking_providers.dart';
+import '../../../core/travel/booking_service.dart';
+import '../../../core/travel/ticket_parser.dart';
+import '../../../core/travel/travel_providers.dart';
+import '../../../shared/icons/app_icons.dart';
+import '../../../shared/share/share_out.dart';
+import '../../../shared/widgets/ascent_action_menu.dart';
+import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../../../shared/widgets/row_chevron.dart';
+import 'booking_words.dart';
+import 'bookings_screen.dart';
+import 'travel_look.dart';
+
+/// One booking, ready to show: coach, berths and PNR in big letters at the
+/// station; the address, phone and dates at the hotel.
+class BookingScreen extends ConsumerStatefulWidget {
+  const BookingScreen({super.key, required this.id});
+  final String id;
+
+  @override
+  ConsumerState<BookingScreen> createState() => _BookingScreenState();
+}
+
+class _BookingScreenState extends ConsumerState<BookingScreen>
+    with WidgetsBindingObserver {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _run();
+  }
+
+  void _run() {
+    _tick?.cancel();
+    _tick = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The countdown sleeps with the screen.
+    if (state == AppLifecycleState.resumed) {
+      setState(() {});
+      _run();
+    } else {
+      _tick?.cancel();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy(String text, String what) async {
+    AscentHaptics.lightImpact();
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) AscentSnackBar.success(context, message: '$what copied');
+  }
+
+  Future<void> _more(BookingView b) async {
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: b.headline,
+      actions: const [
+        AscentAction('edit', 'Change', AppIcons.edit),
+        AscentAction(
+          'delete',
+          'Delete booking',
+          AppIcons.deleteOutline,
+          destructive: true,
+        ),
+      ],
+    );
+    if (!mounted || pick == null) return;
+    if (pick == 'edit') {
+      context.open('/travel/add-booking?id=${b.id}');
+      return;
+    }
+    final s = ref.read(bookingServiceProvider);
+    final at = await s.delete(b.id);
+    if (!mounted) return;
+    final page = Navigator.of(context);
+    AscentSnackBar.undo(
+      context,
+      message: b.row.expenseId == null
+          ? 'Booking deleted'
+          : 'Booking and its bill deleted',
+      onUndo: () => s.restore(b.id, at),
+    );
+    page.maybePop();
+  }
+
+  Future<void> _original(({String id, String name}) f) async {
+    final file = await ref.read(bookingServiceProvider).file(f.id);
+    if (!mounted) return;
+    if (file == null) {
+      AscentSnackBar.error(context, message: 'This file is no longer here.');
+      return;
+    }
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => OriginalTicket(file: file)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = ref.watch(bookingProvider(widget.id));
+    final b = v.value;
+    if (b == null) {
+      return TravelPage(
+        title: v.isLoading ? null : 'This booking was deleted',
+        children: const [],
+      );
+    }
+    final trip = ref.watch(tripProvider(b.row.tripId)).value;
+    String name(BookingSeatRow s) => s.personId != null && trip != null
+        ? trip.nameOf(s.personId)
+        : s.name ?? 'Seat ${s.position + 1}';
+    final p = context.travel;
+    final r = b.row;
+    final now = DateTime.now();
+    final count = bookingCountdown(b, now);
+    final stay = b.kind == BookingKind.stay;
+    final seats = b.seats.where((s) => BookingView.seatOf(s).label != null);
+    final coaches = {
+      for (final s in seats)
+        if (s.coach != null) s.coach!,
+    };
+    final rail = b.kind == BookingKind.train || b.kind == BookingKind.flight;
+    return TravelPage(
+      actions: [
+        TravelRoundButton(
+          icon: AppIcons.iosShare,
+          label: 'Share',
+          onTap: () => showShareMenu(
+            context,
+            bookingShareText(b, (id) => trip?.nameOf(id) ?? 'Someone'),
+            title: 'Share booking',
+          ),
+        ),
+        TravelRoundButton(
+          icon: AppIcons.moreHoriz,
+          label: 'More',
+          onTap: () => _more(b),
+        ),
+      ],
+      footer: stay
+          ? TravelButtons([
+              if (r.phone != null)
+                TravelButton(
+                  'Call',
+                  icon: AppIcons.phoneCall,
+                  look: TravelButtonLook.honey,
+                  onTap: () => callNumber(context, ref, r.phone!),
+                ),
+              TravelButton(
+                'Take me there',
+                key: const ValueKey('booking_maps'),
+                onTap: () => openMaps(context, ref, to: r.address ?? r.title),
+              ),
+            ])
+          : b.kind.moves
+          ? TravelButton(
+              b.kind == BookingKind.cab
+                  ? 'See the way on Maps'
+                  : 'Take me to ${b.kind == BookingKind.flight
+                        ? 'the airport'
+                        : b.kind == BookingKind.train
+                        ? 'the station'
+                        : 'the bus'}',
+              key: const ValueKey('booking_maps'),
+              onTap: () => openMaps(
+                context,
+                ref,
+                from: b.kind == BookingKind.cab ? r.fromPlace : null,
+                to: b.kind == BookingKind.cab
+                    ? r.toPlace
+                    : r.address ??
+                          '${r.fromPlace ?? ''} ${b.kind == BookingKind.flight
+                              ? 'airport'
+                              : b.kind == BookingKind.train
+                              ? 'railway station'
+                              : 'bus stand'}',
+              ),
+            )
+          : null,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: b.status == BookingStatus.confirmed
+                  ? p.honeyTint
+                  : p.clayTint,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              b.status == BookingStatus.waiting
+                  ? '$count, still waiting'
+                  : count,
+              style: AscentTextStyles.button.copyWith(
+                color: b.status == BookingStatus.confirmed
+                    ? p.honeyInk
+                    : p.clay,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (b.kind == BookingKind.train && coaches.length == 1)
+          _Big(
+            left: 'Coach',
+            leftValue: coaches.single,
+            right: r.title.contains('${r.number}') || r.number == null
+                ? r.title
+                : r.title == 'Train'
+                ? ''
+                : r.title,
+            rightValue: r.number ?? '',
+          )
+        else
+          Semantics(
+            header: true,
+            child: Text(
+              stay || !b.kind.moves
+                  ? r.title
+                  : [r.number, if (r.title != b.kind.label) r.title]
+                        .whereType<String>()
+                        .toSet()
+                        .join(' ')
+                        .replaceFirst(RegExp(r'^$'), b.kind.label),
+              style: travelTitle(context),
+            ),
+          ),
+        const SizedBox(height: 14),
+        _Times(b),
+        if (b.kind.moves && seats.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Container(
+            key: const ValueKey('booking_seats'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+            decoration: BoxDecoration(
+              color: p.skyTint,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.spaceEvenly,
+              spacing: 8,
+              runSpacing: 14,
+              children: [
+                for (final (i, s) in seats.indexed)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 62),
+                    child: Column(
+                      children: [
+                        TravelFace(name(s), i),
+                        const SizedBox(height: 5),
+                        Text(
+                          coaches.length == 1 && s.status == 'confirmed'
+                              ? s.seat ?? '–'
+                              : BookingView.seatOf(s).label!,
+                          style: travelHead(context, size: 23).copyWith(
+                            color: s.status == 'confirmed' ? p.skyInk : p.clay,
+                          ),
+                        ),
+                        Text(name(s), style: travelSmall(context)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 6),
+        if (r.ref != null)
+          TravelRow(
+            key: const ValueKey('booking_ref'),
+            label: rail ? 'PNR' : 'Booking number',
+            title: rail && r.ref!.length == 10
+                ? '${r.ref!.substring(0, 3)} ${r.ref!.substring(3, 6)} ${r.ref!.substring(6)}'
+                : r.ref!,
+            end: TravelChip(
+              'Copy',
+              onTap: () => _copy(r.ref!, rail ? 'PNR' : 'Booking number'),
+            ),
+          ),
+        if (b.kind == BookingKind.train &&
+            r.ref != null &&
+            b.until.isAfter(now) &&
+            !b.cancelled)
+          TravelRow(
+            key: const ValueKey('booking_pnr_status'),
+            leading: const TravelIcon(AppIcons.sync, tone: TravelTone.clay),
+            title: b.status == BookingStatus.waiting
+                ? 'Has the waiting list cleared?'
+                : 'Check coach and berth again',
+            sub: 'Copies the PNR and opens Indian Railways',
+            end: const RowChevron(),
+            onTap: () async {
+              await _copy(r.ref!, 'PNR');
+              await ref
+                  .read(openAppsProvider)
+                  .view(
+                    Uri.parse(
+                      'https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.html?locale=en',
+                    ),
+                  );
+            },
+          ),
+        if (r.address != null)
+          TravelRow(
+            leading: const TravelIcon(AppIcons.place, tone: TravelTone.leaf),
+            label: stay ? 'Address' : 'Where to board',
+            title: r.address!,
+            end: TravelChip('Copy', onTap: () => _copy(r.address!, 'Address')),
+          ),
+        if (stay)
+          TravelRow(
+            key: const ValueKey('booking_nearby'),
+            leading: const TravelIcon(AppIcons.mapFold, tone: TravelTone.honey),
+            title: 'What’s nearby',
+            sub: 'Places to see, food, medicine, ATM',
+            end: const RowChevron(),
+            onTap: () => context.open('/travel/nearby?booking=${b.id}'),
+          ),
+        for (final f in b.files)
+          TravelRow(
+            key: ValueKey('original_${f.id}'),
+            leading: const TravelIcon(
+              AppIcons.description,
+              tone: TravelTone.leaf,
+            ),
+            title: 'Original ticket',
+            sub: f.name,
+            end: const RowChevron(),
+            onTap: () => _original(f),
+          ),
+        if (b.until.isAfter(now) && !b.cancelled)
+          TravelRow(
+            leading: const TravelIcon(AppIcons.badge, tone: TravelTone.honey),
+            title: 'Your ID',
+            sub: 'Kept locked in Vault',
+            end: const RowChevron(),
+            onTap: () => context.open('/vault'),
+          ),
+        if (BookingService.remindAt(r, now) != null || r.reminderId != null)
+          if (!b.cancelled)
+            TravelRow(
+              key: const ValueKey('booking_remind'),
+              leading: const TravelIcon(
+                AppIcons.schedule,
+                tone: TravelTone.sky,
+              ),
+              title: 'Remind me',
+              sub: switch (BookingService.remindAt(r, now)) {
+                final at? =>
+                  '${bookingDay(at)}, ${bookingTime(at, BookingKind.stay)}',
+                _ => 'Already rung',
+              },
+              end: TravelTick(r.reminderId != null),
+              onTap: () => ref
+                  .read(bookingServiceProvider)
+                  .setReminder(b.id, on: r.reminderId == null),
+            ),
+        if (r.note != null)
+          TravelRow(
+            label: stay ? 'Rooms' : 'Class',
+            title: r.note!,
+            line: false,
+          ),
+      ],
+    );
+  }
+}
+
+class _Big extends StatelessWidget {
+  const _Big({
+    required this.left,
+    required this.leftValue,
+    required this.right,
+    required this.rightValue,
+  });
+  final String left, leftValue, right, rightValue;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      Flexible(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(left, style: travelSmall(context)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                leftValue,
+                key: const ValueKey('booking_coach'),
+                style: travelTitle(
+                  context,
+                ).copyWith(fontSize: 82, height: 1, letterSpacing: -2),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(width: 16),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text('Train', style: travelSmall(context)),
+            Text(rightValue, style: travelTitle(context)),
+            if (right.isNotEmpty)
+              Text(
+                right,
+                textAlign: TextAlign.end,
+                style: travelSmall(context),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// The two ends: leave and reach, or check in and check out.
+class _Times extends StatelessWidget {
+  const _Times(this.b);
+  final BookingView b;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = b.row;
+    final stay = b.kind == BookingKind.stay;
+    Widget side(
+      String what,
+      DateTime? at,
+      bool timed,
+      String? place,
+      bool end,
+    ) => Expanded(
+      child: Column(
+        crossAxisAlignment: end
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [
+          Text(what, style: travelSmall(context)),
+          Text(
+            at == null
+                ? '–'
+                : timed
+                ? bookingTime(at, b.kind)
+                : bookingDay(at),
+            textAlign: end ? TextAlign.end : TextAlign.start,
+            style: travelHead(context, size: 24),
+          ),
+          Text(
+            [if (at != null && timed) bookingDay(at), ?place].join('\n'),
+            textAlign: end ? TextAlign.end : TextAlign.start,
+            style: travelSmall(context),
+          ),
+        ],
+      ),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        side(
+          stay
+              ? 'Check in'
+              : b.kind.moves
+              ? 'Leaves'
+              : 'Starts',
+          r.startAt,
+          r.startTimed,
+          b.kind.moves ? r.fromPlace : null,
+          false,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 25, 10, 0),
+          child: Icon(
+            AppIcons.arrowForward,
+            size: 20,
+            color: context.travel.soft,
+          ),
+        ),
+        side(
+          stay
+              ? 'Check out'
+              : b.kind.moves
+              ? 'Reaches'
+              : 'Ends',
+          r.endAt,
+          r.endTimed,
+          b.kind.moves ? r.toPlace : null,
+          true,
+        ),
+      ],
+    );
+  }
+}
+
+/// The ticket exactly as it was handed over: pinch to zoom.
+class OriginalTicket extends StatefulWidget {
+  const OriginalTicket({super.key, required this.file});
+  final TicketFile file;
+  @override
+  State<OriginalTicket> createState() => _OriginalTicketState();
+}
+
+class _OriginalTicketState extends State<OriginalTicket> {
+  File? _temp;
+  bool _failed = false;
+  bool get _pdf {
+    final b = widget.file.bytes;
+    return b.length > 4 && String.fromCharCodes(b.take(4)) == '%PDF';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_pdf) _write();
+  }
+
+  /// The PDF viewer needs a file; it lives in private cache while open.
+  Future<void> _write() async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final f = File(p.join(dir.path, 'ticket-open.pdf'));
+      await f.writeAsBytes(widget.file.bytes, flush: true);
+      if (mounted) setState(() => _temp = f);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _temp?.delete().ignore();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.travel.wash,
+    body: SafeArea(
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const SizedBox(width: 8),
+              TravelRoundButton(
+                icon: AppIcons.arrowBack,
+                label: 'Back',
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+              Expanded(
+                child: Text(
+                  widget.file.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: travelStrong(context),
+                ),
+              ),
+              const SizedBox(width: 16),
+            ],
+          ),
+          Expanded(
+            child: !_pdf
+                ? InteractiveViewer(
+                    maxScale: 6,
+                    child: Center(
+                      child: Image.memory(
+                        widget.file.bytes,
+                        errorBuilder: (_, _, _) => Text(
+                          'This picture can’t be shown.',
+                          style: travelBody(context),
+                        ),
+                      ),
+                    ),
+                  )
+                : _failed
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'This PDF may have a password. Open it in your PDF app.',
+                            textAlign: TextAlign.center,
+                            style: travelBody(context),
+                          ),
+                          if (_temp != null) ...[
+                            const SizedBox(height: 16),
+                            TravelButton(
+                              'Open in another app',
+                              onTap: () => OpenFilex.open(_temp!.path),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  )
+                : _temp == null
+                ? const SizedBox.shrink()
+                : PDFView(
+                    filePath: _temp!.path,
+                    onError: (_) => setState(() => _failed = true),
+                  ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
