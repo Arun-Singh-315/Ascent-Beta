@@ -42,7 +42,7 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 
 ### 3.1c Travel has its own palette (design v5, 16 Dec 2026)
 
-The one exception to "one palette". The new Travel pages read `context.travel` (`TravelPalette`, `lib/app/theme/travel_palette.dart`, light and dark) and are built from `lib/features/travel/booking/travel_look.dart` (`TravelPage`, `TravelButton`, `TravelChip`, `TravelRow`, `TravelNote`, `TravelIcon`). Each colour means one thing: **leaf** is do or done, **honey** is chosen or still to fill, **clay** is urgent or owed, **sky** is moving (trains, flights). Balanced, never one colour only, no purple. Photos carry the page where there are some; words on a photo sit on `PhotoGlass`.
+The one exception to "one palette". The new Travel pages read `context.travel` (`TravelPalette`, `lib/app/theme/travel_palette.dart`, light and dark) and are built from `lib/features/travel/booking/travel_look.dart` (`TravelPage`, `TravelButton`, `TravelChip`, `TravelRow`, `TravelNote`, `TravelIcon`). Each colour means one thing: **leaf** is do or done, **honey** is chosen or still to fill, **clay** is urgent or owed, **sky** is moving (trains, flights). Balanced, never one colour only, no purple. Photos carry the page where there are some; words on a photo sit on `PhotoGlass`. `assets/travel/arch.jpg` is by Ms Sarah Welch on Wikimedia Commons (CC0, resized).
 
 ### 3.1a Page background (Dec 2026)
 
