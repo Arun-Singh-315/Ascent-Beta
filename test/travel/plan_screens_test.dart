@@ -4,6 +4,7 @@ import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/travel/travel_pics.dart';
+import 'package:ascent/core/travel/trip_draft.dart';
 import 'package:ascent/core/travel/trip_plan_service.dart';
 import 'package:ascent/core/travel/trip_scout.dart';
 import 'package:ascent/core/travel/trip_share.dart';
@@ -187,6 +188,15 @@ void main() {
 
   Future<TripPlan> plan(WidgetTester t, String id) async =>
       (await t.runAsync(() => box.read(tripPlanServiceProvider).plan(id)))!;
+
+  testWidgets('This weekend offers places near where trips start', (t) async {
+    await t.runAsync(
+      () => rememberTravelHome(box.read(sharedPreferencesProvider), jabalpur),
+    );
+    await open(t, '/travel/plan?weekend=1');
+    expect(find.text('Amarkantak'), findsOneWidget);
+    await close(t);
+  });
 
   testWidgets('from a line typed to a trip kept', (t) async {
     await open(t, '/travel');

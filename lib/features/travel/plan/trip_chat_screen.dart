@@ -196,8 +196,10 @@ class _TripChatScreenState extends ConsumerState<TripChatScreen> {
                       TravelChip(
                         'See trip',
                         key: const ValueKey('chat_see'),
-                        onTap: () =>
-                            context.open('/travel/plan/days?id=${p.id}'),
+                        // Back to the days it was opened from, not a second copy.
+                        onTap: () => Navigator.of(context).canPop()
+                            ? Navigator.of(context).pop()
+                            : context.open('/travel/plan/days?id=${p.id}'),
                       ),
                     ],
                   ),
