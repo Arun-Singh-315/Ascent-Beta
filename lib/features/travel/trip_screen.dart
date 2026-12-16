@@ -31,6 +31,7 @@ import '../../shared/widgets/scroll_edge_fade.dart';
 import 'bill_sheet.dart';
 import 'travel_screen.dart';
 import 'booking/bookings_screen.dart';
+import 'plan/plan_card.dart';
 import 'travel_ui.dart';
 import 'trip_sheet.dart';
 import 'visit_sheet.dart';
@@ -162,7 +163,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                     TripTab.photos => _Photos(trip: t),
                   };
                   final roomy =
-                      box.maxHeight >= 600 &&
+                      box.maxHeight >= 760 &&
                       MediaQuery.textScalerOf(context).scale(1) < 1.3;
                   if (!roomy) {
                     return ListView(
@@ -177,6 +178,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                         _Header(trip: t),
                         _NextStep(trip: t),
                         TripBookingsRow(tripId: t.id),
+                        TripPlanCard(trip: t),
                         const SizedBox(height: AppSpace.s16),
                         tabs,
                         const SizedBox(height: AppSpace.s16),
@@ -199,6 +201,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                         _Header(trip: t),
                         _NextStep(trip: t),
                         TripBookingsRow(tripId: t.id),
+                        TripPlanCard(trip: t),
                         const SizedBox(height: AppSpace.s12),
                         tabs,
                         const SizedBox(height: AppSpace.s12),

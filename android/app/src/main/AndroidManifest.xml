@@ -248,6 +248,17 @@
         </intent>
         <!-- To-do actions (OpenApps.kt): apps a to-do can open, and links, maps, mail and chats. -->
         <package android:name="com.amazon.avod.thirdpartyclient" />
+        <!-- Where trains, flights, buses and rooms are booked. -->
+        <package android:name="com.confirmtkt.lite" />
+        <package android:name="com.ixigo.train.ixitrain" />
+        <package android:name="net.skyscanner.android.main" />
+        <package android:name="com.makemytrip" />
+        <package android:name="in.goindigo.android" />
+        <package android:name="in.redbus.android" />
+        <package android:name="com.app.abhibus" />
+        <package android:name="com.booking" />
+        <package android:name="com.airbnb.android" />
+        <package android:name="com.goibibo" />
         <package android:name="com.application.zomato" />
         <package android:name="com.dreamplug.androidapp" />
         <package android:name="com.flipkart.android" />

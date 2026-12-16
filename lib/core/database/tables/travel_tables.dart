@@ -281,7 +281,50 @@ class TripStopTable extends Table {
   RealColumn get lon => real().nullable()();
   DateTimeColumn get day => dateTime().nullable()();
   IntColumn get position => integer().withDefault(const Constant(0))();
+
+  /// Planned start in minutes after midnight, and how long to give it.
+  IntColumn get startMin => integer().nullable()();
+  IntColumn get minutes => integer().nullable()();
+
+  /// Asked for by name, so planning again never drops it.
+  BoolColumn get must => boolean().withDefault(const Constant(false))();
   DateTimeColumn get doneAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// What a planned trip is built on: the place, where you leave from, the way
+/// there, the pace, and the facts found for it (so it opens without signal).
+@DataClassName('TripPlanRow')
+class TripPlanTable extends Table {
+  @override
+  String get tableName => 'trip_plans';
+
+  /// The trip's own id: one plan for each trip.
+  TextColumn get id => text()();
+  TextColumn get place => text()();
+  TextColumn get region => text().nullable()();
+  TextColumn get photo => text().nullable()();
+  RealColumn get lat => real()();
+  RealColumn get lon => real()();
+  TextColumn get fromPlace => text().nullable()();
+  RealColumn get fromLat => real().nullable()();
+  RealColumn get fromLon => real().nullable()();
+
+  /// train, fly, bus or drive.
+  TextColumn get way => text().nullable()();
+
+  /// slow or full.
+  TextColumn get pace => text().withDefault(const Constant('slow'))();
+
+  /// Staying somewhere of their own (home, a friend's, a tent).
+  BoolColumn get ownStay => boolean().withDefault(const Constant(false))();
+
+  /// Weather, sun, road and what the place is (JSON).
+  TextColumn get facts => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();

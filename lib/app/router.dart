@@ -53,6 +53,13 @@ import '../features/travel/booking/add_booking_screen.dart';
 import '../features/travel/booking/booking_screen.dart';
 import '../features/travel/booking/bookings_screen.dart';
 import '../features/travel/booking/nearby_screen.dart';
+import '../features/travel/plan/cover_screen.dart';
+import '../features/travel/plan/days_screen.dart';
+import '../features/travel/plan/places_screen.dart';
+import '../features/travel/plan/plan_steps.dart';
+import '../features/travel/plan/search_screen.dart';
+import '../features/travel/plan/ticket_screen.dart';
+import '../features/travel/plan/trip_chat_screen.dart';
 import '../features/travel/travel_screen.dart';
 import '../features/travel/trip_screen.dart';
 
@@ -96,6 +103,9 @@ class AscentRoutes {
   static const bookings = '/travel/bookings';
   static const booking = '/travel/booking';
   static const nearby = '/travel/nearby';
+
+  /// Planning: `/travel/plan`, then `/travel/plan/<step>?id=<trip>`.
+  static const planTrip = '/travel/plan';
   static const focus = '/focus';
   static const reminders = '/reminders';
   static const calendar = '/calendar';
@@ -415,6 +425,35 @@ final ascentRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.travel,
       builder: (context, state) => const TravelScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.planTrip,
+      builder: (context, state) => TripSearchScreen(
+        weekend: state.uri.queryParameters['weekend'] == '1',
+        near: state.uri.queryParameters['near'] == '1',
+        tripId: state.uri.queryParameters['trip'],
+        text: state.uri.queryParameters['q'],
+      ),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: '${AscentRoutes.planTrip}/:step',
+      builder: (context, state) {
+        final q = state.uri.queryParameters;
+        final id = q['id'] ?? '';
+        return switch (state.pathParameters['step']) {
+          'cover' => const TripCoverScreen(),
+          'chat' => TripChatScreen(id: id),
+          'way' => WayScreen(id: id),
+          'stay' => StayScreen(id: id),
+          'places' => PlacesScreen(id: id),
+          'place' => PlaceScreen(id: id, name: q['name'] ?? ''),
+          'ticket' => TicketScreen(id: id),
+          'share' => TripShareScreen(id: id),
+          _ => DaysScreen(id: id, day: int.tryParse(q['day'] ?? '')),
+        };
+      },
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

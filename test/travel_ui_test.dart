@@ -37,6 +37,14 @@ const _found = HereResult(
   weather: '27°, clear sky',
 );
 
+/// A phone's shape.
+void _tall(WidgetTester t) {
+  t.view
+    ..physicalSize = const Size(400, 860)
+    ..devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+}
+
 void main() {
   GoogleFonts.config.allowRuntimeFetching = false;
   setUpAll(() async {
@@ -239,6 +247,7 @@ void main() {
       );
       return id;
     }))!;
+    _tall(t);
     await t.pumpWidget(app(TripScreen(id: id, tab: TripTab.money)));
     await flush(t);
     expect(find.text('You pay Ravi ₹2,000'), findsOneWidget);
@@ -259,13 +268,11 @@ void main() {
       await travel.addVisit(name: 'Thalassa');
       return id;
     }))!;
+    _tall(t);
     await t.pumpWidget(app(TripScreen(id: id)));
     await flush(t);
     // Day-by-day headings, today marked.
-    expect(
-      find.textContaining('Day 1', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Day 1', findRichText: true), findsOneWidget);
     expect(find.textContaining('Today', findRichText: true), findsWidgets);
     expect(find.text('Fort Aguada'), findsOneWidget);
     expect(find.text('Thalassa'), findsOneWidget);
@@ -276,9 +283,19 @@ void main() {
     t,
   ) async {
     await setUpWith(travelOn: false);
+    _tall(t);
     await t.pumpWidget(app(const TravelScreen()));
     await flush(t);
-    expect(find.text('Remember where you’ve been'), findsOneWidget);
+    expect(find.text('Where\nto next?'), findsOneWidget);
+    // Everything the old page offered is still one tap away.
+    for (final k in [
+      'travel_here',
+      'travel_add_ticket',
+      'travel_new_trip',
+      'travel_search',
+    ]) {
+      expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
+    }
     expect(
       container.read(unlockedFeaturesProvider),
       contains(AscentFeature.travel),

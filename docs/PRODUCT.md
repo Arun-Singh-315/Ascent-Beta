@@ -110,7 +110,7 @@ All payments, Water history and History open on three numbers, then groups by ti
 
 ### 5.3a Travel — tickets and bookings (design v5, 16 Dec 2026)
 
-Screens in `lib/features/travel/booking/`, data in `BookingService` (`lib/core/travel/`). The other stages of the approved design (plan a trip, get ready, live trip, money and story) are built on top of this.
+Screens in `lib/features/travel/booking/`, data in `BookingService` (`lib/core/travel/`). Planning is §5.3b; getting ready, the live trip, money and story are built on top.
 
 - **Hand over, don't type.** A ticket comes in as a photo, a PDF (a locked one asks for its password on Android 15 and later), an SMS copied or shared, a share from any app, one typed line or a form. It is read on the phone by `TicketReader` and `TicketParser`; nothing is uploaded.
 - **Check once.** "Is this right?" shows what was read. It asks only when it must: which of two amounts is right, and **Which one is you?** when no name on the ticket is known (remembered after that, so bills are never split with yourself twice). The same PNR from any file updates the booking and never adds its bill again.
@@ -120,6 +120,20 @@ Screens in `lib/features/travel/booking/`, data in `BookingService` (`lib/core/t
 - **What's nearby** uses Wikipedia and Wikidata (no key, no account), saved for offline use. Food, medicine and ATMs open Maps.
 - **Home.** Travel comes first from a day before a booking leaves until the trip ends; a hidden Travel card stays hidden. Bookings also show in Your days, and Buddy knows them (never the PNR or phone number).
 - **Sharing in** goes through `ShareActivity` and `SharedFiles` (Android): files are copied while the other app allows it, and a share that arrives while Ascent is starting waits for it.
+
+### 5.3b Travel — planning a trip (design v5, 16 Dec 2026)
+
+Screens in `lib/features/travel/plan/`, logic in `lib/core/travel/` (`trip_ask`, `trip_scout`, `trip_facts`, `day_planner`, `trip_plan_service`, `trip_talk`, `booking_apps`, `trip_share`). One row in `trip_plans` per trip; its places are `trip_stops`.
+
+- **Search** takes any place, or a whole line ("Goa with Neha next Friday for 4 days"). What was understood shows above the box. This weekend and Near me are one tap.
+- **The cover** finds the place's story, photo, weather, roads, nearest station and airport, and sights, each shown as it arrives. Whatever is still missing fills in after the trip is kept.
+- **The way there** ranks train, drive, bus and flight for that journey, shows station to station, and opens one booking app with the others behind "More apps". Ascent never shows a train time of its own. Road times in India assume about 50 km an hour.
+- **Places** lie along one winding road: tap a photo to keep or leave it. Famous sights, beaches filed under their village, and rural waterfalls with no English name all count; kinds are mixed, so it isn't five forts.
+- **Days** plans each day around the journey, sunset, lunch and the pace. Hold and drag reorders; only the days touched change. Adding or changing a ticket re-fits the times and keeps the arrangement, and plans again only when something no longer fits.
+- **Chat** changes the plan in plain words on the phone. Only a sentence it can't read goes to Claude, when the person has added a key, and never with people's names.
+- **Sharing** sends the plan as a message or a PDF (`PdfWriter.kt`), without PNR, phone or price.
+- **No signal:** a kept trip, its photos and its days all work. New places need a connection once.
+- **Where facts come from:** Wikipedia and Wikivoyage (CC BY-SA, credited on the pages), Wikidata (CC0, also the bundled stations and airports), Open-Meteo, OSRM. Wikimedia allows 10 questions a minute per phone without contact details; `WikiBudget` keeps to 9, so planning a second place right away can take a minute.
 
 ### 5.4 Buddy and the quick-commands chat
 

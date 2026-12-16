@@ -136,6 +136,7 @@ part 'daos/plan_dao.dart';
     BookingSeatTable,
     BookingFileTable,
     TripStopTable,
+    TripPlanTable,
     LibraryItemTable,
     FinRawEventTable,
     FinExtractionTable,
@@ -188,7 +189,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 42;
+  int get schemaVersion => 43;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -565,6 +566,13 @@ class AppDatabase extends _$AppDatabase {
         await createTableSafely(bookingFileTable);
         await createTableSafely(tripStopTable);
         await _createLookupIndexes();
+      }
+      if (from < 43) {
+        // Travel: what a planned trip is built on, and times for its places.
+        await createTableSafely(tripPlanTable);
+        await addColumnSafely(tripStopTable, tripStopTable.startMin);
+        await addColumnSafely(tripStopTable, tripStopTable.minutes);
+        await addColumnSafely(tripStopTable, tripStopTable.must);
       }
     },
   );
