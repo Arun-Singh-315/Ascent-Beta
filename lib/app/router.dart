@@ -48,6 +48,7 @@ import '../shared/widgets/feature_guide.dart';
 import '../core/notifications/reminder_button.dart';
 import '../features/promises/promises_screen.dart';
 import '../features/reminders/remind_later_screen.dart';
+import '../core/travel/booking_apps.dart' show BookFor;
 import '../core/travel/ticket_parser.dart' show BookingKind;
 import '../features/travel/booking/add_booking_screen.dart';
 import '../features/travel/booking/booking_screen.dart';
@@ -60,6 +61,9 @@ import '../features/travel/plan/plan_steps.dart';
 import '../features/travel/plan/search_screen.dart';
 import '../features/travel/plan/ticket_screen.dart';
 import '../features/travel/plan/trip_chat_screen.dart';
+import '../features/travel/ready/go_screens.dart';
+import '../features/travel/ready/lists_screen.dart';
+import '../features/travel/ready/ready_screen.dart';
 import '../features/travel/travel_screen.dart';
 import '../features/travel/trip_screen.dart';
 
@@ -451,6 +455,15 @@ final ascentRouter = GoRouter(
           'place' => PlaceScreen(id: id, name: q['name'] ?? ''),
           'ticket' => TicketScreen(id: id),
           'share' => TripShareScreen(id: id),
+          'ready' => ReadyScreen(id: id),
+          'lists' => ListsScreen(id: id, tab: q['tab']),
+          'check' => LastCheckScreen(id: id),
+          'leave' => LeaveScreen(id: id),
+          'booked' => BookedScreen(
+            id: id,
+            what: BookFor.values.asNameMap()[q['what']] ?? BookFor.train,
+            app: q['app'] ?? 'the app',
+          ),
           _ => DaysScreen(id: id, day: int.tryParse(q['day'] ?? '')),
         };
       },

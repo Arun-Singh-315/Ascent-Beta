@@ -77,7 +77,7 @@ List<BookingApp> bookingApps(
           'Google Flights',
           u('www.google.com', '/travel/flights', {
             'q':
-                'Flights from ${fromHub?.code ?? from ?? ''} to ${toHub?.code ?? place} on $d through ${_iso(end)}',
+                'Flights from ${fromHub?.code ?? from ?? ''} to ${toHub?.code ?? place} on $d${end.isAfter(start) ? ' through ${_iso(end)}' : ''}',
           }),
           note: 'Compares the airlines',
           filled: true,
@@ -87,7 +87,7 @@ List<BookingApp> bookingApps(
             'Skyscanner',
             u(
               'www.skyscanner.co.in',
-              '/transport/flights/${fromHub.code.toLowerCase()}/${toHub.code.toLowerCase()}/${d.substring(2).replaceAll('-', '')}/${_iso(end).substring(2).replaceAll('-', '')}/',
+              '/transport/flights/${fromHub.code.toLowerCase()}/${toHub.code.toLowerCase()}/${d.substring(2).replaceAll('-', '')}/${end.isAfter(start) ? '${_iso(end).substring(2).replaceAll('-', '')}/' : ''}',
             ),
             package: 'net.skyscanner.android.main',
             filled: true,

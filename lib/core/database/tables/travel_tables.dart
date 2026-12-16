@@ -296,6 +296,33 @@ class TripStopTable extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// One line on a trip's lists: something to pack, settle or remember.
+@DataClassName('TripCheckRow')
+class TripCheckTable extends Table {
+  @override
+  String get tableName => 'trip_checks';
+  TextColumn get id => text()();
+  TextColumn get tripId => text()();
+
+  /// A `CheckPhase` name, or "nudge" for the evening-before reminder.
+  TextColumn get phase => text()();
+
+  /// Which suggestion this is; null when written by hand.
+  TextColumn get key => text().nullable()();
+  TextColumn get title => text()();
+
+  /// Who on the trip has it.
+  TextColumn get personId => text().nullable()();
+  IntColumn get position => integer().withDefault(const Constant(0))();
+  IntColumn get reminderId => integer().nullable()();
+  DateTimeColumn get doneAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// What a planned trip is built on: the place, where you leave from, the way
 /// there, the pace, and the facts found for it (so it opens without signal).
 @DataClassName('TripPlanRow')

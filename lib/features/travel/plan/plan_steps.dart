@@ -88,8 +88,18 @@ class PhotoStep extends StatelessWidget {
                   onPhoto: true,
                   onTap: () => Navigator.of(context).maybePop(),
                 ),
-                const Spacer(),
-                ...actions,
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: actions,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -295,11 +305,9 @@ class _WayScreenState extends ConsumerState<WayScreen> {
                   TripWay.fly => 'Find flights',
                   _ => 'Find buses',
                 },
-                apps: appsFor(p, switch (way) {
-                  TripWay.train => BookFor.train,
-                  TripWay.fly => BookFor.fly,
-                  _ => BookFor.bus,
-                }),
+                trip: p.id,
+                what: wayBook(way)!,
+                apps: appsFor(p, wayBook(way)!),
               ),
             const SizedBox(height: 12),
             TravelRow(
@@ -511,7 +519,12 @@ class StayScreen extends ConsumerWidget {
             ),
           if (rooms.isEmpty) ...[
             if (!own) ...[
-              BookBox(verb: 'Find a room', apps: appsFor(p, BookFor.stay)),
+              BookBox(
+                trip: p.id,
+                what: BookFor.stay,
+                verb: 'Find a room',
+                apps: appsFor(p, BookFor.stay),
+              ),
               const SizedBox(height: 10),
               TravelRow(
                 key: const ValueKey('stay_maps'),

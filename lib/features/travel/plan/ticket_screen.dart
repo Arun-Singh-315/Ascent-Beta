@@ -68,12 +68,12 @@ class TicketScreen extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         TravelButton(
-          _booked(p) ? 'Open the trip' : 'Book the way there',
+          _booked(p) ? 'Get ready' : 'Book the way there',
           key: const ValueKey('ticket_next'),
           look: TravelButtonLook.photo,
           onTap: () => context.open(
             _booked(p)
-                ? '/travel/trip?id=${p.id}'
+                ? '/travel/plan/ready?id=${p.id}'
                 : '/travel/plan/way?id=${p.id}',
           ),
         ),
