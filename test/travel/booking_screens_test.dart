@@ -440,6 +440,7 @@ void main() {
     await open(t, '/travel/add-booking');
     await tap(t, 'ticket_paste');
     await tap(t, 'ticket_check');
+    expect(find.textContaining('Saving updates it'), findsOneWidget);
     await tap(t, 'ticket_save');
     final b = (await all(t)).single;
     expect(b.seats.any((s) => s.coach == 'S7'), isTrue);

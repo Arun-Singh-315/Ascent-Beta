@@ -8,50 +8,74 @@ void main() {
   Map<String, dynamic> row(
     String id,
     String name,
-    String type, {
-    String point = 'Point(81.76 22.68)',
-    String? photo,
+    String about, [
     int fame = 0,
-  }) => {
-    'i': {'value': id},
-    'name': {'value': name},
-    'type': {'value': type},
-    'at': {'value': point},
-    'fame': {'value': '$fame'},
-    if (photo != null) 'photo': {'value': photo},
+  ]) => {
+    'title': id,
+    'entityterms': {
+      'label': [name],
+      if (about.isNotEmpty) 'description': [about],
+    },
+    'coordinates': [
+      {'lat': 22.68, 'lon': 81.76},
+    ],
+    'pageprops': {'wb-sitelinks': '$fame'},
   };
-  List<NearbyPlace> read(List<Map<String, dynamic>> rows) => parseWikidata({
-    'results': {'bindings': rows},
-  }, at);
+  Map<String, NearbyPlace> read(List<Map<String, dynamic>> rows) =>
+      parseWikidata({
+        'query': {
+          'pages': {for (final (i, r) in rows.indexed) '$i': r},
+        },
+      }, at);
 
-  test('keeps places to visit and drops pumps, banks, schools, hotels', () {
-    final p = read([
-      row('1', 'Karan Temple', 'Hindu temple'),
-      row('2', 'Indian Oil Fuel Filling Station SH-22', 'gas station'),
-      row('3', 'Capital O 82382 Rock Villa', 'hotel'),
-      row('4', 'G.L.P.S. Parakkulam', 'public school'),
-      row('5', 'Amarkantak', 'hill station'),
-      row('6', 'Jogini', 'waterfall'),
-      row('7', 'Manali Vidhan Sabha constituency', 'constituency'),
-    ]);
-    expect(p.map((x) => x.name), unorderedEquals(['Karan Temple', 'Jogini']));
-    expect(p.first.about, 'Hindu temple');
-  });
-
-  test('photos come over https; a town after the comma is dropped', () {
+  // Wordings as Wikidata has them, December 2026.
+  test('keeps places to visit and drops everything else nearby', () {
     final p = read([
       row(
-        '1',
-        'Shri Yantra Temple, Amarkantak',
-        'Hindu temple',
-        photo: 'http://commons.wikimedia.org/wiki/Special:FilePath/A.jpg',
+        'Q1',
+        'Karan Temple',
+        '11th century triayatana Hindu temple in Amarkantak',
       ),
-    ]).single;
-    expect(p.name, 'Shri Yantra Temple');
-    expect(
-      p.photo,
-      'https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg?width=330',
-    );
+      row('Q2', 'Bhrigu Lake', 'lake in India'),
+      row('Q3', 'Fort Aguada', 'seventeenth-century Portuguese fort in Goa'),
+      row('Q4', 'Solang Valley', 'located 14 km northwest of Manali (India)'),
+      row(
+        'Q5',
+        'Orchha Chhatris, Bundelkhand',
+        'Hindu funerary monuments site near Betwa river',
+      ),
+      row('Q6', 'Varkala Beach', 'cliff beach in Trivandrum, Kerala, India'),
+      row(
+        'N1',
+        'Indian Oil Fuel Filling Station SH-22',
+        'fuel station of IndianOil',
+      ),
+      row('N2', 'Fort View', 'hotel in Manali, India'),
+      row('N3', 'Orchha railway station', 'railway station in India'),
+      row('N4', 'Anjuna', 'village in Goa, India'),
+      row('N5', 'Temple Road School', 'school in India'),
+      row('N6', 'Battle of Goa', '1638 naval battle'),
+      row('N7', 'Manali', 'town of Himachal Pradesh, India'),
+      row('N8', 'Chapora River', 'river in India'),
+    ]);
+    expect(p.keys, unorderedEquals(['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6']));
+    expect(p['Q5']!.name, 'Orchha Chhatris');
+    expect(p['Q2']!.about, 'Lake in India');
+  });
+
+  test('a place with no English name is left out, not shown as a blank', () {
+    final r = row('Q1', 'x', 'waterfall in India');
+    (r['entityterms'] as Map).remove('label');
+    expect(read([r]), isEmpty);
+  });
+
+  test('where there are many, the best known ones are kept', () {
+    final p = read([
+      for (var i = 0; i < 40; i++) row('Q$i', 'Temple $i', 'temple', i),
+    ]);
+    expect(p.length, 24);
+    expect(p.keys.first, 'Q39');
+    expect(p.containsKey('Q3'), isFalse);
   });
 
   test('two sources for one place make one entry, with the photo', () {

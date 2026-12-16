@@ -66,6 +66,9 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   String? _tripId, _paidBy, _lastTrip;
   bool _newTrip = false;
 
+  /// The booking already saved with this ticket's number.
+  BookingView? _same;
+
   /// Names to choose from when none on the ticket is known to be you.
   List<String> _who = const [];
   String? _me;
@@ -253,6 +256,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       _remind = true;
       _who = const [];
       _me = null;
+      _same = null;
       _stage = _Stage.check;
     });
     await _findTrip();
@@ -262,9 +266,11 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
 
   /// Shows which trip this will join.
   Future<void> _findTrip() async {
-    if (_tripId != null || _newTrip) return;
     final s = ref.read(bookingServiceProvider);
-    final same = await s.sameAs(_draft);
+    final same = widget.bookingId == null ? await s.sameAs(_draft) : null;
+    // The same PNR again, maybe from another file: this updates it.
+    if (mounted) setState(() => _same = same);
+    if (_tripId != null || _newTrip) return;
     final t = same?.row.tripId ?? (await s.tripFor(_draft))?.id;
     if (mounted && t != null) setState(() => _tripId = t);
   }
@@ -739,14 +745,15 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   Widget _checking(BuildContext context) {
     final d = _draft;
     final good = _good;
-    final update = good[_at].existing != null;
+    final update = _same != null || good[_at].existing != null;
     return TravelPage(
       onBack: _back,
       title: 'Is this right?',
-      lead: good.length > 1
-          ? '${_at + 1} of ${good.length}'
-          : update
-          ? 'You added this before. Saving updates it.'
+      lead: good.length > 1 || update
+          ? [
+              if (good.length > 1) '${_at + 1} of ${good.length}',
+              if (update) 'You added this before. Saving updates it.',
+            ].join(' · ')
           : null,
       footer: TravelButtons([
         TravelButton(
@@ -897,6 +904,8 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     final d = _draft;
     final many = trip != null && trip.people.length > 1 && !_newTrip;
     final payer = trip?.nameOf(_paidBy ?? trip.me?.id) ?? 'You';
+    // An update keeps the bill it already has.
+    final billed = widget.bookingId != null || _same?.row.expenseId != null;
     return [
       if (widget.bookingId == null)
         TravelRow(
@@ -913,7 +922,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
           end: const TravelArrow(),
           onTap: () => _chooseTrip(trips),
         ),
-      if ((d.price ?? 0) > 0 && widget.bookingId == null)
+      if ((d.price ?? 0) > 0 && !billed)
         TravelRow(
           key: const ValueKey('ticket_bill'),
           leading: const TravelIcon(
@@ -926,7 +935,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
           line: !(many && _bill),
           onTap: () => setState(() => _bill = !_bill),
         ),
-      if ((d.price ?? 0) > 0 && many && _bill && widget.bookingId == null)
+      if ((d.price ?? 0) > 0 && many && _bill && !billed)
         Padding(
           padding: const EdgeInsets.only(left: 54, bottom: 10),
           child: Align(

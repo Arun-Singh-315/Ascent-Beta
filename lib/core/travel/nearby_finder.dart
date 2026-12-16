@@ -34,13 +34,20 @@ class OnlineNearbyFinder implements NearbyFinder {
     final at = known ?? await _locate(address);
     // Two open sources; either one may be slow or down.
     final found = await Future.wait([
-      _wikipedia(at).then<List<NearbyPlace>?>((v) => v).catchError((_) => null),
-      _wikidata(at).then<List<NearbyPlace>?>((v) => v).catchError((_) => null),
+      _wikipedia(at).then<List<NearbyPlace>?>((v) => v).catchError(_quiet),
+      _wikidata(at).then<List<NearbyPlace>?>((v) => v).catchError(_quiet),
     ]);
     if (found.every((f) => f == null)) {
       throw const SocketException('No answer from the maps');
     }
     return (at: at, places: mergeNearby([for (final f in found) ...?f]));
+  }
+
+  static List<NearbyPlace>? _quiet(Object e) {
+    debugPrint(
+      'Nearby places: ${e.runtimeType} ${e is HttpException ? e.message : ''}',
+    );
+    return null;
   }
 
   static Future<LocationFix> _locate(String address) async {
@@ -67,15 +74,27 @@ class OnlineNearbyFinder implements NearbyFinder {
     throw const PlaceNotFound();
   }
 
-  static Future<dynamic> _json(Uri uri, Duration limit, {String? type}) async {
+  static Future<dynamic> _json(
+    Uri uri,
+    Duration limit, {
+    bool again = true,
+  }) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 8)
       ..userAgent = 'AscentTravel/1.0';
     try {
-      final req = await client.getUrl(uri);
-      if (type != null) req.headers.set('accept', type);
-      final res = await req.close().timeout(limit);
-      if (res.statusCode != 200) throw HttpException('${res.statusCode}');
+      final res = await (await client.getUrl(uri)).close().timeout(limit);
+      // Busy: wait as long as it asks (up to 10 s), then try once more.
+      if (res.statusCode == 429 && again) {
+        final wait = int.tryParse(res.headers.value('retry-after') ?? '') ?? 4;
+        if (wait <= 10) {
+          await Future<void>.delayed(Duration(seconds: wait.clamp(1, 10)));
+          return await _json(uri, limit, again: false);
+        }
+      }
+      if (res.statusCode != 200) {
+        throw HttpException('${res.statusCode}', uri: uri);
+      }
       return jsonDecode(
         await res.transform(utf8.decoder).join().timeout(limit),
       );
@@ -105,27 +124,62 @@ class OnlineNearbyFinder implements NearbyFinder {
         at,
       );
 
-  static Future<List<NearbyPlace>> _wikidata(LocationFix at) async =>
-      parseWikidata(
-        await _json(
-          Uri.https('query.wikidata.org', '/sparql', {
-            'format': 'json',
-            'query':
-                'SELECT ?i ?name ?type ?at ?photo ?fame WHERE { '
-                'SERVICE wikibase:around { ?i wdt:P625 ?at. '
-                'bd:serviceParam wikibase:center '
-                '"Point(${at.lon} ${at.lat})"^^geo:wktLiteral; '
-                'wikibase:radius "10". } '
-                '?i wdt:P31 ?t; rdfs:label ?name; wikibase:sitelinks ?fame. '
-                '?t rdfs:label ?type. '
-                'FILTER(LANG(?name)="en" && LANG(?type)="en") '
-                'OPTIONAL { ?i wdt:P18 ?photo } } LIMIT 800',
-          }),
-          const Duration(seconds: 25),
-          type: 'application/sparql-results+json',
+  static Future<List<NearbyPlace>> _wikidata(LocationFix at) async {
+    final best = parseWikidata(
+      await _json(
+        Uri.https('www.wikidata.org', '/w/api.php', {
+          'action': 'query',
+          'format': 'json',
+          'generator': 'geosearch',
+          'ggscoord': '${at.lat}|${at.lon}',
+          'ggsradius': '10000',
+          'ggslimit': '500',
+          'prop': 'coordinates|entityterms|pageprops',
+          'colimit': 'max',
+          'wbetterms': 'label|description',
+          'wbetlanguage': 'en',
+          'ppprop': 'wb-sitelinks',
+        }),
+        const Duration(seconds: 15),
+      ),
+      at,
+    );
+    if (best.isEmpty) return const [];
+    // Photos only for the places shown; without them the names still help.
+    Map photos = const {};
+    try {
+      photos =
+          (await _json(
+                Uri.https('www.wikidata.org', '/w/api.php', {
+                  'action': 'query',
+                  'format': 'json',
+                  'titles': best.keys.join('|'),
+                  'prop': 'pageimages',
+                  'piprop': 'thumbnail',
+                  'pithumbsize': '330',
+                  'pilimit': 'max',
+                }),
+                const Duration(seconds: 12),
+              ))['query']?['pages']
+              as Map? ??
+          const {};
+    } catch (_) {}
+    final byTitle = {
+      for (final p in photos.values.cast<Map>())
+        p['title']: p['thumbnail']?['source'] as String?,
+    };
+    return [
+      for (final MapEntry(:key, value: p) in best.entries)
+        NearbyPlace(
+          name: p.name,
+          about: p.about,
+          photo: byTitle[key],
+          lat: p.lat,
+          lon: p.lon,
+          meters: p.meters,
         ),
-        at,
-      );
+    ];
+  }
 }
 
 /// Metres between two points.
@@ -139,12 +193,6 @@ int metersBetween(double la1, double lo1, double la2, double lo2) {
   return (12742000 * math.asin(math.sqrt(h))).round();
 }
 
-/// Towns, offices, schools and the like: near, but not a place to visit.
-final _dull = RegExp(
-  r'\b(town|village|city|suburb|district|tehsil|taluka|census|constituency|state|region|country|neighbou?rhood|locality|railway|station|airport|highway|road|school|college|university|institute|hospital|company|hotel|resort|cemetery|municipal|ward|colony|division|river in|language|election|people|battle|massacre|accident|riots?)\b',
-  caseSensitive: false,
-);
-
 @visibleForTesting
 List<NearbyPlace> parseWikipedia(dynamic json, LocationFix at) {
   final pages = (json as Map)['query']?['pages'] as Map? ?? const {};
@@ -154,11 +202,7 @@ List<NearbyPlace> parseWikipedia(dynamic json, LocationFix at) {
     final title = p['title'] as String?;
     if (c == null || title == null) continue;
     final about = p['description'] as String?;
-    if (_dull.hasMatch(
-      '$title ${(about ?? '').split(RegExp(r' in |,')).first}',
-    )) {
-      continue;
-    }
+    if (!_visit(title, about)) continue;
     final la = (c['lat'] as num).toDouble(), lo = (c['lon'] as num).toDouble();
     out.add(
       NearbyPlace(
@@ -174,49 +218,68 @@ List<NearbyPlace> parseWikipedia(dynamic json, LocationFix at) {
   return out;
 }
 
-/// What is worth a visit, by its Wikidata type. Everything else near a town
-/// (banks, petrol pumps, schools, hotels) is left out.
+/// What is worth a visit, by its name or short description.
 final _worth = RegExp(
-  r'\b(temple|shrine|waterfall|lake|beach|fort|fortress|citadel|palace|museum|monument|memorial|mosque|church|cathedral|basilica|gurdwara|monastery|stupa|matha|cave|garden|park|zoo|sanctuary|protected area|viewpoint|scenic|spring|mountain pass|cliff|island|tomb|mausoleum|cenotaph|stepwell|ruins|archaeological|lighthouse|pilgrimage|market|bazaar|tourist attraction|heritage|aquarium|planetarium|amphitheatre|castle|tower|dargah|ghat)\b',
+  r'\b(temples?|mandir|shrine|waterfalls?|falls|lake|beach|fort|fortress|citadel|palace|mahal|museum|monuments?|memorial|mosque|masjid|church|cathedral|basilica|gurdwara|monastery|stupa|math|matha|mutt|caves?|gardens?|park|zoo|sanctuary|viewpoint|scenic|spring|kund|mountain pass|valley|cliff|island|tomb|mausoleum|cenotaph|chhatris?|stepwell|ruins|archaeological|historic site|lighthouse|pilgrimage|market|bazaar|tourist attraction|heritage|aquarium|planetarium|castle|tower|dargah|ghat)\b',
   caseSensitive: false,
 );
 
+/// Carries one of those words but isn't a place to visit.
+final _errand = RegExp(
+  r'\b(hotel|hostel|resort|guest ?house|homestay|lodge|oyo|capital o|collection o|restaurant|station|filling|fuel|petroleum|bank|branch|atm|post office|school|college|university|institute|academy|hospital|clinic|constituency|assembly|highway|road|street|battle|siege|fire|stampede|disaster|accident|attack|riots?|massacre|railway|airport|cemetery|species|company|district|taluk|taluka|tehsil|princely state|power station|dam project|apartments?)\b',
+  caseSensitive: false,
+);
+
+bool _visit(String name, String? about) {
+  // "fort in Goa, India": what it is comes before where it is.
+  final what = (about ?? '')
+      .split(RegExp(r' (?:in|of|near|at|from|located)\b|,'))
+      .first;
+  final all = '$name. $what';
+  return _worth.hasMatch(all) &&
+      !_errand.hasMatch(all) &&
+      !RegExp(
+        r'\b(village|town|city|settlement|neighbou?rhood|area)$',
+        caseSensitive: false,
+      ).hasMatch(what);
+}
+
+/// The places worth a visit among everything near [at], by their Wikidata
+/// id; the better known ones where there are many.
 @visibleForTesting
-List<NearbyPlace> parseWikidata(dynamic json, LocationFix at) {
-  final out = <String, (NearbyPlace, int)>{};
-  for (final r
-      in ((json as Map)['results']?['bindings'] as List? ?? const [])
-          .cast<Map>()) {
-    String? v(String k) => r[k]?['value'] as String?;
-    final id = v('i'), name = v('name'), type = v('type');
-    final p = RegExp(r'Point\(([-\d.]+) ([-\d.]+)\)').firstMatch(v('at') ?? '');
-    if (id == null || name == null || type == null || p == null) continue;
-    if (!_worth.hasMatch(type) || out.containsKey(id)) continue;
-    final lo = double.parse(p.group(1)!), la = double.parse(p.group(2)!);
-    final photo = v('photo');
-    out[id] = (
+Map<String, NearbyPlace> parseWikidata(dynamic json, LocationFix at) {
+  final pages = (json as Map)['query']?['pages'] as Map? ?? const {};
+  final out = <(String, NearbyPlace, int)>[];
+  for (final p in pages.values.cast<Map>()) {
+    String? term(String k) =>
+        ((p['entityterms'] as Map?)?[k] as List?)?.firstOrNull as String?;
+    final id = p['title'] as String?;
+    final name = term('label');
+    final about = term('description') ?? '';
+    final c = (p['coordinates'] as List?)?.firstOrNull as Map?;
+    if (id == null || name == null || c == null) continue;
+    if (!_visit(name, about)) continue;
+    final la = (c['lat'] as num).toDouble(), lo = (c['lon'] as num).toDouble();
+    out.add((
+      id,
       NearbyPlace(
         // "Karan Temple, Amarkantak": the town is known.
         name: name.split(',').first.trim(),
-        about: '${type[0].toUpperCase()}${type.substring(1)}',
-        photo: photo == null
+        about: about.isEmpty
             ? null
-            : '${photo.replaceFirst('http://', 'https://')}?width=330',
+            : '${about[0].toUpperCase()}${about.substring(1)}',
         lat: la,
         lon: lo,
         meters: metersBetween(at.lat, at.lon, la, lo),
       ),
-      int.tryParse(v('fame') ?? '') ?? 0,
-    );
+      int.tryParse('${p['pageprops']?['wb-sitelinks']}') ?? 0,
+    ));
   }
-  // Where there are many, the better known ones; a photo counts too.
-  int score((NearbyPlace, int) x) => x.$2 * 2 + (x.$1.photo == null ? 0 : 3);
-  final best = out.values.toList()
-    ..sort((a, b) {
-      final c = score(b).compareTo(score(a));
-      return c != 0 ? c : a.$1.meters.compareTo(b.$1.meters);
-    });
-  return [for (final x in best.take(24)) x.$1];
+  out.sort((a, b) {
+    final c = b.$3.compareTo(a.$3);
+    return c != 0 ? c : a.$2.meters.compareTo(b.$2.meters);
+  });
+  return {for (final x in out.take(24)) x.$1: x.$2};
 }
 
 /// One entry for each place, with a photo when any source has one; nearest
