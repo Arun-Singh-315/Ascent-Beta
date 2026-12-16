@@ -50,6 +50,26 @@ class TripPlan {
   bool get india =>
       row.lat > 6 && row.lat < 37.5 && row.lon > 68 && row.lon < 97.5;
 
+  /// This plan with journeys ending when they really do.
+  TripPlan arriving(Map<String, DateTime> at) => at.isEmpty
+      ? this
+      : TripPlan(
+          trip: trip,
+          row: row,
+          facts: facts,
+          stops: stops,
+          bookings: [
+            for (final b in bookings)
+              at[b.id] == null
+                  ? b
+                  : BookingView(
+                      b.row.copyWith(endAt: Value(at[b.id])),
+                      b.seats,
+                      files: b.files,
+                    ),
+          ],
+        );
+
   List<TripStopRow> on(DateTime day) =>
       stops.where((s) => s.day != null && _same(s.day!, day)).toList();
   List<TripStopRow> get unplaced => stops.where((s) => s.day == null).toList();
@@ -420,8 +440,12 @@ class TripPlanService {
 
   /// A ticket or room was added or changed: the same stops at new times.
   /// Days are only planned again when something no longer works.
-  Future<void> refit(String id) async {
-    final p = await plan(id);
+  /// [arrivals] are real arrival times by booking, when a train runs late.
+  Future<void> refit(
+    String id, {
+    Map<String, DateTime> arrivals = const {},
+  }) async {
+    final p = (await plan(id))?.arriving(arrivals);
     if (p == null) return;
     var broken = p.unplaced.isNotEmpty;
     final fitted = <(String, DateTime, int, TimedStop)>[];

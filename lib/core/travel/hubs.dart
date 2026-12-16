@@ -57,6 +57,46 @@ class Hubs {
   Hub? airport(double lat, double lon, {int within = 320}) =>
       _best(lat, lon, within, air: true, base: 15, power: 1);
 
+  /// The station (or airport) a ticket names: "Pendra Road (PND)", "PND" or
+  /// "PENDRA ROAD".
+  Hub? named(String? text, {bool air = false}) {
+    if (text == null || text.trim().isEmpty) return null;
+    final t = text.trim();
+    final code = RegExp(r'\(([A-Z]{2,5})\)').firstMatch(t)?.group(1) ?? t;
+    final name = t
+        .replaceAll(RegExp(r'\(.*?\)'), '')
+        .replaceAll(
+          RegExp(r'\b(jn|junction|airport)\b', caseSensitive: false),
+          '',
+        )
+        .trim()
+        .toLowerCase();
+    Hub? best;
+    for (final h in all) {
+      if (h.air != air) continue;
+      if (h.code == code) return h;
+      final n = h.name.toLowerCase();
+      if (name.length < 3 || !(n == name || n.startsWith('$name '))) continue;
+      if (best == null || h.fame > best.fame) best = h;
+    }
+    return best;
+  }
+
+  /// The station a train is passing, however small; null between stations.
+  Hub? passing(double lat, double lon, {double within = 4}) {
+    Hub? best;
+    var least = within * 1000;
+    for (final h in all) {
+      if (h.air || (h.lat - lat).abs() * 111 > within) continue;
+      final m = metersBetween(lat, lon, h.lat, h.lon).toDouble();
+      if (m < least) {
+        least = m;
+        best = h;
+      }
+    }
+    return best;
+  }
+
   Hub? _best(
     double lat,
     double lon,

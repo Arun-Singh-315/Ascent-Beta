@@ -19,6 +19,9 @@ class TripCheckService {
   /// The row that carries the evening-before reminder; never shown.
   static const _nudge = 'nudge';
 
+  /// The same for a wake-up before a train or bus arrives.
+  static const _wake = 'wake';
+
   /// Done again every day of the trip, so a new day starts them open.
   static const _daily = {'dose', 'charge'};
 
@@ -28,7 +31,7 @@ class TripCheckService {
           (c) =>
               c.tripId.equals(trip) &
               c.deletedAt.isNull() &
-              c.phase.equals(_nudge).not(),
+              c.phase.isNotIn(const [_nudge, _wake]),
         )
         ..orderBy([(c) => OrderingTerm.asc(c.position)]);
 
@@ -86,7 +89,9 @@ class TripCheckService {
       }
       // The rain went away, so does the umbrella, unless someone has it.
       for (final c in have.values) {
-        if (c.phase == _nudge || c.deletedAt != null) continue;
+        if (c.phase == _nudge || c.phase == _wake || c.deletedAt != null) {
+          continue;
+        }
         if (c.doneAt != null || c.personId != null) continue;
         await (db.delete(
           db.tripCheckTable,
@@ -202,6 +207,79 @@ class TripCheckService {
     }
   }
 
+  // ── Wake me before it arrives ───────────────────────────────────────────
+
+  SimpleSelectStatement<$TripCheckTableTable, TripCheckRow> _wakeRow(
+    String booking,
+  ) =>
+      db.select(db.tripCheckTable)
+        ..where((c) => c.key.equals('$_wake:$booking') & c.deletedAt.isNull());
+
+  Stream<bool> watchWake(String booking) =>
+      _wakeRow(booking).watchSingleOrNull().map((c) => c?.reminderId != null);
+
+  /// An alarm half an hour before [arrives]. It is set by the clock first,
+  /// so it rings even if the phone loses its location; [moveWake] keeps it
+  /// right when the train runs late. False when that time has passed.
+  Future<bool> setWake(
+    String trip,
+    String booking,
+    String place,
+    DateTime? arrives,
+  ) async {
+    final old = await _wakeRow(booking).getSingleOrNull();
+    if (old?.reminderId case final r?) await db.reminderDao.deleteReminder(r);
+    final now = clock();
+    var at = arrives?.subtract(const Duration(minutes: 30));
+    if (at != null && !at.isAfter(now)) {
+      // Nearly there already: ring in a minute, unless it has arrived.
+      at = arrives!.isAfter(now) ? now.add(const Duration(minutes: 1)) : null;
+    }
+    final made = at == null
+        ? null
+        : await db.reminderDao.insertReminder(
+            ReminderTableCompanion.insert(
+              title: 'Wake up, $place is near',
+              scheduledAt: at,
+              alarmEnabled: const Value(true),
+              alertSyncPending: const Value(true),
+            ),
+          );
+    if (old == null) {
+      await db
+          .into(db.tripCheckTable)
+          .insert(
+            TripCheckTableCompanion.insert(
+              id: newUuid(),
+              tripId: trip,
+              phase: _wake,
+              key: Value('$_wake:$booking'),
+              title: place,
+              reminderId: Value(made),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+    } else {
+      await _edit(old.id, TripCheckTableCompanion(reminderId: Value(made)));
+    }
+    return made != null;
+  }
+
+  /// Follows the train: a new arrival time moves the alarm, unless it is
+  /// within ten minutes of what is set or has already rung.
+  Future<void> moveWake(String trip, String booking, DateTime arrives) async {
+    final row = await _wakeRow(booking).getSingleOrNull();
+    if (row?.reminderId == null) return;
+    final r = await (db.select(
+      db.reminderTable,
+    )..where((x) => x.id.equals(row!.reminderId!))).getSingleOrNull();
+    if (r == null || !r.scheduledAt.isAfter(clock())) return;
+    final want = arrives.subtract(const Duration(minutes: 30));
+    if (want.difference(r.scheduledAt).inMinutes.abs() < 10) return;
+    await setWake(trip, booking, row!.title, arrives);
+  }
+
   /// "Did it go through?", asked again at nine this evening (or tomorrow's,
   /// once nine has passed).
   Future<DateTime> askLater(String trip, String what) async {
@@ -235,6 +313,10 @@ final tripChecksProvider = StreamProvider.autoDispose
       await s.ensure(id);
       yield* s.watch(id);
     });
+
+final tripWakeProvider = StreamProvider.autoDispose.family<bool, String>(
+  (ref, booking) => ref.watch(tripCheckServiceProvider).watchWake(booking),
+);
 
 final tripNudgeProvider = StreamProvider.autoDispose.family<bool, String>(
   (ref, id) => ref.watch(tripCheckServiceProvider).watchNudge(id),

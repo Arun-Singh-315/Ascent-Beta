@@ -562,6 +562,10 @@ class TravelService {
       )..where((x) => x.id.equals(id) & x.deletedAt.isNull())).write(
         TripPlanTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
       );
+      // Where you were is nobody's business once the trip is gone.
+      await (db.delete(
+        db.tripPointTable,
+      )..where((x) => x.tripId.equals(id))).go();
       final checks = await (db.select(
         db.tripCheckTable,
       )..where((x) => x.tripId.equals(id) & x.deletedAt.isNull())).get();

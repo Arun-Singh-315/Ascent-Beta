@@ -323,6 +323,27 @@ class TripCheckTable extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Where the phone was during a trip, kept on this phone and only while the
+/// person has "Follow my trip" on.
+@DataClassName('TripPointRow')
+class TripPointTable extends Table {
+  @override
+  String get tableName => 'trip_points';
+  TextColumn get id => text()();
+  TextColumn get tripId => text()();
+  RealColumn get lat => real()();
+  RealColumn get lon => real()();
+  DateTimeColumn get at => dateTime()();
+
+  /// "skip": the person said this stop isn't worth keeping.
+  TextColumn get mark => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// What a planned trip is built on: the place, where you leave from, the way
 /// there, the pace, and the facts found for it (so it opens without signal).
 @DataClassName('TripPlanRow')

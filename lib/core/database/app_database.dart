@@ -138,6 +138,7 @@ part 'daos/plan_dao.dart';
     TripStopTable,
     TripPlanTable,
     TripCheckTable,
+    TripPointTable,
     LibraryItemTable,
     FinRawEventTable,
     FinExtractionTable,
@@ -190,7 +191,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 44;
+  int get schemaVersion => 45;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -554,7 +555,6 @@ class AppDatabase extends _$AppDatabase {
       if (from < 40) {
         // Rest days: what a day was when it didn't go to plan.
         await createTableSafely(dayStateTable);
-        await _createLookupIndexes();
       }
       if (from < 41) {
         // Reminders that repeat (weekly, monthly on a date…).
@@ -566,7 +566,6 @@ class AppDatabase extends _$AppDatabase {
         await createTableSafely(bookingSeatTable);
         await createTableSafely(bookingFileTable);
         await createTableSafely(tripStopTable);
-        await _createLookupIndexes();
       }
       if (from < 43) {
         // Travel: what a planned trip is built on, and times for its places.
@@ -579,6 +578,12 @@ class AppDatabase extends _$AppDatabase {
         // Travel: packing and the small things before, during and after.
         await createTableSafely(tripCheckTable);
       }
+      if (from < 45) {
+        // Travel: the path of a trip being followed.
+        await createTableSafely(tripPointTable);
+      }
+      // Last, once every table it names exists.
+      if (from < 45) await _createLookupIndexes();
     },
   );
 
@@ -595,6 +600,7 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS buddy_plans_starts_at ON buddy_plans(starts_at)',
       'CREATE INDEX IF NOT EXISTS day_states_day ON day_states(day)',
       'CREATE INDEX IF NOT EXISTS trip_bookings_start ON trip_bookings(start_at)',
+      'CREATE INDEX IF NOT EXISTS trip_points_at ON trip_points(trip_id, at)',
       'CREATE INDEX IF NOT EXISTS reminders_scheduled_at ON reminders(scheduled_at)',
       'CREATE INDEX IF NOT EXISTS water_logs_date ON water_logs(date)',
       'CREATE INDEX IF NOT EXISTS medicine_logs_date ON medicine_logs(date_str)',
