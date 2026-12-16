@@ -170,6 +170,29 @@ Total Amount: ₹ 6,000
       expect(d.seats.single.name, 'Neha Sharma');
     });
 
+    test('the same voucher as one long message', () {
+      for (final say in [
+        'Booking confirmed Hotel Shreemata Sadan Booking ID NH7312345 '
+            'Near Narmada Temple, Amarkantak, Madhya Pradesh 484886 '
+            'Check-in 18 Dec 2026 12:00 PM Check-out 20 Dec 2026 11:00 AM '
+            '2 rooms Phone 07629269436 Total Amount 6000',
+        'Your stay is confirmed! Hotel Shreemata Sadan, Booking ID: NH7312345, '
+            'Address: Near Narmada Temple, Amarkantak, Madhya Pradesh 484886, '
+            'Check-in: 18 Dec 2026 12:00 PM, Check-out: 20 Dec 2026 11:00 AM, '
+            '2 rooms, Contact: 07629269436, Total: Rs 6000',
+      ]) {
+        final d = read(say);
+        expect(d.title, 'Hotel Shreemata Sadan');
+        expect(d.ref, 'NH7312345');
+        expect(d.address, startsWith('Near Narmada Temple, Amarkantak'));
+        expect(d.start, DateTime(2026, 12, 18, 12));
+        expect(d.end, DateTime(2026, 12, 20, 11));
+        expect(d.phone, contains('7629269436'));
+        expect(d.price, 6000);
+        expect(d.note, '2 rooms');
+      }
+    });
+
     test('both labels on one line, dates on the next', () {
       final d = read('''
 OYO 4455 Sunrise Residency

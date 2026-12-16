@@ -262,7 +262,9 @@ List<PdfBlock> storyPdf(
     pdfText(
       [
         if (t.trip.startDay != null) f.format(t.trip.startDay!),
-        if (t.trip.endDay != null) 'to ${f.format(t.trip.endDay!)}',
+        if (t.trip.endDay case final e?
+            when t.trip.startDay != null && !_on(e, t.trip.startDay!))
+          'to ${f.format(e)}',
       ].join(' '),
     ),
     pdfText(

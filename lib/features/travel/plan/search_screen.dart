@@ -9,6 +9,8 @@ import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
 import '../../../core/services/haptics.dart';
+import '../../../core/providers/settings_provider.dart';
+import '../../../core/travel/nearby_finder.dart' show metersBetween;
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/trip_ask.dart';
 import '../../../core/travel/trip_draft.dart';
@@ -63,6 +65,7 @@ class _TripSearchScreenState extends ConsumerState<TripSearchScreen> {
   void initState() {
     super.initState();
     if (widget.near) unawaited(_nearMe());
+    if (widget.weekend) unawaited(_weekend());
     if (widget.text case final t? when t.trim().isNotEmpty) {
       _text.text = t;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -147,8 +150,36 @@ class _TripSearchScreenState extends ConsumerState<TripSearchScreen> {
       lon: at.lon,
       india: at.lat > 6 && at.lat < 37.5 && at.lon > 68 && at.lon < 97.5,
     );
+    await _ideas(home);
+  }
+
+  /// Ideas for a weekend: what is worth a short drive from where trips
+  /// usually start. Says nothing until that is known.
+  Future<void> _weekend() async {
+    final home = travelHome(ref.read(sharedPreferencesProvider));
+    if (home == null) return;
+    setState(() => _busy = true);
+    await _ideas(
+      PlacePick(
+        name: home.name,
+        lat: home.lat,
+        lon: home.lon,
+        india: home.india,
+        wide: true,
+      ),
+      outing: true,
+    );
+  }
+
+  Future<void> _ideas(PlacePick home, {bool outing = false}) async {
     try {
-      final places = await ref.read(tripScoutProvider).around(home);
+      final all = await ref.read(tripScoutProvider).around(home);
+      bool away(PlacePick x) =>
+          metersBetween(home.lat, home.lon, x.lat, x.lon) > 8000;
+      // A weekend is for getting out of town; the town itself comes after.
+      final places = outing
+          ? [...all.where(away), ...all.where((x) => !away(x))]
+          : all;
       if (!mounted || _text.text.isNotEmpty) return;
       setState(() {
         _busy = false;

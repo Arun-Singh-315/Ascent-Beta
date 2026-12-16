@@ -4,6 +4,7 @@ import 'package:ascent/core/travel/booking_service.dart';
 import 'package:ascent/core/travel/day_planner.dart';
 import 'package:ascent/core/travel/ticket_parser.dart';
 import 'package:ascent/core/travel/travel_service.dart';
+import 'package:ascent/core/travel/trip_facts.dart';
 import 'package:ascent/core/travel/trip_plan_service.dart';
 import 'package:ascent/core/travel/trip_share.dart';
 import 'package:ascent/core/travel/trip_talk.dart';
@@ -90,6 +91,41 @@ void main() {
       (await plan()).stops.where((x) => x.name.contains('emple')),
       isEmpty,
     );
+  });
+
+  test('two wishes in one line are both done', () async {
+    final said = await say('Add one more day and skip kapildhara');
+    final p = await plan();
+    expect(p.dayCount, 4);
+    expect(p.stops.where((x) => x.name.contains('Kapildhara')), isEmpty);
+    expect(said, contains('Left out'));
+    await say('make it 2 days, go by train');
+    expect(((await plan()).dayCount, (await plan()).way), (2, TripWay.train));
+    await say('one day less');
+    expect((await plan()).dayCount, 1);
+  });
+
+  test('a slow trip with more temples gets both', () async {
+    await say('skip the temples');
+    final said = await say('I want a slow trip with more temples');
+    final p = await plan();
+    expect(p.pace, TripPace.slow);
+    expect(p.stops.where((x) => x.name.contains('emple')), isNotEmpty);
+    expect(said, contains('Slow days'));
+  });
+
+  test('a place left out stays out when the pace changes', () async {
+    bool has(TripPlan p) => p.stops.any((x) => x.name.contains('Kapildhara'));
+    await say('skip kapildhara');
+    await say('slow days');
+    await say('full, see everything');
+    expect(has(await plan()), isFalse);
+    expect((await plan()).stops, isNotEmpty);
+    // Asked for again, it is back, and the planner may move it freely.
+    await say('add kapildhara');
+    expect(has(await plan()), isTrue);
+    await say('slow days');
+    expect(has(await plan()), isTrue);
   });
 
   test('questions change nothing', () async {

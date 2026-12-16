@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
@@ -7,6 +8,9 @@ import 'package:ascent/core/travel/booking_service.dart';
 import 'package:ascent/core/travel/ticket_parser.dart';
 import 'package:ascent/core/travel/ticket_reader.dart';
 import 'package:ascent/core/travel/travel_service.dart';
+import 'package:ascent/core/travel/trip_facts.dart';
+import 'package:ascent/features/travel/booking/booking_answer.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,6 +49,63 @@ Address: Near Narmada Temple, Amarkantak, Madhya Pradesh 484886
 Check-in: 20 Dec 2026, 12:00 PM
 Check-out: 22 Dec 2026, 11:00 AM
 Total Amount: 6,000''', now: now);
+
+  test('of two trips on the same days, a ticket joins where it goes', () async {
+    final hampi = await s.travel.createTrip(
+      name: 'Hampi',
+      start: DateTime(2026, 12, 19),
+      end: DateTime(2026, 12, 22),
+    );
+    final at = DateTime(2026, 12, 16);
+    await db
+        .into(db.tripPlanTable)
+        .insert(
+          TripPlanTableCompanion.insert(
+            id: hampi,
+            place: 'Hampi',
+            lat: 15.33,
+            lon: 76.46,
+            facts: Value(
+              jsonEncode(
+                const TripFacts(
+                  station: HubStop(code: 'HPT', name: 'Hosapete', km: 11),
+                ).toJson(),
+              ),
+            ),
+            createdAt: at,
+            updatedAt: at,
+          ),
+        );
+    final other = await s.travel.createTrip(
+      name: 'Anuppur',
+      start: DateTime(2026, 12, 19),
+      end: DateTime(2026, 12, 22),
+    );
+    final day = DateTime(2026, 12, 19, 15, 30);
+    Future<String?> goes(TicketDraft d) async => (await s.tripFor(d))?.id;
+    expect(
+      await goes(
+        TicketDraft(kind: BookingKind.train, start: day, to: 'Hosapete Jn'),
+      ),
+      hampi,
+    );
+    expect(
+      await goes(
+        TicketDraft(kind: BookingKind.train, start: day, from: 'Hosapete'),
+      ),
+      hampi,
+      reason: 'and the way home',
+    );
+    expect(
+      await goes(TicketDraft(kind: BookingKind.bus, start: day, to: 'Anuppur')),
+      other,
+    );
+    expect(
+      await goes(TicketDraft(kind: BookingKind.bus, start: day, to: 'Pune')),
+      isNotNull,
+      reason: 'a change on the way still belongs to these days',
+    );
+  });
 
   test(
     'a ticket starts its trip: name, days, people, seats, bill, reminder',
@@ -179,10 +240,56 @@ Total Amount: 6,000''', now: now);
       expect(g.single.kind, GapKind.room);
       expect(g.single.title, '3 nights without a room');
     });
+    test('a planned trip knows its nights before the way back', () async {
+      await s.save(train());
+      final v = await s.bookings();
+      expect(tripGaps(v).map((g) => g.kind), [GapKind.wayHome]);
+      final g = tripGaps(v, until: DateTime(2026, 12, 22));
+      expect(g.first.title, '2 nights without a room');
+    });
     test('nothing to say with one hotel', () async {
       await s.save(hotel());
       expect(tripGaps(await s.bookings()), isEmpty);
     });
+  });
+
+  test('questions about tickets are answered on the phone', () async {
+    await s.save(train());
+    await s.save(hotel());
+    await s.save(read('6E 2134 del to goi 14 feb 7:30 am'));
+    final b = await s.bookings();
+    final t = await s.travel.trips();
+    String? ask(String q) => bookingAnswer(q, b, t, now);
+    expect(ask('when is my train'), contains('Sat 19 Dec, 17:25. In 3 days.'));
+    expect(ask('what is my pnr?'), contains('PNR 2453180967'));
+    expect(ask('when is my flight to goa'), contains('6E 2134'));
+    expect(ask('which hotel is booked'), contains('Shreemata Sadan'));
+    expect(ask('when is my trip to goa?'), contains('Goa'));
+    expect(ask('when is my bus'), startsWith('No bus is saved'));
+    expect(ask('what is left today?'), isNull);
+  });
+
+  test('the place asked for decides, not the word "train"', () async {
+    final a = await s.save(train());
+    await s.travel.editTrip(a.tripId, name: 'Amarkantak');
+    final early = await s.travel.createTrip(
+      name: 'Delhi',
+      start: DateTime(2026, 12, 17),
+      end: DateTime(2026, 12, 17),
+    );
+    await s.save(
+      read(
+        'train 12191 jabalpur to new delhi 17 dec 3:33 pm',
+      ).copyWith(title: () => 'Train 12191'),
+      tripId: early,
+    );
+    final b = await s.bookings();
+    final t = await s.travel.trips();
+    expect(
+      bookingAnswer('when is my train to amarkantak', b, t, now),
+      contains('12824'),
+    );
+    expect(bookingAnswer('when is my train', b, t, now), contains('12191'));
   });
 
   test('a trip months away is a different trip', () async {

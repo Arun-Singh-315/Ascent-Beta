@@ -22,6 +22,9 @@ import '../../core/buddy/day_state.dart';
 import 'day_check.dart';
 import '../../core/buddy/plan_record.dart';
 import '../../core/providers/database_provider.dart';
+import '../../core/travel/booking_providers.dart';
+import '../../core/travel/travel_providers.dart';
+import '../travel/booking/booking_answer.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
@@ -158,17 +161,25 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
       // away as a thought.
       final pulse = await ref.read(buddyPulseProvider.future);
       if (!mounted) return;
-      final answer = buddyAnswer(pulse, said);
+      final travel = bookingAnswer(
+        said,
+        await ref.read(bookingServiceProvider).bookings(),
+        await ref.read(travelServiceProvider).trips(),
+        DateTime.now(),
+      );
+      if (!mounted) return;
+      final answer = travel == null ? buddyAnswer(pulse, said) : null;
       _session.say(
         BuddyTurn.assistant(
-          answer == null
-              ? 'On the phone I can answer about your day: what’s next, '
-                    'what’s left, what slipped, water, medicine and free '
-                    'time. Add a Claude key for anything else.'
-              : [
-                  '**${answer.text}**',
-                  if (answer.detail != null) answer.detail!,
-                ].join('\n\n'),
+          travel ??
+              (answer == null
+                  ? 'On the phone I can answer about your day: what’s next, '
+                        'what’s left, what slipped, water, medicine, free '
+                        'time, tickets and trips. Add a Claude key for anything else.'
+                  : [
+                      '**${answer.text}**',
+                      if (answer.detail != null) answer.detail!,
+                    ].join('\n\n')),
         ),
       );
       _toEnd();

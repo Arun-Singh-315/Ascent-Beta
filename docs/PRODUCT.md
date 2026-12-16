@@ -135,6 +135,8 @@ Screens in `lib/features/travel/plan/`, logic in `lib/core/travel/` (`trip_ask`,
 - **No signal:** a kept trip, its photos and its days all work. New places need a connection once.
 - **Where facts come from:** Wikipedia and Wikivoyage (CC BY-SA, credited on the pages), Wikidata (CC0, also the bundled stations and airports), Open-Meteo, OSRM. Wikimedia allows 10 questions a minute per phone without contact details; `WikiBudget` keeps to 9, so planning a second place right away can take a minute.
 
+**Kept true by testing:** what the person leaves out is remembered (a soft-deleted stop), what the planner drops is deleted. A planned trip's nights count as a gap until a room is booked, unless you have your own place.
+
 ### 5.3c Travel — getting ready
 
 Screens in `lib/features/travel/ready/`, logic in `trip_ready.dart` (what a trip calls for, when to leave) and `trip_checks.dart` (`TripCheckService`). One row in `trip_checks` per line.

@@ -6,6 +6,7 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **16 Dec — What real use of Travel changed.** A ticket joins the trip it goes to, by place and not only by dates. A place left out stays out when the plan is made again. One message can hold several wishes. "This weekend" offers places out of town from where trips usually start. Buddy answers about tickets and trips without a key.
 - **16 Dec — Fair bills, by what each person ate and drank.** From design v5. Splitting follows veg, non-veg and drinks, or the dish, and each friend gets their own bill. What was only yours is never shared. Opening a UPI app is not paying: a payment counts only when you say so. The story page replaces the trip summary sheet.
 - **16 Dec — Your path is yours.** Following a trip starts only with a tap, shows a notification the whole time, asks for location "while using the app" only, and Ascent never sends it anywhere. It is part of the app's database, so Android's own Google backup covers it like everything else. The menu deletes it. The cost: it stops when Ascent is swiped away and resumes on the next open.
 - **16 Dec — Checklists write themselves.** From design v5: a trip starts with its bags, home and goodbye lists filled in from its own weather and places, for before, during and going home. Nothing is asked first.

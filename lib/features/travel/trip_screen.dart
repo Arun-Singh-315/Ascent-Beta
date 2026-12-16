@@ -504,13 +504,14 @@ class _Header extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            TravelChip(
-              'I’m here',
-              key: const ValueKey('trip_here'),
-              icon: AppIcons.myLocation,
-              on: true,
-              onTap: () => showHereSheet(context),
-            ),
+            if (!trip.ended)
+              TravelChip(
+                'I’m here',
+                key: const ValueKey('trip_here'),
+                icon: AppIcons.myLocation,
+                on: true,
+                onTap: () => showHereSheet(context),
+              ),
             TravelChip(
               'Add bill',
               key: const ValueKey('trip_add_bill'),

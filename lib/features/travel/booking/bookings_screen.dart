@@ -9,6 +9,7 @@ import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/trip_plan_service.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
@@ -89,7 +90,7 @@ class BookingsScreen extends ConsumerWidget {
     final list = ref.watch(tripBookingsProvider(tripId)).value;
     final trip = ref.watch(tripProvider(tripId)).value;
     if (list == null) return const TravelPage(children: []);
-    final gaps = tripGaps(list);
+    final gaps = tripGaps(list, until: _nightsUntil(ref, tripId));
     final early = earlyArrival(list);
     final stay = list
         .where((b) => b.kind == BookingKind.stay && !b.cancelled)
@@ -347,6 +348,13 @@ class BookingCard extends StatelessWidget {
   }
 }
 
+/// A planned trip's last day, when its nights need a room: your own place
+/// needs none booked.
+DateTime? _nightsUntil(WidgetRef ref, String tripId) {
+  final plan = ref.watch(tripPlanProvider(tripId)).value;
+  return plan == null || plan.row.ownStay ? null : plan.trip.trip.endDay;
+}
+
 /// Trip screen: what is booked, in one row that opens the rest.
 class TripBookingsRow extends ConsumerWidget {
   const TripBookingsRow({super.key, required this.tripId});
@@ -358,7 +366,7 @@ class TripBookingsRow extends ConsumerWidget {
     final live = list.where((b) => !b.cancelled).toList();
     final now = DateTime.now();
     final next = live.where((b) => b.until.isAfter(now)).firstOrNull;
-    final gaps = tripGaps(list).length;
+    final gaps = tripGaps(list, until: _nightsUntil(ref, tripId)).length;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.s12),
       child: Material(

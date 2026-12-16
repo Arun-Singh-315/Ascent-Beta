@@ -111,222 +111,229 @@ class _DaysScreenState extends ConsumerState<DaysScreen> {
           if (!b.cancelled && DateUtils.isSameDay(b.row.startAt, day)) b,
       ];
       final late = times.where((t) => t.late).toList();
-      return Scaffold(
-        backgroundColor: c.page,
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  children: [
-                    TravelRoundButton(
-                      icon: AppIcons.arrowBack,
-                      label: 'Back',
-                      onTap: () => Navigator.of(context).maybePop(),
-                    ),
-                    const Spacer(),
-                    TravelRoundButton(
-                      icon: AppIcons.calendarMonth,
-                      label: 'Change dates',
-                      onTap: () => _dates(p),
-                    ),
-                    TravelRoundButton(
-                      icon: AppIcons.forum,
-                      label: 'Ask or change anything',
-                      onTap: () => context.open('/travel/plan/chat?id=${p.id}'),
-                    ),
-                  ],
+      return TravelBars(
+        child: Scaffold(
+          backgroundColor: c.page,
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
+                      TravelRoundButton(
+                        icon: AppIcons.arrowBack,
+                        label: 'Back',
+                        onTap: () => Navigator.of(context).maybePop(),
+                      ),
+                      const Spacer(),
+                      TravelRoundButton(
+                        icon: AppIcons.calendarMonth,
+                        label: 'Change dates',
+                        onTap: () => _dates(p),
+                      ),
+                      TravelRoundButton(
+                        icon: AppIcons.forum,
+                        label: 'Ask or change anything',
+                        onTap: () =>
+                            context.open('/travel/plan/chat?id=${p.id}'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s20,
-                      ),
-                      sliver: SliverList.list(
-                        children: [
-                          Text(_title(p, at), style: travelTitle(context)),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            height: MediaQuery.textScalerOf(
-                              context,
-                            ).scale(44).clamp(44, 70),
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: p.dayCount,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(width: 8),
-                              itemBuilder: (_, i) => TravelChip(
-                                '${_short[p.days[i].weekday - 1]} ${p.days[i].day}',
-                                key: ValueKey('day_$i'),
-                                on: i == at,
-                                onTap: () {
-                                  AscentHaptics.selectionClick();
-                                  setState(() => _at = i);
-                                },
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          if (w?.sunrise != null && w?.sunset != null)
-                            _Sun(weather: w!, lastYear: p.facts.lastYear),
-                          for (final b in booked)
-                            TravelRow(
-                              leading: TravelIcon(
-                                bookingIcon(b.kind),
-                                tone: bookingTone(b.kind),
-                              ),
-                              label: bookingTime(b.row.startAt, b.kind),
-                              title: b.headline,
-                              end: const TravelArrow(),
-                              onTap: () =>
-                                  context.open('/travel/booking?id=${b.id}'),
-                            ),
-                          const SizedBox(height: 10),
-                          if (late.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: TravelNote(
-                                tone: TravelTone.clay,
-                                child: Text(
-                                  '${late.map((t) => t.place.name).join(' and ')} ${late.length == 1 ? 'runs' : 'run'} past ${window.to < 17 * 60 ? 'the time to leave' : 'sunset'}. Move ${late.length == 1 ? 'it' : 'them'} up, or to another day.',
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (times.isEmpty)
+                Expanded(
+                  child: CustomScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    slivers: [
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpace.s20,
                         ),
-                        sliver: SliverToBoxAdapter(
-                          child: TravelNote(
-                            tone: TravelTone.sky,
-                            child: Text(
-                              window.usable
-                                  ? 'A free day. Add a place, or keep it empty.'
-                                  : at == 0
-                                  ? 'This day goes in getting there.'
-                                  : 'This day goes in getting home.',
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpace.s20,
-                        ),
-                        sliver: SliverReorderableList(
-                          itemCount: times.length,
-                          onReorderItem: (from, to) {
-                            AscentHaptics.lightImpact();
-                            ref
-                                .read(tripPlanServiceProvider)
-                                .move(
-                                  p.id,
-                                  stops[from].id,
-                                  day: day,
-                                  index: to,
-                                );
-                          },
-                          onReorderStart: (_) => AscentHaptics.mediumImpact(),
-                          proxyDecorator: (child, _, _) => Material(
-                            color: c.card,
-                            elevation: 6,
-                            borderRadius: BorderRadius.circular(20),
-                            child: child,
-                          ),
-                          itemBuilder: (context, i) =>
-                              ReorderableDelayedDragStartListener(
-                                key: ValueKey(stops[i].id),
-                                index: i,
-                                child: _Stop(
-                                  time: times[i],
-                                  pace: p.pace,
-                                  first: i == 0,
-                                  onOpen: () => _open(p, stops[i].name),
-                                  onMore: () => _stopMenu(p, stops[i]),
+                        sliver: SliverList.list(
+                          children: [
+                            Text(_title(p, at), style: travelTitle(context)),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: MediaQuery.textScalerOf(
+                                context,
+                              ).scale(44).clamp(44, 70),
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: p.dayCount,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 8),
+                                itemBuilder: (_, i) => TravelChip(
+                                  '${_short[p.days[i].weekday - 1]} ${p.days[i].day}',
+                                  key: ValueKey('day_$i'),
+                                  on: i == at,
+                                  onTap: () {
+                                    AscentHaptics.selectionClick();
+                                    setState(() => _at = i);
+                                  },
                                 ),
                               ),
-                        ),
-                      ),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpace.s20,
-                        AppSpace.s12,
-                        AppSpace.s20,
-                        AppSpace.s24,
-                      ),
-                      sliver: SliverList.list(
-                        children: [
-                          if (times.isNotEmpty)
-                            TravelNote(
-                              tone: TravelTone.sky,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Hold and drag to move a stop.',
-                                    style: travelStrong(
-                                      context,
-                                    ).copyWith(color: c.skyInk),
-                                  ),
-                                  const Text(
-                                    'Times, travel and lunch shift on their own.',
-                                  ),
-                                ],
-                              ),
                             ),
-                          if (p.unplaced.isNotEmpty) ...[
-                            const SizedBox(height: 20),
-                            Text('Didn’t fit yet', style: travelHead(context)),
-                            for (final s in p.unplaced)
+                            const SizedBox(height: 14),
+                            if (w?.sunrise != null && w?.sunset != null)
+                              _Sun(weather: w!, lastYear: p.facts.lastYear),
+                            for (final b in booked)
                               TravelRow(
-                                key: ValueKey('loose_${s.id}'),
-                                leading: PhotoThumb(s.photo, size: 48),
-                                title: s.name,
-                                sub: 'Tap to put it on a day',
+                                leading: TravelIcon(
+                                  bookingIcon(b.kind),
+                                  tone: bookingTone(b.kind),
+                                ),
+                                label: bookingTime(b.row.startAt, b.kind),
+                                title: b.headline,
                                 end: const TravelArrow(),
-                                onTap: () => _stopMenu(p, s),
+                                onTap: () =>
+                                    context.open('/travel/booking?id=${b.id}'),
+                              ),
+                            const SizedBox(height: 10),
+                            if (late.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: TravelNote(
+                                  tone: TravelTone.clay,
+                                  child: Text(
+                                    '${late.map((t) => t.place.name).join(' and ')} ${late.length == 1 ? 'runs' : 'run'} past ${window.to < 17 * 60 ? 'the time to leave' : 'sunset'}. Move ${late.length == 1 ? 'it' : 'them'} up, or to another day.',
+                                  ),
+                                ),
                               ),
                           ],
-                          const SizedBox(height: 8),
-                          TravelRow(
-                            key: const ValueKey('days_add'),
-                            line: false,
-                            leading: const TravelIcon(
-                              AppIcons.add,
-                              tone: TravelTone.honey,
-                            ),
-                            title: 'Choose places',
-                            sub: countOf(p.stops.length, 'place', 'places'),
-                            end: const TravelArrow(),
-                            onTap: () =>
-                                context.open('/travel/plan/places?id=${p.id}'),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                      if (times.isEmpty)
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.s20,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: TravelNote(
+                              tone: TravelTone.sky,
+                              child: Text(
+                                window.usable
+                                    ? 'A free day. Add a place, or keep it empty.'
+                                    : at == 0
+                                    ? 'This day goes in getting there.'
+                                    : 'This day goes in getting home.',
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.s20,
+                          ),
+                          sliver: SliverReorderableList(
+                            itemCount: times.length,
+                            onReorderItem: (from, to) {
+                              AscentHaptics.lightImpact();
+                              ref
+                                  .read(tripPlanServiceProvider)
+                                  .move(
+                                    p.id,
+                                    stops[from].id,
+                                    day: day,
+                                    index: to,
+                                  );
+                            },
+                            onReorderStart: (_) => AscentHaptics.mediumImpact(),
+                            proxyDecorator: (child, _, _) => Material(
+                              color: c.card,
+                              elevation: 6,
+                              borderRadius: BorderRadius.circular(20),
+                              child: child,
+                            ),
+                            itemBuilder: (context, i) =>
+                                ReorderableDelayedDragStartListener(
+                                  key: ValueKey(stops[i].id),
+                                  index: i,
+                                  child: _Stop(
+                                    time: times[i],
+                                    pace: p.pace,
+                                    first: i == 0,
+                                    onOpen: () => _open(p, stops[i].name),
+                                    onMore: () => _stopMenu(p, stops[i]),
+                                  ),
+                                ),
+                          ),
+                        ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpace.s20,
+                          AppSpace.s12,
+                          AppSpace.s20,
+                          AppSpace.s24,
+                        ),
+                        sliver: SliverList.list(
+                          children: [
+                            if (times.isNotEmpty)
+                              TravelNote(
+                                tone: TravelTone.sky,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Hold and drag to move a stop.',
+                                      style: travelStrong(
+                                        context,
+                                      ).copyWith(color: c.skyInk),
+                                    ),
+                                    const Text(
+                                      'Times, travel and lunch shift on their own.',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (p.unplaced.isNotEmpty) ...[
+                              const SizedBox(height: 20),
+                              Text(
+                                'Didn’t fit yet',
+                                style: travelHead(context),
+                              ),
+                              for (final s in p.unplaced)
+                                TravelRow(
+                                  key: ValueKey('loose_${s.id}'),
+                                  leading: PhotoThumb(s.photo, size: 48),
+                                  title: s.name,
+                                  sub: 'Tap to put it on a day',
+                                  end: const TravelArrow(),
+                                  onTap: () => _stopMenu(p, s),
+                                ),
+                            ],
+                            const SizedBox(height: 8),
+                            TravelRow(
+                              key: const ValueKey('days_add'),
+                              line: false,
+                              leading: const TravelIcon(
+                                AppIcons.add,
+                                tone: TravelTone.honey,
+                              ),
+                              title: 'Choose places',
+                              sub: countOf(p.stops.length, 'place', 'places'),
+                              end: const TravelArrow(),
+                              onTap: () => context.open(
+                                '/travel/plan/places?id=${p.id}',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: TravelButton(
-                  'See my ticket',
-                  key: const ValueKey('days_ticket'),
-                  onTap: () => context.open('/travel/plan/ticket?id=${p.id}'),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: TravelButton(
+                    'See my ticket',
+                    key: const ValueKey('days_ticket'),
+                    onTap: () => context.open('/travel/plan/ticket?id=${p.id}'),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
