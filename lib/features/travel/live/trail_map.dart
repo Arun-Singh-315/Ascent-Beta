@@ -132,7 +132,7 @@ class _Trail extends CustomPainter {
       44,
       top + 26,
       size.width - 44,
-      math.max(top + 60, size.height - 62),
+      math.max(top + 60, size.height - 78),
     );
     final scale = math.min(
       box.width / math.max(maxX - minX, .002),

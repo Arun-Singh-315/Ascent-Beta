@@ -6,6 +6,7 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **16 Dec — Your path is yours.** Following a trip starts only with a tap, shows a notification the whole time, asks for location "while using the app" only, and Ascent never sends it anywhere. It is part of the app's database, so Android's own Google backup covers it like everything else. The menu deletes it. The cost: it stops when Ascent is swiped away and resumes on the next open.
 - **16 Dec — Checklists write themselves.** From design v5: a trip starts with its bags, home and goodbye lists filled in from its own weather and places, for before, during and going home. Nothing is asked first.
 - **16 Dec — Trains: the nearest station and the live booking app, no timetable.** Arun: "Live booking app". The only free timetable is from 2016 and not licensed for this, so Ascent never shows a train time it made up. ConfirmTkt comes first because its link opens on the journey and date with live seats; IRCTC, whose page starts empty, is under More apps.
 - **16 Dec — Travel opens on one question, "Where to next?".** It replaces the old list page. Everything that page did stays: I'm here, add a ticket, name a trip, the next booking, places and past trips. A trip without a photo of its own gets drawn hills, never a photo of somewhere else.

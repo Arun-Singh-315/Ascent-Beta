@@ -67,7 +67,8 @@ class DeviceTrailSource implements TrailSource {
                 foregroundNotificationConfig:
                     const ForegroundNotificationConfig(
                       notificationTitle: 'Following your trip',
-                      notificationText: 'Your path stays on this phone',
+                      notificationText:
+                          'Your path is kept in Ascent, never shared',
                       notificationChannelName: 'Trip path',
                       setOngoing: true,
                     ),

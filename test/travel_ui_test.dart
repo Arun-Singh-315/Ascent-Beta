@@ -279,6 +279,23 @@ void main() {
     await tearDownAll(t);
   });
 
+  testWidgets('two trips on the same days are both on now', (t) async {
+    await setUpWith();
+    final today = DateTime.now();
+    await t.runAsync(() async {
+      for (final n in ['Delhi', 'Agra']) {
+        await travel.createTrip(name: n, start: today, end: today);
+      }
+    });
+    await t.pumpWidget(app(const TravelScreen()));
+    await flush(t);
+    await t.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await flush(t);
+    expect(find.text('Also on now'), findsOneWidget);
+    expect(find.text('Past trips'), findsNothing);
+    await tearDownAll(t);
+  });
+
   testWidgets('Travel starts with an invitation, then lists trips and places', (
     t,
   ) async {

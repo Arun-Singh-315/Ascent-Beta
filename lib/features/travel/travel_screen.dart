@@ -77,7 +77,11 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
     final upcoming =
         rest.where((t) => t.trip.startDay?.isAfter(today) ?? false).toList()
           ..sort((a, b) => a.trip.startDay!.compareTo(b.trip.startDay!));
-    final past = rest.where((t) => !upcoming.contains(t)).toList();
+    // A second trip on the same days is happening too, not past.
+    final also = rest.where((t) => t.isLive(now)).toList();
+    final past = rest
+        .where((t) => !upcoming.contains(t) && !also.contains(t))
+        .toList();
     final days = _byDay(visits);
     final empty = trips.isEmpty && visits.isEmpty;
     final lead = live ?? upcoming.firstOrNull;
@@ -114,6 +118,19 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                     ),
                   ),
                   pad(const SliverToBoxAdapter(child: NextBookingCard())),
+                  if (also.isNotEmpty) ...[
+                    pad(const _Heading('Also on now')),
+                    pad(
+                      SliverList.separated(
+                        itemCount: also.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (_, i) => _NextTrip(
+                          key: ValueKey('trip_${also[i].id}'),
+                          trip: also[i],
+                        ),
+                      ),
+                    ),
+                  ],
                   if (upcoming.isNotEmpty) ...[
                     pad(const _Heading('Coming up')),
                     pad(
@@ -512,7 +529,7 @@ class _NextTrip extends ConsumerWidget {
       trip.trip.startDay!.day,
     ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
     final sub = [
-      n == 1 ? 'Tomorrow' : 'In $n days',
+      trip.dayLabel(now) ?? (n == 1 ? 'Tomorrow' : 'In $n days'),
       ?tripDates(trip.trip.startDay, trip.trip.endDay),
       if (trip.people.length > 1) '${trip.people.length} people',
     ].join(' · ');

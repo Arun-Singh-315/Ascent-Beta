@@ -47,7 +47,7 @@ class LateScreen extends ConsumerWidget {
       final after = p.arriving({booking: arrives});
       final day = DateTime(arrives.year, arrives.month, arrives.day);
       final was = p.on(day);
-      final times = TripPlanService.timesFor(after, day);
+      final times = TripPlanService.timesFor(after, day, now: DateTime.now());
       final rows = <(String, String, String)>[
         (ride.row.toPlace ?? 'Arrival', _when(due), _when(arrives)),
         for (final (i, s)
@@ -176,7 +176,7 @@ class PapersScreen extends ConsumerWidget {
 
     return TravelPage(
       title: 'If you need it fast',
-      lead: 'Opens with no signal.',
+      lead: 'Tickets, the address and 112 need no internet.',
       footer: TravelButton(
         'Send where I am',
         key: const ValueKey('papers_where'),

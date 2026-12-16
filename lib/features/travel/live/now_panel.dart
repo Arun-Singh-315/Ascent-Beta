@@ -122,7 +122,7 @@ class _Live extends ConsumerWidget {
               const SizedBox(width: 7),
               Flexible(
                 child: Text(
-                  'Live, saved on this phone',
+                  'Live, following your trip',
                   style: AscentTextStyles.label.copyWith(
                     color: p.leafInk,
                     fontSize: 13.5,
@@ -140,8 +140,7 @@ class _Live extends ConsumerWidget {
       HereProblem.locationOff =>
         'Location is off on this phone. Turn it on, then tap',
       HereProblem.noFix => 'Couldn’t read where you are. Tap to try again',
-      null =>
-        'Draws your path and keeps places you stop at, on this phone only',
+      null => 'Draws your path and keeps the places you stop at. Never shared',
     };
     return TravelNote(
       key: const ValueKey('trip_follow'),
@@ -608,7 +607,11 @@ class _There extends ConsumerWidget {
 
   static String _away(TripMoment m, TripStopRow next) {
     final far = m.nextMeters;
-    final at = next.startMin == null
+    final now = DateTime.now();
+    // A time that has passed helps nobody.
+    final at =
+        next.startMin == null ||
+            next.startMin! < now.hour * 60 + now.minute - 10
         ? 'Next'
         : 'Next, ${clock(next.startMin!)}';
     if (far == null) return at;

@@ -12,6 +12,7 @@ import 'package:ascent/core/travel/hubs.dart';
 import 'package:ascent/core/travel/ticket_parser.dart';
 import 'package:ascent/core/travel/travel_pics.dart';
 import 'package:ascent/core/travel/trip_follow.dart';
+import 'package:ascent/core/travel/trip_plan_service.dart';
 import 'package:ascent/core/travel/trip_trail.dart';
 import 'package:ascent/features/travel/live/live_screens.dart';
 import 'package:ascent/features/travel/live/now_panel.dart';
@@ -302,6 +303,55 @@ void main() {
     });
   });
 
+  group('planning on the day itself', () {
+    int first(TripPlan p, DateTime d) => p.on(d).first.startMin!;
+
+    test('leaving today, the road is driven before the first place', () async {
+      now = t(9);
+      final id = await make();
+      final p = (await trail.plans.plan(id))!;
+      final road = p.facts.drive!.minutes;
+      for (final s in p.on(p.start)) {
+        expect(s.startMin, greaterThanOrEqualTo(9 * 60 + road));
+      }
+    });
+
+    test('set out in the evening and day one is for the road', () async {
+      now = t(17);
+      final id = await make();
+      final p = (await trail.plans.plan(id))!;
+      expect(p.on(p.start), isEmpty);
+      expect(p.on(DateTime(2026, 12, 20)), isNotEmpty);
+    });
+
+    test('re-planning mid-trip never uses hours that are gone', () async {
+      now = DateTime(2026, 12, 17, 10);
+      final id = await make(start: DateTime(2026, 12, 18));
+      now = t(12);
+      await trail.plans.replan(id);
+      final p = (await trail.plans.plan(id))!;
+      expect(p.on(DateTime(2026, 12, 18)), isEmpty);
+      expect(first(p, t(0)), greaterThanOrEqualTo(12 * 60));
+    });
+
+    test('a place already seen keeps its time', () async {
+      now = DateTime(2026, 12, 17, 10);
+      final id = await make(start: DateTime(2026, 12, 18));
+      final day = DateTime(2026, 12, 19);
+      final s = (await trail.plans.plan(id))!.on(day).first;
+      now = t(11);
+      await trail.seen(id, s);
+      now = t(13);
+      await trail.plans.refit(id);
+      final p = (await trail.plans.plan(id))!;
+      final same = p.stops.firstWhere((x) => x.id == s.id);
+      expect(same.startMin, s.startMin);
+      for (final x in p.on(day).where((x) => x.doneAt == null)) {
+        expect(x.startMin, greaterThanOrEqualTo(13 * 60));
+      }
+    });
+  });
+
   test('stations are found the way tickets write them', () {
     expect(hubs.named('Pendra Road (PND)')!.code, 'PND');
     expect(hubs.named('PND')!.code, 'PND');
@@ -438,10 +488,13 @@ void main() {
     }
 
     Future<String> today(WidgetTester t) async {
-      now = DateTime.now();
+      // Planned the day before, so today is full whatever the hour.
+      final real = DateTime.now();
+      now = real.subtract(const Duration(days: 1));
       final id = (await t.runAsync(
-        () => make(start: DateTime(now.year, now.month, now.day)),
+        () => make(start: DateTime(real.year, real.month, real.day)),
       ))!;
+      now = real;
       return id;
     }
 
