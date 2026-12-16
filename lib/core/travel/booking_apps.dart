@@ -47,12 +47,7 @@ List<BookingApp> bookingApps(
   switch (what) {
     case BookFor.train:
       return [
-        BookingApp(
-          'IRCTC',
-          u('www.irctc.co.in', '/nget/train-search'),
-          package: 'cris.org.in.prs.ima',
-          note: 'The railway’s own app',
-        ),
+        // Opens on this very journey; IRCTC's own page starts empty.
         if (fromHub != null && toHub != null)
           BookingApp(
             'ConfirmTkt',
@@ -62,8 +57,14 @@ List<BookingApp> bookingApps(
             ),
             package: 'com.confirmtkt.lite',
             filled: true,
-            note: 'Shows the chance of a waiting ticket',
+            note: 'Your trains that day, with live seats and fares',
           ),
+        BookingApp(
+          'IRCTC',
+          u('www.irctc.co.in', '/nget/train-search'),
+          package: 'cris.org.in.prs.ima',
+          note: 'The railway’s own app',
+        ),
         BookingApp(
           'ixigo trains',
           u('www.ixigo.com', '/trains'),

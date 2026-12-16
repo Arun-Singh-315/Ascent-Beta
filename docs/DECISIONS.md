@@ -6,7 +6,7 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
-- **16 Dec — Trains: the nearest station and the live booking app, no timetable.** Arun: "Live booking app". The only free timetable is from 2016 and not licensed for this, so Ascent never shows a train time it made up.
+- **16 Dec — Trains: the nearest station and the live booking app, no timetable.** Arun: "Live booking app". The only free timetable is from 2016 and not licensed for this, so Ascent never shows a train time it made up. ConfirmTkt comes first because its link opens on the journey and date with live seats; IRCTC, whose page starts empty, is under More apps.
 - **16 Dec — Travel opens on one question, "Where to next?".** It replaces the old list page. Everything that page did stays: I'm here, add a ticket, name a trip, the next booking, places and past trips. A trip without a photo of its own gets drawn hills, never a photo of somewhere else.
 - **16 Dec — Travel design v5 is approved, and all of it gets built.** Arun: "Yes, build it", then "test it properly qa end to end". Balanced green, honey, sky and clay on white with real photos; no purple, not too blue, not one colour only. It must work for any place, not just the example town. Tickets and bookings came first. The old Travel pages keep their look until their stage is rebuilt.
 - **16 Dec — Places come from Wikidata's ordinary API and Wikipedia.** OpenStreetMap's shared servers timed out and Wikidata's query service was limited to one request a minute when tried for real.
