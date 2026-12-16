@@ -272,7 +272,7 @@ void main() {
     await t.pumpWidget(app(TripScreen(id: id)));
     await flush(t);
     // Day-by-day headings, today marked.
-    expect(find.textContaining('Day 1', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Day 1 ·', findRichText: true), findsOneWidget);
     expect(find.textContaining('Today', findRichText: true), findsWidgets);
     expect(find.text('Fort Aguada'), findsOneWidget);
     expect(find.text('Thalassa'), findsOneWidget);

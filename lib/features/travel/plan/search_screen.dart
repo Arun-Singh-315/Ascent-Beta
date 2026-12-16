@@ -84,6 +84,7 @@ class _TripSearchScreenState extends ConsumerState<TripSearchScreen> {
     final w = parseTripAsk('this weekend', DateTime.now());
     return TripAsk(
       place: a.place,
+      from: a.from,
       start: w.start,
       days: a.days ?? w.days,
       people: a.people,
@@ -207,9 +208,20 @@ class _TripSearchScreenState extends ConsumerState<TripSearchScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
+    PlacePick? from;
+    if (a.from case final said?) {
+      setState(() => _going = true);
+      try {
+        from = await ref.read(tripScoutProvider).locate(said);
+      } catch (_) {
+        // The usual start stands in; the cover lets them change it.
+      }
+      if (!mounted) return;
+      setState(() => _going = false);
+    }
     await ref
         .read(tripDraftProvider.notifier)
-        .begin(pick, ask: a, tripId: widget.tripId);
+        .begin(pick, ask: a, from: from, tripId: widget.tripId);
     if (!mounted) return;
     context.open('/travel/plan/cover');
   }
@@ -366,6 +378,7 @@ class _TripSearchScreenState extends ConsumerState<TripSearchScreen> {
   String? _heard(TripAsk a) {
     if (!_trip) return null;
     final parts = [
+      if (a.from != null) 'from ${a.from}',
       if (a.start != null) planDay.format(a.start!),
       if (a.days != null) countOf(a.days!, 'day'),
       if (a.people.isNotEmpty) 'with ${a.people.join(', ')}',

@@ -588,7 +588,9 @@ class VisitRowTile extends StatelessWidget {
     required this.visit,
     this.trailing,
     this.repeats = const [],
+    this.line = true,
   });
+  final bool line;
   final VisitRow visit;
   final String? trailing;
 
@@ -599,6 +601,7 @@ class VisitRowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final times = DateFormat('h:mm a');
     return TravelRow(
+      line: line,
       leading: VisitTile(kind: visit.kind, size: 42),
       title: visit.name,
       sub: [

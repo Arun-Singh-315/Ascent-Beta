@@ -112,7 +112,12 @@ class TripDraftNotifier extends Notifier<TripDraft?> {
     return DateTime(t.year, t.month, t.day + n);
   }
 
-  Future<void> begin(PlacePick to, {TripAsk? ask, String? tripId}) async {
+  Future<void> begin(
+    PlacePick to, {
+    TripAsk? ask,
+    PlacePick? from,
+    String? tripId,
+  }) async {
     final trip = tripId == null
         ? null
         : await ref.read(tripPlanServiceProvider).travel.trip(tripId);
@@ -121,7 +126,7 @@ class TripDraftNotifier extends Notifier<TripDraft?> {
     state = TripDraft(
       to: to,
       tripId: trip?.id,
-      from: travelHome(ref.read(sharedPreferencesProvider)),
+      from: from ?? travelHome(ref.read(sharedPreferencesProvider)),
       start: ask?.start ?? t0 ?? _saturday,
       startSaid: ask?.start != null || t0 != null,
       days:

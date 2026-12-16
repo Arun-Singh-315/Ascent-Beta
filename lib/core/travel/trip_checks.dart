@@ -207,6 +207,57 @@ class TripCheckService {
     }
   }
 
+  // ── A deleted trip, back ────────────────────────────────────────────────
+
+  /// Brings back everything [TravelService.deleteTrip] took at [at], with its
+  /// reminders set again.
+  Future<void> restoreTrip(String trip, DateTime at) async {
+    const back = Value<DateTime?>(null);
+    final now = Value(clock());
+    await db.transaction(() async {
+      await (db.update(db.tripTable)..where((t) => t.id.equals(trip))).write(
+        TripTableCompanion(deletedAt: back, updatedAt: now),
+      );
+      await (db.update(db.tripExpenseTable)
+            ..where((t) => t.tripId.equals(trip) & t.deletedAt.equals(at)))
+          .write(TripExpenseTableCompanion(deletedAt: back, updatedAt: now));
+      // Its places were set free at that same moment.
+      await (db.update(db.visitTable)
+            ..where((v) => v.tripId.isNull() & v.updatedAt.equals(at)))
+          .write(VisitTableCompanion(tripId: Value(trip), updatedAt: now));
+      await (db.update(db.tripStopTable)
+            ..where((t) => t.tripId.equals(trip) & t.deletedAt.equals(at)))
+          .write(TripStopTableCompanion(deletedAt: back, updatedAt: now));
+      await (db.update(db.tripPlanTable)
+            ..where((t) => t.id.equals(trip) & t.deletedAt.equals(at)))
+          .write(TripPlanTableCompanion(deletedAt: back, updatedAt: now));
+      await (db.update(db.tripPointTable)
+            ..where((t) => t.tripId.equals(trip) & t.deletedAt.equals(at)))
+          .write(TripPointTableCompanion(deletedAt: back, updatedAt: now));
+      await (db.update(db.bookingFileTable)
+            ..where((t) => t.deletedAt.equals(at)))
+          .write(BookingFileTableCompanion(deletedAt: back, updatedAt: now));
+      await (db.update(db.bookingTable)
+            ..where((t) => t.tripId.equals(trip) & t.deletedAt.equals(at)))
+          .write(BookingTableCompanion(deletedAt: back, updatedAt: now));
+      await (db.update(db.tripCheckTable)
+            ..where((t) => t.tripId.equals(trip) & t.deletedAt.equals(at)))
+          .write(TripCheckTableCompanion(deletedAt: back, updatedAt: now));
+    });
+    for (final b in await plans.bookings.bookings(tripId: trip)) {
+      if (b.row.reminderId != null) {
+        await plans.bookings.setReminder(b.id, on: true);
+      }
+      final wake = await _wakeRow(b.id).getSingleOrNull();
+      if (wake?.reminderId != null) {
+        await setWake(trip, b.id, wake!.title, b.row.endAt);
+      }
+    }
+    if ((await _nudgeRow(trip))?.reminderId != null) {
+      await setNudge(trip, on: true);
+    }
+  }
+
   // ── Wake me before it arrives ───────────────────────────────────────────
 
   SimpleSelectStatement<$TripCheckTableTable, TripCheckRow> _wakeRow(

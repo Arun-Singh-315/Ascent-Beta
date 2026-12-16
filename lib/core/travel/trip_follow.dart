@@ -203,6 +203,17 @@ class TrailService {
     );
   }
 
+  /// Takes [seen] back.
+  Future<void> unsee(String stop, String? visit) async {
+    await (db.update(db.tripStopTable)..where((s) => s.id.equals(stop))).write(
+      TripStopTableCompanion(
+        doneAt: const Value(null),
+        updatedAt: Value(clock()),
+      ),
+    );
+    if (visit != null) await plans.travel.deleteVisit(visit);
+  }
+
   /// A stop today that wasn't in the plan and hasn't been named or waved
   /// away: the newest one.
   Future<Pause?> unknownStop(String trip, {bool following = false}) async {
