@@ -234,7 +234,8 @@ class _Riding extends ConsumerWidget {
     final r = m.ride!, g = m.progress;
     final to = r.row.toPlace ?? r.row.title;
     final due = r.row.endTimed ? r.row.endAt : null;
-    final wake = ref.watch(tripWakeProvider(r.id)).value ?? false;
+    final rings = ref.watch(tripWakeProvider(r.id)).value;
+    final wake = rings != null;
     final left = g?.eta?.difference(DateTime.now()).inMinutes;
     final flying = r.kind == BookingKind.flight;
     return Column(
@@ -328,8 +329,9 @@ class _Riding extends ConsumerWidget {
                 tone: wake ? TravelTone.honey : TravelTone.sky,
               ),
               title: 'Wake me 30 min before',
-              sub:
-                  'By the ticket, and moves along when the ${r.kind == BookingKind.bus ? 'bus' : 'train'} is late',
+              sub: wake
+                  ? 'Rings at ${_when(rings)}, and moves along if it runs late'
+                  : 'By the ticket, and moves along when the ${r.kind == BookingKind.bus ? 'bus' : 'train'} is late',
               end: TravelTick(wake),
               onTap: () async {
                 AscentHaptics.selectionClick();
@@ -338,11 +340,11 @@ class _Riding extends ConsumerWidget {
                   trip.id,
                   r.id,
                   _short(to),
-                  wake ? null : g?.eta ?? due,
+                  wake ? null : g?.soonest ?? due,
                 );
                 if (wake || !ok) return;
-                final rings = await ref.read(travelAskAlertsProvider)();
-                if (!rings && context.mounted) {
+                final heard = await ref.read(travelAskAlertsProvider)();
+                if (!heard && context.mounted) {
                   AscentSnackBar.show(
                     context,
                     message:

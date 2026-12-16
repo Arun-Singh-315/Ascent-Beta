@@ -306,9 +306,9 @@ class TrailService {
       hubs: await hubs!(),
       now: clock(),
     );
-    final eta = m.progress?.eta;
-    if (m.phase == TripPhase.riding && eta != null) {
-      await checks.moveWake(trip, m.ride!.id, eta);
+    final soonest = m.progress?.soonest;
+    if (m.phase == TripPhase.riding && soonest != null) {
+      await checks.moveWake(trip, m.ride!.id, soonest);
     }
   }
 }

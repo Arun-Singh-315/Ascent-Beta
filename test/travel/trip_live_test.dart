@@ -262,14 +262,31 @@ void main() {
       expect(m.progress!.lateBy, greaterThan(60));
     });
 
-    test('a standing train promises nothing', () async {
+    test('just left after a wait at the station: on time', () async {
       final id = await make();
       await train(id, start: t(8), end: t(11));
-      await at(id, along(.5), t(10, 30));
-      await at(id, along(.5001), t(10, 55));
+      await at(id, along(0), t(7, 35));
+      await at(id, along(.01), t(8, 3));
       final m = await moment(id);
-      expect(m.progress!.eta, isNull);
       expect(m.progress!.lateBy, 0);
+      expect(m.progress!.soonest, t(11));
+    });
+
+    test('a long halt makes it late, and the alarm errs early', () async {
+      final id = await make();
+      await train(id, start: t(8), end: t(11));
+      await at(id, along(.2), t(8, 36));
+      now = t(9, 10);
+      final g = (await moment(id)).progress!;
+      expect(g.lateBy, inInclusiveRange(30, 38));
+      expect(g.eta!.isAfter(t(11, 28)), isTrue);
+      // It could still make the time up.
+      expect(g.soonest, t(11));
+      // An hour on and still standing, it can't.
+      await at(id, along(.21), t(10, 10));
+      final later = (await moment(id)).progress!;
+      expect(later.soonest!.isAfter(t(11, 40)), isTrue);
+      expect(later.soonest!.isBefore(later.eta!), isTrue);
     });
 
     test('near the station it has arrived, even early', () async {
@@ -292,6 +309,8 @@ void main() {
       expect((await ring()).scheduledAt, t(12, 30), reason: 'near enough');
       await c.moveWake(id, b, t(14));
       expect((await ring()).scheduledAt, t(13, 30));
+      await c.moveWake(id, b, t(13, 55));
+      expect((await ring()).scheduledAt, t(13, 25), reason: 'never late');
       expect(await c.checks(id), isEmpty, reason: 'never on a list');
       await c.setWake(id, b, 'Pendra Road', null);
       expect(await db.select(db.reminderTable).get(), isEmpty);
