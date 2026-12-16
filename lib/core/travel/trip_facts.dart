@@ -81,8 +81,11 @@ class HubStop {
     required this.km,
     this.road,
     this.small = false,
+    this.lat,
+    this.lon,
   });
   final String code, name;
+  final double? lat, lon;
 
   /// An airport with only a few flights.
   final bool small;
@@ -95,6 +98,8 @@ class HubStop {
     'n': name,
     'k': km,
     if (small) 's': true,
+    if (lat != null) 'la': lat,
+    if (lon != null) 'lo': lon,
     if (road != null) 'r': road!.toJson(),
   };
   static HubStop? from(dynamic j) => j is Map
@@ -104,6 +109,8 @@ class HubStop {
           km: (j['k'] as num).toInt(),
           road: Road.from(j['r']),
           small: j['s'] == true,
+          lat: (j['la'] as num?)?.toDouble(),
+          lon: (j['lo'] as num?)?.toDouble(),
         )
       : null;
 }

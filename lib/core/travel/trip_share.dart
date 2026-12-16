@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../database/app_database.dart' show TripCheckRow;
 import 'trip_plan_service.dart';
 
 /// One piece of a shared PDF.
@@ -70,6 +71,19 @@ String planShareText(TripPlan p) {
     'Map: https://www.google.com/maps/search/?api=1&query=${p.row.lat},${p.row.lon}',
   ].join('\n');
 }
+
+/// A list to send round, with who has what.
+String listShareText(TripPlan p, List<TripCheckRow> list) => [
+  '*${p.trip.trip.name}: the list*',
+  for (final c in list)
+    [
+      c.doneAt == null ? '☐' : '☑',
+      c.title,
+      if (p.trip.people.where((x) => x.id == c.personId).firstOrNull
+          case final who?)
+        '(${who.isMe ? 'me' : who.name})',
+    ].join(' '),
+].join('\n');
 
 /// The plan as a PDF to keep or print. [me] is how friends know the person.
 List<PdfBlock> planPdf(TripPlan p, {String? photo, String? me}) => [

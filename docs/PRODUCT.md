@@ -135,6 +135,18 @@ Screens in `lib/features/travel/plan/`, logic in `lib/core/travel/` (`trip_ask`,
 - **No signal:** a kept trip, its photos and its days all work. New places need a connection once.
 - **Where facts come from:** Wikipedia and Wikivoyage (CC BY-SA, credited on the pages), Wikidata (CC0, also the bundled stations and airports), Open-Meteo, OSRM. Wikimedia allows 10 questions a minute per phone without contact details; `WikiBudget` keeps to 9, so planning a second place right away can take a minute.
 
+### 5.3c Travel — getting ready
+
+Screens in `lib/features/travel/ready/`, logic in `trip_ready.dart` (what a trip calls for, when to leave) and `trip_checks.dart` (`TripCheckService`). One row in `trip_checks` per line.
+
+- **One next step.** Get ready shows the single thing to book next, then tickets, stay, people, bags, home and the night before, folded with "2 of 5". The trip page has a row into it.
+- **Lists are ready made** from the weather, the places, the length, the way there and whether medicines are set in Ascent (a count, never names). When the plan changes, suggestions change; anything ticked, given to someone, added or left out stays. Evening medicine and charging open again each day.
+- **Before, during, going home** are three tabs. Tap to tick, tap the face to pass it round, swipe to leave out (Undo), share with names.
+- **Last check** asks only what is still open, one question on a photo at a time.
+- **Did it go through?** waits when you come back from a booking app: add the ticket, see other ways, or be asked at 9 pm (9 am when it's already late).
+- **Leave by** takes the road to your station or airport and time to spare off the ticket. A ticket from a station the plan doesn't know gets a 45 minute allowance, and says so.
+- **The evening before** is one reminder at 8:30 pm, off until asked for; it moves with the trip and goes when the trip is deleted.
+
 ### 5.4 Buddy and the quick-commands chat
 
 Buddy (`BuddyScreen`, §3.1 exception for its look) is the centre tab. The rules below describe the quick-commands chat it opens.

@@ -562,6 +562,19 @@ class TravelService {
       )..where((x) => x.id.equals(id) & x.deletedAt.isNull())).write(
         TripPlanTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
       );
+      final checks = await (db.select(
+        db.tripCheckTable,
+      )..where((x) => x.tripId.equals(id) & x.deletedAt.isNull())).get();
+      for (final c in checks) {
+        if (c.reminderId != null) {
+          await db.reminderDao.deleteReminder(c.reminderId!);
+        }
+      }
+      await (db.update(
+        db.tripCheckTable,
+      )..where((x) => x.tripId.equals(id) & x.deletedAt.isNull())).write(
+        TripCheckTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+      );
     });
     return now;
   }

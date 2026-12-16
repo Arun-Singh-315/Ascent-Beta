@@ -226,6 +226,8 @@ class OnlineTripScout implements TripScout {
             name: h.name,
             km: h.kmFrom(p.lat, p.lon),
             small: h.air && h.fame < 18,
+            lat: h.lat,
+            lon: h.lon,
           );
     final station = to.india ? hubs.station(to.lat, to.lon) : null;
     final airport = hubs.airport(to.lat, to.lon);
@@ -267,6 +269,8 @@ class OnlineTripScout implements TripScout {
             km: h.km,
             road: r,
             small: h.small,
+            lat: h.lat,
+            lon: h.lon,
           );
     say(
       (f) => f.copyWith(
