@@ -20,6 +20,9 @@ PdfBlock pdfRow(String t, {String? sub, String? end, bool strong = false}) => {
 };
 PdfBlock pdfPhoto(String path) => {'kind': 'photo', 'path': path};
 
+/// A small square picture, kept sharp: a payment code.
+PdfBlock pdfSquare(String path) => {'kind': 'square', 'path': path};
+
 /// Files out of Travel. Swapped in tests.
 class TripFiles {
   const TripFiles();

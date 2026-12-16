@@ -5,7 +5,10 @@ library;
 import 'package:intl/intl.dart';
 
 import 'travel_service.dart';
+import '../database/app_database.dart';
 import 'travel_split.dart';
+import 'trip_money.dart' show onlyFor;
+import 'trip_share.dart';
 
 /// The one thing the trip page suggests doing now.
 enum NextStepKind { addPlace, addBill, addNote, settle, endTrip }
@@ -141,8 +144,19 @@ TripStats tripStats(TripView t, {int photos = 0}) {
 
 /// A WhatsApp-ready summary: the trip, its places, what was spent and who
 /// pays whom.
-String tripSummaryText(TripView t) {
+///
+/// [me] is what friends call you. What was only yours is left out: it is
+/// nobody else's business, and it changes nothing about who owes whom.
+String tripSummaryText(TripView t, {String me = 'me'}) {
   final s = tripStats(t);
+  String name(String? id) => id == t.me?.id ? me : t.nameOf(id);
+  final own = <String, double>{};
+  for (final e in t.expenses) {
+    if (e.kind == 'expense' && e.paidBy != null && onlyFor(t, e, e.paidBy)) {
+      own[e.paidBy!] = (own[e.paidBy!] ?? 0) + e.amount;
+    }
+  }
+  final shared = t.total - own.values.fold<double>(0, (a, b) => a + b);
   final f = DateFormat('d MMM');
   final b = StringBuffer()
     ..writeln('✈️ ${t.trip.name}')
@@ -154,7 +168,7 @@ String tripSummaryText(TripView t) {
     )
     ..writeln(
       '${s.days} ${s.days == 1 ? 'day' : 'days'} · ${s.places} '
-      '${s.places == 1 ? 'place' : 'places'} · ${_inr(s.total)} spent',
+      '${s.places == 1 ? 'place' : 'places'} · ${_inr(t.people.length > 1 ? shared : s.total)} spent',
     );
   if (t.visits.isNotEmpty) {
     b
@@ -170,7 +184,8 @@ String tripSummaryText(TripView t) {
       ..writeln('Who spent what');
     for (final p in t.people) {
       b.writeln(
-        '• ${p.name}: paid ${_inr(t.paidBy(p.id))}, share ${_inr(t.shareOf(p.id))}',
+        '• ${name(p.id)}: paid ${_inr(t.paidBy(p.id) - (own[p.id] ?? 0))}, '
+        'share ${_inr(t.shareOf(p.id) - (own[p.id] ?? 0))}',
       );
     }
     final settle = t.settlements;
@@ -178,13 +193,95 @@ String tripSummaryText(TripView t) {
       ..writeln()
       ..writeln(settle.isEmpty ? 'Everyone is even.' : 'To settle up');
     for (final x in settle) {
-      b.writeln(
-        '• ${t.nameOf(x.from)} pays ${t.nameOf(x.to)} ${_inr(x.amount)}',
-      );
+      b.writeln('• ${name(x.from)} pays ${name(x.to)} ${_inr(x.amount)}');
     }
   }
   b
     ..writeln()
     ..write('Made with Ascent');
   return b.toString();
+}
+
+bool _on(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// One day in plain sentences, from what was saved: places in order, then
+/// what it cost. Only facts, never a mood Ascent couldn't know. Null when
+/// nothing was saved that day.
+String? dayStory(TripView t, DateTime day) {
+  final at = DateFormat('h:mm a');
+  final seen = t.visits.where((v) => _on(v.at, day)).toList()
+    ..sort((a, b) => a.at.compareTo(b.at));
+  final names = <String>[];
+  for (final v in seen) {
+    if (names.isEmpty || names.last != v.name) names.add(v.name);
+  }
+  final bills = t.expenses
+      .where((e) => e.kind == 'expense' && _on(e.at, day))
+      .toList();
+  if (names.isEmpty && bills.isEmpty) return null;
+  String list(List<String> x) => x.length == 1
+      ? x.single
+      : '${x.sublist(0, x.length - 1).join(', ')} and ${x.last}';
+  final out = <String>[];
+  if (names.isNotEmpty) {
+    out.add(
+      'Started at ${names.first}, ${at.format(seen.first.at).toLowerCase()}.',
+    );
+    if (names.length > 1) out.add('Then ${list(names.sublist(1))}.');
+  }
+  if (bills.isNotEmpty) {
+    bills.sort((a, b) => b.amount.compareTo(a.amount));
+    final sum = bills.fold<double>(0, (a, b) => a + b.amount);
+    out.add(
+      bills.length == 1
+          ? '${bills.single.title} was ${_inr(sum)}.'
+          : '${_inr(sum)} spent, most of it on ${bills.first.title}.',
+    );
+  }
+  return out.join(' ');
+}
+
+/// The whole trip as a PDF to keep: each day, its photos and its line.
+List<PdfBlock> storyPdf(
+  TripView t, {
+  required Map<DateTime, String> lines,
+  required List<VisitPhotoRow> photos,
+  String? cover,
+}) {
+  final f = DateFormat('EEE d MMM');
+  final s = tripStats(t, photos: photos.length);
+  final days = {
+    for (final v in t.visits) DateTime(v.at.year, v.at.month, v.at.day),
+    ...lines.keys,
+  }.toList()..sort();
+  final first = cover ?? photos.firstOrNull?.path;
+  return [
+    if (first != null) pdfPhoto(first),
+    pdfTitle(t.trip.name),
+    pdfText(
+      [
+        if (t.trip.startDay != null) f.format(t.trip.startDay!),
+        if (t.trip.endDay != null) 'to ${f.format(t.trip.endDay!)}',
+      ].join(' '),
+    ),
+    pdfText(
+      '${s.days} ${s.days == 1 ? 'day' : 'days'}, ${s.places} '
+      '${s.places == 1 ? 'place' : 'places'}',
+    ),
+    for (final d in days) ...[
+      pdfHead(f.format(d)),
+      ?lines[d] == null ? null : pdfText(lines[d]!),
+      for (final v in t.visits)
+        if (_on(v.at, d)) ...[
+          pdfRow(
+            v.name,
+            sub: (v.note ?? '').trim().isEmpty ? v.area : v.note,
+            end: DateFormat('h:mm a').format(v.at).toLowerCase(),
+          ),
+          for (final x in photos.where((x) => x.visitId == v.id).take(2))
+            if (x.path != first) pdfPhoto(x.path),
+        ],
+    ],
+  ];
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
@@ -301,6 +303,7 @@ class TravelService {
           db.tripExpenseTable,
           db.tripShareTable,
           db.visitPhotoTable,
+          db.tripDayTable,
         },
       )
       .watch()
@@ -562,6 +565,11 @@ class TravelService {
       )..where((x) => x.id.equals(id) & x.deletedAt.isNull())).write(
         TripPlanTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
       );
+      await (db.update(
+        db.tripDayTable,
+      )..where((x) => x.tripId.equals(id) & x.deletedAt.isNull())).write(
+        TripDayTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+      );
       // Where you were goes for good, a day after the trip itself, so Undo
       // can still bring it back.
       await (db.delete(db.tripPointTable)..where(
@@ -606,6 +614,7 @@ class TravelService {
     Value<Diet?> diet = const Value.absent(),
     bool? drinks,
     Value<int?> nights = const Value.absent(),
+    Value<String?> upi = const Value.absent(),
   }) => (db.update(db.tripPersonTable)..where((p) => p.id.equals(id))).write(
     TripPersonTableCompanion(
       name: name == null
@@ -614,6 +623,7 @@ class TravelService {
       diet: diet.present ? Value(diet.value?.name) : const Value.absent(),
       drinks: drinks == null ? const Value.absent() : Value(drinks),
       nights: nights,
+      upi: upi,
       updatedAt: Value(clock()),
     ),
   );
@@ -884,11 +894,12 @@ class TravelService {
 
   // ── Bills ──────────────────────────────────────────────────────────────
 
-  /// Adds a bill. On a trip it is shared by [sharedWith] (default: the
-  /// people at [visitId], else everyone) using [splitMode] (default: from
-  /// the category and the group, see [defaultSplitMode]). Without a trip it
-  /// is simply yours.
+  /// Adds a bill, or changes the one called [id]. On a trip it is shared by
+  /// [sharedWith] (default: the people at [visitId], else everyone) using
+  /// [splitMode] (default: from the category and the group, see
+  /// [defaultSplitMode]). Without a trip it is simply yours.
   Future<String> addBill({
+    String? id,
     String? tripId,
     String? visitId,
     required String title,
@@ -899,14 +910,15 @@ class TravelService {
     BillCategory? category,
     SplitMode? splitMode,
     double? vegPart,
-    Map<String, double> custom = const {},
+    BillDetail detail = const BillDetail(),
+    int? moneyId,
   }) async {
     if (!amount.isFinite || amount <= 0 || amount > 100000000) {
       throw ArgumentError('Enter an amount above zero.');
     }
     final t = _clean(title, 'What was it for?');
     final now = clock();
-    final id = newUuid();
+    final bill = id ?? newUuid();
     final cat = category ?? guessBillCategory(t);
     await db.transaction(() async {
       Map<String, double> parts = const {};
@@ -927,37 +939,52 @@ class TravelService {
         if (payer == null || !ids.contains(payer)) {
           throw ArgumentError('Choose who paid.');
         }
-        final who = view.splitPeople(
-          view.people.where((p) => members.contains(p.id)),
-        );
+        final who = [
+          for (final p in view.splitPeople(
+            view.people.where((p) => members.contains(p.id)),
+          ))
+            detail.of(p),
+        ];
         mode = splitMode ?? defaultSplitMode(cat, who);
         parts = computeSplit(
           amount: amount,
           people: who,
           mode: mode,
           vegPart: vegPart,
-          custom: custom,
+          drinksPart: detail.drinksPart,
+          dishes: detail.dishes,
+          custom: detail.custom,
           tripNights: view.nights,
         );
       }
-      await db
-          .into(db.tripExpenseTable)
-          .insert(
-            TripExpenseTableCompanion.insert(
-              id: id,
-              tripId: Value(tripId),
-              visitId: Value(visitId),
-              title: t,
-              amount: _round2(amount),
-              paidBy: Value(payer),
-              category: Value(cat?.name),
-              splitMode: Value(mode?.name),
-              vegPart: Value(mode == SplitMode.diet ? vegPart : null),
-              at: at ?? now,
-              createdAt: now,
-              updatedAt: now,
-            ),
-          );
+      final row = TripExpenseTableCompanion(
+        tripId: Value(tripId),
+        visitId: Value(visitId),
+        title: Value(t),
+        amount: Value(_round2(amount)),
+        paidBy: Value(payer),
+        category: Value(cat?.name),
+        splitMode: Value(mode?.name),
+        vegPart: Value(mode == SplitMode.diet ? vegPart : null),
+        detail: Value(detail.isEmpty ? null : jsonEncode(detail.toJson())),
+        moneyId: moneyId == null ? const Value.absent() : Value(moneyId),
+        at: id != null && at == null ? const Value.absent() : Value(at ?? now),
+        updatedAt: Value(now),
+      );
+      if (id == null) {
+        await db
+            .into(db.tripExpenseTable)
+            .insert(row.copyWith(id: Value(bill), createdAt: Value(now)));
+      } else {
+        await (db.update(
+          db.tripExpenseTable,
+        )..where((e) => e.id.equals(id))).write(row);
+        await (db.update(
+          db.tripShareTable,
+        )..where((x) => x.expenseId.equals(id) & x.deletedAt.isNull())).write(
+          TripShareTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+        );
+      }
       for (final e in parts.entries) {
         if (e.value <= 0) continue;
         await db
@@ -965,7 +992,7 @@ class TravelService {
             .insert(
               TripShareTableCompanion.insert(
                 id: newUuid(),
-                expenseId: id,
+                expenseId: bill,
                 personId: e.key,
                 amount: e.value,
                 createdAt: now,
@@ -974,7 +1001,7 @@ class TravelService {
             );
       }
     });
-    return id;
+    return bill;
   }
 
   Future<void> deleteBill(String id, {bool undo = false}) {
@@ -1070,6 +1097,43 @@ class TravelService {
       }
     });
     return ids;
+  }
+
+  // ── The line for a day ─────────────────────────────────────────────────
+
+  Future<List<TripDayRow>> dayLines(String trip) =>
+      (db.select(db.tripDayTable)
+            ..where((d) => d.tripId.equals(trip) & d.deletedAt.isNull())
+            ..orderBy([(d) => OrderingTerm.asc(d.day)]))
+          .get();
+
+  /// Keeps [line] for [day]; an empty one takes it away.
+  Future<void> setDayLine(String trip, DateTime day, String line) async {
+    final now = clock();
+    final d = DateTime(day.year, day.month, day.day);
+    final text = line.trim();
+    await db.transaction(() async {
+      await (db.update(db.tripDayTable)..where(
+            (x) =>
+                x.tripId.equals(trip) & x.day.equals(d) & x.deletedAt.isNull(),
+          ))
+          .write(
+            TripDayTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+          );
+      if (text.isEmpty) return;
+      await db
+          .into(db.tripDayTable)
+          .insert(
+            TripDayTableCompanion.insert(
+              id: newUuid(),
+              tripId: trip,
+              day: d,
+              line: text,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+    });
   }
 
   // ── Photos ─────────────────────────────────────────────────────────────

@@ -81,6 +81,16 @@ object PdfWriter {
                     bmp.recycle()
                     y += h + 18
                 }
+                "square" -> {
+                    val bmp = BitmapFactory.decodeFile(b["path"] as? String ?: "") ?: continue
+                    val side = 150f
+                    room(side + 14)
+                    y += 6
+                    // No smoothing: the squares of a code stay square.
+                    canvas().drawBitmap(bmp, null, RectF(M, y, M + side, y + side), Paint())
+                    bmp.recycle()
+                    y += side + 8
+                }
                 "title" -> { val l = lay(t, ink(26f, INK, true), wide); room(l.height.toFloat()); draw(l, M, y); y += l.height + 6 }
                 "head" -> { val l = lay(t, ink(15f, INK, true), wide); room(l.height + 110f); y += 12; draw(l, M, y); y += l.height + 6 }
                 "text" -> { val l = lay(t, ink(11.5f, SOFT), wide); room(l.height.toFloat()); draw(l, M, y); y += l.height + 6 }

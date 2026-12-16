@@ -44,6 +44,9 @@ class TripPersonTable extends Table {
 
   /// Nights stayed, for splitting stays; null means the whole trip.
   IntColumn get nights => integer().nullable()();
+
+  /// Where they take UPI, e.g. "ravi@okaxis". Only used to pay them.
+  TextColumn get upi => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -113,6 +116,13 @@ class TripExpenseTable extends Table {
   /// For a diet split: the part of the bill that was veg (everyone shares
   /// it); the rest is shared only by non-veg eaters.
   RealColumn get vegPart => real().nullable()();
+
+  /// The rest of how it was split, as JSON ([BillDetail]), so a saved bill
+  /// can be opened and changed.
+  TextColumn get detail => text().nullable()();
+
+  /// The payment in Money this bill came from, so it is offered once.
+  IntColumn get moneyId => integer().nullable()();
   DateTimeColumn get at => dateTime()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
@@ -373,6 +383,22 @@ class TripPlanTable extends Table {
 
   /// Weather, sun, road and what the place is (JSON).
   TextColumn get facts => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One day of a trip, remembered: the line written that evening.
+@DataClassName('TripDayRow')
+class TripDayTable extends Table {
+  @override
+  String get tableName => 'trip_days';
+  TextColumn get id => text()();
+  TextColumn get tripId => text()();
+  DateTimeColumn get day => dateTime()();
+  TextColumn get line => text()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();

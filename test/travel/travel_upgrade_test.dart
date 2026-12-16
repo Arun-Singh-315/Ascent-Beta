@@ -15,10 +15,11 @@ const _added = {
   43: ['trip_plans'],
   44: ['trip_checks'],
   45: ['trip_points'],
+  46: ['trip_days'],
 };
 
 void main() {
-  for (final version in [38, 39, 41, 42, 43, 44]) {
+  for (final version in [38, 39, 41, 42, 43, 44, 45]) {
     test('updating from $version works and keeps the trips', () async {
       final dir = await Directory.systemTemp.createTemp('ascent_v$version');
       addTearDown(() => dir.delete(recursive: true));
@@ -50,6 +51,13 @@ void main() {
           await old.customStatement('ALTER TABLE trip_stops DROP COLUMN $c');
         }
       }
+      for (final (t, c) in [
+        ('trip_expenses', 'detail'),
+        ('trip_expenses', 'money_id'),
+        ('trip_people', 'upi'),
+      ]) {
+        await old.customStatement('ALTER TABLE $t DROP COLUMN $c');
+      }
       await old.customStatement('PRAGMA user_version = $version');
       await old.close();
 
@@ -61,6 +69,9 @@ void main() {
       expect(await db.select(db.tripPlanTable).get(), isEmpty);
       expect(await db.select(db.tripCheckTable).get(), isEmpty);
       expect(await db.select(db.tripPointTable).get(), isEmpty);
+      expect(await db.select(db.tripDayTable).get(), isEmpty);
+      expect(await db.select(db.tripExpenseTable).get(), isEmpty);
+      expect(await db.select(db.tripPersonTable).get(), isEmpty);
     });
   }
 }

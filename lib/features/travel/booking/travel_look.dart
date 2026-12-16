@@ -394,6 +394,7 @@ class TravelChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.travel;
     return Semantics(
+      container: true,
       button: true,
       selected: on,
       child: Material(
@@ -605,4 +606,78 @@ class TravelArrow extends StatelessWidget {
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Icon(AppIcons.chevronRight, size: 20, color: context.travel.soft),
   );
+}
+
+/// A plain box to type in.
+class TravelField extends StatelessWidget {
+  const TravelField({
+    super.key,
+    required this.controller,
+    required this.hint,
+    this.money = false,
+    this.focus = false,
+    this.named = false,
+    this.id = false,
+    this.align = TextAlign.start,
+    this.onChanged,
+    this.onDone,
+  });
+  final TextEditingController controller;
+  final String hint;
+  final bool money, focus;
+
+  /// Keeps [hint] as a small name above what was typed.
+  final bool named;
+
+  /// An address like name@bank: no capitals, no guessing.
+  final bool id;
+  final TextAlign align;
+  final ValueChanged<String>? onChanged;
+  final VoidCallback? onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    OutlineInputBorder edge(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: c, width: w),
+    );
+    return TextField(
+      controller: controller,
+      autofocus: focus,
+      textAlign: align,
+      keyboardType: money
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : id
+          ? TextInputType.emailAddress
+          : null,
+      autocorrect: !id,
+      textCapitalization: id
+          ? TextCapitalization.none
+          : TextCapitalization.sentences,
+      textInputAction: onDone == null ? TextInputAction.next : null,
+      onChanged: onChanged,
+      onSubmitted: onDone == null ? null : (_) => onDone!(),
+      cursorColor: p.leafInk,
+      style: travelStrong(context).copyWith(fontSize: 16),
+      decoration: InputDecoration(
+        hintText: named ? null : hint,
+        hintStyle: travelBody(context).copyWith(fontSize: 16),
+        labelText: named ? hint : null,
+        labelStyle: travelBody(context).copyWith(fontSize: 16),
+        floatingLabelStyle: travelSmall(context),
+        prefixText: money && align == TextAlign.start ? '₹ ' : null,
+        prefixStyle: travelStrong(context).copyWith(fontSize: 16),
+        filled: true,
+        fillColor: p.wash,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
+        ),
+        border: edge(p.line),
+        enabledBorder: edge(p.line),
+        focusedBorder: edge(p.leaf, 1.6),
+      ),
+    );
+  }
 }

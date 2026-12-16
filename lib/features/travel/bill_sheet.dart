@@ -1,78 +1,131 @@
-import '../../core/services/haptics.dart';
-import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
-import '../../app/theme/ascent_tokens.dart';
-import '../../app/theme/glass_theme.dart';
-import '../../app/theme/shared_control_tokens.dart';
-import '../../app/theme/surface_tokens.dart';
-import '../../app/theme/text_styles.dart';
+import '../../app/theme/travel_palette.dart';
 import '../../core/database/app_database.dart';
+import '../../core/services/haptics.dart';
 import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
 import '../../core/travel/travel_split.dart';
-import '../../shared/widgets/app_chip.dart';
-import '../../shared/widgets/app_text_field.dart';
+import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
-import '../../shared/widgets/icon_tile.dart';
-import '../../shared/widgets/step_flow.dart';
+import 'booking/travel_look.dart';
 import 'travel_ui.dart';
 
-/// Adds a bill in a few short steps: how much and what for, how to split
-/// it (with every person's share shown live), then a check. Only the
-/// amount is needed; the rest has smart defaults.
+/// One page for a bill: how much, who paid, and how it splits, with every
+/// person's part moving as you choose. Only the amount is needed. With
+/// [editing] it opens a saved bill to change it.
 Future<void> showBillSheet(
   BuildContext context, {
   String? tripId,
   String? visitId,
   String title = '',
+  TripExpenseRow? editing,
+  FinanceTransaction? from,
 }) => Navigator.of(context, rootNavigator: true).push<void>(
   MaterialPageRoute(
     fullscreenDialog: true,
-    builder: (_) => BillSheet(tripId: tripId, visitId: visitId, title: title),
+    builder: (_) => BillSheet(
+      tripId: editing?.tripId ?? tripId,
+      visitId: editing?.visitId ?? visitId,
+      title: editing?.title ?? from?.title ?? title,
+      editing: editing,
+      from: from,
+    ),
   ),
 );
 
 double? _money(String s) =>
     double.tryParse(s.replaceAll(RegExp(r'[₹,\s]'), ''));
+String _typed(double? v) => v == null
+    ? ''
+    : v == v.roundToDouble()
+    ? '${v.round()}'
+    : v.toStringAsFixed(2);
+
+class _DishBox {
+  _DishBox([String name = '', double? amount, Set<String>? who])
+    : name = TextEditingController(text: name),
+      amount = TextEditingController(text: _typed(amount)),
+      who = {...?who};
+  final TextEditingController name, amount;
+
+  /// Empty means everyone had it.
+  final Set<String> who;
+  void dispose() {
+    name.dispose();
+    amount.dispose();
+  }
+}
 
 class BillSheet extends ConsumerStatefulWidget {
-  const BillSheet({super.key, this.tripId, this.visitId, this.title = ''});
+  const BillSheet({
+    super.key,
+    this.tripId,
+    this.visitId,
+    this.title = '',
+    this.editing,
+    this.from,
+  });
   final String? tripId, visitId;
   final String title;
+  final TripExpenseRow? editing;
+
+  /// A payment Money saw, being turned into a bill.
+  final FinanceTransaction? from;
 
   @override
   ConsumerState<BillSheet> createState() => _BillSheetState();
 }
 
 class _BillSheetState extends ConsumerState<BillSheet> {
-  final _amount = TextEditingController();
-  late final TextEditingController _title;
-  final _veg = TextEditingController();
+  late final _was = BillDetail.parse(widget.editing?.detail);
+  late final _amount = TextEditingController(
+    text: _typed(widget.editing?.amount ?? widget.from?.amount),
+  );
+  late final _title = TextEditingController(text: widget.title);
+  late final _veg = TextEditingController(
+    text: _typed(widget.editing?.vegPart),
+  );
+  late final _wine = TextEditingController(text: _typed(_was.drinksPart));
   final _custom = <String, TextEditingController>{};
-  BillCategory? _category;
-  bool _categoryPicked = false;
-  String? _paidBy;
+  late final _dishes = [
+    for (final d in _was.dishes) _DishBox(d.name, d.amount, d.who),
+  ];
+  late final _diet = {..._was.diet};
+  late final _drinks = {..._was.drinks};
+  late BillCategory? _category =
+      BillCategory.from(widget.editing?.category) ??
+      guessBillCategory(widget.title);
+  late bool _picked = widget.editing?.category != null;
+  late String? _paidBy = widget.editing?.paidBy;
+  late DateTime _at = widget.editing?.at ?? widget.from?.date ?? DateTime.now();
   Set<String>? _shared;
-  SplitMode? _mode;
+  late SplitMode? _mode = SplitMode.from(widget.editing?.splitMode);
+  late bool _more = const [
+    SplitMode.drinks,
+    SplitMode.nights,
+    SplitMode.custom,
+  ].contains(_mode);
   String? _error;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _title = TextEditingController(text: widget.title);
-    _category = guessBillCategory(widget.title);
+    for (final e in _was.custom.entries) {
+      _customFor(e.key).text = _typed(e.value);
+    }
   }
 
   @override
   void dispose() {
-    _amount.dispose();
-    _title.dispose();
-    _veg.dispose();
-    for (final c in _custom.values) {
+    for (final c in [_amount, _title, _veg, _wine, ..._custom.values]) {
       c.dispose();
+    }
+    for (final d in _dishes) {
+      d.dispose();
     }
     super.dispose();
   }
@@ -80,37 +133,74 @@ class _BillSheetState extends ConsumerState<BillSheet> {
   TextEditingController _customFor(String id) =>
       _custom.putIfAbsent(id, TextEditingController.new);
 
-  double? get _value => _money(_amount.text);
-
   List<TripPersonRow> _sharers(TripView trip) {
-    final ids =
-        _shared ??
-        (widget.visitId == null ? trip.people : trip.peopleAt(widget.visitId!))
-            .map((p) => p.id)
+    final e = widget.editing;
+    final ids = _shared ??=
+        (e != null
+                ? trip.shares
+                      .where((s) => s.expenseId == e.id)
+                      .map((s) => s.personId)
+                      // Someone at the table with nothing to pay still sat
+                      // there.
+                      .followedBy(_was.diet.keys)
+                      .followedBy(_was.drinks.keys)
+                : (widget.visitId == null
+                          ? trip.people
+                          : trip.peopleAt(widget.visitId!))
+                      .map((p) => p.id))
             .toSet();
     return trip.people.where((p) => ids.contains(p.id)).toList();
   }
 
+  BillDetail _detail(TripView? trip) {
+    final mode = trip == null ? null : _modeFor(trip);
+    return BillDetail(
+      drinksPart: mode == SplitMode.diet ? _money(_wine.text) : null,
+      diet: mode == SplitMode.diet ? _diet : const {},
+      drinks: mode == SplitMode.diet || mode == SplitMode.drinks
+          ? _drinks
+          : const {},
+      dishes: [
+        if (mode == SplitMode.dish)
+          for (final d in _dishes)
+            if ((_money(d.amount.text) ?? 0) > 0)
+              Dish(
+                d.name.text.trim().isEmpty ? 'Dish' : d.name.text.trim(),
+                _money(d.amount.text)!,
+                d.who,
+              ),
+      ],
+      custom: {
+        if (mode == SplitMode.custom)
+          for (final e in _custom.entries) e.key: ?_money(e.value.text),
+      },
+    );
+  }
+
+  List<SplitPerson> _people(TripView trip) {
+    final d = BillDetail(diet: _diet, drinks: _drinks);
+    return [for (final p in trip.splitPeople(_sharers(trip))) d.of(p)];
+  }
+
   SplitMode _modeFor(TripView trip) =>
-      _mode ?? defaultSplitMode(_category, trip.splitPeople(_sharers(trip)));
+      _mode ?? defaultSplitMode(_category, _people(trip));
 
   /// Every sharer's part, or the reason it can't be split yet.
   (Map<String, double>?, String?) _preview(TripView trip) {
-    final amount = _value;
-    if (amount == null || amount <= 0) return (null, 'Enter the amount first.');
-    final who = _sharers(trip);
-    if (who.isEmpty) return (null, 'Choose who shares this bill.');
+    final amount = _money(_amount.text);
+    if (amount == null || amount <= 0) return (null, null);
+    if (_sharers(trip).isEmpty) return (null, 'Choose who shares this bill.');
+    final d = _detail(trip);
     try {
       return (
         computeSplit(
           amount: amount,
-          people: trip.splitPeople(who),
+          people: _people(trip),
           mode: _modeFor(trip),
           vegPart: _money(_veg.text),
-          custom: {
-            for (final e in _custom.entries)
-              if (_money(e.value.text) != null) e.key: _money(e.value.text)!,
-          },
+          drinksPart: d.drinksPart,
+          dishes: d.dishes,
+          custom: d.custom,
           tripNights: trip.nights,
         ),
         null,
@@ -121,9 +211,9 @@ class _BillSheetState extends ConsumerState<BillSheet> {
   }
 
   Future<void> _save(TripView? trip) async {
-    final amount = _value;
+    final amount = _money(_amount.text);
     if (amount == null || amount <= 0) {
-      setState(() => _error = 'Enter how much it was, e.g. 1200.');
+      setState(() => _error = 'How much was it?');
       return;
     }
     setState(() {
@@ -131,8 +221,10 @@ class _BillSheetState extends ConsumerState<BillSheet> {
       _error = null;
     });
     final travel = ref.read(travelServiceProvider);
+    final old = widget.editing;
     try {
       final id = await travel.addBill(
+        id: old?.id,
         tripId: widget.tripId,
         visitId: widget.visitId,
         title: _title.text.trim().isEmpty
@@ -141,22 +233,24 @@ class _BillSheetState extends ConsumerState<BillSheet> {
         amount: amount,
         category: _category,
         paidBy: _paidBy ?? trip?.me?.id,
+        at: _at,
         sharedWith: trip == null
             ? null
             : _sharers(trip).map((p) => p.id).toList(),
         splitMode: trip == null ? null : _modeFor(trip),
         vegPart: _money(_veg.text),
-        custom: {
-          for (final e in _custom.entries)
-            if (_money(e.value.text) != null) e.key: _money(e.value.text)!,
-        },
+        detail: _detail(trip),
+        moneyId: widget.from?.id,
       );
       AscentHaptics.lightImpact();
       if (widget.visitId != null) await travel.settleVisit(widget.visitId!);
       if (!mounted) return;
       final root = Navigator.of(context, rootNavigator: true).context;
       Navigator.of(context).pop();
-      if (root.mounted) {
+      if (!root.mounted) return;
+      if (old != null) {
+        AscentSnackBar.show(root, message: 'Bill changed');
+      } else {
         AscentSnackBar.undo(
           root,
           message: 'Bill added: ${rupees(amount)}',
@@ -170,467 +264,453 @@ class _BillSheetState extends ConsumerState<BillSheet> {
     }
   }
 
+  Future<void> _delete() async {
+    final travel = ref.read(travelServiceProvider);
+    final id = widget.editing!.id;
+    await travel.deleteBill(id);
+    if (!mounted) return;
+    final root = Navigator.of(context, rootNavigator: true).context;
+    Navigator.of(context).pop();
+    if (root.mounted) {
+      AscentSnackBar.undo(
+        root,
+        message: 'Bill removed',
+        onUndo: () => travel.deleteBill(id, undo: true),
+      );
+    }
+  }
+
+  Future<void> _day(TripView? trip) async {
+    final now = DateTime.now();
+    final start = trip?.trip.startDay;
+    final from = start == null || start.isAfter(_at)
+        ? DateTime(_at.year - 1)
+        : start.subtract(const Duration(days: 60));
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _at.isAfter(now) ? now : _at,
+      firstDate: from,
+      lastDate: now,
+    );
+    if (d != null) {
+      setState(
+        () => _at = DateTime(d.year, d.month, d.day, _at.hour, _at.minute),
+      );
+    }
+  }
+
+  void _tap(VoidCallback change) {
+    AscentHaptics.selectionClick();
+    setState(change);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
+    final c = context.travel;
     final trip = widget.tripId == null
         ? null
         : ref.watch(tripProvider(widget.tripId!)).value;
     final group = trip != null && trip.people.length > 1;
-    final amountOk = (_value ?? 0) > 0;
-
-    final whatStep = FlowStep(
-      title: 'How much, and for what?',
-      hint: group
-          ? 'You paid and it’s shared fairly, unless you change it.'
-          : null,
-      canContinue: amountOk,
-      builder: (_) => _WhatStep(
-        amount: _amount,
-        title: _title,
-        category: _category,
-        error: _error,
-        people: trip?.people ?? const [],
-        paidBy: _paidBy ?? trip?.me?.id,
-        onAmount: () => setState(() => _error = null),
-        onTitle: () => setState(() {
-          if (!_categoryPicked) _category = guessBillCategory(_title.text);
-        }),
-        onCategory: (c) => setState(() {
-          _category = c;
-          _categoryPicked = true;
-          _mode = null;
-        }),
-        onPayer: (id) => setState(() => _paidBy = id),
-      ),
+    final (parts, problem) = group ? _preview(trip) : (null, null);
+    final now = DateTime.now();
+    final today =
+        _at.year == now.year && _at.month == now.month && _at.day == now.day;
+    final ok = (_money(_amount.text) ?? 0) > 0 && problem == null;
+    Widget label(String t) => Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 8),
+      child: Text(t, style: travelSmall(context)),
     );
-
-    final steps = <FlowStep>[
-      whatStep,
-      if (group) ...[
-        FlowStep(
-          title: 'How should it be split?',
-          hint: 'Each person’s share updates as you choose.',
-          canContinue: _preview(trip).$1 != null,
-          builder: (_) => _SplitStep(
-            trip: trip,
-            sharers: _sharers(trip),
-            mode: _modeFor(trip),
-            veg: _veg,
-            customFor: _customFor,
-            preview: _preview(trip),
-            onShare: (id) => setState(() {
-              final next = _sharers(trip).map((p) => p.id).toSet();
-              if (!next.remove(id)) next.add(id);
-              _shared = next;
-            }),
-            onMode: (m) => setState(() => _mode = m),
-            onChanged: () => setState(() {}),
+    return TravelPage(
+      actions: [
+        if (widget.editing != null)
+          TravelRoundButton(
+            key: const ValueKey('bill_delete'),
+            icon: AppIcons.deleteOutline,
+            label: 'Remove this bill',
+            onTap: _delete,
           ),
-        ),
-        FlowStep(
-          title: 'Check and save',
-          canContinue: _preview(trip).$1 != null,
-          builder: (_) => _CheckStep(
-            trip: trip,
-            title: _title.text.trim().isEmpty
-                ? (_category?.label ?? 'Bill')
-                : _title.text.trim(),
-            amount: _value ?? 0,
-            category: _category,
-            payer: trip.nameOf(_paidBy ?? trip.me?.id),
-            mode: _modeFor(trip),
-            parts: _preview(trip).$1 ?? const {},
-            error: _error,
-          ),
-        ),
       ],
-    ];
-
-    return Scaffold(
-      backgroundColor: t.canvas,
-      resizeToAvoidBottomInset: true,
-      body: SafeArea(
-        child: StepFlow(
-          title: 'Add bill',
-          color: t.money,
-          busy: _saving,
-          finishLabel: 'Save bill',
-          onFinish: () => _save(trip),
-          steps: steps,
-        ),
+      footer: TravelButton(
+        widget.editing == null ? 'Save bill' : 'Save changes',
+        key: const ValueKey('bill_save'),
+        busy: _saving,
+        onTap: ok && (widget.tripId == null || trip != null)
+            ? () => _save(trip)
+            : null,
       ),
-    );
-  }
-}
-
-class _WhatStep extends StatelessWidget {
-  const _WhatStep({
-    required this.amount,
-    required this.title,
-    required this.category,
-    required this.error,
-    required this.people,
-    required this.paidBy,
-    required this.onAmount,
-    required this.onTitle,
-    required this.onCategory,
-    required this.onPayer,
-  });
-  final TextEditingController amount, title;
-  final BillCategory? category;
-  final String? error;
-  final List<TripPersonRow> people;
-  final String? paidBy;
-  final VoidCallback onAmount, onTitle;
-  final ValueChanged<BillCategory> onCategory;
-  final ValueChanged<String> onPayer;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final dark = context.glass.isDark;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppTextField(
+        TextField(
           key: const ValueKey('bill_amount'),
-          controller: amount,
-          autofocus: true,
-          hintText: '₹ e.g. 1200',
+          controller: _amount,
+          autofocus: widget.editing == null && widget.from == null,
+          textAlign: TextAlign.center,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           textInputAction: TextInputAction.next,
-          style: AscentTextStyles.tabular(
-            AscentTextStyles.pageTitle,
-          ).copyWith(color: t.label),
-          onChanged: (_) => onAmount(),
+          cursorColor: c.leafInk,
+          style: travelHead(context, size: 48),
+          decoration: InputDecoration(
+            hintText: '₹0',
+            hintStyle: travelHead(context, size: 48).copyWith(color: c.line),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            isDense: true,
+          ),
+          onChanged: (_) => setState(() => _error = null),
         ),
-        const SizedBox(height: AppSpace.s12),
-        AppTextField(
+        if (_error ?? problem case final e?)
+          Text(
+            e,
+            key: const ValueKey('bill_error'),
+            textAlign: TextAlign.center,
+            style: travelBody(context).copyWith(color: c.clay),
+          ),
+        const SizedBox(height: 10),
+        TravelField(
           key: const ValueKey('bill_title'),
-          controller: title,
-          hintText: 'What for? e.g. Dinner',
-          textCapitalization: TextCapitalization.sentences,
-          onChanged: (_) => onTitle(),
+          controller: _title,
+          hint: 'What for? Dinner, cab, room',
+          onChanged: (_) => setState(() {
+            if (!_picked) _category = guessBillCategory(_title.text);
+          }),
         ),
-        if (error != null) ...[
-          const SizedBox(height: AppSpace.s8),
-          Text(error!, style: AscentTextStyles.meta.copyWith(color: t.danger)),
-        ],
-        const SizedBox(height: AppSpace.s20),
-        Text(
-          'Category',
-          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        Wrap(
-          spacing: AppSpace.s8,
-          runSpacing: AppSpace.s8,
-          children: [
-            for (final c in BillCategory.values)
-              AppChip(
-                key: ValueKey('bill_category_${c.name}'),
-                label: c.label,
-                icon: billIcon(c.name),
-                iconColor: KindTints.of(c.name, dark: dark),
-                isSelected: category == c,
-                onTap: () {
-                  AscentHaptics.selectionClick();
-                  onCategory(c);
-                },
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(
+            children: [
+              TravelChip(
+                today ? 'Today' : DateFormat('EEE d MMM').format(_at),
+                key: const ValueKey('bill_day'),
+                icon: AppIcons.calendarToday,
+                onTap: () => _day(trip),
               ),
-          ],
-        ),
-        if (people.length > 1) ...[
-          const SizedBox(height: AppSpace.s20),
-          Text(
-            'Who paid?',
-            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+              for (final x in BillCategory.values) ...[
+                const SizedBox(width: 8),
+                TravelChip(
+                  x.label,
+                  key: ValueKey('bill_category_${x.name}'),
+                  icon: billIcon(x.name),
+                  on: _category == x,
+                  onTap: () => _tap(() {
+                    _category = x;
+                    _picked = true;
+                    if (widget.editing == null) _mode = null;
+                  }),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: AppSpace.s8),
+        ),
+        if (group) ...[
+          label('Who paid?'),
           Wrap(
-            spacing: AppSpace.s8,
-            runSpacing: AppSpace.s8,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              for (final p in people)
-                AppChip(
+              for (final p in trip.people)
+                TravelChip(
+                  p.name,
                   key: ValueKey('bill_payer_${p.name}'),
-                  label: p.name,
-                  isSelected: paidBy == p.id,
-                  onTap: () {
-                    AscentHaptics.selectionClick();
-                    onPayer(p.id);
-                  },
+                  on: (_paidBy ?? trip.me?.id) == p.id,
+                  onTap: () => _tap(() => _paidBy = p.id),
                 ),
             ],
           ),
+          label('How to split it'),
+          _modes(trip),
+          ..._extra(trip),
+          const SizedBox(height: 8),
+          for (final (i, p) in trip.people.indexed)
+            _person(trip, p, i, parts?[p.id]),
+          Text('Tap a face to leave someone out.', style: travelSmall(context)),
         ],
       ],
     );
   }
-}
 
-class _SplitStep extends StatelessWidget {
-  const _SplitStep({
-    required this.trip,
-    required this.sharers,
-    required this.mode,
-    required this.veg,
-    required this.customFor,
-    required this.preview,
-    required this.onShare,
-    required this.onMode,
-    required this.onChanged,
-  });
-  final TripView trip;
-  final List<TripPersonRow> sharers;
-  final SplitMode mode;
-  final TextEditingController veg;
-  final TextEditingController Function(String id) customFor;
-  final (Map<String, double>?, String?) preview;
-  final ValueChanged<String> onShare;
-  final ValueChanged<SplitMode> onMode;
-  final VoidCallback onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final split = trip.splitPeople(sharers);
-    final modes = [
-      SplitMode.equal,
-      if (split.any((p) => p.vegOnly) && split.any((p) => !p.vegOnly))
-        SplitMode.diet,
-      if (split.any((p) => p.drinks)) SplitMode.drinks,
-      if (trip.nights != null) SplitMode.nights,
-      SplitMode.custom,
-    ];
-    final ids = sharers.map((p) => p.id).toSet();
-    final parts = preview.$1;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _modes(TripView trip) {
+    final mode = _modeFor(trip);
+    final me = trip.me?.id;
+    final ids = _sharers(trip).map((p) => p.id).toSet();
+    final own = ids.length == 1 && ids.single == me;
+    TravelChip chip(SplitMode m) => TravelChip(
+      m.label,
+      key: ValueKey('bill_mode_${m.name}'),
+      on: !own && mode == m,
+      onTap: () => _tap(() {
+        if (own) _shared = trip.people.map((p) => p.id).toSet();
+        _mode = m;
+        if (m == SplitMode.dish && _dishes.isEmpty) _dishes.add(_DishBox());
+      }),
+    );
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: [
-        Text(
-          'Shared by',
-          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        Wrap(
-          spacing: AppSpace.s8,
-          runSpacing: AppSpace.s8,
-          children: [
-            for (final p in trip.people)
-              AppChip(
-                key: ValueKey('bill_share_${p.name}'),
-                label: p.name,
-                icon: ids.contains(p.id) ? AppIcons.check : null,
-                isSelected: ids.contains(p.id),
-                onTap: () {
-                  AscentHaptics.selectionClick();
-                  onShare(p.id);
-                },
-              ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.s20),
-        Text(
-          'Split',
-          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        Wrap(
-          spacing: AppSpace.s8,
-          runSpacing: AppSpace.s8,
-          children: [
-            for (final m in modes)
-              AppChip(
-                key: ValueKey('bill_mode_${m.name}'),
-                label: m.label,
-                isSelected: mode == m,
-                onTap: () {
-                  AscentHaptics.selectionClick();
-                  onMode(m);
-                },
-              ),
-          ],
-        ),
-        if (mode == SplitMode.diet) ...[
-          const SizedBox(height: AppSpace.s16),
-          AppTextField(
-            key: const ValueKey('bill_veg_part'),
-            controller: veg,
-            hintText: '₹ veg part, e.g. 600',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => onChanged(),
+        chip(SplitMode.diet),
+        chip(SplitMode.equal),
+        chip(SplitMode.dish),
+        if (me != null)
+          TravelChip(
+            'Only me',
+            key: const ValueKey('bill_only_me'),
+            on: own,
+            onTap: () => _tap(() {
+              _shared = {me};
+              _paidBy = me;
+              _mode = SplitMode.equal;
+            }),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Everyone shares the veg part; only non-veg eaters share the rest.',
-            style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+        if (_more) ...[
+          chip(SplitMode.drinks),
+          chip(SplitMode.nights),
+          chip(SplitMode.custom),
+        ] else
+          TravelChip(
+            'More',
+            key: const ValueKey('bill_mode_more'),
+            onTap: () => _tap(() => _more = true),
           ),
-        ],
-        const SizedBox(height: AppSpace.s20),
-        Text(
-          'Each person pays',
-          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: t.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: t.separator),
-          ),
-          child: Column(
-            children: [
-              for (final p in sharers)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          [
-                            p.name,
-                            if (Diet.from(p.diet) case final d?) d.label,
-                            if (p.drinks) 'drinks',
-                          ].join(' · '),
-                          style: AscentTextStyles.row.copyWith(color: t.label),
-                        ),
-                      ),
-                      if (mode == SplitMode.custom)
-                        SizedBox(
-                          width: 110,
-                          child: AppTextField(
-                            key: ValueKey('bill_custom_${p.name}'),
-                            controller: customFor(p.id),
-                            hintText: parts == null
-                                ? '₹'
-                                : rupees(parts[p.id] ?? 0),
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            onChanged: (_) => onChanged(),
-                          ),
-                        )
-                      else
-                        Text(
-                          parts == null ? '–' : rupees(parts[p.id] ?? 0),
-                          key: ValueKey('bill_part_${p.name}'),
-                          style: AscentTextStyles.value.copyWith(
-                            color: t.label,
-                            fontSize: 16,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        if (preview.$2 != null) ...[
-          const SizedBox(height: AppSpace.s8),
-          Text(
-            preview.$2!,
-            style: AscentTextStyles.meta.copyWith(color: t.danger),
-          ),
-        ],
       ],
     );
   }
-}
 
-class _CheckStep extends StatelessWidget {
-  const _CheckStep({
-    required this.trip,
-    required this.title,
-    required this.amount,
-    required this.category,
-    required this.payer,
-    required this.mode,
-    required this.parts,
-    required this.error,
-  });
-  final TripView trip;
-  final String title, payer;
-  final double amount;
-  final BillCategory? category;
-  final SplitMode mode;
-  final Map<String, double> parts;
-  final String? error;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: t.separator),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+  List<Widget> _extra(TripView trip) {
+    final total = _money(_amount.text) ?? 0;
+    switch (_modeFor(trip)) {
+      case SplitMode.diet:
+        final veg = _money(_veg.text), wine = _money(_wine.text);
+        final rest = total - (veg ?? 0) - (wine ?? 0);
+        return [
+          const SizedBox(height: 14),
           Row(
             children: [
-              IconTile(
-                icon: billIcon(category?.name),
-                tint: KindTints.of(category?.name, dark: context.glass.isDark),
-                size: 44,
-              ),
-              const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AscentTextStyles.label.copyWith(color: t.label),
-                    ),
-                    Text(
-                      'Paid by $payer · ${mode.label.toLowerCase()}',
-                      style: AscentTextStyles.meta.copyWith(
-                        color: t.labelSecondary,
-                      ),
-                    ),
-                  ],
+                child: TravelField(
+                  key: const ValueKey('bill_veg_part'),
+                  controller: _veg,
+                  hint: 'Veg part',
+                  named: true,
+                  money: true,
+                  onChanged: (_) => setState(() {}),
                 ),
               ),
-              Text(
-                rupees(amount),
-                key: const ValueKey('bill_check_total'),
-                style: AscentTextStyles.value.copyWith(color: t.label),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TravelField(
+                  key: const ValueKey('bill_drinks_part'),
+                  controller: _wine,
+                  hint: 'Drinks',
+                  named: true,
+                  money: true,
+                  onChanged: (_) => setState(() {}),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          for (final e in parts.entries)
-            if (e.value > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        trip.nameOf(e.key),
-                        style: AscentTextStyles.row.copyWith(color: t.label),
-                      ),
-                    ),
-                    Text(
-                      rupees(e.value),
-                      style: AscentTextStyles.row.copyWith(color: t.label),
-                    ),
-                  ],
-                ),
+          const SizedBox(height: 8),
+          Text(
+            veg == null && wine == null
+                ? 'Put in the veg part or drinks. Until then it splits equally.'
+                : veg == null
+                ? 'Everyone shares the food, ${rupees(rest)}. Drinks go to those who drank.'
+                : 'Everyone shares the veg. Non-veg is ${rupees(rest < 0 ? 0 : rest)}, only for those who ate it.',
+            key: const ValueKey('bill_food_note'),
+            style: travelSmall(context),
+          ),
+        ];
+      case SplitMode.dish:
+        final sum = _dishes.fold<double>(
+          0,
+          (a, d) => a + (_money(d.amount.text) ?? 0),
+        );
+        return [
+          for (final (i, d) in _dishes.indexed) _dish(trip, i, d),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TravelChip(
+              'Add a dish',
+              key: const ValueKey('bill_add_dish'),
+              icon: AppIcons.add,
+              onTap: () => _tap(() => _dishes.add(_DishBox())),
+            ),
+          ),
+          if (total - sum > .5 && sum > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'The other ${rupees(total - sum)}, like tax, follows what each person had.',
+                style: travelSmall(context),
               ),
-          if (error != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              error!,
-              style: AscentTextStyles.meta.copyWith(color: t.danger),
+            ),
+        ];
+      case SplitMode.custom:
+        return [
+          const SizedBox(height: 10),
+          Text(
+            'Type the amounts you know. The rest is shared by the others.',
+            style: travelSmall(context),
+          ),
+        ];
+      case _:
+        return const [];
+    }
+  }
+
+  Widget _dish(TripView trip, int i, _DishBox d) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: TravelField(
+                key: ValueKey('bill_dish_$i'),
+                controller: d.name,
+                hint: 'Dish',
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: TravelField(
+                key: ValueKey('bill_dish_amount_$i'),
+                controller: d.amount,
+                hint: '0',
+                money: true,
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            TravelRoundButton(
+              icon: AppIcons.close,
+              label: 'Remove this dish',
+              onTap: () => setState(() => _dishes.removeAt(i).dispose()),
             ),
           ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final p in _sharers(trip))
+              TravelChip(
+                p.name,
+                key: ValueKey('bill_dish_${i}_${p.name}'),
+                on: d.who.isEmpty || d.who.contains(p.id),
+                onTap: () => _tap(() {
+                  final all = _sharers(trip).map((x) => x.id);
+                  if (d.who.isEmpty) {
+                    // The first tap says who it was for.
+                    d.who.add(p.id);
+                  } else if (!d.who.remove(p.id)) {
+                    d.who.add(p.id);
+                  }
+                  if (d.who.length == all.length) d.who.clear();
+                }),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget _person(TripView trip, TripPersonRow p, int i, double? part) {
+    final c = context.travel;
+    final mode = _modeFor(trip);
+    final inIt = _sharers(trip).any((x) => x.id == p.id);
+    final meat = !((_diet[p.id] ?? Diet.from(p.diet))?.vegOnly ?? false);
+    final drinks = _drinks[p.id] ?? p.drinks;
+    final toggles = [
+      if (inIt && mode == SplitMode.diet)
+        TravelChip(
+          meat ? 'Non-veg' : 'Veg',
+          key: ValueKey('bill_eats_${p.name}'),
+          on: meat,
+          onTap: () => _tap(() => _diet[p.id] = meat ? Diet.veg : Diet.nonveg),
+        ),
+      if (inIt && (mode == SplitMode.diet || mode == SplitMode.drinks))
+        TravelChip(
+          drinks ? 'Drinks' : 'No drinks',
+          key: ValueKey('bill_drinks_${p.name}'),
+          on: drinks,
+          onTap: () => _tap(() => _drinks[p.id] = !drinks),
+        ),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.line)),
+      ),
+      child: Row(
+        children: [
+          Semantics(
+            button: true,
+            selected: inIt,
+            label: inIt
+                ? 'Leave ${p.isMe ? 'yourself' : p.name} out'
+                : 'Add ${p.isMe ? 'yourself' : p.name} back',
+            child: InkResponse(
+              key: ValueKey('bill_share_${p.name}'),
+              radius: 28,
+              onTap: () => _tap(() {
+                final next = _sharers(trip).map((x) => x.id).toSet();
+                if (!next.remove(p.id)) next.add(p.id);
+                _shared = next;
+              }),
+              child: SizedBox.square(
+                dimension: 46,
+                child: Center(
+                  child: Opacity(
+                    opacity: inIt ? 1 : .35,
+                    child: TravelFace(p.name, i, size: 42),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  inIt ? p.name : '${p.name}, not in this one',
+                  style: travelStrong(
+                    context,
+                  ).copyWith(color: inIt ? c.ink : c.soft),
+                ),
+                if (toggles.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 6, children: toggles),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (inIt && mode == SplitMode.custom)
+            SizedBox(
+              width: 112,
+              child: TravelField(
+                key: ValueKey('bill_custom_${p.name}'),
+                controller: _customFor(p.id),
+                hint: part == null ? '0' : '${part.round()}',
+                money: true,
+                onChanged: (_) => setState(() {}),
+              ),
+            )
+          else if (inIt)
+            Text(
+              rupees(part),
+              key: ValueKey('bill_part_${p.name}'),
+              style: travelHead(context, size: 20),
+            ),
         ],
       ),
     );

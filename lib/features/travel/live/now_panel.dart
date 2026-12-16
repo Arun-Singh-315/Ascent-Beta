@@ -544,6 +544,17 @@ class _There extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(sub, style: travelBody(context)),
         ],
+        // The day is done, or it is evening: write it down while it's fresh.
+        if ((next == null && today.isNotEmpty) || now.hour >= 19) ...[
+          const SizedBox(height: 14),
+          TravelButton(
+            'Today, written for you',
+            key: const ValueKey('trip_night'),
+            look: TravelButtonLook.honey,
+            icon: AppIcons.autoAwesome,
+            onTap: () => context.open('/travel/plan/night?id=${trip.id}'),
+          ),
+        ],
         if (next != null) ...[
           const SizedBox(height: 14),
           Container(

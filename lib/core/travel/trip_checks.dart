@@ -234,6 +234,9 @@ class TripCheckService {
       await (db.update(db.tripPointTable)
             ..where((t) => t.tripId.equals(trip) & t.deletedAt.equals(at)))
           .write(TripPointTableCompanion(deletedAt: back, updatedAt: now));
+      await (db.update(db.tripDayTable)
+            ..where((t) => t.tripId.equals(trip) & t.deletedAt.equals(at)))
+          .write(TripDayTableCompanion(deletedAt: back, updatedAt: now));
       await (db.update(db.bookingFileTable)
             ..where((t) => t.deletedAt.equals(at)))
           .write(BookingFileTableCompanion(deletedAt: back, updatedAt: now));
