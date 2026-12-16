@@ -246,14 +246,7 @@ class _TripSearchScreenState extends ConsumerState<TripSearchScreen> {
                   Expanded(
                     child: Align(
                       alignment: Alignment.bottomCenter,
-                      child: AnimatedSize(
-                        duration: Duration(
-                          milliseconds: MediaQuery.disableAnimationsOf(context)
-                              ? 0
-                              : 220,
-                        ),
-                        curve: Curves.easeOutCubic,
-                        alignment: Alignment.bottomCenter,
+                      child: _Grow(
                         child: _found.isEmpty && _note == null && !_busy
                             ? const SizedBox(width: double.infinity)
                             : Container(
@@ -321,6 +314,9 @@ class _TripSearchScreenState extends ConsumerState<TripSearchScreen> {
                       ),
                     ),
                   Padding(
+                    // Keeps the field itself when the line above appears;
+                    // a new one would drop the letter being typed.
+                    key: const ValueKey('place_box'),
                     padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                     child: PlaceBox(
                       onGo: _going ? null : _go,
@@ -377,6 +373,21 @@ class _TripSearchScreenState extends ConsumerState<TripSearchScreen> {
     ];
     return parts.isEmpty ? null : parts.join(', ');
   }
+}
+
+/// Grows and shrinks with its list; at once when animations are off.
+class _Grow extends StatelessWidget {
+  const _Grow({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.bottomCenter,
+          child: child,
+        );
 }
 
 /// The white pill with its round arrow.

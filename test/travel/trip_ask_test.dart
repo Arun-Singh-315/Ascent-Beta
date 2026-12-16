@@ -9,8 +9,10 @@ void main() {
 
   for (final (said, place, start, days, people) in [
     ('Amarkantak', 'Amarkantak', null, null, <String>[]),
+    ('Goa with free afternoons', 'Goa', null, null, <String>[]),
     ('Goa with Neha next Friday', 'Goa', d(25), null, ['Neha']),
     ('Goa with Neha and Ravi this weekend', 'Goa', d(19), 2, ['Neha', 'Ravi']),
+    ('amarkantak this weekend 3 days', 'amarkantak', d(18), 3, <String>[]),
     ('trip to Manali for 5 days', 'Manali', null, 5, <String>[]),
     ('i want to go to hampi on 20 dec', 'hampi', d(20), null, <String>[]),
     ('Varanasi 20 to 22 dec', 'Varanasi', d(20), 3, <String>[]),

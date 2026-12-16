@@ -163,7 +163,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                     TripTab.photos => _Photos(trip: t),
                   };
                   final roomy =
-                      box.maxHeight >= 600 &&
+                      box.maxHeight >= 760 &&
                       MediaQuery.textScalerOf(context).scale(1) < 1.3;
                   if (!roomy) {
                     return ListView(

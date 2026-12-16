@@ -199,7 +199,10 @@ class OnlineTripScout implements TripScout {
           say((f) => f.copyWith(story: story, cover: cover));
         }),
         part('places', () async {
-          final p = await _places(to);
+          final p = await _places(
+            to,
+            early: (p) => say((f) => f.copyWith(places: p)),
+          );
           if (p != null) say((f) => f.copyWith(places: p));
         }),
       ]);
@@ -297,10 +300,10 @@ class OnlineTripScout implements TripScout {
     if (ends.any((w) => ((w['distance'] as num?) ?? 0) > 30000)) {
       throw const NoRoad();
     }
-    return Road(
-      ((r['distance'] as num) / 1000).round(),
-      // The map assumes an empty road; real ones are slower.
-      ((r['duration'] as num) / 60 * 1.15).round(),
+    return roadTime(
+      r['distance'] as num,
+      r['duration'] as num,
+      india: _inIndia(la2, lo2),
     );
   }
 
@@ -398,7 +401,12 @@ class OnlineTripScout implements TripScout {
     );
   }
 
-  Future<List<NearbyPlace>?> _places(PlacePick to) async {
+  /// [early] gets the list as soon as it's good enough to plan with, while
+  /// the last photos are still on their way.
+  Future<List<NearbyPlace>?> _places(
+    PlacePick to, {
+    void Function(List<NearbyPlace>)? early,
+  }) async {
     final at = LocationFix(to.lat, to.lon);
     final km = to.wide ? 60 : 40;
     Future<T?> calm<T>(Future<T> f) =>
@@ -418,7 +426,10 @@ class OnlineTripScout implements TripScout {
             // The most linked-to first: a good sign of what is famous.
             'gsrsort': 'incoming_links_desc',
             'gsrlimit': '120',
-            'prop': 'coordinates|description',
+            'prop': 'coordinates|description|pageimages',
+            'piprop': 'thumbnail',
+            'pithumbsize': '500',
+            'pilimit': 'max',
             'colimit': 'max',
           }),
           const Duration(seconds: 15),
@@ -426,22 +437,7 @@ class OnlineTripScout implements TripScout {
         ),
       ),
       calm(_voyage(to)),
-      calm(
-        travelJson(
-          Uri.https(_api, '/w/api.php', {
-            'action': 'query',
-            'format': 'json',
-            'generator': 'search',
-            'gsrsearch': 'nearcoord:${km}km,${to.lat},${to.lon} intitle:beach',
-            'gsrsort': 'incoming_links_desc',
-            'gsrlimit': '20',
-            'prop': 'coordinates|description',
-            'colimit': 'max',
-          }),
-          const Duration(seconds: 15),
-          patience: _patience,
-        ),
-      ),
+      calm(_beaches(to, km)),
     ]);
     // Small towns have few pages of their own; the map knows more sights.
     final few = _pages(got[0]).length < 60;
@@ -459,7 +455,38 @@ class OnlineTripScout implements TripScout {
       at: at,
       name: to.name,
     );
+    early?.call(best);
     return await calm(_withPhotos(best, got[0], got[2])) ?? best;
+  }
+
+  /// Beaches, asked for only where there can be a sea: the free search
+  /// allows few questions a minute.
+  Future<dynamic> _beaches(PlacePick to, int km) async {
+    if (!to.wide) {
+      final up = await travelJson(
+        Uri.https('api.open-meteo.com', '/v1/elevation', {
+          'latitude': '${to.lat}',
+          'longitude': '${to.lon}',
+        }),
+        const Duration(seconds: 8),
+      );
+      final m = ((up as Map)['elevation'] as List?)?.firstOrNull as num?;
+      if (m == null || m > 60) return null;
+    }
+    return travelJson(
+      Uri.https(_api, '/w/api.php', {
+        'action': 'query',
+        'format': 'json',
+        'generator': 'search',
+        'gsrsearch': 'nearcoord:${km}km,${to.lat},${to.lon} intitle:beach',
+        'gsrsort': 'incoming_links_desc',
+        'gsrlimit': '20',
+        'prop': 'coordinates|description',
+        'colimit': 'max',
+      }),
+      const Duration(seconds: 15),
+      patience: _patience,
+    );
   }
 
   /// Photos for the places that came from the wide search without one.
@@ -477,7 +504,11 @@ class OnlineTripScout implements TripScout {
       for (final p in best)
         if (p.photo == null) ?titles[plainName(p.name)],
     };
-    if (want.isEmpty) return best;
+    // All photos came with the first answer.
+    if (want.isEmpty ||
+        (wide as Map?)?['continue'] == null && parseBeaches(beaches).isEmpty) {
+      return best;
+    }
     final j = await travelJson(
       Uri.https(_api, '/w/api.php', {
         'action': 'query',
@@ -543,6 +574,17 @@ class OnlineTripScout implements TripScout {
 
 class NoRoad implements Exception {
   const NoRoad();
+}
+
+/// The map assumes an empty road; real ones are slower, and in India a long
+/// drive keeps about 50 km an hour (75 on the few fast ones).
+@visibleForTesting
+Road roadTime(num meters, num seconds, {required bool india}) {
+  final km = meters / 1000, min = seconds / 60;
+  return Road(
+    km.round(),
+    (india ? math.max(min * 1.4, km / 75 * 60) : min * 1.15).round(),
+  );
 }
 
 /// No source answered: most likely no signal.

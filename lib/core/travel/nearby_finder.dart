@@ -108,7 +108,10 @@ class OnlineNearbyFinder implements NearbyFinder {
         'ggscoord': '${at.lat}|${at.lon}',
         'ggsradius': '10000',
         'ggslimit': '500',
-        'prop': 'coordinates|entityterms|pageprops',
+        'prop': 'coordinates|entityterms|pageprops|pageimages',
+        'piprop': 'thumbnail',
+        'pithumbsize': '330',
+        'pilimit': 'max',
         'colimit': 'max',
         'wbetterms': 'label|description',
         'wbetlanguage': 'en',
@@ -143,24 +146,27 @@ class OnlineNearbyFinder implements NearbyFinder {
     final best = parseWikidata(found, at, names: names);
     if (best.isEmpty) return const [];
     // Photos only for the places shown; without them the names still help.
-    Map photos = const {};
+    // Where little is listed, they came with the first answer.
+    var photos = found['query']?['pages'] as Map? ?? const {};
     try {
-      photos =
-          (await travelJson(
-                Uri.https('www.wikidata.org', '/w/api.php', {
-                  'action': 'query',
-                  'format': 'json',
-                  'titles': best.keys.join('|'),
-                  'prop': 'pageimages',
-                  'piprop': 'thumbnail',
-                  'pithumbsize': '330',
-                  'pilimit': 'max',
-                }),
-                const Duration(seconds: 12),
-                patience: patience,
-              ))['query']?['pages']
-              as Map? ??
-          const {};
+      if (found['continue'] != null) {
+        photos =
+            (await travelJson(
+                  Uri.https('www.wikidata.org', '/w/api.php', {
+                    'action': 'query',
+                    'format': 'json',
+                    'titles': best.keys.join('|'),
+                    'prop': 'pageimages',
+                    'piprop': 'thumbnail',
+                    'pithumbsize': '330',
+                    'pilimit': 'max',
+                  }),
+                  const Duration(seconds: 12),
+                  patience: patience,
+                ))['query']?['pages']
+                as Map? ??
+            photos;
+      }
     } catch (_) {}
     final byTitle = {
       for (final p in photos.values.cast<Map>())

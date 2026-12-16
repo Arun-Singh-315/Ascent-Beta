@@ -185,6 +185,15 @@ class TripPlanService {
         photo: f.cover == null ? const Value.absent() : Value(f.cover),
       ),
     );
+    // Photos can arrive after the stops were chosen.
+    for (final x in f.places) {
+      if (x.photo == null) continue;
+      await (db.update(db.tripStopTable)..where(
+            (s) =>
+                s.tripId.equals(id) & s.name.equals(x.name) & s.photo.isNull(),
+          ))
+          .write(TripStopTableCompanion(photo: Value(x.photo)));
+    }
   }
 
   Future<void> setWay(String id, TripWay way) async {

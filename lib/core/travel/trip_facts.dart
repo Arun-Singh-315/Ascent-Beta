@@ -1,3 +1,4 @@
+import 'nearby_finder.dart' show metersBetween;
 import 'booking_service.dart' show NearbyPlace;
 
 /// One place someone could go: from the search box, or where they start.
@@ -145,6 +146,16 @@ class TripFacts {
   final Set<String> missed;
 
   /// Everything but the journey, for a new starting point.
+  /// The sight with the most others a walk away: a good place to sleep near.
+  NearbyPlace? get heart {
+    final close = places.where((p) => p.meters < 5000).toList();
+    if (close.length < 2) return close.firstOrNull;
+    int around(NearbyPlace a) => close
+        .where((b) => metersBetween(a.lat, a.lon, b.lat, b.lon) < 1000)
+        .length;
+    return close.reduce((a, b) => around(b) > around(a) ? b : a);
+  }
+
   TripFacts withoutWay() => TripFacts(
     story: story,
     cover: cover,

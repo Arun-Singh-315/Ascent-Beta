@@ -470,7 +470,7 @@ class StayScreen extends ConsumerWidget {
           .toList();
       final own = p.row.ownStay;
       // Near the thing most people come for saves the most travel.
-      final near = p.facts.places.where((x) => x.meters < 4000).firstOrNull;
+      final near = p.facts.heart;
       return PhotoStep(
         photo: near?.photo ?? p.row.photo,
         footer: TravelButton(

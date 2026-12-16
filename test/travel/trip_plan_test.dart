@@ -406,6 +406,13 @@ Departure 17:25 19-Dec-2026 Arrival 12:35 20-Dec-2026
       expect(got.values.single.name, 'Kapildhara Falls');
     });
 
+    test('a long Indian road is not driven at highway speed', () {
+      // Jabalpur to Amarkantak: about five hours with a stop.
+      final r = roadTime(228000, 161 * 60, india: true);
+      expect(r.km, 228);
+      expect(r.minutes, inInclusiveRange(220, 280));
+    });
+
     test('a city hides the hamlets that share its name', () {
       Map<String, Object?> at(double la, double lo, int people, String state) =>
           {

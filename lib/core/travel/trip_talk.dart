@@ -69,6 +69,12 @@ class TripTalk {
       if (a != null) return [TalkLine.buddy(a)];
     }
 
+    // "move kapildhara to saturday" moves the place, not the trip.
+    if (!question) {
+      final moved = await _shift(p, t);
+      if (moved != null) return [moved];
+    }
+
     // Days first: "make it 4 days", "start on 26 dec".
     final ask = parseTripAsk(t, clock());
     final changed = <TalkLine>[];
@@ -309,25 +315,91 @@ class TripTalk {
     return null;
   }
 
+  /// A place and a day of the trip in one line; null when it isn't that.
+  Future<TalkLine?> _shift(TripPlan p, String t) async {
+    final day = _r(
+      r'\b(?:day (\d{1,2})|(first|last) day|(mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?|today|tomorrow|(\d{1,2})(?:st|nd|rd|th)?)\b',
+    ).allMatches(t).lastOrNull;
+    if (day == null) return null;
+    final stop = p.stops.where((s) => _named(p, t, s.name)).firstOrNull;
+    final fresh = stop != null
+        ? null
+        : p.facts.places.where((x) => _named(p, t, x.name)).firstOrNull;
+    if (stop == null && fresh == null) return null;
+    const week = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    final now = clock();
+    final to = p.days.indexed.where((d) {
+      final (i, at) = d;
+      if (day[1] != null) return i + 1 == int.parse(day[1]!);
+      if (day[2] != null) {
+        return day[2]!.toLowerCase() == 'first' ? i == 0 : i == p.dayCount - 1;
+      }
+      if (day[3] != null) {
+        return week[at.weekday - 1] == day[3]!.toLowerCase().substring(0, 3);
+      }
+      if (day[4] != null) return at.day == int.parse(day[4]!);
+      final n = day[0]!.toLowerCase() == 'today' ? 0 : 1;
+      return at == DateTime(now.year, now.month, now.day + n);
+    }).firstOrNull;
+    if (to == null) {
+      return TalkLine.buddy(
+        'The trip is ${_day.format(p.days.first)} to ${_day.format(p.days.last)}. '
+        'Which of those days?',
+      );
+    }
+    final name = stop?.name ?? fresh!.name;
+    if (fresh != null) await plans.addMust(p.id, fresh);
+    final id =
+        stop?.id ??
+        (await plans.plan(
+          p.id,
+        ))!.stops.where((s) => s.name == name).firstOrNull?.id;
+    if (id == null) return null;
+    await plans.move(p.id, id, day: to.$2);
+    final after = (await plans.plan(p.id))!;
+    final s = after.stops.where((x) => x.id == id).first;
+    final late = TripPlanService.timesFor(
+      after,
+      to.$2,
+    ).any((x) => x.late && x.place.name == name);
+    return TalkLine.buddy(
+      late
+          ? 'Moved, but it runs late there. Leave something else out of that day, or put it earlier.'
+          : 'Moved. The times around it shifted too.',
+      changes: [
+        TalkChange(
+          name,
+          before: stop?.day == null ? null : _day.format(stop!.day!),
+          after: [
+            _day.format(to.$2),
+            if (s.startMin != null) _time(s.startMin!),
+          ].join(', '),
+          photo: s.photo,
+        ),
+      ],
+    );
+  }
+
+  /// Whether [t] names this place: "kapildhara" for "Kapildhara Falls".
+  static bool _named(TripPlan p, String t, String name) {
+    final said = plainName(t), n = plainName(name);
+    if (said.contains(n)) return true;
+    final words = n
+        .split(' ')
+        .where(
+          (w) =>
+              w.length > 4 &&
+              !_r(
+                r'^(temples?|mandirs?|falls|beach(es)?|palaces?|museums?|gardens?|monaster(y|ies)|valleys?|church(es)?|sanctuary|national|group|complex|water|waterfalls?|viewpoints?|forts?|lakes?|markets?|parks?|caves?)$',
+              ).hasMatch(w) &&
+              !plainName(p.row.place).contains(w),
+        );
+    return words.any((w) => RegExp('\\b$w\\b').hasMatch(said));
+  }
+
   /// Places named or described: kept, added or left out.
   Future<List<TalkLine>?> _places(TripPlan p, String t, TalkStep step) async {
-    final said = plainName(t);
-    bool named(String name) {
-      final n = plainName(name);
-      if (said.contains(n)) return true;
-      // "kapildhara" for "Kapildhara Falls".
-      final words = n
-          .split(' ')
-          .where(
-            (w) =>
-                w.length > 4 &&
-                !_r(
-                  r'^(temple|mandir|falls|beach|palace|museum|garden|monastery|valley|church|sanctuary|national|group|complex|water|waterfalls?|viewpoint)$',
-                ).hasMatch(w) &&
-                !plainName(p.row.place).contains(w),
-          );
-      return words.any((w) => RegExp('\\b$w\\b').hasMatch(said));
-    }
+    bool named(String name) => _named(p, t, name);
 
     final out = _r(
       r"\b(skip|remove|drop|leave out|without|no|don(?:'|’)?t want|not interested in|cancel)\b",

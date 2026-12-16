@@ -53,6 +53,7 @@ class _TripChatScreenState extends ConsumerState<TripChatScreen> {
   final _picked = <String>{};
   TalkStep? _step;
   bool _typing = false;
+  double _keys = 0;
 
   @override
   void dispose() {
@@ -145,6 +146,16 @@ class _TripChatScreenState extends ConsumerState<TripChatScreen> {
     id: widget.id,
     builder: (context, p) {
       _open(p);
+      // What was just said stays in view above the keyboard.
+      final keys = MediaQuery.viewInsetsOf(context).bottom;
+      if (keys > _keys) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_scroll.hasClients) {
+            _scroll.jumpTo(_scroll.position.maxScrollExtent);
+          }
+        });
+      }
+      _keys = keys;
       final c = context.travel;
       final name = ref.watch(assistantNameProvider);
       return Scaffold(

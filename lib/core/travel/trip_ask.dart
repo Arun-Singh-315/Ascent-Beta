@@ -38,6 +38,7 @@ TripAsk parseTripAsk(String text, DateTime now) {
   DateTime plus(int n) => DateTime(today.year, today.month, today.day + n);
   DateTime? start;
   int? days;
+  var weekend = false;
   RegExp r(String p) => RegExp(p, caseSensitive: false);
 
   /// Takes the first match of [p] out of the line.
@@ -105,7 +106,7 @@ TripAsk parseTripAsk(String text, DateTime now) {
     var n = sunday ? 6 : sat;
     if (m[1]!.toLowerCase() == 'next' && !sunday) n += 7;
     start = plus(n);
-    days = 2;
+    weekend = true;
   } else if (take(r'\bday after tomorrow\b') != null) {
     start = plus(2);
   } else if (take(r'\b(?:tomorrow|tmrw|tmr)\b') != null) {
@@ -144,6 +145,13 @@ TripAsk parseTripAsk(String text, DateTime now) {
     };
     if (got > 0 && got <= 45) days ??= got;
   }
+  if (weekend) {
+    days ??= 2;
+    // Three days around a weekend start on the Friday.
+    if (days == 3 && start!.isAfter(today)) {
+      start = DateTime(start!.year, start!.month, start!.day - 1);
+    }
+  }
 
   final people = <String>[];
   final alone = take(r'\b(?:alone|solo|by myself|on my own)\b') != null;
@@ -158,6 +166,10 @@ TripAsk parseTripAsk(String text, DateTime now) {
       if (n.isEmpty ||
           r(
             r'^(?:my |the )?(?:friends?|family|group|team|colleagues|cousins|everyone|all|people|kids|parents|wife|husband)$',
+          ).hasMatch(n) ||
+          // "with free afternoons", "with lots of temples".
+          r(
+            r'\b(free|slow|lots?|some|more|less|no|full|easy|afternoons?|mornings?|evenings?|days?|nights?|time|views?|food|budget|temples?|beach(?:es)?|forts?|falls|waterfalls?|snow|rooms?|car|bike|dog|luggage)\b',
           ).hasMatch(n)) {
         continue;
       }
