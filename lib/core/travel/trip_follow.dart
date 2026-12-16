@@ -3,6 +3,8 @@ import 'dart:io' show Platform;
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -26,7 +28,9 @@ typedef Fix = ({double lat, double lon, double accuracy, DateTime at});
 abstract class TrailSource {
   /// Null when the phone lets Ascent follow. Asks only when [ask].
   Future<HereProblem?> ready({required bool ask});
-  Stream<Fix> fixes();
+
+  /// One quick reading, then GPS sleeps until [every] has gone by.
+  Stream<Fix> fixes(Duration every);
 }
 
 /// The phone's location, kept going with the screen off by Android's own
@@ -54,39 +58,74 @@ class DeviceTrailSource implements TrailSource {
     }
   }
 
+  static const _ticks = MethodChannel('ascent/trip-ticks');
+
   @override
-  Stream<Fix> fixes() =>
-      Geolocator.getPositionStream(
-        locationSettings: Platform.isAndroid
-            ? AndroidSettings(
-                accuracy: LocationAccuracy.high,
-                // The phone's own reading, so no Google pop-up can stop it.
-                forceLocationManager: true,
-                // A reading when you have moved, at most three a minute: enough
-                // for a path, kind to the battery.
-                distanceFilter: 40,
-                intervalDuration: const Duration(seconds: 20),
-                foregroundNotificationConfig:
-                    const ForegroundNotificationConfig(
-                      notificationTitle: 'Following your trip',
-                      notificationText:
-                          'Your path is kept in Ascent, never shared',
-                      notificationChannelName: 'Trip path',
-                      setOngoing: true,
-                    ),
-              )
-            : const LocationSettings(
-                accuracy: LocationAccuracy.high,
-                distanceFilter: 40,
-              ),
-      ).map(
-        (p) => (
-          lat: p.latitude,
-          lon: p.longitude,
-          accuracy: p.accuracy,
-          at: p.timestamp.toLocal(),
+  Stream<Fix> fixes(Duration every) {
+    if (!Platform.isAndroid) {
+      return Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 200,
         ),
-      );
+      ).map(_fix);
+    }
+    StreamSubscription<Position>? alive;
+    final out = StreamController<Fix>();
+    Future<void> look() async {
+      try {
+        final p = await Geolocator.getCurrentPosition(
+          locationSettings: AndroidSettings(
+            accuracy: LocationAccuracy.high,
+            // The phone's own reading, so no Google pop-up can stop it.
+            forceLocationManager: true,
+            // GPS goes off again by then, found or not: no signal, no dot.
+            timeLimit: const Duration(seconds: 25),
+          ),
+        );
+        if (!out.isClosed) out.add(_fix(p));
+      } on LocationServiceDisabledException catch (e) {
+        if (!out.isClosed) out.addError(e);
+      } catch (_) {}
+    }
+
+    out
+      ..onListen = () {
+        // Android's ongoing notification, which lets Ascent look while the
+        // screen is off. Its own readings are passive: they never start GPS.
+        alive = Geolocator.getPositionStream(
+          locationSettings: AndroidSettings(
+            accuracy: LocationAccuracy.lowest,
+            forceLocationManager: true,
+            intervalDuration: every,
+            foregroundNotificationConfig: const ForegroundNotificationConfig(
+              notificationTitle: 'Following your trip',
+              notificationText:
+                  'A quick look every few minutes, easy on the battery',
+              notificationChannelName: 'Trip path',
+              setOngoing: true,
+            ),
+          ),
+        ).listen((_) {}, onError: out.addError);
+        _ticks
+          ..setMethodCallHandler((_) => look())
+          ..invokeMethod<void>('start', every.inMinutes);
+        look();
+      }
+      ..onCancel = () async {
+        _ticks.setMethodCallHandler(null);
+        await _ticks.invokeMethod<void>('stop');
+        await alive?.cancel();
+      };
+    return out.stream;
+  }
+
+  static Fix _fix(Position p) => (
+    lat: p.latitude,
+    lon: p.longitude,
+    accuracy: p.accuracy,
+    at: p.timestamp.toLocal(),
+  );
 }
 
 final trailSourceProvider = Provider<TrailSource>(
@@ -295,19 +334,31 @@ class TrailService {
   Future<void> forget(String trip) =>
       (db.delete(db.tripPointTable)..where((p) => p.tripId.equals(trip))).go();
 
-  /// The journey's arrival as it looks now moves its wake-up with it.
-  Future<void> moveWake(String trip) async {
+  /// How long GPS may sleep between readings: a visit can be short, so five
+  /// minutes out and about by day; ten on a journey and at night.
+  Future<Duration> pace(String trip) async {
+    final h = clock().hour;
+    final riding = (await _moment(trip))?.phase == TripPhase.riding;
+    return Duration(minutes: riding || h < 6 || h > 21 ? 10 : 5);
+  }
+
+  Future<TripMoment?> _moment(String trip) async {
     final t = await plans.travel.trip(trip);
-    if (t == null || hubs == null) return;
-    final m = tripMoment(
+    if (t == null || hubs == null) return null;
+    return tripMoment(
       t,
       bookings: await plans.bookings.bookings(tripId: trip),
       path: await path(trip),
       hubs: await hubs!(),
       now: clock(),
     );
-    final soonest = m.progress?.soonest;
-    if (m.phase == TripPhase.riding && soonest != null) {
+  }
+
+  /// The journey's arrival as it looks now moves its wake-up with it.
+  Future<void> moveWake(String trip) async {
+    final m = await _moment(trip);
+    final soonest = m?.progress?.soonest;
+    if (m != null && m.phase == TripPhase.riding && soonest != null) {
       await checks.moveWake(trip, m.ride!.id, soonest);
     }
   }
@@ -329,19 +380,21 @@ class FollowState {
   final HereProblem? problem;
 }
 
-/// Follows one trip from "Follow my trip" until it ends or is switched off.
+/// Follows one trip from "Follow my trip" until it ends or is switched off:
+/// a dot every few minutes, never GPS all the time.
 /// It picks up again by itself the next time Ascent opens.
 class TripFollow extends Notifier<FollowState> {
   static const _key = 'travel_follow';
   StreamSubscription<Fix>? _on;
-  Timer? _look;
+  AppLifecycleListener? _open;
+  DateTime? _read;
   bool _busy = false;
 
   @override
   FollowState build() {
     ref.onDispose(() {
       _on?.cancel();
-      _look?.cancel();
+      _open?.dispose();
     });
     final id = ref.read(sharedPreferencesProvider).getString(_key);
     if (id != null) Future.microtask(() => _begin(id, ask: false));
@@ -364,34 +417,46 @@ class TripFollow extends Notifier<FollowState> {
     }
     await ref.read(sharedPreferencesProvider).setString(_key, trip);
     if (!ref.mounted) return;
-    await _on?.cancel();
-    _on = src.fixes().listen(
-      (f) => take(trip, f),
-      onError: (_) {
-        _on?.cancel();
-        _on = null;
-        _look?.cancel();
-        if (ref.mounted) {
-          state = const FollowState(problem: HereProblem.locationOff);
+    await _listen(trip);
+    // Opening Ascent takes a fresh reading, and settles the pace again.
+    _open ??= AppLifecycleListener(
+      onResume: () {
+        final id = state.tripId, last = _read;
+        final now = ref.read(trailServiceProvider).clock();
+        if (id != null &&
+            (last == null || now.difference(last).inMinutes >= 3)) {
+          _listen(id);
         }
       },
     );
-    // A phone lying still sends nothing, so a visit is looked for on its own.
-    _look?.cancel();
-    _look = Timer.periodic(const Duration(minutes: 3), (_) => look(trip));
-    state = FollowState(tripId: trip);
+    if (ref.mounted) state = FollowState(tripId: trip);
+  }
+
+  Future<void> _listen(String trip) async {
+    final every = await ref.read(trailServiceProvider).pace(trip);
+    if (!ref.mounted) return;
+    await _on?.cancel();
+    if (!ref.mounted) return;
+    _on = ref
+        .read(trailSourceProvider)
+        .fixes(every)
+        .listen(
+          (f) => take(trip, f),
+          onError: (_) {
+            _on?.cancel();
+            _on = null;
+            if (ref.mounted) {
+              state = const FollowState(problem: HereProblem.locationOff);
+            }
+          },
+        );
   }
 
   @visibleForTesting
   Future<void> take(String trip, Fix f) async {
     final s = ref.read(trailServiceProvider);
-    if (await s.add(trip, f)) await look(trip);
-  }
-
-  @visibleForTesting
-  Future<void> look(String trip) async {
-    if (_busy || !ref.mounted) return;
-    final s = ref.read(trailServiceProvider);
+    _read = s.clock();
+    if (!await s.add(trip, f) || _busy || !ref.mounted) return;
     _busy = true;
     try {
       final t = await s.plans.travel.trip(trip);
@@ -404,8 +469,8 @@ class TripFollow extends Notifier<FollowState> {
   }
 
   Future<void> stop() async {
-    _look?.cancel();
-    _look = null;
+    _open?.dispose();
+    _open = null;
     await _on?.cancel();
     _on = null;
     if (!ref.mounted) return;

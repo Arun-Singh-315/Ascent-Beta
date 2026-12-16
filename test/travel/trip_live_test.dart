@@ -49,7 +49,7 @@ class _Gps implements TrailSource {
   }
 
   @override
-  Stream<Fix> fixes() => out.stream;
+  Stream<Fix> fixes(Duration every) => out.stream;
 }
 
 void main() {
@@ -260,6 +260,17 @@ void main() {
       expect(m.progress!.done, closeTo(.5, .03));
       expect(m.progress!.eta!.isAfter(t(12)), isTrue);
       expect(m.progress!.lateBy, greaterThan(60));
+    });
+
+    test('GPS sleeps ten minutes on a journey, five out and about', () async {
+      final id = await make();
+      await train(id, start: t(8), end: t(11));
+      now = t(9);
+      expect((await trail.pace(id)).inMinutes, 10);
+      now = t(15);
+      expect((await trail.pace(id)).inMinutes, 5);
+      now = t(23);
+      expect((await trail.pace(id)).inMinutes, 10);
     });
 
     test('just left after a wait at the station: on time', () async {

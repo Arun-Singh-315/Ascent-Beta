@@ -119,9 +119,12 @@ class MainActivity : FlutterFragmentActivity() {
         // the Activity closes, whatever shouldDestroyEngineWithHost says. A
         // dead engine must never reach a reopened Activity: Android then
         // crashes on the first rotation or resize.
+        // Once per engine, not per Activity: a trip is followed while closed.
+        val ticks = TripTicks(context.applicationContext, engine.dartExecutor.binaryMessenger)
         engine.addEngineLifecycleListener(object : FlutterEngine.EngineLifecycleListener {
             override fun onPreEngineRestart() {}
             override fun onEngineWillDestroy() {
+                ticks.stop()
                 if (cache.get("ascent_main") === engine) cache.remove("ascent_main")
             }
         })

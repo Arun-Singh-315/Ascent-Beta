@@ -140,7 +140,8 @@ class _Live extends ConsumerWidget {
       HereProblem.locationOff =>
         'Location is off on this phone. Turn it on, then tap',
       HereProblem.noFix => 'Couldn’t read where you are. Tap to try again',
-      null => 'Draws your path and keeps the places you stop at. Never shared',
+      null =>
+        'Keeps the places you stop at. A quick look every few minutes, so it’s easy on the battery. Never shared',
     };
     return TravelNote(
       key: const ValueKey('trip_follow'),
@@ -330,7 +331,9 @@ class _Riding extends ConsumerWidget {
               ),
               title: 'Wake me 30 min before',
               sub: wake
-                  ? 'Rings at ${_when(rings)}, and moves along if it runs late'
+                  ? rings.isAfter(DateTime.now())
+                        ? 'Rings at ${_when(rings)}, and moves along if it runs late'
+                        : 'Rang at ${_when(rings)}'
                   : 'By the ticket, and moves along when the ${r.kind == BookingKind.bus ? 'bus' : 'train'} is late',
               end: TravelTick(wake),
               onTap: () async {
