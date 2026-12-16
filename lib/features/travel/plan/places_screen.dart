@@ -60,7 +60,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
         await plans.setFacts(p.id, f);
       }
     }
-    await plans.suggestStops(p.id);
+    await plans.suggestStops(p.id, fresh: true);
     if (mounted) {
       setState(() {
         _looking = false;
@@ -197,26 +197,33 @@ class _Bend extends StatelessWidget {
       label: on ? 'Leave ${place.name} out' : 'Keep ${place.name}',
       child: GestureDetector(
         onTap: onKeep,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 180),
-          opacity: on ? 1 : .5,
-          child: SizedBox.square(
-            dimension: side,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(side * .3),
-                  child: PlacePhoto(place.photo),
-                ),
-                Align(
-                  alignment: Alignment.bottomRight,
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: TravelTick(on),
+        // The road passes behind, so a faded photo still needs a ground.
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: p.page,
+            borderRadius: BorderRadius.circular(side * .3),
+          ),
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 180),
+            opacity: on ? 1 : .5,
+            child: SizedBox.square(
+              dimension: side,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(side * .3),
+                    child: PlacePhoto(place.photo),
                   ),
-                ),
-              ],
+                  Align(
+                    alignment: Alignment.bottomRight,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: TravelTick(on),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

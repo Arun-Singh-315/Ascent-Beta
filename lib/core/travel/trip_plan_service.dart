@@ -343,9 +343,12 @@ class TripPlanService {
 
   /// As many of the best places as the days and pace hold, keeping the ones
   /// asked for by name.
-  Future<void> suggestStops(String id) async {
+  ///
+  /// What the person left out stays out, unless they ask for a [fresh] pick.
+  Future<void> suggestStops(String id, {bool fresh = false}) async {
     final p = await plan(id);
     if (p == null || p.facts.places.isEmpty) return;
+    final no = fresh ? const <String>{} : await bookings.leftOut(id);
     final must = p.stops.where((s) => s.must || s.doneAt != null).toList();
     final (lat, lon) = p.base;
     final names = {for (final s in must) s.name};
@@ -357,7 +360,10 @@ class TripPlanService {
         for (final s in must)
           if (s.lat != null) _place(s),
         ...p.facts.places
-            .where((x) => !names.contains(x.name))
+            .where(
+              (x) =>
+                  !names.contains(x.name) && !no.contains(x.name.toLowerCase()),
+            )
             .take((hold - must.length).clamp(0, 60)),
       ],
       hours,
@@ -390,6 +396,13 @@ class TripPlanService {
       for (final s in have) {
         if (want.contains(s.name.toLowerCase())) continue;
         if (s.doneAt != null || (keepMust && s.must)) continue;
+        // The planner's own change leaves no trace; yours is remembered.
+        if (keepMust) {
+          await (db.delete(
+            db.tripStopTable,
+          )..where((x) => x.id.equals(s.id))).go();
+          continue;
+        }
         await (db.update(
           db.tripStopTable,
         )..where((x) => x.id.equals(s.id))).write(

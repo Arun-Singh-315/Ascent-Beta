@@ -341,7 +341,7 @@ class _WayScreenState extends ConsumerState<WayScreen> {
           : 'Sleep on the way, wake up there';
     }
     return switch (w) {
-      TripWay.fly => 'Fly in, be there for lunch',
+      TripWay.fly => 'Fly in, skip the long road',
       TripWay.drive =>
         p.facts.drive == null
             ? 'A short drive away'

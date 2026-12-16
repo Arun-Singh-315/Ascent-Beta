@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
@@ -43,6 +44,19 @@ TravelTone bookingTone(BookingKind k) => switch (k) {
 };
 
 /// Plain white page with a back button, the shape every Travel step shares.
+/// Clock and signal icons that can be read on a plain page, light or dark.
+class TravelBars extends StatelessWidget {
+  const TravelBars({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: Theme.of(context).brightness == Brightness.dark
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark,
+    child: child,
+  );
+}
+
 class TravelPage extends StatelessWidget {
   const TravelPage({
     super.key,
@@ -64,62 +78,64 @@ class TravelPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.travel;
-    return Scaffold(
-      backgroundColor: p.page,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
-              child: Row(
-                children: [
-                  TravelRoundButton(
-                    icon: AppIcons.arrowBack,
-                    label: 'Back',
-                    onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                  ),
-                  const Spacer(),
-                  ...actions,
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                controller: controller,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.s20,
-                  AppSpace.s4,
-                  AppSpace.s20,
-                  AppSpace.s24,
-                ),
-                children: [
-                  if (title != null)
-                    Semantics(
-                      header: true,
-                      child: Text(title!, style: travelTitle(context)),
-                    ),
-                  if (lead != null) ...[
-                    const SizedBox(height: 6),
-                    Text(lead!, style: travelBody(context)),
-                  ],
-                  if (title != null) const SizedBox(height: AppSpace.s16),
-                  ...children,
-                ],
-              ),
-            ),
-            if (footer != null)
+    return TravelBars(
+      child: Scaffold(
+        backgroundColor: p.page,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.s16,
-                  AppSpace.s8,
-                  AppSpace.s16,
-                  AppSpace.s12,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
+                child: Row(
+                  children: [
+                    TravelRoundButton(
+                      icon: AppIcons.arrowBack,
+                      label: 'Back',
+                      onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                    ),
+                    const Spacer(),
+                    ...actions,
+                  ],
                 ),
-                child: footer,
               ),
-          ],
+              Expanded(
+                child: ListView(
+                  controller: controller,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.s20,
+                    AppSpace.s4,
+                    AppSpace.s20,
+                    AppSpace.s24,
+                  ),
+                  children: [
+                    if (title != null)
+                      Semantics(
+                        header: true,
+                        child: Text(title!, style: travelTitle(context)),
+                      ),
+                    if (lead != null) ...[
+                      const SizedBox(height: 6),
+                      Text(lead!, style: travelBody(context)),
+                    ],
+                    if (title != null) const SizedBox(height: AppSpace.s16),
+                    ...children,
+                  ],
+                ),
+              ),
+              if (footer != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.s16,
+                    AppSpace.s8,
+                    AppSpace.s16,
+                    AppSpace.s12,
+                  ),
+                  child: footer,
+                ),
+            ],
+          ),
         ),
       ),
     );

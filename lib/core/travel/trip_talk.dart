@@ -56,7 +56,39 @@ class TripTalk {
     r'\?|^(what|when|where|how|is|are|will|can|do|does|which|should|kitna|kaise|kab)\b',
   );
 
+  /// "add a day and skip the fort": each wish is done, and any that isn't
+  /// understood says so itself.
+  static final _next = _r(
+    r'(?:\s*[,;.]\s*(?:and |then )?|\s+(?:and|then|also)\s+)(?=(?:add|skip|remove|drop|leave out|make (?:it|the)|move|start|cancel|include|take the|fly|go by)\b)',
+  );
+
   Future<List<TalkLine>> say(String id, String said, TalkStep step) async {
+    final wishes = _ask.hasMatch(said.trim())
+        ? [said]
+        : said.split(_next).where((w) => w.trim().isNotEmpty).toList();
+    return [
+      for (final (i, w) in wishes.indexed)
+        ...await _one(id, w, i == 0 ? step : TalkStep.free),
+    ];
+  }
+
+  /// "one more day", "2 days less": how many days to add.
+  static int? _daysMore(String t) {
+    final m = _r(
+      r'\b(?:(an?|one|two|three|\d) )?(?:(more|extra|less|fewer) days?|days? (more|extra|longer|less|fewer|shorter))\b|\b(an) extra day\b',
+    ).firstMatch(t);
+    if (m == null) return null;
+    final n = switch (m[1]?.toLowerCase()) {
+      null || 'a' || 'an' || 'one' => 1,
+      'two' => 2,
+      'three' => 3,
+      final d => int.parse(d),
+    };
+    final less = _r(r'less|fewer|shorter').hasMatch(m[2] ?? m[3] ?? '');
+    return less ? -n : n;
+  }
+
+  Future<List<TalkLine>> _one(String id, String said, TalkStep step) async {
     final p = await plans.plan(id);
     if (p == null) {
       return const [TalkLine.buddy('This trip was deleted.', failed: true)];
@@ -78,9 +110,12 @@ class TripTalk {
     // Days first: "make it 4 days", "start on 26 dec".
     final ask = parseTripAsk(t, clock());
     final changed = <TalkLine>[];
-    if (!question && (ask.start != null || ask.days != null)) {
+    final more = _daysMore(t);
+    if (!question && (ask.start != null || ask.days != null || more != null)) {
       final start = ask.start ?? p.start;
-      final days = ask.days ?? p.dayCount;
+      final days = more == null
+          ? ask.days ?? p.dayCount
+          : (p.dayCount + more).clamp(1, 30);
       if (start != p.start || days != p.dayCount) {
         await plans.setDates(id, start, days);
         final end = DateTime(start.year, start.month, start.day + days - 1);
@@ -199,7 +234,15 @@ class TripTalk {
         );
       }
     }
-    if (changed.isNotEmpty) return changed;
+    if (changed.isNotEmpty) {
+      // "A slow trip with more temples" asks for both.
+      if (pace != null && !question && _kindOf(t) != null) {
+        changed.addAll(
+          await _places((await plans.plan(id))!, t, step) ?? const [],
+        );
+      }
+      return changed;
+    }
 
     final places = question ? null : await _places(p, t, step);
     if (places != null) return places;

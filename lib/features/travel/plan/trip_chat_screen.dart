@@ -158,96 +158,100 @@ class _TripChatScreenState extends ConsumerState<TripChatScreen> {
       _keys = keys;
       final c = context.travel;
       final name = ref.watch(assistantNameProvider);
-      return Scaffold(
-        backgroundColor: c.page,
-        body: SafeArea(
-          child: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(8, 6, 14, 8),
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: c.line)),
-                ),
-                child: Row(
-                  children: [
-                    TravelRoundButton(
-                      icon: AppIcons.arrowBack,
-                      label: 'Back',
-                      onTap: () => Navigator.of(context).maybePop(),
-                    ),
-                    const BuddyMark(),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(name, style: travelStrong(context)),
-                          Text(
-                            'Shapes the trip with you',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: travelSmall(context),
-                          ),
-                        ],
+      return TravelBars(
+        child: Scaffold(
+          backgroundColor: c.page,
+          body: SafeArea(
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 14, 8),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: c.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      TravelRoundButton(
+                        icon: AppIcons.arrowBack,
+                        label: 'Back',
+                        onTap: () => Navigator.of(context).maybePop(),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    TravelChip(
-                      'See trip',
-                      key: const ValueKey('chat_see'),
-                      onTap: () => context.open('/travel/plan/days?id=${p.id}'),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  controller: _scroll,
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.all(AppSpace.s16),
-                  children: [
-                    for (final (i, l) in _lines.indexed) ...[
-                      if (!l.mine && (i == 0 || _lines[i - 1].mine)) _Who(name),
-                      _Bubble(l),
+                      const BuddyMark(),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name, style: travelStrong(context)),
+                            Text(
+                              'Shapes the trip with you',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: travelSmall(context),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TravelChip(
+                        'See trip',
+                        key: const ValueKey('chat_see'),
+                        onTap: () =>
+                            context.open('/travel/plan/days?id=${p.id}'),
+                      ),
                     ],
-                    if (_typing) ...[_Who(name), const _Typing()],
-                    if (!_typing) _choices(context, p),
-                  ],
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-                child: PlaceBox(
-                  onGo: _typing ? null : () => _say(_text.text),
-                  child: TextField(
-                    key: const ValueKey('chat_text'),
-                    controller: _text,
-                    textInputAction: TextInputAction.send,
-                    textCapitalization: TextCapitalization.sentences,
-                    onSubmitted: _say,
-                    minLines: 1,
-                    maxLines: 3,
-                    cursorColor: c.leafInk,
-                    style: AscentTextStyles.row.copyWith(
-                      color: c.ink,
-                      fontSize: 16.5,
-                    ),
-                    decoration: InputDecoration(
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      filled: false,
-                      isDense: true,
-                      hintText: 'Ask or change anything',
-                      hintStyle: AscentTextStyles.row.copyWith(
-                        color: c.soft,
+                Expanded(
+                  child: ListView(
+                    controller: _scroll,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.all(AppSpace.s16),
+                    children: [
+                      for (final (i, l) in _lines.indexed) ...[
+                        if (!l.mine && (i == 0 || _lines[i - 1].mine))
+                          _Who(name),
+                        _Bubble(l),
+                      ],
+                      if (_typing) ...[_Who(name), const _Typing()],
+                      if (!_typing) _choices(context, p),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                  child: PlaceBox(
+                    onGo: _typing ? null : () => _say(_text.text),
+                    child: TextField(
+                      key: const ValueKey('chat_text'),
+                      controller: _text,
+                      textInputAction: TextInputAction.send,
+                      textCapitalization: TextCapitalization.sentences,
+                      onSubmitted: _say,
+                      minLines: 1,
+                      maxLines: 3,
+                      cursorColor: c.leafInk,
+                      style: AscentTextStyles.row.copyWith(
+                        color: c.ink,
                         fontSize: 16.5,
+                      ),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        hintText: 'Ask or change anything',
+                        hintStyle: AscentTextStyles.row.copyWith(
+                          color: c.soft,
+                          fontSize: 16.5,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -313,7 +317,17 @@ class _TripChatScreenState extends ConsumerState<TripChatScreen> {
           ),
         );
       case TalkStep.must:
-        final names = [for (final x in p.facts.places.take(3)) x.name];
+        // Never offer back what was just left out.
+        final out = {
+          for (final l in _lines)
+            for (final c in l.changes)
+              if (c.after == 'Out') c.title,
+        };
+        final names = [
+          for (final x
+              in p.facts.places.where((x) => !out.contains(x.name)).take(3))
+            x.name,
+        ];
         return Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Wrap(

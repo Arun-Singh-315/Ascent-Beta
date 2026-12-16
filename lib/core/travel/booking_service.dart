@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import '../database/app_database.dart';
 import '../utils/uuid.dart';
 import 'ticket_parser.dart';
+import 'trip_facts.dart';
 import 'travel_service.dart';
 import 'travel_split.dart';
 import 'travel_stations.dart';
@@ -147,8 +148,9 @@ bool _samePlace(String? a, String? b) {
 }
 
 /// What is still missing between [bookings]. Only real holes: nothing is
-/// reported when there aren't two ends to compare.
-List<TripGap> tripGaps(List<BookingView> bookings) {
+/// reported when there aren't two ends to compare. [until] is a planned
+/// trip's last day, so its nights count before the way back is booked.
+List<TripGap> tripGaps(List<BookingView> bookings, {DateTime? until}) {
   final live = bookings.where((b) => !b.cancelled).toList()
     ..sort((a, b) => a.row.startAt.compareTo(b.row.startAt));
   final rides = live.where((b) => b.kind.moves).toList();
@@ -192,12 +194,13 @@ List<TripGap> tripGaps(List<BookingView> bookings) {
       .firstOrNull;
   final leave =
       back?.row.startAt ??
+      until ??
       (stays.isEmpty
           ? null
           : stays.map((s) => s.until).reduce((a, b) => a.isAfter(b) ? a : b));
 
   // Nights between arriving and leaving with no room and no night journey.
-  if (leave != null && (stays.isNotEmpty || back != null)) {
+  if (leave != null && (stays.isNotEmpty || back != null || until != null)) {
     final open = <DateTime>[];
     for (
       var n = _d(arrive);
@@ -393,13 +396,43 @@ class BookingService {
     return null;
   }
 
-  /// The trip a ticket belongs to: one whose days touch it. Null means a
-  /// new trip.
+  /// The names a trip goes by on a ticket: its own, its place, and the
+  /// stations and airports its plan found ("Hosapete", "HPT" for Hampi).
+  Future<Set<String>> _placesOf(TripView t) async {
+    final plan =
+        await (db.select(db.tripPlanTable)
+              ..where((p) => p.id.equals(t.id) & p.deletedAt.isNull()))
+            .getSingleOrNull();
+    final facts = plan?.facts == null
+        ? const TripFacts()
+        : TripFacts.fromJson(jsonDecode(plan!.facts!) as Map<String, dynamic>);
+    return {
+      for (final n in [
+        t.trip.name,
+        plan?.place,
+        facts.station?.name,
+        facts.station?.code,
+        facts.airport?.name,
+        facts.airport?.code,
+      ])
+        if (n != null && n.trim().length > 2) _bare(n),
+    };
+  }
+
+  static String _bare(String s) => ' ${s.toLowerCase()} '
+      .replaceAll(RegExp(r'\b(airport|junction|jn|railway|station)\b'), ' ')
+      .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ');
+
+  /// The trip a ticket belongs to: one whose days touch it, and of those the
+  /// one the ticket is going to. Null means a new trip.
   Future<TripView?> tripFor(TicketDraft d) async {
     final start = d.start;
     if (start == null) return null;
     final end = d.end ?? start;
-    TripView? best;
+    final said = _bare(
+      [d.to, d.from, d.address, d.title].whereType<String>().join(' , '),
+    );
+    TripView? best, there;
     for (final t in await travel.trips()) {
       if (t.ended) continue;
       final s = t.trip.startDay;
@@ -407,9 +440,15 @@ class BookingService {
       final e = t.trip.endDay ?? s;
       if (_days(s, end) >= -1 && _days(e, start) <= 1) {
         if (best == null || s.isAfter(best.trip.startDay!)) best = t;
+        if ((there == null || s.isAfter(there.trip.startDay!)) &&
+            (await _placesOf(
+              t,
+            )).any((n) => n.trim().isNotEmpty && said.contains(n))) {
+          there = t;
+        }
       }
     }
-    return best;
+    return there ?? best;
   }
 
   /// "Amarkantak" from a hotel's address, "Goa" from a ticket.
@@ -868,6 +907,14 @@ class BookingService {
       if (have.any((s) => s.name.toLowerCase() == p.name.toLowerCase())) {
         continue;
       }
+      // Picked again, so it no longer counts as left out.
+      await (db.delete(db.tripStopTable)..where(
+            (s) =>
+                s.tripId.equals(tripId) &
+                s.deletedAt.isNotNull() &
+                s.name.lower().equals(p.name.toLowerCase()),
+          ))
+          .go();
       await db
           .into(db.tripStopTable)
           .insert(
@@ -897,6 +944,15 @@ class BookingService {
           updatedAt: Value(clock()),
         ),
       );
+
+  /// Names the person left out of a trip. A stop the planner itself dropped is
+  /// deleted for good, so every one still kept here was their choice.
+  Future<Set<String>> leftOut(String tripId) async => {
+    for (final s in await (db.select(
+      db.tripStopTable,
+    )..where((s) => s.tripId.equals(tripId) & s.deletedAt.isNotNull())).get())
+      s.name.toLowerCase(),
+  };
 
   Future<void> removeStop(String id, {bool undo = false}) =>
       (db.update(db.tripStopTable)..where((s) => s.id.equals(id))).write(
