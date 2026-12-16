@@ -19,6 +19,7 @@ import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_follow.dart';
 import '../../../core/travel/trip_plan_service.dart';
 import '../../../core/travel/trip_trail.dart';
+import '../../../core/travel/trip_facts.dart' show HubStop;
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
@@ -381,6 +382,14 @@ class _Riding extends ConsumerWidget {
 String _short(String place) =>
     place.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim();
 
+/// Whether [place], as a ticket writes it, is [hub].
+bool isHub(HubStop hub, String place) {
+  final said = place.toLowerCase(), name = hub.name.toLowerCase();
+  return said.contains('(${hub.code.toLowerCase()})') ||
+      said.contains(name) ||
+      (_short(said).isNotEmpty && name.contains(_short(said)));
+}
+
 // ── Just arrived ──────────────────────────────────────────────────────────
 
 class _Landed extends ConsumerWidget {
@@ -395,12 +404,14 @@ class _Landed extends ConsumerWidget {
     final hotel = (ref.watch(tripBookingsProvider(trip.id)).value ?? const [])
         .where((b) => b.kind == BookingKind.stay && !b.cancelled)
         .firstOrNull;
-    final road =
-        (m.ride!.kind == BookingKind.flight
-                ? plan?.facts.airport
-                : plan?.facts.station)
-            ?.road;
-    final w = plan?.facts.lastYear ?? true
+    // What was looked up is about the trip's own station. Getting off at
+    // another one, its road and weather would be wrong.
+    final hub = m.ride!.kind == BookingKind.flight
+        ? plan?.facts.airport
+        : plan?.facts.station;
+    final own = hub != null && isHub(hub, m.ride!.row.toPlace ?? '');
+    final road = own ? hub.road : null;
+    final w = !own || (plan?.facts.lastYear ?? true)
         ? null
         : plan!.facts.on(DateTime.now());
     final to = hotel?.row.title ?? plan?.row.place ?? trip.trip.name;

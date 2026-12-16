@@ -11,6 +11,7 @@ import 'package:ascent/core/travel/here_locator.dart';
 import 'package:ascent/core/travel/hubs.dart';
 import 'package:ascent/core/travel/ticket_parser.dart';
 import 'package:ascent/core/travel/travel_pics.dart';
+import 'package:ascent/core/travel/trip_facts.dart';
 import 'package:ascent/core/travel/trip_follow.dart';
 import 'package:ascent/core/travel/trip_plan_service.dart';
 import 'package:ascent/core/travel/trip_trail.dart';
@@ -214,6 +215,14 @@ void main() {
       await at(id, (23.3015, 80.9), t(10, 30));
       expect(await trail.unknownStop(id), isNull);
     });
+  });
+
+  test('the road from a station is only for that station', () {
+    const hub = HubStop(code: 'PND', name: 'Pendra Road', km: 17);
+    expect(isHub(hub, 'Pendra Road (PND)'), isTrue);
+    expect(isHub(hub, 'PENDRA ROAD'), isTrue);
+    expect(isHub(hub, 'Katni (KTE)'), isFalse);
+    expect(isHub(hub, ''), isFalse);
   });
 
   group('on the train', () {
