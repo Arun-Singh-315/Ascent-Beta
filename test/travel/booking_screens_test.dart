@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/actions/open_apps.dart';
 import 'package:ascent/core/database/app_database.dart';
+import 'package:ascent/core/notifications/notification_service.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/services/share_intake.dart';
@@ -303,6 +304,22 @@ void main() {
     await done(t);
   });
 
+  testWidgets('a ₹ that may be a 7 must be settled before saving', (t) async {
+    source
+      ..picks = ['hotel.png']
+      ..words['hotel.png'] = hotel().replaceAll('paid: 6000', 'paid: 76,000');
+    await open(t, '/travel/add-booking');
+    await tap(t, 'ticket_pick');
+    await tap(t, 'ticket_check');
+    await tap(t, 'ticket_save');
+    expect(await all(t), isEmpty);
+    await tap(t, 'price_6000');
+    expect(find.byKey(const ValueKey('ticket_price_check')), findsNothing);
+    await tap(t, 'ticket_save');
+    expect((await all(t)).single.row.price, 6000);
+    await done(t);
+  });
+
   testWidgets('a locked PDF asks for its password', (t) async {
     source
       ..picks = ['locked.pdf']
@@ -485,6 +502,17 @@ void main() {
         ]),
         isNull,
       );
+    }
+  });
+
+  test('shares and booking links may open their Travel screens', () {
+    for (final to in [
+      '/travel/add-booking?share=1766',
+      '/travel/booking?id=abc',
+      '/travel/bookings?trip=abc',
+      '/travel/nearby?booking=abc',
+    ]) {
+      expect(NotificationService.destinationForPayload(to), to);
     }
   });
 }

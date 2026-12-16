@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -109,19 +110,59 @@ class DeviceTicketSource implements TicketSource {
     final r = TextRecognizer(script: TextRecognitionScript.latin);
     try {
       final t = await r.processImage(InputImage.fromFilePath(path));
+      final lines = [for (final b in t.blocks) ...b.lines];
+      final tilts = [for (final l in lines) ?l.angle]..sort();
       return ticketRows([
-        for (final b in t.blocks)
-          for (final l in b.lines) (l.text, l.boundingBox),
-      ]);
+        for (final l in lines)
+          (
+            spacedWords([for (final e in l.elements) (e.text, e.boundingBox)]),
+            l.boundingBox,
+          ),
+      ], tilt: tilts.isEmpty ? 0 : tilts[tilts.length ~/ 2]);
     } finally {
       await r.close();
     }
   }
 }
 
+/// One printed line. A wide gap stays wide (two spaces): the reader drops
+/// signs it doesn't know, so "Delhi → Goa" arrives as two words far apart.
+String spacedWords(List<(String, Rect)> words) {
+  final out = StringBuffer();
+  for (final (i, w) in words.indexed) {
+    if (i > 0) {
+      final gap = w.$2.left - words[i - 1].$2.right;
+      out.write(gap > w.$2.height * .9 ? '  ' : ' ');
+    }
+    out.write(w.$1);
+  }
+  return out.toString();
+}
+
 /// Puts words back on their printed lines. A reader returns a table column
 /// by column; a ticket only makes sense row by row ("1 Arun 28 M S4 33").
-String ticketRows(List<(String, Rect)> parts) {
+/// [tilt] is how far the photo leans, in degrees; it is straightened first,
+/// or each row would run into the next.
+String ticketRows(List<(String, Rect)> tilted, {double tilt = 0}) {
+  final a = -tilt * math.pi / 180;
+  final parts = [
+    for (final (text, box) in tilted)
+      (
+        text,
+        Rect.fromCenter(
+          center: Offset(
+            box.center.dx * math.cos(a) - box.center.dy * math.sin(a),
+            box.center.dx * math.sin(a) + box.center.dy * math.cos(a),
+          ),
+          width: box.width,
+          // A leaning line's box is taller than its letters.
+          height: math.max(
+            box.height - box.width * math.sin(a).abs(),
+            box.height * .3,
+          ),
+        ),
+      ),
+  ];
   final left = [...parts]
     ..sort((a, b) => a.$2.center.dy.compareTo(b.$2.center.dy));
   final rows = <List<(String, Rect)>>[];

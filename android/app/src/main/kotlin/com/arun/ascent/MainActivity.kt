@@ -49,6 +49,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        intent?.let { setIntent(SharedFiles.safe(this, it)) }
         routeHealthRationale(intent)
         super.onCreate(savedInstanceState)
     }
@@ -386,7 +387,8 @@ class MainActivity : FlutterFragmentActivity() {
             intent.removeExtra("ascent_route"); intent.removeExtra("ascent_action")
         }
     }
-    override fun onNewIntent(intent: Intent) {
+    override fun onNewIntent(raw: Intent) {
+        val intent = SharedFiles.safe(this, raw)
         super.onNewIntent(intent)
         setIntent(intent)
         routeHealthRationale(intent)

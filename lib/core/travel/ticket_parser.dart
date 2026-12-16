@@ -85,6 +85,7 @@ class TicketDraft {
     this.address,
     this.phone,
     this.price,
+    this.priceOr,
     this.note,
     this.seats = const [],
   });
@@ -94,6 +95,11 @@ class TicketDraft {
   final DateTime? start, end;
   final bool startTimed, endTimed;
   final double? price;
+
+  /// The other way to read [price]: a photographed ₹ often looks like a 7, so
+  /// "₹6,000" arrives as "76,000". Set only when both are possible; the
+  /// person picks.
+  final double? priceOr;
   final List<TicketSeat> seats;
 
   TicketDraft copyWith({
@@ -111,6 +117,7 @@ class TicketDraft {
     String? Function()? address,
     String? Function()? phone,
     double? Function()? price,
+    double? Function()? priceOr,
     String? Function()? note,
     List<TicketSeat>? seats,
   }) => TicketDraft(
@@ -128,6 +135,7 @@ class TicketDraft {
     address: address == null ? this.address : address(),
     phone: phone == null ? this.phone : phone(),
     price: price == null ? this.price : price(),
+    priceOr: priceOr == null ? this.priceOr : priceOr(),
     note: note == null ? this.note : note(),
     seats: seats ?? this.seats,
   );
@@ -217,6 +225,8 @@ class TicketParser {
     return score >= 2;
   }
 
+  /// [photo] text came from a picture, where a ₹ may have been read as a 7.
+  ///
   /// Reads [raw]. [hint] fixes the kind (the person chose it). [typed] is
   /// one line in the person's own words, where a bare "2600" is the price.
   TicketDraft parse(
@@ -224,6 +234,7 @@ class TicketParser {
     required DateTime now,
     BookingKind? hint,
     bool typed = false,
+    bool photo = false,
   }) {
     final text = typed ? _spoken(_tidy(raw), now) : _tidy(raw);
     if (text.trim().isEmpty) {
@@ -247,6 +258,8 @@ class TicketParser {
         _r(r'\b(status|booking status)\s*:?\s*cancell?ed\b').hasMatch(text);
     final waiting =
         d.seats.isNotEmpty && d.seats.every((s) => s.status == 'waiting');
+    final price = d.price ?? _price(text, typed: typed);
+    final less = photo ? _withoutSeven(text, price) : null;
     return d.copyWith(
       status: cancelled
           ? BookingStatus.cancelled
@@ -254,7 +267,8 @@ class TicketParser {
           ? BookingStatus.waiting
           : null,
       to: place == null ? null : () => _nice(place),
-      price: () => d.price ?? _price(text, typed: typed),
+      price: () => less ?? price,
+      priceOr: less == null ? null : () => price,
     );
   }
 
@@ -422,7 +436,7 @@ class TicketParser {
     String? title;
     if (number != null) {
       final m = RegExp(
-        '$number\\s*[/ -]\\s*([A-Za-z][A-Za-z .]{3,28})',
+        '$number\\s*[/| -]\\s*([A-Za-z][A-Za-z .]{3,28})',
       ).firstMatch(t);
       final n = m?.group(1)?.trim();
       if (n != null &&
@@ -529,6 +543,11 @@ class TicketParser {
     r'^\s*\d{1,2}[.)]?\s+([A-Za-z][A-Za-z .]{1,30}?)[\s,]+(\d{1,3})\s*(?:yrs?)?[\s,/]+(M|F|T|Male|Female|Transgender)\b(.*)$',
     caseSensitive: false,
   );
+
+  /// The same row when the photo lost its number or the small M or F.
+  static final _rowLoose = RegExp(
+    r'^\s*(?:\d{1,2}[.)]?\s+)?([A-Za-z][A-Za-z .]{1,30}?)\s+(\d{1,3})\s+(?:([MFT])\s+)?((?:CNF|RAC|CAN|[A-Z]{0,4}WL)\b.*)$',
+  );
   static final _cnf = RegExp(
     r'(?:CNF|Confirmed)\s*[/ ,-]\s*([A-Z]{1,2}\d{1,2})\s*[/ ,-]\s*(\d{1,2})\b',
     caseSensitive: false,
@@ -546,7 +565,7 @@ class TicketParser {
     // status on the line is the current one.
     final rows = <TicketSeat>[];
     for (final line in t.split('\n')) {
-      final m = _row.firstMatch(line);
+      final m = _row.firstMatch(line) ?? _rowLoose.firstMatch(line);
       if (m == null) continue;
       final rest = m.group(4) ?? '';
       rows.add(_status(rest).copyWith(name: _nice(m.group(1)!)));
@@ -695,6 +714,15 @@ class TicketParser {
         if (end.isBefore(start)) end = end.add(const Duration(days: 1));
       }
     }
+    // "Mr Arun Seat 12A": a name and seat on one line belong together.
+    final together = <TicketSeat>[
+      for (final line in t.split('\n'))
+        if (RegExp(
+              r'\b(?:MR|MRS|MS|MSTR|MISS|DR|Mr|Mrs|Ms|Mstr|Miss|Dr)\b\.?\s+([A-Z][A-Za-z ]+?)\s+(?:[Ss]eat|SEAT)\b\D{0,8}(\d{1,2}[A-K])\b',
+            ).firstMatch(line)
+            case final m?)
+          TicketSeat(name: _nice(m.group(1)!), seat: m.group(2)),
+    ];
     final names = {
       for (final m in RegExp(
         r'\b(?:MR|MRS|MS|MSTR|MISS|DR|Mr|Mrs|Ms|Mstr|Miss|Dr)\b\.?[ ]+([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+){0,2})',
@@ -704,9 +732,15 @@ class TicketParser {
         ),
     }.toList();
     final seatNos = [
-      for (final m in RegExp(
-        r'\b(\d{1,2}[A-K])\b',
-      ).allMatches(t.replaceAll(_flightNo, ' ')))
+      for (final m in RegExp(r'\b(\d{1,2}[A-K])\b').allMatches(
+        // "Terminal 1D" and "Gate 12A" look like seats.
+        t
+            .replaceAll(_flightNo, ' ')
+            .replaceAll(
+              _r(r'\b(?:terminal|gate|t)\s*[-:]?\s*\d{1,2}[A-Z]?\b'),
+              ' ',
+            ),
+      ))
         m.group(1)!,
     ].where((s) => _r(r'\bseat').hasMatch(t) || typed).toSet().toList();
     final n = names.length > seatNos.length ? names.length : seatNos.length;
@@ -730,11 +764,14 @@ class TicketParser {
         r'\b(terminal\s*[-:]?\s*[0-9][A-Z]?)\b',
       )?.replaceAll(RegExp(r'\s*[-:]\s*'), ' '),
       seats: [
-        for (var i = 0; i < n; i++)
-          TicketSeat(
-            name: names.elementAtOrNull(i),
-            seat: seatNos.elementAtOrNull(i),
-          ),
+        if (together.isNotEmpty && together.length >= names.length)
+          ...together
+        else
+          for (var i = 0; i < n; i++)
+            TicketSeat(
+              name: names.elementAtOrNull(i),
+              seat: seatNos.elementAtOrNull(i),
+            ),
       ],
     );
   }
@@ -763,6 +800,17 @@ class TicketParser {
       final ts = _times(t);
       if (ts.length >= 2) (inT, outT) = (ts[0], ts[1]);
     }
+    // "from 12:00 PM   until 10:00 AM", under the dates: said outright, so
+    // it beats whichever time merely stands near the label.
+    (int, int)? right(String word) {
+      final m = _r(
+        '\\b(?:$word)\\s+(\\d{1,2}(?:[:.]\\d{2})?\\s*[ap]\\.?m|\\d{1,2}:\\d{2})',
+      ).firstMatch(t);
+      return m == null ? null : _times(m.group(1)!).firstOrNull;
+    }
+
+    inT = right('from|after') ?? inT;
+    outT = right('until|till|before') ?? outT;
     if (start != null && inT != null) start = _at(start, inT);
     if (end != null && outT != null) end = _at(end, outT);
 
@@ -812,7 +860,7 @@ class TicketParser {
           continue;
         }
         if (_r(
-          r'\b(booking|confirm\w*|reservation|voucher|receipt|invoice|hi|hello|dear|thanks?|congratulations|details|guest|itinerary|payment|paid|stay|trip|makemytrip|goibibo|agoda|airbnb|yatra|cleartrip|easemytrip|expedia|gmail|whatsapp|share|print|download|help)\b',
+          r'\b(booking|confirm\w*|reservation|voucher|receipt|invoice|hi|hello|dear|thanks?|congratulations|details|guest|itinerary|payment|paid|stay|trip|sample|testing|makemytrip|goibibo|agoda|airbnb|yatra|cleartrip|easemytrip|expedia|gmail|whatsapp|share|print|download|help)\b',
         ).hasMatch(l)) {
           continue;
         }
@@ -855,7 +903,7 @@ class TicketParser {
   // ── Bus, taxi and anything else ────────────────────────────────────────
 
   TicketDraft _road(String t, DateTime now, bool typed, BookingKind kind) {
-    final (from, to) = _fromTo(t);
+    var (from, to) = _fromTo(t);
     final dates = _dates(t, now);
     var start =
         _labelledDate(
@@ -898,6 +946,22 @@ class TicketParser {
           r'^\s*(?:operator|bus operator|travels|event|movie|place)\s*:\s*([^\n]{3,50})',
           multi: true,
         );
+    // The arrow between two towns was not read: "Amarkantak   Jabalpur".
+    if (from == null && to == null && !typed) {
+      for (final line in t.split('\n').take(8)) {
+        final m = RegExp(
+          r'^\s*([A-Z][A-Za-z]{2,}(?: [A-Z][A-Za-z]+)?) {2,}([A-Z][A-Za-z]{2,}(?: [A-Z][A-Za-z]+)?)\s*$',
+        ).firstMatch(line);
+        if (m == null ||
+            _r(
+              r'ticket|booking|seat|date|time|name|fare|bus|from|status',
+            ).hasMatch(line)) {
+          continue;
+        }
+        (from, to) = (_nice(m.group(1)!), _nice(m.group(2)!));
+        break;
+      }
+    }
     return TicketDraft(
       kind: kind,
       title: title == null ? null : _nice(title),
@@ -933,7 +997,12 @@ class TicketParser {
       .replaceAll('\r', '')
       .replaceAllMapped(RegExp(r'(?<=\d)[Oo](?=\d)'), (_) => '0')
       .replaceAllMapped(RegExp(r'(?<=\d)[lI](?=\d)'), (_) => '1')
-      .replaceAll(RegExp(r' {2,}'), ' ');
+      // "CNF/S4/33" and "RAC/21" read off a photo as "CNFIS4/33", "RACI21".
+      .replaceAllMapped(
+        RegExp(r'\b(CNF|RAC|[A-Z]{0,4}WL)[Il|](?=[A-Z]{0,2}\d)'),
+        (m) => '${m.group(1)}/',
+      )
+      .replaceAll(RegExp(r' {3,}'), '  ');
 
   static String? _first(
     String t,
@@ -977,7 +1046,7 @@ class TicketParser {
 
   static (int, int)? _labelledTime(String t, String label) {
     for (final m in _r(label).allMatches(t)) {
-      final end = m.end + 40;
+      final end = m.end + 48;
       final hit = _times(
         t.substring(m.end, end > t.length ? t.length : end),
       ).firstOrNull;
@@ -1126,7 +1195,7 @@ class TicketParser {
       final a = clean(head);
       if (a == null || b == null) continue;
       bool bad(String s) => _r(
-        r'^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|check|the|your|you|please|subject|welcome|how|due|able|want|need|have|valid|liable)\b',
+        r'^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|check|the|your|you|please|subject|welcome|how|due|able|want|need|have|valid|liable)\b|\b(tickets?|booking|pass|slip|sample|confirmed|receipt|invoice|itinerary)\b',
       ).hasMatch(s);
       if (bad(a) || bad(b)) continue;
       return (a, b);
@@ -1147,6 +1216,26 @@ class TicketParser {
     if (v == null) return null;
     final digits = v.replaceAll(RegExp(r'\D'), '');
     return digits.length < 10 || digits.length > 13 ? null : v;
+  }
+
+  /// What [price] would be if its first 7 was really a ₹; null when the
+  /// ticket shows a ₹ or Rs. in front of it, or the rest is no amount.
+  static double? _withoutSeven(String t, double? price) {
+    if (price == null || price < 1000) return null;
+    final s = price.truncateToDouble() == price
+        ? price.toStringAsFixed(0)
+        : price.toStringAsFixed(2);
+    if (!s.startsWith('7') || s[1] == '0') return null;
+    final marked = _money
+        .allMatches(t)
+        .any(
+          (m) =>
+              double.tryParse(
+                (m.group(1) ?? m.group(2) ?? '').replaceAll(',', ''),
+              ) ==
+              price,
+        );
+    return marked ? null : double.parse(s.substring(1));
   }
 
   static double? _price(String t, {required bool typed}) {

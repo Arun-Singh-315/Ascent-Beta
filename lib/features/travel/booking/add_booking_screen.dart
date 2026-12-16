@@ -19,7 +19,6 @@ import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_date_sheet.dart';
 import '../../../shared/widgets/ascent_sheet.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
-import '../../../shared/widgets/row_chevron.dart';
 import '../travel_ui.dart' show rupees;
 import 'booking_words.dart';
 import 'travel_look.dart';
@@ -183,6 +182,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
         i.text ?? '',
         now: DateTime.now(),
         hint: widget.kind,
+        photo: i.path != null,
       );
       if (i.draft.isEmpty) i.problem = 'No booking details found in this one.';
     } on TicketLocked catch (e) {
@@ -697,7 +697,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
                 : i.readable
                 ? const TravelTick(true)
                 : i.locked?.canAsk ?? false
-                ? const RowChevron()
+                ? const TravelArrow()
                 : null,
           ),
       ],
@@ -742,7 +742,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
           'Save booking',
           key: const ValueKey('ticket_save'),
           busy: _saving,
-          onTap: d.missing.isEmpty ? _save : null,
+          onTap: d.missing.isEmpty && d.priceOr == null ? _save : null,
         ),
       ]),
       children: [
@@ -765,7 +765,48 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
                     ).copyWith(color: context.travel.clay),
                   ),
                 ),
-                const RowChevron(),
+                const TravelArrow(),
+              ],
+            ),
+          ),
+        ],
+        if (d.priceOr case final other?) ...[
+          const SizedBox(height: 14),
+          TravelNote(
+            key: const ValueKey('ticket_price_check'),
+            tone: TravelTone.clay,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Which is the right amount?',
+                  style: travelStrong(
+                    context,
+                  ).copyWith(color: context.travel.clay),
+                ),
+                Text(
+                  'The ₹ sign in the picture looks like a 7.',
+                  style: travelSmall(
+                    context,
+                  ).copyWith(color: context.travel.clay),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final v in [d.price!, other])
+                      TravelChip(
+                        rupees(v),
+                        key: ValueKey('price_${v.toStringAsFixed(0)}'),
+                        onTap: () => _set(
+                          'price',
+                          (x) =>
+                              x.copyWith(price: () => v, priceOr: () => null),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -801,7 +842,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
           sub: trip != null && !_newTrip
               ? 'Goes into this trip'
               : 'Tap to choose one you have',
-          end: const RowChevron(),
+          end: const TravelArrow(),
           onTap: () => _chooseTrip(trips),
         ),
       if ((d.price ?? 0) > 0 && widget.bookingId == null)
@@ -1231,6 +1272,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
               'How much?',
               d.price?.toStringAsFixed(0),
               (x, v) => x.copyWith(
+                priceOr: () => null,
                 price: () => v == null
                     ? null
                     : double.tryParse(v.replaceAll(RegExp(r'[^\d.]'), '')),

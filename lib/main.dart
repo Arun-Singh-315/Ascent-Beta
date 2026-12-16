@@ -104,7 +104,9 @@ Future<void> main() async {
     final destination = NotificationService.destinationForPayload(route);
     final currentUri = ascentRouter.routerDelegate.currentConfiguration.uri
         .toString();
-    if (currentUri == '/' ||
+    // Empty until the first screen is up (a share that started the app).
+    if (currentUri.isEmpty ||
+        currentUri == '/' ||
         currentUri == '/onboarding' ||
         currentUri == '/login') {
       NotificationService.deferDestination(destination);

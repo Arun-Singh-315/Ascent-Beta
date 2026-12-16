@@ -13,7 +13,6 @@ import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
-import '../../../shared/widgets/row_chevron.dart';
 import 'booking_words.dart';
 import 'travel_look.dart';
 
@@ -451,7 +450,7 @@ class NextBookingCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const RowChevron(),
+            const TravelArrow(),
           ],
         ),
       ),

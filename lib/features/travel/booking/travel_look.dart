@@ -592,3 +592,12 @@ class PhotoGlass extends StatelessWidget {
     ),
   );
 }
+
+/// "Opens something", at the end of a row.
+class TravelArrow extends StatelessWidget {
+  const TravelArrow({super.key});
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Icon(AppIcons.chevronRight, size: 20, color: context.travel.soft),
+  );
+}

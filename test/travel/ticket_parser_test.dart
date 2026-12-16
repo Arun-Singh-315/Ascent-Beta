@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:ascent/core/travel/ticket_parser.dart';
+import 'package:ascent/core/travel/ticket_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -414,5 +418,105 @@ Total Fare: Rs. 2,398
     );
     expect(d.title, 'Zinnia Amarkantak');
     expect(d.missing, isEmpty);
+  });
+
+  // Exactly what the phone's reader returned for real files in QA.
+  group('as the phone reads it', () {
+    TicketDraft photo(String t) =>
+        const TicketParser().parse(t, now: DateTime(2026, 12, 16), photo: true);
+
+    test('a train PDF that lost an F and a slash keeps everyone', () {
+      final d = photo('''
+Booked From  Boarding At  To
+H NIZAMUDDIN (NZM)  H NIZAMUDDIN (NZM)  ANUPPUR JN (APR)
+Start Date* 19-Dec-2026  Departure* 17:25 19-Dec-2026  Arrival* 11:20 20-Dec-2026
+PNR  Train No./Name  Class
+8524163970  12824| CG SMPRK KRNTI  SLEEPER CLASS (SL)
+Name  Age  Gender  Booking Status  Current Status
+1.  ARUN  28  M  CNF/S4/33/LB  CNF/S4/33/LB
+RAVI KUMAR  29  M  CNFIS4/34/MB  CNF/S4/34/MB
+3.  NEHA  27  RAC/12  CNF/S4/35/UB
+4. KARAN  30  M  WL/8  RACI21
+Total Fare (all inclusive)  Rs. 2559.50
+Indian Railways helpline 139.''');
+      expect((d.from, d.to), ('Hazrat Nizamuddin', 'Anuppur'));
+      expect(
+        [for (final s in d.seats) '${s.name} ${s.label}'],
+        ['Arun S4 33', 'Ravi Kumar S4 34', 'Neha S4 35', 'Karan RAC 21'],
+      );
+      expect((d.price, d.priceOr), (2559.5, null));
+    });
+
+    test('a ₹ read as 7 is asked about, never saved silently', () {
+      final d = photo('''
+Booking confirmed
+Zinnia Amarkantak
+Address: Near Kalyan Ashram, Amarkantak, Madhya
+Pradesh 484886
+Check-in  Check-out
+Sun, 20 Dec 2026  Tue, 22 Dec 2026
+from 12:00 PM  until 10:00 AM
+2 rooms, 2 nights, 4 guests
+Booking ID: ZN-448210
+Total paid: 76,000''');
+      expect(d.title, 'Zinnia Amarkantak');
+      expect((d.price, d.priceOr), (6000, 76000));
+      expect(d.start, DateTime(2026, 12, 20, 12));
+      expect(d.end, DateTime(2026, 12, 22, 10));
+      // Marked as rupees, or unable to be a ₹: no question.
+      expect(photo('Hotel A\nTotal paid: Rs. 76,000').priceOr, isNull);
+      expect(photo('Hotel A\nTotal paid: 7,000').priceOr, isNull);
+    });
+
+    test('a terminal is not a seat', () {
+      final d = photo('''
+PNR: K7X2QL
+DEL  GOI
+Flight 6E 2134
+Date: 02 Jan 2027
+Departure 07:30 Arrival 10:05
+Terminal 1D Gate 43
+Mr Arun Seat 12A
+Ms Neha Seat 12B''');
+      expect(
+        [for (final s in d.seats) '${s.name} ${s.label}'],
+        ['Arun 12A', 'Neha 12B'],
+      );
+    });
+
+    test('two towns with a lost arrow between them', () {
+      final d = photo('''
+redBus ticket - SAMPLE FOR TESTING
+Amarkantak  Jabalpur
+Journey date: Tue, 22 Dec 2026
+Departure: 2:30 PM
+Seat numbers: 7, 8, 9, 10
+Total fare: Rs. 1,840''');
+      expect((d.from, d.to), ('Amarkantak', 'Jabalpur'));
+      expect(d.seats.length, 4);
+    });
+  });
+
+  test('a tilted photo is straightened before its rows are read', () {
+    // Two rows, three columns, leaning 4 degrees.
+    const tilt = 4.0;
+    const a = tilt * math.pi / 180;
+    Rect at(double x, double y) => Rect.fromCenter(
+      center: Offset(
+        x * math.cos(a) - y * math.sin(a),
+        x * math.sin(a) + y * math.cos(a),
+      ),
+      width: 90,
+      height: 22,
+    );
+    final rows = ticketRows([
+      ('S4 34', at(900, 140)),
+      ('ARUN', at(60, 100)),
+      ('28 M', at(450, 100)),
+      ('RAVI', at(60, 140)),
+      ('S4 33', at(900, 100)),
+      ('29 M', at(450, 140)),
+    ], tilt: tilt);
+    expect(rows, 'ARUN  28 M  S4 33\nRAVI  29 M  S4 34');
   });
 }

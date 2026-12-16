@@ -23,7 +23,6 @@ import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
-import '../../../shared/widgets/row_chevron.dart';
 import 'booking_words.dart';
 import 'bookings_screen.dart';
 import 'travel_look.dart';
@@ -319,7 +318,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
                 ? 'Has the waiting list cleared?'
                 : 'Check coach and berth again',
             sub: 'Copies the PNR and opens Indian Railways',
-            end: const RowChevron(),
+            end: const TravelArrow(),
             onTap: () async {
               await _copy(r.ref!, 'PNR');
               await ref
@@ -344,7 +343,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
             leading: const TravelIcon(AppIcons.mapFold, tone: TravelTone.honey),
             title: 'What’s nearby',
             sub: 'Places to see, food, medicine, ATM',
-            end: const RowChevron(),
+            end: const TravelArrow(),
             onTap: () => context.open('/travel/nearby?booking=${b.id}'),
           ),
         for (final f in b.files)
@@ -356,7 +355,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
             ),
             title: 'Original ticket',
             sub: f.name,
-            end: const RowChevron(),
+            end: const TravelArrow(),
             onTap: () => _original(f),
           ),
         if (b.until.isAfter(now) && !b.cancelled)
@@ -364,7 +363,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
             leading: const TravelIcon(AppIcons.badge, tone: TravelTone.honey),
             title: 'Your ID',
             sub: 'Kept locked in Vault',
-            end: const RowChevron(),
+            end: const TravelArrow(),
             onTap: () => context.open('/vault'),
           ),
         if (BookingService.remindAt(r, now) != null || r.reminderId != null)
