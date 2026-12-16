@@ -95,6 +95,7 @@ class TripPlanService {
   static DateTime _d(DateTime t) => DateTime(t.year, t.month, t.day);
 
   /// Keeps a trip: its people, its facts and a first plan for the days.
+  /// With [tripId] the plan joins a trip that is already there.
   Future<String> save({
     required PlacePick to,
     required PlacePick? from,
@@ -103,15 +104,25 @@ class TripPlanService {
     required TripFacts facts,
     List<String> people = const [],
     TripPace pace = TripPace.slow,
+    String? tripId,
   }) async {
     final first = _d(start);
+    final last = DateTime(first.year, first.month, first.day + days - 1);
     final id = await db.transaction(() async {
-      final id = await travel.createTrip(
-        name: to.name,
-        start: first,
-        end: DateTime(first.year, first.month, first.day + days - 1),
-        people: people,
-      );
+      final String id;
+      if (tripId == null) {
+        id = await travel.createTrip(
+          name: to.name,
+          start: first,
+          end: last,
+          people: people,
+        );
+      } else {
+        // A trip that began with a ticket: the plan joins it.
+        id = tripId;
+        await travel.editTrip(id, start: Value(first), end: Value(last));
+        await (db.delete(db.tripPlanTable)..where((p) => p.id.equals(id))).go();
+      }
       final now = clock();
       await db
           .into(db.tripPlanTable)
@@ -394,6 +405,37 @@ class TripPlanService {
             ),
           );
         }
+      }
+    });
+  }
+
+  /// A ticket or room was added or changed: the same stops at new times.
+  /// Days are only planned again when something no longer works.
+  Future<void> refit(String id) async {
+    final p = await plan(id);
+    if (p == null) return;
+    var broken = p.unplaced.isNotEmpty;
+    final fitted = <(String, DateTime, int, TimedStop)>[];
+    for (final d in p.days) {
+      final rows = [
+        for (final s in p.on(d))
+          if (s.lat != null && s.lon != null) s,
+      ];
+      for (final (n, t) in timesFor(p, d).indexed) {
+        if (t.late && rows[n].doneAt == null) broken = true;
+        fitted.add((rows[n].id, d, n, t));
+      }
+    }
+    // Days that fell outside the trip.
+    if (p.stops.any(
+      (s) => s.day != null && !p.days.any((d) => _same(d, s.day!)),
+    )) {
+      broken = true;
+    }
+    if (broken) return replan(id);
+    await db.transaction(() async {
+      for (final (stop, d, n, t) in fitted) {
+        await _time(stop, d, n, t);
       }
     });
   }

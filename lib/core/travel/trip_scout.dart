@@ -21,6 +21,12 @@ abstract class TripScout {
   /// The place for a finished line, when no suggestion was tapped.
   Future<PlacePick?> locate(String text);
 
+  /// A few sentences and a large photo of one sight.
+  Future<(String?, String?)> story(String name, double lat, double lon);
+
+  /// Places worth going to around [from], for "Near me".
+  Future<List<PlacePick>> around(PlacePick from);
+
   /// Everything worth knowing about [to], growing as each answer arrives.
   Stream<TripFacts> scout(
     PlacePick to, {
@@ -129,6 +135,32 @@ class OnlineTripScout implements TripScout {
       // Fall back to the closest suggestion.
     }
     return s.firstOrNull;
+  }
+
+  final _stories = <String, (String?, String?)>{};
+
+  @override
+  Future<(String?, String?)> story(String name, double lat, double lon) async =>
+      _stories[name] ??= await _story(
+        PlacePick(name: name, lat: lat, lon: lon),
+        sentences: 4,
+        patience: const Duration(seconds: 12),
+      );
+
+  @override
+  Future<List<PlacePick>> around(PlacePick from) async {
+    final p = await _places(from) ?? const <NearbyPlace>[];
+    return [
+      for (final x in p.take(8))
+        PlacePick(
+          name: x.name,
+          about: x.away,
+          photo: x.photo,
+          lat: x.lat,
+          lon: x.lon,
+          india: from.india,
+        ),
+    ];
   }
 
   @override
@@ -320,7 +352,11 @@ class OnlineTripScout implements TripScout {
     return (parseWeather(j), !forecast);
   }
 
-  Future<(String?, String?)> _story(PlacePick to) async {
+  Future<(String?, String?)> _story(
+    PlacePick to, {
+    int sentences = 2,
+    Duration patience = _patience,
+  }) async {
     final j =
         await travelJson(
               Uri.https(_api, '/w/api.php', {
@@ -334,13 +370,13 @@ class OnlineTripScout implements TripScout {
                 'prop': 'extracts|pageimages|coordinates',
                 'exintro': '1',
                 'explaintext': '1',
-                'exsentences': '2',
+                'exsentences': '$sentences',
                 'exlimit': 'max',
                 'piprop': 'thumbnail',
                 'pithumbsize': '1280',
               }),
               const Duration(seconds: 12),
-              patience: _patience,
+              patience: patience,
             )
             as Map;
     final pages = (j['query']?['pages'] as Map? ?? const {}).values

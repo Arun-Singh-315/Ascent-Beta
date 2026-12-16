@@ -144,6 +144,17 @@ class TripFacts {
   /// What couldn't be looked up, to say so and try again.
   final Set<String> missed;
 
+  /// Everything but the journey, for a new starting point.
+  TripFacts withoutWay() => TripFacts(
+    story: story,
+    cover: cover,
+    weather: weather,
+    lastYear: lastYear,
+    station: station,
+    airport: airport,
+    places: places,
+  );
+
   DayWeather? on(DateTime day) => weather
       .where((w) => w.day.month == day.month && w.day.day == day.day)
       .firstOrNull;

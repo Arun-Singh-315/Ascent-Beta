@@ -13,6 +13,7 @@ import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/ticket_reader.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/trip_plan_service.dart';
 import '../../../core/travel/travel_service.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/app_text_field.dart';
@@ -360,6 +361,10 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
         remind: _remind,
         me: _me,
       );
+      // Days already planned fit around the real times.
+      if (r.tripId case final trip?) {
+        await ref.read(tripPlanServiceProvider).refit(trip);
+      }
       if (_me case final me?) {
         await rememberMyTicketName(ref.read(sharedPreferencesProvider), me);
       }

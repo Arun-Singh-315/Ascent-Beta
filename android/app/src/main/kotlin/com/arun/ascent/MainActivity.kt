@@ -235,6 +235,15 @@ class MainActivity : FlutterFragmentActivity() {
         }
         // Travel: a ticket PDF as pictures for the on-phone text reader.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/pdf").setMethodCallHandler { call, result ->
+            if (call.method == "write") {
+                val name = call.argument<String>("name")!!
+                val blocks = call.argument<List<Map<String, Any?>>>("blocks")!!
+                Thread {
+                    val path = try { PdfWriter.write(this, name, blocks) } catch (e: Throwable) { null }
+                    runOnUiThread { result.success(path) }
+                }.start()
+                return@setMethodCallHandler
+            }
             if (call.method != "pages") { result.notImplemented(); return@setMethodCallHandler }
             val path = call.argument<String>("path")!!
             val password = call.argument<String>("password")
