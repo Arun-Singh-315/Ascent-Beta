@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/settings_provider.dart';
+import 'nearby_finder.dart' show metersBetween;
 import 'trip_ask.dart';
 import 'trip_facts.dart';
 import 'trip_plan_service.dart';
@@ -39,6 +40,11 @@ class TripDraft {
   final bool busy;
 
   TripWay? get way => waysFor(facts, india: to.india).firstOrNull;
+
+  /// Seeing your own town: there is no way there to plan, and no room to find.
+  bool get atHome =>
+      from != null &&
+      metersBetween(from!.lat, from!.lon, to.lat, to.lon) < 15000;
   int get length => days ?? usualDays(way, facts);
   DateTime get end => DateTime(start.year, start.month, start.day + length - 1);
 

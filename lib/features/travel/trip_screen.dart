@@ -462,16 +462,24 @@ class _Header extends StatelessWidget {
           children: [
             for (final (i, (value, label, color)) in [
               (rupees(trip.total), 'spent', p.ink),
-              (rupees(trip.myShare), 'your share', p.leafInk),
-              (
-                owe.abs() < 0.01 ? 'Even' : rupees(owe.abs()),
-                owe > 0.009
-                    ? 'you owe'
-                    : owe < -0.009
-                    ? 'owed to you'
-                    : 'all settled',
-                owe > 0.009 ? p.clay : p.leafInk,
-              ),
+              if (trip.people.length < 2)
+                (
+                  '${trip.visits.length}',
+                  trip.visits.length == 1 ? 'place' : 'places',
+                  p.leafInk,
+                )
+              else ...[
+                (rupees(trip.myShare), 'your share', p.leafInk),
+                (
+                  owe.abs() < 0.01 ? 'Even' : rupees(owe.abs()),
+                  owe > 0.009
+                      ? 'you owe'
+                      : owe < -0.009
+                      ? 'owed to you'
+                      : 'all settled',
+                  owe > 0.009 ? p.clay : p.leafInk,
+                ),
+              ],
             ].indexed) ...[
               if (i > 0) const SizedBox(width: 12),
               Expanded(

@@ -19,6 +19,7 @@ import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_follow.dart';
 import '../../../core/travel/trip_plan_service.dart';
 import '../../../core/travel/trip_trail.dart';
+import '../../../core/travel/trip_facts.dart' show HubStop;
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
@@ -140,7 +141,8 @@ class _Live extends ConsumerWidget {
       HereProblem.locationOff =>
         'Location is off on this phone. Turn it on, then tap',
       HereProblem.noFix => 'Couldn’t read where you are. Tap to try again',
-      null => 'Draws your path and keeps the places you stop at. Never shared',
+      null =>
+        'Keeps the places you stop at. A quick look every few minutes, so it’s easy on the battery. Never shared',
     };
     return TravelNote(
       key: const ValueKey('trip_follow'),
@@ -234,7 +236,8 @@ class _Riding extends ConsumerWidget {
     final r = m.ride!, g = m.progress;
     final to = r.row.toPlace ?? r.row.title;
     final due = r.row.endTimed ? r.row.endAt : null;
-    final wake = ref.watch(tripWakeProvider(r.id)).value ?? false;
+    final rings = ref.watch(tripWakeProvider(r.id)).value;
+    final wake = rings != null;
     final left = g?.eta?.difference(DateTime.now()).inMinutes;
     final flying = r.kind == BookingKind.flight;
     return Column(
@@ -328,8 +331,11 @@ class _Riding extends ConsumerWidget {
                 tone: wake ? TravelTone.honey : TravelTone.sky,
               ),
               title: 'Wake me 30 min before',
-              sub:
-                  'By the ticket, and moves along when the ${r.kind == BookingKind.bus ? 'bus' : 'train'} is late',
+              sub: wake
+                  ? rings.isAfter(DateTime.now())
+                        ? 'Rings at ${_when(rings)}, and moves along if it runs late'
+                        : 'Rang at ${_when(rings)}'
+                  : 'By the ticket, and moves along when the ${r.kind == BookingKind.bus ? 'bus' : 'train'} is late',
               end: TravelTick(wake),
               onTap: () async {
                 AscentHaptics.selectionClick();
@@ -338,11 +344,11 @@ class _Riding extends ConsumerWidget {
                   trip.id,
                   r.id,
                   _short(to),
-                  wake ? null : g?.eta ?? due,
+                  wake ? null : g?.soonest ?? due,
                 );
                 if (wake || !ok) return;
-                final rings = await ref.read(travelAskAlertsProvider)();
-                if (!rings && context.mounted) {
+                final heard = await ref.read(travelAskAlertsProvider)();
+                if (!heard && context.mounted) {
                   AscentSnackBar.show(
                     context,
                     message:
@@ -376,6 +382,14 @@ class _Riding extends ConsumerWidget {
 String _short(String place) =>
     place.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim();
 
+/// Whether [place], as a ticket writes it, is [hub].
+bool isHub(HubStop hub, String place) {
+  final said = place.toLowerCase(), name = hub.name.toLowerCase();
+  return said.contains('(${hub.code.toLowerCase()})') ||
+      said.contains(name) ||
+      (_short(said).isNotEmpty && name.contains(_short(said)));
+}
+
 // ── Just arrived ──────────────────────────────────────────────────────────
 
 class _Landed extends ConsumerWidget {
@@ -390,12 +404,14 @@ class _Landed extends ConsumerWidget {
     final hotel = (ref.watch(tripBookingsProvider(trip.id)).value ?? const [])
         .where((b) => b.kind == BookingKind.stay && !b.cancelled)
         .firstOrNull;
-    final road =
-        (m.ride!.kind == BookingKind.flight
-                ? plan?.facts.airport
-                : plan?.facts.station)
-            ?.road;
-    final w = plan?.facts.lastYear ?? true
+    // What was looked up is about the trip's own station. Getting off at
+    // another one, its road and weather would be wrong.
+    final hub = m.ride!.kind == BookingKind.flight
+        ? plan?.facts.airport
+        : plan?.facts.station;
+    final own = hub != null && isHub(hub, m.ride!.row.toPlace ?? '');
+    final road = own ? hub.road : null;
+    final w = !own || (plan?.facts.lastYear ?? true)
         ? null
         : plan!.facts.on(DateTime.now());
     final to = hotel?.row.title ?? plan?.row.place ?? trip.trip.name;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:geocoding/geocoding.dart' as geo;
 import 'package:geolocator/geolocator.dart';
@@ -55,17 +56,7 @@ class DeviceHereLocator implements HereLocator {
           permission == LocationPermission.deniedForever) {
         return const HereResult(problem: HereProblem.permissionDenied);
       }
-      Position? position;
-      try {
-        position = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-            timeLimit: Duration(seconds: 15),
-          ),
-        );
-      } catch (_) {
-        position = await Geolocator.getLastKnownPosition();
-      }
+      final position = await _position();
       if (position == null) return const HereResult(problem: HereProblem.noFix);
       final fix = LocationFix(position.latitude, position.longitude);
       final results = await Future.wait([
@@ -80,6 +71,36 @@ class DeviceHereLocator implements HereLocator {
     } catch (_) {
       return const HereResult(problem: HereProblem.noFix);
     }
+  }
+
+  /// The phone's own reading first: it needs no Google "Location Accuracy"
+  /// pop-up, so saying no to that pop-up never breaks "Near me".
+  static Future<Position?> _position() async {
+    for (final settings in [
+      if (Platform.isAndroid)
+        AndroidSettings(
+          accuracy: LocationAccuracy.high,
+          forceLocationManager: true,
+          timeLimit: const Duration(seconds: 12),
+        ),
+      const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 12),
+      ),
+    ]) {
+      try {
+        final p = await Geolocator.getCurrentPosition(
+          locationSettings: settings,
+        );
+        if (freshFix(p.timestamp, DateTime.now())) return p;
+      } catch (_) {}
+    }
+    final last = await Geolocator.getLastKnownPosition(
+      forceAndroidLocationManager: Platform.isAndroid,
+    );
+    return last != null && freshFix(last.timestamp, DateTime.now())
+        ? last
+        : null;
   }
 
   @override
@@ -114,6 +135,11 @@ class DeviceHereLocator implements HereLocator {
     return t == null ? null : '$t°, ${weatherDescription(code).toLowerCase()}';
   }
 }
+
+/// A saved position older than this may be another town: better to say "no
+/// signal" than to name the wrong place.
+bool freshFix(DateTime at, DateTime now) =>
+    now.difference(at).abs() <= const Duration(minutes: 10);
 
 typedef RawPlacemark = ({
   String? name,

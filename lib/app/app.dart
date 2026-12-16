@@ -15,6 +15,7 @@ import '../core/providers/look_provider.dart' show lookProvider;
 import '../core/services/haptics.dart';
 import 'theme/text_styles.dart';
 import '../core/notifications/pending_reminder_effects_provider.dart';
+import '../core/travel/trip_follow.dart';
 import '../features/home_widgets/home_widget_sync.dart';
 
 /// Root application widget. Reads theme preference from [settingsProvider]
@@ -42,6 +43,8 @@ class AscentApp extends ConsumerWidget {
     ref.watch(thingsCheckInsProvider);
     ref.watch(homeWidgetSyncProvider);
     ref.watch(healthWaterSyncProvider);
+    // A trip being followed picks up again as soon as Ascent opens.
+    ref.listen(tripFollowProvider, (_, _) {});
 
     return MaterialApp.router(
       title: 'Ascent',

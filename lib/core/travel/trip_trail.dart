@@ -29,7 +29,8 @@ class Pause {
 /// Where the path stood still for at least [minMinutes].
 ///
 /// The phone reports only when it moves, so one point can stand for a long
-/// stay: it lasted until the next point, if that one is still close. A long
+/// stay: it lasted until the next point, if that one is still close (a car
+/// is most of a kilometre off by its first reading). A long
 /// silence that ends far away (no signal, phone off) proves nothing. While
 /// following, the last point counts as here until [now].
 List<Pause> pausesOf(
@@ -51,7 +52,7 @@ List<Pause> pausesOf(
     final next = j < path.length ? path[j] : null;
     final to = next == null
         ? now ?? last.at
-        : metersBetween(last.lat, last.lon, next.lat, next.lon) <= 600 ||
+        : metersBetween(last.lat, last.lon, next.lat, next.lon) <= 1200 ||
               next.at.difference(last.at).inMinutes < 5
         ? next.at
         : last.at;
@@ -97,6 +98,7 @@ class RideProgress {
     required this.kmLeft,
     this.passing,
     this.eta,
+    this.soonest,
     this.lateBy = 0,
   });
 
@@ -107,8 +109,12 @@ class RideProgress {
   /// The station going by now.
   final Hub? passing;
 
-  /// When it should arrive at this speed; null while it isn't moving.
+  /// When it should arrive as it is going; null when that can't be told.
   final DateTime? eta;
+
+  /// The earliest it could be there, making up time all the way. Alarms use
+  /// this one: waking early is a nuisance, waking late is the wrong station.
+  final DateTime? soonest;
 
   /// Minutes behind the ticket; 0 when on time, or not known.
   final int lateBy;
@@ -134,28 +140,45 @@ RideProgress? rideProgress(
   final gone = from == null
       ? 0.0
       : metersBetween(here.lat, here.lon, from.lat, from.lon) / 1000;
-  // Speed over the last half hour: long enough to average out halts.
-  final since = now.subtract(const Duration(minutes: 30));
-  final old = path.where((p) => !p.at.isBefore(since)).firstOrNull ?? here;
-  final hours = now.difference(old.at).inSeconds / 3600;
-  final speed = hours < .08
-      ? 0.0
-      : metersBetween(old.lat, old.lon, here.lat, here.lon) / 1000 / hours;
-  // Rails bend: a fifth longer than the straight line.
-  final eta = speed < 15
-      ? null
-      : now.add(Duration(minutes: (left * 1.2 / speed * 60).round()));
-  final due = ride.row.endAt;
-  final behind = eta == null || due == null || !ride.row.endTimed
-      ? 0
-      : eta.difference(due).inMinutes;
+  final done = gone + left < 1 ? 1.0 : gone / (gone + left);
+  final start = ride.row.startAt;
+  final due = ride.row.startTimed && ride.row.endTimed ? ride.row.endAt : null;
+  DateTime? eta, soonest;
+  var behind = 0, rough = 20;
+  if (from != null && due != null && due.isAfter(start)) {
+    // Against the ticket: how late it is at this point of the way. This
+    // holds while it halts, and from the first minute.
+    final whole = due.difference(start);
+    final late = now.difference(start.add(whole * done));
+    eta = late.isNegative ? due : due.add(late);
+    final sooner = now.add(whole * (1 - done) * .75);
+    soonest = sooner.isAfter(due) ? sooner : due;
+    behind = late.inMinutes;
+    // Trains don't keep one pace: a long way allows a longer doubt.
+    rough = math.max(20, (whole.inMinutes * .04).round());
+  } else {
+    // Only the speed since it left, over half an hour to average out halts.
+    final half = now.subtract(const Duration(minutes: 30));
+    final since = half.isAfter(start) ? half : start;
+    final old = path.where((p) => !p.at.isBefore(since)).firstOrNull ?? here;
+    final hours = now.difference(old.at).inSeconds / 3600;
+    final speed = hours < .2
+        ? 0.0
+        : metersBetween(old.lat, old.lon, here.lat, here.lon) / 1000 / hours;
+    if (speed >= 15) {
+      // Rails bend: a fifth longer than the straight line.
+      eta = now.add(Duration(minutes: (left * 1.2 / speed * 60).round()));
+      soonest = now.add(Duration(minutes: (left * .9 / speed * 60).round()));
+    }
+  }
   return RideProgress(
-    done: gone + left < 1 ? 1 : (gone / (gone + left)).clamp(0, 1),
+    done: done.clamp(0, 1),
     kmLeft: left.round(),
     passing: hubs?.passing(here.lat, here.lon),
     eta: eta,
+    soonest: soonest,
     // A guess this rough only counts once it is clearly behind.
-    lateBy: behind >= 20 ? behind : 0,
+    lateBy: behind >= rough ? behind : 0,
   );
 }
 

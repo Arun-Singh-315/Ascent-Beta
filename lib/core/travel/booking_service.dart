@@ -748,16 +748,24 @@ class BookingService {
 
   /// When a booking should remind you: two hours before a train or bus,
   /// three before a flight, the morning of a check-in. Null once passed.
-  static DateTime? remindAt(BookingRow b, DateTime now) {
-    final k = BookingKind.from(b.kind);
-    final day = DateTime(b.startAt.year, b.startAt.month, b.startAt.day, 9);
+  static DateTime? remindAt(BookingRow b, DateTime now) =>
+      remindTime(BookingKind.from(b.kind), b.startAt, b.startTimed, now);
+
+  /// The same, for a ticket not saved yet.
+  static DateTime? remindTime(
+    BookingKind k,
+    DateTime start,
+    bool timed,
+    DateTime now,
+  ) {
+    final day = DateTime(start.year, start.month, start.day, 9);
     final at = !k.moves
-        ? (b.startTimed && b.startAt.isBefore(day.add(const Duration(hours: 1)))
-              ? b.startAt.subtract(const Duration(hours: 1))
+        ? (timed && start.isBefore(day.add(const Duration(hours: 1)))
+              ? start.subtract(const Duration(hours: 1))
               : day)
-        : !b.startTimed
+        : !timed
         ? DateTime(day.year, day.month, day.day - 1, 20)
-        : b.startAt.subtract(
+        : start.subtract(
             Duration(
               hours: k == BookingKind.flight
                   ? 3

@@ -11,6 +11,7 @@ import 'package:ascent/core/travel/here_locator.dart';
 import 'package:ascent/core/travel/hubs.dart';
 import 'package:ascent/core/travel/ticket_parser.dart';
 import 'package:ascent/core/travel/travel_pics.dart';
+import 'package:ascent/core/travel/trip_facts.dart';
 import 'package:ascent/core/travel/trip_follow.dart';
 import 'package:ascent/core/travel/trip_plan_service.dart';
 import 'package:ascent/core/travel/trip_trail.dart';
@@ -49,7 +50,7 @@ class _Gps implements TrailSource {
   }
 
   @override
-  Stream<Fix> fixes() => out.stream;
+  Stream<Fix> fixes(Duration every) => out.stream;
 }
 
 void main() {
@@ -125,6 +126,14 @@ void main() {
       await at(id, (22.7025, 81.7115), t(10, 42));
       final p = pausesOf(await trail.path(id));
       expect(p.single.minutes, 42);
+    });
+
+    test('driving off from a visit still counts the visit', () async {
+      final id = await make();
+      await at(id, falls, t(10));
+      // Twelve still minutes, then the car's first reading 700 m away.
+      await at(id, (22.7063, 81.71), t(10, 12));
+      expect(pausesOf(await trail.path(id)).single.minutes, 12);
     });
 
     test('a long silence that ends far away proves nothing', () async {
@@ -208,6 +217,14 @@ void main() {
     });
   });
 
+  test('the road from a station is only for that station', () {
+    const hub = HubStop(code: 'PND', name: 'Pendra Road', km: 17);
+    expect(isHub(hub, 'Pendra Road (PND)'), isTrue);
+    expect(isHub(hub, 'PENDRA ROAD'), isTrue);
+    expect(isHub(hub, 'Katni (KTE)'), isFalse);
+    expect(isHub(hub, ''), isFalse);
+  });
+
   group('on the train', () {
     Future<TripMoment> moment(String id) async => tripMoment(
       (await trail.plans.travel.trip(id))!,
@@ -254,14 +271,42 @@ void main() {
       expect(m.progress!.lateBy, greaterThan(60));
     });
 
-    test('a standing train promises nothing', () async {
+    test('GPS sleeps ten minutes on a journey, five out and about', () async {
       final id = await make();
       await train(id, start: t(8), end: t(11));
-      await at(id, along(.5), t(10, 30));
-      await at(id, along(.5001), t(10, 55));
+      now = t(9);
+      expect((await trail.pace(id)).inMinutes, 10);
+      now = t(15);
+      expect((await trail.pace(id)).inMinutes, 5);
+      now = t(23);
+      expect((await trail.pace(id)).inMinutes, 10);
+    });
+
+    test('just left after a wait at the station: on time', () async {
+      final id = await make();
+      await train(id, start: t(8), end: t(11));
+      await at(id, along(0), t(7, 35));
+      await at(id, along(.01), t(8, 3));
       final m = await moment(id);
-      expect(m.progress!.eta, isNull);
       expect(m.progress!.lateBy, 0);
+      expect(m.progress!.soonest, t(11));
+    });
+
+    test('a long halt makes it late, and the alarm errs early', () async {
+      final id = await make();
+      await train(id, start: t(8), end: t(11));
+      await at(id, along(.2), t(8, 36));
+      now = t(9, 10);
+      final g = (await moment(id)).progress!;
+      expect(g.lateBy, inInclusiveRange(30, 38));
+      expect(g.eta!.isAfter(t(11, 28)), isTrue);
+      // It could still make the time up.
+      expect(g.soonest, t(11));
+      // An hour on and still standing, it can't.
+      await at(id, along(.21), t(10, 10));
+      final later = (await moment(id)).progress!;
+      expect(later.soonest!.isAfter(t(11, 40)), isTrue);
+      expect(later.soonest!.isBefore(later.eta!), isTrue);
     });
 
     test('near the station it has arrived, even early', () async {
@@ -284,6 +329,8 @@ void main() {
       expect((await ring()).scheduledAt, t(12, 30), reason: 'near enough');
       await c.moveWake(id, b, t(14));
       expect((await ring()).scheduledAt, t(13, 30));
+      await c.moveWake(id, b, t(13, 55));
+      expect((await ring()).scheduledAt, t(13, 25), reason: 'never late');
       expect(await c.checks(id), isEmpty, reason: 'never on a list');
       await c.setWake(id, b, 'Pendra Road', null);
       expect(await db.select(db.reminderTable).get(), isEmpty);

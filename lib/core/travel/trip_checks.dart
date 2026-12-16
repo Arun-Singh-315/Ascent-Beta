@@ -269,8 +269,15 @@ class TripCheckService {
       db.select(db.tripCheckTable)
         ..where((c) => c.key.equals('$_wake:$booking') & c.deletedAt.isNull());
 
-  Stream<bool> watchWake(String booking) =>
-      _wakeRow(booking).watchSingleOrNull().map((c) => c?.reminderId != null);
+  /// When it will ring, or null when it is off.
+  Stream<DateTime?> watchWake(String booking) =>
+      _wakeRow(booking).watchSingleOrNull().asyncMap((c) async {
+        if (c?.reminderId == null) return null;
+        final r = await (db.select(
+          db.reminderTable,
+        )..where((x) => x.id.equals(c!.reminderId!))).getSingleOrNull();
+        return r?.scheduledAt;
+      });
 
   /// An alarm half an hour before [arrives]. It is set by the clock first,
   /// so it rings even if the phone loses its location; [moveWake] keeps it
@@ -320,8 +327,9 @@ class TripCheckService {
     return made != null;
   }
 
-  /// Follows the train: a new arrival time moves the alarm, unless it is
-  /// within ten minutes of what is set or has already rung.
+  /// Follows the train: a new arrival time moves the alarm, unless it has
+  /// already rung. Later by less than ten minutes is left alone; earlier
+  /// never is.
   Future<void> moveWake(String trip, String booking, DateTime arrives) async {
     final row = await _wakeRow(booking).getSingleOrNull();
     if (row?.reminderId == null) return;
@@ -330,7 +338,8 @@ class TripCheckService {
     )..where((x) => x.id.equals(row!.reminderId!))).getSingleOrNull();
     if (r == null || !r.scheduledAt.isAfter(clock())) return;
     final want = arrives.subtract(const Duration(minutes: 30));
-    if (want.difference(r.scheduledAt).inMinutes.abs() < 10) return;
+    final move = want.difference(r.scheduledAt).inMinutes;
+    if (move > -2 && move < 10) return;
     await setWake(trip, booking, row!.title, arrives);
   }
 
@@ -368,7 +377,7 @@ final tripChecksProvider = StreamProvider.autoDispose
       yield* s.watch(id);
     });
 
-final tripWakeProvider = StreamProvider.autoDispose.family<bool, String>(
+final tripWakeProvider = StreamProvider.autoDispose.family<DateTime?, String>(
   (ref, booking) => ref.watch(tripCheckServiceProvider).watchWake(booking),
 );
 
