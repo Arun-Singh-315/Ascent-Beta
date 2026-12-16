@@ -49,7 +49,11 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        intent?.let { setIntent(SharedFiles.safe(this, it)) }
+        intent?.let {
+            // A window Android rebuilds has handled its share already.
+            val again = savedInstanceState != null && SharedFiles.isShare(it)
+            setIntent(if (again) SharedFiles.plain(this) else SharedFiles.safe(this, it))
+        }
         routeHealthRationale(intent)
         super.onCreate(savedInstanceState)
     }
@@ -203,6 +207,7 @@ class MainActivity : FlutterFragmentActivity() {
                 when (call.method) {
                     "view" -> result.success(OpenApps.view(this, call.argument<String>("uri")!!, call.argument<String>("package")))
                     "launch" -> result.success(OpenApps.launch(this, call.argument<String>("package")!!))
+                    "sharesReady" -> { result.success(null); SharedFiles.ready()?.let { onNewIntent(it) } }
                     "chat" -> result.success(OpenApps.chat(this, call.argument<String>("phone")!!))
                     else -> result.notImplemented()
                 }
@@ -389,6 +394,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
     override fun onNewIntent(raw: Intent) {
         val intent = SharedFiles.safe(this, raw)
+        if (SharedFiles.hold(intent)) { super.onNewIntent(SharedFiles.plain(this)); return }
         super.onNewIntent(intent)
         setIntent(intent)
         routeHealthRationale(intent)

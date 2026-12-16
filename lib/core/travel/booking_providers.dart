@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/app_database.dart';
+import '../notifications/notification_service.dart';
+import '../notifications/reminder_alert_sync.dart';
 import '../providers/database_provider.dart';
 import '../providers/local_day_provider.dart';
 import '../providers/settings_provider.dart';
@@ -57,6 +59,26 @@ final nextBookingProvider = FutureProvider<BookingView?>((ref) {
   ref.watch(bookingChangesProvider);
   return ref.watch(bookingServiceProvider).next();
 });
+
+/// Whether the phone lets Ascent ring, and the question that asks for it.
+final travelAlertsAllowedProvider = Provider<Future<bool> Function()>(
+  (ref) => NotificationService.instance.areNotificationsEnabled,
+);
+final travelAskAlertsProvider = Provider<Future<bool> Function()>(
+  (ref) => () async {
+    final ok = await NotificationService.instance.requestPermissions();
+    // Reminders saved while it was off can ring now.
+    if (ok) {
+      await ReminderAlertSync.device(
+        ref.read(databaseProvider),
+      ).sync(onlyPending: true);
+    }
+    return ok;
+  },
+);
+final travelAlertsOnProvider = FutureProvider.autoDispose<bool>(
+  (ref) => ref.watch(travelAlertsAllowedProvider)(),
+);
 
 /// True from a day before a booking leaves until the trip is over: Travel
 /// then comes first on Home.

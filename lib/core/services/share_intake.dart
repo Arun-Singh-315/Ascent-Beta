@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
@@ -43,6 +44,10 @@ class ShareIntake {
     } catch (e) {
       debugPrint('Share intake unavailable: $e');
     }
+    // One that came while the app was starting is handed over now.
+    try {
+      await const MethodChannel('ascent/open').invokeMethod('sharesReady');
+    } catch (_) {}
   }
 
   /// What a share holds for Travel: its photos and PDFs, and its text when

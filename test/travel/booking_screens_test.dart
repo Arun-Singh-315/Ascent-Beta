@@ -104,8 +104,10 @@ void main() {
   late _Apps apps;
   late BookingService service;
   late GoRouter router;
+  var canRing = true;
 
   setUp(() async {
+    canRing = true;
     db = AppDatabase.forTesting(NativeDatabase.memory());
     SharedPreferences.setMockInitialValues({});
     source = _Source();
@@ -120,6 +122,8 @@ void main() {
         ticketSourceProvider.overrideWithValue(source),
         nearbyFinderProvider.overrideWithValue(nearby),
         openAppsProvider.overrideWithValue(apps),
+        travelAlertsAllowedProvider.overrideWithValue(() async => canRing),
+        travelAskAlertsProvider.overrideWithValue(() async => canRing),
       ],
     );
     service = BookingService(db);
@@ -387,6 +391,24 @@ void main() {
     await flush(t);
     expect(sub.read(), isTrue);
     sub.close();
+    await done(t);
+  });
+
+  testWidgets('a reminder that can’t ring says so, until it can', (t) async {
+    canRing = false;
+    source.copied = sms();
+    await open(t, '/travel/add-booking');
+    await tap(t, 'ticket_paste');
+    await tap(t, 'ticket_check');
+    await tap(t, 'ticket_save');
+    expect(find.textContaining('it can’t ring yet'), findsOneWidget);
+    final b = (await all(t)).single;
+    await open(t, '/travel/booking?id=${b.id}');
+    expect(find.textContaining('Tap to allow'), findsOneWidget);
+    canRing = true;
+    await tap(t, 'booking_remind');
+    expect(find.textContaining('Tap to allow'), findsNothing);
+    expect((await all(t)).single.row.reminderId, isNotNull);
     await done(t);
   });
 

@@ -141,6 +141,10 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
     final p = context.travel;
     final r = b.row;
     final now = DateTime.now();
+    // Set, but the phone won't let it ring.
+    final silent =
+        r.reminderId != null &&
+        ref.watch(travelAlertsOnProvider).value == false;
     final count = bookingCountdown(b, now);
     final stay = b.kind == BookingKind.stay;
     final seats = b.seats.where((s) => BookingView.seatOf(s).label != null);
@@ -375,15 +379,33 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
                 tone: TravelTone.sky,
               ),
               title: 'Remind me',
-              sub: switch (BookingService.remindAt(r, now)) {
-                final at? =>
-                  '${bookingDay(at)}, ${bookingTime(at, BookingKind.stay)}',
-                _ => 'Already rung',
+              sub: silent
+                  ? 'Notifications are off, so it can’t ring. Tap to allow.'
+                  : switch (BookingService.remindAt(r, now)) {
+                      final at? =>
+                        '${bookingDay(at)}, ${bookingTime(at, BookingKind.stay)}',
+                      _ => 'Already rung',
+                    },
+              end: TravelTick(r.reminderId != null && !silent),
+              onTap: () async {
+                final turnOn = r.reminderId == null || silent;
+                if (r.reminderId == null || !silent) {
+                  await ref
+                      .read(bookingServiceProvider)
+                      .setReminder(b.id, on: turnOn);
+                }
+                if (!turnOn) return;
+                final ok = await ref.read(travelAskAlertsProvider)();
+                ref.invalidate(travelAlertsOnProvider);
+                if (!ok && context.mounted) {
+                  AscentSnackBar.show(
+                    context,
+                    message:
+                        'Allow notifications for Ascent in your phone’s '
+                        'settings, then it can ring.',
+                  );
+                }
               },
-              end: TravelTick(r.reminderId != null),
-              onTap: () => ref
-                  .read(bookingServiceProvider)
-                  .setReminder(b.id, on: r.reminderId == null),
             ),
         if (r.note != null)
           TravelRow(

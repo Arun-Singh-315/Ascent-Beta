@@ -366,6 +366,12 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       if (widget.bookingId != null && !_remind) {
         await s.setReminder(r.id, on: false);
       }
+      if (_remind && !await ref.read(travelAskAlertsProvider)() && mounted) {
+        AscentSnackBar.show(
+          context,
+          message: 'Saved. Notifications are off, so it can’t ring yet.',
+        );
+      }
       if (!mounted) return;
       _lastTrip = r.tripId;
       if (widget.bookingId != null) {

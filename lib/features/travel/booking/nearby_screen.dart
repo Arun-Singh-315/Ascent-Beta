@@ -269,11 +269,8 @@ class NearbyMap extends CustomPainter {
     double r(int m) =>
         (math.log(1 + m / 120) / math.log(1 + 10000 / 120)).clamp(0.0, 1.0) *
         reach;
-    for (final (m, label) in const [
-      (500, '500 m'),
-      (2000, '2 km'),
-      (8000, '8 km'),
-    ]) {
+    const rings = [(500, '500 m'), (2000, '2 km'), (8000, '8 km')];
+    for (final (m, _) in rings) {
       canvas.drawCircle(
         c,
         r(m),
@@ -282,18 +279,23 @@ class NearbyMap extends CustomPainter {
           ..color = p.leafInk.withValues(alpha: .2)
           ..strokeWidth = 1.3,
       );
-      _text(canvas, label, c + Offset(0, r(m) - 1), p.soft, 11, center: true);
     }
     final taken = <Rect>[Rect.fromCircle(center: c, radius: 17)];
+    // Places side by side share one dot, named after the first.
+    final pins = <(NearbyPlace, Offset)>[];
     for (final x in places) {
       final dy = x.lat - at.lat;
       final dx = (x.lon - at.lon) * math.cos(at.lat * math.pi / 180);
       final len = math.max(math.sqrt(dx * dx + dy * dy), 1e-9);
       final pos = c + Offset(dx / len, -dy / len) * math.max(r(x.meters), 24.0);
+      if (pins.any((o) => (o.$2 - pos).distance < 16)) continue;
+      pins.add((x, pos));
+      taken.add(Rect.fromCircle(center: pos, radius: 9));
+    }
+    for (final (x, pos) in pins) {
       canvas
         ..drawCircle(pos, 9, Paint()..color = p.card)
         ..drawCircle(pos, 6.5, Paint()..color = p.honey);
-      taken.add(Rect.fromCircle(center: pos, radius: 9));
       final t = _layout(x.name, p.ink, 12.5, size.width * .42);
       // Whichever side has room and covers nothing.
       for (final o in [
@@ -310,6 +312,19 @@ class NearbyMap extends CustomPainter {
             taken.any((k) => k.overlaps(box))) {
           continue;
         }
+        t.paint(canvas, o);
+        taken.add(box);
+        break;
+      }
+    }
+    for (final (m, label) in rings) {
+      final t = _layout(label, p.soft, 11, 200);
+      for (final o in [
+        c + Offset(-t.width / 2, r(m) - 1),
+        c + Offset(-t.width / 2, -r(m) - t.height + 1),
+      ]) {
+        final box = o & t.size;
+        if (taken.any((k) => k.overlaps(box))) continue;
         t.paint(canvas, o);
         taken.add(box);
         break;
@@ -343,18 +358,6 @@ class NearbyMap extends CustomPainter {
         ellipsis: '…',
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: max);
-
-  static void _text(
-    Canvas canvas,
-    String s,
-    Offset at,
-    Color color,
-    double size, {
-    bool center = false,
-  }) {
-    final t = _layout(s, color, size, 200);
-    t.paint(canvas, center ? at - Offset(t.width / 2, 0) : at);
-  }
 
   @override
   bool shouldRepaint(NearbyMap old) =>

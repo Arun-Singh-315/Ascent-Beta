@@ -31,6 +31,26 @@ class ShareActivity : Activity() {
 }
 
 object SharedFiles {
+    /// Whether the app is listening for shares yet, and the one that came
+    /// while it was still starting.
+    private var listening = false
+    private var waiting: Intent? = null
+
+    fun isShare(intent: Intent) =
+        intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
+
+    /// Keeps [intent] until [ready] when the app can't take it yet.
+    fun hold(intent: Intent): Boolean {
+        if (listening || !isShare(intent)) return false
+        waiting = intent
+        return true
+    }
+
+    fun ready(): Intent? {
+        listening = true
+        return waiting.also { waiting = null }
+    }
+
     private const val MAX_FILES = 12
     private const val MAX_BYTES = 12L * 1024 * 1024
 
@@ -63,16 +83,18 @@ object SharedFiles {
     /// What Ascent's main screen may open with: a share only from
     /// [ShareActivity], and only once (not again from recents).
     fun safe(context: Context, intent: Intent): Intent {
-        if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return intent
+        if (!isShare(intent)) return intent
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return plain(context)
         val own = File(context.cacheDir, "shared").canonicalPath + File.separator
         val ok = try {
-            streams(intent).all { it.scheme == "file" && File(it.path.orEmpty()).canonicalPath.startsWith(own) }
+            // Android can replay an old share with nothing left in it.
+            val from = streams(intent)
+            (from.isNotEmpty() || !intent.getStringExtra(Intent.EXTRA_TEXT).isNullOrBlank()) && from.all { it.scheme == "file" && File(it.path.orEmpty()).canonicalPath.startsWith(own) }
         } catch (_: Exception) { false }
         return if (ok) intent else plain(context)
     }
 
-    private fun plain(context: Context) =
+    fun plain(context: Context) =
         Intent(Intent.ACTION_MAIN).setClass(context, MainActivity::class.java).addCategory(Intent.CATEGORY_LAUNCHER)
 
     @Suppress("DEPRECATION")
