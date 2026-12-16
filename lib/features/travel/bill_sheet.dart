@@ -222,6 +222,7 @@ class _BillSheetState extends ConsumerState<BillSheet> {
     });
     final travel = ref.read(travelServiceProvider);
     final old = widget.editing;
+    final mine = trip == null || (_paidBy ?? trip.me?.id) == trip.me?.id;
     try {
       final id = await travel.addBill(
         id: old?.id,
@@ -253,7 +254,9 @@ class _BillSheetState extends ConsumerState<BillSheet> {
       } else {
         AscentSnackBar.undo(
           root,
-          message: 'Bill added: ${rupees(amount)}',
+          message: mine
+              ? 'Bill added: ${rupees(amount)}. It’s in Money too'
+              : 'Bill added: ${rupees(amount)}',
           onUndo: () => travel.deleteBill(id),
         );
       }
