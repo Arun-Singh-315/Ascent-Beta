@@ -519,4 +519,14 @@ Total fare: Rs. 1,840''');
     ], tilt: tilt);
     expect(rows, 'ARUN  28 M  S4 33\nRAVI  29 M  S4 34');
   });
+
+  test('a railway SMS for one person keeps the name', () {
+    final d = const TicketParser().parse(
+      'PNR:7651239870,TRN:12191,DOJ:16-12-26,SL,JBP-NDLS,DP:15:33,ARUN,B2 14,'
+      'FARE:900',
+      now: DateTime(2026, 12, 16, 10),
+    );
+    expect(d.seats.single.name, 'Arun');
+    expect(d.seats.single.seat, '14');
+  });
 }

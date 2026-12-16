@@ -624,7 +624,12 @@ class TicketParser {
       }
     }
     // An SMS names the first passenger: "RAVI KUMAR+3".
-    final who = RegExp(r'\b([A-Z][A-Z .]{2,28}?)\s*\+\s*\d').firstMatch(t);
+    final who =
+        RegExp(r'\b([A-Z][A-Z .]{2,28}?)\s*\+\s*\d').firstMatch(t) ??
+        // Alone: the name comes right after the departure time.
+        RegExp(
+          r'\bDP:\s*\d{1,2}:\d{2}\s*,\s*([A-Z][A-Z .]{2,28}?)\s*,',
+        ).firstMatch(t);
     if (who != null && out.isNotEmpty) {
       out[0] = out[0].copyWith(name: _nice(who.group(1)!));
     }

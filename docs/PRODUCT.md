@@ -108,6 +108,19 @@ All payments, Water history and History open on three numbers, then groups by ti
 - Board view lets thoughts be dragged and grouped with spring physics; list view for quick scanning; search across all spaces.
 - Opening a thought uses a Hero expand into the detail sheet.
 
+### 5.3a Travel — tickets and bookings (design v5, 16 Dec 2026)
+
+Screens in `lib/features/travel/booking/`, data in `BookingService` (`lib/core/travel/`). The other stages of the approved design (plan a trip, get ready, live trip, money and story) are built on top of this.
+
+- **Hand over, don't type.** A ticket comes in as a photo, a PDF (a locked one asks for its password on Android 15 and later), an SMS copied or shared, a share from any app, one typed line or a form. It is read on the phone by `TicketReader` and `TicketParser`; nothing is uploaded.
+- **Check once.** "Is this right?" shows what was read. It asks only when it must: which of two amounts is right, and **Which one is you?** when no name on the ticket is known (remembered after that, so bills are never split with yourself twice). The same PNR from any file updates the booking and never adds its bill again.
+- **The trip builds itself.** Bookings join the trip on their dates or start one. A trip named after a station takes the town of the stay once a room is added; a name the user chose is kept. Gaps show between the bookings: a ride from the station, a night without a room, the way home.
+- **One booking, one page.** Coach and seats large, PNR with copy, the original ticket, the ID in Vault, a reminder, Maps and call. Opens with no signal. Delete takes the bill and reminder too, with Undo.
+- **Reminders are honest.** 2 hours before a train or bus. If notifications are off, the booking says it can't ring and one tap asks again. Tapping the alert opens the ticket.
+- **What's nearby** uses Wikipedia and Wikidata (no key, no account), saved for offline use. Food, medicine and ATMs open Maps.
+- **Home.** Travel comes first from a day before a booking leaves until the trip ends; a hidden Travel card stays hidden. Bookings also show in Your days, and Buddy knows them (never the PNR or phone number).
+- **Sharing in** goes through `ShareActivity` and `SharedFiles` (Android): files are copied while the other app allows it, and a share that arrives while Ascent is starting waits for it.
+
 ### 5.4 Buddy and the quick-commands chat
 
 Buddy (`BuddyScreen`, §3.1 exception for its look) is the centre tab. The rules below describe the quick-commands chat it opens.

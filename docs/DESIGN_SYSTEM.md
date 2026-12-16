@@ -8,7 +8,7 @@ The look is **iOS system design**: grouped backgrounds, clean white/graphite car
 
 ### 3.1 Color roles: one palette, Calm Blue
 
-Ascent has **exactly one palette, Calm Blue** (`lib/app/theme/calm_blue_palette.dart`), mirrored for light and dark. There are no theme presets. Never add a second palette, a preset picker or per-screen colour overrides (`Theme(data: …)` wrappers that swap colours). Widgets only ever use roles. **One approved exception (the user's call, Dec 2026): Buddy.** Its pages wear `BuddyLook` (`lib/features/buddy/buddy_look.dart`), which swaps the same roles for the sky `BuddyPalette` (`lib/app/theme/buddy_palette.dart`: a muted, matte sky → mint → peach wash by day and deep navy by night, with no shine, gloss or glow; see-through cards, a friendly blue for actions, and a clear 1 px border on every card, chip, pill and reply so nothing looks loose; no purple) so Buddy feels like its own place; meaning colours (success, warning, danger) stay Calm Blue's. No other screen gets a look of its own. When a palette, preset or theme variant is retired, delete its files, enum values, providers, pickers, tests and docs in the same change.
+Ascent has **one palette, Calm Blue** (Travel is the exception, §3.1c) (`lib/app/theme/calm_blue_palette.dart`), mirrored for light and dark. There are no theme presets. Never add a second palette, a preset picker or per-screen colour overrides (`Theme(data: …)` wrappers that swap colours). Widgets only ever use roles. **One approved exception (the user's call, Dec 2026): Buddy.** Its pages wear `BuddyLook` (`lib/features/buddy/buddy_look.dart`), which swaps the same roles for the sky `BuddyPalette` (`lib/app/theme/buddy_palette.dart`: a muted, matte sky → mint → peach wash by day and deep navy by night, with no shine, gloss or glow; see-through cards, a friendly blue for actions, and a clear 1 px border on every card, chip, pill and reply so nothing looks loose; no purple) so Buddy feels like its own place; meaning colours (success, warning, danger) stay Calm Blue's. No other screen gets a look of its own. When a palette, preset or theme variant is retired, delete its files, enum values, providers, pickers, tests and docs in the same change.
 
 Widgets read colours from `context.tokens` (`AscentTokens`, `lib/app/theme/ascent_tokens.dart`), which also holds the pillar kinds (think, commit, care, water, money) and the Home zone tints. Dark mode is a neutral charcoal, designed on its own rather than inverted navy.
 
@@ -39,6 +39,10 @@ Plan = `action`, Think `#2F8F8A` teal (no purple anywhere; the user dislikes it)
 Rules: one filled `action` button per screen region. Color carries meaning; it is never decoration. No 2 px outlines; all borders are 1 px `separator`.
 
 **Logo: "Sunrise peak" (the user's call, Dec 2026).** A bright dawn tile (sky → mint → peach, never black or navy), a small first step, a bold `action`-blue peak and the sun rising behind the summit. One drawing everywhere: `scripts/draw_logo.py` makes the launcher icons (Android adaptive and iOS, via `flutter_launcher_icons`) and `assets/images/logo.*`; `AscentMarkPainter` paints the same mark in the app. The launch background is the light `#D7EAF6`.
+
+### 3.1c Travel has its own palette (design v5, 16 Dec 2026)
+
+The one exception to "one palette". The new Travel pages read `context.travel` (`TravelPalette`, `lib/app/theme/travel_palette.dart`, light and dark) and are built from `lib/features/travel/booking/travel_look.dart` (`TravelPage`, `TravelButton`, `TravelChip`, `TravelRow`, `TravelNote`, `TravelIcon`). Each colour means one thing: **leaf** is do or done, **honey** is chosen or still to fill, **clay** is urgent or owed, **sky** is moving (trains, flights). Balanced, never one colour only, no purple. Photos carry the page where there are some; words on a photo sit on `PhotoGlass`.
 
 ### 3.1a Page background (Dec 2026)
 
