@@ -783,7 +783,32 @@ class TicketParser {
 
   // ── Stay ───────────────────────────────────────────────────────────────
 
-  TicketDraft _stay(String t, DateTime now, bool typed) {
+  /// A voucher sent as one long line (an SMS, a forwarded message), opened
+  /// back into lines at the labels vouchers use.
+  static String _unrolled(String t) => t.trim().contains('\n') || t.length < 60
+      ? t
+      : t
+            .replaceAllMapped(
+              _r(
+                r'[,;]?\s+(?=(?:booking|reservation|confirmation|voucher) (?:id|no|number|ref)\b|(?:hotel |property )?address\b|check[ -]?(?:in|out)\b|phone\b|contact\b|mobile\b|guest(?: name)?\b|total\b|amount\b|paid\b|\d{1,2} (?:rooms?|nights?|adults?)\b|(?:near|opp|opposite)\b)',
+              ),
+              (_) => '\n',
+            )
+            .replaceAllMapped(
+              _r(
+                r'((?:confirmed|confirmation|booked|voucher)[.!,:]?)\s+(?=\S)',
+              ),
+              (m) => '${m[1]}\n',
+            )
+            .replaceAllMapped(
+              _r(
+                r'((?:booking|reservation|confirmation|voucher) (?:id|no|number|ref))\.?\s+(?=[A-Z0-9-]*\d)',
+              ),
+              (m) => '${m[1]}: ',
+            );
+
+  TicketDraft _stay(String said, DateTime now, bool typed) {
+    final t = typed ? said : _unrolled(said);
     final dates = _dates(t, now);
     var start = _labelledDate(t, r'check[ -]?in\b(?: date)?', now);
     var end = _labelledDate(t, r'check[ -]?out\b(?: date)?', now);
@@ -873,11 +898,17 @@ class TicketParser {
         break;
       }
     }
-    final address = _first(
+    var address = _first(
       t,
       r'^\s*(?:hotel |property )?(?:address|location)\s*:?\s*\n?\s*([^\n]{8,140}(?:\n(?=[^\n:]*\b\d{6}\b)[^\n]{4,80})?)',
       multi: true,
     )?.replaceAll('\n', ' ');
+    // No label: the line that ends in a PIN code.
+    address ??= _first(
+      t,
+      r'^\s*([^\n:]{6,130},[^\n:]{2,60}\b\d{6})\b\s*$',
+      multi: true,
+    );
     final rooms =
         _first(t, r'\b(\d{1,2}\s*(?:x\s*)?(?:rooms?)\b)') ??
         _first(t, r'\brooms?\s*:\s*(\d{1,2})\b');
