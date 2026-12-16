@@ -557,6 +557,11 @@ class TravelService {
       )..where((x) => x.tripId.equals(id) & x.deletedAt.isNull())).write(
         TripStopTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
       );
+      await (db.update(
+        db.tripPlanTable,
+      )..where((x) => x.id.equals(id) & x.deletedAt.isNull())).write(
+        TripPlanTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+      );
     });
     return now;
   }

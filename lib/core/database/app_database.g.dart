@@ -37728,6 +37728,41 @@ class $TripStopTableTable extends TripStopTable
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _startMinMeta = const VerificationMeta(
+    'startMin',
+  );
+  @override
+  late final GeneratedColumn<int> startMin = GeneratedColumn<int>(
+    'start_min',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _minutesMeta = const VerificationMeta(
+    'minutes',
+  );
+  @override
+  late final GeneratedColumn<int> minutes = GeneratedColumn<int>(
+    'minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mustMeta = const VerificationMeta('must');
+  @override
+  late final GeneratedColumn<bool> must = GeneratedColumn<bool>(
+    'must',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("must" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _doneAtMeta = const VerificationMeta('doneAt');
   @override
   late final GeneratedColumn<DateTime> doneAt = GeneratedColumn<DateTime>(
@@ -37781,6 +37816,9 @@ class $TripStopTableTable extends TripStopTable
     lon,
     day,
     position,
+    startMin,
+    minutes,
+    must,
     doneAt,
     createdAt,
     updatedAt,
@@ -37853,6 +37891,24 @@ class $TripStopTableTable extends TripStopTable
       context.handle(
         _positionMeta,
         position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
+    if (data.containsKey('start_min')) {
+      context.handle(
+        _startMinMeta,
+        startMin.isAcceptableOrUnknown(data['start_min']!, _startMinMeta),
+      );
+    }
+    if (data.containsKey('minutes')) {
+      context.handle(
+        _minutesMeta,
+        minutes.isAcceptableOrUnknown(data['minutes']!, _minutesMeta),
+      );
+    }
+    if (data.containsKey('must')) {
+      context.handle(
+        _mustMeta,
+        must.isAcceptableOrUnknown(data['must']!, _mustMeta),
       );
     }
     if (data.containsKey('done_at')) {
@@ -37928,6 +37984,18 @@ class $TripStopTableTable extends TripStopTable
         DriftSqlType.int,
         data['${effectivePrefix}position'],
       )!,
+      startMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_min'],
+      ),
+      minutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minutes'],
+      ),
+      must: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}must'],
+      )!,
       doneAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}done_at'],
@@ -37963,6 +38031,13 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
   final double? lon;
   final DateTime? day;
   final int position;
+
+  /// Planned start in minutes after midnight, and how long to give it.
+  final int? startMin;
+  final int? minutes;
+
+  /// Asked for by name, so planning again never drops it.
+  final bool must;
   final DateTime? doneAt;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -37977,6 +38052,9 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
     this.lon,
     this.day,
     required this.position,
+    this.startMin,
+    this.minutes,
+    required this.must,
     this.doneAt,
     required this.createdAt,
     required this.updatedAt,
@@ -38004,6 +38082,13 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
       map['day'] = Variable<DateTime>(day);
     }
     map['position'] = Variable<int>(position);
+    if (!nullToAbsent || startMin != null) {
+      map['start_min'] = Variable<int>(startMin);
+    }
+    if (!nullToAbsent || minutes != null) {
+      map['minutes'] = Variable<int>(minutes);
+    }
+    map['must'] = Variable<bool>(must);
     if (!nullToAbsent || doneAt != null) {
       map['done_at'] = Variable<DateTime>(doneAt);
     }
@@ -38030,6 +38115,13 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
       lon: lon == null && nullToAbsent ? const Value.absent() : Value(lon),
       day: day == null && nullToAbsent ? const Value.absent() : Value(day),
       position: Value(position),
+      startMin: startMin == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startMin),
+      minutes: minutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(minutes),
+      must: Value(must),
       doneAt: doneAt == null && nullToAbsent
           ? const Value.absent()
           : Value(doneAt),
@@ -38056,6 +38148,9 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
       lon: serializer.fromJson<double?>(json['lon']),
       day: serializer.fromJson<DateTime?>(json['day']),
       position: serializer.fromJson<int>(json['position']),
+      startMin: serializer.fromJson<int?>(json['startMin']),
+      minutes: serializer.fromJson<int?>(json['minutes']),
+      must: serializer.fromJson<bool>(json['must']),
       doneAt: serializer.fromJson<DateTime?>(json['doneAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -38075,6 +38170,9 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
       'lon': serializer.toJson<double?>(lon),
       'day': serializer.toJson<DateTime?>(day),
       'position': serializer.toJson<int>(position),
+      'startMin': serializer.toJson<int?>(startMin),
+      'minutes': serializer.toJson<int?>(minutes),
+      'must': serializer.toJson<bool>(must),
       'doneAt': serializer.toJson<DateTime?>(doneAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -38092,6 +38190,9 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
     Value<double?> lon = const Value.absent(),
     Value<DateTime?> day = const Value.absent(),
     int? position,
+    Value<int?> startMin = const Value.absent(),
+    Value<int?> minutes = const Value.absent(),
+    bool? must,
     Value<DateTime?> doneAt = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -38106,6 +38207,9 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
     lon: lon.present ? lon.value : this.lon,
     day: day.present ? day.value : this.day,
     position: position ?? this.position,
+    startMin: startMin.present ? startMin.value : this.startMin,
+    minutes: minutes.present ? minutes.value : this.minutes,
+    must: must ?? this.must,
     doneAt: doneAt.present ? doneAt.value : this.doneAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -38122,6 +38226,9 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
       lon: data.lon.present ? data.lon.value : this.lon,
       day: data.day.present ? data.day.value : this.day,
       position: data.position.present ? data.position.value : this.position,
+      startMin: data.startMin.present ? data.startMin.value : this.startMin,
+      minutes: data.minutes.present ? data.minutes.value : this.minutes,
+      must: data.must.present ? data.must.value : this.must,
       doneAt: data.doneAt.present ? data.doneAt.value : this.doneAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -38141,6 +38248,9 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
           ..write('lon: $lon, ')
           ..write('day: $day, ')
           ..write('position: $position, ')
+          ..write('startMin: $startMin, ')
+          ..write('minutes: $minutes, ')
+          ..write('must: $must, ')
           ..write('doneAt: $doneAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -38160,6 +38270,9 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
     lon,
     day,
     position,
+    startMin,
+    minutes,
+    must,
     doneAt,
     createdAt,
     updatedAt,
@@ -38178,6 +38291,9 @@ class TripStopRow extends DataClass implements Insertable<TripStopRow> {
           other.lon == this.lon &&
           other.day == this.day &&
           other.position == this.position &&
+          other.startMin == this.startMin &&
+          other.minutes == this.minutes &&
+          other.must == this.must &&
           other.doneAt == this.doneAt &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -38194,6 +38310,9 @@ class TripStopTableCompanion extends UpdateCompanion<TripStopRow> {
   final Value<double?> lon;
   final Value<DateTime?> day;
   final Value<int> position;
+  final Value<int?> startMin;
+  final Value<int?> minutes;
+  final Value<bool> must;
   final Value<DateTime?> doneAt;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -38209,6 +38328,9 @@ class TripStopTableCompanion extends UpdateCompanion<TripStopRow> {
     this.lon = const Value.absent(),
     this.day = const Value.absent(),
     this.position = const Value.absent(),
+    this.startMin = const Value.absent(),
+    this.minutes = const Value.absent(),
+    this.must = const Value.absent(),
     this.doneAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -38225,6 +38347,9 @@ class TripStopTableCompanion extends UpdateCompanion<TripStopRow> {
     this.lon = const Value.absent(),
     this.day = const Value.absent(),
     this.position = const Value.absent(),
+    this.startMin = const Value.absent(),
+    this.minutes = const Value.absent(),
+    this.must = const Value.absent(),
     this.doneAt = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -38245,6 +38370,9 @@ class TripStopTableCompanion extends UpdateCompanion<TripStopRow> {
     Expression<double>? lon,
     Expression<DateTime>? day,
     Expression<int>? position,
+    Expression<int>? startMin,
+    Expression<int>? minutes,
+    Expression<bool>? must,
     Expression<DateTime>? doneAt,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -38261,6 +38389,9 @@ class TripStopTableCompanion extends UpdateCompanion<TripStopRow> {
       if (lon != null) 'lon': lon,
       if (day != null) 'day': day,
       if (position != null) 'position': position,
+      if (startMin != null) 'start_min': startMin,
+      if (minutes != null) 'minutes': minutes,
+      if (must != null) 'must': must,
       if (doneAt != null) 'done_at': doneAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -38279,6 +38410,9 @@ class TripStopTableCompanion extends UpdateCompanion<TripStopRow> {
     Value<double?>? lon,
     Value<DateTime?>? day,
     Value<int>? position,
+    Value<int?>? startMin,
+    Value<int?>? minutes,
+    Value<bool>? must,
     Value<DateTime?>? doneAt,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -38295,6 +38429,9 @@ class TripStopTableCompanion extends UpdateCompanion<TripStopRow> {
       lon: lon ?? this.lon,
       day: day ?? this.day,
       position: position ?? this.position,
+      startMin: startMin ?? this.startMin,
+      minutes: minutes ?? this.minutes,
+      must: must ?? this.must,
       doneAt: doneAt ?? this.doneAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -38333,6 +38470,15 @@ class TripStopTableCompanion extends UpdateCompanion<TripStopRow> {
     if (position.present) {
       map['position'] = Variable<int>(position.value);
     }
+    if (startMin.present) {
+      map['start_min'] = Variable<int>(startMin.value);
+    }
+    if (minutes.present) {
+      map['minutes'] = Variable<int>(minutes.value);
+    }
+    if (must.present) {
+      map['must'] = Variable<bool>(must.value);
+    }
     if (doneAt.present) {
       map['done_at'] = Variable<DateTime>(doneAt.value);
     }
@@ -38363,7 +38509,904 @@ class TripStopTableCompanion extends UpdateCompanion<TripStopRow> {
           ..write('lon: $lon, ')
           ..write('day: $day, ')
           ..write('position: $position, ')
+          ..write('startMin: $startMin, ')
+          ..write('minutes: $minutes, ')
+          ..write('must: $must, ')
           ..write('doneAt: $doneAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TripPlanTableTable extends TripPlanTable
+    with TableInfo<$TripPlanTableTable, TripPlanRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TripPlanTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _placeMeta = const VerificationMeta('place');
+  @override
+  late final GeneratedColumn<String> place = GeneratedColumn<String>(
+    'place',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _regionMeta = const VerificationMeta('region');
+  @override
+  late final GeneratedColumn<String> region = GeneratedColumn<String>(
+    'region',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _photoMeta = const VerificationMeta('photo');
+  @override
+  late final GeneratedColumn<String> photo = GeneratedColumn<String>(
+    'photo',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _latMeta = const VerificationMeta('lat');
+  @override
+  late final GeneratedColumn<double> lat = GeneratedColumn<double>(
+    'lat',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lonMeta = const VerificationMeta('lon');
+  @override
+  late final GeneratedColumn<double> lon = GeneratedColumn<double>(
+    'lon',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fromPlaceMeta = const VerificationMeta(
+    'fromPlace',
+  );
+  @override
+  late final GeneratedColumn<String> fromPlace = GeneratedColumn<String>(
+    'from_place',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fromLatMeta = const VerificationMeta(
+    'fromLat',
+  );
+  @override
+  late final GeneratedColumn<double> fromLat = GeneratedColumn<double>(
+    'from_lat',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fromLonMeta = const VerificationMeta(
+    'fromLon',
+  );
+  @override
+  late final GeneratedColumn<double> fromLon = GeneratedColumn<double>(
+    'from_lon',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _wayMeta = const VerificationMeta('way');
+  @override
+  late final GeneratedColumn<String> way = GeneratedColumn<String>(
+    'way',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _paceMeta = const VerificationMeta('pace');
+  @override
+  late final GeneratedColumn<String> pace = GeneratedColumn<String>(
+    'pace',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('slow'),
+  );
+  static const VerificationMeta _ownStayMeta = const VerificationMeta(
+    'ownStay',
+  );
+  @override
+  late final GeneratedColumn<bool> ownStay = GeneratedColumn<bool>(
+    'own_stay',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("own_stay" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _factsMeta = const VerificationMeta('facts');
+  @override
+  late final GeneratedColumn<String> facts = GeneratedColumn<String>(
+    'facts',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    place,
+    region,
+    photo,
+    lat,
+    lon,
+    fromPlace,
+    fromLat,
+    fromLon,
+    way,
+    pace,
+    ownStay,
+    facts,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'trip_plans';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TripPlanRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('place')) {
+      context.handle(
+        _placeMeta,
+        place.isAcceptableOrUnknown(data['place']!, _placeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_placeMeta);
+    }
+    if (data.containsKey('region')) {
+      context.handle(
+        _regionMeta,
+        region.isAcceptableOrUnknown(data['region']!, _regionMeta),
+      );
+    }
+    if (data.containsKey('photo')) {
+      context.handle(
+        _photoMeta,
+        photo.isAcceptableOrUnknown(data['photo']!, _photoMeta),
+      );
+    }
+    if (data.containsKey('lat')) {
+      context.handle(
+        _latMeta,
+        lat.isAcceptableOrUnknown(data['lat']!, _latMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_latMeta);
+    }
+    if (data.containsKey('lon')) {
+      context.handle(
+        _lonMeta,
+        lon.isAcceptableOrUnknown(data['lon']!, _lonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lonMeta);
+    }
+    if (data.containsKey('from_place')) {
+      context.handle(
+        _fromPlaceMeta,
+        fromPlace.isAcceptableOrUnknown(data['from_place']!, _fromPlaceMeta),
+      );
+    }
+    if (data.containsKey('from_lat')) {
+      context.handle(
+        _fromLatMeta,
+        fromLat.isAcceptableOrUnknown(data['from_lat']!, _fromLatMeta),
+      );
+    }
+    if (data.containsKey('from_lon')) {
+      context.handle(
+        _fromLonMeta,
+        fromLon.isAcceptableOrUnknown(data['from_lon']!, _fromLonMeta),
+      );
+    }
+    if (data.containsKey('way')) {
+      context.handle(
+        _wayMeta,
+        way.isAcceptableOrUnknown(data['way']!, _wayMeta),
+      );
+    }
+    if (data.containsKey('pace')) {
+      context.handle(
+        _paceMeta,
+        pace.isAcceptableOrUnknown(data['pace']!, _paceMeta),
+      );
+    }
+    if (data.containsKey('own_stay')) {
+      context.handle(
+        _ownStayMeta,
+        ownStay.isAcceptableOrUnknown(data['own_stay']!, _ownStayMeta),
+      );
+    }
+    if (data.containsKey('facts')) {
+      context.handle(
+        _factsMeta,
+        facts.isAcceptableOrUnknown(data['facts']!, _factsMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TripPlanRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TripPlanRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      place: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}place'],
+      )!,
+      region: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}region'],
+      ),
+      photo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo'],
+      ),
+      lat: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lat'],
+      )!,
+      lon: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lon'],
+      )!,
+      fromPlace: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}from_place'],
+      ),
+      fromLat: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}from_lat'],
+      ),
+      fromLon: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}from_lon'],
+      ),
+      way: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}way'],
+      ),
+      pace: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pace'],
+      )!,
+      ownStay: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}own_stay'],
+      )!,
+      facts: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}facts'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $TripPlanTableTable createAlias(String alias) {
+    return $TripPlanTableTable(attachedDatabase, alias);
+  }
+}
+
+class TripPlanRow extends DataClass implements Insertable<TripPlanRow> {
+  /// The trip's own id: one plan for each trip.
+  final String id;
+  final String place;
+  final String? region;
+  final String? photo;
+  final double lat;
+  final double lon;
+  final String? fromPlace;
+  final double? fromLat;
+  final double? fromLon;
+
+  /// train, fly, bus or drive.
+  final String? way;
+
+  /// slow or full.
+  final String pace;
+
+  /// Staying somewhere of their own (home, a friend's, a tent).
+  final bool ownStay;
+
+  /// Weather, sun, road and what the place is (JSON).
+  final String? facts;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const TripPlanRow({
+    required this.id,
+    required this.place,
+    this.region,
+    this.photo,
+    required this.lat,
+    required this.lon,
+    this.fromPlace,
+    this.fromLat,
+    this.fromLon,
+    this.way,
+    required this.pace,
+    required this.ownStay,
+    this.facts,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['place'] = Variable<String>(place);
+    if (!nullToAbsent || region != null) {
+      map['region'] = Variable<String>(region);
+    }
+    if (!nullToAbsent || photo != null) {
+      map['photo'] = Variable<String>(photo);
+    }
+    map['lat'] = Variable<double>(lat);
+    map['lon'] = Variable<double>(lon);
+    if (!nullToAbsent || fromPlace != null) {
+      map['from_place'] = Variable<String>(fromPlace);
+    }
+    if (!nullToAbsent || fromLat != null) {
+      map['from_lat'] = Variable<double>(fromLat);
+    }
+    if (!nullToAbsent || fromLon != null) {
+      map['from_lon'] = Variable<double>(fromLon);
+    }
+    if (!nullToAbsent || way != null) {
+      map['way'] = Variable<String>(way);
+    }
+    map['pace'] = Variable<String>(pace);
+    map['own_stay'] = Variable<bool>(ownStay);
+    if (!nullToAbsent || facts != null) {
+      map['facts'] = Variable<String>(facts);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  TripPlanTableCompanion toCompanion(bool nullToAbsent) {
+    return TripPlanTableCompanion(
+      id: Value(id),
+      place: Value(place),
+      region: region == null && nullToAbsent
+          ? const Value.absent()
+          : Value(region),
+      photo: photo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photo),
+      lat: Value(lat),
+      lon: Value(lon),
+      fromPlace: fromPlace == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fromPlace),
+      fromLat: fromLat == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fromLat),
+      fromLon: fromLon == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fromLon),
+      way: way == null && nullToAbsent ? const Value.absent() : Value(way),
+      pace: Value(pace),
+      ownStay: Value(ownStay),
+      facts: facts == null && nullToAbsent
+          ? const Value.absent()
+          : Value(facts),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory TripPlanRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TripPlanRow(
+      id: serializer.fromJson<String>(json['id']),
+      place: serializer.fromJson<String>(json['place']),
+      region: serializer.fromJson<String?>(json['region']),
+      photo: serializer.fromJson<String?>(json['photo']),
+      lat: serializer.fromJson<double>(json['lat']),
+      lon: serializer.fromJson<double>(json['lon']),
+      fromPlace: serializer.fromJson<String?>(json['fromPlace']),
+      fromLat: serializer.fromJson<double?>(json['fromLat']),
+      fromLon: serializer.fromJson<double?>(json['fromLon']),
+      way: serializer.fromJson<String?>(json['way']),
+      pace: serializer.fromJson<String>(json['pace']),
+      ownStay: serializer.fromJson<bool>(json['ownStay']),
+      facts: serializer.fromJson<String?>(json['facts']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'place': serializer.toJson<String>(place),
+      'region': serializer.toJson<String?>(region),
+      'photo': serializer.toJson<String?>(photo),
+      'lat': serializer.toJson<double>(lat),
+      'lon': serializer.toJson<double>(lon),
+      'fromPlace': serializer.toJson<String?>(fromPlace),
+      'fromLat': serializer.toJson<double?>(fromLat),
+      'fromLon': serializer.toJson<double?>(fromLon),
+      'way': serializer.toJson<String?>(way),
+      'pace': serializer.toJson<String>(pace),
+      'ownStay': serializer.toJson<bool>(ownStay),
+      'facts': serializer.toJson<String?>(facts),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  TripPlanRow copyWith({
+    String? id,
+    String? place,
+    Value<String?> region = const Value.absent(),
+    Value<String?> photo = const Value.absent(),
+    double? lat,
+    double? lon,
+    Value<String?> fromPlace = const Value.absent(),
+    Value<double?> fromLat = const Value.absent(),
+    Value<double?> fromLon = const Value.absent(),
+    Value<String?> way = const Value.absent(),
+    String? pace,
+    bool? ownStay,
+    Value<String?> facts = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => TripPlanRow(
+    id: id ?? this.id,
+    place: place ?? this.place,
+    region: region.present ? region.value : this.region,
+    photo: photo.present ? photo.value : this.photo,
+    lat: lat ?? this.lat,
+    lon: lon ?? this.lon,
+    fromPlace: fromPlace.present ? fromPlace.value : this.fromPlace,
+    fromLat: fromLat.present ? fromLat.value : this.fromLat,
+    fromLon: fromLon.present ? fromLon.value : this.fromLon,
+    way: way.present ? way.value : this.way,
+    pace: pace ?? this.pace,
+    ownStay: ownStay ?? this.ownStay,
+    facts: facts.present ? facts.value : this.facts,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  TripPlanRow copyWithCompanion(TripPlanTableCompanion data) {
+    return TripPlanRow(
+      id: data.id.present ? data.id.value : this.id,
+      place: data.place.present ? data.place.value : this.place,
+      region: data.region.present ? data.region.value : this.region,
+      photo: data.photo.present ? data.photo.value : this.photo,
+      lat: data.lat.present ? data.lat.value : this.lat,
+      lon: data.lon.present ? data.lon.value : this.lon,
+      fromPlace: data.fromPlace.present ? data.fromPlace.value : this.fromPlace,
+      fromLat: data.fromLat.present ? data.fromLat.value : this.fromLat,
+      fromLon: data.fromLon.present ? data.fromLon.value : this.fromLon,
+      way: data.way.present ? data.way.value : this.way,
+      pace: data.pace.present ? data.pace.value : this.pace,
+      ownStay: data.ownStay.present ? data.ownStay.value : this.ownStay,
+      facts: data.facts.present ? data.facts.value : this.facts,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TripPlanRow(')
+          ..write('id: $id, ')
+          ..write('place: $place, ')
+          ..write('region: $region, ')
+          ..write('photo: $photo, ')
+          ..write('lat: $lat, ')
+          ..write('lon: $lon, ')
+          ..write('fromPlace: $fromPlace, ')
+          ..write('fromLat: $fromLat, ')
+          ..write('fromLon: $fromLon, ')
+          ..write('way: $way, ')
+          ..write('pace: $pace, ')
+          ..write('ownStay: $ownStay, ')
+          ..write('facts: $facts, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    place,
+    region,
+    photo,
+    lat,
+    lon,
+    fromPlace,
+    fromLat,
+    fromLon,
+    way,
+    pace,
+    ownStay,
+    facts,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TripPlanRow &&
+          other.id == this.id &&
+          other.place == this.place &&
+          other.region == this.region &&
+          other.photo == this.photo &&
+          other.lat == this.lat &&
+          other.lon == this.lon &&
+          other.fromPlace == this.fromPlace &&
+          other.fromLat == this.fromLat &&
+          other.fromLon == this.fromLon &&
+          other.way == this.way &&
+          other.pace == this.pace &&
+          other.ownStay == this.ownStay &&
+          other.facts == this.facts &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class TripPlanTableCompanion extends UpdateCompanion<TripPlanRow> {
+  final Value<String> id;
+  final Value<String> place;
+  final Value<String?> region;
+  final Value<String?> photo;
+  final Value<double> lat;
+  final Value<double> lon;
+  final Value<String?> fromPlace;
+  final Value<double?> fromLat;
+  final Value<double?> fromLon;
+  final Value<String?> way;
+  final Value<String> pace;
+  final Value<bool> ownStay;
+  final Value<String?> facts;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const TripPlanTableCompanion({
+    this.id = const Value.absent(),
+    this.place = const Value.absent(),
+    this.region = const Value.absent(),
+    this.photo = const Value.absent(),
+    this.lat = const Value.absent(),
+    this.lon = const Value.absent(),
+    this.fromPlace = const Value.absent(),
+    this.fromLat = const Value.absent(),
+    this.fromLon = const Value.absent(),
+    this.way = const Value.absent(),
+    this.pace = const Value.absent(),
+    this.ownStay = const Value.absent(),
+    this.facts = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TripPlanTableCompanion.insert({
+    required String id,
+    required String place,
+    this.region = const Value.absent(),
+    this.photo = const Value.absent(),
+    required double lat,
+    required double lon,
+    this.fromPlace = const Value.absent(),
+    this.fromLat = const Value.absent(),
+    this.fromLon = const Value.absent(),
+    this.way = const Value.absent(),
+    this.pace = const Value.absent(),
+    this.ownStay = const Value.absent(),
+    this.facts = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       place = Value(place),
+       lat = Value(lat),
+       lon = Value(lon),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<TripPlanRow> custom({
+    Expression<String>? id,
+    Expression<String>? place,
+    Expression<String>? region,
+    Expression<String>? photo,
+    Expression<double>? lat,
+    Expression<double>? lon,
+    Expression<String>? fromPlace,
+    Expression<double>? fromLat,
+    Expression<double>? fromLon,
+    Expression<String>? way,
+    Expression<String>? pace,
+    Expression<bool>? ownStay,
+    Expression<String>? facts,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (place != null) 'place': place,
+      if (region != null) 'region': region,
+      if (photo != null) 'photo': photo,
+      if (lat != null) 'lat': lat,
+      if (lon != null) 'lon': lon,
+      if (fromPlace != null) 'from_place': fromPlace,
+      if (fromLat != null) 'from_lat': fromLat,
+      if (fromLon != null) 'from_lon': fromLon,
+      if (way != null) 'way': way,
+      if (pace != null) 'pace': pace,
+      if (ownStay != null) 'own_stay': ownStay,
+      if (facts != null) 'facts': facts,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TripPlanTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? place,
+    Value<String?>? region,
+    Value<String?>? photo,
+    Value<double>? lat,
+    Value<double>? lon,
+    Value<String?>? fromPlace,
+    Value<double?>? fromLat,
+    Value<double?>? fromLon,
+    Value<String?>? way,
+    Value<String>? pace,
+    Value<bool>? ownStay,
+    Value<String?>? facts,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return TripPlanTableCompanion(
+      id: id ?? this.id,
+      place: place ?? this.place,
+      region: region ?? this.region,
+      photo: photo ?? this.photo,
+      lat: lat ?? this.lat,
+      lon: lon ?? this.lon,
+      fromPlace: fromPlace ?? this.fromPlace,
+      fromLat: fromLat ?? this.fromLat,
+      fromLon: fromLon ?? this.fromLon,
+      way: way ?? this.way,
+      pace: pace ?? this.pace,
+      ownStay: ownStay ?? this.ownStay,
+      facts: facts ?? this.facts,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (place.present) {
+      map['place'] = Variable<String>(place.value);
+    }
+    if (region.present) {
+      map['region'] = Variable<String>(region.value);
+    }
+    if (photo.present) {
+      map['photo'] = Variable<String>(photo.value);
+    }
+    if (lat.present) {
+      map['lat'] = Variable<double>(lat.value);
+    }
+    if (lon.present) {
+      map['lon'] = Variable<double>(lon.value);
+    }
+    if (fromPlace.present) {
+      map['from_place'] = Variable<String>(fromPlace.value);
+    }
+    if (fromLat.present) {
+      map['from_lat'] = Variable<double>(fromLat.value);
+    }
+    if (fromLon.present) {
+      map['from_lon'] = Variable<double>(fromLon.value);
+    }
+    if (way.present) {
+      map['way'] = Variable<String>(way.value);
+    }
+    if (pace.present) {
+      map['pace'] = Variable<String>(pace.value);
+    }
+    if (ownStay.present) {
+      map['own_stay'] = Variable<bool>(ownStay.value);
+    }
+    if (facts.present) {
+      map['facts'] = Variable<String>(facts.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TripPlanTableCompanion(')
+          ..write('id: $id, ')
+          ..write('place: $place, ')
+          ..write('region: $region, ')
+          ..write('photo: $photo, ')
+          ..write('lat: $lat, ')
+          ..write('lon: $lon, ')
+          ..write('fromPlace: $fromPlace, ')
+          ..write('fromLat: $fromLat, ')
+          ..write('fromLon: $fromLon, ')
+          ..write('way: $way, ')
+          ..write('pace: $pace, ')
+          ..write('ownStay: $ownStay, ')
+          ..write('facts: $facts, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -44033,6 +45076,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $TripStopTableTable tripStopTable = $TripStopTableTable(this);
+  late final $TripPlanTableTable tripPlanTable = $TripPlanTableTable(this);
   late final $LibraryItemTableTable libraryItemTable = $LibraryItemTableTable(
     this,
   );
@@ -44158,6 +45202,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     bookingSeatTable,
     bookingFileTable,
     tripStopTable,
+    tripPlanTable,
     libraryItemTable,
     finRawEventTable,
     finExtractionTable,
@@ -70556,6 +71601,9 @@ typedef $$TripStopTableTableCreateCompanionBuilder =
       Value<double?> lon,
       Value<DateTime?> day,
       Value<int> position,
+      Value<int?> startMin,
+      Value<int?> minutes,
+      Value<bool> must,
       Value<DateTime?> doneAt,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -70573,6 +71621,9 @@ typedef $$TripStopTableTableUpdateCompanionBuilder =
       Value<double?> lon,
       Value<DateTime?> day,
       Value<int> position,
+      Value<int?> startMin,
+      Value<int?> minutes,
+      Value<bool> must,
       Value<DateTime?> doneAt,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -70631,6 +71682,21 @@ class $$TripStopTableTableFilterComposer
 
   ColumnFilters<int> get position => $composableBuilder(
     column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startMin => $composableBuilder(
+    column: $table.startMin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get must => $composableBuilder(
+    column: $table.must,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -70709,6 +71775,21 @@ class $$TripStopTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get startMin => $composableBuilder(
+    column: $table.startMin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get must => $composableBuilder(
+    column: $table.must,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get doneAt => $composableBuilder(
     column: $table.doneAt,
     builder: (column) => ColumnOrderings(column),
@@ -70766,6 +71847,15 @@ class $$TripStopTableTableAnnotationComposer
   GeneratedColumn<int> get position =>
       $composableBuilder(column: $table.position, builder: (column) => column);
 
+  GeneratedColumn<int> get startMin =>
+      $composableBuilder(column: $table.startMin, builder: (column) => column);
+
+  GeneratedColumn<int> get minutes =>
+      $composableBuilder(column: $table.minutes, builder: (column) => column);
+
+  GeneratedColumn<bool> get must =>
+      $composableBuilder(column: $table.must, builder: (column) => column);
+
   GeneratedColumn<DateTime> get doneAt =>
       $composableBuilder(column: $table.doneAt, builder: (column) => column);
 
@@ -70819,6 +71909,9 @@ class $$TripStopTableTableTableManager
                 Value<double?> lon = const Value.absent(),
                 Value<DateTime?> day = const Value.absent(),
                 Value<int> position = const Value.absent(),
+                Value<int?> startMin = const Value.absent(),
+                Value<int?> minutes = const Value.absent(),
+                Value<bool> must = const Value.absent(),
                 Value<DateTime?> doneAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -70834,6 +71927,9 @@ class $$TripStopTableTableTableManager
                 lon: lon,
                 day: day,
                 position: position,
+                startMin: startMin,
+                minutes: minutes,
+                must: must,
                 doneAt: doneAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -70851,6 +71947,9 @@ class $$TripStopTableTableTableManager
                 Value<double?> lon = const Value.absent(),
                 Value<DateTime?> day = const Value.absent(),
                 Value<int> position = const Value.absent(),
+                Value<int?> startMin = const Value.absent(),
+                Value<int?> minutes = const Value.absent(),
+                Value<bool> must = const Value.absent(),
                 Value<DateTime?> doneAt = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -70866,6 +71965,9 @@ class $$TripStopTableTableTableManager
                 lon: lon,
                 day: day,
                 position: position,
+                startMin: startMin,
+                minutes: minutes,
+                must: must,
                 doneAt: doneAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -70904,6 +72006,424 @@ typedef $$TripStopTableTableProcessedTableManager =
         BaseReferences<_$AppDatabase, $TripStopTableTable, TripStopRow>,
       ),
       TripStopRow,
+      PrefetchHooks Function()
+    >;
+typedef $$TripPlanTableTableCreateCompanionBuilder =
+    TripPlanTableCompanion Function({
+      required String id,
+      required String place,
+      Value<String?> region,
+      Value<String?> photo,
+      required double lat,
+      required double lon,
+      Value<String?> fromPlace,
+      Value<double?> fromLat,
+      Value<double?> fromLon,
+      Value<String?> way,
+      Value<String> pace,
+      Value<bool> ownStay,
+      Value<String?> facts,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$TripPlanTableTableUpdateCompanionBuilder =
+    TripPlanTableCompanion Function({
+      Value<String> id,
+      Value<String> place,
+      Value<String?> region,
+      Value<String?> photo,
+      Value<double> lat,
+      Value<double> lon,
+      Value<String?> fromPlace,
+      Value<double?> fromLat,
+      Value<double?> fromLon,
+      Value<String?> way,
+      Value<String> pace,
+      Value<bool> ownStay,
+      Value<String?> facts,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$TripPlanTableTableFilterComposer
+    extends Composer<_$AppDatabase, $TripPlanTableTable> {
+  $$TripPlanTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get place => $composableBuilder(
+    column: $table.place,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get region => $composableBuilder(
+    column: $table.region,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get photo => $composableBuilder(
+    column: $table.photo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lat => $composableBuilder(
+    column: $table.lat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lon => $composableBuilder(
+    column: $table.lon,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fromPlace => $composableBuilder(
+    column: $table.fromPlace,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get fromLat => $composableBuilder(
+    column: $table.fromLat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get fromLon => $composableBuilder(
+    column: $table.fromLon,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get way => $composableBuilder(
+    column: $table.way,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pace => $composableBuilder(
+    column: $table.pace,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get ownStay => $composableBuilder(
+    column: $table.ownStay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get facts => $composableBuilder(
+    column: $table.facts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TripPlanTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $TripPlanTableTable> {
+  $$TripPlanTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get place => $composableBuilder(
+    column: $table.place,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get region => $composableBuilder(
+    column: $table.region,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get photo => $composableBuilder(
+    column: $table.photo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lat => $composableBuilder(
+    column: $table.lat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lon => $composableBuilder(
+    column: $table.lon,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fromPlace => $composableBuilder(
+    column: $table.fromPlace,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get fromLat => $composableBuilder(
+    column: $table.fromLat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get fromLon => $composableBuilder(
+    column: $table.fromLon,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get way => $composableBuilder(
+    column: $table.way,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pace => $composableBuilder(
+    column: $table.pace,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get ownStay => $composableBuilder(
+    column: $table.ownStay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get facts => $composableBuilder(
+    column: $table.facts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TripPlanTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TripPlanTableTable> {
+  $$TripPlanTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => column);
+
+  GeneratedColumn<String> get region =>
+      $composableBuilder(column: $table.region, builder: (column) => column);
+
+  GeneratedColumn<String> get photo =>
+      $composableBuilder(column: $table.photo, builder: (column) => column);
+
+  GeneratedColumn<double> get lat =>
+      $composableBuilder(column: $table.lat, builder: (column) => column);
+
+  GeneratedColumn<double> get lon =>
+      $composableBuilder(column: $table.lon, builder: (column) => column);
+
+  GeneratedColumn<String> get fromPlace =>
+      $composableBuilder(column: $table.fromPlace, builder: (column) => column);
+
+  GeneratedColumn<double> get fromLat =>
+      $composableBuilder(column: $table.fromLat, builder: (column) => column);
+
+  GeneratedColumn<double> get fromLon =>
+      $composableBuilder(column: $table.fromLon, builder: (column) => column);
+
+  GeneratedColumn<String> get way =>
+      $composableBuilder(column: $table.way, builder: (column) => column);
+
+  GeneratedColumn<String> get pace =>
+      $composableBuilder(column: $table.pace, builder: (column) => column);
+
+  GeneratedColumn<bool> get ownStay =>
+      $composableBuilder(column: $table.ownStay, builder: (column) => column);
+
+  GeneratedColumn<String> get facts =>
+      $composableBuilder(column: $table.facts, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$TripPlanTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TripPlanTableTable,
+          TripPlanRow,
+          $$TripPlanTableTableFilterComposer,
+          $$TripPlanTableTableOrderingComposer,
+          $$TripPlanTableTableAnnotationComposer,
+          $$TripPlanTableTableCreateCompanionBuilder,
+          $$TripPlanTableTableUpdateCompanionBuilder,
+          (
+            TripPlanRow,
+            BaseReferences<_$AppDatabase, $TripPlanTableTable, TripPlanRow>,
+          ),
+          TripPlanRow,
+          PrefetchHooks Function()
+        > {
+  $$TripPlanTableTableTableManager(_$AppDatabase db, $TripPlanTableTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TripPlanTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TripPlanTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TripPlanTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> place = const Value.absent(),
+                Value<String?> region = const Value.absent(),
+                Value<String?> photo = const Value.absent(),
+                Value<double> lat = const Value.absent(),
+                Value<double> lon = const Value.absent(),
+                Value<String?> fromPlace = const Value.absent(),
+                Value<double?> fromLat = const Value.absent(),
+                Value<double?> fromLon = const Value.absent(),
+                Value<String?> way = const Value.absent(),
+                Value<String> pace = const Value.absent(),
+                Value<bool> ownStay = const Value.absent(),
+                Value<String?> facts = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TripPlanTableCompanion(
+                id: id,
+                place: place,
+                region: region,
+                photo: photo,
+                lat: lat,
+                lon: lon,
+                fromPlace: fromPlace,
+                fromLat: fromLat,
+                fromLon: fromLon,
+                way: way,
+                pace: pace,
+                ownStay: ownStay,
+                facts: facts,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String place,
+                Value<String?> region = const Value.absent(),
+                Value<String?> photo = const Value.absent(),
+                required double lat,
+                required double lon,
+                Value<String?> fromPlace = const Value.absent(),
+                Value<double?> fromLat = const Value.absent(),
+                Value<double?> fromLon = const Value.absent(),
+                Value<String?> way = const Value.absent(),
+                Value<String> pace = const Value.absent(),
+                Value<bool> ownStay = const Value.absent(),
+                Value<String?> facts = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TripPlanTableCompanion.insert(
+                id: id,
+                place: place,
+                region: region,
+                photo: photo,
+                lat: lat,
+                lon: lon,
+                fromPlace: fromPlace,
+                fromLat: fromLat,
+                fromLon: fromLon,
+                way: way,
+                pace: pace,
+                ownStay: ownStay,
+                facts: facts,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TripPlanTableTable, TripPlanRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $TripPlanTableTable,
+                    TripPlanRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TripPlanTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TripPlanTableTable,
+      TripPlanRow,
+      $$TripPlanTableTableFilterComposer,
+      $$TripPlanTableTableOrderingComposer,
+      $$TripPlanTableTableAnnotationComposer,
+      $$TripPlanTableTableCreateCompanionBuilder,
+      $$TripPlanTableTableUpdateCompanionBuilder,
+      (
+        TripPlanRow,
+        BaseReferences<_$AppDatabase, $TripPlanTableTable, TripPlanRow>,
+      ),
+      TripPlanRow,
       PrefetchHooks Function()
     >;
 typedef $$LibraryItemTableTableCreateCompanionBuilder =
@@ -73794,6 +75314,8 @@ class $AppDatabaseManager {
       $$BookingFileTableTableTableManager(_db, _db.bookingFileTable);
   $$TripStopTableTableTableManager get tripStopTable =>
       $$TripStopTableTableTableManager(_db, _db.tripStopTable);
+  $$TripPlanTableTableTableManager get tripPlanTable =>
+      $$TripPlanTableTableTableManager(_db, _db.tripPlanTable);
   $$LibraryItemTableTableTableManager get libraryItemTable =>
       $$LibraryItemTableTableTableManager(_db, _db.libraryItemTable);
   $$FinRawEventTableTableTableManager get finRawEventTable =>

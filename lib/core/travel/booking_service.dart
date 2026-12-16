@@ -293,6 +293,7 @@ class BookingService {
           db.bookingSeatTable,
           db.bookingFileTable,
           db.tripStopTable,
+          db.tripPlanTable,
         },
       )
       .watch()

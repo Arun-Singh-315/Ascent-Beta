@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -8,6 +7,7 @@ import 'package:geocoding/geocoding.dart' as geo;
 
 import 'booking_service.dart';
 import 'travel_service.dart';
+import 'travel_web.dart';
 
 /// The address couldn't be found on the map.
 class PlaceNotFound implements Exception {
@@ -35,7 +35,7 @@ class OnlineNearbyFinder implements NearbyFinder {
     // Two open sources; either one may be slow or down.
     final found = await Future.wait([
       _wikipedia(at).then<List<NearbyPlace>?>((v) => v).catchError(_quiet),
-      _wikidata(at).then<List<NearbyPlace>?>((v) => v).catchError(_quiet),
+      onMap(at).then<List<NearbyPlace>?>((v) => v).catchError(_quiet),
     ]);
     if (found.every((f) => f == null)) {
       throw const SocketException('No answer from the maps');
@@ -74,38 +74,9 @@ class OnlineNearbyFinder implements NearbyFinder {
     throw const PlaceNotFound();
   }
 
-  static Future<dynamic> _json(
-    Uri uri,
-    Duration limit, {
-    bool again = true,
-  }) async {
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 8)
-      ..userAgent = 'AscentTravel/1.0';
-    try {
-      final res = await (await client.getUrl(uri)).close().timeout(limit);
-      // Busy: wait as long as it asks (up to 10 s), then try once more.
-      if (res.statusCode == 429 && again) {
-        final wait = int.tryParse(res.headers.value('retry-after') ?? '') ?? 4;
-        if (wait <= 10) {
-          await Future<void>.delayed(Duration(seconds: wait.clamp(1, 10)));
-          return await _json(uri, limit, again: false);
-        }
-      }
-      if (res.statusCode != 200) {
-        throw HttpException('${res.statusCode}', uri: uri);
-      }
-      return jsonDecode(
-        await res.transform(utf8.decoder).join().timeout(limit),
-      );
-    } finally {
-      client.close(force: true);
-    }
-  }
-
   static Future<List<NearbyPlace>> _wikipedia(LocationFix at) async =>
       parseWikipedia(
-        await _json(
+        await travelJson(
           Uri.https('en.wikipedia.org', '/w/api.php', {
             'action': 'query',
             'format': 'json',
@@ -124,9 +95,13 @@ class OnlineNearbyFinder implements NearbyFinder {
         at,
       );
 
-  static Future<List<NearbyPlace>> _wikidata(LocationFix at) async {
+  /// Sights on the map within 10 km, known or not.
+  static Future<List<NearbyPlace>> onMap(
+    LocationFix at, {
+    Duration patience = const Duration(seconds: 10),
+  }) async {
     final best = parseWikidata(
-      await _json(
+      await travelJson(
         Uri.https('www.wikidata.org', '/w/api.php', {
           'action': 'query',
           'format': 'json',
@@ -141,6 +116,7 @@ class OnlineNearbyFinder implements NearbyFinder {
           'ppprop': 'wb-sitelinks',
         }),
         const Duration(seconds: 15),
+        patience: patience,
       ),
       at,
     );
@@ -149,7 +125,7 @@ class OnlineNearbyFinder implements NearbyFinder {
     Map photos = const {};
     try {
       photos =
-          (await _json(
+          (await travelJson(
                 Uri.https('www.wikidata.org', '/w/api.php', {
                   'action': 'query',
                   'format': 'json',
@@ -160,6 +136,7 @@ class OnlineNearbyFinder implements NearbyFinder {
                   'pilimit': 'max',
                 }),
                 const Duration(seconds: 12),
+                patience: patience,
               ))['query']?['pages']
               as Map? ??
           const {};
@@ -193,7 +170,6 @@ int metersBetween(double la1, double lo1, double la2, double lo2) {
   return (12742000 * math.asin(math.sqrt(h))).round();
 }
 
-@visibleForTesting
 List<NearbyPlace> parseWikipedia(dynamic json, LocationFix at) {
   final pages = (json as Map)['query']?['pages'] as Map? ?? const {};
   final out = <NearbyPlace>[];
@@ -220,13 +196,13 @@ List<NearbyPlace> parseWikipedia(dynamic json, LocationFix at) {
 
 /// What is worth a visit, by its name or short description.
 final _worth = RegExp(
-  r'\b(temples?|mandir|shrine|waterfalls?|falls|lake|beach|fort|fortress|citadel|palace|mahal|museum|monuments?|memorial|mosque|masjid|church|cathedral|basilica|gurdwara|monastery|stupa|math|matha|mutt|caves?|gardens?|park|zoo|sanctuary|viewpoint|scenic|spring|kund|mountain pass|valley|cliff|island|tomb|mausoleum|cenotaph|chhatris?|stepwell|ruins|archaeological|historic site|lighthouse|pilgrimage|market|bazaar|tourist attraction|heritage|aquarium|planetarium|castle|tower|dargah|ghat)\b',
+  r'\b(temples?|mandir|shrine|waterfalls?|falls|lake|beach|fort|fortress|citadel|palace|mahal|museum|monuments?|memorial|mosque|masjid|church|cathedral|basilica|peak|gurdwara|monastery|stupa|math|matha|mutt|caves?|gardens?|park|zoo|sanctuary|viewpoint|scenic|spring|kund|mountain pass|valley|cliff|island|tomb|mausoleum|cenotaph|chhatris?|stepwell|ruins|archaeological|historic site|lighthouse|pilgrimage|market|bazaar|tourist attraction|heritage|aquarium|planetarium|castle|tower|dargah|ghat)\b',
   caseSensitive: false,
 );
 
 /// Carries one of those words but isn't a place to visit.
 final _errand = RegExp(
-  r'\b(hotel|hostel|resort|guest ?house|homestay|lodge|oyo|capital o|collection o|restaurant|station|filling|fuel|petroleum|bank|branch|atm|post office|school|college|university|institute|academy|hospital|clinic|constituency|assembly|highway|road|street|battle|siege|fire|stampede|disaster|accident|attack|riots?|massacre|railway|airport|cemetery|species|company|district|taluk|taluka|tehsil|princely state|power station|dam project|apartments?)\b',
+  r'\b(hotel|hostel|resort|guest ?house|homestay|lodge|oyo|capital o|collection o|restaurant|station|filling|fuel|petroleum|bank|branch|atm|post office|school|college|university|institute|academy|hospital|clinic|trek|constituency|assembly|highway|road|street|battle|siege|fire|stampede|disaster|accident|attack|riots?|massacre|railway|airport|cemetery|species|company|district|taluk|taluka|tehsil|princely state|power station|dam project|apartments?)\b',
   caseSensitive: false,
 );
 
@@ -282,9 +258,44 @@ Map<String, NearbyPlace> parseWikidata(dynamic json, LocationFix at) {
   return {for (final x in out.take(24)) x.$1: x.$2};
 }
 
+/// "Hidimba Temple" and "Hidimba Devi Temple", or "Rahala waterfalls" and
+/// "Rehala Falls": one place under two spellings, close together.
+bool _sameSpot(NearbyPlace a, NearbyPlace b) {
+  if (metersBetween(a.lat, a.lon, b.lat, b.lon) > 1500) return false;
+  List<String> words(String n) => n
+      .toLowerCase()
+      .replaceAll('waterfall', 'fall')
+      .replaceAll(RegExp(r'falls?\b'), 'falls')
+      .replaceAll(RegExp(r'\b(the|shri|sri|old|devi|ji)\b'), ' ')
+      .split(RegExp(r'[^a-z0-9ऀ-ॿ]+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  final x = words(a.name), y = words(b.name);
+  if (x.length != y.length || x.length < 2) return false;
+  for (var i = 0; i < x.length; i++) {
+    if (!_near(x[i], y[i])) return false;
+  }
+  return true;
+}
+
+/// The same word, or one letter off in a long one.
+bool _near(String a, String b) {
+  if (a == b) return true;
+  if (a.length < 5 || b.length < 5 || (a.length - b.length).abs() > 1) {
+    return false;
+  }
+  var i = 0;
+  while (i < a.length && i < b.length && a[i] == b[i]) {
+    i++;
+  }
+  final ra = a.substring(i), rb = b.substring(i);
+  String cut(String s) => s.isEmpty ? s : s.substring(1);
+  return cut(ra) == cut(rb) || cut(ra) == rb || ra == cut(rb);
+}
+
 /// One entry for each place, with a photo when any source has one; nearest
-/// first, at most 24.
-List<NearbyPlace> mergeNearby(List<NearbyPlace> all) {
+/// first, at most [most].
+List<NearbyPlace> mergeNearby(List<NearbyPlace> all, {int most = 24}) {
   String key(String n) => n.toLowerCase().replaceAll(
     RegExp(r'[^a-z0-9ऀ-ॿ]|\b(the|temple|mandir|shri|sri)\b'),
     '',
@@ -298,6 +309,7 @@ List<NearbyPlace> mergeNearby(List<NearbyPlace> all) {
     if (out.any(
       (o) =>
           key(o.name) == k ||
+          _sameSpot(o, p) ||
           (k.length > 4 &&
               metersBetween(o.lat, o.lon, p.lat, p.lon) < 150 &&
               (key(o.name).contains(k) || k.contains(key(o.name)))),
@@ -307,7 +319,7 @@ List<NearbyPlace> mergeNearby(List<NearbyPlace> all) {
     out.add(p);
   }
   out.sort((a, b) => a.meters.compareTo(b.meters));
-  return out.take(24).toList();
+  return out.take(most).toList();
 }
 
 final nearbyFinderProvider = Provider<NearbyFinder>(
