@@ -3,14 +3,18 @@ import 'dart:io' show Platform;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import '../database/app_database.dart';
 import '../providers/database_provider.dart';
+import '../travel/booking_providers.dart';
+import '../travel/ticket_parser.dart';
 
-/// Text shared to Ascent from another app ("Share → Ascent") becomes a
-/// thought in Mindspace, and the app opens it there.
+/// Things shared to Ascent from another app ("Share → Ascent"): photos, PDFs
+/// and booking messages go to Travel to be read as tickets; any other text
+/// becomes a thought in Mindspace. The app opens whichever it was.
 ///
 /// Android only for now (an intent filter in AndroidManifest.xml); iOS needs
 /// a Share Extension target, which is not set up yet.
@@ -40,22 +44,47 @@ class ShareIntake {
     } catch (e) {
       debugPrint('Share intake unavailable: $e');
     }
+    // One that came while the app was starting is handed over now.
+    try {
+      await const MethodChannel('ascent/open').invokeMethod('sharesReady');
+    } catch (_) {}
   }
 
-  /// Saves shared text and links as one thought. Files and images are
-  /// ignored for now.
+  /// What a share holds for Travel: its photos and PDFs, and its text when
+  /// that reads like a booking. Null when there is nothing for Travel.
+  @visibleForTesting
+  static ({List<String> files, String? text})? tickets(
+    List<SharedMediaFile> items,
+  ) {
+    final files = [
+      for (final i in items)
+        if (i.type == SharedMediaType.image ||
+            (i.type == SharedMediaType.file &&
+                (i.mimeType == 'application/pdf' ||
+                    i.path.toLowerCase().endsWith('.pdf'))))
+          i.path,
+    ];
+    final text = _textOf(items);
+    final ticket = const TicketParser().looksLikeTicket(text);
+    if (files.isEmpty && !ticket) return null;
+    return (files: files, text: ticket ? text : null);
+  }
+
+  static String _textOf(List<SharedMediaFile> items) => items
+      .where(
+        (i) => i.type == SharedMediaType.text || i.type == SharedMediaType.url,
+      )
+      .map((i) => i.path.trim())
+      .where((t) => t.isNotEmpty)
+      .join('\n');
+
+  /// Saves shared text and links as one thought. Files are not thoughts.
   @visibleForTesting
   static Future<int?> save(
     List<SharedMediaFile> items,
     ThoughtDao dao,
   ) async {
-    final text = items
-        .where(
-          (i) => i.type == SharedMediaType.text || i.type == SharedMediaType.url,
-        )
-        .map((i) => i.path.trim())
-        .where((t) => t.isNotEmpty)
-        .join('\n');
+    final text = _textOf(items);
     if (text.isEmpty) return null;
     return dao.insertThought(
       ThoughtTableCompanion.insert(
@@ -71,6 +100,20 @@ class ShareIntake {
     void Function(String location) open,
   ) async {
     try {
+      final ticket = tickets(items);
+      if (ticket != null) {
+        // A note that came along with a photo is still kept in Mindspace.
+        if (ticket.text == null) {
+          await save(items, container.read(thoughtDaoProvider));
+        }
+        container
+            .read(sharedTicketsProvider.notifier)
+            .put(files: ticket.files, text: ticket.text);
+        open(
+          '/travel/add-booking?share=${DateTime.now().millisecondsSinceEpoch}',
+        );
+        return;
+      }
       final id = await save(items, container.read(thoughtDaoProvider));
       if (id != null) open('/thought-wall?thought=$id');
     } catch (e) {

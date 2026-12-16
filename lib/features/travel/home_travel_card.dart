@@ -16,6 +16,7 @@ import '../../shared/widgets/ascent_icon.dart';
 import '../../shared/widgets/ascent_small_button.dart';
 import '../home/v7/home_region.dart';
 import 'bill_sheet.dart';
+import 'booking/bookings_screen.dart';
 import 'travel_ui.dart';
 import 'visit_sheet.dart';
 
@@ -162,6 +163,7 @@ class HomeTravelCard extends ConsumerWidget {
                 ),
               ),
             ),
+          const NextBookingCard(withinDays: 7),
           for (final p in prompts.take(2)) ...[
             const SizedBox(height: 12),
             _Prompt(key: ValueKey('prompt_${p.visit.id}'), prompt: p),

@@ -22,6 +22,7 @@ import '../../shared/widgets/glass_card.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/scroll_card.dart';
 import 'bill_sheet.dart';
+import 'booking/bookings_screen.dart';
 import 'travel_ui.dart';
 import 'trip_sheet.dart';
 import 'visit_sheet.dart';
@@ -120,6 +121,7 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           HereCard(live: live),
+          const NextBookingCard(),
           const SizedBox(height: AppSpace.s16),
           AscentSegmentedControl<int>(
             slim: true,
@@ -184,6 +186,13 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
         backgroundColor: Colors.transparent,
         actions: [
           AscentButton.icon(
+            key: const ValueKey('travel_add_ticket'),
+            icon: AppIcons.ticket,
+            tooltip: 'Add a ticket or booking',
+            semanticLabel: 'Add a ticket or booking',
+            onPressed: () => context.open('/travel/add-booking'),
+          ),
+          AscentButton.icon(
             key: const ValueKey('travel_new_trip'),
             icon: AppIcons.add,
             tooltip: 'New trip',
@@ -207,6 +216,11 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                     actionLabel: 'I’m here',
                     onAction: () => showHereSheet(context),
                     starters: [
+                      EmptyStarter(
+                        label: 'I have a ticket',
+                        icon: AppIcons.ticket,
+                        onTap: () => context.open('/travel/add-booking'),
+                      ),
                       EmptyStarter(
                         label: 'Plan a trip',
                         icon: AppIcons.luggage,
@@ -237,6 +251,7 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                     ),
                     children: [
                       HereCard(live: live),
+                      const NextBookingCard(),
                       const SizedBox(height: AppSpace.s28),
                       ..._tripSections(context, trips, live),
                       if (visits.isNotEmpty) ...[

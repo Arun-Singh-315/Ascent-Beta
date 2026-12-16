@@ -167,3 +167,124 @@ class VisitPersonTable extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// Something already booked: a train, flight, bus, taxi, room or other
+/// ticket. Filled from the ticket itself or typed in.
+@DataClassName('BookingRow')
+class BookingTable extends Table {
+  @override
+  String get tableName => 'trip_bookings';
+  TextColumn get id => text()();
+  TextColumn get tripId => text()();
+
+  /// train, flight, bus, cab, stay or other.
+  TextColumn get kind => text()();
+
+  /// The train, airline, bus company or hotel name.
+  TextColumn get title => text()();
+
+  /// Train or flight number.
+  TextColumn get number => text().nullable()();
+
+  /// PNR or booking number.
+  TextColumn get ref => text().nullable()();
+
+  /// confirmed, waiting or cancelled.
+  TextColumn get status => text().withDefault(const Constant('confirmed'))();
+
+  /// Departure or check-in; arrival or check-out.
+  DateTimeColumn get startAt => dateTime()();
+  DateTimeColumn get endAt => dateTime().nullable()();
+
+  /// False when only the date is known, so no made-up time is ever shown.
+  BoolColumn get startTimed => boolean().withDefault(const Constant(true))();
+  BoolColumn get endTimed => boolean().withDefault(const Constant(true))();
+  TextColumn get fromPlace => text().nullable()();
+  TextColumn get toPlace => text().nullable()();
+  TextColumn get address => text().nullable()();
+  RealColumn get lat => real().nullable()();
+  RealColumn get lon => real().nullable()();
+  TextColumn get phone => text().nullable()();
+  RealColumn get price => real().nullable()();
+
+  /// Rooms, class, boarding point or anything else worth keeping.
+  TextColumn get note => text().nullable()();
+
+  /// The trip bill and the reminder made from this booking; they go with it.
+  TextColumn get expenseId => text().nullable()();
+  IntColumn get reminderId => integer().nullable()();
+
+  /// Places near the address, saved so they open without signal (JSON).
+  TextColumn get nearby => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One person's coach and berth, or seat, on a booking.
+@DataClassName('BookingSeatRow')
+class BookingSeatTable extends Table {
+  @override
+  String get tableName => 'trip_booking_seats';
+  TextColumn get id => text()();
+  TextColumn get bookingId => text()();
+
+  /// The trip person, when the name on the ticket matched one.
+  TextColumn get personId => text().nullable()();
+  TextColumn get name => text().nullable()();
+  TextColumn get coach => text().nullable()();
+  TextColumn get seat => text().nullable()();
+
+  /// confirmed, waiting, rac or cancelled.
+  TextColumn get status => text().withDefault(const Constant('confirmed'))();
+  IntColumn get position => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// The original ticket (PDF or photo). The bytes live here, not in a loose
+/// file, so a backup carries them too.
+@DataClassName('BookingFileRow')
+class BookingFileTable extends Table {
+  @override
+  String get tableName => 'trip_booking_files';
+  TextColumn get id => text()();
+  TextColumn get bookingId => text()();
+  TextColumn get name => text()();
+
+  /// SHA-256 of the bytes: the same file is never kept twice.
+  TextColumn get hash => text()();
+  BlobColumn get bytes => blob()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A place to see on a trip, planned for a day or still open.
+@DataClassName('TripStopRow')
+class TripStopTable extends Table {
+  @override
+  String get tableName => 'trip_stops';
+  TextColumn get id => text()();
+  TextColumn get tripId => text()();
+  TextColumn get name => text()();
+  TextColumn get about => text().nullable()();
+  TextColumn get photo => text().nullable()();
+  RealColumn get lat => real().nullable()();
+  RealColumn get lon => real().nullable()();
+  DateTimeColumn get day => dateTime().nullable()();
+  IntColumn get position => integer().withDefault(const Constant(0))();
+  DateTimeColumn get doneAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}

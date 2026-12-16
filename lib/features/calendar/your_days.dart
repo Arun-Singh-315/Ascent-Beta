@@ -13,6 +13,9 @@ import '../../shared/widgets/ascent_snack_bar.dart';
 import '../buddy/day_check.dart';
 import '../../core/medicine/medicine_service.dart';
 import '../../core/providers/database_provider.dart';
+import '../../core/travel/booking_providers.dart';
+import '../../core/travel/booking_service.dart';
+import '../../core/travel/ticket_parser.dart';
 import '../../core/utils/human_time.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/utils/thought_format.dart';
@@ -23,6 +26,7 @@ import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/icon_tile.dart';
 import '../../shared/widgets/row_chevron.dart';
 import '../today/add_activity_sheet.dart';
+import '../travel/booking/travel_look.dart' show bookingIcon;
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../reminders/widgets/ios_reminder_dialog.dart';
 import 'calendar_event_sheet.dart';
@@ -45,17 +49,22 @@ class DayExtras {
     this.promisesKept = 0,
     this.promisesAnswered = 0,
     this.places = const [],
+    this.bookings = const [],
   });
   final int waterMl, focusMinutes, doses, dosesTaken;
   final int promisesKept, promisesAnswered;
   final double spent;
   final Set<int> medicineTaskIds;
   final List<VisitRow> places;
+
+  /// Journeys and rooms that start or end on this day.
+  final List<BookingView> bookings;
 }
 
 final dayExtrasProvider = FutureProvider.autoDispose
     .family<DayExtras, DateTime>((ref, day) async {
       final db = ref.watch(databaseProvider);
+      ref.watch(bookingChangesProvider);
       final start = _d0(day);
       final end = start.add(const Duration(days: 1));
       final water = await (db.select(
@@ -86,6 +95,13 @@ final dayExtrasProvider = FutureProvider.autoDispose
                 )
                 ..orderBy([(v) => OrderingTerm.asc(v.at)]))
               .get();
+      final bookings = [
+        for (final b in await ref.watch(bookingServiceProvider).bookings())
+          if (!b.cancelled &&
+              (_same(b.row.startAt, start) ||
+                  (b.row.endAt != null && _same(b.row.endAt!, start))))
+            b,
+      ];
       var focus = 0;
       for (final s in sessions) {
         final stop = s.endedAt ?? DateTime.now();
@@ -101,6 +117,7 @@ final dayExtrasProvider = FutureProvider.autoDispose
         promisesKept: checks.where((c) => c.result == 'kept').length,
         promisesAnswered: checks.length,
         places: places,
+        bookings: bookings,
       );
     });
 
@@ -767,6 +784,31 @@ class _DayAgenda extends StatelessWidget {
                 onTap: () => context.open('/reminders?reminder=${r.id}'),
               ),
             ),
+          for (final b in e?.bookings ?? const <BookingView>[])
+            for (final end in [false, true])
+              if ((end ? b.row.endAt : b.row.startAt) case final at?
+                  when _same(at, day))
+                () {
+                  final timed = end ? b.row.endTimed : b.row.startTimed;
+                  return (
+                    timed ? at : null,
+                    _AgendaRow(
+                      time: timed ? timeF.format(at) : null,
+                      tint: t.water,
+                      icon: bookingIcon(b.kind),
+                      title: switch (b.kind) {
+                        BookingKind.stay =>
+                          '${end ? 'Check out' : 'Check in'}: ${b.row.title}',
+                        _ when b.kind.moves =>
+                          end
+                              ? 'Reach ${b.row.toPlace ?? 'there'}'
+                              : b.headline,
+                        _ => end ? '${b.row.title} ends' : b.row.title,
+                      },
+                      onTap: () => context.open('/travel/booking?id=${b.id}'),
+                    ),
+                  );
+                }(),
           for (final MapEntry(key: at, value: slot) in doseSlots.entries)
             (
               at,

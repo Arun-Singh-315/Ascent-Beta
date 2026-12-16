@@ -1972,4 +1972,53 @@ abstract final class AppIcons {
     fontFamily: _reg,
     fontPackage: _pkg,
   );
+
+  /// Phosphor regular `airplaneTilt`.
+  static const IconData flight = IconData(
+    0xe5d6,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `bus`.
+  static const IconData bus = IconData(
+    0xe106,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `taxi`.
+  static const IconData taxi = IconData(
+    0xe902,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `train`.
+  static const IconData train = IconData(
+    0xe496,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `filePdf`.
+  static const IconData filePdf = IconData(
+    0xe702,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `mapTrifold`.
+  static const IconData mapFold = IconData(
+    0xe31a,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
+
+  /// Phosphor regular `ticket`.
+  static const IconData ticket = IconData(
+    0xe490,
+    fontFamily: _reg,
+    fontPackage: _pkg,
+  );
 }

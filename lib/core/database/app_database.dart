@@ -132,6 +132,10 @@ part 'daos/plan_dao.dart';
     TripShareTable,
     VisitPhotoTable,
     VisitPersonTable,
+    BookingTable,
+    BookingSeatTable,
+    BookingFileTable,
+    TripStopTable,
     LibraryItemTable,
     FinRawEventTable,
     FinExtractionTable,
@@ -184,7 +188,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 41;
+  int get schemaVersion => 42;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -554,6 +558,14 @@ class AppDatabase extends _$AppDatabase {
         // Reminders that repeat (weekly, monthly on a date…).
         await addColumnSafely(reminderTable, reminderTable.repeatRule);
       }
+      if (from < 42) {
+        // Travel: tickets and rooms already booked, and places to see.
+        await createTableSafely(bookingTable);
+        await createTableSafely(bookingSeatTable);
+        await createTableSafely(bookingFileTable);
+        await createTableSafely(tripStopTable);
+        await _createLookupIndexes();
+      }
     },
   );
 
@@ -569,6 +581,7 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS tasks_planned_date ON tasks(planned_date)',
       'CREATE INDEX IF NOT EXISTS buddy_plans_starts_at ON buddy_plans(starts_at)',
       'CREATE INDEX IF NOT EXISTS day_states_day ON day_states(day)',
+      'CREATE INDEX IF NOT EXISTS trip_bookings_start ON trip_bookings(start_at)',
       'CREATE INDEX IF NOT EXISTS reminders_scheduled_at ON reminders(scheduled_at)',
       'CREATE INDEX IF NOT EXISTS water_logs_date ON water_logs(date)',
       'CREATE INDEX IF NOT EXISTS medicine_logs_date ON medicine_logs(date_str)',

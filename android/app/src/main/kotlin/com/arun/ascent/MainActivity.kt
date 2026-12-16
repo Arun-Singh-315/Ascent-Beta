@@ -49,6 +49,11 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        intent?.let {
+            // A window Android rebuilds has handled its share already.
+            val again = savedInstanceState != null && SharedFiles.isShare(it)
+            setIntent(if (again) SharedFiles.plain(this) else SharedFiles.safe(this, it))
+        }
         routeHealthRationale(intent)
         super.onCreate(savedInstanceState)
     }
@@ -202,6 +207,7 @@ class MainActivity : FlutterFragmentActivity() {
                 when (call.method) {
                     "view" -> result.success(OpenApps.view(this, call.argument<String>("uri")!!, call.argument<String>("package")))
                     "launch" -> result.success(OpenApps.launch(this, call.argument<String>("package")!!))
+                    "sharesReady" -> { result.success(null); SharedFiles.ready()?.let { onNewIntent(it) } }
                     "chat" -> result.success(OpenApps.chat(this, call.argument<String>("phone")!!))
                     else -> result.notImplemented()
                 }
@@ -226,6 +232,23 @@ class MainActivity : FlutterFragmentActivity() {
                 } catch (e: Exception) { }
             }
             result.success(sent)
+        }
+        // Travel: a ticket PDF as pictures for the on-phone text reader.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/pdf").setMethodCallHandler { call, result ->
+            if (call.method != "pages") { result.notImplemented(); return@setMethodCallHandler }
+            val path = call.argument<String>("path")!!
+            val password = call.argument<String>("password")
+            Thread {
+                val done: () -> Unit = try {
+                    val pages = PdfPages.render(this, path, password);
+                    { result.success(pages) }
+                } catch (e: PdfPages.Locked) {
+                    { result.error("locked", "This PDF has a password", e.canAsk) }
+                } catch (e: Throwable) {
+                    { result.error("unreadable", "This PDF could not be opened", null) }
+                }
+                runOnUiThread { done() }
+            }.start()
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/secure").setMethodCallHandler { call, result ->
             try {
@@ -369,7 +392,9 @@ class MainActivity : FlutterFragmentActivity() {
             intent.removeExtra("ascent_route"); intent.removeExtra("ascent_action")
         }
     }
-    override fun onNewIntent(intent: Intent) {
+    override fun onNewIntent(raw: Intent) {
+        val intent = SharedFiles.safe(this, raw)
+        if (SharedFiles.hold(intent)) { super.onNewIntent(SharedFiles.plain(this)); return }
         super.onNewIntent(intent)
         setIntent(intent)
         routeHealthRationale(intent)

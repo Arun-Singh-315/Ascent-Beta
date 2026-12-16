@@ -104,7 +104,9 @@ Future<void> main() async {
     final destination = NotificationService.destinationForPayload(route);
     final currentUri = ascentRouter.routerDelegate.currentConfiguration.uri
         .toString();
-    if (currentUri == '/' ||
+    // Empty until the first screen is up (a share that started the app).
+    if (currentUri.isEmpty ||
+        currentUri == '/' ||
         currentUri == '/onboarding' ||
         currentUri == '/login') {
       NotificationService.deferDestination(destination);
@@ -122,8 +124,8 @@ Future<void> main() async {
     }
   });
 
-  // Text shared from another app becomes a thought in Mindspace. It opens
-  // through the same path as a notification tap, which waits for splash.
+  // Tickets shared from another app go to Travel, other text to Mindspace.
+  // It opens through the same path as a notification tap, which waits for splash.
   unawaited(
     ShareIntake.start(
       container: () => container,

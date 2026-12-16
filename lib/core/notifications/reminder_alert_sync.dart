@@ -34,13 +34,21 @@ Future<bool> scheduleReminderOnDevice(AppDatabase db, Reminder r) async {
       );
     }
   }
+  final booking =
+      await (db.select(db.bookingTable)
+            ..where((b) => b.reminderId.equals(r.id))
+            ..where((b) => b.deletedAt.isNull())
+            ..limit(1))
+          .getSingleOrNull();
   final routineAlertLink = await db.planDao.getAlertLinkForReminder(r.id);
   final isRoutineCheckIn = routineAlertLink?.role == 'check_in';
   final plan = routineAlertLink == null
       ? await HomeCaptureService(db).planForReminder(r.id)
       : null;
   final checkIn = isRoutineCheckIn || plan?.checkIn?.id == r.id;
-  final payload = routineAlertLink != null
+  final payload = booking != null
+      ? '/travel/booking?id=${booking.id}'
+      : routineAlertLink != null
       ? (isRoutineCheckIn
             ? '/home?checkin=${r.id}&at=${r.scheduledAt.millisecondsSinceEpoch}&occ=${routineAlertLink.occurrenceId}'
             : '/home?session=${routineAlertLink.occurrenceId}&reminder=${r.id}&at=${r.scheduledAt.millisecondsSinceEpoch}')
