@@ -227,6 +227,23 @@ class MainActivity : FlutterFragmentActivity() {
             }
             result.success(sent)
         }
+        // Travel: a ticket PDF as pictures for the on-phone text reader.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/pdf").setMethodCallHandler { call, result ->
+            if (call.method != "pages") { result.notImplemented(); return@setMethodCallHandler }
+            val path = call.argument<String>("path")!!
+            val password = call.argument<String>("password")
+            Thread {
+                val done: () -> Unit = try {
+                    val pages = PdfPages.render(this, path, password);
+                    { result.success(pages) }
+                } catch (e: PdfPages.Locked) {
+                    { result.error("locked", "This PDF has a password", e.canAsk) }
+                } catch (e: Throwable) {
+                    { result.error("unreadable", "This PDF could not be opened", null) }
+                }
+                runOnUiThread { done() }
+            }.start()
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/secure").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {

@@ -1,0 +1,312 @@
+import 'package:ascent/core/travel/ticket_parser.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const p = TicketParser();
+  final now = DateTime(2026, 12, 16, 10);
+  TicketDraft read(String t, {BookingKind? hint, bool typed = false}) =>
+      p.parse(t, now: now, hint: hint, typed: typed);
+
+  group('train', () {
+    test('an IRCTC ticket with a passenger table', () {
+      final d = read('''
+Electronic Reservation Slip (ERS)
+Booked From Boarding At To
+H NIZAMUDDIN (NZM) H NIZAMUDDIN (NZM) PENDRA ROAD (PND)
+Start Date* 19-Dec-2026 Departure* 17:25 19-Dec-2026 Arrival* 09:35 20-Dec-2026
+PNR Train No./Name Class
+2453180967 12824 / CG SMPRK KRNTI SLEEPER CLASS (SL)
+Quota Distance Booking Date
+GENERAL (GN) 1017 KM 02-Dec-2026 11:20:14 HRS
+Passenger Details
+# Name Age Gender Booking Status Current Status
+1. ARUN SINGH 28 M CNF/S4/33/LOWER CNF/S4/33/LOWER
+2. RAVI KUMAR 29 M CNF/S4/34/MIDDLE CNF/S4/34/MIDDLE
+3. NEHA SHARMA 27 F WL/12 CNF/S4/35/UPPER
+4. KARAN MEHTA 30 M WL/13 RAC/4
+Payment Details
+Ticket Fare ₹ 2,560.00
+IRCTC Convenience Fee (Incl. of GST) ₹ 17.70
+Total Fare (all inclusive) ₹ 2,577.70
+''');
+      expect(d.kind, BookingKind.train);
+      expect(d.ref, '2453180967');
+      expect(d.number, '12824');
+      expect(d.title, startsWith('Cg Smprk Krnti'));
+      expect(d.from, 'Hazrat Nizamuddin');
+      expect(d.to, 'Pendra Road');
+      expect(d.start, DateTime(2026, 12, 19, 17, 25));
+      expect(d.end, DateTime(2026, 12, 20, 9, 35));
+      expect(d.price, 2577.70);
+      expect(d.note, 'Sleeper');
+      expect(
+        '${d.seats}',
+        '[Arun Singh:S4 33, Ravi Kumar:S4 34, Neha Sharma:S4 35, Karan Mehta:RAC 4]',
+      );
+      expect(d.status, BookingStatus.confirmed);
+      expect(d.missing, isEmpty);
+    });
+
+    test('the IRCTC message', () {
+      final d = read(
+        'PNR:2453180967,TRN:12824,DOJ:19-12-26,SL,NZM-PND,DP:17:25,'
+        'ARUN SINGH+3,S4 33,S4 34,S4 35,S4 36,Fare:2600.00,SC:17.7+PG CHGS',
+      );
+      expect(d.kind, BookingKind.train);
+      expect(d.start, DateTime(2026, 12, 19, 17, 25));
+      expect(d.startTimed, isTrue);
+      expect(d.to, 'Pendra Road');
+      expect(d.seats.map((s) => s.label), ['S4 33', 'S4 34', 'S4 35', 'S4 36']);
+      expect(d.seats.first.name, 'Arun Singh');
+      expect(d.price, 2600);
+    });
+
+    test('the older message shape with P1, P2', () {
+      final d = read(
+        'PNR:8524877966,TRAIN:12650,DOJ:22/12/26,TIME:08:40,SL,NZM TO SBC,'
+        'P1 S6,33 P2 S6,34 FARE:1810,SC:22.42+PG CHGS',
+      );
+      expect(d.ref, '8524877966');
+      expect(d.number, '12650');
+      expect(d.to, 'Bengaluru');
+      expect(d.seats.map((s) => s.label), ['S6 33', 'S6 34']);
+      expect(d.start, DateTime(2026, 12, 22, 8, 40));
+      expect(d.price, 1810);
+    });
+
+    test('a waiting list stays waiting, with no made-up seat', () {
+      final d = read(
+        'PNR:2453180999,TRN:12823,DOJ:22-12-26,3A,PND-NZM,DP:16:24,'
+        'ARUN SINGH+1,GNWL 12,GNWL 13,Fare:3200',
+      );
+      expect(d.status, BookingStatus.waiting);
+      expect(d.seats.map((s) => s.label), ['Waiting 12', 'Waiting 13']);
+    });
+
+    test('a photo that split the table still matches people to berths', () {
+      final d = read('''
+Electronic Reservation Slip
+PNR
+2453180967
+Train No./Name
+12824/CG SMPRK KRNTI
+1 ARUN SINGH 28 M
+2 RAVI KUMAR 29 M
+CNF/S4/33/LOWER
+CNF/S4/34/MIDDLE
+Departure 17:25 19-Dec-2O26
+''');
+      expect('${d.seats}', '[Arun Singh:S4 33, Ravi Kumar:S4 34]');
+      expect(d.start, DateTime(2026, 12, 19, 17, 25));
+    });
+
+    test('missing pieces are asked for, never invented', () {
+      final d = read('IRCTC train ticket PNR 2453180967');
+      expect(d.ref, '2453180967');
+      expect(d.start, isNull);
+      expect(d.missing, ['date', 'where it goes']);
+    });
+  });
+
+  group('flight', () {
+    test('an airline itinerary', () {
+      final d = read('''
+IndiGo
+PNR / Booking Reference: QX7K2P   Status: Confirmed
+Flight 6E 2134
+Sat, 19 Dec 2026
+06:15 DEL Delhi T1  -  08:25 GOI Goa
+Passengers
+1. Mr Arun Singh Seat 12A
+2. Ms Neha Sharma Seat 12B
+Total Amount Paid INR 11,480
+''');
+      expect(d.kind, BookingKind.flight);
+      expect(d.title, 'IndiGo');
+      expect(d.number, '6E 2134');
+      expect(d.ref, 'QX7K2P');
+      expect((d.from, d.to), ('Delhi', 'Goa'));
+      expect(d.start, DateTime(2026, 12, 19, 6, 15));
+      expect(d.end, DateTime(2026, 12, 19, 8, 25));
+      expect('${d.seats}', '[Arun Singh:12A, Neha Sharma:12B]');
+      expect(d.price, 11480);
+    });
+
+    test('landing after midnight is the next day', () {
+      final d = read(
+        'Air India AI 887 flight 21 Dec 2026 BOM 22:50 - DEL 01:05 PNR: 7HGT4K',
+      );
+      expect(d.end, DateTime(2026, 12, 22, 1, 5));
+    });
+  });
+
+  group('hotel', () {
+    test('a voucher', () {
+      final d = read('''
+Booking Confirmation Voucher
+Booking ID: NH7301245566
+Hotel Shreemata Sadan
+Address: Near Narmada Temple, Amarkantak, Madhya Pradesh 484886
+Phone: +91 76292 69435
+Check-in: Sun, 20 Dec 2026, 12:00 PM
+Check-out: Tue, 22 Dec 2026, 11:00 AM
+Guest Name: Neha Sharma
+2 Rooms, 4 Adults, 2 Nights
+Total Amount: ₹ 6,000
+''');
+      expect(d.kind, BookingKind.stay);
+      expect(d.title, 'Hotel Shreemata Sadan');
+      expect(d.ref, 'NH7301245566');
+      expect(d.start, DateTime(2026, 12, 20, 12));
+      expect(d.end, DateTime(2026, 12, 22, 11));
+      expect(d.address, contains('Amarkantak'));
+      expect(d.phone, contains('76292'));
+      expect(d.price, 6000);
+      expect(d.note, '2 rooms');
+      expect(d.seats.single.name, 'Neha Sharma');
+    });
+
+    test('both labels on one line, dates on the next', () {
+      final d = read('''
+OYO 4455 Sunrise Residency
+Booking No: ABCD1234
+Check-in   Check-out
+24 Dec 2026   27 Dec 2026
+12:00 PM  11:00 AM
+Amount paid Rs. 4,350
+''');
+      expect(d.start, DateTime(2026, 12, 24, 12));
+      expect(d.end, DateTime(2026, 12, 27, 11));
+      expect(d.price, 4350);
+    });
+
+    test('a message in a sentence', () {
+      final d = read(
+        'Your booking at Zostel Manali is confirmed. Check-in 02 Jan 2027, '
+        '3 nights. Booking ID: ZO-88121. Paid Rs 3,900.',
+      );
+      expect(d.title, 'Zostel Manali');
+      expect(d.start, DateTime(2027, 1, 2));
+      expect(d.startTimed, isFalse);
+      expect(d.end, DateTime(2027, 1, 5));
+      expect(d.ref, 'ZO-88121');
+    });
+  });
+
+  test('a bus ticket', () {
+    final d = read('''
+redBus Ticket
+Delhi to Manali
+Zingbus Travels
+Ticket No: TS9K33441
+Date of Journey: 24/12/2026
+Boarding Point: Kashmere Gate ISBT
+Departure: 9:30 PM
+Seats: L5, U6
+Total Fare: Rs. 2,398
+''');
+    expect(d.kind, BookingKind.bus);
+    expect((d.from, d.to), ('Delhi', 'Manali'));
+    expect(d.start, DateTime(2026, 12, 24, 21, 30));
+    expect(d.seats.map((s) => s.seat), ['L5', 'U6']);
+    expect(d.ref, 'TS9K33441');
+    expect(d.address, 'Kashmere Gate ISBT');
+    expect(d.price, 2398);
+  });
+
+  group('one typed line', () {
+    test('train', () {
+      final d = read(
+        '12824 on 19 dec 5:25 pm, delhi to pendra road, S4 33 to 36, 2600',
+        typed: true,
+      );
+      expect(d.kind, BookingKind.train);
+      expect(d.number, '12824');
+      expect(d.start, DateTime(2026, 12, 19, 17, 25));
+      expect((d.from, d.to), ('Delhi', 'Pendra Road'));
+      expect(d.seats.map((s) => s.label), ['S4 33', 'S4 34', 'S4 35', 'S4 36']);
+      expect(d.price, 2600);
+    });
+    test('train number alone is not a price', () {
+      final d = read('12824', typed: true);
+      expect(d.number, '12824');
+      expect(d.price, isNull);
+    });
+    test('hotel', () {
+      final d = read(
+        'shreemata sadan 20 dec to 22 dec 6000',
+        typed: true,
+        hint: BookingKind.stay,
+      );
+      expect(d.title, 'Shreemata Sadan');
+      expect(d.start, DateTime(2026, 12, 20));
+      expect(d.end, DateTime(2026, 12, 22));
+      expect(d.price, 6000);
+    });
+    test('flight', () {
+      final d = read('6E 2134 del to bom 19 dec 7:30 am 5400', typed: true);
+      expect(d.kind, BookingKind.flight);
+      expect((d.from, d.to), ('Delhi', 'Mumbai'));
+      expect(d.start, DateTime(2026, 12, 19, 7, 30));
+      expect(d.price, 5400);
+    });
+    test('bus and taxi', () {
+      final b = read('bus delhi to manali 24 dec 9:30 pm seat L5', typed: true);
+      expect(b.kind, BookingKind.bus);
+      expect((b.from, b.to), ('Delhi', 'Manali'));
+      expect(b.seats.single.seat, 'L5');
+      final c = read(
+        'taxi pendra road to amarkantak 20 dec 10 am 2000',
+        typed: true,
+      );
+      expect(c.kind, BookingKind.cab);
+      expect(c.to, 'Amarkantak');
+      expect(c.start, DateTime(2026, 12, 20, 10));
+      expect(c.price, 2000);
+    });
+    test('a January date in December means next year', () {
+      expect(read('12824 on 3 jan', typed: true).start, DateTime(2027, 1, 3));
+    });
+    test('odd input never throws', () {
+      for (final s in [
+        '',
+        '   ',
+        '<b>"x',
+        '99999999999999',
+        '31 feb',
+        '0',
+        '₹',
+        'to to to',
+        '1 ' * 400,
+      ]) {
+        expect(() => read(s, typed: true), returnsNormally);
+        for (final k in BookingKind.values) {
+          expect(() => read(s, hint: k), returnsNormally);
+        }
+      }
+    });
+  });
+
+  test('a cancelled ticket says so', () {
+    expect(
+      read(
+        'IRCTC: Your ticket has been cancelled. PNR 2453180967 train 12824 19-Dec-2026',
+      ).status,
+      BookingStatus.cancelled,
+    );
+  });
+
+  test('only real bookings are taken from shared text', () {
+    expect(
+      p.looksLikeTicket('PNR:2453180967,TRN:12824,DOJ:19-12-26,Fare:2600'),
+      isTrue,
+    );
+    expect(
+      p.looksLikeTicket('Booking ID: X1 Check-in 20 Dec 2026 at Hotel Blue'),
+      isTrue,
+    );
+    expect(p.looksLikeTicket('Dinner with Ravi on 19 Dec at 8 pm'), isFalse);
+    expect(p.looksLikeTicket('Check in with mom on 20 December'), isFalse);
+    expect(p.looksLikeTicket('https://example.com/article'), isFalse);
+  });
+}

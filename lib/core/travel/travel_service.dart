@@ -530,6 +530,33 @@ class TravelService {
       await (db.update(db.visitTable)..where((v) => v.tripId.equals(id))).write(
         VisitTableCompanion(tripId: const Value(null), updatedAt: Value(now)),
       );
+      // Its bookings go too, with their reminders and originals.
+      final booked = await (db.select(
+        db.bookingTable,
+      )..where((b) => b.tripId.equals(id) & b.deletedAt.isNull())).get();
+      for (final b in booked) {
+        if (b.reminderId != null) {
+          await db.reminderDao.deleteReminder(b.reminderId!);
+        }
+        await (db.update(
+          db.bookingFileTable,
+        )..where((f) => f.bookingId.equals(b.id) & f.deletedAt.isNull())).write(
+          BookingFileTableCompanion(
+            updatedAt: Value(now),
+            deletedAt: Value(now),
+          ),
+        );
+      }
+      await (db.update(
+        db.bookingTable,
+      )..where((b) => b.tripId.equals(id) & b.deletedAt.isNull())).write(
+        BookingTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+      );
+      await (db.update(
+        db.tripStopTable,
+      )..where((x) => x.tripId.equals(id) & x.deletedAt.isNull())).write(
+        TripStopTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+      );
     });
     return now;
   }
