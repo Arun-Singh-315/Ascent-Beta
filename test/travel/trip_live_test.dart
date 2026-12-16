@@ -566,6 +566,38 @@ void main() {
       await close(t);
     });
 
+    testWidgets('one main button; papers, lists and sharing under More', (
+      t,
+    ) async {
+      final id = await today(t);
+      await open(t, '/travel/trip?id=$id');
+      for (final k in ['trip_here', 'trip_add_bill', 'trip_things']) {
+        expect(find.byKey(ValueKey(k)), findsOneWidget);
+      }
+      for (final name in [
+        'Papers and emergency',
+        'Lists',
+        'Add a place by name',
+        'Share with friends',
+      ]) {
+        await t.ensureVisible(find.byKey(const ValueKey('trip_things')));
+        await t.pump();
+        await t.tap(find.byKey(const ValueKey('trip_things')));
+        await flush(t);
+        expect(find.text(name), findsOneWidget);
+        if (name == 'Papers and emergency') {
+          await t.tap(find.text(name));
+          await flush(t);
+          expect(find.byType(PapersScreen), findsOneWidget);
+          router.pop();
+        } else {
+          await t.tapAt(const Offset(10, 10));
+        }
+        await flush(t);
+      }
+      await close(t);
+    });
+
     testWidgets('a refusal says what to do', (t) async {
       final id = await today(t);
       await open(t, '/travel/trip?id=$id');

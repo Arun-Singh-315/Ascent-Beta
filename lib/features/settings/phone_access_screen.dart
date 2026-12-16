@@ -120,8 +120,8 @@ _Info _info(PhoneAccess a) => switch (a) {
   PhoneAccess.sms => (
     icon: AppIcons.inbox,
     tint: PillarTints.money,
-    title: 'Bank SMS',
-    why: 'Logs your spends from bank messages',
+    title: 'SMS',
+    why: 'Spends from bank messages, trips from ticket messages',
   ),
   PhoneAccess.paymentAlerts => (
     icon: AppIcons.chatBubbleOutline,

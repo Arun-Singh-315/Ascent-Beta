@@ -77,11 +77,12 @@ class NowPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(tripMomentProvider(trip));
     final stop = ref.watch(_unknownStopProvider(trip.id)).value;
+    final on = ref.watch(tripFollowProvider).tripId == trip.id;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Live(trip: trip),
-        const SizedBox(height: 12),
+        // Following is said on top once it is on; the offer waits underneath.
+        if (on) ...[_Live(trip: trip), const SizedBox(height: 12)],
         switch (m.phase) {
           TripPhase.setOut => _SetOut(trip: trip, m: m),
           TripPhase.riding => _Riding(trip: trip, m: m),
@@ -92,6 +93,7 @@ class NowPanel extends ConsumerWidget {
           const SizedBox(height: 14),
           _WhatWasIt(key: ValueKey(stop.from), trip: trip.id, stop: stop),
         ],
+        if (!on) ...[const SizedBox(height: 12), _Live(trip: trip)],
       ],
     );
   }
@@ -201,23 +203,24 @@ class _SetOut extends StatelessWidget {
           style: travelBody(context),
         ),
         const SizedBox(height: 14),
-        TravelButtons([
-          TravelButton(
-            m.home ? 'Before you go' : 'Last check',
-            key: const ValueKey('now_check'),
-            look: TravelButtonLook.honey,
-            onTap: () => context.open(
-              m.home
-                  ? '/travel/plan/lists?id=${trip.id}&tab=home'
-                  : '/travel/plan/check?id=${trip.id}',
-            ),
+        TravelButton(
+          'Show the ticket',
+          key: const ValueKey('now_ticket'),
+          onTap: () => context.open('/travel/booking?id=${r.id}'),
+        ),
+        TravelRow(
+          key: const ValueKey('now_check'),
+          line: false,
+          leading: const TravelIcon(AppIcons.checklist, tone: TravelTone.honey),
+          title: m.home ? 'Before you go' : 'Last check',
+          sub: 'Nothing left behind',
+          end: const TravelArrow(),
+          onTap: () => context.open(
+            m.home
+                ? '/travel/plan/lists?id=${trip.id}&tab=home'
+                : '/travel/plan/check?id=${trip.id}',
           ),
-          TravelButton(
-            'Show the ticket',
-            key: const ValueKey('now_ticket'),
-            onTap: () => context.open('/travel/booking?id=${r.id}'),
-          ),
-        ]),
+        ),
       ],
     );
   }
@@ -363,7 +366,6 @@ class _Riding extends ConsumerWidget {
         TravelButton(
           'Show the ticket',
           key: const ValueKey('now_ticket'),
-          look: TravelButtonLook.honey,
           onTap: () => context.open('/travel/booking?id=${r.id}'),
         ),
       ],
@@ -434,41 +436,19 @@ class _Landed extends ConsumerWidget {
                 ].join(' '),
           style: travelBody(context),
         ),
-        const SizedBox(height: 8),
-        TravelRow(
-          key: const ValueKey('landed_tell'),
-          leading: const TravelIcon(AppIcons.whatsapp, tone: TravelTone.leaf),
-          title: 'Tell home you’ve reached',
-          sub: 'One tap to WhatsApp or copy',
-          end: const TravelArrow(),
-          onTap: () => showShareMenu(
-            context,
-            m.home
-                ? 'Reached home safely.'
-                : 'Reached $at safely${to == at ? '' : ', going on to $to'}.',
-            title: 'Tell home',
-          ),
-        ),
+        const SizedBox(height: 14),
         if (m.home)
-          TravelRow(
+          TravelButton(
+            'Settle up',
             key: const ValueKey('landed_money'),
-            line: false,
-            leading: const TravelIcon(
-              AppIcons.payments,
-              tone: TravelTone.honey,
-            ),
-            title: 'Settle up',
-            sub: 'Who pays whom',
-            end: const TravelArrow(),
+            icon: AppIcons.payments,
             onTap: () => context.open('/travel/trip?id=${trip.id}&tab=money'),
           )
-        else ...[
-          TravelRow(
+        else
+          TravelButton(
+            'Find a ride to $to',
             key: const ValueKey('landed_cab'),
-            leading: const TravelIcon(AppIcons.taxi, tone: TravelTone.sky),
-            title: 'Ride to $to',
-            sub: road == null ? null : 'About ${spell(road.minutes)}',
-            end: const TravelArrow(),
+            icon: AppIcons.taxi,
             onTap: () {
               final app = bookingApps(
                 BookFor.cab,
@@ -482,6 +462,23 @@ class _Landed extends ConsumerWidget {
               openBookingApp(context, ref, app);
             },
           ),
+        const SizedBox(height: 8),
+        TravelRow(
+          key: const ValueKey('landed_tell'),
+          line: !m.home,
+          leading: const TravelIcon(AppIcons.whatsapp, tone: TravelTone.leaf),
+          title: 'Tell home you’ve reached',
+          sub: 'One tap to WhatsApp or copy',
+          end: const TravelArrow(),
+          onTap: () => showShareMenu(
+            context,
+            m.home
+                ? 'Reached home safely.'
+                : 'Reached $at safely${to == at ? '' : ', going on to $to'}.',
+            title: 'Tell home',
+          ),
+        ),
+        if (!m.home) ...[
           TravelRow(
             key: const ValueKey('landed_way'),
             line: hotel?.row.phone != null,
@@ -534,6 +531,16 @@ class _There extends ConsumerWidget {
     ];
     final seen = today.where((s) => s.doneAt != null).length;
     final w = plan == null || plan.facts.lastYear ? null : plan.facts.on(now);
+    // Standing at it, the button says so; on the way, it shows the way.
+    final near = (m.nextMeters ?? 9999) < 400;
+    final evening = now.hour >= 19;
+    void way() => openMaps(
+      context,
+      ref,
+      to: next!.lat == null
+          ? '${next.name}, ${trip.trip.name}'
+          : '${next.lat},${next.lon}',
+    );
     final title = m.here != null
         ? 'You’re at ${m.here}'
         : next != null
@@ -560,31 +567,14 @@ class _There extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(sub, style: travelBody(context)),
         ],
-        // The day is done, or it is evening: write it down while it's fresh.
-        if ((next == null && today.isNotEmpty) || now.hour >= 19) ...[
-          const SizedBox(height: 14),
-          TravelButton(
-            'Today, written for you',
-            key: const ValueKey('trip_night'),
-            look: TravelButtonLook.honey,
-            icon: AppIcons.autoAwesome,
-            onTap: () => context.open('/travel/plan/night?id=${trip.id}'),
-          ),
-        ],
         if (next != null) ...[
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: context.travel.card,
-              border: Border.all(color: context.travel.line),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                InkWell(
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
                   key: const ValueKey('now_next'),
+                  borderRadius: BorderRadius.circular(20),
                   onTap: () => context.open(
                     '/travel/plan/place?id=${trip.id}&name=${Uri.encodeComponent(next.name)}',
                   ),
@@ -604,30 +594,69 @@ class _There extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                TravelButtons([
-                  TravelButton(
-                    'Been there',
-                    key: const ValueKey('now_seen'),
-                    look: TravelButtonLook.honey,
-                    onTap: () => _seen(context, ref, next),
-                  ),
-                  TravelButton(
-                    'Directions',
-                    key: const ValueKey('now_way'),
-                    onTap: () => openMaps(
-                      context,
-                      ref,
-                      to: next.lat == null
-                          ? '${next.name}, ${trip.trip.name}'
-                          : '${next.lat},${next.lon}',
-                    ),
-                  ),
-                ]),
-              ],
+              ),
+              // The other thing to do with it, without a second button.
+              if (near)
+                TravelRoundButton(
+                  key: const ValueKey('now_way'),
+                  icon: AppIcons.mapFold,
+                  label: 'Directions to ${next.name}',
+                  onTap: way,
+                )
+              else
+                TravelRoundButton(
+                  key: const ValueKey('now_seen'),
+                  icon: AppIcons.checkCircle,
+                  label: 'Been to ${next.name}',
+                  onTap: () => _seen(context, ref, next),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (near)
+            TravelButton(
+              'Been there',
+              key: const ValueKey('now_seen'),
+              icon: AppIcons.checkCircle,
+              onTap: () => _seen(context, ref, next),
+            )
+          else
+            TravelButton(
+              'Directions',
+              key: const ValueKey('now_way'),
+              icon: AppIcons.mapFold,
+              onTap: way,
             ),
+        ] else if (plan != null && today.isEmpty && !evening) ...[
+          const SizedBox(height: 14),
+          TravelButton(
+            'Find something to do',
+            key: const ValueKey('now_places'),
+            onTap: () =>
+                context.open('/travel/plan/places?id=${trip.id}&back=1'),
           ),
         ],
+        // The day is done, or it is evening: write it down while it's fresh.
+        if (next == null && (today.isNotEmpty || evening)) ...[
+          const SizedBox(height: 14),
+          TravelButton(
+            'Today, written for you',
+            key: const ValueKey('trip_night'),
+            icon: AppIcons.autoAwesome,
+            onTap: () => context.open('/travel/plan/night?id=${trip.id}'),
+          ),
+        ] else if (evening)
+          TravelRow(
+            key: const ValueKey('trip_night'),
+            line: false,
+            leading: const TravelIcon(
+              AppIcons.autoAwesome,
+              tone: TravelTone.honey,
+            ),
+            title: 'Today, written for you',
+            end: const TravelArrow(),
+            onTap: () => context.open('/travel/plan/night?id=${trip.id}'),
+          ),
       ],
     );
   }

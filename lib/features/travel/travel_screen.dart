@@ -18,6 +18,7 @@ import '../../core/utils/human_time.dart';
 import '../../shared/icons/app_icons.dart';
 import 'bill_sheet.dart';
 import 'booking/bookings_screen.dart';
+import 'booking/ticket_found.dart';
 import 'booking/travel_look.dart';
 import 'plan/plan_look.dart';
 import 'plan/search_screen.dart';
@@ -115,6 +116,11 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                       live: live,
                       photo: photo,
                       height: empty ? tall : tall * .68,
+                    ),
+                  ),
+                  pad(
+                    const SliverToBoxAdapter(
+                      child: TicketFoundCard(invite: true),
                     ),
                   ),
                   pad(const SliverToBoxAdapter(child: NextBookingCard())),

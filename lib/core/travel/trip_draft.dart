@@ -10,6 +10,9 @@ import 'trip_facts.dart';
 import 'trip_plan_service.dart';
 import 'trip_scout.dart';
 
+bool sameTown(double lat, double lon, double lat2, double lon2) =>
+    metersBetween(lat, lon, lat2, lon2) < 15000;
+
 /// A trip being put together, before it is kept.
 class TripDraft {
   const TripDraft({
@@ -43,8 +46,7 @@ class TripDraft {
 
   /// Seeing your own town: there is no way there to plan, and no room to find.
   bool get atHome =>
-      from != null &&
-      metersBetween(from!.lat, from!.lon, to.lat, to.lon) < 15000;
+      from != null && sameTown(from!.lat, from!.lon, to.lat, to.lon);
   int get length => days ?? usualDays(way, facts);
   DateTime get end => DateTime(start.year, start.month, start.day + length - 1);
 
@@ -104,6 +106,9 @@ class TripDraftNotifier extends Notifier<TripDraft?> {
     ref.onDispose(() => _sub?.cancel());
     return null;
   }
+
+  /// Places of the trip kept as [id] are still being looked up.
+  bool finding(String id) => _keptAs == id && (state?.busy ?? false);
 
   DateTime get _today {
     final n = DateTime.now();

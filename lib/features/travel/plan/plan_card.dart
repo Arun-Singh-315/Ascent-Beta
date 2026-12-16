@@ -78,7 +78,7 @@ class TripPlanCard extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             days,
-            // On the road Lists has its own button.
+            // On the road Lists is under More.
             if (p != null && !trip.ended && !live) _Ready(plan: p),
           ],
         ),

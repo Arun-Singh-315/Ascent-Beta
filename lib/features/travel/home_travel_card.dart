@@ -17,6 +17,7 @@ import '../../shared/widgets/ascent_small_button.dart';
 import '../home/v7/home_region.dart';
 import 'bill_sheet.dart';
 import 'booking/bookings_screen.dart';
+import 'booking/ticket_found.dart';
 import 'travel_ui.dart';
 import 'visit_sheet.dart';
 
@@ -163,6 +164,7 @@ class HomeTravelCard extends ConsumerWidget {
                 ),
               ),
             ),
+          const TicketFoundCard(),
           const NextBookingCard(withinDays: 7),
           for (final p in prompts.take(2)) ...[
             const SizedBox(height: 12),

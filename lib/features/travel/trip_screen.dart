@@ -153,6 +153,30 @@ class _TripScreenState extends ConsumerState<TripScreen> {
     }
   }
 
+  /// What the road needs now and then, one tap behind More.
+  Future<void> _things(TripView t, {required bool planned}) async {
+    final to = await showAscentActionMenu<String>(
+      context: context,
+      title: 'On this trip',
+      actions: [
+        const AscentAction('papers', 'Papers and emergency', AppIcons.ticket),
+        if (planned) const AscentAction('lists', 'Lists', AppIcons.checklist),
+        const AscentAction(
+          'place',
+          'Add a place by name',
+          AppIcons.addLocationAlt,
+        ),
+        const AscentAction('hub', 'Share with friends', AppIcons.share),
+      ],
+    );
+    if (!mounted || to == null) return;
+    if (to == 'place') {
+      await showAddPlaceSheet(context, tripId: t.id);
+    } else {
+      context.open('/travel/plan/$to?id=${t.id}');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.travel;
@@ -236,8 +260,11 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                       if (live) ...[
                         NowPanel(trip: t),
                         const SizedBox(height: 16),
-                        _Quick(id: t.id, planned: plan != null),
-                        const SizedBox(height: 20),
+                        _Quick(
+                          id: t.id,
+                          onMore: () => _things(t, planned: plan != null),
+                        ),
+                        const SizedBox(height: 18),
                       ],
                       _Header(trip: t, live: live),
                       _NextStep(trip: t),
@@ -346,72 +373,61 @@ Future<void> _end(BuildContext context, WidgetRef ref, TripView t) async {
   if (context.mounted) context.open('/travel/plan/story?id=${t.id}');
 }
 
-/// Lists, papers and sharing, always one tap away on the road.
+/// The three small things done most on the road; the rest is under More.
 class _Quick extends StatelessWidget {
-  const _Quick({required this.id, required this.planned});
+  const _Quick({required this.id, required this.onMore});
   final String id;
-  final bool planned;
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
     final items = [
-      if (planned) ('Lists', AppIcons.checklist, TravelTone.leaf, 'lists'),
-      ('Papers', AppIcons.ticket, TravelTone.honey, 'papers'),
-      ('Share', AppIcons.share, TravelTone.sky, 'hub'),
+      (
+        'I’m here',
+        AppIcons.myLocation,
+        TravelTone.leaf,
+        'here',
+        () => showHereSheet(context),
+      ),
+      (
+        'Add bill',
+        AppIcons.receiptLong,
+        TravelTone.honey,
+        'add_bill',
+        () => showBillSheet(context, tripId: id),
+      ),
+      ('More', AppIcons.moreHoriz, TravelTone.sky, 'things', onMore),
     ];
     final big = MediaQuery.textScalerOf(context).scale(1) > 1.35;
-    Widget item((String, IconData, TravelTone, String) x) {
-      final (bg, fg) = x.$3.of(context);
-      return Semantics(
-        button: true,
-        child: Material(
-          color: bg,
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
+    Widget item((String, IconData, TravelTone, String, VoidCallback) x) =>
+        Semantics(
+          button: true,
           child: InkWell(
             key: ValueKey('trip_${x.$4}'),
-            onTap: () => context.open('/travel/plan/${x.$4}?id=$id'),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 52),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+            borderRadius: BorderRadius.circular(18),
+            onTap: x.$5,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Flex(
+                direction: big ? Axis.horizontal : Axis.vertical,
                 children: [
-                  Icon(x.$2, size: 19, color: fg),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      x.$1,
-                      style: travelStrong(context).copyWith(color: fg),
-                    ),
-                  ),
+                  TravelIcon(x.$2, tone: x.$3),
+                  const SizedBox(height: 5, width: 12),
+                  if (big)
+                    Flexible(child: Text(x.$1, style: travelStrong(context)))
+                  else
+                    Text(x.$1, style: travelSmall(context)),
                 ],
               ),
             ),
           ),
-        ),
-      );
-    }
-
+        );
     return big
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final x in items)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: item(x),
-                ),
-            ],
+            children: [for (final x in items) item(x)],
           )
-        : Row(
-            children: [
-              for (final (i, x) in items.indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: item(x)),
-              ],
-            ],
-          );
+        : Row(children: [for (final x in items) Expanded(child: item(x))]);
   }
 }
 
@@ -426,13 +442,30 @@ class _Header extends StatelessWidget {
     final p = context.travel;
     final dates = tripDates(trip.trip.startDay, trip.trip.endDay);
     final owe = trip.myNet;
+    if (live) {
+      // Money and People below hold the rest.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(trip.trip.name, style: travelHead(context, size: 22)),
+          Text(
+            [
+              ?dates,
+              if (trip.total > 0) '${rupees(trip.total)} spent',
+            ].join(' · '),
+            style: travelSmall(context),
+          ),
+          if (trip.trip.budget case final budget?) ...[
+            const SizedBox(height: 10),
+            _BudgetBar(spent: trip.total, budget: budget),
+          ],
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          trip.trip.name,
-          style: live ? travelHead(context, size: 22) : travelTitle(context),
-        ),
+        Text(trip.trip.name, style: travelTitle(context)),
         if (dates != null) Text(dates, style: travelSmall(context)),
         const SizedBox(height: 12),
         InkWell(

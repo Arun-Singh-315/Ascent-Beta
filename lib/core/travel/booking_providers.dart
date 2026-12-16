@@ -90,22 +90,26 @@ final travelComesFirstProvider = Provider<bool>((ref) {
       next.row.startAt.isBefore(DateTime.now().add(const Duration(days: 1)));
 });
 
-/// Tickets another app shared with Ascent, waiting for the add screen.
-class SharedTickets extends Notifier<({List<String> files, String? text})?> {
+/// Tickets another app shared with Ascent, or spotted in a message, waiting
+/// for the add screen.
+typedef HandedTickets = ({List<String> files, String? text, String? sms});
+
+class SharedTickets extends Notifier<HandedTickets?> {
   @override
-  ({List<String> files, String? text})? build() => null;
-  void put({List<String> files = const [], String? text}) =>
-      state = (files: files, text: text);
+  HandedTickets? build() => null;
+
+  /// [sms] is the message it was found in, if Ascent spotted it.
+  void put({List<String> files = const [], String? text, String? sms}) =>
+      state = (files: files, text: text, sms: sms);
 
   /// Hands them over once.
-  ({List<String> files, String? text})? take() {
+  HandedTickets? take() {
     final s = state;
     state = null;
     return s;
   }
 }
 
-final sharedTicketsProvider =
-    NotifierProvider<SharedTickets, ({List<String> files, String? text})?>(
-      SharedTickets.new,
-    );
+final sharedTicketsProvider = NotifierProvider<SharedTickets, HandedTickets?>(
+  SharedTickets.new,
+);

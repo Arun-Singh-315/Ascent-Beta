@@ -197,7 +197,7 @@ class _TripCoverScreenState extends ConsumerState<TripCoverScreen> {
           key: const ValueKey('cover_go'),
           look: TravelButtonLook.photo,
           busy: _keeping,
-          onTap: () => _keep(d.atHome ? 'places' : 'way'),
+          onTap: () => _keep('days'),
         ),
         Semantics(
           button: true,

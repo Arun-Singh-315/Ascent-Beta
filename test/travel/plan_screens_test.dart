@@ -130,7 +130,7 @@ void main() {
               'chat' => TripChatScreen(id: id),
               'way' => WayScreen(id: id),
               'stay' => StayScreen(id: id),
-              'places' => PlacesScreen(id: id),
+              'places' => PlacesScreen(id: id, back: q['back'] == '1'),
               'place' => PlaceScreen(id: id, name: q['name']!),
               'ticket' => TicketScreen(id: id),
               'share' => TripShareScreen(id: id),
@@ -165,6 +165,16 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
   }
+
+  Future<void> down(WidgetTester t, String key) => t.scrollUntilVisible(
+    find.byKey(ValueKey(key)),
+    120,
+    scrollable: find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .last,
+  );
 
   Future<String> make(WidgetTester t, {int inDays = 5}) async {
     final n = DateTime.now();
@@ -221,6 +231,11 @@ void main() {
     final trips = await t.runAsync(() => db.select(db.tripPlanTable).get());
     expect(trips, hasLength(1));
     expect((await plan(t, trips!.single.id)).stops, isNotEmpty);
+    // One tap and the whole plan is there: days, the way, the room, places.
+    expect(find.byType(DaysScreen), findsOneWidget);
+    for (final k in ['days_way', 'days_stay', 'days_add']) {
+      await down(t, k);
+    }
     // Back goes to Travel, not to the search again.
     router.pop();
     await flush(t);
@@ -250,6 +265,30 @@ void main() {
     final p = await plan(t, id);
     expect(p.stops, hasLength(before - 1));
     expect(find.byType(DaysScreen), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('the way and the stay change from the plan and come back', (
+    t,
+  ) async {
+    final id = await make(t);
+    await open(t, '/travel/plan/days?id=$id');
+    for (final (row, page, done) in [
+      ('days_way', WayScreen, 'way_next'),
+      ('days_stay', StayScreen, 'stay_next'),
+      ('days_add', PlacesScreen, 'places_done'),
+    ]) {
+      await down(t, row);
+      await t.ensureVisible(find.byKey(ValueKey(row)));
+      await t.pump();
+      await t.tap(find.byKey(ValueKey(row)));
+      await flush(t);
+      expect(find.byType(page), findsOneWidget);
+      await t.tap(find.byKey(ValueKey(done)));
+      await flush(t);
+      expect(find.byType(page), findsNothing);
+      expect(find.byType(DaysScreen), findsOneWidget);
+    }
     await close(t);
   });
 
