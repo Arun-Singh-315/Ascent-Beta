@@ -95,7 +95,7 @@ List<TimedStop> timeDay(
   var t = w.from;
   var la = lat, lo = lon;
   var eaten = w.from >= 14 * 60;
-  final dark = (sunset ?? 18 * 60) + 20;
+  final dark = sunset ?? 18 * 60;
   final out = <TimedStop>[];
   for (final p in order) {
     final hop = _hop(la, lo, p);
@@ -115,7 +115,10 @@ List<TimedStop> timeDay(
         minutes: len,
         travel: hop,
         lunchBefore: lunch,
-        late: t + len > w.to || t + len > dark,
+        // A beach or a ghat is for the sunset itself.
+        late:
+            t + len > w.to ||
+            t + len > dark + (_evening.hasMatch(_what(p)) ? 25 : 0),
       ),
     );
     t += len;

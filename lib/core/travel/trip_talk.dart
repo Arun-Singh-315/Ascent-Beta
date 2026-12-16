@@ -369,7 +369,9 @@ class TripTalk {
       changes: [
         TalkChange(
           name,
-          before: stop?.day == null ? null : _day.format(stop!.day!),
+          before: stop?.day == null || stop!.day == to.$2
+              ? null
+              : _day.format(stop.day!),
           after: [
             _day.format(to.$2),
             if (s.startMin != null) _time(s.startMin!),

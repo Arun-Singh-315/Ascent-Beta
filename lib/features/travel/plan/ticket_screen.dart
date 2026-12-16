@@ -5,6 +5,7 @@ import '../../../app/app_navigation.dart';
 import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
+import '../../../core/providers/database_provider.dart';
 import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/travel_pics.dart';
 import '../../../core/travel/trip_plan_service.dart';
@@ -326,10 +327,13 @@ class _TripShareScreenState extends ConsumerState<TripShareScreen> {
     final photo = p.row.photo == null
         ? null
         : await ref.read(travelPicsProvider)?.get(p.row.photo!);
+    final me = (await ref.read(databaseProvider).userProfileDao.getProfile())
+        ?.name
+        .trim();
     final files = ref.read(tripFilesProvider);
     final path = await files.pdf(
       '${p.trip.trip.name} plan',
-      planPdf(p, photo: photo?.path),
+      planPdf(p, photo: photo?.path, me: me?.split(' ').first),
     );
     if (!mounted) return;
     setState(() => _busy = false);

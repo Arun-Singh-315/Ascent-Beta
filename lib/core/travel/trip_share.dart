@@ -71,13 +71,15 @@ String planShareText(TripPlan p) {
   ].join('\n');
 }
 
-/// The plan as a PDF to keep or print.
-List<PdfBlock> planPdf(TripPlan p, {String? photo}) => [
+/// The plan as a PDF to keep or print. [me] is how friends know the person.
+List<PdfBlock> planPdf(TripPlan p, {String? photo, String? me}) => [
   if (photo != null) pdfPhoto(photo),
   pdfTitle(p.trip.trip.name),
   pdfText('${_day.format(p.start)} to ${_day.format(p.days.last)}'),
   if (p.trip.people.length > 1)
-    pdfText('Going: ${p.trip.people.map((x) => x.name).join(', ')}'),
+    pdfText(
+      'Going: ${p.trip.people.where((x) => !x.isMe || me != null).map((x) => x.isMe ? me! : x.name).join(', ')}',
+    ),
   if (p.bookings.any((b) => !b.cancelled)) ...[
     pdfHead('Booked'),
     for (final b in p.bookings)

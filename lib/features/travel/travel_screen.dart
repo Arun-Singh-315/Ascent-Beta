@@ -38,6 +38,15 @@ class TravelScreen extends ConsumerStatefulWidget {
 }
 
 class _TravelScreenState extends ConsumerState<TravelScreen> {
+  /// Scrolled far enough that words would run under the clock.
+  final _under = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _under.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -84,81 +93,107 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: p.page,
-        body: CustomScrollView(
-          key: const ValueKey('travel_scroll'),
-          physics: const ClampingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: _Hero(
-                live: live,
-                photo: photo,
-                height: empty ? tall : tall * .68,
+        body: Stack(
+          children: [
+            NotificationListener<ScrollUpdateNotification>(
+              onNotification: (n) {
+                if (n.metrics.axis == Axis.vertical) {
+                  _under.value = n.metrics.pixels > 90;
+                }
+                return false;
+              },
+              child: CustomScrollView(
+                key: const ValueKey('travel_scroll'),
+                physics: const ClampingScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: _Hero(
+                      live: live,
+                      photo: photo,
+                      height: empty ? tall : tall * .68,
+                    ),
+                  ),
+                  pad(const SliverToBoxAdapter(child: NextBookingCard())),
+                  if (upcoming.isNotEmpty) ...[
+                    pad(const _Heading('Coming up')),
+                    pad(
+                      SliverList.separated(
+                        itemCount: upcoming.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (_, i) => _NextTrip(
+                          key: ValueKey('trip_${upcoming[i].id}'),
+                          trip: upcoming[i],
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (visits.isNotEmpty) ...[
+                    pad(
+                      _Heading(
+                        'Places you’ve been',
+                        action: TravelRoundButton(
+                          key: const ValueKey('travel_add_place'),
+                          icon: AppIcons.addLocationAlt,
+                          label: 'Add a place',
+                          onTap: () => showAddPlaceSheet(context),
+                        ),
+                      ),
+                    ),
+                    for (final (day, list) in days) ...[
+                      pad(
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 10, bottom: 2),
+                            child: Text(day, style: travelSmall(context)),
+                          ),
+                        ),
+                      ),
+                      pad(
+                        SliverList.builder(
+                          itemCount: list.length,
+                          itemBuilder: (_, i) => VisitRowTile(
+                            key: ValueKey('visit_${list[i].first.id}'),
+                            visit: list[i].first,
+                            repeats: list[i].skip(1).toList(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                  if (past.isNotEmpty) ...[
+                    pad(const _Heading('Past trips')),
+                    pad(
+                      SliverList.builder(
+                        itemCount: past.length,
+                        itemBuilder: (_, i) => _TripRow(
+                          key: ValueKey('trip_${past[i].id}'),
+                          trip: past[i],
+                        ),
+                      ),
+                    ),
+                  ],
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: empty
+                          ? 0
+                          : AppSpace.s40 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                  ),
+                ],
               ),
             ),
-            pad(const SliverToBoxAdapter(child: NextBookingCard())),
-            if (upcoming.isNotEmpty) ...[
-              pad(const _Heading('Coming up')),
-              pad(
-                SliverList.separated(
-                  itemCount: upcoming.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) => _NextTrip(
-                    key: ValueKey('trip_${upcoming[i].id}'),
-                    trip: upcoming[i],
+            ValueListenableBuilder(
+              valueListenable: _under,
+              builder: (context, on, _) => AnimatedOpacity(
+                opacity: on ? 1 : 0,
+                duration: const Duration(milliseconds: 160),
+                child: ColoredBox(
+                  color: TravelPalette.dark.page,
+                  child: SizedBox(
+                    height: MediaQuery.paddingOf(context).top,
+                    width: double.infinity,
                   ),
                 ),
-              ),
-            ],
-            if (visits.isNotEmpty) ...[
-              pad(
-                _Heading(
-                  'Places you’ve been',
-                  action: TravelRoundButton(
-                    key: const ValueKey('travel_add_place'),
-                    icon: AppIcons.addLocationAlt,
-                    label: 'Add a place',
-                    onTap: () => showAddPlaceSheet(context),
-                  ),
-                ),
-              ),
-              for (final (day, list) in days) ...[
-                pad(
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 10, bottom: 2),
-                      child: Text(day, style: travelSmall(context)),
-                    ),
-                  ),
-                ),
-                pad(
-                  SliverList.builder(
-                    itemCount: list.length,
-                    itemBuilder: (_, i) => VisitRowTile(
-                      key: ValueKey('visit_${list[i].first.id}'),
-                      visit: list[i].first,
-                      repeats: list[i].skip(1).toList(),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-            if (past.isNotEmpty) ...[
-              pad(const _Heading('Past trips')),
-              pad(
-                SliverList.builder(
-                  itemCount: past.length,
-                  itemBuilder: (_, i) => _TripRow(
-                    key: ValueKey('trip_${past[i].id}'),
-                    trip: past[i],
-                  ),
-                ),
-              ),
-            ],
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: empty
-                    ? 0
-                    : AppSpace.s40 + MediaQuery.paddingOf(context).bottom,
               ),
             ),
           ],

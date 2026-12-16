@@ -58,7 +58,13 @@ object PdfWriter {
             val t = b["text"] as? String ?: ""
             when (b["kind"]) {
                 "photo" -> {
-                    val bmp = BitmapFactory.decodeFile(b["path"] as? String ?: "") ?: continue
+                    val path = b["path"] as? String ?: ""
+                    // A page needs about a thousand dots across, no more.
+                    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(path, o)
+                    var step = 1
+                    while (o.outWidth / (step * 2) >= 900) step *= 2
+                    val bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = step }) ?: continue
                     val h = (b["height"] as? Number)?.toFloat() ?: 210f
                     room(h + 16)
                     // Fills its box from the middle, like on screen.
@@ -76,7 +82,7 @@ object PdfWriter {
                     y += h + 18
                 }
                 "title" -> { val l = lay(t, ink(26f, INK, true), wide); room(l.height.toFloat()); draw(l, M, y); y += l.height + 6 }
-                "head" -> { val l = lay(t, ink(15f, INK, true), wide); room(l.height + 44f); y += 12; draw(l, M, y); y += l.height + 6 }
+                "head" -> { val l = lay(t, ink(15f, INK, true), wide); room(l.height + 110f); y += 12; draw(l, M, y); y += l.height + 6 }
                 "text" -> { val l = lay(t, ink(11.5f, SOFT), wide); room(l.height.toFloat()); draw(l, M, y); y += l.height + 6 }
                 "row" -> {
                     val end = b["end"] as? String ?: ""
