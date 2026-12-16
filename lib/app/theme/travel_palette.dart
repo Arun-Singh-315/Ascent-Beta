@@ -36,6 +36,10 @@ class TravelPalette {
   static const onLeaf = Color(0xFFFFFFFF);
   static const onHoney = Color(0xFF33280C);
 
+  /// A code to scan is always black on white, in dark mode too.
+  static const codeInk = Color(0xFF000000);
+  static const codePaper = Color(0xFFFFFFFF);
+
   /// Text and frosted controls over a photo.
   static const onPhoto = Color(0xFFFFFFFF);
   static const glass = Color(0x2EFFFFFF);

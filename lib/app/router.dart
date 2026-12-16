@@ -62,6 +62,8 @@ import '../features/travel/plan/search_screen.dart';
 import '../features/travel/plan/ticket_screen.dart';
 import '../features/travel/plan/trip_chat_screen.dart';
 import '../features/travel/live/live_screens.dart';
+import '../features/travel/money/settle_screens.dart';
+import '../features/travel/story/story_screens.dart';
 import '../features/travel/ready/go_screens.dart';
 import '../features/travel/ready/lists_screen.dart';
 import '../features/travel/ready/ready_screen.dart';
@@ -469,6 +471,12 @@ final ascentRouter = GoRouter(
           ),
           'papers' => PapersScreen(id: id),
           'hub' => ShareHubScreen(id: id),
+          'settle' => SettleScreen(id: id),
+          'story' => StoryScreen(id: id),
+          'night' => NightScreen(id: id),
+          'passport' => const PassportScreen(),
+          'pay' => PayScreen(id: id, to: q['to'] ?? ''),
+          'bills' => BillsScreen(id: id, who: q['who']),
           'booked' => BookedScreen(
             id: id,
             what: BookFor.values.asNameMap()[q['what']] ?? BookFor.train,

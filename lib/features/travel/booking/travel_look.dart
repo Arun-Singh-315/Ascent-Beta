@@ -606,3 +606,61 @@ class TravelArrow extends StatelessWidget {
     child: Icon(AppIcons.chevronRight, size: 20, color: context.travel.soft),
   );
 }
+
+/// A plain box to type in.
+class TravelField extends StatelessWidget {
+  const TravelField({
+    super.key,
+    required this.controller,
+    required this.hint,
+    this.money = false,
+    this.focus = false,
+    this.align = TextAlign.start,
+    this.onChanged,
+    this.onDone,
+  });
+  final TextEditingController controller;
+  final String hint;
+  final bool money, focus;
+  final TextAlign align;
+  final ValueChanged<String>? onChanged;
+  final VoidCallback? onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    OutlineInputBorder edge(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: c, width: w),
+    );
+    return TextField(
+      controller: controller,
+      autofocus: focus,
+      textAlign: align,
+      keyboardType: money
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : null,
+      textCapitalization: TextCapitalization.sentences,
+      textInputAction: onDone == null ? TextInputAction.next : null,
+      onChanged: onChanged,
+      onSubmitted: onDone == null ? null : (_) => onDone!(),
+      cursorColor: p.leafInk,
+      style: travelStrong(context).copyWith(fontSize: 16),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: travelBody(context).copyWith(fontSize: 16),
+        prefixText: money && align == TextAlign.start ? '₹ ' : null,
+        prefixStyle: travelStrong(context).copyWith(fontSize: 16),
+        filled: true,
+        fillColor: p.wash,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
+        ),
+        border: edge(p.line),
+        enabledBorder: edge(p.line),
+        focusedBorder: edge(p.leaf, 1.6),
+      ),
+    );
+  }
+}

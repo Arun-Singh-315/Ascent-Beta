@@ -17,9 +17,7 @@ import '../../core/travel/travel_story.dart';
 import '../../core/travel/trip_checks.dart';
 import '../../core/travel/trip_follow.dart';
 import '../../core/travel/trip_plan_service.dart';
-import '../../core/utils/human_time.dart';
 import '../../shared/icons/app_icons.dart';
-import '../../shared/share/share_out.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'bill_sheet.dart';
@@ -27,12 +25,12 @@ import 'booking/bookings_screen.dart';
 import 'booking/travel_look.dart';
 import 'live/now_panel.dart';
 import 'live/trail_map.dart';
+import 'money/money_tab.dart';
 import 'plan/plan_card.dart';
 import 'plan/plan_look.dart';
 import 'travel_screen.dart';
 import 'travel_ui.dart';
 import 'trip_sheet.dart';
-import 'trip_summary.dart';
 import 'visit_sheet.dart';
 
 enum TripTab { plan, money, people, photos }
@@ -108,7 +106,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
         if (path.isNotEmpty)
           const AscentAction('path', 'Delete the path', AppIcons.mapFold),
         if (!t.ended) const AscentAction('end', 'End trip', AppIcons.flag),
-        const AscentAction('summary', 'Trip summary', AppIcons.autoAwesome),
+        const AscentAction('summary', 'Trip story', AppIcons.autoAwesome),
         const AscentAction('share', 'Share', AppIcons.iosShare),
         const AscentAction(
           'delete',
@@ -136,7 +134,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
       case 'end':
         await _end(context, ref, t);
       case 'summary':
-        await showTripSummary(context, t);
+        context.open('/travel/plan/story?id=${t.id}');
       case 'share':
         context.open('/travel/plan/hub?id=${t.id}');
       case _:
@@ -270,7 +268,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                       const SizedBox(height: AppSpace.s20),
                       switch (_tab) {
                         TripTab.plan => _Plan(trip: t),
-                        TripTab.money => _Money(trip: t),
+                        TripTab.money => MoneyTab(trip: t),
                         TripTab.people => _People(trip: t),
                         TripTab.photos => _Photos(trip: t),
                       },
@@ -345,8 +343,7 @@ Future<void> _end(BuildContext context, WidgetRef ref, TripView t) async {
     await ref.read(tripFollowProvider.notifier).stop();
   }
   await travel.endTrip(t.id);
-  final ended = await travel.trip(t.id);
-  if (context.mounted && ended != null) await showTripSummary(context, ended);
+  if (context.mounted) context.open('/travel/plan/story?id=${t.id}');
 }
 
 /// Lists, papers and sharing, always one tap away on the road.
@@ -682,195 +679,6 @@ class _Plan extends ConsumerWidget {
   }
 }
 
-/// Totals, who pays whom, and every bill.
-class _Money extends ConsumerWidget {
-  const _Money({required this.trip});
-  final TripView trip;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.travel;
-    final settle = trip.settlements;
-    final bills = trip.expenses;
-    final cats = trip.byCategory.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final travel = ref.read(travelServiceProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (cats.isNotEmpty) ...[
-          _Categories(entries: cats, total: trip.total),
-          const SizedBox(height: 22),
-        ],
-        if (trip.people.length > 1) ...[
-          Text('Settle up', style: travelHead(context)),
-          const SizedBox(height: 6),
-          if (settle.isEmpty)
-            Row(
-              children: [
-                Icon(AppIcons.checkCircle, color: p.leafInk),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text('Everyone is even.', style: travelBody(context)),
-                ),
-              ],
-            )
-          else ...[
-            for (final s in settle)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                // Wraps on narrow screens or large text, so the button never
-                // pushes the amount off screen.
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    Text(
-                      '${_who(trip, s.from)} pay${s.from == trip.me?.id ? '' : 's'} ${s.to == trip.me?.id ? 'you' : trip.nameOf(s.to)} ${rupees(s.amount)}',
-                      style: travelStrong(context),
-                    ),
-                    TravelChip(
-                      'Mark paid',
-                      key: ValueKey('trip_paid_${s.from}_${s.to}'),
-                      onTap: () async {
-                        final id = await travel.markPaid(trip.id, s);
-                        AscentHaptics.lightImpact();
-                        if (!context.mounted) return;
-                        AscentSnackBar.undo(
-                          context,
-                          message: 'Marked paid',
-                          onUndo: () => travel.deleteBill(id),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            Text(
-              settle.length == 1
-                  ? '1 payment settles everyone'
-                  : '${settle.length} payments settle everyone',
-              style: travelSmall(context),
-            ),
-            const SizedBox(height: 14),
-            TravelButtons([
-              TravelButton(
-                'Share',
-                key: const ValueKey('trip_share_text'),
-                icon: AppIcons.iosShare,
-                look: TravelButtonLook.honey,
-                onTap: () => showShareMenu(
-                  context,
-                  tripSummaryText(trip),
-                  title: 'Share trip',
-                ),
-              ),
-              TravelButton(
-                'Mark all settled',
-                key: const ValueKey('trip_settle'),
-                onTap: () async {
-                  final ids = await travel.markSettled(trip.id);
-                  AscentHaptics.lightImpact();
-                  if (!context.mounted) return;
-                  AscentSnackBar.undo(
-                    context,
-                    message: 'Marked settled',
-                    onUndo: () async {
-                      for (final id in ids) {
-                        await travel.deleteBill(id);
-                      }
-                    },
-                  );
-                },
-              ),
-            ]),
-          ],
-          const SizedBox(height: 22),
-        ],
-        Text('Bills', style: travelHead(context)),
-        if (bills.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: _Empty(
-              'Add a bill and Ascent works out who owes whom.',
-              action: 'Add bill',
-              onTap: () => showBillSheet(context, tripId: trip.id),
-            ),
-          )
-        else
-          for (final (i, b) in bills.indexed)
-            _BillRow(
-              key: ValueKey('bill_${b.id}'),
-              trip: trip,
-              bill: b,
-              line: i < bills.length - 1,
-            ),
-      ],
-    );
-  }
-
-  static String _who(TripView t, String id) =>
-      id == t.me?.id ? 'You' : t.nameOf(id);
-}
-
-class _BillRow extends ConsumerWidget {
-  const _BillRow({
-    super.key,
-    required this.trip,
-    required this.bill,
-    required this.line,
-  });
-  final TripView trip;
-  final TripExpenseRow bill;
-  final bool line;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.travel;
-    final settlement = bill.kind == 'settlement';
-    final payer = bill.paidBy == trip.me?.id ? 'you' : trip.nameOf(bill.paidBy);
-    return Dismissible(
-      key: ValueKey('dismiss_${bill.id}'),
-      direction: DismissDirection.endToStart,
-      background: Align(
-        alignment: Alignment.centerRight,
-        child: Text(
-          'Remove',
-          style: travelSmall(context).copyWith(color: c.clay),
-        ),
-      ),
-      onDismissed: (_) {
-        final travel = ref.read(travelServiceProvider);
-        travel.deleteBill(bill.id);
-        AscentSnackBar.undo(
-          context,
-          message: 'Bill removed',
-          onUndo: () => travel.deleteBill(bill.id, undo: true),
-        );
-      },
-      child: TravelRow(
-        line: line,
-        leading: TravelIcon(
-          settlement ? AppIcons.payments : billIcon(bill.category),
-          tone: settlement ? TravelTone.leaf : TravelTone.honey,
-        ),
-        title: bill.title,
-        sub: settlement
-            ? 'Pay-back · ${humanWhen(bill.at)}'
-            : 'Paid by $payer · ${humanWhen(bill.at)}',
-        end: Text(
-          rupees(bill.amount),
-          style: travelStrong(
-            context,
-          ).copyWith(color: settlement ? c.soft : c.ink),
-        ),
-      ),
-    );
-  }
-}
-
 /// Every photo from the trip's places.
 class _Photos extends ConsumerWidget {
   const _Photos({required this.trip});
@@ -1020,66 +828,6 @@ class _BudgetBar extends StatelessWidget {
           key: const ValueKey('trip_budget_line'),
           style: travelSmall(context),
         ),
-      ],
-    );
-  }
-}
-
-/// Spending by category as labelled bars.
-class _Categories extends StatelessWidget {
-  const _Categories({required this.entries, required this.total});
-  final List<MapEntry<BillCategory, double>> entries;
-  final double total;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.travel;
-    return Column(
-      key: const ValueKey('trip_categories'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Where it went', style: travelHead(context)),
-        for (final (i, e) in entries.indexed)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Row(
-              children: [
-                TravelIcon(
-                  billIcon(e.key.name),
-                  tone: TravelTone.values[i % TravelTone.values.length],
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              e.key.label,
-                              style: travelStrong(context),
-                            ),
-                          ),
-                          Text(rupees(e.value), style: travelStrong(context)),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: total <= 0 ? 0 : e.value / total,
-                          minHeight: 6,
-                          color: p.leaf,
-                          backgroundColor: p.leafTint,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
       ],
     );
   }

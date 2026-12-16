@@ -7,6 +7,7 @@ import 'package:ascent/core/travel/here_locator.dart';
 import 'package:ascent/core/travel/travel_providers.dart';
 import 'package:ascent/core/travel/travel_service.dart';
 import 'package:ascent/features/travel/bill_sheet.dart';
+import 'package:ascent/features/travel/money/settle_screens.dart';
 import 'package:ascent/features/travel/home_travel_card.dart';
 import 'package:ascent/features/travel/travel_screen.dart';
 import 'package:ascent/features/travel/trip_screen.dart';
@@ -214,17 +215,12 @@ void main() {
     await t.enterText(find.byKey(const ValueKey('bill_amount')), '1500');
     await t.tap(find.byKey(const ValueKey('bill_payer_Ravi')));
     await t.pump();
-    await t.tap(find.byKey(const ValueKey('step_flow_next')));
-    await flush(t);
-    // Step 2: leave Neha out; each share shows live.
+    // Leave Neha out; each share shows live.
+    await t.ensureVisible(find.byKey(const ValueKey('bill_share_Neha')));
     await t.tap(find.byKey(const ValueKey('bill_share_Neha')));
     await t.pump();
     expect(find.text('₹750'), findsNWidgets(2));
-    await t.tap(find.byKey(const ValueKey('step_flow_next')));
-    await flush(t);
-    // Step 3: check, then save.
-    expect(find.text('Save bill'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('step_flow_next')));
+    await t.tap(find.byKey(const ValueKey('bill_save')));
     await flush(t);
     expect(find.byType(BillSheet), findsNothing);
     final trip = (await t.runAsync(() => travel.trip(id)))!;
@@ -250,13 +246,15 @@ void main() {
     _tall(t);
     await t.pumpWidget(app(TripScreen(id: id, tab: TripTab.money)));
     await flush(t);
-    expect(find.text('You pay Ravi ₹2,000'), findsOneWidget);
+    expect(find.text('You still owe'), findsOneWidget);
     expect(find.text('₹2,000'), findsWidgets);
-    await t.ensureVisible(find.byKey(const ValueKey('trip_settle')));
-    await t.pump();
+    expect(find.byKey(const ValueKey('money_settle')), findsOneWidget);
+    await t.pumpWidget(app(SettleScreen(id: id)));
+    await flush(t);
+    expect(find.text('You to Ravi'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('trip_settle')));
     await flush(t);
-    expect(find.text('Everyone is even.'), findsOneWidget);
+    expect(find.text('Everyone is even'), findsOneWidget);
     await tearDownAll(t);
   });
 

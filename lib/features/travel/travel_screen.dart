@@ -178,7 +178,17 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                     ],
                   ],
                   if (past.isNotEmpty) ...[
-                    pad(const _Heading('Past trips')),
+                    pad(
+                      _Heading(
+                        'Past trips',
+                        action: TravelChip(
+                          'Passport',
+                          key: const ValueKey('travel_passport'),
+                          icon: AppIcons.photoLibrary,
+                          onTap: () => context.open('/travel/plan/passport'),
+                        ),
+                      ),
+                    ),
                     pad(
                       SliverList.builder(
                         itemCount: past.length,

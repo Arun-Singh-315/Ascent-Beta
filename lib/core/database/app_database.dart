@@ -139,6 +139,7 @@ part 'daos/plan_dao.dart';
     TripPlanTable,
     TripCheckTable,
     TripPointTable,
+    TripDayTable,
     LibraryItemTable,
     FinRawEventTable,
     FinExtractionTable,
@@ -191,7 +192,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 45;
+  int get schemaVersion => 46;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -581,6 +582,13 @@ class AppDatabase extends _$AppDatabase {
       if (from < 45) {
         // Travel: the path of a trip being followed.
         await createTableSafely(tripPointTable);
+      }
+      if (from < 46) {
+        // Travel: bills that can be changed, UPI, and a line for each day.
+        await createTableSafely(tripDayTable);
+        await addColumnSafely(tripExpenseTable, tripExpenseTable.detail);
+        await addColumnSafely(tripExpenseTable, tripExpenseTable.moneyId);
+        await addColumnSafely(tripPersonTable, tripPersonTable.upi);
       }
       // Last, once every table it names exists.
       if (from < 45) await _createLookupIndexes();
