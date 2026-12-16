@@ -401,4 +401,12 @@ Total Amount: 6,000''', now: now);
     final last = list.singleWhere((b) => b.id == bus.id);
     expect(home.at.isBefore(last.row.startAt), isFalse);
   });
+
+  test('no reminder is offered for a train about to leave', () {
+    final now = DateTime(2026, 12, 16, 18, 43);
+    DateTime? at(DateTime start) =>
+        BookingService.remindTime(BookingKind.train, start, true, now);
+    expect(at(DateTime(2026, 12, 16, 18, 55)), isNull);
+    expect(at(DateTime(2026, 12, 16, 22)), DateTime(2026, 12, 16, 20));
+  });
 }

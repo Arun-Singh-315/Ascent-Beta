@@ -29,7 +29,8 @@ class Pause {
 /// Where the path stood still for at least [minMinutes].
 ///
 /// The phone reports only when it moves, so one point can stand for a long
-/// stay: it lasted until the next point, if that one is still close. A long
+/// stay: it lasted until the next point, if that one is still close (a car
+/// is most of a kilometre off by its first reading). A long
 /// silence that ends far away (no signal, phone off) proves nothing. While
 /// following, the last point counts as here until [now].
 List<Pause> pausesOf(
@@ -51,7 +52,7 @@ List<Pause> pausesOf(
     final next = j < path.length ? path[j] : null;
     final to = next == null
         ? now ?? last.at
-        : metersBetween(last.lat, last.lon, next.lat, next.lon) <= 600 ||
+        : metersBetween(last.lat, last.lon, next.lat, next.lon) <= 1200 ||
               next.at.difference(last.at).inMinutes < 5
         ? next.at
         : last.at;

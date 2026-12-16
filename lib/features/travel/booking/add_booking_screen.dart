@@ -959,7 +959,14 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
             ),
           ),
         ),
-      if (d.start != null)
+      if (d.start case final at?
+          when BookingService.remindTime(
+                d.kind,
+                at,
+                d.startTimed,
+                DateTime.now(),
+              ) !=
+              null)
         TravelRow(
           key: const ValueKey('ticket_remind'),
           leading: const TravelIcon(AppIcons.schedule, tone: TravelTone.sky),

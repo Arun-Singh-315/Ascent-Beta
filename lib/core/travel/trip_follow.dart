@@ -334,11 +334,15 @@ class FollowState {
 class TripFollow extends Notifier<FollowState> {
   static const _key = 'travel_follow';
   StreamSubscription<Fix>? _on;
+  Timer? _look;
   bool _busy = false;
 
   @override
   FollowState build() {
-    ref.onDispose(() => _on?.cancel());
+    ref.onDispose(() {
+      _on?.cancel();
+      _look?.cancel();
+    });
     final id = ref.read(sharedPreferencesProvider).getString(_key);
     if (id != null) Future.microtask(() => _begin(id, ask: false));
     return const FollowState();
@@ -366,18 +370,28 @@ class TripFollow extends Notifier<FollowState> {
       onError: (_) {
         _on?.cancel();
         _on = null;
+        _look?.cancel();
         if (ref.mounted) {
           state = const FollowState(problem: HereProblem.locationOff);
         }
       },
     );
+    // A phone lying still sends nothing, so a visit is looked for on its own.
+    _look?.cancel();
+    _look = Timer.periodic(const Duration(minutes: 3), (_) => look(trip));
     state = FollowState(tripId: trip);
   }
 
   @visibleForTesting
   Future<void> take(String trip, Fix f) async {
     final s = ref.read(trailServiceProvider);
-    if (!await s.add(trip, f) || _busy) return;
+    if (await s.add(trip, f)) await look(trip);
+  }
+
+  @visibleForTesting
+  Future<void> look(String trip) async {
+    if (_busy || !ref.mounted) return;
+    final s = ref.read(trailServiceProvider);
     _busy = true;
     try {
       final t = await s.plans.travel.trip(trip);
@@ -390,6 +404,8 @@ class TripFollow extends Notifier<FollowState> {
   }
 
   Future<void> stop() async {
+    _look?.cancel();
+    _look = null;
     await _on?.cancel();
     _on = null;
     if (!ref.mounted) return;

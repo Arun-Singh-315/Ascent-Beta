@@ -41,8 +41,9 @@ class TrailMap extends StatelessWidget {
     final done = stops.where((s) => s.doneAt != null).length;
     return Semantics(
       image: true,
-      label:
-          'Map of the day: ${stops.map((s) => s.name).join(', ')}. $done seen.',
+      label: stops.isEmpty
+          ? 'Map of your path today'
+          : 'Map of the day: ${stops.map((s) => s.name).join(', ')}. $done seen.',
       child: ColoredBox(
         color: p.leafTint,
         child: CustomPaint(

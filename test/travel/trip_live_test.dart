@@ -127,6 +127,14 @@ void main() {
       expect(p.single.minutes, 42);
     });
 
+    test('driving off from a visit still counts the visit', () async {
+      final id = await make();
+      await at(id, falls, t(10));
+      // Twelve still minutes, then the car's first reading 700 m away.
+      await at(id, (22.7063, 81.71), t(10, 12));
+      expect(pausesOf(await trail.path(id)).single.minutes, 12);
+    });
+
     test('a long silence that ends far away proves nothing', () async {
       final id = await make();
       await at(id, falls, t(10));
