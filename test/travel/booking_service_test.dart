@@ -9,6 +9,7 @@ import 'package:ascent/core/travel/ticket_parser.dart';
 import 'package:ascent/core/travel/ticket_reader.dart';
 import 'package:ascent/core/travel/travel_service.dart';
 import 'package:ascent/core/travel/trip_facts.dart';
+import 'package:ascent/features/travel/booking/booking_answer.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -250,6 +251,45 @@ Total Amount: 6,000''', now: now);
       await s.save(hotel());
       expect(tripGaps(await s.bookings()), isEmpty);
     });
+  });
+
+  test('questions about tickets are answered on the phone', () async {
+    await s.save(train());
+    await s.save(hotel());
+    await s.save(read('6E 2134 del to goi 14 feb 7:30 am'));
+    final b = await s.bookings();
+    final t = await s.travel.trips();
+    String? ask(String q) => bookingAnswer(q, b, t, now);
+    expect(ask('when is my train'), contains('Sat 19 Dec, 17:25. In 3 days.'));
+    expect(ask('what is my pnr?'), contains('PNR 2453180967'));
+    expect(ask('when is my flight to goa'), contains('6E 2134'));
+    expect(ask('which hotel is booked'), contains('Shreemata Sadan'));
+    expect(ask('when is my trip to goa?'), contains('Goa'));
+    expect(ask('when is my bus'), startsWith('No bus is saved'));
+    expect(ask('what is left today?'), isNull);
+  });
+
+  test('the place asked for decides, not the word "train"', () async {
+    final a = await s.save(train());
+    await s.travel.editTrip(a.tripId, name: 'Amarkantak');
+    final early = await s.travel.createTrip(
+      name: 'Delhi',
+      start: DateTime(2026, 12, 17),
+      end: DateTime(2026, 12, 17),
+    );
+    await s.save(
+      read(
+        'train 12191 jabalpur to new delhi 17 dec 3:33 pm',
+      ).copyWith(title: () => 'Train 12191'),
+      tripId: early,
+    );
+    final b = await s.bookings();
+    final t = await s.travel.trips();
+    expect(
+      bookingAnswer('when is my train to amarkantak', b, t, now),
+      contains('12824'),
+    );
+    expect(bookingAnswer('when is my train', b, t, now), contains('12191'));
   });
 
   test('a trip months away is a different trip', () async {
