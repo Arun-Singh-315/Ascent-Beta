@@ -19,8 +19,11 @@ import 'plan_steps.dart';
 /// Every sight along one winding road. Tap a photo to keep or leave it;
 /// tap its name to read about it.
 class PlacesScreen extends ConsumerStatefulWidget {
-  const PlacesScreen({super.key, required this.id});
+  const PlacesScreen({super.key, required this.id, this.back = false});
   final String id;
+
+  /// Opened from the days, so finishing goes back to them.
+  final bool back;
   @override
   ConsumerState<PlacesScreen> createState() => _PlacesScreenState();
 }
@@ -40,7 +43,11 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
       _saving = false;
       _keep = null;
     });
-    context.open('/travel/plan/days?id=${p.id}');
+    if (widget.back) {
+      Navigator.of(context).pop();
+    } else {
+      context.open('/travel/plan/days?id=${p.id}');
+    }
   }
 
   Future<void> _again(TripPlan p) async {

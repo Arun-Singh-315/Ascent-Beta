@@ -328,7 +328,8 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
-        // Money: bank SMS, read on the user's say-so, filtered here.
+        // Bank SMS for Money and booking SMS for Travel: each read only on the
+        // user's say-so, filtered here.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/sms").setMethodCallHandler { call, result ->
             when (call.method) {
                 "granted" -> result.success(BankSms.granted(this))
@@ -344,6 +345,18 @@ class MainActivity : FlutterFragmentActivity() {
                     Thread {
                         try {
                             val rows = BankSms.inbox(this, since, limit)
+                            runOnUiThread { result.success(rows) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("sms_unavailable", e.message, null) }
+                        }
+                    }.start()
+                }
+                "tickets" -> {
+                    val since = call.argument<Number>("since")?.toLong() ?: 0L
+                    val limit = call.argument<Int>("limit") ?: 60
+                    Thread {
+                        try {
+                            val rows = TravelSms.inbox(this, since, limit)
                             runOnUiThread { result.success(rows) }
                         } catch (e: Exception) {
                             runOnUiThread { result.error("sms_unavailable", e.message, null) }

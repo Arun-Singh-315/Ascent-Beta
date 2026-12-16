@@ -11,6 +11,7 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
+import '../../../core/travel/ticket_sms.dart';
 import '../../../core/travel/ticket_reader.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/trip_plan_service.dart';
@@ -23,6 +24,7 @@ import '../../../shared/widgets/ascent_sheet.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../travel_ui.dart' show rupees;
 import 'booking_words.dart';
+import 'ticket_found.dart';
 import 'travel_look.dart';
 
 enum _Stage { hand, reading, check, form }
@@ -39,6 +41,52 @@ class _Item {
   BookingView? existing;
   bool done = false;
   bool get readable => problem == null && locked == null && !draft.isEmpty;
+}
+
+/// Spot ticket messages, on or off, where tickets are handed over.
+class _SmsSwitch extends ConsumerWidget {
+  const _SmsSwitch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on = ref.watch(ticketSmsProvider).isOn;
+    return Semantics(
+      toggled: on,
+      child: PhotoGlass(
+        key: const ValueKey('ticket_sms'),
+        onTap: () => setTicketSms(context, ref, on: !on),
+        child: Row(
+          children: [
+            const Icon(AppIcons.chatText, color: TravelPalette.onPhoto),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Spot ticket messages',
+                    style: travelStrong(
+                      context,
+                    ).copyWith(color: TravelPalette.onPhoto),
+                  ),
+                  Text(
+                    on
+                        ? 'On. I ask before adding one'
+                        : 'A booking SMS comes, I ask if it’s for your trip',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: TravelPalette.onPhoto,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            TravelTick(on),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Already booked? Hand over tickets (photos, PDFs, an SMS, or shared from
@@ -66,6 +114,9 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   bool _bill = true, _remind = true;
   String? _tripId, _paidBy, _lastTrip;
   bool _newTrip = false;
+
+  /// The message this was spotted in, so it isn't offered again.
+  String? _sms;
 
   /// The booking already saved with this ticket's number.
   BookingView? _same;
@@ -105,6 +156,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     }
     final shared = ref.read(sharedTicketsProvider.notifier).take();
     if (shared != null) {
+      _sms = shared.sms;
       await _take([
         for (final f in shared.files) _Item(path: f),
         if (shared.text != null) _Item(text: shared.text),
@@ -361,6 +413,10 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
         remind: _remind,
         me: _me,
       );
+      if (_sms case final sms?) {
+        await ref.read(ticketSmsProvider).done(sms);
+        ref.invalidate(foundTicketProvider);
+      }
       // Days already planned fit around the real times.
       if (r.tripId case final trip) {
         await ref.read(tripPlanServiceProvider).refit(trip);
@@ -616,6 +672,8 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 10),
+                            const _SmsSwitch(),
                             const SizedBox(height: 14),
                             Text(
                               'Fastest: press Share in WhatsApp, Gmail or your '

@@ -9,6 +9,7 @@ import '../../../app/theme/travel_palette.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/travel/day_planner.dart';
+import '../../../core/travel/trip_draft.dart';
 import '../../../core/travel/trip_facts.dart';
 import '../../../core/travel/trip_plan_service.dart';
 import '../../../shared/icons/app_icons.dart';
@@ -110,6 +111,8 @@ class _DaysScreenState extends ConsumerState<DaysScreen> {
         for (final b in p.bookings)
           if (!b.cancelled && DateUtils.isSameDay(b.row.startAt, day)) b,
       ];
+      ref.watch(tripDraftProvider);
+      final finding = ref.read(tripDraftProvider.notifier).finding(p.id);
       final late = times.where((t) => t.late).toList();
       return TravelBars(
         child: Scaffold(
@@ -212,7 +215,9 @@ class _DaysScreenState extends ConsumerState<DaysScreen> {
                             child: TravelNote(
                               tone: TravelTone.sky,
                               child: Text(
-                                window.usable
+                                p.stops.isEmpty && finding
+                                    ? 'Finding places. They’ll fill in on their own.'
+                                    : window.usable
                                     ? 'A free day. Add a place, or keep it empty.'
                                     : at == 0
                                     ? 'This day goes in getting there.'
@@ -270,22 +275,9 @@ class _DaysScreenState extends ConsumerState<DaysScreen> {
                         sliver: SliverList.list(
                           children: [
                             if (times.isNotEmpty)
-                              TravelNote(
-                                tone: TravelTone.sky,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Hold and drag to move a stop.',
-                                      style: travelStrong(
-                                        context,
-                                      ).copyWith(color: c.skyInk),
-                                    ),
-                                    const Text(
-                                      'Times, travel and lunch shift on their own.',
-                                    ),
-                                  ],
-                                ),
+                              Text(
+                                'Hold and drag a stop to move it. Times shift on their own.',
+                                style: travelSmall(context),
                               ),
                             if (p.unplaced.isNotEmpty) ...[
                               const SizedBox(height: 20),
@@ -303,7 +295,8 @@ class _DaysScreenState extends ConsumerState<DaysScreen> {
                                   onTap: () => _stopMenu(p, s),
                                 ),
                             ],
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 12),
+                            WayAndStayRows(plan: p),
                             TravelRow(
                               key: const ValueKey('days_add'),
                               line: false,
@@ -311,11 +304,12 @@ class _DaysScreenState extends ConsumerState<DaysScreen> {
                                 AppIcons.add,
                                 tone: TravelTone.honey,
                               ),
-                              title: 'Choose places',
-                              sub: countOf(p.stops.length, 'place', 'places'),
+                              label: 'Seeing',
+                              title: countOf(p.stops.length, 'place', 'places'),
+                              sub: 'Add more, or leave some out',
                               end: const TravelArrow(),
                               onTap: () => context.open(
-                                '/travel/plan/places?id=${p.id}',
+                                '/travel/plan/places?id=${p.id}&back=1',
                               ),
                             ),
                           ],

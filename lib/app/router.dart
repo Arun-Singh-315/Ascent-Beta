@@ -454,7 +454,7 @@ final ascentRouter = GoRouter(
           'chat' => TripChatScreen(id: id),
           'way' => WayScreen(id: id),
           'stay' => StayScreen(id: id),
-          'places' => PlacesScreen(id: id),
+          'places' => PlacesScreen(id: id, back: q['back'] == '1'),
           'place' => PlaceScreen(id: id, name: q['name'] ?? ''),
           'ticket' => TicketScreen(id: id),
           'share' => TripShareScreen(id: id),

@@ -158,6 +158,90 @@ class WayScreen extends ConsumerStatefulWidget {
   ConsumerState<WayScreen> createState() => _WayScreenState();
 }
 
+/// Getting there and the room, each in one line of the finished plan. Both
+/// are already chosen; a tap changes or books them.
+class WayAndStayRows extends StatelessWidget {
+  const WayAndStayRows({super.key, required this.plan});
+  final TripPlan plan;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = plan, f = p.facts;
+    final la = p.row.fromLat, lo = p.row.fromLon;
+    if (la != null && lo != null && sameTown(la, lo, p.row.lat, p.row.lon)) {
+      return const SizedBox.shrink();
+    }
+    final ways = waysFor(f, india: p.india);
+    final way = ways.contains(p.way) ? p.way : ways.firstOrNull;
+    final ride = p.bookings
+        .where((b) => b.kind.moves && !b.cancelled)
+        .firstOrNull;
+    final room = p.bookings
+        .where((b) => b.kind == BookingKind.stay && !b.cancelled)
+        .firstOrNull;
+    String then(HubStop h) =>
+        'To ${h.name}, then ${h.road?.km ?? h.km} km by road';
+    final near = f.heart;
+    return Column(
+      children: [
+        TravelRow(
+          key: const ValueKey('days_way'),
+          leading: TravelIcon(
+            ride != null
+                ? bookingIcon(ride.kind)
+                : way == null
+                ? AppIcons.place
+                : wayIcon(way),
+            tone: TravelTone.sky,
+          ),
+          label: 'Getting there',
+          title:
+              ride?.headline ??
+              switch (way) {
+                TripWay.train => 'By train',
+                TripWay.fly => 'By air',
+                TripWay.bus => 'By bus',
+                TripWay.drive => 'By road',
+                null => 'Choose a way',
+              },
+          sub: ride != null
+              ? bookingWhen(ride)
+              : switch (way) {
+                  TripWay.train => then(f.station!),
+                  TripWay.fly => then(f.airport!),
+                  TripWay.bus || TripWay.drive when f.drive != null =>
+                    '${f.drive!.km} km${way == TripWay.drive ? ', about ${spell(f.drive!.minutes)}' : ''}',
+                  _ when p.row.fromPlace == null => 'Say where you start from',
+                  _ => null,
+                },
+          end: const TravelArrow(),
+          onTap: () => context.open('/travel/plan/way?id=${p.id}'),
+        ),
+        if (p.dayCount > 1)
+          TravelRow(
+            key: const ValueKey('days_stay'),
+            leading: const TravelIcon(AppIcons.hotel, tone: TravelTone.honey),
+            label: 'Staying',
+            title:
+                room?.headline ??
+                (p.row.ownStay
+                    ? 'At your own place'
+                    : near == null
+                    ? 'In ${p.row.place}'
+                    : 'Near ${near.name}'),
+            sub: room != null
+                ? bookingWhen(room)
+                : p.row.ownStay
+                ? null
+                : 'No room booked yet',
+            end: const TravelArrow(),
+            onTap: () => context.open('/travel/plan/stay?id=${p.id}'),
+          ),
+      ],
+    );
+  }
+}
+
 class _WayScreenState extends ConsumerState<WayScreen> {
   bool _looking = false;
   String? _note;
@@ -217,9 +301,9 @@ class _WayScreenState extends ConsumerState<WayScreen> {
       return PhotoStep(
         photo: p.row.photo,
         footer: TravelButton(
-          'Next, where to stay',
+          'Done',
           key: const ValueKey('way_next'),
-          onTap: () => context.open('/travel/plan/stay?id=${p.id}'),
+          onTap: () => Navigator.of(context).maybePop(),
         ),
         children: [
           Text(
@@ -482,9 +566,9 @@ class StayScreen extends ConsumerWidget {
       return PhotoStep(
         photo: near?.photo ?? p.row.photo,
         footer: TravelButton(
-          'Next, what to see',
+          'Done',
           key: const ValueKey('stay_next'),
-          onTap: () => context.open('/travel/plan/places?id=${p.id}'),
+          onTap: () => Navigator.of(context).maybePop(),
         ),
         children: [
           Text(

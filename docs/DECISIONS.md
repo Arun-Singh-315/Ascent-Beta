@@ -6,6 +6,9 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **16 Dec — One tap plans the trip.** Arun: "Yes, build them". The way, the stay and the places are chosen for you and changed only if wanted, instead of three pages to pass through.
+- **16 Dec — A live trip shows now, next and one main button.** Two rows of buttons became three small ones. Papers, lists, adding a place and sharing moved under More; nothing was removed.
+- **16 Dec — Ascent may spot ticket messages, with permission.** Off until asked for. Read on the phone, filtered before the app sees anything, never stored, and nothing is added without a tap.
 - **16 Dec — GPS wakes now and then, never stays on.** Arun: "gps cant be left onn all time"; don't focus on mapping the route, joining the dots is enough. While following a trip, Ascent takes one reading every five minutes out and about, every ten on a journey or at night. GPS is switched off after 25 seconds even if nothing was found, and sleeps in between. Opening Ascent takes a fresh one. This replaces a reading every 20 seconds.
 - **16 Dec — A wake-up errs early.** Lateness is judged against the ticket's own times, and the alarm uses the earliest the train could still arrive. Waking early is a nuisance; waking late is the wrong station.
 - **16 Dec — What real use of Travel changed.** A ticket joins the trip it goes to, by place and not only by dates. A place left out stays out when the plan is made again. One message can hold several wishes. "This weekend" offers places out of town from where trips usually start. Buddy answers about tickets and trips without a key.
