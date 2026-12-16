@@ -147,6 +147,19 @@ Screens in `lib/features/travel/ready/`, logic in `trip_ready.dart` (what a trip
 - **Leave by** takes the road to your station or airport and time to spare off the ticket. A ticket from a station the plan doesn't know gets a 45 minute allowance, and says so.
 - **The evening before** is one reminder at 8:30 pm, off until asked for; it moves with the trip and goes when the trip is deleted.
 
+### 5.3d Travel — on the trip
+
+The trip page (`trip_screen.dart`) with `lib/features/travel/live/`. Logic in `trip_trail.dart` (stays, train progress, what's happening now) and `trip_follow.dart` (`TrailService`, `TripFollow`). Readings live in `trip_points`.
+
+- **Now and next.** The top of a live trip says one thing: leave by, on the train, landed, at a place, or what's next, with Been there and Directions. Before and after the trip it shows the place's photo.
+- **Follow my trip** starts only with one tap and shows Android's own ongoing notification. Ascent never sends or syncs the readings; they sit in its database, which Android's own Google backup includes when it is on. It uses "while using the app" location, stops when the trip ends or Ascent is swiped away, and picks up on the next open. The menu can stop it or delete the path.
+- **Places seen add themselves.** 10 minutes at a planned place ticks it off with Undo. An unplanned stop of 20 minutes is asked about once; a halted train or a night's sleep is not.
+- **Late train.** The arrival comes from the train's own speed. "See what moves" shows old and new times before anything changes. The wake-up is set off the ticket and moves when the train runs late.
+- **Plans keep to the clock.** A plan made on the day leaves room for the road first, and planning again mid-trip uses only the hours left.
+- **Papers**: tickets, the hotel address in large letters, ID in the Vault, 112, hospital and medicine shop on Maps, and Send where I am (one reading, one link).
+- **Share hub**: plan, checklist, where I am, bills, each on its own.
+- **Delete** brings the whole trip back with Undo, reminders included. A deleted path is cleared for good a day later.
+
 ### 5.4 Buddy and the quick-commands chat
 
 Buddy (`BuddyScreen`, §3.1 exception for its look) is the centre tab. The rules below describe the quick-commands chat it opens.

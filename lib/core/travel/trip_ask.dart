@@ -2,6 +2,7 @@
 class TripAsk {
   const TripAsk({
     required this.place,
+    this.from,
     this.start,
     this.days,
     this.people = const [],
@@ -10,6 +11,9 @@ class TripAsk {
 
   /// The words left once days and people are taken out.
   final String place;
+
+  /// Where they said they start: "Goa from Pune".
+  final String? from;
   final DateTime? start;
   final int? days;
   final List<String> people;
@@ -178,6 +182,15 @@ TripAsk parseTripAsk(String text, DateTime now) {
     }
   }
 
+  // "from Jabalpur", with the dates already taken out of the line.
+  var from = take(
+    r'\bfrom ([A-Za-zऀ-ॿ][A-Za-zऀ-ॿ .]*?)(?= (?:to|for|in|on|with|at|by)\b|,| *$)',
+  )?[1]?.trim();
+  if (from != null &&
+      r(r'^(?:my |the )?(?:home|here|house|my place|office)$').hasMatch(from)) {
+    from = null;
+  }
+
   final place = t
       .replaceFirst(
         r(
@@ -198,6 +211,7 @@ TripAsk parseTripAsk(String text, DateTime now) {
       .trim();
   return TripAsk(
     place: place,
+    from: from,
     start: start,
     days: days,
     people: people,

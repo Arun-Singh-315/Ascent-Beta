@@ -44,6 +44,8 @@ Rules: one filled `action` button per screen region. Color carries meaning; it i
 
 The one exception to "one palette". The new Travel pages read `context.travel` (`TravelPalette`, `lib/app/theme/travel_palette.dart`, light and dark) and are built from `lib/features/travel/booking/travel_look.dart` (`TravelPage`, `TravelButton`, `TravelChip`, `TravelRow`, `TravelNote`, `TravelIcon`). Each colour means one thing: **leaf** is do or done, **honey** is chosen or still to fill, **clay** is urgent or owed, **sky** is moving (trains, flights). Balanced, never one colour only, no purple. Photos carry the page where there are some; words on a photo sit on `PhotoGlass`. `assets/travel/arch.jpg` is by Ms Sarah Welch on Wikimedia Commons (CC0, resized).
 
+**Live map** (`live/trail_map.dart`): a drawn map with soft contour lines, the path in leaf, places as honey numbers and you in clay. No map tiles, so it works with no signal.
+
 **Photos** (`plan/plan_look.dart`): `PhotoPage` puts white words over a full photo with `PhotoShade`; `PhotoStep` curves a page over one. `PlacePhoto` shows a place's own photo, kept on the phone, or drawn hills. `InvitePhoto` (the arch) belongs only behind "Where to next?". Round tiles, the road and the paper ticket are Travel's own shapes.
 
 ### 3.1a Page background (Dec 2026)

@@ -14,10 +14,11 @@ const _added = {
   ],
   43: ['trip_plans'],
   44: ['trip_checks'],
+  45: ['trip_points'],
 };
 
 void main() {
-  for (final version in [38, 39, 41, 42, 43]) {
+  for (final version in [38, 39, 41, 42, 43, 44]) {
     test('updating from $version works and keeps the trips', () async {
       final dir = await Directory.systemTemp.createTemp('ascent_v$version');
       addTearDown(() => dir.delete(recursive: true));
@@ -59,6 +60,7 @@ void main() {
       expect(await db.select(db.tripStopTable).get(), isEmpty);
       expect(await db.select(db.tripPlanTable).get(), isEmpty);
       expect(await db.select(db.tripCheckTable).get(), isEmpty);
+      expect(await db.select(db.tripPointTable).get(), isEmpty);
     });
   }
 }

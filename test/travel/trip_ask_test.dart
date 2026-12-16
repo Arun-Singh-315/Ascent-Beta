@@ -50,5 +50,17 @@ void main() {
     });
   }
 
+  for (final (said, place, from) in [
+    ('amarkantak from jabalpur today for 2 days', 'amarkantak', 'jabalpur'),
+    ('from Pune to Goa with Neha', 'Goa', 'Pune'),
+    ('Goa from 20 to 22 dec', 'Goa', null),
+    ('Kasol from home', 'Kasol', null),
+    ('Leh from New Delhi for a week', 'Leh', 'New Delhi'),
+  ]) {
+    test('start of "$said"', () {
+      final a = ask(said);
+      expect((a.place, a.from), (place, from));
+    });
+  }
   test('alone is understood', () => expect(ask('Kasol solo').alone, isTrue));
 }

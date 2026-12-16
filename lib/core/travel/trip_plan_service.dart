@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,6 +50,26 @@ class TripPlan {
   TripWay? get way => TripWay.from(row.way);
   bool get india =>
       row.lat > 6 && row.lat < 37.5 && row.lon > 68 && row.lon < 97.5;
+
+  /// This plan with journeys ending when they really do.
+  TripPlan arriving(Map<String, DateTime> at) => at.isEmpty
+      ? this
+      : TripPlan(
+          trip: trip,
+          row: row,
+          facts: facts,
+          stops: stops,
+          bookings: [
+            for (final b in bookings)
+              at[b.id] == null
+                  ? b
+                  : BookingView(
+                      b.row.copyWith(endAt: Value(at[b.id])),
+                      b.seats,
+                      files: b.files,
+                    ),
+          ],
+        );
 
   List<TripStopRow> on(DateTime day) =>
       stops.where((s) => s.day != null && _same(s.day!, day)).toList();
@@ -228,8 +249,23 @@ class TripPlanService {
     await replan(id);
   }
 
-  /// The hours each day really has for seeing places, after journeys.
-  static List<DayWindow> windows(TripPlan p) {
+  /// How long the way there takes by [TripPlan.way], roughly when only the
+  /// distance is known.
+  static int _journey(TripPlan p) => switch (p.way) {
+    TripWay.drive when p.facts.drive != null => p.facts.drive!.minutes,
+    TripWay.fly => 5 * 60,
+    _ => ((p.facts.flyKm ?? 0) * 1.5).round(),
+  };
+
+  /// The clock to plan by, or null once the trip is over.
+  DateTime? _nowFor(TripPlan p) {
+    final now = clock();
+    return p.days.last.isBefore(_d(now)) ? null : now;
+  }
+
+  /// The hours each day really has for seeing places, after journeys. With
+  /// [now], hours already gone don't count.
+  static List<DayWindow> windows(TripPlan p, {DateTime? now}) {
     final days = p.days;
     final rides = [
       for (final b in p.bookings)
@@ -259,8 +295,16 @@ class TripPlanService {
         if (night && days.length > 1) {
           to = from;
         } else {
-          from = 12 * 60;
+          from = math.max(
+            12 * 60,
+            p.way == TripWay.drive ? 8 * 60 + _journey(p) : 0,
+          );
         }
+      }
+      // "Let's go today": the road still has to be driven.
+      final made = p.row.createdAt;
+      if (i == 0 && there.isEmpty && _same(made, day)) {
+        from = math.max(from, made.hour * 60 + made.minute + _journey(p) + 15);
       }
       if (back.isNotEmpty) {
         for (final r in back) {
@@ -277,6 +321,11 @@ class TripPlanService {
         }
       } else if (far && i == days.length - 1 && days.length > 1) {
         to = 15 * 60;
+      }
+      if (now != null && day.isBefore(_d(now))) {
+        to = from;
+      } else if (now != null && _same(day, now)) {
+        from = math.max(from, now.hour * 60 + now.minute);
       }
       out.add(DayWindow(day, from: from, to: to));
     }
@@ -301,7 +350,8 @@ class TripPlanService {
     final (lat, lon) = p.base;
     final names = {for (final s in must) s.name};
     // Offer the planner a few more than fit; it keeps what works together.
-    final hold = windows(p).where((w) => w.usable).length * p.pace.perDay + 2;
+    final hours = windows(p, now: _nowFor(p));
+    final hold = hours.where((w) => w.usable).length * p.pace.perDay + 2;
     final got = planDays(
       [
         for (final s in must)
@@ -310,7 +360,7 @@ class TripPlanService {
             .where((x) => !names.contains(x.name))
             .take((hold - must.length).clamp(0, 60)),
       ],
-      windows(p),
+      hours,
       lat: lat,
       lon: lon,
       pace: p.pace,
@@ -383,7 +433,7 @@ class TripPlanService {
     open.sort((a, b) => (order[a.name] ?? 50).compareTo(order[b.name] ?? 50));
     final got = planDays(
       open.map(_place).toList(),
-      windows(p),
+      windows(p, now: _nowFor(p)),
       lat: lat,
       lon: lon,
       pace: p.pace,
@@ -420,8 +470,12 @@ class TripPlanService {
 
   /// A ticket or room was added or changed: the same stops at new times.
   /// Days are only planned again when something no longer works.
-  Future<void> refit(String id) async {
-    final p = await plan(id);
+  /// [arrivals] are real arrival times by booking, when a train runs late.
+  Future<void> refit(
+    String id, {
+    Map<String, DateTime> arrivals = const {},
+  }) async {
+    final p = (await plan(id))?.arriving(arrivals);
     if (p == null) return;
     var broken = p.unplaced.isNotEmpty;
     final fitted = <(String, DateTime, int, TimedStop)>[];
@@ -430,8 +484,8 @@ class TripPlanService {
         for (final s in p.on(d))
           if (s.lat != null && s.lon != null) s,
       ];
-      for (final (n, t) in timesFor(p, d).indexed) {
-        if (t.late && rows[n].doneAt == null) broken = true;
+      for (final (n, t) in timesFor(p, d, now: _nowFor(p)).indexed) {
+        if (t.late) broken = true;
         fitted.add((rows[n].id, d, n, t));
       }
     }
@@ -463,8 +517,9 @@ class TripPlanService {
     ),
   );
 
-  /// Times for one day as it stands, with lunch and travel in between.
-  static List<TimedStop> timesFor(TripPlan p, DateTime day) {
+  /// Times for one day as it stands, with lunch and travel in between. With
+  /// [now], places already seen keep their time and the rest follow from now.
+  static List<TimedStop> timesFor(TripPlan p, DateTime day, {DateTime? now}) {
     final i = p.days.indexWhere((d) => _same(d, day));
     final list = [
       for (final s in p.on(day))
@@ -472,14 +527,31 @@ class TripPlanService {
     ];
     if (i < 0 || list.isEmpty) return const [];
     final (lat, lon) = p.base;
-    return timeDay(
-      list.map(_place).toList(),
-      windows(p)[i],
+    bool gone(TripStopRow s) =>
+        now != null && (s.doneAt != null || day.isBefore(_d(now)));
+    final ahead = timeDay(
+      [
+        for (final s in list)
+          if (!gone(s)) _place(s),
+      ],
+      windows(p, now: now)[i],
       lat: lat,
       lon: lon,
       pace: p.pace,
       sunset: p.facts.on(day)?.sunset,
-    );
+    ).iterator;
+    return [
+      for (final s in list)
+        if (gone(s))
+          TimedStop(
+            place: _place(s),
+            start: s.startMin ?? 9 * 60,
+            minutes: s.minutes ?? 60,
+            travel: 0,
+          )
+        else
+          (ahead..moveNext()).current,
+    ];
   }
 
   /// Puts [stop] at place [index] on [day] and shifts the times around it.
@@ -519,7 +591,7 @@ class TripPlanService {
           for (final x in after.on(d))
             if (x.lat != null && x.lon != null) x,
         ];
-        for (final (n, t) in timesFor(after, d).indexed) {
+        for (final (n, t) in timesFor(after, d, now: _nowFor(after)).indexed) {
           await _time(rows[n].id, d, n, t);
         }
       }

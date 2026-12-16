@@ -562,6 +562,19 @@ class TravelService {
       )..where((x) => x.id.equals(id) & x.deletedAt.isNull())).write(
         TripPlanTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
       );
+      // Where you were goes for good, a day after the trip itself, so Undo
+      // can still bring it back.
+      await (db.delete(db.tripPointTable)..where(
+            (x) => x.deletedAt.isSmallerThanValue(
+              now.subtract(const Duration(days: 1)),
+            ),
+          ))
+          .go();
+      await (db.update(
+        db.tripPointTable,
+      )..where((x) => x.tripId.equals(id) & x.deletedAt.isNull())).write(
+        TripPointTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+      );
       final checks = await (db.select(
         db.tripCheckTable,
       )..where((x) => x.tripId.equals(id) & x.deletedAt.isNull())).get();

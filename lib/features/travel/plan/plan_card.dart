@@ -25,6 +25,8 @@ class TripPlanCard extends ConsumerWidget {
     // Nothing to plan once it's over.
     if (p == null && trip.ended) return const SizedBox.shrink();
     final now = DateTime.now();
+    // On the road the page itself says what's next.
+    final live = trip.isLive(now);
     final next = p?.stops
         .where(
           (s) =>
@@ -46,13 +48,13 @@ class TripPlanCard extends ConsumerWidget {
             : PhotoThumb(next!.photo, size: 42),
         title: p == null
             ? 'Plan your days'
-            : next == null
+            : next == null || live
             ? countOf(p.stops.length, 'place')
             : 'Next: ${next.name}',
         sub: p == null
             ? 'Places to see, in the best order'
-            : next == null
-            ? 'Your days'
+            : next == null || live
+            ? 'Your days, one by one'
             : '${planDay.format(next.day!)}, ${clock(next.startMin!)}',
         end: Icon(
           AppIcons.arrowForward,
@@ -76,7 +78,8 @@ class TripPlanCard extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             days,
-            if (p != null && !trip.ended) _Ready(plan: p),
+            // On the road Lists has its own button.
+            if (p != null && !trip.ended && !live) _Ready(plan: p),
           ],
         ),
       ),

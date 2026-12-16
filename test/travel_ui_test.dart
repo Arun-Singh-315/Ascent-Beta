@@ -272,10 +272,27 @@ void main() {
     await t.pumpWidget(app(TripScreen(id: id)));
     await flush(t);
     // Day-by-day headings, today marked.
-    expect(find.textContaining('Day 1', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Day 1 ·', findRichText: true), findsOneWidget);
     expect(find.textContaining('Today', findRichText: true), findsWidgets);
     expect(find.text('Fort Aguada'), findsOneWidget);
     expect(find.text('Thalassa'), findsOneWidget);
+    await tearDownAll(t);
+  });
+
+  testWidgets('two trips on the same days are both on now', (t) async {
+    await setUpWith();
+    final today = DateTime.now();
+    await t.runAsync(() async {
+      for (final n in ['Delhi', 'Agra']) {
+        await travel.createTrip(name: n, start: today, end: today);
+      }
+    });
+    await t.pumpWidget(app(const TravelScreen()));
+    await flush(t);
+    await t.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await flush(t);
+    expect(find.text('Also on now'), findsOneWidget);
+    expect(find.text('Past trips'), findsNothing);
     await tearDownAll(t);
   });
 
