@@ -7,6 +7,7 @@ import 'package:ascent/core/notifications/notification_service.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/services/share_intake.dart';
+import 'package:ascent/core/travel/booking_providers.dart';
 import 'package:ascent/core/travel/booking_service.dart';
 import 'package:ascent/core/travel/nearby_finder.dart';
 import 'package:ascent/core/travel/ticket_parser.dart';
@@ -354,6 +355,38 @@ void main() {
     await tap(t, 'ticket_paste');
     await tap(t, 'ticket_check');
     expect(find.byKey(const ValueKey('ticket_who')), findsNothing);
+    await done(t);
+  });
+
+  testWidgets('Travel leads Home from a day before until the trip ends', (
+    t,
+  ) async {
+    final now = DateTime.now();
+    Future<void> bus(Duration away) async {
+      final at = now.add(away);
+      await t.runAsync(
+        () => service.save(
+          TicketDraft(
+            kind: BookingKind.bus,
+            from: 'Delhi',
+            to: 'Manali',
+            start: at,
+            startTimed: true,
+          ),
+          newTrip: true,
+        ),
+      );
+    }
+
+    await open(t, '/travel/add-booking');
+    final sub = box.listen(travelComesFirstProvider, (_, _) {});
+    await bus(const Duration(days: 3));
+    await flush(t);
+    expect(sub.read(), isFalse);
+    await bus(const Duration(hours: 5));
+    await flush(t);
+    expect(sub.read(), isTrue);
+    sub.close();
     await done(t);
   });
 

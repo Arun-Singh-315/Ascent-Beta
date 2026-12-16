@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../database/app_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../database/app_database.dart';
 import '../providers/database_provider.dart';
+import '../providers/local_day_provider.dart';
 import '../providers/settings_provider.dart';
 import 'booking_service.dart';
+import 'travel_providers.dart';
 
 const _ticketNamesKey = 'travel_my_ticket_names';
 
@@ -54,6 +56,16 @@ final tripStopsProvider = FutureProvider.autoDispose
 final nextBookingProvider = FutureProvider<BookingView?>((ref) {
   ref.watch(bookingChangesProvider);
   return ref.watch(bookingServiceProvider).next();
+});
+
+/// True from a day before a booking leaves until the trip is over: Travel
+/// then comes first on Home.
+final travelComesFirstProvider = Provider<bool>((ref) {
+  ref.watch(localHourProvider);
+  if (ref.watch(liveTripProvider) != null) return true;
+  final next = ref.watch(nextBookingProvider).value;
+  return next != null &&
+      next.row.startAt.isBefore(DateTime.now().add(const Duration(days: 1)));
 });
 
 /// Tickets another app shared with Ascent, waiting for the add screen.

@@ -47,6 +47,7 @@ import 'widgets/home_feed_entrance.dart';
 import '../vault/widgets/vault_home_preview.dart';
 import 'widgets/planning_notification_handler.dart';
 import 'widgets/welcome_back_card.dart';
+import '../../core/travel/booking_providers.dart';
 import '../travel/home_travel_card.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 
@@ -281,7 +282,11 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(userProfileStreamProvider);
     final layout = ref.watch(homeLayoutProvider);
-    final shown = layout.shown;
+    // Their order, with Travel first while a trip is close or under way.
+    final shown =
+        layout.shown.contains('travel') && ref.watch(travelComesFirstProvider)
+        ? ['travel', ...layout.shown.where((id) => id != 'travel')]
+        : layout.shown;
     _tabIds = [
       'now',
       for (final id in shown)
