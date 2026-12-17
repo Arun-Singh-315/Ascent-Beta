@@ -580,7 +580,10 @@ void main() {
         'Add a place by name',
         'Share with friends',
       ]) {
-        await t.ensureVisible(find.byKey(const ValueKey('trip_things')));
+        await Scrollable.ensureVisible(
+          t.element(find.byKey(const ValueKey('trip_things'))),
+          alignment: .5,
+        );
         await t.pump();
         await t.tap(find.byKey(const ValueKey('trip_things')));
         await flush(t);

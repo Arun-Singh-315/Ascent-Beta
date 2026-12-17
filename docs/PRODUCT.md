@@ -108,6 +108,18 @@ All payments, Water history and History open on three numbers, then groups by ti
 - Board view lets thoughts be dragged and grouped with spring physics; list view for quick scanning; search across all spaces.
 - Opening a thought uses a Hero expand into the detail sheet.
 
+### 5.3 Travel — where it opens (17 Dec 2026)
+
+Screens `travel_screen.dart` and `trip_screen.dart`, both built from `lib/features/travel/journey/`: `tripJourney` reads a trip's plan, tickets, lists and choices into seven steps and the one thing to do next; `trip_overview.dart` draws them.
+
+- **Travel opens on a trip:** the one on now, else the nearest, with a chip for each other one. A trip that ended in the last two weeks and was never closed stays here until it is.
+- **What's next** is one card. Tickets out, tickets home and the room each offer: it's booked, I need to book, no ticket (or room) needed, or decide later. "Later" sets a reminder for 9 pm (9 am when it's late), moves on, and comes back once everything else is done. Booking it removes the reminder. These choices are rows in `trip_checks` with the phase `leg`.
+- **Your trip, start to end:** where and when, getting there and back, sleep, places, get ready, on the trip, report card. Each shows what is known and opens its own page. Only the pencil edits.
+- **Your days** are cards to read: weather, tickets and places with times. On the road today comes first.
+- **Trips side by side.** Two on the same days, or within two days of each other, say so.
+- **With no trip** it asks "Where to next?" and shows the same seven steps as how a trip goes.
+- Other trips, the passport and places you've been are below; places show three, then all.
+
 ### 5.3a Travel — tickets and bookings (design v5, 16 Dec 2026)
 
 Screens in `lib/features/travel/booking/`, data in `BookingService` (`lib/core/travel/`). Planning is §5.3b; getting ready, the live trip, money and story are built on top.
@@ -144,7 +156,7 @@ Screens in `lib/features/travel/plan/`, logic in `lib/core/travel/` (`trip_ask`,
 
 Screens in `lib/features/travel/ready/`, logic in `trip_ready.dart` (what a trip calls for, when to leave) and `trip_checks.dart` (`TripCheckService`). One row in `trip_checks` per line.
 
-- **One next step.** Get ready shows the single thing to book next, then tickets, stay, people, bags, home and the night before, folded with "2 of 5". The trip page has a row into it.
+- **One next step.** Get ready shows the single thing to book next, then tickets, stay, people, bags, home and the night before, folded with "2 of 5".
 - **Lists are ready made** from the weather, the places, the length, the way there and whether medicines are set in Ascent (a count, never names). When the plan changes, suggestions change; anything ticked, given to someone, added or left out stays. Evening medicine and charging open again each day.
 - **Before, during, going home** are three tabs. Tap to tick, tap the face to pass it round, swipe to leave out (Undo), share with names.
 - **Bags in Things.** In the three days before a trip leaves, today's Things shows "Pack for Goa" with the next three bags (`trip_packing.dart`). It is the same list, so a tick counts in both.

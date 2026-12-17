@@ -22,6 +22,9 @@ class TripCheckService {
   /// The same for a wake-up before a train or bus arrives.
   static const _wake = 'wake';
 
+  /// What was decided about a ticket or the room; never shown in the lists.
+  static const _leg = 'leg';
+
   /// Done again every day of the trip, so a new day starts them open.
   static const _daily = {'dose', 'charge'};
 
@@ -31,7 +34,7 @@ class TripCheckService {
           (c) =>
               c.tripId.equals(trip) &
               c.deletedAt.isNull() &
-              c.phase.isNotIn(const [_nudge, _wake]),
+              c.phase.isNotIn(const [_nudge, _wake, _leg]),
         )
         ..orderBy([(c) => OrderingTerm.asc(c.position)]);
 
@@ -89,7 +92,8 @@ class TripCheckService {
       }
       // The rain went away, so does the umbrella, unless someone has it.
       for (final c in have.values) {
-        if (c.phase == _nudge || c.phase == _wake || c.deletedAt != null) {
+        if (const [_nudge, _wake, _leg].contains(c.phase) ||
+            c.deletedAt != null) {
           continue;
         }
         if (c.doneAt != null || c.personId != null) continue;
@@ -99,7 +103,76 @@ class TripCheckService {
       }
     });
     await _moveNudge(p);
+    // Booked after all: nothing left to remind about.
+    final rides = ridesOf(p);
+    for (final (leg, b) in [
+      (TripLeg.go, rides.there),
+      (TripLeg.back, rides.back),
+      (TripLeg.stay, roomOf(p.bookings)),
+    ]) {
+      if (b != null) await choose(trip, leg, null);
+    }
   }
+
+  // ── Tickets and the room: not needed, or later ──────────────────────────
+
+  Future<TripCheckRow?> _legRow(String trip, TripLeg leg) =>
+      (db.select(db.tripCheckTable)..where(
+            (c) =>
+                c.tripId.equals(trip) &
+                c.key.equals('$_leg:${leg.name}') &
+                c.deletedAt.isNull(),
+          ))
+          .getSingleOrNull();
+
+  Stream<Map<TripLeg, LegChoice>> watchChoices(String trip) =>
+      (db.select(db.tripCheckTable)..where(
+            (c) =>
+                c.tripId.equals(trip) &
+                c.phase.equals(_leg) &
+                c.deletedAt.isNull(),
+          ))
+          .watch()
+          .map(
+            (rows) => {
+              for (final r in rows)
+                TripLeg.values.byName(r.key!.split(':').last): LegChoice.values
+                    .byName(r.title),
+            },
+          );
+
+  /// Keeps what was decided about one leg; null takes it back. The reminder
+  /// of an earlier "later" goes with it.
+  Future<void> choose(
+    String trip,
+    TripLeg leg,
+    LegChoice? choice, {
+    int? reminder,
+  }) => db.transaction(() async {
+    final old = await _legRow(trip, leg);
+    if (old != null) {
+      if (old.reminderId case final r?) await db.reminderDao.deleteReminder(r);
+      await (db.delete(
+        db.tripCheckTable,
+      )..where((c) => c.id.equals(old.id))).go();
+    }
+    if (choice == null) return;
+    final now = clock();
+    await db
+        .into(db.tripCheckTable)
+        .insert(
+          TripCheckTableCompanion.insert(
+            id: newUuid(),
+            tripId: trip,
+            phase: _leg,
+            key: Value('$_leg:${leg.name}'),
+            title: choice.name,
+            reminderId: Value(reminder),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+  });
 
   Future<void> _edit(String id, TripCheckTableCompanion c) =>
       (db.update(db.tripCheckTable)..where((x) => x.id.equals(id))).write(
@@ -260,6 +333,11 @@ class TripCheckService {
     if ((await _nudgeRow(trip))?.reminderId != null) {
       await setNudge(trip, on: true);
     }
+    for (final leg in TripLeg.values) {
+      if ((await _legRow(trip, leg))?.reminderId != null) {
+        await askLater(trip, leg.what, leg: leg);
+      }
+    }
   }
 
   // ── Wake me before it arrives ───────────────────────────────────────────
@@ -345,21 +423,24 @@ class TripCheckService {
   }
 
   /// "Did it go through?", asked again at nine this evening (or tomorrow's,
-  /// once nine has passed).
-  Future<DateTime> askLater(String trip, String what) async {
+  /// once nine has passed). With [leg] the trip shows it as left for later.
+  Future<DateTime> askLater(String trip, String what, {TripLeg? leg}) async {
     final p = await plans.plan(trip);
     final now = clock();
     var at = DateTime(now.year, now.month, now.day, 21);
     if (!at.isAfter(now.add(const Duration(minutes: 10)))) {
       at = DateTime(now.year, now.month, now.day + 1, 9);
     }
-    await db.reminderDao.insertReminder(
+    final reminder = await db.reminderDao.insertReminder(
       ReminderTableCompanion.insert(
         title: 'Book $what for ${p?.trip.trip.name ?? 'your trip'}',
         scheduledAt: at,
         alertSyncPending: const Value(true),
       ),
     );
+    if (leg != null) {
+      await choose(trip, leg, LegChoice.later, reminder: reminder);
+    }
     return at;
   }
 }
@@ -377,6 +458,12 @@ final tripChecksProvider = StreamProvider.autoDispose
       await s.ensure(id);
       yield* s.watch(id);
     });
+
+/// What was decided about each ticket and the room, where nothing is booked.
+final tripChoicesProvider = StreamProvider.autoDispose
+    .family<Map<TripLeg, LegChoice>, String>(
+      (ref, id) => ref.watch(tripCheckServiceProvider).watchChoices(id),
+    );
 
 final tripWakeProvider = StreamProvider.autoDispose.family<DateTime?, String>(
   (ref, booking) => ref.watch(tripCheckServiceProvider).watchWake(booking),

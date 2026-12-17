@@ -9,7 +9,9 @@ import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_plan_service.dart';
+import '../../../core/travel/trip_ready.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
@@ -90,7 +92,17 @@ class BookingsScreen extends ConsumerWidget {
     final list = ref.watch(tripBookingsProvider(tripId)).value;
     final trip = ref.watch(tripProvider(tripId)).value;
     if (list == null) return const TravelPage(children: []);
-    final gaps = tripGaps(list, until: _nightsUntil(ref, tripId));
+    final plan = ref.watch(tripPlanProvider(tripId)).value;
+    final choices = ref.watch(tripChoicesProvider(tripId)).value ?? const {};
+    final gaps = [
+      for (final g in tripGaps(
+        list,
+        // Your own place needs no room booked.
+        until: plan == null || plan.row.ownStay ? null : plan.trip.trip.endDay,
+      ))
+        if (g.kind != GapKind.wayHome || choices[TripLeg.back] != LegChoice.own)
+          g,
+    ];
     final early = earlyArrival(list);
     final stay = list
         .where((b) => b.kind == BookingKind.stay && !b.cancelled)
@@ -348,80 +360,21 @@ class BookingCard extends StatelessWidget {
   }
 }
 
-/// A planned trip's last day, when its nights need a room: your own place
-/// needs none booked.
-DateTime? _nightsUntil(WidgetRef ref, String tripId) {
-  final plan = ref.watch(tripPlanProvider(tripId)).value;
-  return plan == null || plan.row.ownStay ? null : plan.trip.trip.endDay;
-}
-
-/// Trip screen: what is booked, in one row that opens the rest.
-class TripBookingsRow extends ConsumerWidget {
-  const TripBookingsRow({super.key, required this.tripId});
-  final String tripId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final list = ref.watch(tripBookingsProvider(tripId)).value ?? const [];
-    final live = list.where((b) => !b.cancelled).toList();
-    final now = DateTime.now();
-    final next = live.where((b) => b.until.isAfter(now)).firstOrNull;
-    final gaps = tripGaps(list, until: _nightsUntil(ref, tripId)).length;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.s12),
-      child: Material(
-        color: context.travel.honeyTint,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: TravelRow(
-            key: const ValueKey('trip_bookings'),
-            line: false,
-            leading: TravelIcon(
-              next == null ? AppIcons.ticket : bookingIcon(next.kind),
-              tone: next == null ? TravelTone.leaf : bookingTone(next.kind),
-            ),
-            title: live.isEmpty
-                ? 'Add your tickets and rooms'
-                : next?.headline ?? 'Tickets and rooms',
-            sub: live.isEmpty
-                ? 'From a photo, PDF, SMS or one line'
-                : [
-                    if (next != null)
-                      '${bookingCountdown(next, now)}, ${bookingWhen(next)}'
-                    else
-                      '${live.length} ${live.length == 1 ? 'booking' : 'bookings'}',
-                    if (gaps > 0) '$gaps to fill',
-                  ].join(' · '),
-            end: Icon(
-              AppIcons.arrowForward,
-              size: 20,
-              color: context.travel.honeyInk,
-            ),
-            onTap: () => context.open(
-              live.isEmpty
-                  ? '/travel/add-booking?trip=$tripId'
-                  : '/travel/bookings?trip=$tripId',
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The ticket to have ready next, one tap from Home and Travel. [withinDays]
 /// keeps far-off ones off Home.
 class NextBookingCard extends ConsumerWidget {
-  const NextBookingCard({super.key, this.withinDays});
+  const NextBookingCard({super.key, this.withinDays, this.tripId});
   final int? withinDays;
+
+  /// Only this trip's, where one trip is on screen.
+  final String? tripId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final b = ref.watch(nextBookingProvider).value;
     final now = DateTime.now();
     if (b == null ||
+        (tripId != null && b.row.tripId != tripId) ||
         (withinDays != null &&
             b.row.startAt.isAfter(now.add(Duration(days: withinDays!))))) {
       return const SizedBox.shrink();

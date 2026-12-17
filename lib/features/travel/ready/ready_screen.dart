@@ -32,7 +32,10 @@ class _Book {
       booking != null && booking!.status == BookingStatus.confirmed;
 }
 
-({List<_Book> way, List<_Book> stay}) _books(TripPlan p) {
+({List<_Book> way, List<_Book> stay}) _books(
+  TripPlan p,
+  Map<TripLeg, LegChoice> choices,
+) {
   final (:there, :back) = ridesOf(p);
   // Going by what is already booked, else by the way chosen.
   final what = switch ((there ?? back)?.kind) {
@@ -60,7 +63,12 @@ class _Book {
   return (
     way: what == null && there == null && back == null
         ? const []
-        : [ride(there, 'The way there'), ride(back, 'The way back')],
+        : [
+            if (there != null || choices[TripLeg.go] != LegChoice.own)
+              ride(there, 'The way there'),
+            if (back != null || choices[TripLeg.back] != LegChoice.own)
+              ride(back, 'The way back'),
+          ],
     stay: p.row.ownStay || p.dayCount < 2
         ? const []
         : [
@@ -80,10 +88,8 @@ class _Book {
   );
 }
 
-/// How far along the trip is: for the trip page's card and this one.
-(int, int) readyCount(TripPlan p, List<TripCheckRow> checks) {
-  final b = _books(p);
-  final books = [...b.way, ...b.stay];
+/// How far along the trip is.
+(int, int) _count(List<_Book> books, List<TripCheckRow> checks) {
   final before = checks.where(
     (c) => CheckPhase.before.any((x) => x.name == c.phase),
   );
@@ -112,8 +118,11 @@ class _ReadyScreenState extends ConsumerState<ReadyScreen> {
     builder: (context, p) {
       final c = context.travel;
       final checks = ref.watch(tripChecksProvider(p.id)).value ?? const [];
-      final b = _books(p);
-      final (done, all) = readyCount(p, checks);
+      final b = _books(
+        p,
+        ref.watch(tripChoicesProvider(p.id)).value ?? const {},
+      );
+      final (done, all) = _count([...b.way, ...b.stay], checks);
       final waiting = b.way
           .where((x) => x.booking?.status == BookingStatus.waiting)
           .firstOrNull;

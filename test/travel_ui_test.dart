@@ -278,20 +278,38 @@ void main() {
     await tearDownAll(t);
   });
 
-  testWidgets('two trips on the same days are both on now', (t) async {
+  testWidgets('two trips on the same days: a chip switches, and it says so', (
+    t,
+  ) async {
     await setUpWith();
     final today = DateTime.now();
-    await t.runAsync(() async {
-      for (final n in ['Delhi', 'Agra']) {
-        await travel.createTrip(name: n, start: today, end: today);
-      }
-    });
+    final ids = (await t.runAsync(
+      () async => [
+        for (final n in ['Delhi', 'Agra'])
+          await travel.createTrip(name: n, start: today, end: today),
+      ],
+    ))!;
+    _tall(t);
     await t.pumpWidget(app(const TravelScreen()));
     await flush(t);
-    await t.drag(find.byType(CustomScrollView), const Offset(0, -500));
-    await flush(t);
-    expect(find.text('Also on now'), findsOneWidget);
-    expect(find.text('Past trips'), findsNothing);
+    for (final id in ids) {
+      expect(find.byKey(ValueKey('trip_$id')), findsOneWidget);
+    }
+    for (final (i, other) in ['Agra', 'Delhi'].indexed) {
+      await t.tap(find.byKey(ValueKey('trip_${ids[i]}')));
+      await flush(t);
+      await t.scrollUntilVisible(
+        find.byKey(const ValueKey('trip_neighbour')),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('$other is on the same days'), findsOneWidget);
+      await t.drag(
+        find.byKey(const ValueKey('travel_scroll')),
+        const Offset(0, 3000),
+      );
+      await flush(t);
+    }
     await tearDownAll(t);
   });
 
@@ -326,8 +344,12 @@ void main() {
     // The live trip leads with its numbers; places follow by day.
     expect(find.text('Goa'), findsOneWidget);
     expect(find.byKey(const ValueKey('travel_add_bill')), findsOneWidget);
-    expect(find.text('Places you’ve been'), findsOneWidget);
     expect(find.byKey(const ValueKey('travel_here')), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.text('Places you’ve been'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tearDownAll(t);
   });
 

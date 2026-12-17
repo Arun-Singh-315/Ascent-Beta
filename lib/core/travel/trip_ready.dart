@@ -201,10 +201,37 @@ String _clock(DateTime t) {
       : (title: 'Easy weather, $high° by day', sub: 'Pack light$was.');
 }
 
+/// The three things a trip may need booked.
+enum TripLeg {
+  go('the way there'),
+  back('the way home'),
+  stay('a room');
+
+  const TripLeg(this.what);
+
+  /// As in "Book the way there".
+  final String what;
+}
+
+/// What was decided about one that isn't booked.
+enum LegChoice { own, later }
+
+/// The room, once one is added.
+BookingView? roomOf(List<BookingView> bookings) => bookings
+    .where((b) => b.kind == BookingKind.stay && !b.cancelled)
+    .firstOrNull;
+
 /// The ticket out and the ticket home, as far as they are added.
-({BookingView? there, BookingView? back}) ridesOf(TripPlan p) {
-  final rides = p.bookings.where((b) => b.kind.moves && !b.cancelled);
-  final middle = p.start.add(Duration(hours: p.dayCount * 12));
+({BookingView? there, BookingView? back}) ridesOf(TripPlan p) =>
+    splitRides(p.bookings, p.start, p.dayCount);
+
+({BookingView? there, BookingView? back}) splitRides(
+  List<BookingView> bookings,
+  DateTime start,
+  int days,
+) {
+  final rides = bookings.where((b) => b.kind.moves && !b.cancelled);
+  final middle = start.add(Duration(hours: days * 12));
   return (
     there: rides.where((b) => b.row.startAt.isBefore(middle)).firstOrNull,
     back: rides.where((b) => !b.row.startAt.isBefore(middle)).firstOrNull,
