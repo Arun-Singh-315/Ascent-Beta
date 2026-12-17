@@ -720,11 +720,7 @@ class TripReadyDialog extends StatelessWidget {
                   line(
                     j.step(s).state == StepMark.done,
                     s.title,
-                    // Never asked or put off: say so, not what it is about.
-                    j.step(s).state == StepMark.ahead ||
-                            j.step(s).state == StepMark.now && !j.again
-                        ? 'Not decided yet'
-                        : j.step(s).lines.join('\n'),
+                    j.known(s).join('\n'),
                   ),
                 if (all > 0)
                   line(

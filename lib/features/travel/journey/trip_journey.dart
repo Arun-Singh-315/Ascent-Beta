@@ -78,6 +78,15 @@ class TripJourney {
   final BookingView? there, back, room;
 
   JourneyStep step(TripStep s) => steps[s.index];
+
+  /// What is known about a step; one never answered says so, not what it is
+  /// about.
+  List<String> known(TripStep s) => switch (step(s).state) {
+    StepMark.ahead || StepMark.now when !again && s != TripStep.ready => const [
+      'Not decided yet',
+    ],
+    _ => step(s).lines,
+  };
 }
 
 /// How many days a trip takes; one when it has no end.
@@ -382,7 +391,7 @@ String tripBrief(TripJourney j, DateTime now) {
   return [
     '**${t.trip.name}, ${tripWhen(t, now)}**',
     for (final s in j.steps.take(TripStep.ready.index + 1))
-      '**${s.step.title}:** ${s.lines.join('. ')}${s.tag == null ? '' : ' (${s.tag!.toLowerCase()})'}',
+      '**${s.step.title}:** ${j.known(s.step).join('. ')}${s.tag == null ? '' : ' (${s.tag!.toLowerCase()})'}',
     if (days.isNotEmpty && p!.stops.any((s) => s.day != null))
       [
         for (final d in days.take(5))
@@ -436,8 +445,8 @@ TripNeighbour? tripNeighbour(TripView t, List<TripView> all) {
         trip: o,
         title: '${o.trip.name} is on the same days',
         sub: from == to
-            ? 'Both hold ${planDay.format(from)}. One of them needs to move.'
-            : 'Both hold ${planDay.format(from)} to ${planDay.format(to)}. One of them needs to move.',
+            ? 'Both hold ${planDay.format(from)}. Move one, or make them one trip.'
+            : 'Both hold ${planDay.format(from)} to ${planDay.format(to)}. Move one, or make them one trip.',
       );
     }
     String gap(int n) => switch (n) {
