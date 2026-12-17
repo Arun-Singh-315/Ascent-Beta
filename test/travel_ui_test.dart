@@ -374,6 +374,26 @@ void main() {
     await tearDownAll(t);
   });
 
+  testWidgets('Home card: a trip ahead shows when it is and what is next', (
+    t,
+  ) async {
+    await setUpWith();
+    final n = DateTime.now();
+    await t.runAsync(
+      () => travel.createTrip(
+        name: 'Hampi',
+        start: DateTime(n.year, n.month, n.day + 4),
+        end: DateTime(n.year, n.month, n.day + 6),
+      ),
+    );
+    await t.pumpWidget(app(const Scaffold(body: HomeTravelCard())));
+    await flush(t);
+    expect(find.text('4 days to go'), findsOneWidget);
+    expect(find.text('Next: choose what to see'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_here')), findsOneWidget);
+    await tearDownAll(t);
+  });
+
   testWidgets('Home card stays away when Travel is off', (t) async {
     await setUpWith(travelOn: false);
     await t.runAsync(() => travel.addVisit(name: 'Thalassa'));

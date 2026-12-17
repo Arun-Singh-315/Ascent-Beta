@@ -5,6 +5,7 @@ import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/travel/booking_providers.dart';
 import 'package:ascent/core/travel/ticket_parser.dart';
 import 'package:ascent/core/travel/travel_pics.dart';
+import 'package:ascent/core/travel/travel_story.dart' show tripVerdict;
 import 'package:ascent/core/travel/trip_checks.dart';
 import 'package:ascent/core/travel/trip_facts.dart';
 import 'package:ascent/core/travel/trip_plan_service.dart';
@@ -12,6 +13,7 @@ import 'package:ascent/core/travel/trip_ready.dart';
 import 'package:ascent/features/travel/booking/bookings_screen.dart';
 import 'package:ascent/features/travel/journey/trip_guide.dart';
 import 'package:ascent/features/travel/journey/trip_journey.dart';
+import 'package:ascent/features/travel/plan/plan_look.dart' show planDay;
 import 'package:ascent/features/travel/plan/plan_steps.dart';
 import 'package:ascent/features/travel/travel_screen.dart';
 import 'package:ascent/features/travel/trip_screen.dart';
@@ -82,17 +84,8 @@ void main() {
     tripId: trip,
   )).id;
 
-  Future<TripJourney> read(String id, {DateTime? now}) async {
-    await checks.ensure(id);
-    return tripJourney(
-      (await plans.travel.trip(id))!,
-      now: now ?? DateTime.now(),
-      plan: await plans.plan(id),
-      bookings: await plans.bookings.bookings(tripId: id),
-      checks: await checks.checks(id),
-      choices: await checks.watchChoices(id).first,
-    );
-  }
+  Future<TripJourney> read(String id, {DateTime? now}) async =>
+      (await readJourney(checks, id, now: now))!;
 
   Future<List<Reminder>> rings() => db.select(db.reminderTable).get();
 
@@ -243,6 +236,26 @@ void main() {
     j = await read(id, now: day(10));
     expect(j.need, TripNeed.none);
     expect(j.steps.last.state, StepMark.done);
+  });
+
+  test('the trip in words, and its report in a sentence', () async {
+    final id = await make();
+    final j = (await readJourney(checks, id))!;
+    final said = tripBrief(j, DateTime.now());
+    expect(said, contains('**Amarkantak, 6 days to go**'));
+    expect(said, contains('Next: how you get there.'));
+    expect(said, contains(planDay.format(day(7))));
+
+    await plans.travel.editTrip(id, budget: const Value(5000));
+    await plans.travel.addBill(tripId: id, title: 'Cab', amount: 1200);
+    final stops = (await plans.plan(id))!.stops;
+    await plans.travel.addVisit(name: stops.first.name, tripId: Value(id));
+    final t = (await plans.travel.trip(id))!;
+    expect(
+      tripVerdict(t, stops: stops, doses: (4, 4)),
+      'You saw 1 of ${stops.where((s) => s.day != null).length} places, came '
+      'home ₹3,800 under budget and took every medicine.',
+    );
   });
 
   test('a trip only named gets planned first', () async {

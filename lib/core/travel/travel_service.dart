@@ -630,6 +630,18 @@ class TravelService {
     ),
   );
 
+  /// Medicine doses due on the trip's days: how many were taken, of how many.
+  Future<(int, int)> doses(TripRow t) async {
+    final from = t.startDay, to = t.endDay ?? t.startDay;
+    if (from == null || to == null) return (0, 0);
+    String day(DateTime d) =>
+        '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
+    final rows = await (db.select(
+      db.medicineLogTable,
+    )..where((l) => l.dateStr.isBetweenValues(day(from), day(to)))).get();
+    return (rows.where((l) => l.isTaken).length, rows.length);
+  }
+
   /// Ends a trip: it stops being live and its summary is ready.
   Future<void> endTrip(String id) async {
     final now = clock();

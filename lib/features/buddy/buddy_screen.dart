@@ -25,6 +25,9 @@ import '../../core/providers/database_provider.dart';
 import '../../core/travel/booking_providers.dart';
 import '../../core/travel/travel_providers.dart';
 import '../travel/booking/booking_answer.dart';
+import '../travel/journey/trip_at_hand.dart';
+import '../travel/journey/trip_journey.dart';
+import '../../core/travel/trip_checks.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
@@ -161,12 +164,20 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
       // away as a thought.
       final pulse = await ref.read(buddyPulseProvider.future);
       if (!mounted) return;
-      final travel = bookingAnswer(
-        said,
-        await ref.read(bookingServiceProvider).bookings(),
-        await ref.read(travelServiceProvider).trips(),
-        DateTime.now(),
-      );
+      final now = DateTime.now();
+      final trips = await ref.read(travelServiceProvider).trips();
+      final trip = tripAsked(said, trips, now);
+      final journey = trip == null
+          ? null
+          : await readJourney(ref.read(tripCheckServiceProvider), trip.id);
+      final travel = journey != null
+          ? tripBrief(journey, now)
+          : bookingAnswer(
+              said,
+              await ref.read(bookingServiceProvider).bookings(),
+              trips,
+              now,
+            );
       if (!mounted) return;
       final answer = travel == null ? buddyAnswer(pulse, said) : null;
       _session.say(
@@ -301,6 +312,10 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
           : c == null
           ? Column(
               children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: TripAtHand(withinDays: 14),
+                ),
                 Expanded(
                   child: _PhoneWelcome(
                     name: name,
@@ -337,6 +352,10 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
                   ),
                 if (_draft(c) case final Map<String, dynamic> draft)
                   BuddyDraftBar(plan: draft),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: TripAtHand(withinDays: 14),
+                ),
                 Expanded(child: _chat(c, name, t)),
                 SafeArea(
                   top: false,

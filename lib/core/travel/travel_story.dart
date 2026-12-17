@@ -142,6 +142,51 @@ TripStats tripStats(TripView t, {int photos = 0}) {
   );
 }
 
+/// The whole trip in a sentence or two, only from what was kept: what you
+/// saw, how the money went, and your medicines.
+String tripVerdict(
+  TripView t, {
+  List<TripStopRow> stops = const [],
+  (int, int) doses = (0, 0),
+}) {
+  final (seen, all) = tripSeen(t, stops);
+  final left = t.trip.budget == null ? null : t.trip.budget! - t.total;
+  final out = [
+    if (all > 0)
+      seen == all
+          ? 'You saw all $all places you planned'
+          : 'You saw $seen of $all places'
+    else if (seen > 0)
+      'You saved $seen ${seen == 1 ? 'place' : 'places'}',
+    if (left != null && t.total > 0)
+      left >= 0
+          ? 'came home ${_inr(left)} under budget'
+          : 'spent ${_inr(-left)} over budget',
+    if (doses.$2 > 0)
+      doses.$1 == doses.$2
+          ? 'took every medicine'
+          : 'took ${doses.$1} of ${doses.$2} medicines',
+  ];
+  if (out.isEmpty) return 'A quiet trip. Nothing was saved along the way.';
+  final text = out.length == 1
+      ? out.single
+      : '${out.sublist(0, out.length - 1).join(', ')} and ${out.last}';
+  return '${text[0].toUpperCase()}${text.substring(1)}.';
+}
+
+/// Places seen, of those planned (none planned: just the places saved).
+(int, int) tripSeen(TripView t, List<TripStopRow> stops) {
+  final planned = stops.where((s) => s.day != null).toList();
+  return planned.isEmpty
+      ? (t.visits.length, 0)
+      : (planned.where((s) => tripSaw(t, s)).length, planned.length);
+}
+
+/// Ticked off, or saved with I'm here.
+bool tripSaw(TripView t, TripStopRow s) =>
+    s.doneAt != null ||
+    t.visits.any((v) => v.name.toLowerCase() == s.name.toLowerCase());
+
 /// A WhatsApp-ready summary: the trip, its places, what was spent and who
 /// pays whom.
 ///
@@ -248,6 +293,7 @@ List<PdfBlock> storyPdf(
   required Map<DateTime, String> lines,
   required List<VisitPhotoRow> photos,
   String? cover,
+  String? verdict,
 }) {
   final f = DateFormat('EEE d MMM');
   final s = tripStats(t, photos: photos.length);
@@ -271,6 +317,7 @@ List<PdfBlock> storyPdf(
       '${s.days} ${s.days == 1 ? 'day' : 'days'}, ${s.places} '
       '${s.places == 1 ? 'place' : 'places'}',
     ),
+    if (verdict != null) pdfText(verdict),
     for (final d in days) ...[
       pdfHead(f.format(d)),
       ?lines[d] == null ? null : pdfText(lines[d]!),

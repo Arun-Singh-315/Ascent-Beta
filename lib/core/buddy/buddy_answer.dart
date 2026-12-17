@@ -12,7 +12,7 @@ bool isBuddyQuestion(String said) {
   if (s.isEmpty) return false;
   if (s.endsWith('?')) return true;
   return RegExp(
-    r"^(what|what's|whats|how|how's|hows|when|where|why|who|which|should|can|could|do|does|did|is|am|are|any|tell me|show me)\b",
+    r"^(what|what's|whats|how|how's|hows|when|where|why|who|which|should|can|could|do|does|did|is|am|are|any|tell me|show (me|my))\b",
   ).hasMatch(s);
 }
 

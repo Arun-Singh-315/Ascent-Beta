@@ -264,7 +264,13 @@ Total Amount: 6,000''', now: now);
     expect(ask('what is my pnr?'), contains('PNR 2453180967'));
     expect(ask('when is my flight to goa'), contains('6E 2134'));
     expect(ask('which hotel is booked'), contains('Shreemata Sadan'));
-    expect(ask('when is my trip to goa?'), contains('Goa'));
+    expect(tripAsked('show my trip to goa', t, now)?.trip.name, 'Goa');
+    expect(
+      tripAsked('how is my trip looking?', t, now)?.id,
+      isNot((tripAsked('goa trip', t, now))?.id),
+      reason: 'the nearest one when none is named',
+    );
+    expect(tripAsked('when is my train', t, now), isNull);
     expect(ask('when is my bus'), startsWith('No bus is saved'));
     expect(ask('what is left today?'), isNull);
   });

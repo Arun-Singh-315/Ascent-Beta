@@ -106,7 +106,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
         if (path.isNotEmpty)
           const AscentAction('path', 'Delete the path', AppIcons.mapFold),
         if (!t.ended) const AscentAction('end', 'End trip', AppIcons.flag),
-        const AscentAction('summary', 'Trip story', AppIcons.autoAwesome),
+        const AscentAction('summary', 'Report card', AppIcons.star),
         const AscentAction('share', 'Share', AppIcons.iosShare),
         const AscentAction(
           'delete',

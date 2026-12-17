@@ -13,7 +13,10 @@ import '../../../core/travel/travel_pics.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
 import '../../../core/travel/travel_story.dart';
+import '../../../core/travel/booking_service.dart' show BookingView;
+import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_follow.dart';
+import '../../../core/travel/trip_ready.dart' show CheckPhase;
 import '../../../core/travel/trip_money.dart';
 import '../../../core/travel/trip_share.dart';
 import '../../../shared/icons/app_icons.dart';
@@ -38,6 +41,15 @@ final dayLinesProvider = FutureProvider.family<Map<DateTime, String>, String>((
   };
 });
 
+/// Medicine doses taken on the trip's days, of how many.
+final _dosesProvider = FutureProvider.autoDispose.family<(int, int), String>((
+  ref,
+  id,
+) async {
+  final t = await ref.watch(tripProvider(id).future);
+  return t == null ? (0, 0) : ref.watch(travelServiceProvider).doses(t.trip);
+});
+
 DateTime _d(DateTime t) => DateTime(t.year, t.month, t.day);
 
 /// A photo of your own, filling its box.
@@ -52,6 +64,8 @@ class _Own extends StatelessWidget {
     errorBuilder: (_, _, _) => ColoredBox(color: context.travel.wash),
   );
 }
+
+String _who(TripView t, String id) => id == t.me?.id ? 'You' : t.nameOf(id);
 
 /// A trip's own best picture: yours first, then the place's, else hills.
 class _Cover extends ConsumerWidget {
@@ -68,8 +82,8 @@ class _Cover extends ConsumerWidget {
   }
 }
 
-/// The trip as a story: photos, the way you went, each day in a line, and
-/// what it cost you.
+/// The report card: how it went in a sentence, what it cost, who owes whom,
+/// what was done and missed, then each day with its photos.
 class StoryScreen extends ConsumerStatefulWidget {
   const StoryScreen({super.key, required this.id});
   final String id;
@@ -84,6 +98,7 @@ class _StoryScreenState extends ConsumerState<StoryScreen> {
     TripView t,
     Map<DateTime, String> lines,
     List<VisitPhotoRow> photos,
+    String verdict,
   ) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -94,7 +109,7 @@ class _StoryScreenState extends ConsumerState<StoryScreen> {
     final files = ref.read(tripFilesProvider);
     final made = await files.pdf(
       '${t.trip.name} story',
-      storyPdf(t, lines: lines, photos: photos, cover: cover),
+      storyPdf(t, lines: lines, photos: photos, cover: cover, verdict: verdict),
     );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -115,6 +130,47 @@ class _StoryScreenState extends ConsumerState<StoryScreen> {
       final path = ref.watch(tripPathProvider(t.id)).value ?? const [];
       final lines = ref.watch(dayLinesProvider(t.id)).value ?? const {};
       final s = tripStats(t, photos: photos.length);
+      final stops = plan?.stops ?? const <TripStopRow>[];
+      final doses = ref.watch(_dosesProvider(t.id)).value ?? const (0, 0);
+      final checks = [
+        for (final c in ref.watch(tripChecksProvider(t.id)).value ?? const [])
+          if (CheckPhase.before.any((x) => x.name == c.phase)) c,
+      ];
+      final open = [
+        for (final c in checks)
+          if (c.doneAt == null) c.title,
+      ];
+      final missed = [
+        for (final x in stops)
+          if (x.day != null && !tripSaw(t, x)) x.name,
+      ];
+      final verdict = tripVerdict(t, stops: stops, doses: doses);
+      final rides = [
+        for (final b in plan?.bookings ?? const <BookingView>[])
+          if (b.kind.moves && !b.cancelled) b,
+      ];
+      Widget head(String x) => Padding(
+        padding: const EdgeInsets.only(top: 26, bottom: 8),
+        child: Semantics(
+          header: true,
+          child: Text(x, style: travelHead(context, size: 20)),
+        ),
+      );
+      Widget line(String a, String b, {bool strong = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                a,
+                style: strong ? travelStrong(context) : travelBody(context),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(b, style: travelStrong(context)),
+          ],
+        ),
+      );
       final days = {
         for (final v in t.visits) _d(v.at),
         for (final e in t.expenses)
@@ -174,7 +230,7 @@ class _StoryScreenState extends ConsumerState<StoryScreen> {
             'Keep as PDF',
             key: const ValueKey('story_pdf'),
             busy: _busy,
-            onTap: () => _pdf(t, lines, photos),
+            onTap: () => _pdf(t, lines, photos, verdict),
           ),
         ]),
         children: [
@@ -212,6 +268,12 @@ class _StoryScreenState extends ConsumerState<StoryScreen> {
             ),
           ],
           const SizedBox(height: 18),
+          Text(
+            verdict,
+            key: const ValueKey('report_verdict'),
+            style: travelHead(context, size: 21).copyWith(height: 1.35),
+          ),
+          const SizedBox(height: 18),
           Wrap(
             spacing: 28,
             runSpacing: 10,
@@ -232,27 +294,101 @@ class _StoryScreenState extends ConsumerState<StoryScreen> {
                 ),
             ],
           ),
-          if (t.people.length > 1 && t.settlements.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            TravelNote(
-              key: const ValueKey('summary_settle'),
-              tone: TravelTone.honey,
-              onTap: () => context.open('/travel/plan/settle?id=${t.id}'),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${countOf(t.settlements.length, 'payment')} left to make everyone even',
-                      style: travelStrong(context),
-                    ),
-                  ),
-                  const TravelArrow(),
-                ],
-              ),
+          if (t.total > 0) ...[
+            head('What it cost'),
+            if (t.trip.budget case final b?) line('Planned', inr(b)),
+            line(
+              t.people.length > 1 ? 'Spent together' : 'Spent',
+              inr(t.total),
+              strong: true,
             ),
+            if (t.people.length > 1) line('Your own share', inr(t.myShare)),
+            Divider(height: 18, color: c.line),
+            for (final e
+                in (t.byCategory.entries.toList()
+                  ..sort((a, b) => b.value.compareTo(a.value))))
+              line(e.key.label, inr(e.value)),
           ],
-          for (final d in days) ...[
-            const SizedBox(height: 20),
+          if (t.people.length > 1 && t.total > 0) ...[
+            head('Who owes whom'),
+            if (t.settlements.isEmpty)
+              Text('Everyone is even.', style: travelBody(context))
+            else
+              TravelNote(
+                key: const ValueKey('summary_settle'),
+                tone: TravelTone.honey,
+                onTap: () => context.open('/travel/plan/settle?id=${t.id}'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final x in t.settlements)
+                      line(
+                        '${_who(t, x.from)} ${x.from == t.me?.id ? 'pay' : 'pays'} ${x.to == t.me?.id ? 'you' : _who(t, x.to)}',
+                        inr(x.amount),
+                        strong: true,
+                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Settle up',
+                            style: travelStrong(context),
+                          ),
+                        ),
+                        const TravelArrow(),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          if (checks.isNotEmpty ||
+              doses.$2 > 0 ||
+              rides.isNotEmpty ||
+              missed.isNotEmpty) ...[
+            head('How it went'),
+            if (missed.isNotEmpty)
+              TravelRow(
+                leading: const TravelIcon(
+                  AppIcons.place,
+                  tone: TravelTone.clay,
+                ),
+                title: 'Missed ${countOf(missed.length, 'place')}',
+                sub: missed.join(', '),
+              ),
+            if (checks.isNotEmpty)
+              TravelRow(
+                leading: const TravelIcon(
+                  AppIcons.checklist,
+                  tone: TravelTone.leaf,
+                ),
+                title:
+                    'Checklist, ${checks.length - open.length} of ${checks.length} done',
+                sub: open.isEmpty
+                    ? 'Nothing was left behind'
+                    : 'Not ticked: ${open.take(4).join(', ')}${open.length > 4 ? ' and ${open.length - 4} more' : ''}',
+              ),
+            if (doses.$2 > 0)
+              TravelRow(
+                leading: const TravelIcon(
+                  AppIcons.medication,
+                  tone: TravelTone.leaf,
+                ),
+                title: 'Medicine, ${doses.$1} of ${doses.$2}',
+                sub: doses.$1 == doses.$2
+                    ? 'No dose missed'
+                    : '${countOf(doses.$2 - doses.$1, 'dose')} missed',
+              ),
+            if (rides.isNotEmpty)
+              TravelRow(
+                leading: const TravelIcon(AppIcons.train, tone: TravelTone.sky),
+                title: countOf(rides.length, 'journey'),
+                sub: rides.map((b) => b.headline).join(', '),
+              ),
+          ],
+          if (days.isNotEmpty) head('Day by day'),
+          for (final (i, d) in days.indexed) ...[
+            if (i > 0) const SizedBox(height: 18),
             Text(
               DateFormat('EEEE d MMMM').format(d),
               style: travelHead(context, size: 17.5),

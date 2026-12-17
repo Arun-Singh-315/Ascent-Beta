@@ -547,7 +547,8 @@ void main() {
       await t.tap(k('night_done'));
       await flush(t);
       await open(t, StoryScreen(id: trip));
-      expect(find.text('Golden temples'), findsOneWidget);
+      expect(find.byKey(const ValueKey('report_verdict')), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Golden temples'), 200);
       await t.tap(k('story_pdf'));
       await flush(t);
       expect('${files.made.single.$2}', contains('Golden temples'));
