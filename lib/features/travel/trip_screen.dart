@@ -21,12 +21,12 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'bill_sheet.dart';
-import 'booking/bookings_screen.dart';
 import 'booking/travel_look.dart';
+import 'journey/trip_journey.dart';
+import 'journey/trip_overview.dart';
 import 'live/now_panel.dart';
 import 'live/trail_map.dart';
 import 'money/money_tab.dart';
-import 'plan/plan_card.dart';
 import 'plan/plan_look.dart';
 import 'travel_screen.dart';
 import 'travel_ui.dart';
@@ -132,7 +132,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
           );
         }
       case 'end':
-        await _end(context, ref, t);
+        await endTrip(context, ref, t.id);
       case 'summary':
         context.open('/travel/plan/story?id=${t.id}');
       case 'share':
@@ -191,6 +191,12 @@ class _TripScreenState extends ConsumerState<TripScreen> {
     }
     final live = t.isLive(DateTime.now());
     final plan = ref.watch(tripPlanProvider(t.id)).value;
+    final journey = ref.watch(tripJourneyProvider(t.id));
+    final near = tripNeighbour(t, ref.watch(tripsProvider).value ?? const []);
+    // Nothing has been seen or photographed yet, so those tabs wait.
+    final ahead =
+        t.visits.isEmpty && (t.trip.startDay?.isAfter(DateTime.now()) ?? true);
+    final tab = ahead && _tab != TripTab.money ? TripTab.people : _tab;
     final path = !live
         ? const <TripPointRow>[]
         : ref.watch(tripPathProvider(t.id)).value ?? const <TripPointRow>[];
@@ -198,12 +204,16 @@ class _TripScreenState extends ConsumerState<TripScreen> {
     final map = live && TrailMap.has(_todayPath(path), stops);
     final last = path.lastOrNull;
     final tall = _tall(context);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: map || Theme.of(context).brightness == Brightness.dark
-          ? (Theme.of(context).brightness == Brightness.dark
-                ? SystemUiOverlayStyle.light
-                : SystemUiOverlayStyle.dark)
-          : SystemUiOverlayStyle.light,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return ValueListenableBuilder(
+      valueListenable: _covered,
+      // White clock over a photo, dark once the page or a map is under it.
+      builder: (context, covered, child) => AnnotatedRegion(
+        value: dark || !map && !covered
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        child: child!,
+      ),
       child: Scaffold(
         backgroundColor: p.page,
         body: Stack(
@@ -266,10 +276,47 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                         ),
                         const SizedBox(height: 18),
                       ],
-                      _Header(trip: t, live: live),
-                      _NextStep(trip: t),
-                      TripBookingsRow(tripId: t.id),
-                      TripPlanCard(trip: t),
+                      _Header(
+                        trip: t,
+                        live: live,
+                        onMoney: () {
+                          setState(() => _tab = TripTab.money);
+                          _toTabs();
+                        },
+                      ),
+                      if (journey != null) ...[
+                        if (live)
+                          _NextStep(trip: t)
+                        else ...[
+                          const SizedBox(height: 18),
+                          TripNextCard(journey),
+                          if (t.ended) _NextStep(trip: t),
+                        ],
+                        if (near != null) ...[
+                          const SizedBox(height: 12),
+                          TripNeighbourNote(
+                            near,
+                            onTap: () =>
+                                context.open('/travel/trip?id=${near.trip.id}'),
+                          ),
+                        ],
+                        if (!t.ended && TripDays.has(journey)) ...[
+                          const SizedBox(height: AppSpace.s24),
+                          Text(
+                            'Your days',
+                            style: travelHead(context, size: 22),
+                          ),
+                          const SizedBox(height: 10),
+                          TripDays(journey),
+                        ],
+                        const SizedBox(height: AppSpace.s24),
+                        Text(
+                          'Your trip, start to end',
+                          style: travelHead(context, size: 22),
+                        ),
+                        const SizedBox(height: 4),
+                        TripPath(journey),
+                      ],
                       SizedBox(key: _tabs, height: AppSpace.s20),
                       Wrap(
                         spacing: 8,
@@ -281,19 +328,22 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                             (TripTab.people, 'People'),
                             (TripTab.photos, 'Photos'),
                           ])
-                            TravelChip(
-                              name,
-                              key: ValueKey('tab_${v.name}'),
-                              on: v == _tab,
-                              onTap: () {
-                                AscentHaptics.selectionClick();
-                                setState(() => _tab = v);
-                              },
-                            ),
+                            if (!ahead ||
+                                v == TripTab.money ||
+                                v == TripTab.people)
+                              TravelChip(
+                                name,
+                                key: ValueKey('tab_${v.name}'),
+                                on: v == tab,
+                                onTap: () {
+                                  AscentHaptics.selectionClick();
+                                  setState(() => _tab = v);
+                                },
+                              ),
                         ],
                       ),
                       const SizedBox(height: AppSpace.s20),
-                      switch (_tab) {
+                      switch (tab) {
                         TripTab.plan => _Plan(trip: t),
                         TripTab.money => MoneyTab(trip: t),
                         TripTab.people => _People(trip: t),
@@ -363,16 +413,6 @@ class _TripScreenState extends ConsumerState<TripScreen> {
   ];
 }
 
-Future<void> _end(BuildContext context, WidgetRef ref, TripView t) async {
-  AscentHaptics.lightImpact();
-  final travel = ref.read(travelServiceProvider);
-  if (ref.read(tripFollowProvider).tripId == t.id) {
-    await ref.read(tripFollowProvider.notifier).stop();
-  }
-  await travel.endTrip(t.id);
-  if (context.mounted) context.open('/travel/plan/story?id=${t.id}');
-}
-
 /// The three small things done most on the road; the rest is under More.
 class _Quick extends StatelessWidget {
   const _Quick({required this.id, required this.onMore});
@@ -431,17 +471,20 @@ class _Quick extends StatelessWidget {
   }
 }
 
-/// Dates, people, three numbers and the trip's next actions.
+/// Dates, people, what it costs, and the two things added most.
 class _Header extends StatelessWidget {
-  const _Header({required this.trip, required this.live});
+  const _Header({
+    required this.trip,
+    required this.live,
+    required this.onMoney,
+  });
   final TripView trip;
   final bool live;
+  final VoidCallback onMoney;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.travel;
     final dates = tripDates(trip.trip.startDay, trip.trip.endDay);
-    final owe = trip.myNet;
     if (live) {
       // Money and People below hold the rest.
       return Column(
@@ -467,75 +510,33 @@ class _Header extends StatelessWidget {
       children: [
         Text(trip.trip.name, style: travelTitle(context)),
         if (dates != null) Text(dates, style: travelSmall(context)),
-        const SizedBox(height: 12),
-        InkWell(
-          onTap: () => showTripSheet(context, editing: trip, initialStep: 1),
-          child: Row(
-            children: [
-              for (final (i, x) in trip.people.take(4).indexed)
-                Align(
-                  widthFactor: i == 0 ? 1 : .78,
-                  child: TravelFace(x.name, i, size: 34),
-                ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  trip.people.map((x) => x.name).join(', '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: travelBody(context),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (i, (value, label, color)) in [
-              (rupees(trip.total), 'spent', p.ink),
-              if (trip.people.length < 2)
-                (
-                  '${trip.visits.length}',
-                  trip.visits.length == 1 ? 'place' : 'places',
-                  p.leafInk,
-                )
-              else ...[
-                (rupees(trip.myShare), 'your share', p.leafInk),
-                (
-                  owe.abs() < 0.01 ? 'Even' : rupees(owe.abs()),
-                  owe > 0.009
-                      ? 'you owe'
-                      : owe < -0.009
-                      ? 'owed to you'
-                      : 'all settled',
-                  owe > 0.009 ? p.clay : p.leafInk,
+        // On your own there is nobody to show.
+        if (trip.people.length > 1) ...[
+          const SizedBox(height: 12),
+          InkWell(
+            onTap: () => showTripSheet(context, editing: trip, initialStep: 1),
+            child: Row(
+              children: [
+                for (final (i, x) in trip.people.take(4).indexed)
+                  Align(
+                    widthFactor: i == 0 ? 1 : .78,
+                    child: TravelFace(x.name, i, size: 34),
+                  ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    trip.people.map((x) => x.name).join(', '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: travelBody(context),
+                  ),
                 ),
               ],
-            ].indexed) ...[
-              if (i > 0) const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        value,
-                        style: travelHead(
-                          context,
-                          size: 22,
-                        ).copyWith(color: color),
-                      ),
-                    ),
-                    Text(label, style: travelSmall(context)),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 6),
+        TripMoneyRow(trip, onTap: onMoney),
         if (trip.trip.budget case final budget?) ...[
           const SizedBox(height: 12),
           _BudgetBar(spent: trip.total, budget: budget),
@@ -545,14 +546,6 @@ class _Header extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            if (!trip.ended)
-              TravelChip(
-                'I’m here',
-                key: const ValueKey('trip_here'),
-                icon: AppIcons.myLocation,
-                on: true,
-                onTap: () => showHereSheet(context),
-              ),
             TravelChip(
               'Add bill',
               key: const ValueKey('trip_add_bill'),
@@ -804,8 +797,10 @@ class _NextStep extends ConsumerWidget {
         'Open place',
         () => showVisitSheet(context, step.visitId!),
       ),
-      NextStepKind.settle || NextStepKind.addPlace => null,
-      NextStepKind.endTrip => ('End trip', () => _end(context, ref, trip)),
+      // Ending has its own card before this one shows.
+      NextStepKind.settle ||
+      NextStepKind.addPlace ||
+      NextStepKind.endTrip => null,
     };
     return Padding(
       padding: const EdgeInsets.only(top: 14),
@@ -822,11 +817,7 @@ class _NextStep extends ConsumerWidget {
             if (go != null)
               TravelChip(
                 go.$1,
-                key: ValueKey(
-                  step.kind == NextStepKind.endTrip
-                      ? 'trip_end'
-                      : 'trip_next_go',
-                ),
+                key: const ValueKey('trip_step_go'),
                 onTap: go.$2,
               ),
           ],

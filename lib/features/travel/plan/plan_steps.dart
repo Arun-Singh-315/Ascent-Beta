@@ -7,9 +7,11 @@ import '../../../app/theme/travel_palette.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_apps.dart';
 import '../../../core/travel/ticket_parser.dart';
+import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_draft.dart';
 import '../../../core/travel/trip_facts.dart';
 import '../../../core/travel/trip_plan_service.dart';
+import '../../../core/travel/trip_ready.dart';
 import '../../../core/travel/trip_scout.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../shared/icons/app_icons.dart';
@@ -152,8 +154,11 @@ class PhotoStep extends StatelessWidget {
 // ── The way there ─────────────────────────────────────────────────────────
 
 class WayScreen extends ConsumerStatefulWidget {
-  const WayScreen({super.key, required this.id});
+  const WayScreen({super.key, required this.id, this.back = false});
   final String id;
+
+  /// The way home instead of the way there.
+  final bool back;
   @override
   ConsumerState<WayScreen> createState() => _WayScreenState();
 }
@@ -298,6 +303,7 @@ class _WayScreenState extends ConsumerState<WayScreen> {
       final rides = p.bookings
           .where((b) => b.kind.moves && !b.cancelled)
           .toList();
+      if (widget.back) return _WayHome(plan: p, way: way);
       return PhotoStep(
         photo: p.row.photo,
         footer: TravelButton(
@@ -360,6 +366,10 @@ class _WayScreenState extends ConsumerState<WayScreen> {
                     onTap: () {
                       AscentHaptics.selectionClick();
                       ref.read(tripPlanServiceProvider).setWay(p.id, w);
+                      // Going another way after all.
+                      ref
+                          .read(tripCheckServiceProvider)
+                          .choose(p.id, TripLeg.go, null);
                     },
                   ),
               ],
@@ -483,6 +493,92 @@ class _WayScreenState extends ConsumerState<WayScreen> {
         ),
       ],
     };
+  }
+}
+
+/// Coming home: the last day, the app to book with, or no ticket at all.
+class _WayHome extends ConsumerWidget {
+  const _WayHome({required this.plan, required this.way});
+  final TripPlan plan;
+  final TripWay? way;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = plan, what = wayBook(way);
+    final home = p.row.fromPlace;
+    final ticket = ridesOf(p).back;
+    final own =
+        ref.watch(tripChoicesProvider(p.id)).value?[TripLeg.back] ==
+        LegChoice.own;
+    return PhotoStep(
+      photo: p.row.photo,
+      footer: TravelButton(
+        'Done',
+        key: const ValueKey('way_next'),
+        onTap: () => Navigator.of(context).maybePop(),
+      ),
+      children: [
+        Text(
+          ticket != null
+              ? 'Your way home is booked'
+              : home == null
+              ? 'Coming home'
+              : 'Home to $home',
+          style: travelTitle(context),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '${planDay.format(p.days.last)}, the last day of your trip. '
+          'Return seats often go first.',
+          style: travelBody(context),
+        ),
+        const SizedBox(height: 16),
+        if (ticket != null)
+          TravelRow(
+            leading: TravelIcon(bookingIcon(ticket.kind), tone: TravelTone.sky),
+            title: ticket.headline,
+            sub: bookingWhen(ticket),
+            end: const TravelArrow(),
+            onTap: () => context.open('/travel/booking?id=${ticket.id}'),
+          )
+        else ...[
+          if (what != null && !own) ...[
+            BookBox(
+              trip: p.id,
+              what: what,
+              verb: switch (way!) {
+                TripWay.train => 'Find trains',
+                TripWay.fly => 'Find flights',
+                _ => 'Find buses',
+              },
+              apps: appsFor(p, what, back: true),
+            ),
+            const SizedBox(height: 12),
+          ],
+          TravelRow(
+            key: const ValueKey('way_ticket'),
+            leading: const TravelIcon(AppIcons.ticket, tone: TravelTone.leaf),
+            title: 'I have my ticket',
+            sub: 'Add it and the last day ends in time for it',
+            end: const TravelArrow(),
+            onTap: () => context.open('/travel/add-booking?trip=${p.id}'),
+          ),
+          TravelRow(
+            key: const ValueKey('way_home_own'),
+            line: false,
+            leading: TravelTick(own),
+            title: 'No ticket needed',
+            sub: 'Driving, or coming back with someone',
+            onTap: () {
+              AscentHaptics.selectionClick();
+              ref
+                  .read(tripCheckServiceProvider)
+                  .choose(p.id, TripLeg.back, own ? null : LegChoice.own);
+            },
+          ),
+        ],
+      ],
+    );
   }
 }
 

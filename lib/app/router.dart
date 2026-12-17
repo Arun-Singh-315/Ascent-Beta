@@ -452,7 +452,7 @@ final ascentRouter = GoRouter(
         return switch (state.pathParameters['step']) {
           'cover' => const TripCoverScreen(),
           'chat' => TripChatScreen(id: id),
-          'way' => WayScreen(id: id),
+          'way' => WayScreen(id: id, back: q['back'] == '1'),
           'stay' => StayScreen(id: id),
           'places' => PlacesScreen(id: id, back: q['back'] == '1'),
           'place' => PlaceScreen(id: id, name: q['name'] ?? ''),
