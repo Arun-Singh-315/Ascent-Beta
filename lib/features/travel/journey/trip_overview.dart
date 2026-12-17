@@ -13,6 +13,7 @@ import '../../../core/travel/travel_service.dart';
 import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_facts.dart';
 import '../../../core/travel/trip_follow.dart';
+import '../../../core/travel/trip_join.dart';
 import '../../../core/travel/trip_plan_service.dart';
 import '../../../core/travel/trip_ready.dart';
 import '../../../shared/icons/app_icons.dart';
@@ -859,13 +860,46 @@ class TripMoneyRow extends StatelessWidget {
 }
 
 /// Another trip on the same days, or right before or after this one.
-class TripNeighbourNote extends StatelessWidget {
-  const TripNeighbourNote(this.near, {super.key, required this.onTap});
+class TripNeighbourNote extends ConsumerWidget {
+  const TripNeighbourNote(
+    this.trip,
+    this.near, {
+    super.key,
+    required this.onTap,
+  });
+  final TripView trip;
   final TripNeighbour near;
   final VoidCallback onTap;
 
+  Future<void> _join(BuildContext context, WidgetRef ref) async {
+    AscentHaptics.mediumImpact();
+    final follow = ref.read(tripFollowProvider);
+    if (follow.tripId == trip.id || follow.tripId == near.trip.id) {
+      await ref.read(tripFollowProvider.notifier).stop();
+    }
+    try {
+      final r = await ref.read(tripJoinProvider).join(trip.id, near.trip.id);
+      if (!context.mounted) return;
+      final router = GoRouter.of(context);
+      AscentSnackBar.undo(
+        context,
+        message: 'Now one trip: ${r.name}',
+        onUndo: () async {
+          router.go('/travel');
+          await r.undo();
+        },
+      );
+      router.go('/travel');
+      router.open('/travel/plan/guide?id=${r.id}&all=1');
+    } on ArgumentError catch (e) {
+      if (context.mounted) {
+        AscentSnackBar.error(context, message: '${e.message}');
+      }
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final clash = near.title.endsWith('same days');
     final tone = clash ? TravelTone.clay : TravelTone.sky;
     return TravelNote(
@@ -886,6 +920,12 @@ class TripNeighbourNote extends StatelessWidget {
               children: [
                 Text(near.title, style: travelStrong(context)),
                 Text(near.sub, style: travelSmall(context)),
+                const SizedBox(height: 10),
+                TravelChip(
+                  'Make them one trip',
+                  key: const ValueKey('trip_join'),
+                  onTap: () => _join(context, ref),
+                ),
               ],
             ),
           ),

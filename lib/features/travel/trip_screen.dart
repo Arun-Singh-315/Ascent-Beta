@@ -295,6 +295,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                         if (near != null) ...[
                           const SizedBox(height: 12),
                           TripNeighbourNote(
+                            t,
                             near,
                             onTap: () =>
                                 context.open('/travel/trip?id=${near.trip.id}'),

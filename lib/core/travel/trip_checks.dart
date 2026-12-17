@@ -453,6 +453,54 @@ class TripCheckService {
     }
   });
 
+  // ── Two trips become one ────────────────────────────────────────────────
+
+  /// Moves what was written, ticked or set by hand from one trip's lists
+  /// into another's; what the trip suggests is worked out again.
+  Future<void> joinLists(String to, String from, DateTime start) async {
+    final now = Value(clock());
+    final rows = await (db.select(
+      db.tripCheckTable,
+    )..where((c) => c.tripId.equals(from) & c.deletedAt.isNull())).get();
+    final have = {
+      for (final c in await (db.select(
+        db.tripCheckTable,
+      )..where((c) => c.tripId.equals(to) & c.deletedAt.isNull())).get())
+        ?c.key,
+    };
+    // The way home is now the second trip's.
+    final home = '$_leg:${TripLeg.back.name}';
+    final back = rows.where((r) => r.key == home).firstOrNull;
+    await choose(to, TripLeg.back, null);
+    have.remove(home);
+    for (final r in rows) {
+      final ring = r.reminderId == null
+          ? null
+          : await db.reminderDao.getReminderById(r.reminderId!);
+      final stays =
+          r.phase != _nudge &&
+          (r.phase != _leg || r == back) &&
+          // Its own reminders, but not a second "stop milk".
+          (r.key == null || !have.contains(r.key)) &&
+          (r.phase != _remind || r.key == null);
+      if (!stays) {
+        if (ring != null) await db.reminderDao.deleteReminder(ring.id);
+        await _edit(r.id, TripCheckTableCompanion(deletedAt: now));
+        continue;
+      }
+      await _edit(
+        r.id,
+        TripCheckTableCompanion(
+          tripId: Value(to),
+          position: r.phase == _remind && ring != null
+              ? Value(start.difference(ring.scheduledAt).inMinutes)
+              : const Value.absent(),
+          doneAt: r.phase == _remind ? Value(start) : const Value.absent(),
+        ),
+      );
+    }
+  }
+
   // ── A deleted trip, back ────────────────────────────────────────────────
 
   /// Brings back everything [TravelService.deleteTrip] took at [at], with its

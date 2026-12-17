@@ -176,6 +176,7 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                         Padding(
                           padding: const EdgeInsets.only(top: AppSpace.s12),
                           child: TripNeighbourNote(
+                            lead,
                             near,
                             onTap: () => pick(near.trip.id),
                           ),
