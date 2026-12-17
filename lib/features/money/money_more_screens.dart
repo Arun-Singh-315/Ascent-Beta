@@ -210,55 +210,6 @@ class _MoneyTransactionsScreenState
   }
 }
 
-/// Spending by category for the chosen period, each opening its list.
-class MoneyCategoriesScreen extends ConsumerWidget {
-  const MoneyCategoriesScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.tokens;
-    final period = ref.watch(moneyPeriodProvider);
-    final range = MoneyRange.of(period, DateTime.now());
-    final txns = ref.watch(moneyTxnsProvider(range)).value ?? const [];
-    final s = FinSummary.of(
-      [for (final x in txns) FinEngine.lineOf(x)],
-      from: range.from,
-      to: range.to,
-    );
-    return MoneyScaffold(
-      title: 'Categories',
-      body: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-        children: [
-          Text(
-            '${money(s.spentMinor)} spent ${_periodWords(period)}',
-            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-          ),
-          const SizedBox(height: 12),
-          if (s.byCategory.isEmpty)
-            const EmptyState.inline(
-              icon: AppIcons.pieChartOutline,
-              title: 'No spending yet',
-            )
-          else
-            CategoryBars(
-              summary: s,
-              onTap: (c) =>
-                  pushMoney(context, MoneyTransactionsScreen(category: c)),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-String _periodWords(MoneyPeriod p) => switch (p) {
-  MoneyPeriod.week => 'this week',
-  MoneyPeriod.month => 'this month',
-  MoneyPeriod.year => 'this year',
-};
-
 /// Categories in one card: each with its coloured tile, name and share,
 /// the amount bold at the end, and a slim bar in its colour.
 class CategoryBars extends StatelessWidget {

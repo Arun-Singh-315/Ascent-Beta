@@ -67,8 +67,7 @@ class FinEngine {
 
   /// Life Radar: a message that is not money moved, but something coming
   /// up (a mandate, a bill, a renewal, a failed payment), goes here.
-  final Future<void> Function(RadarSignal signal, DateTime receivedAt)?
-  onRadar;
+  final Future<void> Function(RadarSignal signal, DateTime receivedAt)? onRadar;
 
   final AppDatabase db;
   final FinParser parser;
@@ -844,6 +843,26 @@ class FinEngine {
           );
     }
     await _audit('transaction', txnId, 'category', category);
+  });
+
+  /// Takes a category given by [setCategory] back: these have none again, and
+  /// their shop is forgotten.
+  Future<void> unsort(List<int> ids) => db.transaction(() async {
+    final t = db.financeTransactionTable;
+    final rows = await (db.select(t)..where((r) => r.id.isIn(ids))).get();
+    await (db.update(t)..where((r) => r.id.isIn(ids))).write(
+      FinanceTransactionTableCompanion(
+        category: const Value(FinCategory.other),
+        userEdited: const Value(false),
+        updatedAt: Value(_clock()),
+      ),
+    );
+    await (db.delete(
+      db.finMerchantTable,
+    )..where((m) => m.key.isIn([for (final r in rows) ?r.merchantKey]))).go();
+    for (final id in ids) {
+      await _audit('transaction', id, 'category', FinCategory.other);
+    }
   });
 
   // ── Reading ──────────────────────────────────────────────────────────────

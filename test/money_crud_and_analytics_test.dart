@@ -167,9 +167,9 @@ void main() {
 
         expect(tester.takeException(), isNull);
 
-        // Payments live under Activity in the Money list card.
+        // The payment is under Latest payments.
         await tester.scrollUntilVisible(
-          find.text('Activity'),
+          find.textContaining('Metro Commute'),
           200,
           scrollable: find
               .byWidgetPredicate(
@@ -177,11 +177,6 @@ void main() {
               )
               .first,
         );
-        final activity = find.text('Activity', skipOffstage: false).last;
-        await tester.ensureVisible(activity);
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(activity);
-        await tester.pump(const Duration(milliseconds: 300));
         final itemFinder = find.textContaining(
           'Metro Commute',
           findRichText: true,
