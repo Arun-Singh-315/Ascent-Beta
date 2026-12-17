@@ -320,11 +320,20 @@ class _DaysScreenState extends ConsumerState<DaysScreen> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: TravelButton(
-                    'See my ticket',
-                    key: const ValueKey('days_ticket'),
-                    onTap: () => context.open('/travel/plan/ticket?id=${p.id}'),
-                  ),
+                  child: TravelButtons([
+                    TravelButton(
+                      'See my ticket',
+                      key: const ValueKey('days_ticket'),
+                      look: TravelButtonLook.honey,
+                      onTap: () =>
+                          context.open('/travel/plan/ticket?id=${p.id}'),
+                    ),
+                    TravelButton(
+                      'Done',
+                      key: const ValueKey('days_done'),
+                      onTap: () => Navigator.of(context).maybePop(),
+                    ),
+                  ]),
                 ),
               ],
             ),
