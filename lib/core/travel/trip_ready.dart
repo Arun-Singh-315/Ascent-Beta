@@ -165,6 +165,48 @@ List<CheckIdea> checkIdeas(TripPlan p, {int medicines = 0}) {
   return out;
 }
 
+/// What is worth a reminder of its own, at the hour it can be done. Few on
+/// purpose: the rest waits for the last check the evening before.
+List<({String key, String title, DateTime at})> remindIdeas(
+  TripPlan p, {
+  int medicines = 0,
+}) {
+  DateTime on(DateTime d, int days, int hour) =>
+      DateTime(d.year, d.month, d.day + days, hour);
+  final w = p.facts.weather;
+  final low = w.isEmpty ? null : w.map((d) => d.low).reduce(_min);
+  return [
+    if (low != null && low < 15)
+      (
+        key: 'weather',
+        title: 'Take out warm clothes, nights drop to $low°',
+        at: on(p.start, -3, 18),
+      )
+    else if (w.any((d) => d.rain >= 1))
+      (
+        key: 'weather',
+        title: 'Keep an umbrella ready, rain is likely',
+        at: on(p.start, -3, 18),
+      ),
+    if (medicines > 0)
+      (
+        key: 'medicine',
+        title: p.dayCount == 1
+            ? 'Pack medicines for the day'
+            : 'Buy and pack medicines for ${p.dayCount} days',
+        at: on(p.start, -2, 18),
+      ),
+    if (p.dayCount > 2)
+      (key: 'milk', title: 'Stop milk and the paper', at: on(p.start, -1, 9)),
+    if (p.trip.people.length > 1)
+      (
+        key: 'even',
+        title: 'Settle up with everyone',
+        at: on(p.days.last, 0, 19),
+      ),
+  ];
+}
+
 int _min(int a, int b) => a < b ? a : b;
 int _max(int a, int b) => a > b ? a : b;
 

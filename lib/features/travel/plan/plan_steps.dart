@@ -309,7 +309,13 @@ class _WayScreenState extends ConsumerState<WayScreen> {
         footer: TravelButton(
           'Done',
           key: const ValueKey('way_next'),
-          onTap: () => Navigator.of(context).maybePop(),
+          onTap: () async {
+            // Leaving it on "by road" is saying so.
+            if (rides.isEmpty && way == TripWay.drive) {
+              await ref.read(tripCheckServiceProvider).goBy(p.id, way!);
+            }
+            if (context.mounted) Navigator.of(context).maybePop();
+          },
         ),
         children: [
           Text(
@@ -365,11 +371,7 @@ class _WayScreenState extends ConsumerState<WayScreen> {
                     on: w == way,
                     onTap: () {
                       AscentHaptics.selectionClick();
-                      ref.read(tripPlanServiceProvider).setWay(p.id, w);
-                      // Going another way after all.
-                      ref
-                          .read(tripCheckServiceProvider)
-                          .choose(p.id, TripLeg.go, null);
+                      ref.read(tripCheckServiceProvider).goBy(p.id, w);
                     },
                   ),
               ],
@@ -411,7 +413,8 @@ class _WayScreenState extends ConsumerState<WayScreen> {
               title: 'I have my ticket',
               sub: 'Add it and your days fit around the real times',
               end: const TravelArrow(),
-              onTap: () => context.open('/travel/add-booking?trip=${p.id}'),
+              onTap: () =>
+                  context.open('/travel/add-booking?trip=${p.id}&next=1'),
             ),
           ] else if (!_looking && p.row.fromPlace != null)
             Padding(
@@ -561,7 +564,8 @@ class _WayHome extends ConsumerWidget {
             title: 'I have my ticket',
             sub: 'Add it and the last day ends in time for it',
             end: const TravelArrow(),
-            onTap: () => context.open('/travel/add-booking?trip=${p.id}'),
+            onTap: () =>
+                context.open('/travel/add-booking?trip=${p.id}&next=1'),
           ),
           TravelRow(
             key: const ValueKey('way_home_own'),
@@ -740,8 +744,9 @@ class StayScreen extends ConsumerWidget {
               title: 'I’ve booked a room',
               sub: 'Add the voucher, message or just the name',
               end: const TravelArrow(),
-              onTap: () =>
-                  context.open('/travel/add-booking?trip=${p.id}&kind=stay'),
+              onTap: () => context.open(
+                '/travel/add-booking?trip=${p.id}&next=1&kind=stay',
+              ),
             ),
           ],
         ],

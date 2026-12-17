@@ -310,9 +310,22 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                           TripDays(journey),
                         ],
                         const SizedBox(height: AppSpace.s24),
-                        Text(
-                          'Your trip, start to end',
-                          style: travelHead(context, size: 22),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Your trip, start to end',
+                                style: travelHead(context, size: 22),
+                              ),
+                            ),
+                            TravelChip(
+                              'See it all',
+                              key: const ValueKey('trip_whole'),
+                              onTap: () => context.open(
+                                '/travel/plan/guide?id=${t.id}&all=1',
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         TripPath(journey),

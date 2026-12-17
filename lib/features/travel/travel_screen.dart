@@ -189,7 +189,16 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                       const _Section('Your days'),
                       box(TripDays(journey)),
                     ],
-                    const _Section('Your trip, start to end'),
+                    _Section(
+                      'Your trip, start to end',
+                      action: TravelChip(
+                        'See it all',
+                        key: const ValueKey('trip_whole'),
+                        onTap: () => context.open(
+                          '/travel/plan/guide?id=${lead.id}&all=1',
+                        ),
+                      ),
+                    ),
                     box(
                       TripPath(
                         journey,

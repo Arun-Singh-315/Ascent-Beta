@@ -133,7 +133,10 @@ TripJourney tripJourney(
       r.fromLat != null &&
       r.fromLon != null &&
       sameTown(r.fromLat!, r.fromLon!, r.lat, r.lon);
-  final road = plan?.way == TripWay.drive || local;
+  // Said, not guessed: the plan suggests the road on its own.
+  final road =
+      local ||
+      plan?.way == TripWay.drive && choices[TripLeg.go] == LegChoice.own;
   bool own(TripLeg l) =>
       choices[l] == LegChoice.own ||
       switch (l) {

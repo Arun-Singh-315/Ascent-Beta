@@ -23,6 +23,8 @@ import '../../../shared/widgets/ascent_date_sheet.dart';
 import '../../../shared/widgets/ascent_sheet.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../travel_ui.dart' show rupees;
+import '../journey/trip_journey.dart';
+import '../journey/trip_overview.dart';
 import 'booking_words.dart';
 import 'ticket_found.dart';
 import 'travel_look.dart';
@@ -92,7 +94,16 @@ class _SmsSwitch extends ConsumerWidget {
 /// Already booked? Hand over tickets (photos, PDFs, an SMS, or shared from
 /// another app) or type one line; check once; the trip builds itself.
 class AddBookingScreen extends ConsumerStatefulWidget {
-  const AddBookingScreen({super.key, this.tripId, this.bookingId, this.kind});
+  const AddBookingScreen({
+    super.key,
+    this.tripId,
+    this.bookingId,
+    this.kind,
+    this.next = false,
+  });
+
+  /// Part of planning a trip: saving goes on to the next question.
+  final bool next;
 
   /// The trip to add to; null finds or makes one.
   final String? tripId;
@@ -471,6 +482,14 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       return;
     }
     final here = '/travel/bookings?trip=$trip&built=1';
+    if (widget.next && trip == widget.tripId) {
+      openGuide(
+        context,
+        trip,
+        _draft.kind == BookingKind.stay ? TripStep.stay : TripStep.way,
+      );
+      return;
+    }
     if (trip == widget.tripId && Navigator.of(context).canPop()) {
       if (_sms != null) {
         final router = GoRouter.of(context);

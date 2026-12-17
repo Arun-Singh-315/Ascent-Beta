@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/app_navigation.dart';
 import '../../../app/theme/surface_tokens.dart';
@@ -81,15 +82,20 @@ class JourneyBars extends StatelessWidget {
 
 /// The one thing to do next, with everything needed to do it right there.
 class TripNextCard extends ConsumerWidget {
-  const TripNextCard(this.journey, {super.key});
+  const TripNextCard(this.journey, {super.key, this.guided = false});
   final TripJourney journey;
+
+  /// Already inside the guide, which shows what was saved by itself.
+  final bool guided;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final j = journey, t = j.trip, id = t.id;
     final (done, all) = j.ready;
     return switch (j.need) {
-      TripNeed.go || TripNeed.back || TripNeed.stay => _LegCard(j),
+      TripNeed.go ||
+      TripNeed.back ||
+      TripNeed.stay => _LegCard(j, guided: guided),
       TripNeed.dates => _Card(
         title: 'When are you going?',
         sub: 'Pick the days and the rest follows.',
@@ -222,8 +228,17 @@ class _Panel extends StatelessWidget {
 
 /// Going, coming home or the room: booked already, to book, or not needed.
 class _LegCard extends ConsumerWidget {
-  const _LegCard(this.journey);
+  const _LegCard(this.journey, {required this.guided});
   final TripJourney journey;
+  final bool guided;
+
+  /// What was saved and what comes next, unless that is already on screen.
+  void _next(BuildContext context) {
+    if (guided) return;
+    context.open(
+      '/travel/plan/guide?id=${journey.trip.id}&saved=${_leg == TripLeg.stay ? 'stay' : 'way'}',
+    );
+  }
 
   TripLeg get _leg => switch (journey.need) {
     TripNeed.back => TripLeg.back,
@@ -244,11 +259,15 @@ class _LegCard extends ConsumerWidget {
       await checks.choose(p.id, leg, null);
       await plans.setOwnStay(p.id, true);
     } else {
-      await checks.choose(p.id, leg, LegChoice.own);
-      // The days then leave room for the road instead of a train.
-      if (drive) await plans.setWay(p.id, TripWay.drive);
+      // By road the days leave room for the drive instead of a train.
+      if (drive) {
+        await checks.goBy(p.id, TripWay.drive);
+      } else {
+        await checks.choose(p.id, leg, LegChoice.own);
+      }
     }
     if (!context.mounted) return;
+    _next(context);
     AscentSnackBar.undo(
       context,
       message: leg == TripLeg.stay
@@ -269,6 +288,7 @@ class _LegCard extends ConsumerWidget {
         .askLater(journey.trip.id, _leg.what, leg: _leg);
     final rings = await ref.read(travelAskAlertsProvider)();
     if (!context.mounted) return;
+    _next(context);
     AscentSnackBar.show(
       context,
       message: rings
@@ -308,7 +328,7 @@ class _LegCard extends ConsumerWidget {
               ? 'Add the voucher, message or just the name'
               : 'Add the ticket from a photo, PDF or SMS',
           onTap: () => context.open(
-            '/travel/add-booking?trip=$id${room ? '&kind=stay' : ''}',
+            '/travel/add-booking?trip=$id&next=1${room ? '&kind=stay' : ''}',
           ),
         ),
         _Choice(
@@ -387,17 +407,27 @@ class _Choice extends StatelessWidget {
 
 // ── The whole trip, step by step ──────────────────────────────────────────
 
+/// Shows what was just saved, with back leading to Travel and not into the
+/// pages that saved it.
+void openGuide(BuildContext context, String id, TripStep saved) {
+  context.go('/travel');
+  context.open('/travel/plan/guide?id=$id&saved=${saved.name}');
+}
+
 void openPlaces(BuildContext context, TripJourney j) => context.open(
   j.plan == null
       ? '/travel/plan?trip=${j.trip.id}&q=${Uri.encodeComponent(j.trip.trip.name)}'
-      : '/travel/plan/${j.plan!.stops.isEmpty ? 'places' : 'days'}?id=${j.trip.id}',
+      : '/travel/plan/${j.plan!.stops.isEmpty ? 'places' : 'days'}?id=${j.trip.id}${j.plan!.stops.isEmpty ? '&back=1' : ''}',
 );
 
 /// Seven steps down one road, each with its real details. Tapping one opens
 /// what it is about.
 class TripPath extends ConsumerWidget {
-  const TripPath(this.journey, {super.key, this.onLive});
+  const TripPath(this.journey, {super.key, this.onLive, this.upTo});
   final TripJourney journey;
+
+  /// The last step to show; all seven without it.
+  final TripStep? upTo;
 
   /// Opens the day itself; null where it is already on screen.
   final VoidCallback? onLive;
@@ -442,7 +472,7 @@ class TripPath extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => _Road([
-    for (final s in journey.steps)
+    for (final s in journey.steps.take((upTo?.index ?? 6) + 1))
       (
         step: s.step,
         state: s.state,
@@ -669,6 +699,31 @@ class TripDays extends StatelessWidget {
   }
 }
 
+bool _same(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// "21° / 9°, rain" for one day; null without weather.
+String? tripDayWeather(TripPlan p, DateTime day) {
+  final w = p.facts.weather.where((w) => _same(w.day, day)).firstOrNull;
+  return w == null
+      ? null
+      : '${w.high}° / ${w.low}°${w.rain >= 1 ? ', rain' : ''}';
+}
+
+/// What a day holds in order: the minute (0 and 24 h have no time), what,
+/// and whether it was seen.
+List<(int, String, bool)> tripDayRows(TripPlan plan, DateTime day) => [
+  for (final b in plan.bookings)
+    if (!b.cancelled && _same(b.row.startAt, day))
+      (
+        b.row.startTimed ? b.row.startAt.hour * 60 + b.row.startAt.minute : 0,
+        b.kind.moves ? b.headline : 'Check in, ${b.headline}',
+        false,
+      ),
+  for (final s in plan.on(day))
+    (s.startMin ?? 24 * 60, s.name, s.doneAt != null),
+]..sort((a, b) => a.$1.compareTo(b.$1));
+
 class _DayCard extends StatelessWidget {
   const _DayCard({
     required this.plan,
@@ -685,21 +740,7 @@ class _DayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.travel;
     final stops = plan.on(day);
-    bool same(DateTime t) =>
-        t.year == day.year && t.month == day.month && t.day == day.day;
-    final rows = <(int, String, bool)>[
-      for (final b in plan.bookings)
-        if (!b.cancelled && same(b.row.startAt))
-          (
-            b.row.startTimed
-                ? b.row.startAt.hour * 60 + b.row.startAt.minute
-                : 0,
-            b.kind.moves ? b.headline : 'Check in, ${b.headline}',
-            false,
-          ),
-      for (final s in stops) (s.startMin ?? 24 * 60, s.name, s.doneAt != null),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
-    final w = plan.facts.weather.where((w) => same(w.day)).firstOrNull;
+    final rows = tripDayRows(plan, day);
     final photo = stops.where((s) => s.photo != null).firstOrNull?.photo;
     return SizedBox(
       width: 264,
@@ -732,8 +773,7 @@ class _DayCard extends StatelessWidget {
                     Text(
                       [
                         planDay.format(day),
-                        if (w != null) '${w.high}° / ${w.low}°',
-                        if (w != null && w.rain >= 1) 'rain',
+                        ?tripDayWeather(plan, day),
                       ].join(' · '),
                       style: travelSmall(context),
                     ),

@@ -54,7 +54,9 @@ class _TripCoverScreenState extends ConsumerState<TripCoverScreen> {
       // The cover has done its job: back now goes to Travel, where the
       // trip is.
       context.go('/travel');
-      context.open('/travel/plan/$next?id=$id');
+      context.open(
+        '/travel/plan/$next?id=$id${next == 'guide' ? '&saved=where' : ''}',
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _keeping = false);
@@ -193,11 +195,11 @@ class _TripCoverScreenState extends ConsumerState<TripCoverScreen> {
         ],
         const SizedBox(height: 18),
         TravelButton(
-          'Show me the trip',
+          'Keep this trip',
           key: const ValueKey('cover_go'),
           look: TravelButtonLook.photo,
           busy: _keeping,
-          onTap: () => _keep('days'),
+          onTap: () => _keep('guide'),
         ),
         Semantics(
           button: true,
