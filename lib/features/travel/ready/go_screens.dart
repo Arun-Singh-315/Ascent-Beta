@@ -136,7 +136,7 @@ class BookedScreen extends ConsumerWidget {
         BookFor.stay => 'a room',
       };
       final add =
-          '/travel/add-booking?trip=$id${what == BookFor.stay ? '&kind=stay' : ''}';
+          '/travel/add-booking?trip=$id&next=1${what == BookFor.stay ? '&kind=stay' : ''}';
       void go(String to) {
         // Takes this question's place, so Back never asks it again.
         Navigator.of(context).pop();

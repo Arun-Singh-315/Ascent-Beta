@@ -8,6 +8,7 @@ import 'booking_service.dart' show NearbyPlace;
 import 'day_planner.dart';
 import 'nearby_finder.dart' show metersBetween;
 import 'trip_ask.dart';
+import 'trip_checks.dart';
 import 'trip_facts.dart';
 import 'trip_plan_service.dart';
 import 'trip_scout.dart';
@@ -192,7 +193,7 @@ class TripTalk {
           ),
         );
       } else {
-        await plans.setWay(id, way);
+        await TripCheckService(plans.db, clock: clock).goBy(id, way);
         changed.add(
           TalkLine.buddy('You’ll ${_verb(way)}. Days are set for it.'),
         );

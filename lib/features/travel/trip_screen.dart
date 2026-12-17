@@ -106,7 +106,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
         if (path.isNotEmpty)
           const AscentAction('path', 'Delete the path', AppIcons.mapFold),
         if (!t.ended) const AscentAction('end', 'End trip', AppIcons.flag),
-        const AscentAction('summary', 'Trip story', AppIcons.autoAwesome),
+        const AscentAction('summary', 'Report card', AppIcons.star),
         const AscentAction('share', 'Share', AppIcons.iosShare),
         const AscentAction(
           'delete',
@@ -295,6 +295,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                         if (near != null) ...[
                           const SizedBox(height: 12),
                           TripNeighbourNote(
+                            t,
                             near,
                             onTap: () =>
                                 context.open('/travel/trip?id=${near.trip.id}'),
@@ -310,9 +311,22 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                           TripDays(journey),
                         ],
                         const SizedBox(height: AppSpace.s24),
-                        Text(
-                          'Your trip, start to end',
-                          style: travelHead(context, size: 22),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Your trip, start to end',
+                                style: travelHead(context, size: 22),
+                              ),
+                            ),
+                            TravelChip(
+                              'See it all',
+                              key: const ValueKey('trip_whole'),
+                              onTap: () => context.open(
+                                '/travel/plan/guide?id=${t.id}&all=1',
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         TripPath(journey),

@@ -10,6 +10,7 @@ import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/habit_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/buddy/buddy_screen.dart';
+import 'package:ascent/features/travel/journey/trip_at_hand.dart';
 import 'package:ascent/shared/widgets/ascent_composer.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -297,6 +298,8 @@ void main() {
           overrides: [
             learnedPhrasesProvider.overrideWithValue(phrases),
             databaseProvider.overrideWithValue(db),
+            // No trip ahead: its card has tests of its own.
+            tripAtHandProvider.overrideWithValue(null),
             sharedPreferencesProvider.overrideWithValue(prefs),
             secretBoxProvider.overrideWithValue(_PlainBox()),
             aiTransportFactoryProvider.overrideWithValue((_) => ai),

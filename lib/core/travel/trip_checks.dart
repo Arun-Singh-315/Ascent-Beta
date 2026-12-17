@@ -4,8 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/app_database.dart';
 import '../providers/database_provider.dart';
 import '../utils/uuid.dart';
+import 'trip_facts.dart';
 import 'trip_plan_service.dart';
 import 'trip_ready.dart';
+
+/// One reminder of a trip; [at] is null while it is switched off.
+typedef TripReminder = ({String id, String title, DateTime? at, bool mine});
 
 /// A trip's lists: what it suggests, what was added, who does what.
 class TripCheckService {
@@ -25,6 +29,13 @@ class TripCheckService {
   /// What was decided about a ticket or the room; never shown in the lists.
   static const _leg = 'leg';
 
+  /// Something to be reminded of before or during the trip; its title and
+  /// time, never shown in the lists.
+  static const _remind = 'remind';
+
+  /// Rows that carry something for the app itself.
+  static const _hidden = [_nudge, _wake, _leg, _remind];
+
   /// Done again every day of the trip, so a new day starts them open.
   static const _daily = {'dose', 'charge'};
 
@@ -34,7 +45,7 @@ class TripCheckService {
           (c) =>
               c.tripId.equals(trip) &
               c.deletedAt.isNull() &
-              c.phase.isNotIn(const [_nudge, _wake, _leg]),
+              c.phase.isNotIn(_hidden),
         )
         ..orderBy([(c) => OrderingTerm.asc(c.position)]);
 
@@ -92,10 +103,7 @@ class TripCheckService {
       }
       // The rain went away, so does the umbrella, unless someone has it.
       for (final c in have.values) {
-        if (const [_nudge, _wake, _leg].contains(c.phase) ||
-            c.deletedAt != null) {
-          continue;
-        }
+        if (_hidden.contains(c.phase) || c.deletedAt != null) continue;
         if (c.doneAt != null || c.personId != null) continue;
         await (db.delete(
           db.tripCheckTable,
@@ -103,6 +111,7 @@ class TripCheckService {
       }
     });
     await _moveNudge(p);
+    await _moveReminders(p);
     // Booked after all: nothing left to remind about.
     final rides = ridesOf(p);
     for (final (leg, b) in [
@@ -173,6 +182,17 @@ class TripCheckService {
           ),
         );
   });
+
+  /// Going by [way], said by the person. Their own car needs no ticket; the
+  /// plan's guess alone never decides that.
+  Future<void> goBy(String trip, TripWay way) async {
+    await plans.setWay(trip, way);
+    final drive = way == TripWay.drive;
+    final said = (await _legRow(trip, TripLeg.go))?.title;
+    if (drive || said == LegChoice.own.name) {
+      await choose(trip, TripLeg.go, drive ? LegChoice.own : null);
+    }
+  }
 
   Future<void> _edit(String id, TripCheckTableCompanion c) =>
       (db.update(db.tripCheckTable)..where((x) => x.id.equals(id))).write(
@@ -280,6 +300,207 @@ class TripCheckService {
     }
   }
 
+  // ── Other reminders, which show in Things on their day ──────────────────
+
+  Future<List<TripCheckRow>> _remindRows(String trip) =>
+      (db.select(db.tripCheckTable)..where(
+            (c) =>
+                c.tripId.equals(trip) &
+                c.phase.equals(_remind) &
+                c.deletedAt.isNull(),
+          ))
+          .get();
+
+  /// Every reminder this trip has, soonest first; one switched off has no
+  /// time.
+  Stream<List<TripReminder>> watchReminders(String trip) =>
+      (db.select(db.tripCheckTable).join([
+            leftOuterJoin(
+              db.reminderTable,
+              db.reminderTable.id.equalsExp(db.tripCheckTable.reminderId),
+            ),
+          ])..where(
+            db.tripCheckTable.tripId.equals(trip) &
+                db.tripCheckTable.phase.equals(_remind) &
+                db.tripCheckTable.deletedAt.isNull(),
+          ))
+          .watch()
+          .map(
+            (rows) => [
+              for (final r in rows)
+                (
+                  id: r.readTable(db.tripCheckTable).id,
+                  title: r.readTable(db.tripCheckTable).title,
+                  at: r.readTableOrNull(db.reminderTable)?.scheduledAt,
+                  mine: r.readTable(db.tripCheckTable).key == null,
+                ),
+            ]..sort((a, b) => _when(a).compareTo(_when(b))),
+          );
+
+  static DateTime _when(TripReminder r) => r.at ?? DateTime(9999);
+
+  /// Sets what this trip itself calls for, once: switched off, it stays off.
+  Future<void> setReminders(String trip) => db.transaction(() async {
+    final p = await plans.plan(trip);
+    if (p == null || !p.start.isAfter(clock())) return;
+    final have = {for (final r in await _remindRows(trip)) r.key};
+    for (final i in remindIdeas(p, medicines: await _medicines())) {
+      if (have.contains('$_remind:${i.key}')) continue;
+      final at = _ahead(i.at, p.start);
+      if (at != null) await _addReminder(p, i.title, at, key: i.key);
+    }
+    if (await _nudgeRow(trip) == null) await setNudge(trip, on: true);
+  });
+
+  /// [at], or this evening when that has passed; null once it is too late.
+  DateTime? _ahead(DateTime at, DateTime before) {
+    final now = clock(), soon = now.add(const Duration(minutes: 10));
+    if (at.isAfter(soon)) return at;
+    for (final h in const [18, 20, 21]) {
+      final t = DateTime(now.year, now.month, now.day, h);
+      if (t.isAfter(soon) && t.isBefore(before)) return t;
+    }
+    return null;
+  }
+
+  /// Something of one's own. False when [at] has passed.
+  Future<bool> remindMe(String trip, String what, DateTime at) async {
+    final t = what.trim();
+    final p = await plans.plan(trip);
+    if (p == null || t.isEmpty || !at.isAfter(clock())) return false;
+    await _addReminder(p, '${t[0].toUpperCase()}${t.substring(1)}', at);
+    return true;
+  }
+
+  Future<int> _ring(TripPlan p, String title, DateTime at) =>
+      db.reminderDao.insertReminder(
+        ReminderTableCompanion.insert(
+          title: '${p.trip.trip.name}: $title',
+          scheduledAt: at,
+          alertSyncPending: const Value(true),
+        ),
+      );
+
+  Future<void> _addReminder(
+    TripPlan p,
+    String title,
+    DateTime at, {
+    String? key,
+  }) async {
+    final now = clock();
+    final made = await _ring(p, title, at);
+    await db
+        .into(db.tripCheckTable)
+        .insert(
+          TripCheckTableCompanion.insert(
+            id: newUuid(),
+            tripId: p.id,
+            phase: _remind,
+            key: Value(key == null ? null : '$_remind:$key'),
+            title: title,
+            // How long before the trip starts, so it can be set again, and
+            // the day it was counted from.
+            position: Value(p.start.difference(at).inMinutes),
+            doneAt: Value(p.start),
+            reminderId: Value(made),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+  }
+
+  /// On again at its own time; false when that has passed.
+  Future<bool> switchReminder(String id, {required bool on}) async {
+    final row = await (db.select(
+      db.tripCheckTable,
+    )..where((c) => c.id.equals(id))).getSingleOrNull();
+    final p = row == null ? null : await plans.plan(row.tripId);
+    if (row == null || p == null) return false;
+    if (row.reminderId case final r?) await db.reminderDao.deleteReminder(r);
+    final at = _ahead(
+      p.start.subtract(Duration(minutes: row.position)),
+      p.start,
+    );
+    final made = on && at != null ? await _ring(p, row.title, at) : null;
+    await _edit(id, TripCheckTableCompanion(reminderId: Value(made)));
+    return made != null;
+  }
+
+  /// New dates carry the reminders along, each as many days before as it was.
+  Future<void> _moveReminders(TripPlan p) => db.transaction(() async {
+    for (final r in await _remindRows(p.id)) {
+      if (r.doneAt == null || r.doneAt == p.start) continue;
+      final ring = r.reminderId == null
+          ? null
+          : await db.reminderDao.getReminderById(r.reminderId!);
+      int? made;
+      if (ring != null) {
+        await db.reminderDao.deleteReminder(ring.id);
+        // From where it stands now, so a time changed by hand is kept.
+        final at = _ahead(
+          ring.scheduledAt.add(p.start.difference(r.doneAt!)),
+          p.start,
+        );
+        if (at != null) made = await _ring(p, r.title, at);
+      }
+      await _edit(
+        r.id,
+        TripCheckTableCompanion(
+          reminderId: Value(made),
+          doneAt: Value(p.start),
+        ),
+      );
+    }
+  });
+
+  // ── Two trips become one ────────────────────────────────────────────────
+
+  /// Moves what was written, ticked or set by hand from one trip's lists
+  /// into another's; what the trip suggests is worked out again.
+  Future<void> joinLists(String to, String from, DateTime start) async {
+    final now = Value(clock());
+    final rows = await (db.select(
+      db.tripCheckTable,
+    )..where((c) => c.tripId.equals(from) & c.deletedAt.isNull())).get();
+    final have = {
+      for (final c in await (db.select(
+        db.tripCheckTable,
+      )..where((c) => c.tripId.equals(to) & c.deletedAt.isNull())).get())
+        ?c.key,
+    };
+    // The way home is now the second trip's.
+    final home = '$_leg:${TripLeg.back.name}';
+    final back = rows.where((r) => r.key == home).firstOrNull;
+    await choose(to, TripLeg.back, null);
+    have.remove(home);
+    for (final r in rows) {
+      final ring = r.reminderId == null
+          ? null
+          : await db.reminderDao.getReminderById(r.reminderId!);
+      final stays =
+          r.phase != _nudge &&
+          (r.phase != _leg || r == back) &&
+          // Its own reminders, but not a second "stop milk".
+          (r.key == null || !have.contains(r.key)) &&
+          (r.phase != _remind || r.key == null);
+      if (!stays) {
+        if (ring != null) await db.reminderDao.deleteReminder(ring.id);
+        await _edit(r.id, TripCheckTableCompanion(deletedAt: now));
+        continue;
+      }
+      await _edit(
+        r.id,
+        TripCheckTableCompanion(
+          tripId: Value(to),
+          position: r.phase == _remind && ring != null
+              ? Value(start.difference(ring.scheduledAt).inMinutes)
+              : const Value.absent(),
+          doneAt: r.phase == _remind ? Value(start) : const Value.absent(),
+        ),
+      );
+    }
+  }
+
   // ── A deleted trip, back ────────────────────────────────────────────────
 
   /// Brings back everything [TravelService.deleteTrip] took at [at], with its
@@ -337,6 +558,9 @@ class TripCheckService {
       if ((await _legRow(trip, leg))?.reminderId != null) {
         await askLater(trip, leg.what, leg: leg);
       }
+    }
+    for (final r in await _remindRows(trip)) {
+      if (r.reminderId != null) await switchReminder(r.id, on: true);
     }
   }
 
@@ -463,6 +687,11 @@ final tripChecksProvider = StreamProvider.autoDispose
 final tripChoicesProvider = StreamProvider.autoDispose
     .family<Map<TripLeg, LegChoice>, String>(
       (ref, id) => ref.watch(tripCheckServiceProvider).watchChoices(id),
+    );
+
+final tripRemindersProvider = StreamProvider.autoDispose
+    .family<List<TripReminder>, String>(
+      (ref, id) => ref.watch(tripCheckServiceProvider).watchReminders(id),
     );
 
 final tripWakeProvider = StreamProvider.autoDispose.family<DateTime?, String>(

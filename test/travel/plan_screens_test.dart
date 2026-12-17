@@ -10,6 +10,8 @@ import 'package:ascent/core/travel/trip_scout.dart';
 import 'package:ascent/core/travel/trip_share.dart';
 import 'package:ascent/core/travel/trip_talk.dart';
 import 'package:ascent/features/travel/plan/cover_screen.dart';
+import 'package:ascent/features/travel/journey/trip_guide.dart';
+import 'package:ascent/features/travel/journey/trip_journey.dart' show TripStep;
 import 'package:ascent/features/travel/plan/days_screen.dart';
 import 'package:ascent/features/travel/plan/places_screen.dart';
 import 'package:ascent/features/travel/plan/plan_steps.dart';
@@ -134,6 +136,10 @@ void main() {
               'place' => PlaceScreen(id: id, name: q['name']!),
               'ticket' => TicketScreen(id: id),
               'share' => TripShareScreen(id: id),
+              'guide' => TripGuideScreen(
+                id: id,
+                saved: TripStep.values.asNameMap()[q['saved']],
+              ),
               _ => DaysScreen(id: id),
             };
           },
@@ -226,16 +232,14 @@ void main() {
     await t.tap(find.byKey(const ValueKey('place_0')));
     await flush(t);
     expect(find.text('Three days in Amarkantak'), findsOneWidget);
-    await t.tap(find.text('Show me the trip'));
+    await t.tap(find.byKey(const ValueKey('cover_go')));
     await flush(t);
     final trips = await t.runAsync(() => db.select(db.tripPlanTable).get());
     expect(trips, hasLength(1));
     expect((await plan(t, trips!.single.id)).stops, isNotEmpty);
-    // One tap and the whole plan is there: days, the way, the room, places.
-    expect(find.byType(DaysScreen), findsOneWidget);
-    for (final k in ['days_way', 'days_stay', 'days_add']) {
-      await down(t, k);
-    }
+    // Saved, and the first question comes next.
+    expect(find.text('Saved: Where and when'), findsOneWidget);
+    expect(find.text('How are you getting there?'), findsOneWidget);
     // Back goes to Travel, not to the search again.
     router.pop();
     await flush(t);

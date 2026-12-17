@@ -11,6 +11,7 @@ import 'package:ascent/features/money/money_data.dart';
 import 'package:ascent/features/money/money_more_screens.dart';
 import 'package:ascent/features/money/money_review.dart';
 import 'package:ascent/features/money/money_screen.dart';
+import 'package:ascent/features/money/money_sort_screen.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -129,6 +130,35 @@ void main() {
       expect(w.budgetMinor, 700000);
       expect(y.budgetMinor, 36000000);
       expect(w.trend, isNull, reason: 'nothing to compare with');
+    });
+
+    test('the month in a sentence, and the three kinds of spending', () {
+      MoneyOverview of(double food, double shop) =>
+          MoneyOverview.build(MoneyPeriod.month, range, [
+            _tx(1, 'A', food, DateTime(2026, 12, 3), category: 'Food & Dining'),
+            _tx(2, 'B', shop, DateTime(2026, 12, 5), category: 'Shopping'),
+            _tx(3, 'A', 900, DateTime(2026, 11, 3), category: 'Food & Dining'),
+            _tx(4, 'B', 500, DateTime(2026, 11, 5), category: 'Shopping'),
+          ]);
+      String say(MoneyOverview o) {
+        final v = moneyVerdict(o, MoneyPeriod.month, (m) => '₹${m ~/ 100}')!;
+        return '${v.before}${v.change}${v.after}';
+      }
+
+      expect(
+        say(of(400, 800)),
+        'That’s ₹200 less than the same days in November. Shopping went up '
+        'the most, food & dining came down.',
+      );
+      expect(
+        say(of(900, 520)),
+        'About what it was on the same days in November.',
+      );
+      expect(MoneyGroup.of(FinCategory.rent), MoneyGroup.mustPay);
+      expect(MoneyGroup.of(FinCategory.food), MoneyGroup.everyDay);
+      expect(MoneyGroup.of('Something of my own'), MoneyGroup.extras);
+      final chosen = _tx(5, 'C', 10, now).copyWith(userEdited: true);
+      expect(unsorted([chosen, _tx(6, 'D', 10, now)]).map((t) => t.id), [6]);
     });
 
     test('weeks start on Monday', () {
@@ -290,14 +320,17 @@ void main() {
           '₹1,250',
         );
         expect(
-          tester.widget<Text>(find.byKey(const ValueKey('money_income'))).data,
-          '₹40,000',
+          find.text('₹40,000 came in, ₹38,750 of it is still yours.'),
+          findsOneWidget,
         );
-        expect(
-          tester.widget<Text>(find.byKey(const ValueKey('money_net'))).data,
-          '₹38,750',
-        );
-        expect(find.text('Saved'), findsOneWidget);
+        expect(find.text('Every day'), findsOneWidget);
+        // Charts wait until they are asked for.
+        expect(find.byKey(const ValueKey('money_chart')), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('money_charts')));
+        await settle(tester);
+        expect(find.byKey(const ValueKey('money_chart')), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('money_charts')));
+        await settle(tester);
         expect(find.byKey(const ValueKey('money_found')), findsOneWidget);
         expect(find.text('1 payment to check'), findsOneWidget);
         expect(
@@ -311,6 +344,43 @@ void main() {
         await done(tester);
       },
     );
+
+    testWidgets('sort: one tap moves a shop’s payments, Undo asks again', (
+      tester,
+    ) async {
+      await add('Ramesh Stores', 200);
+      await add('Ramesh Stores', 300);
+      await add('Blue Door', 900);
+      await pump(tester, const MoneyScreen());
+      expect(find.text('3 payments need a category'), findsOneWidget);
+      expect(find.text('₹1,400. Takes a few taps'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('money_group_extras')),
+        findsNothing,
+        reason: 'counted once, in the line that asks',
+      );
+      await tester.tap(find.byKey(const ValueKey('money_sort')));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('money_sort_skip')));
+      await settle(tester);
+      expect(find.text('Ramesh Stores'), findsOneWidget);
+      expect(find.text('₹500'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('money_sort_Groceries')));
+      await settle(tester);
+      Future<List<String>> cats() async => [
+        for (final x in (await tester.runAsync(
+          () => db.select(db.financeTransactionTable).get(),
+        ))!)
+          x.category,
+      ];
+      expect(await cats(), ['Groceries', 'Groceries', 'Other']);
+      expect(find.byKey(const ValueKey('money_sort_done')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('money_sort_undo')));
+      await settle(tester);
+      expect(await cats(), ['Other', 'Other', 'Other']);
+      expect(find.text('Ramesh Stores'), findsOneWidget);
+      await done(tester);
+    });
 
     testWidgets('home: empty means a clear start, not zeros', (tester) async {
       await pump(tester, const MoneyScreen());
@@ -506,7 +576,7 @@ void main() {
       ('home', const MoneyScreen()),
       ('review', const MoneyReviewScreen()),
       ('transactions', const MoneyTransactionsScreen()),
-      ('categories', const MoneyCategoriesScreen()),
+      ('sort', const MoneySortScreen()),
     ]) {
       testWidgets('$name fits 320 px at text scale 2 in dark', (tester) async {
         for (var i = 0; i < 30; i++) {

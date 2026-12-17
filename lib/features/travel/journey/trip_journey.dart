@@ -78,6 +78,15 @@ class TripJourney {
   final BookingView? there, back, room;
 
   JourneyStep step(TripStep s) => steps[s.index];
+
+  /// What is known about a step; one never answered says so, not what it is
+  /// about.
+  List<String> known(TripStep s) => switch (step(s).state) {
+    StepMark.ahead || StepMark.now when !again && s != TripStep.ready => const [
+      'Not decided yet',
+    ],
+    _ => step(s).lines,
+  };
 }
 
 /// How many days a trip takes; one when it has no end.
@@ -133,7 +142,10 @@ TripJourney tripJourney(
       r.fromLat != null &&
       r.fromLon != null &&
       sameTown(r.fromLat!, r.fromLon!, r.lat, r.lon);
-  final road = plan?.way == TripWay.drive || local;
+  // Said, not guessed: the plan suggests the road on its own.
+  final road =
+      local ||
+      plan?.way == TripWay.drive && choices[TripLeg.go] == LegChoice.own;
   bool own(TripLeg l) =>
       choices[l] == LegChoice.own ||
       switch (l) {
@@ -330,6 +342,85 @@ TripJourney tripJourney(
   );
 }
 
+/// The trips still in play, the one that matters most first: on now, then the
+/// nearest ahead, then home again but not closed, then saved with no days.
+List<TripView> tripsInPlay(List<TripView> trips, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  final open = trips.where((t) => !t.ended).toList();
+  return [
+    ...open.where((t) => t.isLive(now)),
+    ...open.where((t) => t.trip.startDay?.isAfter(today) ?? false).toList()
+      ..sort((a, b) => a.trip.startDay!.compareTo(b.trip.startDay!)),
+    ...open.where(
+      (t) =>
+          t.trip.endDay != null &&
+          t.trip.endDay!.isBefore(today) &&
+          today.difference(t.trip.endDay!).inDays <= 14,
+    ),
+    ...open.where((t) => t.trip.startDay == null),
+  ];
+}
+
+/// What to do next, in one line.
+String tripNextLine(TripJourney j) => switch (j.need) {
+  TripNeed.dates => 'Next: pick your days',
+  TripNeed.places => 'Next: choose what to see',
+  TripNeed.go when j.again => 'Still to book: the way there',
+  TripNeed.back when j.again => 'Still to book: the way home',
+  TripNeed.stay when j.again => 'Still to book: your room',
+  TripNeed.go => 'Next: how you get there',
+  TripNeed.back => 'Next: how you come home',
+  TripNeed.stay => 'Next: where you’ll sleep',
+  TripNeed.ready => 'Next: the checklist, ${j.ready.$1} of ${j.ready.$2} done',
+  TripNeed.live => 'See what’s next today',
+  TripNeed.end => 'Your report card is ready',
+  TripNeed.none => 'Everything is ready',
+};
+
+/// The whole trip in words, for someone who asks about it: each step with
+/// what is known, the days, and what comes next.
+String tripBrief(TripJourney j, DateTime now) {
+  final t = j.trip, p = j.plan;
+  final today = DateTime(now.year, now.month, now.day);
+  final days = p == null
+      ? const <DateTime>[]
+      : [
+          for (final d in p.days)
+            if (!d.isBefore(today)) d,
+        ];
+  return [
+    '**${t.trip.name}, ${tripWhen(t, now)}**',
+    for (final s in j.steps.take(TripStep.ready.index + 1))
+      '**${s.step.title}:** ${j.known(s.step).join('. ')}${s.tag == null ? '' : ' (${s.tag!.toLowerCase()})'}',
+    if (days.isNotEmpty && p!.stops.any((s) => s.day != null))
+      [
+        for (final d in days.take(5))
+          '${planDay.format(d)}: ${p.on(d).isEmpty ? 'free' : p.on(d).map((s) => s.name).join(', ')}',
+      ].join('\n\n'),
+    if (t.total > 0) '${rupees(t.total)} spent so far.',
+    if (j.need != TripNeed.live) '${tripNextLine(j)}.',
+  ].join('\n\n');
+}
+
+/// One trip's steps, read once.
+Future<TripJourney?> readJourney(
+  TripCheckService checks,
+  String id, {
+  DateTime? now,
+}) async {
+  await checks.ensure(id);
+  final t = await checks.plans.travel.trip(id);
+  if (t == null) return null;
+  return tripJourney(
+    t,
+    now: now ?? DateTime.now(),
+    plan: await checks.plans.plan(id),
+    bookings: await checks.plans.bookings.bookings(tripId: id),
+    checks: await checks.checks(id),
+    choices: await checks.watchChoices(id).first,
+  );
+}
+
 /// How [t] sits beside another trip: on the same days, or right after.
 typedef TripNeighbour = ({TripView trip, String title, String sub});
 
@@ -354,8 +445,8 @@ TripNeighbour? tripNeighbour(TripView t, List<TripView> all) {
         trip: o,
         title: '${o.trip.name} is on the same days',
         sub: from == to
-            ? 'Both hold ${planDay.format(from)}. One of them needs to move.'
-            : 'Both hold ${planDay.format(from)} to ${planDay.format(to)}. One of them needs to move.',
+            ? 'Both hold ${planDay.format(from)}. Move one, or make them one trip.'
+            : 'Both hold ${planDay.format(from)} to ${planDay.format(to)}. Move one, or make them one trip.',
       );
     }
     String gap(int n) => switch (n) {

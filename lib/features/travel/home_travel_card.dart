@@ -18,12 +18,13 @@ import '../home/v7/home_region.dart';
 import 'bill_sheet.dart';
 import 'booking/bookings_screen.dart';
 import 'booking/ticket_found.dart';
+import 'journey/trip_at_hand.dart';
 import 'travel_ui.dart';
 import 'visit_sheet.dart';
 
 /// Home's Travel section, in the Home v7 style. On a trip: its name, day,
-/// spend and places, with I'm here, Add bill and Open trip. Otherwise a
-/// quick capture: "Save where you are" with I'm here in one tap. Recent
+/// spend and places, with I'm here, Add bill and Open trip. With a trip
+/// ahead: when it is and what it needs next. Otherwise a quick capture: "Save where you are" with I'm here in one tap. Recent
 /// visits waiting for a bill or photos ask once underneath.
 class HomeTravelCard extends ConsumerWidget {
   const HomeTravelCard({super.key});
@@ -104,6 +105,18 @@ class HomeTravelCard extends ConsumerWidget {
                   onPressed: () => showBillSheet(context, tripId: live.id),
                 ),
               ],
+            ),
+          ] else if (ref.watch(tripAtHandProvider) != null) ...[
+            const TripAtHand(),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AscentSmallButton(
+                key: const ValueKey('home_here'),
+                label: 'I’m here',
+                glyph: AscentGlyph.travel,
+                onPressed: () => showHereSheet(context),
+              ),
             ),
           ] else
             // Quick capture: one tap saves where you are.

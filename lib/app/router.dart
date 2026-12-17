@@ -54,6 +54,8 @@ import '../features/travel/booking/add_booking_screen.dart';
 import '../features/travel/booking/booking_screen.dart';
 import '../features/travel/booking/bookings_screen.dart';
 import '../features/travel/booking/nearby_screen.dart';
+import '../features/travel/journey/trip_guide.dart';
+import '../features/travel/journey/trip_journey.dart' show TripStep;
 import '../features/travel/plan/cover_screen.dart';
 import '../features/travel/plan/days_screen.dart';
 import '../features/travel/plan/places_screen.dart';
@@ -452,6 +454,11 @@ final ascentRouter = GoRouter(
         return switch (state.pathParameters['step']) {
           'cover' => const TripCoverScreen(),
           'chat' => TripChatScreen(id: id),
+          'guide' => TripGuideScreen(
+            id: id,
+            saved: TripStep.values.asNameMap()[q['saved']],
+            all: q['all'] == '1',
+          ),
           'way' => WayScreen(id: id, back: q['back'] == '1'),
           'stay' => StayScreen(id: id),
           'places' => PlacesScreen(id: id, back: q['back'] == '1'),
@@ -495,6 +502,7 @@ final ascentRouter = GoRouter(
           // A new share while this is open starts fresh.
           key: ValueKey(q['share'] ?? q['id'] ?? 'add'),
           tripId: q['trip'],
+          next: q['next'] == '1',
           bookingId: q['id'],
           kind: q['kind'] == null ? null : BookingKind.from(q['kind']),
         );

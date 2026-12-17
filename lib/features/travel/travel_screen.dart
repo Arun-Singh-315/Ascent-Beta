@@ -79,29 +79,7 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
     if (trips == null || visits == null) {
       return Scaffold(backgroundColor: p.page);
     }
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final on = trips.where((t) => t.isLive(now)).toList();
-    final upcoming =
-        trips
-            .where(
-              (t) => !t.ended && (t.trip.startDay?.isAfter(today) ?? false),
-            )
-            .toList()
-          ..sort((a, b) => a.trip.startDay!.compareTo(b.trip.startDay!));
-    // Home again, but the trip was never closed.
-    final back = trips
-        .where(
-          (t) =>
-              !t.ended &&
-              t.trip.endDay != null &&
-              t.trip.endDay!.isBefore(today) &&
-              today.difference(t.trip.endDay!).inDays <= 14,
-        )
-        .toList();
-    // Saved with no days yet: still to be planned.
-    final undated = trips.where((t) => !t.ended && t.trip.startDay == null);
-    final current = [...on, ...upcoming, ...back, ...undated];
+    final current = tripsInPlay(trips, DateTime.now());
     final lead =
         current.where((t) => t.id == _picked).firstOrNull ??
         current.firstOrNull;
@@ -176,6 +154,7 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                         Padding(
                           padding: const EdgeInsets.only(top: AppSpace.s12),
                           child: TripNeighbourNote(
+                            lead,
                             near,
                             onTap: () => pick(near.trip.id),
                           ),
@@ -189,7 +168,16 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                       const _Section('Your days'),
                       box(TripDays(journey)),
                     ],
-                    const _Section('Your trip, start to end'),
+                    _Section(
+                      'Your trip, start to end',
+                      action: TravelChip(
+                        'See it all',
+                        key: const ValueKey('trip_whole'),
+                        onTap: () => context.open(
+                          '/travel/plan/guide?id=${lead.id}&all=1',
+                        ),
+                      ),
+                    ),
                     box(
                       TripPath(
                         journey,

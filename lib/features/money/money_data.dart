@@ -340,3 +340,113 @@ int? projectedSpend(int spent, int done, int total) {
   if (spent <= 0 || total <= 0 || done * 5 < total) return null;
   return (spent * total / done).round();
 }
+
+/// The three kinds of spending Money sorts by: what has to be paid, what a
+/// day costs, and what you could skip.
+enum MoneyGroup {
+  mustPay('Must pay'),
+  everyDay('Every day'),
+  extras('Extras');
+
+  const MoneyGroup(this.label);
+  final String label;
+
+  static MoneyGroup of(String category) => switch (category) {
+    FinCategory.rent ||
+    FinCategory.bills ||
+    FinCategory.subscriptions ||
+    FinCategory.health ||
+    FinCategory.education => mustPay,
+    FinCategory.food ||
+    FinCategory.groceries ||
+    FinCategory.transport ||
+    FinCategory.fuel ||
+    FinCategory.personalCare => everyDay,
+    _ => extras,
+  };
+}
+
+/// Spending nobody gave a category yet. "Other" you chose yourself stays.
+List<FinanceTransaction> unsorted(List<FinanceTransaction> txns) => [
+  for (final t in txns)
+    if (!t.userEdited)
+      if (FinEngine.lineOf(t) case final l
+          when l.currency == 'INR' &&
+              l.kind.isSpending &&
+              l.category == FinCategory.other)
+        t,
+];
+
+/// The payments that belong with [t]: the same shop or person, not sorted.
+List<FinanceTransaction> sameShop(
+  FinanceTransaction t,
+  List<FinanceTransaction> txns,
+) => [
+  for (final x in unsorted(txns))
+    if (t.merchantKey != null
+        ? x.merchantKey == t.merchantKey
+        : x.title.trim().toLowerCase() == t.title.trim().toLowerCase())
+      x,
+];
+
+/// What the last period is called: "last week", "November", "2025".
+String lastPeriod(MoneyPeriod p, MoneyRange r) => switch (p) {
+  MoneyPeriod.week => 'last week',
+  MoneyPeriod.month => DateFormat('MMMM').format(r.prevFrom),
+  MoneyPeriod.year => '${r.prevFrom.year}',
+};
+
+/// The period in a sentence: more or less than the same days before, and
+/// which categories moved. [change] is the part that matters.
+({String before, String change, bool less, String after})? moneyVerdict(
+  MoneyOverview o,
+  MoneyPeriod p,
+  String Function(int minor) rupees,
+) {
+  if (o.now.spentMinor <= 0) return null;
+  final cats = {...o.now.byCategory}..remove(FinCategory.other);
+  if (o.prev.spentMinor <= 0) {
+    if (cats.isEmpty) return null;
+    final top = cats.keys.take(2).map((c) => c.toLowerCase()).toList();
+    return (
+      before: 'Most went on ${top.join(', then ')}.',
+      change: '',
+      less: false,
+      after: '',
+    );
+  }
+  final last = switch (p) {
+    MoneyPeriod.week => 'the same days last week',
+    _ => 'the same days in ${lastPeriod(p, o.range)}',
+  };
+  String? up, down;
+  var most = 10000, least = -10000;
+  for (final c in {...cats.keys, ...o.prev.byCategory.keys}) {
+    if (c == FinCategory.other) continue;
+    final d = (o.now.byCategory[c] ?? 0) - (o.prev.byCategory[c] ?? 0);
+    if (d > most) (up, most) = (c, d);
+    if (d < least) (down, least) = (c, d);
+  }
+  final moved = switch ((up, down)) {
+    (final u?, final d?) =>
+      ' $u went up the most, ${d.toLowerCase()} came down.',
+    (final u?, null) => ' $u went up the most.',
+    (null, final d?) => ' $d came down the most.',
+    _ => '',
+  };
+  final change = o.changeMinor;
+  if (change.abs() < 5000) {
+    return (
+      before: 'About what it was on $last.$moved',
+      change: '',
+      less: true,
+      after: '',
+    );
+  }
+  return (
+    before: 'That’s ',
+    change: '${rupees(change.abs())} ${change < 0 ? 'less' : 'more'}',
+    less: change < 0,
+    after: ' than $last.$moved',
+  );
+}

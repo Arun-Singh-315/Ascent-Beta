@@ -5,15 +5,19 @@ import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/travel/booking_providers.dart';
 import 'package:ascent/core/travel/ticket_parser.dart';
 import 'package:ascent/core/travel/travel_pics.dart';
+import 'package:ascent/core/travel/travel_story.dart' show tripVerdict;
 import 'package:ascent/core/travel/trip_checks.dart';
 import 'package:ascent/core/travel/trip_facts.dart';
 import 'package:ascent/core/travel/trip_plan_service.dart';
 import 'package:ascent/core/travel/trip_ready.dart';
 import 'package:ascent/features/travel/booking/bookings_screen.dart';
+import 'package:ascent/features/travel/journey/trip_guide.dart';
 import 'package:ascent/features/travel/journey/trip_journey.dart';
+import 'package:ascent/features/travel/plan/plan_look.dart' show planDay;
 import 'package:ascent/features/travel/plan/plan_steps.dart';
 import 'package:ascent/features/travel/travel_screen.dart';
 import 'package:ascent/features/travel/trip_screen.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -80,17 +84,8 @@ void main() {
     tripId: trip,
   )).id;
 
-  Future<TripJourney> read(String id, {DateTime? now}) async {
-    await checks.ensure(id);
-    return tripJourney(
-      (await plans.travel.trip(id))!,
-      now: now ?? DateTime.now(),
-      plan: await plans.plan(id),
-      bookings: await plans.bookings.bookings(tripId: id),
-      checks: await checks.checks(id),
-      choices: await checks.watchChoices(id).first,
-    );
-  }
+  Future<TripJourney> read(String id, {DateTime? now}) async =>
+      (await readJourney(checks, id, now: now))!;
 
   Future<List<Reminder>> rings() => db.select(db.reminderTable).get();
 
@@ -162,9 +157,66 @@ void main() {
     expect((await read(id)).step(TripStep.way).tag, 'To book');
   });
 
+  test('reminders set themselves once, move, and go with the trip', () async {
+    await db.medicineDao.insertMedicine(
+      MedicineTableCompanion.insert(
+        name: 'Thyroid',
+        dosage: '1',
+        scheduledTimes: '["08:00"]',
+        startDate: day(0),
+      ),
+    );
+    final id = await make(inDays: 10);
+    await checks.setReminders(id);
+    await checks.setReminders(id);
+    Future<TripReminder> of(String word) async =>
+        (await checks.watchReminders(id).first).singleWhere(
+          (r) => r.title.contains(word),
+        );
+    expect((await of('medicines')).at, day(8).add(const Duration(hours: 18)));
+    expect(
+      (await rings()).where((r) => r.title.contains('Last check')),
+      hasLength(1),
+    );
+    final n = (await rings()).length;
+
+    // Off stays off.
+    await checks.switchReminder((await of('milk')).id, on: false);
+    await checks.setReminders(id);
+    expect((await of('milk')).at, isNull);
+    expect(await rings(), hasLength(n - 1));
+
+    expect(
+      await checks.remindMe(id, 'camera', day(9).add(const Duration(hours: 9))),
+      isTrue,
+    );
+    expect(await checks.remindMe(id, 'late', day(-1)), isFalse);
+
+    // Five days later: so are they.
+    await plans.travel.editTrip(id, start: Value(day(15)), end: Value(day(17)));
+    await checks.ensure(id);
+    expect((await of('medicines')).at, day(13).add(const Duration(hours: 18)));
+    expect((await of('Camera')).at, day(14).add(const Duration(hours: 9)));
+    expect((await of('milk')).at, isNull);
+
+    final gone = await plans.travel.deleteTrip(id);
+    expect(await rings(), isEmpty);
+    await checks.restoreTrip(id, gone);
+    expect((await of('Camera')).at, isNotNull);
+    expect((await of('milk')).at, isNull);
+    // None of them are things to tick.
+    expect(
+      (await checks.checks(id)).where((c) => c.title.contains('Camera')),
+      isEmpty,
+    );
+  });
+
   test('by road needs no tickets; a day out needs no room', () async {
     final id = await make(days: 1);
+    // The plan's own guess is not an answer.
     await plans.setWay(id, TripWay.drive);
+    expect((await read(id)).need, TripNeed.go);
+    await checks.goBy(id, TripWay.drive);
     final j = await read(id);
     expect(j.step(TripStep.way).lines, ['By road, 228 km']);
     expect(j.step(TripStep.stay).lines, ['Back the same day']);
@@ -184,6 +236,26 @@ void main() {
     j = await read(id, now: day(10));
     expect(j.need, TripNeed.none);
     expect(j.steps.last.state, StepMark.done);
+  });
+
+  test('the trip in words, and its report in a sentence', () async {
+    final id = await make();
+    final j = (await readJourney(checks, id))!;
+    final said = tripBrief(j, DateTime.now());
+    expect(said, contains('**Amarkantak, 6 days to go**'));
+    expect(said, contains('Next: how you get there.'));
+    expect(said, contains(planDay.format(day(7))));
+
+    await plans.travel.editTrip(id, budget: const Value(5000));
+    await plans.travel.addBill(tripId: id, title: 'Cab', amount: 1200);
+    final stops = (await plans.plan(id))!.stops;
+    await plans.travel.addVisit(name: stops.first.name, tripId: Value(id));
+    final t = (await plans.travel.trip(id))!;
+    expect(
+      tripVerdict(t, stops: stops, doses: (4, 4)),
+      'You saw 1 of ${stops.where((s) => s.day != null).length} places, came '
+      'home ₹3,800 under budget and took every medicine.',
+    );
   });
 
   test('a trip only named gets planned first', () async {
@@ -272,6 +344,15 @@ void main() {
             ),
           ),
           GoRoute(
+            path: '/travel/plan/guide',
+            builder: (_, s) => TripGuideScreen(
+              id: s.uri.queryParameters['id']!,
+              saved: TripStep.values
+                  .asNameMap()[s.uri.queryParameters['saved']],
+              all: s.uri.queryParameters['all'] == '1',
+            ),
+          ),
+          GoRoute(
             path: '/travel/:rest(.*)',
             builder: (_, s) {
               at = '${s.uri}';
@@ -329,7 +410,7 @@ void main() {
       expect(find.text('6 days to go'), findsOneWidget);
       expect(find.text('How are you getting there?'), findsOneWidget);
       await tap(t, 'leg_booked');
-      expect(at, '/travel/add-booking?trip=$id');
+      expect(at, '/travel/add-booking?trip=$id&next=1');
       router.pop();
       await flush(t);
       await tap(t, 'leg_own');
@@ -342,6 +423,8 @@ void main() {
       expect((await t.runAsync(() => plans.plan(id)))!.way, TripWay.train);
       await tap(t, 'leg_later');
       expect(find.text('And coming home?'), findsOneWidget);
+      router.go('/travel');
+      await flush(t);
       // Every step is on this page with what is known about it.
       for (final s in TripStep.values) {
         await t.scrollUntilVisible(
@@ -352,6 +435,50 @@ void main() {
       }
       await tap(t, 'step_see');
       expect(at, '/travel/plan/days?id=$id');
+      await close(t);
+    });
+
+    testWidgets('one question at a time, then the whole trip and a goodbye', (
+      t,
+    ) async {
+      final id = (await t.runAsync(make))!;
+      await open(t, '/travel/plan/guide?id=$id&saved=where');
+      expect(find.text('Saved: Where and when'), findsOneWidget);
+      expect(find.text('Step 2 of 5: Getting there and back'), findsOneWidget);
+      await tap(t, 'leg_own');
+      expect(find.text('Saved: Getting there and back'), findsOneWidget);
+      expect(find.text('Step 3 of 5: Where you’ll sleep'), findsOneWidget);
+      await tap(t, 'leg_later');
+      expect(find.text('Your whole trip'), findsOneWidget);
+      expect(find.text('Saved: Where you’ll sleep'), findsOneWidget);
+
+      // It reminds about what this trip needs, and about anything else.
+      await t.scrollUntilVisible(
+        find.byKey(const ValueKey('remind_text')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.enterText(
+        find.byKey(const ValueKey('remind_text')),
+        'call the driver',
+      );
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await flush(t);
+      await t.tap(find.byKey(const ValueKey('when_before')));
+      await flush(t);
+      expect(find.text('Call the driver'), findsOneWidget);
+      expect(
+        (await t.runAsync(rings))!.map((r) => r.title),
+        contains(endsWith(': Call the driver')),
+      );
+
+      // Leaving says what is done and what is still open.
+      await t.binding.handlePopRoute();
+      await flush(t);
+      expect(find.byKey(const ValueKey('trip_ready')), findsOneWidget);
+      expect(find.textContaining('1 thing still open'), findsOneWidget);
+      await tap(t, 'ready_done');
+      expect(find.byType(TripGuideScreen), findsNothing);
       await close(t);
     });
 
@@ -399,6 +526,9 @@ void main() {
           '/travel/trip?id=${ids[0]}',
           '/travel/trip?id=${ids[1]}',
           '/travel/plan/way?id=${ids[0]}&back=1',
+          '/travel/plan/guide?id=${ids[0]}&saved=where',
+          '/travel/plan/guide?id=${ids[0]}&all=1',
+          '/travel/plan/guide?id=${ids[1]}&all=1',
         ]) {
           await open(t, to, dark: dark, scale: 2, size: const Size(320, 640));
           final page = find.byType(Scrollable).first;

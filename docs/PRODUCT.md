@@ -82,11 +82,18 @@ Home is never a wall of cards: at most 7 sections visible by default, 28 px betw
 
 All payments, Water history and History open on three numbers, then groups by time (pure `groupByTime`: Today, Yesterday, Last 7 days, then a month each), five rows a group with "+12 more". In payments and History, older months start folded unless searched. Tapping a payment opens its page (`MoneyPaymentScreen`: facts, Edit, Change category, Delete, and the others with the same shop); tapping a day of water opens that day, where each drink can be deleted.
 
-### 5.1b Money — reasons to use it (Dec 2026)
+### 5.1b Money — the answer first (17 Dec 2026)
 
-- The summary shows **Saved** (income − spent, green) or **Over by** instead of a signed "Net".
-- **Coming up** (pure `upcomingPayments`): repeating payments due within 10 days, as subscriptions ("Netflix · ₹649, Renews in 3 days"), SIPs and other savings ("SIP · Axis Bluechip", from the Investments category or words like SIP, mutual fund, Groww), and bills, with what SIPs come to a month. **Remind me** adds a reminder that repeats with the payment (monthly on its date, or weekly).
-- **Ways to save** (pure `moneyTips`, at most three, biggest first, only when there is one): food out this week and what cooking two of those at home keeps; what repeating payments cost a month and the one to drop; the category up most on the same days last time. Each opens the payments it is about. With tips showing, the whole Money page scrolls.
+`money_screen.dart`, top to bottom, for a week, month or year:
+
+- **What went out, then what it means** (pure `moneyVerdict`): "That's ₹2,400 less than the same days in November. Shopping went up the most, food came down." Only when there is something to compare with. Income shows as "₹40,000 came in, ₹38,750 of it is still yours."
+- **What's left:** the budget less what is spent and the bills still to come, and what that makes a day. No budget: one button to set one.
+- **What only you can answer:** payments found in messages to check, and payments that need a category.
+- **Must pay, Every day, Extras** (`MoneyGroup`): each with its real total, then its categories with more or less than last time. Tap a category to open its payments there. What still needs a category is counted only in the line that asks, so everything adds up to what was spent.
+- **Sorting** (`MoneySortScreen`): one shop at a time, "What was this?" and a tap. All its payments move together, the shop is remembered, and Undo asks again. "Other" you picked yourself is never asked about again.
+- **Latest payments** (three, then See all), **Worth knowing** (pure `moneyTips`, at most three), **Trips**, and **Coming up** (pure `upcomingPayments` over the last 400 days: repeating payments due within 10 days, as subscriptions, SIPs and bills). **Remind me** adds a reminder that repeats with the payment.
+- **Charts are hidden** until Show charts is tapped: the running line and each category's share.
+- Budgets, Bills, Accounts and Automatic are at the end.
 
 ### 5.2 Things Hub — the planning hero
 
@@ -116,7 +123,10 @@ Screens `travel_screen.dart` and `trip_screen.dart`, both built from `lib/featur
 - **What's next** is one card. Tickets out, tickets home and the room each offer: it's booked, I need to book, no ticket (or room) needed, or decide later. "Later" sets a reminder for 9 pm (9 am when it's late), moves on, and comes back once everything else is done. Booking it removes the reminder. These choices are rows in `trip_checks` with the phase `leg`.
 - **Your trip, start to end:** where and when, getting there and back, sleep, places, get ready, on the trip, report card. Each shows what is known and opens its own page. Only the pencil edits.
 - **Your days** are cards to read: weather, tickets and places with times. On the road today comes first.
-- **Trips side by side.** Two on the same days, or within two days of each other, say so.
+- **One question at a time** (`trip_guide.dart`): after a trip is kept, each step asks one thing, says what was saved and shows what comes next ("Step 2 of 5"). The last page is the whole trip: steps, days, checklist, money and "I'll remind you", where reminders are switched off or added in your own words. All done, or Back, opens "You're ready" with what is done and what is still open.
+- **Reminders set themselves** once per trip from its weather, medicines and dates, as reminders in Things. They move with the dates and go with the trip (`trip_checks`, phase `remind`).
+- **Trips side by side.** Two on the same days, or within two days of each other, say so and offer **Make them one trip** (`trip_join.dart`): tickets, rooms, places, bills, people and lists come together, with Undo.
+- **On Home and in Buddy:** the trip on now or next shows its photo, when it is and what it needs next (`TripAtHand`), and opens Travel. "Show my trip to Goa" is answered in words from the same steps (`tripBrief`), without a key.
 - **With no trip** it asks "Where to next?" and shows the same seven steps as how a trip goes.
 - Other trips, the passport and places you've been are below; places show three, then all.
 
@@ -187,7 +197,7 @@ The trip page (`trip_screen.dart`) with `lib/features/travel/live/`. Logic in `t
 - **Counted in Money, once.** A bill you paid is added to Money as it is saved (`TravelService._toMoney`) and follows edits, delete and Undo. If Money already has that payment, picked on the bill or the same amount within a day, it is linked instead of added. Edits made in Money, and payments a bank message confirmed, are never overwritten or removed. What friends paid, and paying each other back, is not spending. Bills from before 16 Dec 2026 stay out of Money's totals. Money's home lists trips with bills in the period: your own cost and what is owed, opening the trip's Money tab.
 - **Settle up** (`money/settle_screens.dart`): the fewest payments that make everyone even. Pay opens a UPI app with the amount filled in. Ascent never counts it as paid until "I paid" is tapped. Paying can always be done by copying the ID.
 - **Each person's bill:** what to pay, then why, with a payment code once you add your UPI ID. Sent as a message, picture or PDF. Costs that were only yours never appear in anything shared.
-- **Evening page, story, passport** (`story/story_screens.dart`): each day is written from what was saved, never guessed, with room for one thing to remember. The story gathers photos, the way you went, days and your cost, and can be kept as a PDF. The passport holds every finished trip.
+- **Evening page, report card, passport** (`story/story_screens.dart`): each day is written from what was saved, never guessed, with room for one thing to remember. The report card opens with the trip in a sentence (`tripVerdict`: places seen, under or over budget, medicines), then photos, what it cost by kind, who owes whom, what was missed or left unticked, medicines taken, and each day. It can be kept as a PDF. The passport holds every finished trip.
 
 ### 5.4 Buddy and the quick-commands chat
 

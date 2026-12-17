@@ -1,7 +1,7 @@
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/travel_service.dart';
-import '../travel_ui.dart';
+import '../journey/trip_journey.dart' show tripsInPlay;
 import 'booking_words.dart';
 
 const _asks = {
@@ -16,11 +16,45 @@ final _any = RegExp(
   caseSensitive: false,
 );
 final _trip = RegExp(
-  r'\b(trip|travel|travelling|going)\b',
+  r'\b(trips?|travel|travelling|going)\b',
   caseSensitive: false,
 );
 
-/// What the phone alone knows about a question on tickets, rooms or trips:
+final _split = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+
+/// Only words that can name a place: "train" also sits in a ticket's title.
+Set<String> _places(String said) => said
+    .toLowerCase()
+    .replaceAll(RegExp('\\b(?:${[..._asks.values].join('|')})s?\\b'), ' ')
+    .replaceAll(_any, ' ')
+    .replaceAll(_trip, ' ')
+    .split(_split)
+    .where((w) => w.length > 2)
+    .toSet();
+
+bool _names(String? name, Set<String> words) =>
+    name != null &&
+    name
+        .toLowerCase()
+        .split(_split)
+        .any((w) => w.length > 2 && words.contains(w));
+
+/// The trip a question is about ("show my trip", "what's left for Goa
+/// trip"): the one it names, else the one on now or next. Null when it asks
+/// about a ticket, or not about a trip at all.
+TripView? tripAsked(String said, List<TripView> trips, DateTime now) {
+  if (!_trip.hasMatch(said) || _any.hasMatch(said)) return null;
+  if (_asks.values.any(
+    (x) => RegExp('\\b(?:$x)s?\\b', caseSensitive: false).hasMatch(said),
+  )) {
+    return null;
+  }
+  final words = _places(said), open = tripsInPlay(trips, now);
+  return open.where((t) => _names(t.trip.name, words)).firstOrNull ??
+      open.firstOrNull;
+}
+
+/// What the phone alone knows about a question on tickets or rooms:
 /// "when is my train to Hampi". Null when it isn't about those.
 String? bookingAnswer(
   String said,
@@ -37,44 +71,9 @@ String? bookingAnswer(
       )
       .firstOrNull
       ?.key;
-  final aboutTrip = kind == null && !_any.hasMatch(said);
-  if (aboutTrip && !_trip.hasMatch(said)) return null;
-
-  // Only words that can name a place: "train" also sits in a ticket's title.
-  final words = said
-      .toLowerCase()
-      .replaceAll(RegExp('\\b(?:${[..._asks.values].join('|')})s?\\b'), ' ')
-      .replaceAll(_any, ' ')
-      .replaceAll(_trip, ' ')
-      .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
-      .where((w) => w.length > 2)
-      .toSet();
-  bool about(String? name) =>
-      name != null &&
-      name
-          .toLowerCase()
-          .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
-          .any((w) => w.length > 2 && words.contains(w));
-  final coming =
-      trips
-          .where(
-            (t) =>
-                !t.ended &&
-                t.trip.startDay != null &&
-                !(t.trip.endDay ?? t.trip.startDay!).isBefore(
-                  DateTime(now.year, now.month, now.day),
-                ),
-          )
-          .toList()
-        ..sort((a, b) => a.trip.startDay!.compareTo(b.trip.startDay!));
-
-  if (aboutTrip) {
-    if (coming.isEmpty) return null;
-    final t =
-        coming.where((t) => about(t.trip.name)).firstOrNull ?? coming.first;
-    return '**${t.trip.name}, ${tripDates(t.trip.startDay, t.trip.endDay)}**';
-  }
-
+  if (kind == null && !_any.hasMatch(said)) return null;
+  final words = _places(said);
+  bool about(String? name) => _names(name, words);
   final names = {for (final t in trips) t.id: t.trip.name};
   final open =
       bookings
