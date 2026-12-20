@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../database/app_database.dart';
+import '../finance/fin_merchants.dart';
 import 'travel_service.dart';
 import 'travel_split.dart';
 import 'trip_share.dart';
@@ -196,6 +197,22 @@ List<PdfBlock> billPdf(
 
 /// Payments Money saw during the trip that no bill covers yet, newest first.
 /// [hidden] were said to be something else.
+///
+/// Only what looks like trip spending is offered: never a subscription, a
+/// bill, rent, an investment or a repeating payment, and never a shop you
+/// already paid twice in the 90 days before the trip (your home regulars,
+/// such as the grocer or Netflix).
+const _notTrip = {
+  FinCategory.subscriptions,
+  FinCategory.bills,
+  FinCategory.rent,
+  FinCategory.investments,
+  FinCategory.transfers,
+  FinCategory.education,
+  FinCategory.income,
+  FinCategory.refunds,
+};
+
 List<FinanceTransaction> unbilled(
   TripView t,
   List<FinanceTransaction> seen, {
@@ -210,6 +227,17 @@ List<FinanceTransaction> unbilled(
       if (e.paidBy == t.me?.id) e,
   ];
   final taken = {for (final e in t.expenses) ?e.moneyId};
+  String who(FinanceTransaction x) =>
+      (x.merchantKey ?? x.title).trim().toLowerCase();
+  final before = from.subtract(const Duration(days: 90));
+  final count = <String, int>{};
+  for (final x in seen) {
+    if (x.deletedAt == null &&
+        x.date.isBefore(from) &&
+        x.date.isAfter(before)) {
+      count.update(who(x), (n) => n + 1, ifAbsent: () => 1);
+    }
+  }
   return [
     for (final x in seen)
       if (x.deletedAt == null &&
@@ -218,6 +246,9 @@ List<FinanceTransaction> unbilled(
           (to == null || x.date.isBefore(to)) &&
           !taken.contains(x.id) &&
           !hidden.contains(x.id) &&
+          !x.isRecurring &&
+          !_notTrip.contains(x.category) &&
+          (count[who(x)] ?? 0) < 2 &&
           // Typed in by hand already: the same sum within a day.
           !mine.any(
             (e) =>
