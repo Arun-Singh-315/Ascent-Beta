@@ -95,7 +95,6 @@ void main() {
       ['Netflix', 'Axis Bluechip SIP'],
     );
     expect(up.first.kind, PaymentKind.subscription);
-    expect(upcomingWhen(up.first), 'Renews in 3 days');
     expect(up.last.kind, PaymentKind.sip);
     expect(monthlySaving(await all(), DateTime(2026, 12, 12)), 200000);
   });

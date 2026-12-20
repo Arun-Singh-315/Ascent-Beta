@@ -184,14 +184,3 @@ int monthlySaving(List<FinanceTransaction> txns, DateTime now) => [
   for (final r in detectRecurring(txns, now))
     if (paymentKind(r) == PaymentKind.sip) r.monthlyMinor,
 ].fold(0, (n, m) => n + m);
-
-/// "Renews today", "Renews tomorrow", "Renews in 3 days" (or "Due" for
-/// bills and SIPs).
-String upcomingWhen(Upcoming u) {
-  final verb = u.kind == PaymentKind.subscription ? 'Renews' : 'Due';
-  return switch (u.inDays) {
-    0 => '$verb today',
-    1 => '$verb tomorrow',
-    _ => '$verb in ${u.inDays} days',
-  };
-}

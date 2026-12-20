@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 FinanceTransaction _tx(
@@ -553,6 +554,73 @@ void main() {
         () => db.reminderDao.watchAllReminders().first,
       );
       expect(reminders!.single.title, contains('Netflix'));
+      await done(tester);
+    });
+
+    testWidgets('leaving soon: the bank’s notice on top, Paid and Undo', (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      final due = now.add(const Duration(days: 2));
+      final d = DateFormat('dd-MMM-yy').format(due);
+      await FinEngine(db).ingest(
+        FinRawInput(
+          source: FinSource.sms,
+          sourceRecordId: 'pre1',
+          sender: 'VM-HDFCBK',
+          body:
+              'Rs 799.00 will be debited from your HDFC Bank Card ending 9469 '
+              'towards NETFLIX on $d.',
+          receivedAt: now,
+        ),
+      );
+      for (var i = 3; i >= 1; i--) {
+        await add(
+          'Spotify',
+          119,
+          category: FinCategory.subscriptions,
+          at: now.subtract(Duration(days: 30 * i - 5)),
+        );
+      }
+      await pump(tester, const MoneyScreen());
+      final top = tester.getTopLeft(
+        find.byKey(const ValueKey('money_leaving')),
+      );
+      final period = tester.getTopLeft(
+        find.byKey(const ValueKey('money_period')),
+      );
+      expect(top.dy, lessThan(period.dy));
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('money_leaving_total')))
+            .data,
+        '₹918 in the next 30 days',
+      );
+      expect(find.textContaining('your bank said so'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('money_leaving_netflix')));
+      await settle(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('money_leaving_paid_netflix')),
+      );
+      await settle(tester);
+      expect(find.byKey(const ValueKey('money_leaving_netflix')), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect(
+        find.byKey(const ValueKey('money_leaving_netflix')),
+        findsOneWidget,
+      );
+      // Stop: says where to cancel, then stops counting it.
+      await tester.tap(find.byKey(const ValueKey('money_leaving_spotify')));
+      await settle(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('money_leaving_stop_spotify')),
+      );
+      await settle(tester);
+      expect(find.textContaining('Autopay or Mandates'), findsOneWidget);
+      await tester.tap(find.text('I stopped it'));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('money_leaving_spotify')), findsNothing);
       await done(tester);
     });
 
