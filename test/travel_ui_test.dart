@@ -353,26 +353,29 @@ void main() {
     await tearDownAll(t);
   });
 
-  testWidgets('Home card: quick capture, then asks once about a visit', (
-    t,
-  ) async {
-    await setUpWith();
-    await t.pumpWidget(app(const Scaffold(body: HomeTravelCard())));
-    await flush(t);
-    // Always there once Travel is on: one tap saves where you are.
-    expect(find.byKey(const ValueKey('home_travel_card')), findsOneWidget);
-    expect(find.text('Save where you are'), findsOneWidget);
-    late String v;
-    travel.addVisit(name: 'Thalassa').then((id) => v = id);
-    await flush(t);
-    await flush(t);
-    expect(find.text('Any bill to add?'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('prompt_skip')));
-    await flush(t);
-    expect((await t.runAsync(() => travel.visit(v)))!.settled, isTrue);
-    expect(find.text('Any bill to add?'), findsNothing);
-    await tearDownAll(t);
-  });
+  testWidgets(
+    'Home card: no trip asks where to next, then asks about a visit',
+    (t) async {
+      await setUpWith();
+      await t.pumpWidget(app(const Scaffold(body: HomeTravelCard())));
+      await flush(t);
+      // Always there once Travel is on: with no trip, where to next.
+      expect(find.byKey(const ValueKey('home_travel_card')), findsOneWidget);
+      expect(find.text('Where to next?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_travel_plan')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_here')), findsNothing);
+      late String v;
+      travel.addVisit(name: 'Thalassa').then((id) => v = id);
+      await flush(t);
+      await flush(t);
+      expect(find.text('Any bill to add?'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('prompt_skip')));
+      await flush(t);
+      expect((await t.runAsync(() => travel.visit(v)))!.settled, isTrue);
+      expect(find.text('Any bill to add?'), findsNothing);
+      await tearDownAll(t);
+    },
+  );
 
   testWidgets('Home card: a trip ahead shows when it is and what is next', (
     t,
@@ -390,7 +393,30 @@ void main() {
     await flush(t);
     expect(find.text('4 days to go'), findsOneWidget);
     expect(find.text('Next: choose what to see'), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_here')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_here')), findsNothing);
+    await tearDownAll(t);
+  });
+
+  testWidgets('Home card: on a trip it is the live trip view and its spend', (
+    t,
+  ) async {
+    await setUpWith();
+    final n = DateTime.now();
+    await t.runAsync(
+      () => travel.createTrip(
+        name: 'Hampi',
+        start: DateTime(n.year, n.month, n.day - 1),
+        end: DateTime(n.year, n.month, n.day + 2),
+      ),
+    );
+    await t.pumpWidget(app(const Scaffold(body: HomeTravelCard())));
+    await flush(t);
+    expect(find.textContaining('Hampi · Day 2 of 4'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_trip_now')), findsOneWidget);
+    expect(find.byKey(const ValueKey('trip_follow')), findsNothing);
+    expect(find.text('Nothing spent yet'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_travel_bill')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_here')), findsNothing);
     await tearDownAll(t);
   });
 
