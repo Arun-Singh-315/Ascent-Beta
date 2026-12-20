@@ -6,6 +6,7 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **20 Dec — Planning a trip is not homework.** After a real trip Arun said planning felt like "sit and enter data" and the app should come and ask. Keep this trip now ends planning on a "saved" page; tickets and the room are asked once, when it's time, in one reminder. The five-question guide is still there behind **Do it now** and on the trip. This replaces 17 Dec's "go straight into the guide after saving".
 - **20 Dec — Medicine says it in words.** Arun found the medicine screens and icons complex. Today opens on one friendly line with the next dose; doses show a clear Take button and the time until they're due; the Medicines tab is a sentence, and its filters show only for 6 or more medicines.
 - **20 Dec — Notifications talk like a buddy.** Arun: reminders should "be like buddy to me". The words now sound like a friend keeping track ("Time for Iron, 1 tablet", "Did you take Iron?", "All good with you?") while still giving the facts. This replaces the "no pep talk, facts only" tone of 15 Dec; still short, no emoji.
 - **20 Dec — Money opens on what's leaving, and trips stop taking home payments.** After a real trip Arun said showing only transactions "doesn't add"; he wants subscriptions, SIPs and what will be deducted, with reminders and the real choices (pay, stop). **Leaving soon** now leads Money and replaces Coming up. Trips no longer offer subscriptions, bills, rent, investments, repeating payments or shops you paid twice in the 90 days before.

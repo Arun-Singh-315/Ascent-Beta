@@ -8,11 +8,14 @@ import '../../../app/app_navigation.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
 import '../../../core/services/haptics.dart';
+import '../../../core/travel/booking_providers.dart';
+import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_draft.dart';
 import '../../../core/travel/trip_facts.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../booking/travel_look.dart';
+import '../journey/trip_done.dart';
 import 'date_panel.dart';
 import 'plan_look.dart';
 import 'search_screen.dart';
@@ -51,12 +54,23 @@ class _TripCoverScreenState extends ConsumerState<TripCoverScreen> {
     try {
       final id = await ref.read(tripDraftProvider.notifier).keep();
       if (!mounted) return;
+      if (next == 'guide') {
+        // No homework: the trip is saved, and the app asks about tickets and
+        // a room when it is time.
+        try {
+          await ref.read(tripCheckServiceProvider).askWhenDue(id);
+          await ref.read(travelAskAlertsProvider)();
+        } catch (_) {
+          // The trip is kept; the guide can still ask any time.
+        }
+        if (!mounted) return;
+        openTripDone(context, id, TripDone.saved);
+        return;
+      }
       // The cover has done its job: back now goes to Travel, where the
       // trip is.
       context.go('/travel');
-      context.open(
-        '/travel/plan/$next?id=$id${next == 'guide' ? '&saved=where' : ''}',
-      );
+      context.open('/travel/plan/$next?id=$id');
     } catch (_) {
       if (!mounted) return;
       setState(() => _keeping = false);

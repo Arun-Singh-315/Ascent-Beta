@@ -161,6 +161,27 @@ void main() {
     expect((await read(id)).step(TripStep.way).tag, 'To book');
   });
 
+  test('a trip saved as is asks once, ten days before', () async {
+    final far = await make(inDays: 40);
+    final at = (await checks.askWhenDue(far))!;
+    final d = day(30);
+    expect(at, DateTime(d.year, d.month, d.day, 19));
+    final asks = [
+      for (final r in await rings())
+        if (r.title.startsWith('Amarkantak:')) r,
+    ];
+    expect(asks.single.title, 'Amarkantak: getting there and a room');
+    final j = await read(far);
+    expect(j.step(TripStep.way).tag, 'To book');
+    expect(j.step(TripStep.stay).tag, 'To book');
+    // Nothing more is open: nothing more is asked.
+    expect(await checks.askWhenDue(far), isNull);
+    // A trip in four days: today, or tomorrow morning.
+    final near = await make(inDays: 4);
+    final soon = (await checks.askWhenDue(near))!;
+    expect(soon.difference(DateTime.now()).inHours, lessThan(24));
+  });
+
   test('reminders set themselves once, move, and go with the trip', () async {
     await db.medicineDao.insertMedicine(
       MedicineTableCompanion.insert(

@@ -646,6 +646,47 @@ class TripCheckService {
     await setWake(trip, booking, row!.title, arrives);
   }
 
+  /// A trip saved without answering anything more: the way there, the way
+  /// home and the room are asked about once, when it is time, in one
+  /// reminder ("Goa: getting there and a room"). Ten days before at 7 pm;
+  /// this evening (or tomorrow morning) when the trip is nearer than that.
+  /// Each open one shows as left for later; ones already answered stay as
+  /// they are. Null when nothing is open.
+  Future<DateTime?> askWhenDue(String trip) async {
+    final p = await plans.plan(trip);
+    if (p == null) return null;
+    final open = [
+      for (final leg in TripLeg.values)
+        if (await _legRow(trip, leg) == null) leg,
+    ];
+    if (open.isEmpty) return null;
+    final now = clock(), soon = now.add(const Duration(minutes: 10));
+    var at = DateTime(p.start.year, p.start.month, p.start.day - 10, 19);
+    if (!at.isAfter(soon)) at = DateTime(now.year, now.month, now.day, 21);
+    if (!at.isAfter(soon)) at = DateTime(now.year, now.month, now.day + 1, 9);
+    final room = open.contains(TripLeg.stay);
+    final way = open.any((l) => l != TripLeg.stay);
+    final what = [if (way) 'getting there', if (room) 'a room'].join(' and ');
+    final reminder = await db.reminderDao.insertReminder(
+      ReminderTableCompanion.insert(
+        title: '${p.trip.trip.name}: $what',
+        scheduledAt: at,
+        alertSyncPending: const Value(true),
+      ),
+    );
+    // One reminder for all of them, kept by the first; answering that one
+    // ends the reminder, and the trip still shows the rest as left for later.
+    for (final (i, leg) in open.indexed) {
+      await choose(
+        trip,
+        leg,
+        LegChoice.later,
+        reminder: i == 0 ? reminder : null,
+      );
+    }
+    return at;
+  }
+
   /// "Did it go through?", asked again at nine this evening (or tomorrow's,
   /// once nine has passed). With [leg] the trip shows it as left for later.
   Future<DateTime> askLater(String trip, String what, {TripLeg? leg}) async {
