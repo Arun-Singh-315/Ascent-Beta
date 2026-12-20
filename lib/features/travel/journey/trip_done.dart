@@ -14,7 +14,7 @@ import 'trip_at_hand.dart';
 import 'trip_journey.dart';
 
 /// What was just finished.
-enum TripDone { planned, packed, settled, closed }
+enum TripDone { saved, planned, packed, settled, closed }
 
 /// Every ending in Travel comes here: it says what is done, what happens
 /// next, and shows all your trips. The pages that led here are gone, so
@@ -50,6 +50,11 @@ class TripDoneScreen extends ConsumerWidget {
     final owed = t != null && t.settlements.isNotEmpty;
     void to(String route) => context.open(route);
     final next = switch (what) {
+      TripDone.saved when open => (
+        'Want to sort it now? A few quick taps',
+        'Do it now',
+        '/travel/plan/guide?id=$id',
+      ),
       TripDone.closed || TripDone.settled when owed => (
         'Still open: who owes whom',
         'Settle up',
@@ -105,6 +110,7 @@ class TripDoneScreen extends ConsumerWidget {
           liveRegion: true,
           child: Text(
             switch (what) {
+              TripDone.saved => '$name is saved',
               TripDone.planned => open ? '$name is saved' : '$name is planned',
               TripDone.packed => 'Your check is done',
               TripDone.settled => owed ? 'Saved' : 'Everyone is even',
@@ -118,6 +124,8 @@ class TripDoneScreen extends ConsumerWidget {
         const SizedBox(height: 6),
         Text(
           switch (what) {
+            TripDone.saved =>
+              'That’s all for now. I’ll ask about getting there and a room when it’s time.',
             TripDone.planned =>
               'You’re done here. I’ll remind you when something is due.',
             TripDone.packed =>

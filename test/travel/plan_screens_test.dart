@@ -10,6 +10,8 @@ import 'package:ascent/core/travel/trip_scout.dart';
 import 'package:ascent/core/travel/trip_share.dart';
 import 'package:ascent/core/travel/trip_talk.dart';
 import 'package:ascent/features/travel/plan/cover_screen.dart';
+import 'package:ascent/features/travel/journey/trip_done.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/features/travel/journey/trip_guide.dart';
 import 'package:ascent/features/travel/journey/trip_journey.dart' show TripStep;
 import 'package:ascent/features/travel/plan/days_screen.dart';
@@ -113,6 +115,7 @@ void main() {
       initialLocation: '/',
       routes: [
         GoRoute(path: '/', builder: (_, _) => text('root')),
+        GoRoute(path: '/home', builder: (_, _) => text('home')),
         GoRoute(path: '/travel', builder: (_, _) => const TravelScreen()),
         GoRoute(path: '/travel/trip', builder: (_, _) => text('the trip')),
         GoRoute(path: '/travel/bookings', builder: (_, _) => text('bookings')),
@@ -136,6 +139,10 @@ void main() {
               'place' => PlaceScreen(id: id, name: q['name']!),
               'ticket' => TicketScreen(id: id),
               'share' => TripShareScreen(id: id),
+              'done' => TripDoneScreen(
+                id: id,
+                what: TripDone.values.byName(q['what']!),
+              ),
               'guide' => TripGuideScreen(
                 id: id,
                 saved: TripStep.values.asNameMap()[q['saved']],
@@ -237,13 +244,18 @@ void main() {
     final trips = await t.runAsync(() => db.select(db.tripPlanTable).get());
     expect(trips, hasLength(1));
     expect((await plan(t, trips!.single.id)).stops, isNotEmpty);
-    // Saved, and the first question comes next.
-    expect(find.text('Saved: Where and when'), findsOneWidget);
-    expect(find.text('How are you getting there?'), findsOneWidget);
-    // Back goes to Travel, not to the search again.
-    router.pop();
+    // Saved, and no homework: the tickets and the room are asked later, in
+    // one reminder.
+    expect(find.text('Amarkantak is saved'), findsOneWidget);
+    expect(find.textContaining('I’ll ask about getting there'), findsOneWidget);
+    final asks = await t.runAsync(() => db.select(db.reminderTable).get());
+    expect(asks!.where((r) => r.title.startsWith('Amarkantak:')), hasLength(1));
+    // Back goes Home, not to the search again.
+    expect(find.byIcon(AppIcons.arrowBack), findsNothing);
+    // Or sort it now.
+    await t.tap(find.byKey(const ValueKey('done_next')));
     await flush(t);
-    expect(find.byType(TravelScreen), findsOneWidget);
+    expect(find.byType(TripGuideScreen), findsOneWidget);
     await close(t);
   });
 
