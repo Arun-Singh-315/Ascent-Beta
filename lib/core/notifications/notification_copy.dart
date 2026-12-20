@@ -77,9 +77,10 @@ String _facts(Iterable<String> facts) => [
 String _count(int n, String one, [String? many]) =>
     '$n ${n == 1 ? one : many ?? '${one}s'}';
 
-/// The one place notification words are written: the title is the thing
-/// itself, then a line of facts (or one line per thing). No emoji, no "Tap
-/// to open". [alsoOpen] are doses from earlier that day still open.
+/// The one place notification words are written. They talk like a friend
+/// who keeps track for you ("Time for your Iron", "Did you take it?"), and
+/// still say the facts: what, how much, when. Short (40 characters a title),
+/// no emoji, no "Tap to open". [alsoOpen] are doses from earlier that day still open.
 /// [redact] hides what it is about (app lock).
 NotificationCopy notificationCopyFor(
   NotifyKind kind,
@@ -99,14 +100,17 @@ NotificationCopy notificationCopyFor(
       final from = again ? 'From $at' : at;
       return NotificationCopy(
         again
-            ? 'Still not taken: '
-                  '${one ? _clip(first.title, notifyTitleMax - 17) : _count(items.length, 'medicine')}'
+            ? one
+                  ? 'Did you take ${_clip(first.title, notifyTitleMax - 15)}?'
+                  : 'Did you take your ${items.length} medicines?'
             : one
-            ? _head(first.title, first.detail)
-            : '${items.length} medicines now',
+            ? _head('Time for ${first.title}', first.detail, ', ')
+            : 'Time for your ${items.length} medicines',
         [
           if (one)
-            _facts([from, first.note])
+            again
+                ? _facts(['It was due at $at', first.note])
+                : _facts([first.note, if (at.isNotEmpty) 'due $at'])
           else ...[
             if (again) from,
             for (final i in items) _facts([i.title, i.detail]),
@@ -117,7 +121,7 @@ NotificationCopy notificationCopyFor(
         _facts(['Care', at]),
       );
     case NotifyKind.water:
-      return NotificationCopy(_head('Water', first.detail), [
+      return NotificationCopy(_head('Sip some water', first.detail), [
         first.note,
       ], 'Care');
     case NotifyKind.reminder:
@@ -125,12 +129,16 @@ NotificationCopy notificationCopyFor(
       // The whole of a long reminder is in the line below.
       final cut = !title.startsWith(_clean(first.title));
       return NotificationCopy(title, [
-        cut ? _clean(first.title) : _facts(['Due now', first.note]),
+        cut ? _clean(first.title) : _facts(['It’s time', first.note]),
       ], isMoneyTitle(first.title) ? 'Money' : 'Plan');
     case NotifyKind.checkIn:
-      return NotificationCopy(_head(first.title, 'check-in'), [
-        _facts(['Did it happen?', at]),
-      ], 'Plan');
+      return NotificationCopy(
+        'Did ${_clip(first.title, notifyTitleMax - 14)} happen?',
+        [
+          _facts(['A tap tells me', at]),
+        ],
+        'Plan',
+      );
     case NotifyKind.planStep:
       if (one) {
         return NotificationCopy(
@@ -152,9 +160,9 @@ NotificationCopy notificationCopyFor(
         'Plan',
       );
     case NotifyKind.dayCheck:
-      return NotificationCopy('Everything okay?', [
+      return NotificationCopy('All good with you?', [
         if (!redact) _clean(first.title),
-        'Your plan reminders are paused',
+        'I’ve paused your plan reminders for now',
       ], 'Plan');
     case NotifyKind.followUp:
       if (redact) {
@@ -183,7 +191,9 @@ NotificationCopy notificationCopyFor(
           for (final i in items) _clean(i.title),
       ], 'Today');
     case NotifyKind.changed:
-      return NotificationCopy('Plan updated', [_clean(first.title)], 'Plan');
+      return NotificationCopy('Your plan changed', [
+        _clean(first.title),
+      ], 'Plan');
   }
 }
 

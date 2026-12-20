@@ -222,7 +222,7 @@ class DoseAlarmSync {
   ].join(';');
 }
 
-/// "3 medicines now" with a line per dose, and what is still open from
+/// "Time for your 3 medicines" with a line per dose, and what is still open from
 /// earlier that day.
 NotificationCopy doseCopy(DoseMoment m) => notificationCopyFor(
   m.nudge > 0 ? NotifyKind.doseAgain : NotifyKind.dose,

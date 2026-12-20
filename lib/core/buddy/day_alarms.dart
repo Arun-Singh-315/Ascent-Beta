@@ -8,7 +8,7 @@ import '../notifications/notification_copy.dart';
 import '../notifications/notification_service.dart';
 import 'day_state.dart';
 
-/// Buttons on "Everything okay?". They work with the app closed.
+/// Buttons on "All good with you?". They work with the app closed.
 const dayActionReplan = 'day_replan';
 const dayActionOff = 'day_off';
 
@@ -34,7 +34,7 @@ Future<List<DayPicture>> dayPictures(AppDatabase db, DateTime now) async {
 bool dayHolds(List<DayPicture> days, DateTime at) =>
     days.any((d) => d.holds(at));
 
-/// "Everything okay?": sent once, at the moment a day counts as slipped, in
+/// "All good with you?": sent once, at the moment a day counts as slipped, in
 /// place of every plan alarm after it. Null when the day is fine, already a
 /// rest day, or that moment has passed (Home asks instead).
 ({DateTime at, NotificationCopy copy})? dayCheckNotice(
@@ -53,7 +53,7 @@ bool dayHolds(List<DayPicture> days, DateTime at) =>
   );
 }
 
-/// Cancels and re-sets the "Everything okay?" check for today and tomorrow;
+/// Cancels and re-sets the "All good with you?" check for today and tomorrow;
 /// returns when they come. "Not well" is asked on Home, where a tap leads.
 Future<List<DateTime>> scheduleDayChecks(
   NotificationService service,
@@ -153,7 +153,7 @@ Future<void> holdReminders(
       .write(const ReminderTableCompanion(alertSyncPending: Value(true)));
 }
 
-/// Answers "Everything okay?" from its buttons; returns what to tell them.
+/// Answers "All good with you?" from its buttons; returns what to tell them.
 Future<String> applyDayAction(
   AppDatabase db,
   String actionId, {

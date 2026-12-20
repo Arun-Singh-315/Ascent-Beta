@@ -61,8 +61,8 @@ void main() {
   });
 
   test('the message says how far along you are', () {
-    expect(waterCopy(0, 2500).title, 'Water · 0 of 2.5 L');
-    expect(waterCopy(1300, 2500).title, 'Water · 1.3 of 2.5 L');
+    expect(waterCopy(0, 2500).title, 'Sip some water · 0 of 2.5 L');
+    expect(waterCopy(1300, 2500).title, 'Sip some water · 1.3 of 2.5 L');
     expect(waterCopy(1300, 2500).body, '5 glasses to go');
     expect(waterCopy(2400, 2500).body, '1 glass to go');
   });

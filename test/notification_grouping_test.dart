@@ -100,7 +100,7 @@ void main() {
             NotifyGroup.plan.key,
           ],
         );
-        expect(requests.first['title'], 'Recorded medicine · Recorded dose');
+        expect(requests.first['title'], startsWith('Time for Recorded medic'));
         expect(requests.first['body'], contains('Recorded instructions'));
         expect(requests.first['payload'], '/medicine');
         final summarySchedules = operations

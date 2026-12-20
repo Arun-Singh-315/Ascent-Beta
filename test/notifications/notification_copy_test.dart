@@ -45,7 +45,7 @@ void main() {
 
   test('the words of each alert', () {
     final call = one(NotifyKind.reminder, NotifyItem('Call mom', at: at));
-    expect((call.title, call.body), ('Call mom · 6:00 pm', 'Due now'));
+    expect((call.title, call.body), ('Call mom · 6:00 pm', 'It’s time'));
     // A long one keeps its time, and all of its words below.
     final long = one(
       NotifyKind.reminder,
@@ -59,7 +59,7 @@ void main() {
     );
     expect(
       (dose.title, dose.body, dose.summary),
-      ('Iron · 1 tablet', '6:00 pm · After food', 'Care · 6:00 pm'),
+      ('Time for Iron, 1 tablet', 'After food · due 6:00 pm', 'Care · 6:00 pm'),
     );
   });
 
