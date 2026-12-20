@@ -70,8 +70,12 @@ String _when(DateTime t) => clock(t.hour * 60 + t.minute);
 
 /// The top of a live trip's page: now, next, and whatever needs a word.
 class NowPanel extends ConsumerWidget {
-  const NowPanel({super.key, required this.trip});
+  const NowPanel({super.key, required this.trip, this.offerFollow = true});
   final TripView trip;
+
+  /// Offers "Follow my trip" underneath. Home leaves it to the trip page;
+  /// once it is on, it is said on top either way.
+  final bool offerFollow;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -93,7 +97,10 @@ class NowPanel extends ConsumerWidget {
           const SizedBox(height: 14),
           _WhatWasIt(key: ValueKey(stop.from), trip: trip.id, stop: stop),
         ],
-        if (!on) ...[const SizedBox(height: 12), _Live(trip: trip)],
+        if (!on && offerFollow) ...[
+          const SizedBox(height: 12),
+          _Live(trip: trip),
+        ],
       ],
     );
   }

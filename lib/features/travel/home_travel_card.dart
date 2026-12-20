@@ -20,12 +20,18 @@ import 'booking/bookings_screen.dart';
 import 'booking/ticket_found.dart';
 import 'journey/trip_at_hand.dart';
 import 'travel_ui.dart';
+import 'live/now_panel.dart';
 import 'visit_sheet.dart';
+import '../home/v7/home_empty.dart';
 
-/// Home's Travel section, in the Home v7 style. On a trip: its name, day,
-/// spend and places, with I'm here, Add bill and Open trip. With a trip
-/// ahead: when it is and what it needs next. Otherwise a quick capture: "Save where you are" with I'm here in one tap. Recent
-/// visits waiting for a bill or photos ask once underneath.
+/// Home's Travel section. On a trip it is the trip's own live view, the
+/// same as the top of the trip page: setting out, the train and how late it
+/// is, landing (a cab, the hotel), or the next place with its way there and
+/// "Been there", and in the evening the day written for you. Under it, what
+/// the trip has cost with a quiet "Add a spend". With a trip ahead: that
+/// trip's card. With none: where to next. Visits waiting for a bill or
+/// photos ask once underneath (Arun, 20 Dec 2026: no old "I'm here / Add
+/// bill" buttons on Home; saving a place stays on Travel and the trip).
 class HomeTravelCard extends ConsumerWidget {
   const HomeTravelCard({super.key});
 
@@ -37,6 +43,7 @@ class HomeTravelCard extends ConsumerWidget {
     final t = context.tokens;
     final tint = travelTint(context);
     final live = ref.watch(liveTripProvider);
+    final ahead = live == null && ref.watch(tripAtHandProvider) != null;
     final prompts = ref.watch(visitPromptsProvider).value ?? const [];
     final now = DateTime.now();
     return HomeRegion(
@@ -46,143 +53,103 @@ class HomeTravelCard extends ConsumerWidget {
         children: [
           HomeRegionHeader(
             glyph: AscentGlyph.travel,
-            title: 'Travel',
+            title: live == null
+                ? 'Travel'
+                : [live.trip.name, ?live.dayLabel(now)].join(' · '),
             tint: tint,
             trailing: AscentSmallButton.ghost(
-              label: 'All',
-              semanticLabel: 'Open Travel',
-              onPressed: () => context.open('/travel'),
+              key: const ValueKey('home_travel_open'),
+              label: live == null ? 'All' : 'Trip',
+              semanticLabel: live == null ? 'Open Travel' : 'Open the trip',
+              onPressed: () => context.open(
+                live == null ? '/travel' : '/travel/trip?id=${live.id}',
+              ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           if (live != null) ...[
-            InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => context.open('/travel/trip?id=${live.id}'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'ON A TRIP · ${(live.dayLabel(now) ?? '').toUpperCase()}',
-                    style: AscentTextStyles.eyebrow.copyWith(color: tint),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    live.trip.name,
-                    style: AscentTextStyles.nowTitle.copyWith(color: t.label),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    [
-                      if (live.total > 0) '${rupees(live.total)} spent',
-                      '${live.visits.length} ${live.visits.length == 1 ? 'place' : 'places'}',
-                      if (live.people.length > 1)
-                        '${live.people.length} people',
-                    ].join(' · '),
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.labelSecondary,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
+            NowPanel(
+              key: const ValueKey('home_trip_now'),
+              trip: live,
+              offerFollow: false,
             ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                AscentSmallButton.filled(
-                  key: const ValueKey('home_here'),
-                  label: 'I’m here',
-                  glyph: AscentGlyph.travel,
-                  onPressed: () => showHereSheet(context),
-                ),
-                AscentSmallButton(
-                  key: const ValueKey('home_travel_bill'),
-                  label: 'Add bill',
-                  glyph: AscentGlyph.money,
-                  onPressed: () => showBillSheet(context, tripId: live.id),
-                ),
-              ],
+            const SizedBox(height: 14),
+            Divider(height: 1, thickness: 1, color: t.separator),
+            _Spend(
+              total: live.total,
+              people: live.people.length,
+              onAdd: () => showBillSheet(context, tripId: live.id),
             ),
-          ] else if (ref.watch(tripAtHandProvider) != null) ...[
-            const TripAtHand(),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AscentSmallButton(
-                key: const ValueKey('home_here'),
-                label: 'I’m here',
-                glyph: AscentGlyph.travel,
-                onPressed: () => showHereSheet(context),
-              ),
-            ),
-          ] else
-            // Quick capture: one tap saves where you are.
-            Material(
-              color: tint.withValues(alpha: .07),
-              borderRadius: BorderRadius.circular(20),
-              child: InkWell(
-                key: const ValueKey('home_here'),
-                borderRadius: BorderRadius.circular(20),
-                onTap: () => showHereSheet(context),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: tint.withValues(alpha: .15),
-                          shape: BoxShape.circle,
-                        ),
-                        child: AscentIcon(
-                          AscentGlyph.travel,
-                          size: 22,
-                          color: tint,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Save where you are',
-                              style: AscentTextStyles.label.copyWith(
-                                color: t.label,
-                              ),
-                            ),
-                            Text(
-                              'One tap',
-                              style: AscentTextStyles.meta.copyWith(
-                                color: t.labelSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IgnorePointer(
-                        child: AscentSmallButton.filled(
-                          label: 'I’m here',
-                          onPressed: () {},
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+          ] else if (ahead)
+            const TripAtHand()
+          else
+            HomeEmpty(
+              key: const ValueKey('home_travel_empty'),
+              glyph: AscentGlyph.travel,
+              color: tint,
+              title: 'Where to next?',
+              message:
+                  'Name a place and dates. I’ll ask about tickets and a room '
+                  'when it’s time.',
+              actionLabel: 'Plan a trip',
+              actionKey: const ValueKey('home_travel_plan'),
+              onAction: () => context.open('/travel/plan'),
             ),
           const TicketFoundCard(),
-          const NextBookingCard(withinDays: 7),
+          // On a trip the live view already shows the ticket.
+          if (live == null) const NextBookingCard(withinDays: 7),
           for (final p in prompts.take(2)) ...[
             const SizedBox(height: 12),
             _Prompt(key: ValueKey('prompt_${p.visit.id}'), prompt: p),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "₹1,450 spent on this trip · ₹725 each", with a quiet "Add a spend".
+class _Spend extends StatelessWidget {
+  const _Spend({
+    required this.total,
+    required this.people,
+    required this.onAdd,
+  });
+  final double total;
+  final int people;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final line = total <= 0
+        ? 'Nothing spent yet'
+        : [
+            '${rupees(total)} spent',
+            if (people > 1) '${rupees(total / people)} each',
+          ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              line,
+              key: const ValueKey('home_trip_spent'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.meta.copyWith(
+                color: t.labelSecondary,
+                fontSize: 14,
+              ),
+            ),
+          ),
+          AscentSmallButton.ghost(
+            key: const ValueKey('home_travel_bill'),
+            label: 'Add a spend',
+            glyph: AscentGlyph.money,
+            onPressed: onAdd,
+          ),
         ],
       ),
     );
