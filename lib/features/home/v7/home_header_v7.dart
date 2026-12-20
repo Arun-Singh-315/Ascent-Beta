@@ -35,68 +35,58 @@ class HomeMasthead extends ConsumerWidget {
     final big = first.isEmpty
         ? 'Your day'
         : '${first[0].toUpperCase()}${first.substring(1)}';
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        4,
-        MediaQuery.paddingOf(context).top + 44,
-        4,
-        0,
-      ),
-      child: Column(
-        key: const ValueKey('home_masthead'),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // The date is the way into the calendar: tap for Your days.
-              Expanded(
-                flex: 3,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: const TourTarget(id: 'home_date', child: _DateChip()),
+    return Column(
+      key: const ValueKey('home_masthead'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            // The date is the way into the calendar: tap for Your days.
+            Expanded(
+              flex: 3,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: const TourTarget(id: 'home_date', child: _DateChip()),
+              ),
+            ),
+            const _ThemeToggle(),
+            const SizedBox(width: 6),
+            _Avatar(initial: first.isEmpty ? null : first[0].toUpperCase()),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                // A line that comes and goes, then your name, large.
+                child: Column(
+                  key: const ValueKey('home_headline'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _HeaderLines(
+                      lines: mastheadLines(
+                        now,
+                        period: period,
+                        streak:
+                            ref.watch(currentStreakStreamProvider).value ?? 0,
+                      ),
+                    ),
+                    Text(
+                      big,
+                      style: AscentTextStyles.greeting.copyWith(color: t.label),
+                    ),
+                  ],
                 ),
               ),
-              const _ThemeToggle(),
-              const SizedBox(width: 6),
-              _Avatar(initial: first.isEmpty ? null : first[0].toUpperCase()),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  // A line that comes and goes, then your name, large.
-                  child: Column(
-                    key: const ValueKey('home_headline'),
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _HeaderLines(
-                        lines: mastheadLines(
-                          now,
-                          period: period,
-                          streak:
-                              ref.watch(currentStreakStreamProvider).value ?? 0,
-                        ),
-                      ),
-                      Text(
-                        big,
-                        style: AscentTextStyles.greeting.copyWith(
-                          color: t.label,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // The weather sits with the hello, where it has room.
-              const _WeatherWord(),
-            ],
-          ),
-        ],
-      ),
+            ),
+            // The weather sits with the hello, where it has room.
+            const _WeatherWord(),
+          ],
+        ),
+      ],
     );
   }
 }

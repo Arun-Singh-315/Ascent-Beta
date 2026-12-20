@@ -335,14 +335,14 @@ abstract final class CalmBluePalette {
   // Text on the blue card: blue-tinted whites (≥ 4.5:1 on both blues).
   static const onTopLabelSecondary = Color(0xFFDCE5F3);
   static const onTopLabelTertiary = Color(0xFFCCD8EE);
-  // The faint peak drawn into the card.
-  static const onTopMark = Color(0x14FFFFFF);
-  // On the top card: see-through whites, never grey blocks.
-  static const onTopFill = Color(0x14FFFFFF);
-  static const onTopFillStrong = Color(0x22FFFFFF);
-  static const onTopLine = Color(0x2EFFFFFF);
-  static const onTopLineFaint = Color(0x1AFFFFFF);
   static const cardTop = Color(0xFFFFFFFF);
+  // Cards shade softly downwards (Arun, 20 Dec 2026: "shades in cards and
+  // border"); the top card a little deeper, with a cooler edge.
+  static const cardShade = Color(0xFFF6F8FC);
+  static const leadCardShade = Color(0xFFEDF2F9);
+  static const leadCardEdge = Color(0xFFC5D1E0);
+  static const darkLeadCardTop = Color(0xFF232A35);
+  static const darkLeadCardEdge = Color(0xFF384252);
   static const darkCardTop = Color(0xFF1D2128);
   static const darkCardBottom = Color(0xFF181B21);
   static const darkCardEdge = Color(0xFF2B3038);

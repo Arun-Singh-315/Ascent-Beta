@@ -1,3 +1,4 @@
+import 'package:ascent/features/money/money_leaving.dart';
 import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/features/feature_registry.dart';
@@ -40,6 +41,7 @@ void main() {
     double scale = 1,
     List<Medicine> meds = const [],
     List<MedicineLog> doses = const [],
+    List<Leaving> leaving = const [],
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -48,6 +50,7 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          leavingNowProvider.overrideWithValue(leaving),
           unlockedFeaturesProvider.overrideWith(_AllUnlocked.new),
           studyStreakProvider.overrideWith(_Streak.new),
           todayWaterMlStreamProvider.overrideWith(
@@ -187,6 +190,41 @@ void main() {
         .widgetList<RichText>(find.byType(RichText))
         .map((r) => r.text.toPlainText());
     expect(texts.where((t) => t.startsWith('–')), isEmpty);
+  });
+
+  testWidgets('money: what leaves next, red when it is close', (tester) async {
+    final now = DateTime.now();
+    await pump(
+      tester,
+      leaving: [
+        Leaving(
+          key: 'netflix',
+          name: 'Netflix',
+          on: DateTime(now.year, now.month, now.day + 1),
+          kind: LeaveKind.subscription,
+          amountMinor: 79900,
+        ),
+        Leaving(
+          key: 'spotify',
+          name: 'Spotify',
+          on: DateTime(now.year, now.month, now.day + 5),
+          kind: LeaveKind.subscription,
+          amountMinor: 11900,
+        ),
+      ],
+    );
+    await pick(tester, 'money');
+    expect(find.byKey(const ValueKey('home_money_leaving')), findsOneWidget);
+    expect(find.text('Leaving soon'), findsOneWidget);
+    expect(find.textContaining('Netflix'), findsOneWidget);
+    expect(find.textContaining('Tomorrow'), findsOneWidget);
+    expect(find.textContaining('in 30 days'), findsOneWidget);
+  });
+
+  testWidgets('money: nothing leaving, no line', (tester) async {
+    await pump(tester);
+    await pick(tester, 'money');
+    expect(find.byKey(const ValueKey('home_money_leaving')), findsNothing);
   });
 
   testWidgets('Life holds no promise; that has its own section', (

@@ -16,6 +16,12 @@ BoxDecoration homeTopCardDecoration(BuildContext context) => LookScope.of(
   context,
 ).heroCard(dark: Theme.of(context).brightness == Brightness.dark);
 
+/// Home's top card (the date, hello, Now and the numbers): plain and
+/// shaded, never blue.
+BoxDecoration homeLeadCardDecoration(BuildContext context) => LookScope.of(
+  context,
+).leadCard(dark: Theme.of(context).brightness == Brightness.dark);
+
 /// Every other Home section: a white card by day (graphite at night),
 /// drawn from the chosen [LookRecipe].
 BoxDecoration homeCardDecoration(BuildContext context) => LookScope.of(

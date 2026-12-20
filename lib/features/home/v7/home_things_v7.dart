@@ -29,7 +29,8 @@ import '../widgets/activity_composer.dart';
 import 'home_empty.dart';
 import 'home_region.dart';
 
-/// Home's Things: today in at most four rows (overdue first, in red), a
+/// Home's Things: today in at most four rows, then one folded "3 from
+/// earlier days" line that opens the leftovers on a tap (newest first), a
 /// "See all" into Things, and a quick add. Hold a row to throw it to an
 /// action, or let go to select several and finish, move, combine or delete
 /// them together.
@@ -42,6 +43,9 @@ class HomeThingsSection extends ConsumerStatefulWidget {
 
 class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
   bool _selecting = false;
+
+  /// The "from earlier days" fold is open.
+  bool _earlier = false;
   final _picked = <String>{};
 
   /// Long-press starts selecting with that row picked.
@@ -250,10 +254,20 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
     final tk = context.tokens;
     final items = ref.watch(todayActivitiesProvider).value ?? const [];
     final today = buildHomeThingsToday(items);
-    final left = [...today.overdue, ...today.left];
+    // Today first; what is left from earlier days stays folded in one line.
+    final left = today.left;
     final shown = left.take(_cap).toList();
     final more = left.length - shown.length;
-    final picked = _pickedItems(shown);
+    final old = [...today.overdue]
+      ..sort(
+        (a, b) => (b.plannedDate ?? DateTime(0)).compareTo(
+          a.plannedDate ?? DateTime(0),
+        ),
+      );
+    final oldShown = _earlier
+        ? old.take(_cap).toList()
+        : const <TodayActivityItem>[];
+    final picked = _pickedItems([...shown, ...oldShown]);
 
     final Widget body;
     if (left.isEmpty) {
@@ -316,31 +330,74 @@ class _HomeThingsSectionState extends ConsumerState<HomeThingsSection> {
                     onPressed: () => context.open('/things'),
                   ),
           ),
-          if (today.movableOverdue.isNotEmpty && !_selecting)
+          const SizedBox(height: 6),
+          body,
+          if (old.isNotEmpty) ...[
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: 6),
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      '${today.overdue.length} from earlier',
-                      key: const ValueKey('home_things_overdue'),
-                      style: AscentTextStyles.meta.copyWith(
-                        color: tk.danger,
-                        fontWeight: FontWeight.w600,
+                    child: Semantics(
+                      button: true,
+                      label: _earlier
+                          ? 'Hide the ${old.length} from earlier days'
+                          : 'Show the ${old.length} from earlier days',
+                      excludeSemantics: true,
+                      child: InkWell(
+                        key: const ValueKey('home_things_overdue'),
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setState(() => _earlier = !_earlier),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  '${old.length} from earlier days',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: tk.labelSecondary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                _earlier
+                                    ? AppIcons.expandLess
+                                    : AppIcons.expandMore,
+                                size: 18,
+                                color: tk.labelTertiary,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  AscentSmallButton.ghost(
-                    key: const ValueKey('home_things_move_overdue'),
-                    label: 'Move to today',
-                    onPressed: () => _moveOverdue(today),
-                  ),
+                  if (today.movableOverdue.isNotEmpty && !_selecting)
+                    AscentSmallButton.ghost(
+                      key: const ValueKey('home_things_move_overdue'),
+                      label: 'Move to today',
+                      onPressed: () => _moveOverdue(today),
+                    ),
                 ],
               ),
             ),
-          const SizedBox(height: 6),
-          body,
+            if (_earlier) ...[
+              for (final a in oldShown) _row(a),
+              if (old.length > oldShown.length)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AscentSmallButton.ghost(
+                    key: const ValueKey('home_things_earlier_more'),
+                    label: '${old.length - oldShown.length} more in Things',
+                    onPressed: () => context.open('/things'),
+                  ),
+                ),
+            ],
+          ],
           if (_selecting)
             Container(
               key: const ValueKey('home_things_select_bar'),

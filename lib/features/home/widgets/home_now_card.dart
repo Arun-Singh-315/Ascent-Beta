@@ -206,16 +206,34 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
       ),
     );
     final plan = _OnNavy(onNavy: widget.onNavy, child: const HomePlanStrip());
+    // What is left from earlier days waits in one line; today keeps the card.
+    final earlier = focus.earlier == 0 || focus.kind == NowFocusKind.session
+        ? null
+        : _OnNavy(
+            onNavy: widget.onNavy,
+            child: _EarlierLine(
+              count: focus.earlier,
+              onTap: () => context.push(
+                activities.any(
+                      (a) =>
+                          a.isOverdue && a.status != TodayActivityStatus.done,
+                    )
+                    ? '/things'
+                    : '/reminders',
+              ),
+            ),
+          );
     if (widget.onNavy) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [body, under, plan],
+        children: [body, ?earlier, under, plan],
       );
     }
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         body,
+        ?earlier,
         under,
         plan,
         const SizedBox(height: 10),
@@ -1110,6 +1128,60 @@ String planStripLabel(LivePlan plan, DateTime now) =>
     '${planStripLine(plan, now)} Open the plan.';
 
 /// Marks Now content that sits on the navy summary card.
+/// "3 from earlier days · See them": everything left over from before today,
+/// folded into one quiet line under the Now card.
+class _EarlierLine extends StatelessWidget {
+  const _EarlierLine({required this.count, required this.onTap});
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final navy = _OnNavy.of(context);
+    final quiet = navy ? CalmBluePalette.summaryMuted : t.labelTertiary;
+    final ink = navy ? CalmBluePalette.summaryInk : t.label;
+    return Semantics(
+      button: true,
+      label: '$count from earlier days. See them',
+      excludeSemantics: true,
+      child: InkWell(
+        key: const ValueKey('home_now_earlier'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: quiet),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '$count from earlier days',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.meta.copyWith(color: quiet),
+                ),
+              ),
+              Text(
+                'See them',
+                style: AscentTextStyles.meta.copyWith(
+                  color: ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _OnNavy extends InheritedWidget {
   const _OnNavy({required this.onNavy, required super.child});
   final bool onNavy;

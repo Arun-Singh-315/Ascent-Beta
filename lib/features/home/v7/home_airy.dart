@@ -1,7 +1,6 @@
 import '../../../core/services/haptics.dart';
 
 import 'package:flutter/material.dart';
-import '../../../app/theme/app_theme.dart';
 import 'home_region.dart';
 import '../../rituals/home_ritual_row.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
@@ -179,89 +178,27 @@ class _AppIcon extends StatelessWidget {
   }
 }
 
-/// The top card of Home (the user's call, Dec 2026): what to do now with
-/// its one main button, any rituals, then three numbers (left today,
-/// water, spent) that each open their screen. The hello and your name sit
-/// above it, under the date.
-/// The logo's sunrise peak, drawn faintly into the top card's corner:
-/// two ridge lines and the sun behind the summit. Matte, no glow.
-class _PeakMark extends CustomPainter {
-  const _PeakMark();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Kept to the top-right corner, above the first line of buttons.
-    final r = size.width, top = 0.0;
-    final line = Paint()
-      ..color = CalmBluePalette.onTopMark
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..strokeJoin = StrokeJoin.round;
-    // Sun behind the summit.
-    canvas.drawCircle(Offset(r - 52, top + 30), 16, line);
-    // The peak, then a lower ridge in front, running off the edge.
-    canvas.drawPath(
-      Path()
-        ..moveTo(r - 130, top + 74)
-        ..lineTo(r - 52, top + 18)
-        ..lineTo(r + 8, top + 58),
-      line,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(r - 96, top + 74)
-        ..lineTo(r - 64, top + 52)
-        ..lineTo(r - 40, top + 64)
-        ..lineTo(r + 8, top + 36),
-      line,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_PeakMark old) => false;
-}
-
+/// The top card of Home: one big card that holds the whole top of the
+/// page. The date, hello and your name, then what to do now with its one
+/// main button, any rituals, then three numbers (left today, water, spent)
+/// that each open their screen. Parts are split by thin lines only, on the
+/// same calm card as every Home section (Arun's call, 20 Dec 2026: no blue
+/// card).
 class HomeNowPanel extends StatelessWidget {
-  const HomeNowPanel({super.key});
+  const HomeNowPanel({super.key, this.header});
 
-  /// By day the card is dark, so what sits on it takes the night colours
-  /// with see-through whites for anything boxed.
-  static final _onDark = () {
-    final night = AscentTheme.dark();
-    return night.copyWith(
-      extensions: [
-        for (final e in night.extensions.values)
-          if (e is AscentTokens)
-            e.copyWith(
-              surface: CalmBluePalette.onTopFill,
-              raised: CalmBluePalette.onTopFill,
-              recessed: CalmBluePalette.onTopFillStrong,
-              separator: CalmBluePalette.onTopLine,
-              line: CalmBluePalette.onTopLine,
-              lineFaint: CalmBluePalette.onTopLineFaint,
-              labelSecondary: CalmBluePalette.onTopLabelSecondary,
-              labelTertiary: CalmBluePalette.onTopLabelTertiary,
-            )
-          else
-            e,
-      ],
-    );
-  }();
+  /// The date row and hello, drawn at the top of the card.
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) {
-    final body = Builder(builder: _body);
     return Container(
       key: const ValueKey('home_now_panel'),
-      decoration: homeTopCardDecoration(context),
+      decoration: homeLeadCardDecoration(context),
       clipBehavior: Clip.antiAlias,
-      child: CustomPaint(
-        painter: const _PeakMark(),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
-          // Blue day and night, so it always reads in the blue card's colours.
-          child: Theme(data: _onDark, child: body),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+        child: Builder(builder: _body),
       ),
     );
   }
@@ -271,6 +208,12 @@ class HomeNowPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (header case final header?) ...[
+          header,
+          const SizedBox(height: 14),
+          Divider(height: 1, thickness: 1, color: t.separator),
+          const SizedBox(height: 14),
+        ],
         const HomeNowCard(bare: true),
         const HomeRitualRow(),
         const SizedBox(height: 12),
