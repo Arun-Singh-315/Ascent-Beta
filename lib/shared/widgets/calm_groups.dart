@@ -15,7 +15,8 @@ import 'ascent_card.dart';
 class CalmSummary extends StatelessWidget {
   const CalmSummary({
     super.key,
-    required this.numbers,
+    this.numbers = const [],
+    this.sentence,
     this.actionKey,
     this.actionLabel,
     this.onAction,
@@ -23,6 +24,10 @@ class CalmSummary extends StatelessWidget {
 
   /// (value, what it counts), at most three.
   final List<(String, String)> numbers;
+
+  /// Said in words instead of [numbers] ("You take 3 medicines. Nothing
+  /// is running low.").
+  final String? sentence;
   final Key? actionKey;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -36,39 +41,45 @@ class CalmSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final (value, label) in numbers)
-                Expanded(
-                  child: Semantics(
-                    label: '$label: $value',
-                    excludeSemantics: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            value,
-                            maxLines: 1,
-                            style: AscentTextStyles.tabular(
-                              AscentTextStyles.bigNumber,
-                            ).copyWith(color: t.label),
+          if (sentence != null)
+            Text(
+              sentence!,
+              style: AscentTextStyles.row.copyWith(color: t.label),
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (value, label) in numbers)
+                  Expanded(
+                    child: Semantics(
+                      label: '$label: $value',
+                      excludeSemantics: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              value,
+                              maxLines: 1,
+                              style: AscentTextStyles.tabular(
+                                AscentTextStyles.bigNumber,
+                              ).copyWith(color: t.label),
+                            ),
                           ),
-                        ),
-                        Text(
-                          label,
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.labelSecondary,
+                          Text(
+                            label,
+                            style: AscentTextStyles.meta.copyWith(
+                              color: t.labelSecondary,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
           if (actionLabel != null) ...[
             const SizedBox(height: AppSpace.s12),
             AscentButton.primary(

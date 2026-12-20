@@ -6,6 +6,7 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **20 Dec — Medicine says it in words.** Arun found the medicine screens and icons complex. Today opens on one friendly line with the next dose; doses show a clear Take button and the time until they're due; the Medicines tab is a sentence, and its filters show only for 6 or more medicines.
 - **20 Dec — Notifications talk like a buddy.** Arun: reminders should "be like buddy to me". The words now sound like a friend keeping track ("Time for Iron, 1 tablet", "Did you take Iron?", "All good with you?") while still giving the facts. This replaces the "no pep talk, facts only" tone of 15 Dec; still short, no emoji.
 - **20 Dec — Money opens on what's leaving, and trips stop taking home payments.** After a real trip Arun said showing only transactions "doesn't add"; he wants subscriptions, SIPs and what will be deducted, with reminders and the real choices (pay, stop). **Leaving soon** now leads Money and replaces Coming up. Trips no longer offer subscriptions, bills, rent, investments, repeating payments or shops you paid twice in the 90 days before.
 - **17 Dec — Something finished lands on a "done" page.** Arun: "when something end bring to screen ok here all trips". Planning, the last check, settling up and the report card end on one page with what's next and every trip, instead of dropping back into the pages that led there.

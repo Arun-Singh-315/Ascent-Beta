@@ -5,6 +5,7 @@ import 'package:ascent/core/medicine/medicine_service.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/features/medicine/medicine_screen.dart';
+import 'package:ascent/features/medicine/medicine_today.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -116,12 +117,21 @@ void main() {
     expect(hasEnded(m(days: 5), DateTime(2026, 12, 6)), isTrue);
   });
 
-  testWidgets('three numbers, one action and filters', (t) async {
+  testWidgets('one sentence, one action, filters for a long list', (t) async {
     final db = await open(t, (s) async {
       await add(s, 'Iron', stock: 2);
       await add(s, 'Vitamin D3', every: 7, ago: 1);
       await add(s, 'Old one', days: 3, ago: 40);
+      for (final n in ['Zinc', 'B12', 'Calcium']) {
+        await add(s, n, every: 7, ago: 1);
+      }
     });
+    expect(
+      find.textContaining('You take 5 medicines.'),
+      findsOneWidget,
+      reason: 'the ended one is not counted',
+    );
+    expect(find.textContaining('Iron runs out'), findsOneWidget);
     expect(find.text('Iron'), findsOneWidget);
     expect(find.text('Old one'), findsNothing, reason: 'ended starts folded');
     await t.tap(key('medicine_show_today'));
@@ -221,4 +231,20 @@ void main() {
       await close(t, db);
     });
   }
+
+  test('medicine words: time until, and the shelf in a sentence', () {
+    final now = DateTime(2026, 12, 20, 18, 10);
+    expect(doseIn('18:30', now), 'in 20 min');
+    expect(doseIn('19:30', now), 'in 1 h 20 min');
+    expect(doseIn('21:30', now), 'in 3 h');
+    expect(doseIn('08:00', now), 'now');
+    expect(
+      shelfLine(taking: 1, left: 0, low: const []),
+      'You take 1 medicine. Nothing is running low.',
+    );
+    expect(
+      shelfLine(taking: 3, left: 2, low: const [('Iron', 1)]),
+      'You take 3 medicines. 2 doses left today. Iron runs out tomorrow.',
+    );
+  });
 }
