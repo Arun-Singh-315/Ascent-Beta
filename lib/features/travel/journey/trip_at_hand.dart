@@ -38,11 +38,33 @@ class TripAtHand extends ConsumerWidget {
         when start == null || start.isAfter(now.add(Duration(days: n)))) {
       return const SizedBox.shrink();
     }
+    return TripCard(
+      t,
+      key: const ValueKey('trip_at_hand'),
+      onTap: () => context.open('/travel'),
+    );
+  }
+}
+
+/// One trip in a card: its photo, when it is and what it needs next.
+class TripCard extends ConsumerWidget {
+  const TripCard(
+    this.trip, {
+    super.key,
+    required this.onTap,
+    this.tone = TravelTone.honey,
+  });
+  final TripView trip;
+  final VoidCallback onTap;
+  final TravelTone tone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = trip, now = DateTime.now();
     final j = ref.watch(tripJourneyProvider(t.id));
     return TravelNote(
-      key: const ValueKey('trip_at_hand'),
-      tone: TravelTone.honey,
-      onTap: () => context.open('/travel'),
+      tone: tone,
+      onTap: onTap,
       child: Row(
         children: [
           PhotoThumb(j?.plan?.row.photo, size: 54),
@@ -59,7 +81,7 @@ class TripAtHand extends ConsumerWidget {
                       : tripNextLine(j),
                   style: travelSmall(
                     context,
-                  ).copyWith(color: TravelTone.honey.of(context).$2),
+                  ).copyWith(color: tone.of(context).$2),
                 ),
               ],
             ),

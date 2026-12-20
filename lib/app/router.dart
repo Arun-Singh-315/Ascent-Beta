@@ -54,6 +54,7 @@ import '../features/travel/booking/add_booking_screen.dart';
 import '../features/travel/booking/booking_screen.dart';
 import '../features/travel/booking/bookings_screen.dart';
 import '../features/travel/booking/nearby_screen.dart';
+import '../features/travel/journey/trip_done.dart';
 import '../features/travel/journey/trip_guide.dart';
 import '../features/travel/journey/trip_journey.dart' show TripStep;
 import '../features/travel/plan/cover_screen.dart';
@@ -458,6 +459,10 @@ final ascentRouter = GoRouter(
             id: id,
             saved: TripStep.values.asNameMap()[q['saved']],
             all: q['all'] == '1',
+          ),
+          'done' => TripDoneScreen(
+            id: id,
+            what: TripDone.values.asNameMap()[q['what']] ?? TripDone.planned,
           ),
           'way' => WayScreen(id: id, back: q['back'] == '1'),
           'stay' => StayScreen(id: id),

@@ -11,11 +11,15 @@ import 'package:ascent/core/travel/trip_facts.dart';
 import 'package:ascent/core/travel/trip_plan_service.dart';
 import 'package:ascent/core/travel/trip_ready.dart';
 import 'package:ascent/features/travel/booking/bookings_screen.dart';
+import 'package:ascent/features/travel/journey/trip_done.dart';
 import 'package:ascent/features/travel/journey/trip_guide.dart';
+import 'package:ascent/features/travel/ready/lists_screen.dart';
+import 'package:ascent/features/travel/story/story_screens.dart';
 import 'package:ascent/features/travel/journey/trip_journey.dart';
 import 'package:ascent/features/travel/plan/plan_look.dart' show planDay;
 import 'package:ascent/features/travel/plan/plan_steps.dart';
 import 'package:ascent/features/travel/travel_screen.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/features/travel/trip_screen.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -326,6 +330,26 @@ void main() {
       router = GoRouter(
         routes: [
           GoRoute(path: '/', builder: (_, _) => const Scaffold()),
+          GoRoute(
+            path: '/home',
+            builder: (_, _) => const Scaffold(body: Text('Home tab')),
+          ),
+          GoRoute(
+            path: '/travel/plan/done',
+            builder: (_, s) => TripDoneScreen(
+              id: s.uri.queryParameters['id']!,
+              what: TripDone.values.byName(s.uri.queryParameters['what']!),
+            ),
+          ),
+          GoRoute(
+            path: '/travel/plan/check',
+            builder: (_, s) =>
+                LastCheckScreen(id: s.uri.queryParameters['id']!),
+          ),
+          GoRoute(
+            path: '/travel/plan/story',
+            builder: (_, s) => StoryScreen(id: s.uri.queryParameters['id']!),
+          ),
           GoRoute(path: '/travel', builder: (_, _) => const TravelScreen()),
           GoRoute(
             path: '/travel/trip',
@@ -383,6 +407,8 @@ void main() {
     }
 
     Future<void> close(WidgetTester t) async {
+      // Reads still under way would keep the database from closing.
+      await flush(t);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 10));
     }
@@ -478,7 +504,55 @@ void main() {
       expect(find.byKey(const ValueKey('trip_ready')), findsOneWidget);
       expect(find.textContaining('1 thing still open'), findsOneWidget);
       await tap(t, 'ready_done');
+      // It ends on a page that says so, with every trip; nothing behind it
+      // asks again.
       expect(find.byType(TripGuideScreen), findsNothing);
+      expect(find.text('Amarkantak is saved'), findsOneWidget);
+      expect(find.text('All your trips'), findsOneWidget);
+      expect(find.byKey(ValueKey('done_trip_$id')), findsOneWidget);
+      expect(find.byIcon(AppIcons.arrowBack), findsNothing);
+      await t.binding.handlePopRoute();
+      await flush(t);
+      expect(find.text('Home tab'), findsOneWidget);
+      await close(t);
+    });
+
+    testWidgets('the check and the report end there too', (t) async {
+      final (ahead, over) = (await t.runAsync(() async {
+        final a = await make(), b = await make(inDays: -5);
+        await plans.travel.endTrip(b);
+        return (a, b);
+      }))!;
+      await open(t, '/travel/plan/check?id=$ahead');
+      for (var i = 0; i < 40; i++) {
+        if (find.byKey(const ValueKey('check_finish')).evaluate().isNotEmpty) {
+          break;
+        }
+        await t.tap(find.text('Yes, done'));
+        await flush(t);
+      }
+      await tap(t, 'check_finish');
+      expect(find.text('Your check is done'), findsOneWidget);
+      router.push('/travel/plan/story?id=$over');
+      await flush(t);
+      await t.tap(find.byKey(const ValueKey('story_done')));
+      await flush(t);
+      expect(find.text('Amarkantak is finished'), findsOneWidget);
+      await tap(t, 'done_home');
+      expect(find.text('Home tab'), findsOneWidget);
+      await close(t);
+    });
+
+    testWidgets('Back from Travel goes Home when nothing is behind it', (
+      t,
+    ) async {
+      await t.runAsync(make);
+      await open(t, '/travel');
+      router.go('/travel');
+      await flush(t);
+      await t.tap(find.byIcon(AppIcons.arrowBack).first);
+      await flush(t);
+      expect(find.text('Home tab'), findsOneWidget);
       await close(t);
     });
 
@@ -529,6 +603,8 @@ void main() {
           '/travel/plan/guide?id=${ids[0]}&saved=where',
           '/travel/plan/guide?id=${ids[0]}&all=1',
           '/travel/plan/guide?id=${ids[1]}&all=1',
+          for (final x in TripDone.values)
+            '/travel/plan/done?id=${ids[0]}&what=${x.name}',
         ]) {
           await open(t, to, dark: dark, scale: 2, size: const Size(320, 640));
           final page = find.byType(Scrollable).first;

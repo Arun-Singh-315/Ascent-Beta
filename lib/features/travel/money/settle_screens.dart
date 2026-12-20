@@ -24,6 +24,7 @@ import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../booking/travel_look.dart';
+import '../journey/trip_done.dart';
 import '../travel_ui.dart';
 import '../trip_builder.dart';
 
@@ -70,9 +71,20 @@ class SettleScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (todo.isEmpty) ...[
+              TravelButton(
+                'Done',
+                key: const ValueKey('settle_done'),
+                onTap: () => openTripDone(context, t.id, TripDone.settled),
+              ),
+              const SizedBox(height: 8),
+            ],
             TravelButton(
               'Send everyone their bill',
               key: const ValueKey('settle_send'),
+              look: todo.isEmpty
+                  ? TravelButtonLook.honey
+                  : TravelButtonLook.leaf,
               onTap: () => context.open('/travel/plan/bills?id=${t.id}'),
             ),
             if (todo.isNotEmpty) ...[

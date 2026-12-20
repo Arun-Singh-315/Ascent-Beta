@@ -12,6 +12,7 @@ import '../../../core/travel/trip_ready.dart';
 import '../../../core/travel/trip_share.dart';
 import '../../../shared/share/share_out.dart';
 import '../booking/travel_look.dart';
+import '../journey/trip_done.dart';
 import '../plan/plan_look.dart';
 import '../plan/plan_steps.dart';
 import '../plan/search_screen.dart' show PlaceBox;
@@ -306,7 +307,7 @@ class _LastCheckScreenState extends ConsumerState<LastCheckScreen> {
               look: _later.isEmpty
                   ? TravelButtonLook.photo
                   : TravelButtonLook.honey,
-              onTap: () => Navigator.of(context).maybePop(),
+              onTap: () => openTripDone(context, p.id, TripDone.packed),
             ),
           ],
         );

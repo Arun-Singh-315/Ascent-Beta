@@ -17,6 +17,8 @@ import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import 'booking_words.dart';
+import '../journey/trip_journey.dart' show TripStep;
+import '../journey/trip_overview.dart' show openGuide;
 import 'travel_look.dart';
 
 /// Opens a Maps search; says so when nothing on the phone can.
@@ -163,6 +165,8 @@ class BookingsScreen extends ConsumerWidget {
           final c = a.$1.compareTo(b.$1);
           return c != 0 ? c : a.$2.compareTo(b.$2);
         });
+    // A trip that just built itself goes on to its next question.
+    final next = built && list.isNotEmpty;
     final words = list.isEmpty
         ? 'Hand over a ticket and it all lines up here.'
         : [
@@ -171,9 +175,7 @@ class BookingsScreen extends ConsumerWidget {
               '${gaps.length} ${gaps.length == 1 ? 'gap' : 'gaps'} to fill',
           ].join(', ');
     return TravelPage(
-      title: built && list.isNotEmpty
-          ? 'Your trip built itself'
-          : 'Everything you’ve booked',
+      title: next ? 'Your trip built itself' : 'Everything you’ve booked',
       lead: built ? words : '$words. Opens with no signal.',
       actions: [
         if (trip != null)
@@ -201,10 +203,22 @@ class BookingsScreen extends ConsumerWidget {
         TravelButton(
           'Add a booking',
           key: const ValueKey('add_booking'),
-          look: stay == null ? TravelButtonLook.leaf : TravelButtonLook.honey,
+          look: stay == null && !next
+              ? TravelButtonLook.leaf
+              : TravelButtonLook.honey,
           onTap: () => context.open('/travel/add-booking?trip=$tripId'),
         ),
-        if (stay != null)
+        if (next)
+          TravelButton(
+            'What’s next',
+            key: const ValueKey('built_next'),
+            onTap: () => openGuide(
+              context,
+              tripId,
+              list.any((b) => b.kind.moves) ? TripStep.way : TripStep.stay,
+            ),
+          )
+        else if (stay != null)
           TravelButton(
             'What’s nearby',
             key: const ValueKey('open_nearby'),

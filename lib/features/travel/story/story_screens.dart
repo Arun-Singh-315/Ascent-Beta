@@ -23,6 +23,7 @@ import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../booking/travel_look.dart';
+import '../journey/trip_done.dart';
 import '../live/trail_map.dart';
 import '../plan/plan_look.dart';
 import '../travel_ui.dart';
@@ -214,25 +215,43 @@ class _StoryScreenState extends ConsumerState<StoryScreen> {
           if (t.people.length > 1)
             'with ${t.people.where((p) => !p.isMe).map((p) => p.name).join(', ')}',
         ].join(', '),
-        footer: TravelButtons([
-          TravelButton(
-            'Share',
-            key: const ValueKey('summary_share'),
-            icon: AppIcons.iosShare,
-            look: TravelButtonLook.honey,
-            onTap: () => showShareMenu(
-              context,
-              tripSummaryText(t, me: ref.read(myNameProvider).value ?? 'me'),
-              title: 'Share trip',
+        footer: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TravelButtons([
+              TravelButton(
+                'Share',
+                key: const ValueKey('summary_share'),
+                icon: AppIcons.iosShare,
+                look: TravelButtonLook.honey,
+                onTap: () => showShareMenu(
+                  context,
+                  tripSummaryText(
+                    t,
+                    me: ref.read(myNameProvider).value ?? 'me',
+                  ),
+                  title: 'Share trip',
+                ),
+              ),
+              TravelButton(
+                'Keep as PDF',
+                key: const ValueKey('story_pdf'),
+                look: TravelButtonLook.honey,
+                busy: _busy,
+                onTap: () => _pdf(t, lines, photos, verdict),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            TravelButton(
+              'Done',
+              key: const ValueKey('story_done'),
+              onTap: () => t.ended
+                  ? openTripDone(context, t.id, TripDone.closed)
+                  : Navigator.of(context).maybePop(),
             ),
-          ),
-          TravelButton(
-            'Keep as PDF',
-            key: const ValueKey('story_pdf'),
-            busy: _busy,
-            onTap: () => _pdf(t, lines, photos, verdict),
-          ),
-        ]),
+          ],
+        ),
         children: [
           SizedBox(
             height: 248,

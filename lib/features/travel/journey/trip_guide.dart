@@ -16,6 +16,7 @@ import '../../../shared/widgets/schedule_picker.dart';
 import '../booking/travel_look.dart';
 import '../plan/plan_look.dart';
 import '../plan/search_screen.dart' show PlaceBox;
+import 'trip_done.dart';
 import 'trip_journey.dart';
 import 'trip_overview.dart';
 
@@ -47,7 +48,7 @@ const _asked = [TripStep.where, TripStep.way, TripStep.stay, TripStep.see];
 
 class _TripGuideScreenState extends ConsumerState<TripGuideScreen> {
   late TripStep? _saved = widget.saved;
-  bool _left = false, _finishing = false;
+  bool _finishing = false;
   final _scroll = ScrollController();
 
   @override
@@ -103,10 +104,7 @@ class _TripGuideScreenState extends ConsumerState<TripGuideScreen> {
     );
     _finishing = false;
     if (done != true || !mounted) return;
-    setState(() => _left = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Navigator.of(context).maybePop();
-    });
+    openTripDone(context, widget.id, TripDone.planned);
   }
 
   @override
@@ -120,7 +118,7 @@ class _TripGuideScreenState extends ConsumerState<TripGuideScreen> {
     final ahead =
         !const [TripNeed.live, TripNeed.end].contains(j.need) && !j.trip.ended;
     return PopScope(
-      canPop: _left || widget.all || !ahead,
+      canPop: widget.all || !ahead,
       onPopInvokedWithResult: (went, _) {
         if (!went) _finish(j);
       },
@@ -269,7 +267,7 @@ class _WholeTrip extends ConsumerWidget {
             onTap: () => context.open('/travel/plan/share?id=$id'),
           ),
         TravelButton(
-          onDone == null ? 'Back' : 'All done',
+          onDone == null ? 'Done' : 'All done',
           key: const ValueKey('whole_done'),
           onTap: onDone ?? () => Navigator.of(context).maybePop(),
         ),

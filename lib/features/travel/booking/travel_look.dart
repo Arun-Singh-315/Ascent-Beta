@@ -66,6 +66,7 @@ class TravelPage extends StatelessWidget {
     this.footer,
     this.actions = const [],
     this.onBack,
+    this.back = true,
     this.controller,
   });
   final String? title, lead;
@@ -73,6 +74,9 @@ class TravelPage extends StatelessWidget {
   final Widget? footer;
   final List<Widget> actions;
   final VoidCallback? onBack;
+
+  /// Off where something has ended and its buttons say where to go.
+  final bool back;
   final ScrollController? controller;
 
   @override
@@ -85,20 +89,23 @@ class TravelPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
-                child: Row(
-                  children: [
-                    TravelRoundButton(
-                      icon: AppIcons.arrowBack,
-                      label: 'Back',
-                      onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                    ),
-                    const Spacer(),
-                    ...actions,
-                  ],
+              if (back || actions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
+                  child: Row(
+                    children: [
+                      if (back)
+                        TravelRoundButton(
+                          icon: AppIcons.arrowBack,
+                          label: 'Back',
+                          onTap:
+                              onBack ?? () => Navigator.of(context).maybePop(),
+                        ),
+                      const Spacer(),
+                      ...actions,
+                    ],
+                  ),
                 ),
-              ),
               Expanded(
                 child: ListView(
                   controller: controller,
