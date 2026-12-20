@@ -340,17 +340,14 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
               SliverToBoxAdapter(
                 child: CalmSummary(
                   key: const ValueKey('medicine_summary'),
-                  numbers: [
-                    (
-                      '${medicines.where((m) => !hasEnded(m, now)).length}',
-                      'Taking',
-                    ),
-                    (
-                      '${logs.where((l) => !l.isTaken).length}',
-                      'Doses left today',
-                    ),
-                    ('${low.length}', 'Running low'),
-                  ],
+                  sentence: shelfLine(
+                    taking: medicines.where((m) => !hasEnded(m, now)).length,
+                    left: logs.where((l) => !l.isTaken).length,
+                    low: [
+                      for (final (m, n) in runningLow(medicines, now))
+                        (m.name, n),
+                    ],
+                  ),
                   actionKey: const ValueKey('medicine_take_due'),
                   actionLabel: due.isEmpty
                       ? null
@@ -360,28 +357,30 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                   onAction: () => _takeAll(due),
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.s12),
-                  child: Wrap(
-                    spacing: AppSpace.s8,
-                    runSpacing: AppSpace.s8,
-                    children: [
-                      for (final f in _Filter.values)
-                        AppChip(
-                          key: ValueKey('medicine_show_${f.name}'),
-                          label: f.label,
-                          height: 44,
-                          isSelected: _filter == f,
-                          onTap: () {
-                            AscentHaptics.selectionClick();
-                            setState(() => _filter = f);
-                          },
-                        ),
-                    ],
+              // Filters help only a long list.
+              if (medicines.length >= 6)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.s12),
+                    child: Wrap(
+                      spacing: AppSpace.s8,
+                      runSpacing: AppSpace.s8,
+                      children: [
+                        for (final f in _Filter.values)
+                          AppChip(
+                            key: ValueKey('medicine_show_${f.name}'),
+                            label: f.label,
+                            height: 44,
+                            isSelected: _filter == f,
+                            onTap: () {
+                              AscentHaptics.selectionClick();
+                              setState(() => _filter = f);
+                            },
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
               const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s8)),
               if (shown.isEmpty)
                 SliverToBoxAdapter(
@@ -634,6 +633,27 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     );
   }
 }
+
+/// The Medicines tab in one or two sentences: "You take 3 medicines. 2
+/// doses left today. Iron runs out in 2 days."
+String shelfLine({
+  required int taking,
+  required int left,
+  required List<(String, int)> low,
+}) => [
+  'You take $taking ${taking == 1 ? 'medicine' : 'medicines'}.',
+  if (left > 0) '$left ${left == 1 ? 'dose' : 'doses'} left today.',
+  if (low.isEmpty)
+    'Nothing is running low.'
+  else if (low.length == 1)
+    '${low.single.$1} runs out ${low.single.$2 <= 0
+        ? 'today'
+        : low.single.$2 == 1
+        ? 'tomorrow'
+        : 'in ${low.single.$2} days'}.'
+  else
+    '${low.length} are running low: ${[for (final (n, _) in low) n].join(', ')}.',
+].join(' ');
 
 /// "Morning", "Afternoon", "Evening" or "Night" for an "HH:mm" slot, so the
 /// day reads in a few calm groups instead of one card per clock time.

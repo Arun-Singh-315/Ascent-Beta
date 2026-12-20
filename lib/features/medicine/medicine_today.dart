@@ -28,6 +28,16 @@ DoseState doseState(MedicineLog log, DateTime now) {
   return diff > 60 ? DoseState.late : DoseState.due;
 }
 
+/// "in 3 h", "in 1 h 20 min", "in 20 min" until [slot] ("HH:mm"); "now"
+/// once it has come.
+String doseIn(String slot, DateTime now) {
+  final m = _minutes(slot) - (now.hour * 60 + now.minute);
+  if (m <= 0) return 'now';
+  if (m < 60) return 'in $m min';
+  final h = m ~/ 60, r = m % 60;
+  return r == 0 || h >= 3 ? 'in $h h' : 'in $h h $r min';
+}
+
 /// Doses that are due or late now (what "Take all" takes).
 List<MedicineLog> dueDoses(List<MedicineLog> logs, DateTime now) => [
   for (final l in logs)
