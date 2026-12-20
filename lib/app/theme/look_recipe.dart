@@ -34,7 +34,7 @@ enum HeroTone {
 class LookRecipe {
   const LookRecipe({
     this.radius = 22,
-    this.edge = .4,
+    this.edge = .7,
     this.shadow = .8,
     this.hero = HeroTone.steel,
   });
@@ -81,12 +81,41 @@ class LookRecipe {
     hero: hero ?? this.hero,
   );
 
-  /// A white card by day, graphite at night (no shadow there).
+  /// A white card by day, graphite at night (no shadow there), each shading
+  /// softly from top to bottom.
   BoxDecoration card({required bool dark}) => BoxDecoration(
-    color: dark ? CalmBluePalette.darkCardBottom : CalmBluePalette.cardTop,
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: dark
+          ? const [CalmBluePalette.darkCardTop, CalmBluePalette.darkCardBottom]
+          : const [CalmBluePalette.cardTop, CalmBluePalette.cardShade],
+    ),
     borderRadius: BorderRadius.circular(radius),
     border: _border(
       dark ? CalmBluePalette.darkCardEdge : CalmBluePalette.homeCardEdge,
+    ),
+    boxShadow: dark ? null : _lift,
+  );
+
+  /// Home's top card: the same calm card, a shade deeper towards its foot
+  /// and with a clearer edge, so it leads the page without colour.
+  BoxDecoration leadCard({required bool dark}) => BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: dark
+          ? const [
+              CalmBluePalette.darkLeadCardTop,
+              CalmBluePalette.darkCardBottom,
+            ]
+          : const [CalmBluePalette.cardTop, CalmBluePalette.leadCardShade],
+    ),
+    borderRadius: BorderRadius.circular(radius + 4),
+    border: Border.all(
+      color: dark
+          ? CalmBluePalette.darkLeadCardEdge
+          : CalmBluePalette.leadCardEdge,
     ),
     boxShadow: dark ? null : _lift,
   );

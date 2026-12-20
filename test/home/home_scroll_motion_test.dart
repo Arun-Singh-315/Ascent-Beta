@@ -17,9 +17,6 @@ void main() {
       expect(HomeScrollMotion.cardScale(120), closeTo(.96, 1e-9));
       expect(HomeScrollMotion.cardScale(900), closeTo(.96, 1e-9));
       expect(HomeScrollMotion.cardScale(-900), closeTo(1.03, 1e-9));
-      expect(HomeScrollMotion.greetingOpacity(0), 1);
-      expect(HomeScrollMotion.greetingOpacity(120), 0);
-      expect(HomeScrollMotion.greetingLag(900), 16);
       double bar(double y) => HomeScrollMotion.barOpacity(y, headerHeight: 500);
       expect(bar(380), 0);
       expect(bar(404), .5);
@@ -27,9 +24,7 @@ void main() {
     },
   );
 
-  testWidgets('reduce motion keeps the greeting fade and drops movement', (
-    t,
-  ) async {
+  testWidgets('reduce motion keeps the top card still', (t) async {
     final y = ValueNotifier<double>(60);
     addTearDown(y.dispose);
     await t.pumpWidget(
@@ -38,20 +33,15 @@ void main() {
         child: Directionality(
           textDirection: TextDirection.ltr,
           child: Column(
-            children: [
-              HomeGreetingMotion(offset: y, child: const Text('Hello')),
-              HomeTopCardMotion(offset: y, child: const Text('Card')),
-            ],
+            children: [HomeTopCardMotion(offset: y, child: const Text('Card'))],
           ),
         ),
       ),
     );
-    expect(_opacityOf(t, 'Hello'), .5);
     final before = t.getTopLeft(find.text('Card'));
     y.value = 120;
     await t.pump();
     expect(t.getTopLeft(find.text('Card')), before);
-    expect(_opacityOf(t, 'Hello'), 0);
   });
 
   group('sections arrive', () {

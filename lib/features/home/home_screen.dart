@@ -375,19 +375,23 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    HomeGreetingMotion(
-                                      offset: _headerOffset,
-                                      child: HomeMasthead(
-                                        name: profile?.name ?? '',
-                                      ),
+                                    // Room for the live pill above the card.
+                                    SizedBox(
+                                      height:
+                                          MediaQuery.paddingOf(context).top +
+                                          44,
                                     ),
-                                    const SizedBox(height: AppSpace.s16),
-                                    // What to do now, then the day in numbers.
+                                    // One card from the top: the hello, what
+                                    // to do now, then the day in numbers.
                                     HomeTopCardMotion(
                                       offset: _headerOffset,
-                                      child: const TourTarget(
+                                      child: TourTarget(
                                         id: 'home_summary',
-                                        child: HomeNowPanel(),
+                                        child: HomeNowPanel(
+                                          header: HomeMasthead(
+                                            name: profile?.name ?? '',
+                                          ),
+                                        ),
                                       ),
                                     ),
                                     // Your features, small, in one strip.

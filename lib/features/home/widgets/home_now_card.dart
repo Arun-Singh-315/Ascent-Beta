@@ -1128,7 +1128,7 @@ String planStripLabel(LivePlan plan, DateTime now) =>
     '${planStripLine(plan, now)} Open the plan.';
 
 /// Marks Now content that sits on the navy summary card.
-/// "3 from earlier days · Review": everything left over from before today,
+/// "3 from earlier days · See them": everything left over from before today,
 /// folded into one quiet line under the Now card.
 class _EarlierLine extends StatelessWidget {
   const _EarlierLine({required this.count, required this.onTap});
@@ -1143,7 +1143,7 @@ class _EarlierLine extends StatelessWidget {
     final ink = navy ? CalmBluePalette.summaryInk : t.label;
     return Semantics(
       button: true,
-      label: '$count from earlier days. Review',
+      label: '$count from earlier days. See them',
       excludeSemantics: true,
       child: InkWell(
         key: const ValueKey('home_now_earlier'),
@@ -1168,7 +1168,7 @@ class _EarlierLine extends StatelessWidget {
                 ),
               ),
               Text(
-                'Review',
+                'See them',
                 style: AscentTextStyles.meta.copyWith(
                   color: ink,
                   fontWeight: FontWeight.w600,
