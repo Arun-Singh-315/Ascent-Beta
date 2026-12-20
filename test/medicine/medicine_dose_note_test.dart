@@ -72,7 +72,9 @@ void main() {
     // Four medicines read as a few words, the shared note once.
     expect(find.text('Med 1 · Med 2 · Med 3 · +1'), findsOneWidget);
     expect(find.text('4 medicines · after food'), findsOneWidget);
-    expect(find.textContaining('0 of 2', findRichText: true), findsOneWidget);
+    // Midnight's doses are late by now: the line says so, like a friend.
+    expect(find.byKey(const ValueKey('medicine_summary')), findsOneWidget);
+    expect(find.textContaining('are late. Take them'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 

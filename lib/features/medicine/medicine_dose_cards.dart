@@ -8,6 +8,7 @@ import '../../core/providers/database_provider.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
 import '../../core/medicine/medicine_moments.dart';
@@ -83,6 +84,33 @@ class _MedicineDoseCardsState extends State<MedicineDoseCards> {
   void dispose() {
     _live.dispose();
     super.dispose();
+  }
+
+  /// The day in one line: "All done for today", "Time for Iron",
+  /// "Iron is late. Take it when you can", or "Next: Iron at 9:30 pm,
+  /// in 3 h".
+  String todayLine(Map<String, List<MedicineLog>> slots, DateTime now) {
+    String names(List<MedicineLog> logs) => momentSummary([
+      for (final l in logs) ?widget.byId[l.medicineId],
+    ], widget.planOf ?? (_) => null);
+    final open = [
+      for (final e in slots.entries)
+        if (!e.value.every((l) => l.isTaken)) e,
+    ];
+    if (open.isEmpty) return 'All done for today';
+    final late = [
+      for (final e in open)
+        if (e.value.any((l) => doseState(l, now) == DoseState.late)) e,
+    ];
+    if (late.isNotEmpty) {
+      return late.first.value.length == 1
+          ? '${names(late.first.value)} is late. Take it when you can'
+          : '${names(late.first.value)} are late. Take them when you can';
+    }
+    final due = dueDoses([for (final e in open) ...e.value], now);
+    if (due.isNotEmpty) return 'Time for ${names(due)}';
+    final next = open.first;
+    return 'Next: ${names(next.value)} at ${_clock(next.key)}, ${doseIn(next.key, now)}';
   }
 
   Map<String, List<MedicineLog>> _slots(List<MedicineLog> logs) {
@@ -210,32 +238,16 @@ class _MedicineDoseCardsState extends State<MedicineDoseCards> {
     final t = context.tokens;
     final now = DateTime.now();
     final slots = _slots(widget.logs);
-    final done = slots.values.where((l) => l.every((x) => x.isTaken)).length;
-    final total = slots.length;
     return Column(
       key: const ValueKey('medicine_dose_cards'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: done == total ? 'All done' : '$done of $total',
-                  style: AscentTextStyles.homeTitle.copyWith(color: t.label),
-                ),
-                TextSpan(
-                  text: done == total
-                      ? ' for today'
-                      : total == 1
-                      ? ' time done today'
-                      : ' times done today',
-                  style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
-                ),
-              ],
-            ),
+          child: Text(
+            todayLine(slots, now),
             key: const ValueKey('medicine_summary'),
+            style: AscentTextStyles.cardTitle.copyWith(color: t.label),
           ),
         ),
         AscentCard.solid(
@@ -304,7 +316,7 @@ class _Moment extends StatelessWidget {
         ? ('Late', t.warning)
         : due.isNotEmpty
         ? ('Now', t.action)
-        : ('Later', t.labelTertiary);
+        : (doseIn(slot, now), t.labelTertiary);
     final notes = {
       for (final l in logs) byId[l.medicineId]?.instructions.trim() ?? '',
     };
@@ -370,7 +382,7 @@ class _Moment extends StatelessWidget {
               label: allTaken
                   ? 'All taken at ${_clock(slot)}'
                   : later
-                  ? 'Due at ${_clock(slot)}'
+                  ? 'Take early, due at ${_clock(slot)}'
                   : 'Take all at ${_clock(slot)}',
               excludeSemantics: true,
               child: InkResponse(
@@ -379,31 +391,35 @@ class _Moment extends StatelessWidget {
                 onTap: allTaken
                     ? onOpen
                     : later
-                    ? () {
-                        AscentHaptics.selectionClick();
-                        AscentSnackBar.show(
-                          context,
-                          message:
-                              'Due at ${_clock(slot)}. You can take it then.',
-                          icon: AppIcons.schedule,
-                        );
-                      }
+                    ? () => onTake([
+                        for (final l in logs)
+                          if (!l.isTaken) l,
+                      ])
                     : () => onTake(due),
-                child: SizedBox.square(
-                  dimension: 44,
+                child: SizedBox(
+                  height: 44,
                   child: Center(
-                    child: AscentTick(
-                      done: allTaken,
-                      size: 26,
-                      idleColor: later ? t.separator : t.labelSecondary,
-                      child: later
-                          ? Icon(
-                              AppIcons.schedule,
-                              size: 13,
-                              color: t.labelTertiary,
-                            )
-                          : null,
-                    ),
+                    child: allTaken
+                        ? AscentTick(done: true, size: 26)
+                        : Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: later ? null : t.action,
+                              border: later
+                                  ? Border.all(color: t.separator)
+                                  : null,
+                              borderRadius: AppGeometry.roundedr99,
+                            ),
+                            child: Text(
+                              later ? 'Early' : 'Take',
+                              style: AscentTextStyles.label.copyWith(
+                                color: later ? t.labelSecondary : t.onAction,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
               ),
