@@ -289,14 +289,23 @@ void main() {
     }
   });
 
-  Future<int> seen(double amount, DateTime at, {String kind = 'purchase'}) => db
+  Future<int> seen(
+    double amount,
+    DateTime at, {
+    String kind = 'purchase',
+    String title = 'Tea stall',
+    String category = 'Food & Dining',
+    bool repeat = false,
+  }) => db
       .into(db.financeTransactionTable)
       .insert(
         FinanceTransactionTableCompanion.insert(
-          title: 'Tea stall',
+          title: title,
           amount: amount,
           date: at,
           kind: Value(kind),
+          category: Value(category),
+          isRecurring: Value(repeat),
         ),
       );
 
@@ -313,6 +322,29 @@ void main() {
     await s.addBill(tripId: trip, title: 'Tea', amount: 200, moneyId: tea);
     expect(unbilled(await view(), all), isEmpty);
     expect(typed, isNot(tea));
+  });
+
+  test('home payments are never offered to the trip', () async {
+    final now = DateTime.now();
+    final dosa = await seen(320, now.subtract(const Duration(hours: 2)));
+    await seen(649, now, title: 'Netflix', category: 'Subscriptions');
+    await seen(5000, now, title: 'Groww SIP', category: 'Investments');
+    await seen(1200, now, title: 'Gym', repeat: true);
+    // The grocer, paid twice the month before: a home regular.
+    for (final d in [20, 40, 50]) {
+      await seen(
+        400,
+        now.subtract(Duration(days: d)),
+        title: 'Fresh Mart',
+        category: 'Groceries',
+      );
+    }
+    final all = await db.select(db.financeTransactionTable).get();
+    final before = unbilled(await view(), all).map((x) => x.id).toList();
+    await seen(380, now, title: 'Fresh Mart', category: 'Groceries');
+    final after = await db.select(db.financeTransactionTable).get();
+    expect(unbilled(await view(), after).map((x) => x.id), before);
+    expect(before, [dosa]);
   });
 
   test('the day writes itself from facts only', () async {
