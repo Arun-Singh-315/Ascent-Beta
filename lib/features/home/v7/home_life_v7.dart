@@ -1,6 +1,8 @@
 import '../../../core/services/haptics.dart';
 import 'home_empty.dart';
 import '../../money/add_transaction_sheet.dart';
+import '../../money/money_activity.dart' show money;
+import '../../money/money_leaving.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -839,6 +841,7 @@ class _MoneyPanel extends ConsumerWidget {
         ref.watch(recentTransactionsStreamProvider).value ??
         const <FinanceTransaction>[];
     final last = recent.where((x) => x.type == 'expense').firstOrNull;
+    final leaving = ref.watch(leavingNowProvider);
     final limit = budget != null && budget.monthlyLimit > 0
         ? budget.monthlyLimit
         : null;
@@ -880,6 +883,12 @@ class _MoneyPanel extends ConsumerWidget {
                               color: t.label,
                             ),
                           ),
+                          const SizedBox(height: 2),
+                          _Line(
+                            'Add a spend, or let Money read your bank '
+                            'messages',
+                            color: t.labelTertiary,
+                          ),
                         ],
                       )
                     : Column(
@@ -920,6 +929,11 @@ class _MoneyPanel extends ConsumerWidget {
               ),
             ),
           ],
+          // What leaves next: a renewal, SIP, EMI or bill.
+          if (leaving.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _LeavingLine(leaving: leaving),
+          ],
           if (last != null) ...[
             const SizedBox(height: 10),
             Text(
@@ -932,6 +946,75 @@ class _MoneyPanel extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// "Leaving soon: Netflix ₹799 · Tomorrow", and the 30-day total when more
+/// than one payment is coming. Opens Money.
+class _LeavingLine extends StatelessWidget {
+  const _LeavingLine({required this.leaving});
+  final List<Leaving> leaving;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final first = leaving.first;
+    final when = leavingWhen(first, DateTime.now());
+    final soon =
+        first.kind == LeaveKind.failed ||
+        first.on.difference(DateTime.now()).inDays < 2;
+    final total = leaving.fold<int>(0, (n, l) => n + (l.amountMinor ?? 0));
+    final what = first.amountMinor == null
+        ? first.name
+        : '${first.name} ${money(first.amountMinor!)}';
+    return Semantics(
+      button: true,
+      label: 'Leaving soon: $what, $when',
+      excludeSemantics: true,
+      child: InkWell(
+        key: const ValueKey('home_money_leaving'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => context.open('/money'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Leaving soon',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelTertiary,
+                      ),
+                    ),
+                    Text(
+                      '$what · $when',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.label.copyWith(
+                        color: soon ? t.danger : t.label,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (leaving.length > 1 && total > 0) ...[
+                const SizedBox(width: 8),
+                Text(
+                  '${money(total)} in 30 days',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

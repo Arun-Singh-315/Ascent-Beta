@@ -70,13 +70,26 @@ void main() {
     expect(f.kind, NowFocusKind.session);
   });
 
-  test('overdue activity beats overdue reminder and due items', () {
+  test('today comes first; earlier days only count', () {
     final f = _resolve(
       activities: [_item('due'), _item('late', overdue: true)],
-      reminders: [_reminder(1, _now.subtract(const Duration(hours: 1)))],
+      reminders: [
+        _reminder(1, _now.subtract(const Duration(days: 3))),
+        _reminder(2, _now.subtract(const Duration(days: 1))),
+      ],
     );
-    expect(f.activity?.id, 'late');
-    expect(f.next?.id, 'due');
+    expect(f.activity?.id, 'due');
+    expect(f.next, isNull, reason: 'old things are never "Then"');
+    expect(f.earlier, 3);
+  });
+
+  test('only earlier days left: the card says the day is open', () {
+    final f = _resolve(
+      activities: [_item('late', overdue: true)],
+      reminders: [_reminder(1, _now.subtract(const Duration(days: 3)))],
+    );
+    expect(f.kind, NowFocusKind.empty);
+    expect(f.earlier, 2);
   });
 
   test('overdue reminder beats due activities, unless linked to one', () {

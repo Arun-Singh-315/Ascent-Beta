@@ -22,6 +22,7 @@ import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/grouped_list.dart';
 import 'money_data.dart';
 import 'money_activity.dart' show money;
+import 'money_more_screens.dart' show allTxnsProvider;
 import 'money_tips.dart';
 
 /// What a payment leaving soon is.
@@ -316,6 +317,25 @@ final leavingChoicesProvider =
     NotifierProvider<LeavingChoicesNotifier, LeavingChoices>(
       LeavingChoicesNotifier.new,
     );
+
+/// What leaves in the next 30 days, worked out from the past year's
+/// payments, the bank's messages and your choices. Home's Money panel
+/// shows the first of it.
+final leavingNowProvider = Provider.autoDispose<List<Leaving>>((ref) {
+  final now = DateTime.now();
+  final since = now.subtract(const Duration(days: 400));
+  final c = ref.watch(leavingChoicesProvider);
+  return leavingSoon(
+    txns: [
+      for (final x in ref.watch(allTxnsProvider).value ?? const [])
+        if (x.date.isAfter(since)) x,
+    ],
+    signals: ref.watch(leavingSignalsProvider).value ?? const [],
+    now: now,
+    done: c.done,
+    stopped: c.stopped,
+  );
+});
 
 /// The top of Money: what leaves your account in the next 30 days, so
 /// nothing surprises you. Each payment opens to Paid, Skip, Stop and

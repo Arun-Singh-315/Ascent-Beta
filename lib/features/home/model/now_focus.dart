@@ -17,25 +17,39 @@ class NowFocus {
     this.next,
     this.isLater = false,
     this.group = const [],
+    this.earlier = 0,
   });
 
-  const NowFocus.session() : this._(NowFocusKind.session);
-  const NowFocus.reminder(Reminder r, {TodayActivityItem? next})
-    : this._(NowFocusKind.overdueReminder, reminder: r, next: next);
+  const NowFocus.session({int earlier = 0})
+    : this._(NowFocusKind.session, earlier: earlier);
+  const NowFocus.reminder(
+    Reminder r, {
+    TodayActivityItem? next,
+    int earlier = 0,
+  }) : this._(
+         NowFocusKind.overdueReminder,
+         reminder: r,
+         next: next,
+         earlier: earlier,
+       );
   const NowFocus.activity(
     TodayActivityItem a, {
     TodayActivityItem? next,
     bool isLater = false,
     List<TodayActivityItem> group = const [],
+    int earlier = 0,
   }) : this._(
          NowFocusKind.activity,
          activity: a,
          next: next,
          isLater: isLater,
          group: group,
+         earlier: earlier,
        );
-  const NowFocus.allDone() : this._(NowFocusKind.allDone);
-  const NowFocus.empty() : this._(NowFocusKind.empty);
+  const NowFocus.allDone({int earlier = 0})
+    : this._(NowFocusKind.allDone, earlier: earlier);
+  const NowFocus.empty({int earlier = 0})
+    : this._(NowFocusKind.empty, earlier: earlier);
 
   final NowFocusKind kind;
   final TodayActivityItem? activity;
@@ -50,23 +64,67 @@ class NowFocus {
   /// Medicine doses due at the same time as [activity] (itself included),
   /// shown together as "3 medicines · Take all". Empty for anything else.
   final List<TodayActivityItem> group;
+
+  /// Things and reminders left from earlier days. They never take the card;
+  /// they wait in one quiet "3 from earlier days" line under it.
+  final int earlier;
 }
 
 /// Picks the Now card's focus. Pure, so it can be unit tested.
 ///
-/// Priority: running/paused session → overdue activity → overdue reminder →
+/// Today comes first, whatever is left over from before (Arun's call,
+/// 20 Dec 2026: back after days away, the card showed a reminder from three
+/// days ago). Priority: running/paused session → today's missed reminder →
 /// due medicine → due/unscheduled activity (earliest first) → next scheduled
-/// activity → all done → empty.
+/// activity → all done → empty. Things and reminders from earlier days only
+/// count towards [NowFocus.earlier].
 NowFocus resolveNowFocus({
   required List<TodayActivityItem> activities,
   required List<Reminder> reminders,
   required bool hasLiveSession,
   required DateTime now,
 }) {
-  if (hasLiveSession) return const NowFocus.session();
+  final startOfToday = DateTime(now.year, now.month, now.day);
+  final linkedTaskIds = {
+    for (final a in activities)
+      if (a.linkedTaskId != null) a.linkedTaskId!,
+  };
+  final missedReminders =
+      reminders
+          .where(
+            (r) =>
+                r.isActive &&
+                r.scheduledAt.isBefore(now) &&
+                !MedicineService.isDoseReminder(r.title, r.linkedTaskId) &&
+                (r.linkedTaskId == null ||
+                    !linkedTaskIds.contains(r.linkedTaskId)),
+          )
+          .toList()
+        ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+  final todaysReminders = [
+    for (final r in missedReminders)
+      if (!r.scheduledAt.isBefore(startOfToday)) r,
+  ];
+  final oldReminders = missedReminders.length - todaysReminders.length;
+  final oldThings = activities
+      .where(
+        (a) =>
+            a.status != TodayActivityStatus.done &&
+            a.isOverdue &&
+            isOnTodayList(a),
+      )
+      .length;
+  final earlier = oldReminders + oldThings;
+
+  if (hasLiveSession) return NowFocus.session(earlier: earlier);
 
   final pending = activities
-      .where((a) => a.status != TodayActivityStatus.done && isOnTodayList(a))
+      .where(
+        (a) =>
+            a.status != TodayActivityStatus.done &&
+            !a.isOverdue &&
+            isOnTodayList(a),
+      )
       .toList();
 
   bool isFuture(TodayActivityItem a) =>
@@ -80,16 +138,14 @@ NowFocus resolveNowFocus({
     return at.compareTo(bt);
   }
 
-  final overdue = pending.where((a) => a.isOverdue).toList()..sort(byTime);
-  final due = pending.where((a) => !a.isOverdue && !isFuture(a)).toList()
+  final due = pending.where((a) => !isFuture(a)).toList()
     ..sort((a, b) {
       final am = a.sourceType == 'medicine', bm = b.sourceType == 'medicine';
       if (am != bm) return am ? -1 : 1;
       return byTime(a, b);
     });
-  final later = pending.where((a) => !a.isOverdue && isFuture(a)).toList()
-    ..sort(byTime);
-  final ordered = [...overdue, ...due, ...later];
+  final later = pending.where(isFuture).toList()..sort(byTime);
+  final ordered = [...due, ...later];
 
   // Doses at the same minute are one moment ("3 medicines at 8:00 AM").
   List<TodayActivityItem> slotOf(TodayActivityItem a) {
@@ -119,38 +175,24 @@ NowFocus resolveNowFocus({
       next: after(slot),
       isLater: isLater,
       group: slot.length > 1 ? slot : const [],
+      earlier: earlier,
     );
   }
 
-  if (overdue.isNotEmpty) return focusOn(overdue.first);
-
-  final linkedTaskIds = {
-    for (final a in activities)
-      if (a.linkedTaskId != null) a.linkedTaskId!,
-  };
-  final overdueReminders =
-      reminders
-          .where(
-            (r) =>
-                r.isActive &&
-                r.scheduledAt.isBefore(now) &&
-                !MedicineService.isDoseReminder(r.title, r.linkedTaskId) &&
-                (r.linkedTaskId == null ||
-                    !linkedTaskIds.contains(r.linkedTaskId)),
-          )
-          .toList()
-        ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
-  if (overdueReminders.isNotEmpty) {
+  if (todaysReminders.isNotEmpty) {
     return NowFocus.reminder(
-      overdueReminders.first,
+      todaysReminders.first,
       next: ordered.isEmpty ? null : ordered.first,
+      earlier: earlier,
     );
   }
 
   if (due.isNotEmpty) return focusOn(due.first);
   if (later.isNotEmpty) return focusOn(later.first, isLater: true);
-  if (activities.any(isOnTodayList)) return const NowFocus.allDone();
-  return const NowFocus.empty();
+  if (activities.any((a) => isOnTodayList(a) && !a.isOverdue)) {
+    return NowFocus.allDone(earlier: earlier);
+  }
+  return NowFocus.empty(earlier: earlier);
 }
 
 /// How far through its time block [a] is at [now]: the share done (0–1)

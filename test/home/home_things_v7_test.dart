@@ -97,16 +97,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('at most four rows, overdue first, then See all', (tester) async {
+  testWidgets('today first; earlier days fold into one line', (tester) async {
     await pump(tester, [
       ..._items,
       _item('Read', hour: 20),
       _item('Plan week', hour: 21),
+      _item('Lunch', hour: 13),
     ]);
     // Headers carry no counts (the user's call, Dec 2026).
     expect(find.textContaining('2 of 6'), findsNothing);
-    expect(find.byKey(const ValueKey('home_things_overdue')), findsOneWidget);
-    expect(find.text('Move to today'), findsOneWidget);
     final rows = find.byWidgetPredicate(
       (w) =>
           w.key is ValueKey<String> &&
@@ -114,12 +113,20 @@ void main() {
           !(w.key! as ValueKey<String>).value.startsWith('home_thing_play'),
     );
     expect(rows, findsNWidgets(4));
-    // Overdue leads; done things and medicine never show.
-    expect(find.byKey(const ValueKey('home_thing_Invoice')), findsOneWidget);
+    // Today's things lead; the old one waits in the fold.
+    expect(find.byKey(const ValueKey('home_thing_Gym')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_thing_Invoice')), findsNothing);
     expect(find.byKey(const ValueKey('home_thing_Standup')), findsNothing);
     expect(find.byKey(const ValueKey('home_thing_Vitamin')), findsNothing);
     expect(find.text('1 more'), findsOneWidget);
+    expect(find.text('1 from earlier days'), findsOneWidget);
+    expect(find.text('Move to today'), findsOneWidget);
     expect(find.byKey(const ValueKey('home_things_see_all')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('home_things_overdue')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('home_thing_Invoice')), findsOneWidget);
+
     // No tabs or day groups on Home any more.
     expect(find.text('Upcoming'), findsNothing);
     expect(find.text('Morning'), findsNothing);
