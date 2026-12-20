@@ -135,7 +135,7 @@ void main() {
     // 9 am alone, then one alert at 8 pm for three doses.
     expect([for (final m in moments) m.doses.length], [1, 3]);
     final evening = moments.last;
-    expect(doseCopy(evening).title, '3 medicines now');
+    expect(doseCopy(evening).title, 'Time for your 3 medicines');
     expect(evening.missed.single.title, 'Zinc');
     expect(
       doseCopy(evening).body,
@@ -159,8 +159,8 @@ void main() {
       [for (final m in nudges) m.at],
       [DateTime(2026, 12, 6, 8, 20), DateTime(2026, 12, 6, 20, 20)],
     );
-    expect(doseCopy(nudges.first).title, 'Still not taken: Iron');
-    expect(doseCopy(nudges.first).body, startsWith('From 8:00 am'));
+    expect(doseCopy(nudges.first).title, 'Did you take Iron?');
+    expect(doseCopy(nudges.first).body, startsWith('It was due at 8:00 am'));
     // Taken: its follow-ups are taken back too.
     final morning = (await db.select(db.medicineLogTable).get()).firstWhere(
       (l) => l.timeSlot == '08:00',

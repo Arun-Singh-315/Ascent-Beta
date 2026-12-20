@@ -76,7 +76,7 @@ Future<String?> applyPlanAction(
 
 /// Cancels and re-schedules a heads-up before each open step of today's and
 /// tomorrow's plans, with +15 min and Skip, as many as the day's
-/// limit allows. None come once a day has slipped or on a rest day; one "Everything okay?" comes instead.
+/// limit allows. None come once a day has slipped or on a rest day; one "All good with you?" comes instead.
 Future<void> schedulePlanAlerts(
   AppDatabase db,
   NotificationService service, {
