@@ -25,6 +25,7 @@ import 'budgets_goals_screen.dart';
 import 'money_activity.dart';
 import 'money_charts_screen.dart';
 import 'money_data.dart';
+export 'money_data.dart' show tripsIn;
 import 'money_leaving.dart';
 import 'money_more_screens.dart';
 import 'money_payment_screen.dart';

@@ -341,15 +341,13 @@ void main() {
         .then((_) => travel.addVisit(name: 'Baga beach'));
     await flush(t);
     await flush(t);
-    // The live trip leads with its numbers; places follow by day.
+    // The live trip leads with its numbers; places live in the Places tab.
     expect(find.text('Goa'), findsOneWidget);
     expect(find.byKey(const ValueKey('travel_add_bill')), findsOneWidget);
     expect(find.byKey(const ValueKey('travel_here')), findsOneWidget);
-    await t.scrollUntilVisible(
-      find.text('Places you’ve been'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await t.tap(find.text('Places (1)'));
+    await flush(t);
+    expect(find.text('Places you’ve been'), findsOneWidget);
     await tearDownAll(t);
   });
 
@@ -359,9 +357,10 @@ void main() {
       await setUpWith();
       await t.pumpWidget(app(const Scaffold(body: HomeTravelCard())));
       await flush(t);
-      // Always there once Travel is on: with no trip, where to next.
+      // Always there once Travel is on: with no trip, caption + inline input.
       expect(find.byKey(const ValueKey('home_travel_card')), findsOneWidget);
-      expect(find.text('Where to next?'), findsOneWidget);
+      expect(find.text('Where are you heading next?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_travel_input')), findsOneWidget);
       expect(find.byKey(const ValueKey('home_travel_plan')), findsOneWidget);
       expect(find.byKey(const ValueKey('home_here')), findsNothing);
       late String v;

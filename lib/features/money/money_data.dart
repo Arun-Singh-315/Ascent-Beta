@@ -9,6 +9,7 @@ import '../../core/finance/fin_merchants.dart';
 import '../../core/finance/fin_summary.dart';
 import '../../core/finance/fin_types.dart';
 import '../../core/providers/database_provider.dart';
+import '../../core/travel/travel_service.dart';
 
 /// The period Money shows.
 enum MoneyPeriod { week, month, year }
@@ -449,4 +450,20 @@ String lastPeriod(MoneyPeriod p, MoneyRange r) => switch (p) {
     less: change < 0,
     after: ' than $last.$moved',
   );
+}
+
+/// Trips with a bill in [r], latest first.
+List<TripView> tripsIn(List<TripView> all, MoneyRange r) {
+  DateTime last(TripView t) =>
+      t.expenses.map((e) => e.at).reduce((a, b) => a.isAfter(b) ? a : b);
+  return [
+    for (final t in all)
+      if (t.expenses.any(
+        (e) =>
+            e.kind == 'expense' &&
+            !e.at.isBefore(r.from) &&
+            e.at.isBefore(r.to),
+      ))
+        t,
+  ]..sort((a, b) => last(b).compareTo(last(a)));
 }

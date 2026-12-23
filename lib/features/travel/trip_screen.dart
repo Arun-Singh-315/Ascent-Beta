@@ -22,8 +22,10 @@ import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'bill_sheet.dart';
 import 'booking/travel_look.dart';
+import 'journey/readiness_bar.dart';
 import 'journey/trip_journey.dart';
 import 'journey/trip_overview.dart';
+import 'journey/trip_readiness.dart';
 import 'live/now_panel.dart';
 import 'live/trail_map.dart';
 import 'money/money_tab.dart';
@@ -288,9 +290,71 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                         if (live)
                           _NextStep(trip: t)
                         else ...[
-                          const SizedBox(height: 18),
-                          TripNextCard(journey),
-                          if (t.ended) _NextStep(trip: t),
+                          const SizedBox(height: 16),
+                          Builder(
+                            builder: (ctx) {
+                              final ready = computeTripReadiness(journey);
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  TripReadinessBar(
+                                    readiness: ready,
+                                    onStageTap: (stage) => switch (stage) {
+                                      TravelStage.basics => context.open(
+                                        '/travel/plan/days?id=${t.id}',
+                                      ),
+                                      TravelStage.book => context.open(
+                                        '/travel/plan/way?id=${t.id}',
+                                      ),
+                                      TravelStage.days => context.open(
+                                        '/travel/plan/places?id=${t.id}',
+                                      ),
+                                      TravelStage.ready => context.open(
+                                        '/travel/plan/ready?id=${t.id}',
+                                      ),
+                                    },
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TravelButton(
+                                          'Book in apps',
+                                          key: const ValueKey('trip_book_apps'),
+                                          icon: AppIcons.openInNew,
+                                          look: TravelButtonLook.plain,
+                                          onTap: () => showTravelAppsSheet(
+                                            ctx,
+                                            place: t.trip.name,
+                                            start: t.trip.startDay,
+                                            end: t.trip.endDay,
+                                            people: t.people.length,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: TravelButton(
+                                          'Add ticket',
+                                          key: const ValueKey(
+                                            'trip_add_ticket',
+                                          ),
+                                          icon: AppIcons.ticket,
+                                          look: TravelButtonLook.plain,
+                                          onTap: () => context.open(
+                                            '/travel/add-booking?trip=${t.id}',
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 14),
+                                  TripNextCard(journey),
+                                  if (t.ended) _NextStep(trip: t),
+                                ],
+                              );
+                            },
+                          ),
                         ],
                         if (near != null) ...[
                           const SizedBox(height: 12),

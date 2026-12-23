@@ -16,12 +16,15 @@ import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
 import '../../core/utils/human_time.dart';
 import '../../shared/icons/app_icons.dart';
+import '../../shared/widgets/ascent_segmented_control.dart';
 import 'bill_sheet.dart';
 import 'booking/bookings_screen.dart';
 import 'booking/ticket_found.dart';
 import 'booking/travel_look.dart';
+import 'journey/readiness_bar.dart';
 import 'journey/trip_journey.dart';
 import 'journey/trip_overview.dart';
+import 'journey/trip_readiness.dart';
 import 'live/now_panel.dart';
 import 'plan/plan_look.dart';
 import 'plan/search_screen.dart';
@@ -43,6 +46,8 @@ class TravelScreen extends ConsumerStatefulWidget {
   ConsumerState<TravelScreen> createState() => _TravelScreenState();
 }
 
+enum _TravelHubTab { trips, places, past }
+
 class _TravelScreenState extends ConsumerState<TravelScreen> {
   /// Scrolled far enough that words would run under the clock.
   final _under = ValueNotifier(false);
@@ -50,6 +55,7 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
   /// The trip picked from the chips; else the one on now or the nearest.
   String? _picked;
   bool _allPlaces = false;
+  _TravelHubTab _tab = _TravelHubTab.trips;
 
   @override
   void dispose() {
@@ -122,126 +128,222 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                     SliverToBoxAdapter(
                       child: _Hero(trip: lead, journey: journey),
                     ),
-                    if (current.length > 1)
-                      SliverToBoxAdapter(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpace.s20,
-                            AppSpace.s16,
-                            AppSpace.s20,
-                            0,
-                          ),
-                          child: Row(
-                            children: [
-                              for (final (i, t) in current.indexed) ...[
-                                if (i > 0) const SizedBox(width: 8),
-                                TravelChip(
-                                  t.trip.name,
-                                  key: ValueKey('trip_${t.id}'),
-                                  on: t.id == lead!.id,
-                                  onTap: () => pick(t.id),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    if (lead != null && journey != null) ...[
-                      box(
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpace.s16),
-                          child: journey.need == TripNeed.live
-                              ? _OnNow(trip: lead)
-                              : TripNextCard(journey),
-                        ),
-                      ),
-                      if (near != null)
-                        box(
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpace.s12),
-                            child: TripNeighbourNote(
-                              lead,
-                              near,
-                              onTap: () => pick(near.trip.id),
+                    // Clean 3-tab hub (Trips | Places | Past) replaces the 12-section dump.
+                    box(
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.s16),
+                        child: AscentSegmentedControl<_TravelHubTab>(
+                          key: const ValueKey('travel_hub_tabs'),
+                          selected: _tab,
+                          onChanged: (next) => setState(() => _tab = next),
+                          segments: [
+                            const AscentSegment(
+                              value: _TravelHubTab.trips,
+                              label: 'Trips',
                             ),
-                          ),
-                        ),
-                    ],
-                    box(const TicketFoundCard(invite: true)),
-                    box(NextBookingCard(withinDays: 2, tripId: lead?.id)),
-                    if (lead != null && journey != null) ...[
-                      if (TripDays.has(journey)) ...[
-                        const _Section('Your days'),
-                        box(TripDays(journey)),
-                      ],
-                      _Section(
-                        'Your trip, start to end',
-                        action: TravelChip(
-                          'See it all',
-                          key: const ValueKey('trip_whole'),
-                          onTap: () => context.open(
-                            '/travel/plan/guide?id=${lead.id}&all=1',
-                          ),
-                        ),
-                      ),
-                      box(
-                        TripPath(
-                          journey,
-                          onLive: () =>
-                              context.open('/travel/trip?id=${lead.id}'),
-                        ),
-                      ),
-                      box(const Divider(height: 1)),
-                      box(TripMoneyRow(lead)),
-                      const _Section('Plan another'),
-                    ] else if (lead == null) ...[
-                      const _Section('How a trip goes'),
-                      box(const HowTripsGo()),
-                    ],
-                    if (lead != null)
-                      box(
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const _Search('Type any place', onPage: true),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final w in _ways(context))
-                                  TravelChip(
-                                    w.label,
-                                    key: ValueKey(w.key),
-                                    onTap: w.onTap,
-                                  ),
-                              ],
+                            AscentSegment(
+                              value: _TravelHubTab.places,
+                              label: visits.isEmpty
+                                  ? 'Places'
+                                  : 'Places (${visits.length})',
+                            ),
+                            AscentSegment(
+                              value: _TravelHubTab.past,
+                              label: past.isEmpty
+                                  ? 'Past'
+                                  : 'Past (${past.length})',
                             ),
                           ],
                         ),
                       ),
-                    if (past.isNotEmpty) ...[
-                      _Section(
-                        'Past trips',
-                        action: TravelChip(
-                          'Passport',
-                          key: const ValueKey('travel_passport'),
-                          icon: AppIcons.photoLibrary,
-                          onTap: () => context.open('/travel/plan/passport'),
-                        ),
-                      ),
-                      pad(
-                        SliverList.builder(
-                          itemCount: past.length,
-                          itemBuilder: (_, i) => _TripRow(
-                            key: ValueKey('trip_${past[i].id}'),
-                            trip: past[i],
+                    ),
+                    if (_tab == _TravelHubTab.trips) ...[
+                      if (current.length > 1)
+                        SliverToBoxAdapter(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpace.s20,
+                              AppSpace.s16,
+                              AppSpace.s20,
+                              0,
+                            ),
+                            child: Row(
+                              children: [
+                                for (final (i, t) in current.indexed) ...[
+                                  if (i > 0) const SizedBox(width: 8),
+                                  TravelChip(
+                                    t.trip.name,
+                                    key: ValueKey('trip_${t.id}'),
+                                    on: t.id == lead!.id,
+                                    onTap: () => pick(t.id),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
+                      if (lead != null && journey != null) ...[
+                        box(
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpace.s16),
+                            child: TripReadinessBar(
+                              readiness: computeTripReadiness(journey),
+                              onStageTap: (stage) => switch (stage) {
+                                TravelStage.basics => context.open(
+                                  '/travel/plan/days?id=${lead.id}',
+                                ),
+                                TravelStage.book => context.open(
+                                  '/travel/plan/way?id=${lead.id}',
+                                ),
+                                TravelStage.days => context.open(
+                                  '/travel/plan/places?id=${lead.id}',
+                                ),
+                                TravelStage.ready => context.open(
+                                  '/travel/plan/ready?id=${lead.id}',
+                                ),
+                              },
+                            ),
+                          ),
+                        ),
+                        box(
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpace.s12),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: TravelButton(
+                                    'Book in apps',
+                                    key: const ValueKey('travel_book_apps'),
+                                    icon: AppIcons.openInNew,
+                                    look: TravelButtonLook.plain,
+                                    onTap: () => showTravelAppsSheet(
+                                      context,
+                                      place: lead.trip.name,
+                                      start: lead.trip.startDay,
+                                      end: lead.trip.endDay,
+                                      people: lead.people.length,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TravelButton(
+                                    'Add ticket',
+                                    key: const ValueKey('travel_add_ticket'),
+                                    icon: AppIcons.ticket,
+                                    look: TravelButtonLook.plain,
+                                    onTap: () => context.open(
+                                      '/travel/add-booking?trip=${lead.id}',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        box(
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpace.s16),
+                            child: journey.need == TripNeed.live
+                                ? _OnNow(trip: lead)
+                                : TripNextCard(journey),
+                          ),
+                        ),
+                        if (near != null)
+                          box(
+                            Padding(
+                              padding: const EdgeInsets.only(top: AppSpace.s12),
+                              child: TripNeighbourNote(
+                                lead,
+                                near,
+                                onTap: () => pick(near.trip.id),
+                              ),
+                            ),
+                          ),
+                      ],
+                      box(const TicketFoundCard(invite: true)),
+                      box(NextBookingCard(withinDays: 2, tripId: lead?.id)),
+                      if (lead != null && journey != null) ...[
+                        box(const SizedBox(height: 12)),
+                        box(const Divider(height: 1)),
+                        box(TripMoneyRow(lead)),
+                        const _Section('Plan another'),
+                      ] else if (lead == null) ...[
+                        box(
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpace.s12),
+                            child: TravelButton(
+                              'Book in apps (Trains, Flights, BookMyShow)',
+                              key: const ValueKey('travel_book_apps'),
+                              icon: AppIcons.openInNew,
+                              look: TravelButtonLook.plain,
+                              onTap: () =>
+                                  showTravelAppsSheet(context, place: ''),
+                            ),
+                          ),
+                        ),
+                        const _Section('How a trip goes'),
+                        box(const HowTripsGo()),
+                      ],
+                      if (lead != null)
+                        box(
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const _Search('Type any place', onPage: true),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  for (final w in _ways(context))
+                                    TravelChip(
+                                      w.label,
+                                      key: ValueKey(w.key),
+                                      onTap: w.onTap,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
-                    if (visits.isNotEmpty) ...[
+                    if (_tab == _TravelHubTab.past) ...[
+                      if (past.isEmpty)
+                        box(
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpace.s24,
+                            ),
+                            child: Text(
+                              'Finished trips and their story recaps appear here.',
+                              style: travelSmall(context),
+                            ),
+                          ),
+                        )
+                      else ...[
+                        _Section(
+                          'Past trips',
+                          action: TravelChip(
+                            'Passport',
+                            key: const ValueKey('travel_passport'),
+                            icon: AppIcons.photoLibrary,
+                            onTap: () => context.open('/travel/plan/passport'),
+                          ),
+                        ),
+                        pad(
+                          SliverList.builder(
+                            itemCount: past.length,
+                            itemBuilder: (_, i) => _TripRow(
+                              key: ValueKey('trip_${past[i].id}'),
+                              trip: past[i],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                    if (_tab == _TravelHubTab.places) ...[
                       _Section(
                         'Places you’ve been',
                         action: TravelRoundButton(
@@ -251,7 +353,19 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                           onTap: () => showAddPlaceSheet(context),
                         ),
                       ),
-                      if (_allPlaces)
+                      if (visits.isEmpty)
+                        box(
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpace.s24,
+                            ),
+                            child: Text(
+                              'Places you visit or add appear here grouped by day.',
+                              style: travelSmall(context),
+                            ),
+                          ),
+                        )
+                      else if (_allPlaces)
                         for (final (day, list) in days) ...[
                           box(
                             Padding(
@@ -277,7 +391,7 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                         pad(
                           SliverList.list(
                             children: [
-                              for (final g in days.expand((d) => d.$2).take(3))
+                              for (final g in days.expand((d) => d.$2).take(6))
                                 VisitRowTile(
                                   key: ValueKey('visit_${g.first.id}'),
                                   visit: g.first,
@@ -286,7 +400,7 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                             ],
                           ),
                         ),
-                        if (days.expand((d) => d.$2).length > 3)
+                        if (days.expand((d) => d.$2).length > 6)
                           box(
                             Padding(
                               padding: const EdgeInsets.only(top: 12),
