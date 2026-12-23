@@ -271,6 +271,11 @@ final todayMedicineLogsStreamProvider = StreamProvider<List<MedicineLog>>((
   return dao.watchTodayMedicineLogs();
 });
 
+final allMedicineLogsStreamProvider = StreamProvider<List<MedicineLog>>((ref) {
+  final dao = ref.watch(medicineDaoProvider);
+  return dao.watchAllLogs();
+});
+
 // ── Momentum Reactive Stream Providers ─────────────────────────────────────────
 
 final activeMomentumChallengeStreamProvider =
@@ -313,10 +318,11 @@ final recentTransactionsStreamProvider =
       return dao.watchRecentTransactions(limit: 200);
     });
 
-final savingsGoalsStreamProvider = StreamProvider.autoDispose<List<SavingsGoal>>((ref) {
-  final dao = ref.watch(financeDaoProvider);
-  return dao.watchSavingsGoals();
-});
+final savingsGoalsStreamProvider =
+    StreamProvider.autoDispose<List<SavingsGoal>>((ref) {
+      final dao = ref.watch(financeDaoProvider);
+      return dao.watchSavingsGoals();
+    });
 
 // ── Walk & Activity Stream Providers ──────────────────────────────────────────
 
@@ -368,21 +374,23 @@ final past7DaysHydrationStreamProvider =
 
 // ── Mindspace & Mindspace Stream Providers ────────────────────────────────
 
-final thoughtCategoriesStreamProvider = StreamProvider.autoDispose<Map<String, String>>((
+final thoughtCategoriesStreamProvider =
+    StreamProvider.autoDispose<Map<String, String>>((ref) {
+      return ref.watch(thoughtDaoProvider).watchCategories();
+    });
+
+final allThoughtsStreamProvider = StreamProvider.autoDispose<List<Thought>>((
   ref,
 ) {
-  return ref.watch(thoughtDaoProvider).watchCategories();
-});
-
-final allThoughtsStreamProvider = StreamProvider.autoDispose<List<Thought>>((ref) {
   final dao = ref.watch(thoughtDaoProvider);
   return dao.watchAllThoughts();
 });
 
-final archivedThoughtsStreamProvider = StreamProvider.autoDispose<List<Thought>>((ref) {
-  final dao = ref.watch(thoughtDaoProvider);
-  return dao.watchArchivedThoughts();
-});
+final archivedThoughtsStreamProvider =
+    StreamProvider.autoDispose<List<Thought>>((ref) {
+      final dao = ref.watch(thoughtDaoProvider);
+      return dao.watchArchivedThoughts();
+    });
 
 final recentThoughtsStreamProvider = StreamProvider<List<Thought>>((ref) {
   final dao = ref.watch(thoughtDaoProvider);

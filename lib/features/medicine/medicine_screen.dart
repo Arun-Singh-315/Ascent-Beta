@@ -38,6 +38,7 @@ import 'medicine_form_screen.dart';
 import 'medicine_dose_cards.dart';
 import 'medicine_heads_up.dart';
 import 'medicine_share.dart';
+import 'medicine_summary_screen.dart';
 import '../../shared/share/share_out.dart';
 import 'medicine_today.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
@@ -297,6 +298,33 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
 
   _Filter _filter = _Filter.all;
 
+  Future<void> _togglePause(Medicine m) async {
+    AscentHaptics.selectionClick();
+    final service = ref.read(medicineServiceProvider);
+    final revision = service.db.workspaceRevision;
+    final nextActive = !m.isActive;
+    try {
+      await service.updateMedicine(m.id, active: nextActive);
+      if (!mounted) return;
+      AscentSnackBar.undo(
+        context,
+        message: nextActive
+            ? '${m.name} resumed. Reminders are back on.'
+            : '${m.name} paused. Reminders are off.',
+        onUndo: () async {
+          if (revision != service.db.workspaceRevision) return;
+          try {
+            await service.updateMedicine(m.id, active: m.isActive);
+          } catch (_) {}
+        },
+      );
+    } catch (_) {
+      if (mounted) {
+        AscentSnackBar.error(context, message: 'Could not update ${m.name}.');
+      }
+    }
+  }
+
   /// Every medicine: three numbers, filters, then rows by care plan. A row
   /// opens that medicine's own page.
   Widget _shelf(
@@ -317,15 +345,20 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
         })
           m,
     ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    const loose = 'Your medicines', ended = 'Ended';
+    final today = DateTime(now.year, now.month, now.day);
+    const loose = 'Your medicines', paused = 'Paused', ended = 'Ended';
     final byPlan = <String, List<Medicine>>{};
     for (final m in shown) {
-      final key = hasEnded(m, now)
+      final pastEnd = lastDay(m)?.isBefore(today) ?? false;
+      final key = pastEnd
           ? ended
+          : !m.isActive
+          ? paused
           : plans[m.carePlanId]?.title ?? loose;
       (byPlan[key] ??= []).add(m);
     }
-    int rank(String k) => k == ended ? 2 : (k == loose ? 1 : 0);
+    int rank(String k) =>
+        k == ended ? 3 : (k == paused ? 2 : (k == loose ? 1 : 0));
     final names = byPlan.keys.toList()
       ..sort((a, b) => rank(a).compareTo(rank(b)));
     final slots = {for (final l in due) l.timeSlot};
@@ -424,16 +457,39 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     final when = timesOf(
       m,
     ).map((x) => MedicineService.formatTimeSlot(x).toLowerCase()).join(', ');
+    final sub = [
+      if (!m.isActive) 'Paused · reminders off' else if (when.isNotEmpty) when,
+      m.dosage,
+    ].join(' · ');
     return GroupedRow(
       key: ValueKey('medicine_row_${m.id}'),
       title: m.name,
-      subtitle: [if (when.isNotEmpty) when, m.dosage].join(' · '),
-      trailing: low
-          ? Text(
-              '${m.stockCount} left',
-              style: AscentTextStyles.meta.copyWith(color: t.warning),
-            )
-          : Icon(AppIcons.chevronRight, color: t.labelTertiary),
+      subtitle: sub,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (low && m.isActive)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpace.s4),
+              child: Text(
+                '${m.stockCount} left',
+                style: AscentTextStyles.meta.copyWith(color: t.warning),
+              ),
+            ),
+          IconButton(
+            key: ValueKey('medicine_toggle_${m.id}'),
+            tooltip: m.isActive ? 'Pause ${m.name}' : 'Play ${m.name}',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            icon: Icon(
+              m.isActive ? AppIcons.pause : AppIcons.playArrow,
+              size: 19,
+              color: m.isActive ? t.labelSecondary : t.action,
+            ),
+            onPressed: () => _togglePause(m),
+          ),
+        ],
+      ),
       onTap: () => openMedicine(context, m.id),
     );
   }
@@ -474,6 +530,12 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
       subtitle: 'Medicines, plans & your health story',
       showFeatureHelp: false,
       actions: [
+        IconButton(
+          key: const ValueKey('medicine_summary_button'),
+          tooltip: 'Summary',
+          onPressed: () => openMedicineSummary(context),
+          icon: const Icon(AppIcons.barChart),
+        ),
         ShareAction(
           key: const ValueKey('medicine_share'),
           title: 'Share medicines',

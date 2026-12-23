@@ -28,6 +28,7 @@ import '../../shared/widgets/skeleton_shimmer.dart';
 import '../../shared/widgets/undo_snackbar.dart';
 import 'care_forms.dart';
 import 'medicine_form_screen.dart';
+import 'medicine_summary_screen.dart';
 
 Future<void> openMedicine(BuildContext context, int id) => Navigator.of(
   context,
@@ -128,8 +129,8 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
       AscentSnackBar.undo(
         context,
         message: medicine.isActive
-            ? 'Archived. Its dose history is kept.'
-            : 'Back in your medicines',
+            ? 'Paused. Reminders are off and history is kept.'
+            : 'Resumed. Reminders are back on.',
         onUndo: () async {
           // Another account's data may be open by now.
           if (revision != service.db.workspaceRevision) return;
@@ -298,6 +299,11 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
         );
     // A skipped dose is stored as taken with a reason.
     final taken = past.where((l) => l.isTaken && l.skipReason == null).length;
+    final scheduledDays = {for (final l in past) l.dateStr};
+    final takenDays = {
+      for (final l in past)
+        if (l.isTaken && l.skipReason == null) l.dateStr,
+    };
     final months = <String, List<MedicineLog>>{};
     for (final l in past) {
       (months[l.dateStr.substring(0, 7)] ??= []).add(l);
@@ -321,7 +327,7 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
                 child: CalmSummary(
                   numbers: [
                     if (!m.isActive)
-                      ('–', 'Archived')
+                      ('–', 'Paused')
                     else if (today.isBefore(start))
                       (DateFormat('d MMM').format(start), 'Starts')
                     else if (left < 0)
@@ -331,11 +337,38 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
                         '${m.durationDays - left}/${m.durationDays}',
                         'Day of course',
                       ),
+                    if (logs.hasValue)
+                      (
+                        '${takenDays.length}/${scheduledDays.length}',
+                        'Days taken',
+                      ),
                     if (logs.hasValue) ('$taken/${past.length}', 'Doses taken'),
                     if (daysLeft(m) case final d?) ('$d', 'Days of stock'),
                   ],
                 ),
               ),
+              if (!m.isActive) ...[
+                const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s12)),
+                SliverToBoxAdapter(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.s14,
+                      vertical: AppSpace.s10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: context.tokens.lineFaint),
+                    ),
+                    child: Text(
+                      'This medicine is paused. Reminders are off until you tap Resume; all dose history is kept.',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: context.tokens.labelSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s12)),
               SliverToBoxAdapter(child: _facts(m, start, end)),
               if (m.isActive && left >= 0 && left <= 3)
@@ -354,9 +387,16 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
                     ),
                     AscentButton.secondary(
                       key: const ValueKey('medicine_archive'),
-                      label: m.isActive ? 'Archive' : 'Restore',
-                      icon: m.isActive ? AppIcons.archive : AppIcons.unarchive,
+                      label: m.isActive ? 'Pause' : 'Resume',
+                      icon: m.isActive ? AppIcons.pause : AppIcons.playArrow,
                       onPressed: () => _archive(m),
+                    ),
+                    AscentButton.secondary(
+                      key: const ValueKey('medicine_detail_summary'),
+                      label: 'Summary',
+                      icon: AppIcons.barChart,
+                      onPressed: () =>
+                          openMedicineSummary(context, focusMedicineId: m.id),
                     ),
                     AscentButton.destructive(
                       key: const ValueKey('medicine_delete'),

@@ -46,7 +46,13 @@ void main() {
       await add('Metformin', planId: plan);
       await add('Glimepiride', planId: plan);
       await add('Thyroxine');
-      final old = await add('Amoxicillin');
+      final old = await medicine.addMedicine(
+        name: 'Amoxicillin',
+        dosage: '10 mg',
+        scheduledTimes: ['08:00'],
+        durationDays: 5,
+        startDate: DateTime.now().subtract(const Duration(days: 10)),
+      );
       await (db.update(db.medicineTable)..where((m) => m.id.equals(old))).write(
         const MedicineTableCompanion(isActive: Value(false)),
       );
