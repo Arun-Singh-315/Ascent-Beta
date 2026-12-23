@@ -149,7 +149,17 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          todayActivitiesProvider.overrideWith((ref) => Stream.value(const [])),
+          todayMedicineLogsStreamProvider.overrideWith(
+            (ref) => Stream.value(const []),
+          ),
+          todayWaterMlStreamProvider.overrideWith((ref) => Stream.value(2000)),
+          dailyWaterGoalStreamProvider.overrideWith(
+            (ref) => Stream.value(2000),
+          ),
+        ],
         child: MaterialApp(
           theme: AscentTheme.light(),
           home: const Scaffold(body: HomeAppRow()),
@@ -161,6 +171,8 @@ void main() {
     }
     expect(find.byKey(const ValueKey('home_app_money')), findsNothing);
     expect(find.byKey(const ValueKey('home_app_focus')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
   });
 
   testWidgets('every app fits or scrolls at 320 px, text scale 2', (
@@ -173,7 +185,17 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          todayActivitiesProvider.overrideWith((ref) => Stream.value(const [])),
+          todayMedicineLogsStreamProvider.overrideWith(
+            (ref) => Stream.value(const []),
+          ),
+          todayWaterMlStreamProvider.overrideWith((ref) => Stream.value(2000)),
+          dailyWaterGoalStreamProvider.overrideWith(
+            (ref) => Stream.value(2000),
+          ),
+        ],
         child: MaterialApp(
           theme: AscentTheme.light(),
           home: const MediaQuery(
@@ -188,6 +210,8 @@ void main() {
     );
     expect(find.byKey(const ValueKey('home_app_vault')), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
   });
 
   testWidgets('compact bar shows progress and switches tabs', (tester) async {

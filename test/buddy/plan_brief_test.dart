@@ -8,7 +8,6 @@ import 'package:ascent/core/buddy/plan_record.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/features/buddy/buddy_look.dart';
 import 'package:ascent/features/buddy/buddy_plan_views.dart';
-import 'package:ascent/shared/widgets/live_rotator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -153,35 +152,6 @@ void main() {
     expect(kinds, contains(FactKind.slipped));
     expect(kinds, isNot(contains(FactKind.next)));
     expect(kinds, isNot(contains(FactKind.done)));
-  });
-
-  testWidgets('the ticker turns by itself and on a tap, and holds still '
-      'with reduce motion', (t) async {
-    Widget app({bool still = false}) => MaterialApp(
-      theme: AscentTheme.light(),
-      home: MediaQuery(
-        data: MediaQueryData(disableAnimations: still),
-        child: const Scaffold(
-          body: LiveRotator(
-            hold: Duration(seconds: 2),
-            children: [Text('one'), Text('two')],
-          ),
-        ),
-      ),
-    );
-    await t.pumpWidget(app());
-    expect(find.text('one'), findsOneWidget);
-    await t.pump(const Duration(seconds: 2));
-    await t.pumpAndSettle();
-    expect(find.text('two'), findsOneWidget);
-    await t.tap(find.text('two'));
-    await t.pumpAndSettle();
-    expect(find.text('one'), findsOneWidget);
-
-    await t.pumpWidget(Container());
-    await t.pumpWidget(app(still: true));
-    await t.pump(const Duration(seconds: 5));
-    expect(find.text('one'), findsOneWidget);
   });
 
   for (final dark in [false, true]) {

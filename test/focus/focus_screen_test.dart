@@ -157,10 +157,12 @@ void main() {
     final timer = await pump(tester);
     await tester.tap(find.byKey(const ValueKey('focus_start')));
     await tester.pump();
-    expect(find.textContaining('Say what you’ll focus on'), findsOneWidget);
+    expect(find.textContaining('Enter a task or tap Pick'), findsOneWidget);
 
+    await tester.tap(find.byKey(const ValueKey('focus_pick_task')));
+    await settle(tester);
     await tester.tap(find.byKey(ValueKey('focus_pick_$id')));
-    await tester.pump();
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('focus_start')));
     await settle(tester);
     expect(timer.startedTitle, 'Write the report');
@@ -172,6 +174,7 @@ void main() {
   testWidgets('Done: write what you did, mark it done, save to the log', (
     tester,
   ) async {
+    await prefs.setInt('focus_length_v1', 0);
     final timer = await pump(
       tester,
       state: TimeTrackingState(
@@ -228,7 +231,7 @@ void main() {
     expect(find.byKey(const ValueKey('focus_running')), findsOneWidget);
     // Past the limit it now counts up instead of stopping again.
     expect(find.text('25:00'), findsOneWidget);
-    expect(find.text('so far'), findsOneWidget);
+    expect(find.text('elapsed'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -241,6 +244,7 @@ void main() {
   }
 
   testWidgets('running fits a small phone', (tester) async {
+    await prefs.setInt('focus_length_v1', 0);
     await pump(
       tester,
       size: const Size(360, 640),

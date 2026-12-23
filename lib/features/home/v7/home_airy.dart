@@ -7,17 +7,22 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_navigation.dart';
+import '../../../app/theme/app_theme.dart';
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/features/feature_registry.dart';
 import '../../../core/providers/database_provider.dart';
+import '../../../core/providers/time_tracking_provider.dart';
+import '../../../core/travel/travel_providers.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_icon.dart';
-import '../../../shared/widgets/live_rotator.dart';
+import '../../travel/journey/trip_at_hand.dart';
 import '../model/home_day_provider.dart';
 import '../widgets/home_now_card.dart';
+import 'home_header_v7.dart';
 
 bool _dark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
@@ -104,22 +109,64 @@ List<HomeAppShortcut> homeAppShortcuts(
     ),
 ];
 
-/// A row of soft 3D app icons, one per feature you use. Spread evenly when
-/// they fit; scrolls sideways when there are more.
+/// A row of feature shortcut icons with live numeric count badges whenever
+/// items need attention (23 Dec 2026). Every feature fits across.
 class HomeAppRow extends ConsumerWidget {
   const HomeAppRow({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
+    final on = ref.watch(unlockedFeaturesProvider);
     final items = homeAppShortcuts(
       t,
-      ref.watch(unlockedFeaturesProvider),
+      on,
       dark: Theme.of(context).brightness == Brightness.dark,
     );
     if (items.isEmpty) return const SizedBox.shrink();
-    // One thin-bordered strip of plain dark icons; every feature fits
-    // across (never a sideways scroll).
+
+    final activities =
+        ref.watch(todayActivitiesProvider).value ?? const <TodayActivityItem>[];
+    final thingsCount = activities
+        .where((a) => !a.isDose && a.status != TodayActivityStatus.done)
+        .length;
+    final medLogs =
+        ref.watch(todayMedicineLogsStreamProvider).value ??
+        const <MedicineLog>[];
+    final medCount = medLogs.where((l) => !l.isTaken).length;
+    final waterMl = ref.watch(todayWaterMlStreamProvider).value ?? 0;
+    final waterGoal = ref.watch(dailyWaterGoalStreamProvider).value ?? 2000;
+    final waterGlassesLeft = waterGoal > waterMl
+        ? ((waterGoal - waterMl + 249) ~/ 250)
+        : 0;
+    final recentThoughts =
+        ref.watch(_homeShortcutThoughtsProvider).value ?? const <Thought>[];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final mindCount = recentThoughts
+        .where(
+          (th) =>
+              !th.isArchived &&
+              !th.isCompleted &&
+              !th.createdAt.isBefore(today),
+        )
+        .length;
+    final hasTrip =
+        ref.watch(liveTripProvider) != null ||
+        ref.watch(tripAtHandProvider) != null;
+
+    int? countFor(String id) {
+      final n = switch (id) {
+        'things' => thingsCount,
+        'medicine' => medCount,
+        'water' => waterGlassesLeft,
+        'mind' => mindCount,
+        'travel' => hasTrip ? 1 : 0,
+        _ => 0,
+      };
+      return n > 0 ? n : null;
+    }
+
     return Container(
       key: const ValueKey('home_apps'),
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
@@ -135,7 +182,7 @@ class HomeAppRow extends ConsumerWidget {
               for (final s in items)
                 SizedBox(
                   width: width,
-                  child: _AppIcon(shortcut: s),
+                  child: _AppIcon(shortcut: s, count: countFor(s.id)),
                 ),
             ],
           );
@@ -145,19 +192,28 @@ class HomeAppRow extends ConsumerWidget {
   }
 }
 
+final _homeShortcutThoughtsProvider = StreamProvider.autoDispose<List<Thought>>(
+  (ref) => ref.watch(thoughtDaoProvider).watchRecentThoughts(limit: 20),
+);
+
 class _AppIcon extends StatelessWidget {
-  const _AppIcon({required this.shortcut});
+  const _AppIcon({required this.shortcut, this.count});
   final HomeAppShortcut shortcut;
+  final int? count;
 
   @override
   Widget build(BuildContext context) {
-    // A plain glyph in its feature colour: no tile, no name (the name is its tooltip and
-    // what a screen reader says).
+    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final badgeText = count == null ? null : (count! > 9 ? '9+' : '$count');
+    final semanticsLabel = count == null
+        ? shortcut.label
+        : '${shortcut.label}, $count';
     return Tooltip(
-      message: shortcut.label,
+      message: semanticsLabel,
       child: Semantics(
         button: true,
-        label: shortcut.label,
+        label: semanticsLabel,
         excludeSemantics: true,
         child: InkResponse(
           key: ValueKey('home_app_${shortcut.id}'),
@@ -169,7 +225,46 @@ class _AppIcon extends StatelessWidget {
           child: SizedBox(
             height: 44,
             child: Center(
-              child: Icon(shortcut.icon, size: 22, color: shortcut.color),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(shortcut.icon, size: 22, color: shortcut.color),
+                  if (badgeText != null)
+                    Positioned(
+                      key: ValueKey('home_app_badge_${shortcut.id}'),
+                      top: -6,
+                      right: -9,
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: dark ? t.raised : t.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: shortcut.color.withValues(
+                              alpha: dark ? .65 : .55,
+                            ),
+                            width: 1,
+                          ),
+                        ),
+                        child: Text(
+                          badgeText,
+                          style: AscentTextStyles.meta.copyWith(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: t.label,
+                            height: 1.0,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -178,27 +273,37 @@ class _AppIcon extends StatelessWidget {
   }
 }
 
-/// The top card of Home: one big card that holds the whole top of the
-/// page. The date, hello and your name, then what to do now with its one
-/// main button, any rituals, then three numbers (left today, water, spent)
-/// that each open their screen. Parts are split by thin lines only, on the
-/// same calm card as every Home section (Arun's call, 20 Dec 2026: no blue
-/// card).
+/// Full-width obsidian slate Home header (23 Dec 2026): extends edge-to-edge
+/// behind the status bar with rounded bottom corners, holding the greeting,
+/// Now focus, compact contextual trip/summary row, rituals, and the three
+/// headline numbers on a scoped dark theme so text and bordered buttons stay
+/// razor-sharp in both light and dark app modes.
 class HomeNowPanel extends StatelessWidget {
-  const HomeNowPanel({super.key, this.header});
+  const HomeNowPanel({super.key, this.header, this.fullBleed = true});
 
-  /// The date row and hello, drawn at the top of the card.
+  /// The date row and hello, drawn at the top of the header.
   final Widget? header;
+
+  /// Paints edge-to-edge behind the status bar when true (default on Home).
+  final bool fullBleed;
 
   @override
   Widget build(BuildContext context) {
+    final appDark = Theme.of(context).brightness == Brightness.dark;
+    final topPad = fullBleed ? MediaQuery.paddingOf(context).top + 10 : 14.0;
     return Container(
       key: const ValueKey('home_now_panel'),
-      decoration: homeLeadCardDecoration(context),
+      decoration: homeHeaderSurfaceDecoration(context),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
-        child: Builder(builder: _body),
+      child: HomeAppBrightnessScope(
+        dark: appDark,
+        child: Theme(
+          data: AscentTheme.dark(),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(18, topPad, 18, 12),
+            child: Builder(builder: _body),
+          ),
+        ),
       ),
     );
   }
@@ -215,12 +320,69 @@ class HomeNowPanel extends StatelessWidget {
           const SizedBox(height: 14),
         ],
         const HomeNowCard(bare: true),
+        const _HeaderTravelSummary(),
         const HomeRitualRow(),
         const SizedBox(height: 12),
         Divider(height: 1, thickness: 1, color: t.separator),
         const SizedBox(height: 6),
         const HomeRingCards(),
       ],
+    );
+  }
+}
+
+/// Compact 1-line Travel summary inside the obsidian header whenever a trip is
+/// active or upcoming — tapping jumps straight into the trip.
+class _HeaderTravelSummary extends ConsumerWidget {
+  const _HeaderTravelSummary();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(unlockedFeaturesProvider).contains(AscentFeature.travel)) {
+      return const SizedBox.shrink();
+    }
+    final live = ref.watch(liveTripProvider);
+    final upcoming = live == null ? ref.watch(tripAtHandProvider) : null;
+    final trip = live ?? upcoming;
+    if (trip == null) return const SizedBox.shrink();
+    final t = context.tokens;
+    final now = DateTime.now();
+    final label = live != null
+        ? [live.trip.name, ?live.dayLabel(now)].join(' · ')
+        : '${trip.trip.name} · Upcoming';
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: InkWell(
+        key: const ValueKey('home_header_travel_summary'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => context.open('/travel/trip?id=${trip.id}'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: t.label.withValues(alpha: .06),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: t.separator),
+          ),
+          child: Row(
+            children: [
+              Icon(AppIcons.luggage, size: 15, color: t.warning),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.label,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Icon(AppIcons.chevronRight, size: 15, color: t.labelTertiary),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -441,26 +603,15 @@ class _RingCard extends StatelessWidget {
           ).copyWith(color: color == t.action ? t.label : color),
         ),
       const SizedBox(height: 2),
-      // A live line: the card's name, then what else it knows, in turn.
-      LiveRotator(
+      Text(
+        label,
         key: ValueKey('home_ring_live_$label'),
-        hold: hold,
-        dots: false,
-        tappable: false,
-        alignment: Alignment.centerLeft,
-        children: [
-          for (final line in [label, ...notes])
-            Text(
-              line,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AscentTextStyles.meta.copyWith(
-                color: line == label ? t.labelTertiary : color,
-                fontSize: 12,
-                fontWeight: line == label ? null : FontWeight.w600,
-              ),
-            ),
-        ],
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AscentTextStyles.meta.copyWith(
+          color: t.labelTertiary,
+          fontSize: 12,
+        ),
       ),
     ],
   );

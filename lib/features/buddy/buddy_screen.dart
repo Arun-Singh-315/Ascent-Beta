@@ -37,7 +37,6 @@ import '../../shared/widgets/ascent_pinned_footer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
-import '../../shared/widgets/live_rotator.dart';
 import 'buddy_look.dart';
 import 'buddy_plan_views.dart';
 import 'plan_pad_screen.dart';
@@ -1208,39 +1207,56 @@ class _RecordStrip extends ConsumerWidget {
     final t = context.tokens;
     final lines = ref.watch(planRecordProvider).value?.lines ?? const [];
     if (lines.isEmpty) return const SizedBox.shrink();
-    return Container(
-      key: const ValueKey('buddy_record'),
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: t.separator),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'YOUR RECORD',
-            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
-          ),
-          const SizedBox(height: 8),
-          LiveRotator(
-            onOpen: (_) => context.push(yourPlansRoute),
-            children: [
-              for (final l in lines)
-                LiveFact(
-                  icon: AppIcons.insights,
-                  tint: t.warning,
-                  text: l,
-                  style: AscentTextStyles.label.copyWith(
-                    color: t.label,
-                    fontWeight: FontWeight.w500,
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => context.push(yourPlansRoute),
+      child: Container(
+        key: const ValueKey('buddy_record'),
+        margin: const EdgeInsets.only(top: 16),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: t.separator),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  'YOUR RECORD',
+                  style: AscentTextStyles.eyebrow.copyWith(
+                    color: t.labelSecondary,
                   ),
                 ),
+                const Spacer(),
+                Icon(AppIcons.chevronRight, size: 16, color: t.labelTertiary),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < lines.take(2).length; i++) ...[
+              if (i > 0) const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(AppIcons.insights, size: 15, color: t.warning),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      lines[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.label.copyWith(
+                        color: t.label,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -33,32 +33,11 @@ String greetingFor(DayPeriod p) => switch (p) {
   DayPeriod.night => 'Good night',
 };
 
-/// The lines Home's header turns through under your name (the user's
-/// call, Dec 2026: a header that feels alive). The greeting first, then a
-/// line for the time of day, how much of today is left, and the streak.
-/// Never the numbers the top card already shows. Pure.
+/// The quiet greeting line over your name in Home's header. Static — no
+/// ticking hours-left countdown or auto-rotating phrases (23 Dec 2026).
 List<String> mastheadLines(DateTime now, {DayPeriod? period, int streak = 0}) {
   final p = period ?? dayPeriodAt(now);
-  final midnight = DateTime(now.year, now.month, now.day + 1);
-  final left = midnight.difference(now);
-  final h = left.inHours, m = left.inMinutes % 60;
-  final leftText = h == 0
-      ? '$m min left today'
-      : m == 0
-      ? '$h h left today'
-      : '$h h $m min left today';
-  return [
-    greetingFor(p),
-    switch (p) {
-      DayPeriod.morning => 'A fresh start',
-      DayPeriod.afternoon => 'Keep the pace',
-      DayPeriod.evening => 'Golden hour',
-      DayPeriod.night => 'Time to slow down',
-    },
-    // Late at night the hours left mostly mean sleep, so skip it.
-    if (p != DayPeriod.night && left.inMinutes > 0) leftText,
-    if (streak > 1) '$streak days in a row',
-  ];
+  return [greetingFor(p), if (streak > 1) '$streak days in a row'];
 }
 
 /// How the day is going. Home's wording and order follow it.

@@ -103,6 +103,10 @@ Input labels sit above the field (`FieldLabel`, built into `AppTextField`), neve
 
 **Dark-Mode Button Rule (23 Dec 2026):** In dark mode, `AscentButton` and `AscentSmallButton` render **transparent-inner bordered buttons** (primary `#5D86BA` border / `#DCE7F5` text, secondary `#394960` border / `#B8C7DB` text, destructive `#7A4342` border / `#EC9087` text; zero shadows in `AscentDepth`). Never pass `g.clay` as a filled background or selection color.
 
+**Home Obsidian Header (23 Dec 2026):** Home's header (`HomeNowPanel`, `LookRecipe.headerSurface`) paints edge-to-edge behind the status bar with 28 px rounded bottom corners (`#141D2B → #1E2B3E` light / `#141922 → #1B2330` dark) on a scoped dark theme, holding greeting, Now focus, compact Travel summary when active/upcoming, and headline numbers. `HomeAppRow` sits below with live numeric count badges.
+
+**No Rotating Tickers & Medical Cross (23 Dec 2026):** `LiveRotator` is retired; use static 1–2 line briefings. Medicine uses minimal medical cross (`AppIcons.medication` → `firstAidKit` `0xe570`, `AscentGlyph.medicine` rounded cross SVG).
+
 ---
 
 ## 6. Component contracts
@@ -119,9 +123,9 @@ Every empty list, section or screen uses `EmptyState`. Anatomy, top to bottom:
 
 Section-level (inline) empty states inside Home cards use the compact variant: a single row with icon tile, one line of text and a text button. Never just "No items". Never a grey box.
 
-### 6.1a Live cards (`LiveRotator` / `LiveFact`)
+### 6.1a Briefings (static — `LiveRotator` retired 23 Dec 2026)
 
-Cards that show data are never frozen (Home's ring cards turn their label with notes like "2 left" and "0.5 L to go"): when a card has several facts, it shows them one at a time on a small live "screen" that turns by itself every 5 s (rise and fade), with dots. With `onOpen` a tap opens what the fact is about and a swipe turns it; otherwise a tap turns it. One shared widget, `LiveRotator` (`lib/shared/widgets/live_rotator.dart`), with `LiveFact` rows (tinted icon tile, `label` line, `meta` detail). It runs on a quiet timer (no animation loop), never turns while off screen, and never turns by itself with reduce-motion on. Most urgent fact first.
+Cards and headers no longer auto-rotate text or run ticking hours-left clocks. Show concise, static 1–2 line summaries prioritized by actionability (`HomeMasthead`, `BuddyTicker`, `BuddyScreen._RecordStrip`).
 
 ### 6.2 Placeholders and hints
 

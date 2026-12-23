@@ -1112,9 +1112,9 @@ abstract final class AppIcons {
     fontPackage: _pkg,
   );
 
-  /// Phosphor regular `pill`.
+  /// Phosphor regular `firstAidKit` (minimal medical cross; replaces capsule pill).
   static const IconData medication = IconData(
-    0xe700,
+    0xe570,
     fontFamily: _reg,
     fontPackage: _pkg,
   );
@@ -1889,7 +1889,7 @@ abstract final class AppIcons {
     fontPackage: _pkg,
   );
   static const IconData medicationFill = IconData(
-    0xe700,
+    0xe570,
     fontFamily: _fill,
     fontPackage: _pkg,
   );

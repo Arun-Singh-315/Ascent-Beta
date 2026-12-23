@@ -14,10 +14,30 @@ import '../../../app/theme/text_styles.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
 import '../../../shared/widgets/ascent_icon.dart';
-import '../../../shared/widgets/live_rotator.dart';
 import '../../../core/providers/database_provider.dart';
 import '../model/home_day_provider.dart';
 import '../widgets/home_weather.dart';
+
+/// Carries the app's true brightness inside Home's always-dark obsidian header
+/// so [_ThemeToggle] always reflects and flips the real light/dark app theme.
+class HomeAppBrightnessScope extends InheritedWidget {
+  const HomeAppBrightnessScope({
+    super.key,
+    required this.dark,
+    required super.child,
+  });
+
+  final bool dark;
+
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<HomeAppBrightnessScope>()
+          ?.dark ??
+      (Theme.of(context).brightness == Brightness.dark);
+
+  @override
+  bool updateShouldNotify(HomeAppBrightnessScope old) => old.dark != dark;
+}
 
 /// Home masthead: date and weather, theme toggle, avatar, then a quiet
 /// hello over your name.
@@ -28,13 +48,17 @@ class HomeMasthead extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
-    // Rebuilds with the period; the lines' own minutes catch up then too.
     final period = ref.watch(homePeriodProvider);
     final now = DateTime.now();
     final first = name.trim().split(RegExp(r'\s+')).first;
     final big = first.isEmpty
         ? 'Your day'
         : '${first[0].toUpperCase()}${first.substring(1)}';
+    final lines = mastheadLines(
+      now,
+      period: period,
+      streak: ref.watch(currentStreakStreamProvider).value ?? 0,
+    );
     return Column(
       key: const ValueKey('home_masthead'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,29 +78,28 @@ class HomeMasthead extends ConsumerWidget {
             _Avatar(initial: first.isEmpty ? null : first[0].toUpperCase()),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
               child: Semantics(
                 header: true,
-                // A line that comes and goes, then your name, large.
                 child: Column(
                   key: const ValueKey('home_headline'),
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _HeaderLines(
-                      lines: mastheadLines(
-                        now,
-                        period: period,
-                        streak:
-                            ref.watch(currentStreakStreamProvider).value ?? 0,
-                      ),
-                    ),
+                    _HeaderLines(lines: lines),
+                    const SizedBox(height: 2),
                     Text(
                       big,
-                      style: AscentTextStyles.greeting.copyWith(color: t.label),
+                      style: AscentTextStyles.greeting.copyWith(
+                        color: t.label,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.9,
+                        height: 1.08,
+                      ),
                     ),
                   ],
                 ),
@@ -91,8 +114,7 @@ class HomeMasthead extends ConsumerWidget {
   }
 }
 
-/// The quiet line over your name, turning by itself every few seconds
-/// (still with reduce motion on; a tap turns it).
+/// Static crisp greeting line (no rotating ticker or ticking hours-left clock).
 class _HeaderLines extends StatelessWidget {
   const _HeaderLines({required this.lines});
   final List<String> lines;
@@ -100,19 +122,19 @@ class _HeaderLines extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final style = AscentTextStyles.hello.copyWith(
-      color: t.labelSecondary,
-      fontSize: 15,
-      height: 1.5,
-    );
-    return LiveRotator(
+    final line = lines.join(' · ');
+    return Text(
+      line,
       key: const ValueKey('home_header_lines'),
-      hold: const Duration(seconds: 4),
-      dots: false,
-      children: [
-        for (final l in lines)
-          Text(l, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ],
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AscentTextStyles.hello.copyWith(
+        color: t.labelSecondary,
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.1,
+        height: 1.35,
+      ),
     );
   }
 }
@@ -210,7 +232,7 @@ class _ThemeToggle extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final dark = HomeAppBrightnessScope.of(context);
     return Semantics(
       button: true,
       label: dark ? 'Switch to light' : 'Switch to dark',

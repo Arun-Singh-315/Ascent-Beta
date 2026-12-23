@@ -42,7 +42,7 @@ const _paths = <AscentGlyph, String>{
   AscentGlyph.water:
       '<path d="M12 3.5s5.5 6 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 9.5 12 3.5 12 3.5z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.3 14.2a2.8 2.8 0 0 0 2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   AscentGlyph.medicine:
-      '<rect x="3.5" y="8.5" width="17" height="7" rx="3.5" transform="rotate(-40 12 12)" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.6"/><path d="m9.6 9.2 4.8 5.6" stroke="currentColor" stroke-width="1.6"/>',
+      '<rect x="4" y="4" width="16" height="16" rx="4.5" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.6"/><path d="M12 8.2v7.6M8.2 12h7.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   AscentGlyph.focus:
       '<circle cx="12" cy="13" r="7.5" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.6"/><path d="M12 9.5V13l2.3 1.6M10 3.5h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   AscentGlyph.money:

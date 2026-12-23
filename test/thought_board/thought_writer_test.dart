@@ -103,24 +103,29 @@ void main() {
     expect(prefs.getString('thought_writer_draft_v1'), isNull);
   });
 
-  testWidgets('Write more carries the text over and saves a pinned thought', (
-    tester,
-  ) async {
-    await pump(tester, const ThoughtBoardScreen());
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('palace_write_more')));
-    await settle(tester);
-    await tester.enterText(field('writer_text'), 'Plan for the new year');
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('writer_pin')));
-    await tester.tap(find.byKey(const ValueKey('writer_save')));
-    await settle(tester);
-    final saved = await tester.runAsync(() => db.select(db.thoughtTable).get());
-    expect(saved!.single.content, 'Plan for the new year');
-    expect(saved.single.isPinned, isTrue);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 1));
-  });
+  testWidgets(
+    'Full-page editor from Settings carries text and saves pinned thought',
+    (tester) async {
+      await pump(tester, const ThoughtBoardScreen());
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('board_settings')));
+      await settle(tester);
+      await tester.tap(find.text('Full-page editor'));
+      await settle(tester);
+      await tester.enterText(field('writer_text'), 'Plan for the new year');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('writer_pin')));
+      await tester.tap(find.byKey(const ValueKey('writer_save')));
+      await settle(tester);
+      final saved = await tester.runAsync(
+        () => db.select(db.thoughtTable).get(),
+      );
+      expect(saved!.single.content, 'Plan for the new year');
+      expect(saved.single.isPinned, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
 
   testWidgets('the writer fits 320 px at 2x', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
