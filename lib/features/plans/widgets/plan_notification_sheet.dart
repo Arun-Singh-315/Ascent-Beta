@@ -1,5 +1,6 @@
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:drift/drift.dart' show Variable;
+import 'package:ascent/shared/widgets/ascent_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -254,12 +255,13 @@ class _NotificationState extends ConsumerState<PlanNotificationSheet> {
                           : 'Finished it? Mark it done here, or ask for another reminder.',
                     ),
                     const SizedBox(height: AppSpace.s12),
-                    FilledButton.icon(
+                    AscentButton.primary(
+                      label: timed ? 'Start / resume focus' : 'Mark done',
+                      icon: timed ? AppIcons.playArrow : AppIcons.check,
+                      expanded: true,
                       onPressed: _busy
                           ? null
                           : () => timed ? _focus(row) : _answer(false),
-                      icon: Icon(timed ? AppIcons.playArrow : AppIcons.check),
-                      label: Text(timed ? 'Start / resume focus' : 'Mark done'),
                     ),
                     if (widget.reminderId != null)
                       OutlinedButton(

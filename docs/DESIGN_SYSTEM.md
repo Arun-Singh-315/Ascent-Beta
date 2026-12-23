@@ -92,7 +92,16 @@ Every Home card and the top card are drawn by one `LookRecipe` (`lib/app/theme/l
 
 ### 3.6 Controls
 
-Use the shared widgets: `AscentSwitch` / `AscentSwitchRow` (iOS-style, `success` track), `AscentSegmentedControl`, `AscentStepper` (the one − | + control: a small 32 px pill with a hairline between the halves, each half a 44 px tap; never big round − and + buttons), `AscentDialog` (iOS alert layout), `AscentSheet`, `AscentPopupMenu` / `AscentActionMenu`, `AscentSnackBar` / `showUndoSnackbar`, iOS activity indicator for loading, skeleton shimmer for content loading. Scroll physics: `BouncingScrollPhysics` everywhere, set once by `AscentScrollBehavior` on the app (no glow, no stretch, no scrollbar over content). Input labels sit above the field (`FieldLabel`, built into `AppTextField`), never on its border; the theme sets `FloatingLabelBehavior.never`. Never use raw Material `Switch`, `AlertDialog`, `DropdownButton`, `showModalBottomSheet`, `SnackBar` or `CircularProgressIndicator` in feature code.
+Use the shared widgets: `AscentSwitch` / `AscentSwitchRow` (iOS-style, `success` track), `AscentSegmentedControl`, `AscentStepper` (the one − | + control: a small 32 px pill with a hairline between the halves, each half a 44 px tap; never big round − and + buttons), `AscentDialog` (iOS alert layout), `AscentSheet`, `AscentPopupMenu` / `AscentActionMenu`, `AscentSnackBar` / `showUndoSnackbar`, `AscentPinnedFooter` (for sticky primary CTAs), iOS activity indicator for loading, skeleton shimmer for content loading.
+
+**Scroll & Viewport Rules (23 Dec 2026):**
+1. **Eliminate scroll first:** Tool/action screens (Hydration, popups, forms) fit one viewport (≥ 640 dp) using smart inputs, options menus, and sheets rather than long vertical dumps or chip grids.
+2. **Always signal hidden items:** Dashboard previews cap rows and show an explicit `View more / View less` control.
+3. **When scroll is unavoidable, show it:** `AscentScrollBehavior` renders `BouncingScrollPhysics` with a subtle 3 px auto-fading side scrollbar on vertical scroll views (horizontal chip rows stay bar-free), paired with reactive `ScrollEdgeFade` (clears automatically at the bottom). Primary CTAs and critical instructions never sit after a scroll fold — use `AscentPinnedFooter` or top-bar actions.
+
+Input labels sit above the field (`FieldLabel`, built into `AppTextField`), never on its border; the theme sets `FloatingLabelBehavior.never`. Never use raw Material `Switch`, `AlertDialog`, `DropdownButton`, `showModalBottomSheet`, `SnackBar`, `FilledButton`, `ElevatedButton` or `CircularProgressIndicator` in feature code.
+
+**Dark-Mode Button Rule (23 Dec 2026):** In dark mode, `AscentButton` and `AscentSmallButton` render **transparent-inner bordered buttons** (primary `#5D86BA` border / `#DCE7F5` text, secondary `#394960` border / `#B8C7DB` text, destructive `#7A4342` border / `#EC9087` text; zero shadows in `AscentDepth`). Never pass `g.clay` as a filled background or selection color.
 
 ---
 

@@ -3,6 +3,7 @@ import 'ascent_press_feedback.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/text_styles.dart';
 import 'ascent_icon.dart';
 
@@ -102,20 +103,38 @@ class _AscentSmallButtonState extends State<AscentSmallButton> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final enabled = widget.onPressed != null;
     final (bg, fg, edge) = switch (widget.style) {
+      AscentSmallButtonStyle.filled when dark => (
+        _down
+            ? CalmBluePalette.darkAction.withValues(alpha: 0.14)
+            : Colors.transparent,
+        CalmBluePalette.darkBtnPrimaryInk,
+        CalmBluePalette.darkBtnPrimaryEdge,
+      ),
       AscentSmallButtonStyle.filled => (t.actionFill, t.onAction, t.actionFill),
       AscentSmallButtonStyle.plain => (
-        Colors.transparent,
-        widget.color ?? t.label,
-        t.separator,
+        _down
+            ? t.label.withValues(alpha: dark ? 0.06 : 0.04)
+            : Colors.transparent,
+        widget.color ?? (dark ? CalmBluePalette.darkBtnSecondaryInk : t.label),
+        dark ? CalmBluePalette.darkBtnSecondaryEdge : t.separator,
       ),
       // A transparent pill with a clear action-coloured edge (Arun's call,
       // 15 Dec 2026: anything tappable looks like a button).
       AscentSmallButtonStyle.ghost => (
-        Colors.transparent,
-        widget.color ?? t.action,
-        (widget.color ?? t.action).withValues(alpha: .45),
+        _down ? t.actionTint : Colors.transparent,
+        widget.color ?? (dark ? CalmBluePalette.darkBtnPrimaryInk : t.action),
+        (widget.color ?? (dark ? CalmBluePalette.darkBtnPrimaryEdge : t.action))
+            .withValues(alpha: dark ? .70 : .45),
+      ),
+      AscentSmallButtonStyle.inverse when dark => (
+        _down
+            ? CalmBluePalette.darkAction.withValues(alpha: 0.14)
+            : Colors.transparent,
+        CalmBluePalette.darkBtnPrimaryInk,
+        CalmBluePalette.darkBtnPrimaryEdge,
       ),
       AscentSmallButtonStyle.inverse => (t.onAction, t.actionFill, t.onAction),
       AscentSmallButtonStyle.inverseQuiet => (

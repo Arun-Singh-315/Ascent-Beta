@@ -8,16 +8,14 @@ import 'package:intl/intl.dart';
 import '../../../core/services/plan_collection_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/ascent_button.dart';
 import '../planning_providers.dart';
 import 'plan_detail_screen.dart';
-import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 
 /// A single scheduled placement for a task within the plan creator.
 class _TaskPlacement {
-  _TaskPlacement({
-    Set<int>? days,
-    this.timeOfDay = 'morning',
-  }) : days = days ?? {0};
+  _TaskPlacement({Set<int>? days, this.timeOfDay = 'morning'})
+    : days = days ?? {0};
 
   Set<int> days; // 0-based day offsets from start of plan
   String timeOfDay; // 'morning' (9am), 'afternoon' (2pm), 'evening' (7pm)
@@ -25,7 +23,7 @@ class _TaskPlacement {
 }
 
 /// Tap-First Full-Screen Plan Creator Flow.
-/// 
+///
 /// 4 quick steps, almost no typing:
 /// 1. Pick the span (Today, 3 days, This week, 2 weeks, Repeating)
 /// 2. Add tasks with auto-focused field & instant suggestion chips
@@ -75,12 +73,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
     _selectedSpan = widget.initialSpan;
     _tasks = widget.initialTasks != null
         ? List.from(widget.initialTasks!)
-        : [
-            'Revise Spring Security',
-            'Gym',
-            'Read 20 pages',
-            'Walk 20 min',
-          ];
+        : ['Revise Spring Security', 'Gym', 'Read 20 pages', 'Walk 20 min'];
 
     _initializePlacements();
   }
@@ -167,11 +160,9 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
       // Re-index placements
       final updatedPlacements = <int, _TaskPlacement>{};
       for (var i = 0; i < _tasks.length; i++) {
-        updatedPlacements[i] = _placements[i] ??
-            _TaskPlacement(
-              days: {i % _getSpanDays()},
-              timeOfDay: 'morning',
-            );
+        updatedPlacements[i] =
+            _placements[i] ??
+            _TaskPlacement(days: {i % _getSpanDays()}, timeOfDay: 'morning');
       }
       _placements
         ..clear()
@@ -189,7 +180,13 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
 
   DateTime _getTimeForSlot(DateTime date, String timeOfDay, TimeOfDay? exact) {
     if (exact != null) {
-      return DateTime(date.year, date.month, date.day, exact.hour, exact.minute);
+      return DateTime(
+        date.year,
+        date.month,
+        date.day,
+        exact.hour,
+        exact.minute,
+      );
     }
     switch (timeOfDay) {
       case 'morning':
@@ -350,9 +347,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                 border: Border.all(color: c.border, width: 1.0),
               ),
               child: Icon(
-                _currentStep == 0
-                    ? AppIcons.close
-                    : AppIcons.arrowBack,
+                _currentStep == 0 ? AppIcons.close : AppIcons.arrowBack,
                 size: 20,
                 color: c.textPrimary,
               ),
@@ -447,7 +442,12 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
       ('3d', '3 days', threeDayStr, null),
       ('7d', 'This week', weekStr, null),
       ('14d', '2 weeks', twoWeeksStr, null),
-      ('repeating', 'Repeating', 'Daily or on days you choose', AppIcons.repeat),
+      (
+        'repeating',
+        'Repeating',
+        'Daily or on days you choose',
+        AppIcons.repeat,
+      ),
     ];
 
     return KeyedSubtree(
@@ -467,10 +467,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
           const SizedBox(height: 6),
           Text(
             'Pick one. You can change days later.',
-            style: TextStyle(
-              fontSize: 15,
-              color: c.textSecondary,
-            ),
+            style: TextStyle(fontSize: 15, color: c.textSecondary),
           ),
           const SizedBox(height: 24),
 
@@ -540,7 +537,9 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: isSelected
-              ? (isDark ? const Color(0x35BF5A36) : colorScheme.primaryContainer.withValues(alpha: 0.35))
+              ? (isDark
+                    ? const Color(0x35BF5A36)
+                    : colorScheme.primaryContainer.withValues(alpha: 0.35))
               : (isDark ? const Color(0x20222630) : c.surface),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
@@ -579,8 +578,9 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color:
-                            isSelected ? colorScheme.onPrimary : c.textPrimary,
+                        color: isSelected
+                            ? colorScheme.onPrimary
+                            : c.textPrimary,
                       ),
                     ),
             ),
@@ -602,10 +602,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: c.textSecondary,
-                    ),
+                    style: TextStyle(fontSize: 13, color: c.textSecondary),
                   ),
                 ],
               ),
@@ -661,10 +658,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Add tasks one by one. Tap a suggestion to skip typing.',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: c.textSecondary,
-                  ),
+                  style: TextStyle(fontSize: 15, color: c.textSecondary),
                 ),
                 const SizedBox(height: 16),
 
@@ -704,8 +698,9 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
-                            backgroundColor:
-                                isDark ? const Color(0x302A2E3B) : c.surfaceAlt,
+                            backgroundColor: isDark
+                                ? const Color(0x302A2E3B)
+                                : c.surfaceAlt,
                             side: BorderSide(color: c.border, width: 1.0),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -733,7 +728,9 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 3),
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: colorScheme.primaryContainer,
                         borderRadius: BorderRadius.circular(12),
@@ -762,16 +759,15 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                       child: Text(
                         'No tasks yet. Type above or tap a suggestion chip.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: c.textTertiary,
-                        ),
+                        style: TextStyle(fontSize: 14, color: c.textTertiary),
                       ),
                     ),
                   )
                 : ReorderableListView.builder(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 4),
+                      horizontal: 20,
+                      vertical: 4,
+                    ),
                     itemCount: _tasks.length,
                     // ignore: deprecated_member_use
                     onReorder: (oldIndex, newIndex) {
@@ -788,11 +784,11 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                         key: ValueKey('task_bubble_${index}_$taskTitle'),
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0x28222632)
-                              : c.surface,
+                          color: isDark ? const Color(0x28222632) : c.surface,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: c.border, width: 1.0),
                           boxShadow: [
@@ -919,7 +915,9 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                       style: TextButton.styleFrom(
                         backgroundColor: colorScheme.primaryContainer,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -973,9 +971,11 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            for (var dayIdx = 0;
-                                dayIdx < dayLabels.length;
-                                dayIdx++) ...[
+                            for (
+                              var dayIdx = 0;
+                              dayIdx < dayLabels.length;
+                              dayIdx++
+                            ) ...[
                               Padding(
                                 padding: const EdgeInsets.only(right: 6),
                                 child: _buildChoicePill(
@@ -1116,7 +1116,9 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
           padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(
             color: isSelected
-                ? (isDark ? const Color(0x35BF5A36) : colorScheme.primaryContainer)
+                ? (isDark
+                      ? const Color(0x35BF5A36)
+                      : colorScheme.primaryContainer)
                 : (isDark ? const Color(0x252A2E3B) : c.surfaceAlt),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
@@ -1225,9 +1227,17 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
               children: [
                 _buildReminderSegOption('off', 'Off', c, colorScheme),
                 _buildReminderSegOption(
-                    'morning', 'Morning nudge', c, colorScheme),
+                  'morning',
+                  'Morning nudge',
+                  c,
+                  colorScheme,
+                ),
                 _buildReminderSegOption(
-                    'exact', 'At task time', c, colorScheme),
+                  'exact',
+                  'At task time',
+                  c,
+                  colorScheme,
+                ),
               ],
             ),
           ),
@@ -1236,13 +1246,9 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
             _reminderMode == 'morning'
                 ? 'One gentle notification at 8:00 am with the day\'s tasks.'
                 : _reminderMode == 'exact'
-                    ? 'Notifications scheduled at the start of each session.'
-                    : 'No notifications will be scheduled.',
-            style: TextStyle(
-              fontSize: 13,
-              color: c.textSecondary,
-              height: 1.4,
-            ),
+                ? 'Notifications scheduled at the start of each session.'
+                : 'No notifications will be scheduled.',
+            style: TextStyle(fontSize: 13, color: c.textSecondary, height: 1.4),
           ),
           const SizedBox(height: 24),
         ],
@@ -1352,26 +1358,20 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
                       color: timeOfDay == 'morning'
                           ? const Color(0xFFC99A3C)
                           : timeOfDay == 'afternoon'
-                              ? const Color(0xFF3563E9)
-                              : const Color(0xFF3E6DB5),
+                          ? const Color(0xFF3563E9)
+                          : const Color(0xFF3E6DB5),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       taskTitle,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: c.textPrimary,
-                      ),
+                      style: TextStyle(fontSize: 14, color: c.textPrimary),
                     ),
                   ),
                   Text(
                     timeOfDay[0].toUpperCase() + timeOfDay.substring(1),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: c.textSecondary,
-                    ),
+                    style: TextStyle(fontSize: 12, color: c.textSecondary),
                   ),
                 ],
               ),
@@ -1392,9 +1392,7 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
         color: c.bg,
-        border: Border(
-          top: BorderSide(color: c.border, width: 1.0),
-        ),
+        border: Border(top: BorderSide(color: c.border, width: 1.0)),
       ),
       child: Row(
         children: [
@@ -1420,37 +1418,15 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
           ],
 
           // Primary Action CTA
-          FilledButton(
+          AscentButton.primary(
+            label: _currentStep == 3 ? 'Create plan' : 'Next',
+            loading: _isCreating,
             onPressed: _currentStep == 3
                 ? (_isCreating ? null : _handleCreatePlan)
                 : () {
                     AscentHaptics.selectionClick();
                     setState(() => _currentStep++);
                   },
-            style: FilledButton.styleFrom(
-              backgroundColor: colorScheme.primary,
-              foregroundColor: colorScheme.onPrimary,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-            child: _isCreating
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CupertinoActivityIndicator(
-                      radius: 10,
-                      color: colorScheme.onPrimary,
-                    ),
-                  )
-                : Text(
-                    _currentStep == 3 ? 'Create plan' : 'Next',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
           ),
         ],
       ),

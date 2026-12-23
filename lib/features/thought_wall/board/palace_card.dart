@@ -86,6 +86,19 @@ class PalaceCard extends StatefulWidget {
   /// Pointer shown in History, e.g. "finished 20 Nov".
   final String? note;
 
+  /// Canonical contour for a thought card, shared between the bubble itself,
+  /// [AscentSpotlight] highlight, and drag-drop overlays so borders hug
+  /// seamlessly in both LTR and RTL.
+  static BorderRadius shapeFor(ThoughtCardStyle style, TextDirection dir) =>
+      style == ThoughtCardStyle.minimal
+      ? AppGeometry.roundedr8
+      : const BorderRadiusDirectional.only(
+          topStart: Radius.circular(6),
+          topEnd: Radius.circular(22),
+          bottomStart: Radius.circular(22),
+          bottomEnd: Radius.circular(22),
+        ).resolve(dir);
+
   /// Whether an open card shows To-do among its own buttons.
   static bool offersTodo(Thought t, DateTime now) =>
       !t.isCompleted &&
@@ -544,6 +557,10 @@ class _PalaceCardState extends State<PalaceCard> {
         ? const <ThoughtLine>[]
         : parseThoughtLines(displayContent(thought.content).trim());
 
+    final cardShape = PalaceCard.shapeFor(
+      appearance.style,
+      Directionality.of(context),
+    );
     final card = LayoutBuilder(
       builder: (context, constraints) {
         final textWidth = constraints.maxWidth - padding * 2 - 2;
@@ -577,14 +594,7 @@ class _PalaceCardState extends State<PalaceCard> {
           decoration: BoxDecoration(
             color: bubble,
             // A chat-style bubble: one sharp corner, the rest round.
-            borderRadius: minimal
-                ? AppGeometry.roundedr8
-                : const BorderRadiusDirectional.only(
-                    topStart: Radius.circular(6),
-                    topEnd: Radius.circular(22),
-                    bottomStart: Radius.circular(22),
-                    bottomEnd: Radius.circular(22),
-                  ).resolve(Directionality.of(context)),
+            borderRadius: cardShape,
             border: accentBorder
                 ? Border.all(color: borderColor, width: 1.8)
                 : Border.all(
@@ -667,7 +677,7 @@ class _PalaceCardState extends State<PalaceCard> {
         // Opened from elsewhere: lit for a second, then just a card.
         child: AscentSpotlight(
           on: widget.highlight,
-          radius: 20,
+          borderRadius: cardShape,
           child: Opacity(opacity: dimmed ? .66 : 1, child: out),
         ),
       ),

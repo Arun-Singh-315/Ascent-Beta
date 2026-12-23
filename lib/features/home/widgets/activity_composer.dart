@@ -25,8 +25,8 @@ import '../../../core/notifications/reminder_alert_sync.dart';
 import '../../../core/notifications/notification_service.dart';
 import '../../today/models/things_intelligence.dart';
 import '../../../core/services/quick_add_parser.dart';
+import '../../../shared/widgets/app_chip.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
-import '../../../shared/widgets/glass_chip.dart';
 import '../../../shared/widgets/undo_snackbar.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/ascent_button.dart';
@@ -257,12 +257,11 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
     final time = _effectiveTime(parsed);
     final minutes = _effectiveMinutes(parsed);
     final reminder = _effectiveReminder(parsed);
-    Widget chip(QuickAddField field, String label, IconData icon) => GlassChip(
+    Widget chip(QuickAddField field, String label, IconData icon) => AppChip(
       key: ValueKey('quick_add_chip_${field.name}'),
       label: label,
       icon: icon,
-      selected: true,
-      tooltip: 'Change or remove $label',
+      isSelected: true,
       onTap: _saving ? null : () => _editChip(field),
     );
     return [

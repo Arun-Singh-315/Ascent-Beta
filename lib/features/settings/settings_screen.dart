@@ -1,5 +1,6 @@
 import '../../core/services/haptics.dart';
 import 'dart:async';
+import '../../shared/widgets/app_chip.dart';
 import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
@@ -1086,7 +1087,7 @@ class _Divider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppDivider(height: 20, thickness: 0.8, color: color);
+    return Divider(height: 20, thickness: 0.8, color: color);
   }
 }
 
@@ -1184,24 +1185,14 @@ class _AssistantNameEditorState extends ConsumerState<_AssistantNameEditor> {
           runSpacing: 6,
           children: ['Riya', 'Aria', 'Jarvis', 'Nova'].map((preset) {
             final isSelected = widget.currentName == preset;
-            return AppPill.choice(
-              label: Text(preset),
-              selected: isSelected,
-              onSelected: (selected) {
-                if (selected) {
-                  _controller.text = preset;
-                  ref.read(assistantNameProvider.notifier).setName(preset);
-                  setState(() => _isEditing = false);
-                }
+            return AppChip(
+              label: preset,
+              isSelected: isSelected,
+              onTap: () {
+                _controller.text = preset;
+                ref.read(assistantNameProvider.notifier).setName(preset);
+                setState(() => _isEditing = false);
               },
-              labelStyle: AscentTextStyles.labelSmall
-                  .copyWith(
-                    color: isSelected ? AppPalette.white : g.inkSecondary,
-                  )
-                  .merge(AppStateTypography.stateType6(state0: isSelected)),
-              selectedColor: g.clay,
-              backgroundColor: g.fill,
-              side: BorderSide(color: isSelected ? g.clay : g.edge),
             );
           }).toList(),
         ),

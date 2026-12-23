@@ -1,4 +1,5 @@
 import 'package:ascent/shared/icons/app_icons.dart';
+import 'package:ascent/shared/widgets/ascent_button.dart';
 import '../reminder_action_ui.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:ascent/app/theme/text_styles.dart';
@@ -251,23 +252,11 @@ class InAppReminderDialog extends ConsumerWidget {
 
               const SizedBox(height: 14),
 
-              ElevatedButton.icon(
+              AscentButton.primary(
+                label: 'Mark as done',
+                icon: AppIcons.checkCircleOutline,
+                expanded: true,
                 onPressed: () => _markDone(context, ref),
-                icon: const Icon(AppIcons.checkCircleOutline, size: 18),
-                label: Text(
-                  'Mark as Done',
-                  style: AppTypography.plusJakartaSans13W70098(),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: g.clay,
-                  elevation: 0,
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppGeometry.roundedr14,
-                  ),
-                ),
               ),
             ],
           ),

@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
-import 'package:ascent/features/thought_wall/board/board_cards.dart';
+import 'package:ascent/features/thought_wall/board/palace_card.dart';
 import 'package:ascent/features/thought_wall/thought_wall_preferences.dart';
 
 void main() {
@@ -56,7 +56,7 @@ void main() {
       expect(appearance.bubbleFilled, false);
     });
 
-    testWidgets('BoardCard renders reflective text and styling in Mind Palace', (
+    testWidgets('PalaceCard renders reflective text and styling in Mind Palace', (
       tester,
     ) async {
       final now = DateTime(2026, 11, 17, 12, 0);
@@ -76,7 +76,11 @@ void main() {
       await tester.pumpWidget(
         buildApp(
           Scaffold(
-            body: BoardCard(thought: thought, index: 0, now: now),
+            body: PalaceCard(
+              thought: thought,
+              now: now,
+              appearance: const ThoughtWallAppearance(),
+            ),
           ),
         ),
       );

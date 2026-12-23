@@ -3,6 +3,7 @@ import 'ascent_press_feedback.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/dimension_tokens.dart';
 import '../../app/theme/glass_theme.dart';
 import '../../app/theme/text_styles.dart';
@@ -277,16 +278,20 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
     final isNavigation = widget.type == AscentButtonType.navigation;
 
     // Normal colors
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isFab = widget.type == AscentButtonType.fab;
     Color bg;
     Color fg;
     Border? border;
 
     if (!_isEnabled) {
-      bg = isNavigation ? Colors.transparent : g.disabledBg;
+      bg = isNavigation
+          ? Colors.transparent
+          : (isDark ? Colors.transparent : g.disabledBg);
       fg = g.disabledFg;
-      border = isOutlined
+      border = (isOutlined || isDark) && !isNavigation
           ? Border.all(
-              color: g.disabledFg.withValues(alpha: 0.3),
+              color: g.disabledFg.withValues(alpha: 0.28),
               width: AscentDimensions.controlOutlineWidth,
             )
           : null;
@@ -294,35 +299,76 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
       bg = _pressed ? g.recessed : Colors.transparent;
       fg = g.ink;
     } else if (isPrimary) {
-      // The one main action: filled navy with a white label (CLAUDE.md
-      // §6.3), so it always reads as the button to press.
       final t = context.tokens;
-      bg = _pressed
-          ? Color.alphaBlend(Colors.black.withValues(alpha: .14), t.actionFill)
-          : t.actionFill;
-      fg = t.onAction;
+      if (isDark) {
+        // Dark mode: transparent-inner bordered pill (Arun, 23 Dec 2026) —
+        // zero blue-blending and zero glow; FAB keeps an opaque dark backing
+        // so scrolled content never bleeds through.
+        bg = _pressed
+            ? CalmBluePalette.darkAction.withValues(alpha: 0.14)
+            : (isFab ? t.raised : Colors.transparent);
+        fg = CalmBluePalette.darkBtnPrimaryInk;
+        border = Border.all(
+          color: CalmBluePalette.darkBtnPrimaryEdge,
+          width: 1.25,
+        );
+      } else {
+        // The one main action: filled navy with a white label (CLAUDE.md
+        // §6.3), so it always reads as the button to press.
+        bg = _pressed
+            ? Color.alphaBlend(
+                Colors.black.withValues(alpha: .14),
+                t.actionFill,
+              )
+            : t.actionFill;
+        fg = t.onAction;
+      }
     } else if (isDestructive) {
-      // Destructive is a quiet red label on a neutral fill: never the loudest
-      // thing on a screen. Confirm dialogs carry the strong red.
       final t = context.tokens;
-      bg = _pressed
-          ? Color.alphaBlend(t.danger.withValues(alpha: .12), t.recessed)
-          : t.recessed;
-      fg = t.danger;
+      if (isDark) {
+        bg = _pressed ? t.danger.withValues(alpha: 0.12) : Colors.transparent;
+        fg = CalmBluePalette.darkBtnDangerInk;
+        border = Border.all(
+          color: CalmBluePalette.darkBtnDangerEdge,
+          width: AscentDimensions.controlOutlineWidth,
+        );
+      } else {
+        // Destructive is a quiet red label on a neutral fill: never the loudest
+        // thing on a screen. Confirm dialogs carry the strong red.
+        bg = _pressed
+            ? Color.alphaBlend(t.danger.withValues(alpha: .12), t.recessed)
+            : t.recessed;
+        fg = t.danger;
+      }
     } else if (isTonal) {
-      final baseBg = g.tonalBg;
-      bg = _pressed
-          ? Color.alphaBlend(g.ink.withValues(alpha: 0.06), baseBg)
-          : baseBg;
-      fg = g.tonalFg;
+      if (isDark) {
+        bg = _pressed
+            ? Colors.white.withValues(alpha: 0.06)
+            : Colors.transparent;
+        fg = CalmBluePalette.darkBtnSecondaryInk;
+        border = Border.all(
+          color: CalmBluePalette.darkBtnSecondaryEdge,
+          width: AscentDimensions.controlOutlineWidth,
+        );
+      } else {
+        final baseBg = g.tonalBg;
+        bg = _pressed
+            ? Color.alphaBlend(g.ink.withValues(alpha: 0.06), baseBg)
+            : baseBg;
+        fg = g.tonalFg;
+      }
     } else if (isOutlined) {
       const baseBg = Colors.transparent;
       bg = _pressed
           ? Color.alphaBlend(g.ink.withValues(alpha: 0.06), baseBg)
           : baseBg;
-      fg = g.ink;
+      fg = isDark ? CalmBluePalette.darkBtnSecondaryInk : g.ink;
       border = Border.all(
-        color: widget.strongOutline ? g.ink : g.controlOutline,
+        color: widget.strongOutline
+            ? g.ink
+            : (isDark
+                  ? CalmBluePalette.darkBtnSecondaryEdge
+                  : g.controlOutline),
         width: AscentDimensions.controlOutlineWidth,
       );
     } else if (isGhost) {
@@ -332,9 +378,11 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
       // with the soft action tint.
       final t = context.tokens;
       bg = _pressed ? t.actionTint : Colors.transparent;
-      fg = g.actionInk;
+      fg = isDark ? CalmBluePalette.darkBtnPrimaryInk : g.actionInk;
       border = Border.all(
-        color: t.action.withValues(alpha: 0.45),
+        color: isDark
+            ? CalmBluePalette.darkBtnPrimaryEdge.withValues(alpha: 0.7)
+            : t.action.withValues(alpha: 0.45),
         width: AscentDimensions.controlOutlineWidth,
       );
     } else {
@@ -364,7 +412,11 @@ class _AscentButtonInternalState extends State<_AscentButtonInternal> {
         child: Container(
           width: 56,
           height: 56,
-          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+            color: bg,
+            shape: BoxShape.circle,
+            border: border,
+          ),
           alignment: Alignment.center,
           child: Icon(widget.icon, size: 24, color: fg),
         ),

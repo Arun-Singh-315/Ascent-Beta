@@ -31,7 +31,7 @@ void main() {
       expect(find.text('+10m'), findsOneWidget);
       expect(find.text('+1h'), findsOneWidget);
       expect(find.text('Tomorrow'), findsOneWidget);
-      expect(find.text('Mark as Done'), findsOneWidget);
+      expect(find.text('Mark as done'), findsOneWidget);
     },
   );
 }

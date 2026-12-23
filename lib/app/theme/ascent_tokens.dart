@@ -163,7 +163,7 @@ class AscentTokens extends ThemeExtension<AscentTokens> {
     labelTertiary: CalmBluePalette.darkLabelTertiary,
     action: CalmBluePalette.darkAction,
     actionFill: CalmBluePalette.darkActionFill,
-    onAction: CalmBluePalette.onAction,
+    onAction: CalmBluePalette.darkOnAction,
     actionTint: CalmBluePalette.darkActionTint,
     success: CalmBluePalette.darkSuccess,
     warning: CalmBluePalette.darkWarning,

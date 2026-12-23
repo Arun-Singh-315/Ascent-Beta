@@ -78,24 +78,20 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        // Header & subtitles
+        // Header & single-view hero
         expect(find.text('Hydration'), findsOneWidget);
-        expect(find.text('Today so far'), findsOneWidget);
-        expect(find.text('Add a drink'), findsOneWidget);
+        expect(find.text('0 L'), findsOneWidget);
+        expect(find.text('of 2.5 L · 0%'), findsOneWidget);
+        expect(find.text('Log your first drink below'), findsOneWidget);
 
-        // Quick presets
-        expect(find.text('+150'), findsOneWidget);
-        expect(find.text('Cup'), findsOneWidget);
-        expect(find.text('+250'), findsOneWidget);
-        expect(find.text('Glass'), findsOneWidget);
-        expect(find.text('+500'), findsOneWidget);
-        expect(find.text('Bottle'), findsOneWidget);
-        expect(find.text('+750'), findsOneWidget);
-        expect(find.text('Flask'), findsOneWidget);
-        expect(find.text('Custom amount'), findsOneWidget);
+        // Smart log bar (replaces chip grid)
+        expect(find.text('Type ml (e.g. 300)'), findsOneWidget);
+        expect(find.text('+ 250 ml'), findsOneWidget);
 
-        // Empty state
-        expect(find.text('No drinks logged yet today'), findsOneWidget);
+        // Empty state & summary rows
+        expect(find.text('No drinks yet today'), findsOneWidget);
+        expect(find.text('Today · 0 drinks'), findsOneWidget);
+        expect(find.text('This week · Charts & history'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());
@@ -104,8 +100,13 @@ void main() {
     );
 
     testWidgets(
-      'Hydration handles high-volume logs with preview capping & expansion',
+      'Hydration handles high-volume logs inside Today sheet without scrolling main screen',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final now = DateTime.now();
         final logs = List<WaterLog>.generate(
           10,
@@ -139,23 +140,25 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.text('10 entries'), findsOneWidget);
-        final expandFinder = find.text('Show all 10');
-        await tester.scrollUntilVisible(
-          expandFinder,
-          200,
-          scrollable: find.byType(Scrollable).first,
+        // Main screen stays single-view with summary count
+        expect(find.text('Today · 10 drinks'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('hydration_compact_scroll')),
+          findsNothing,
         );
-        await tester.ensureVisible(expandFinder);
+
+        // Open Today sheet to see logs
+        await tester.tap(find.byKey(const ValueKey('water_today_view_more')));
         await tester.pumpAndSettle();
-        expect(expandFinder, findsOneWidget);
+        expect(find.byKey(const ValueKey('water_today_sheet')), findsOneWidget);
+        expect(find.text('+250 mL'), findsWidgets);
+
+        // Close sheet, open week sheet to verify Full history entry point
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('water_week_row')));
+        await tester.pumpAndSettle();
         expect(find.text('Full history'), findsOneWidget);
-
-        // Tap to expand
-        await tester.tap(expandFinder);
-        await tester.pumpAndSettle();
-
-        expect(find.text('Show less'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());
@@ -216,13 +219,9 @@ void main() {
     );
   });
 
-  group('Apple Mindfulness Chai & Coffee Screen Tests', () {
-
-
-  });
+  group('Apple Mindfulness Chai & Coffee Screen Tests', () {});
 
   group('Money Screen High-Volume Protection Tests', () {
-
     testWidgets(
       'Money screen is immune to overflows at 320px width & 2.0x font scaling with 12 transactions',
       (tester) async {

@@ -18,7 +18,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../shared/widgets/ascent_star_button.dart';
 import '../../../app/theme/shared_control_tokens.dart';
 import 'package:drift/drift.dart' show Value;
-import '../../../shared/widgets/glass_chip.dart';
+import '../../../shared/widgets/app_chip.dart';
 import '../../../shared/utils/action_text.dart';
 import '../../plans/planning_providers.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
@@ -1342,15 +1342,14 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                     ],
                     if (done && !widget.hubStyle) ...[
                       const SizedBox(width: 6),
-                      const Flexible(
+                      Flexible(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: GlassChip(
+                          child: AppChip(
                             label: 'Done',
                             icon: AppIcons.check,
-                            selected: true,
-                            success: true,
-                            tooltip: 'Completed',
+                            isSelected: true,
+                            onTap: () {},
                           ),
                         ),
                       ),
@@ -1382,12 +1381,10 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
                           maxHeight: 48,
                           child: Opacity(
                             opacity: 0.001,
-                            child: FilledButton(
+                            child: AscentButton.primary(
+                              label: 'Done',
+                              compact: true,
                               onPressed: completeTask,
-                              child: const FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text('Done'),
-                              ),
                             ),
                           ),
                         ),

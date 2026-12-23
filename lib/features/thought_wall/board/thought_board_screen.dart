@@ -1148,7 +1148,14 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             onDragEnd: (d) => _aim(d.velocity.pixelsPerSecond),
             onDragCompleted: () => _endDrag(t, accepted: true),
             onDraggableCanceled: (_, _) => _endDrag(t, accepted: false),
-            feedback: _DragFeedback(width: box.maxWidth, child: card),
+            feedback: _DragFeedback(
+              width: box.maxWidth,
+              borderRadius: PalaceCard.shapeFor(
+                appearance.style,
+                Directionality.of(context),
+              ),
+              child: card,
+            ),
             childWhenDragging: Opacity(opacity: .35, child: card),
             // Another card dropped here: merge the two, or file it with this
             // one's space.
@@ -1167,7 +1174,10 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: PalaceCard.shapeFor(
+                      appearance.style,
+                      Directionality.of(context),
+                    ),
                     border: candidates.isEmpty
                         ? null
                         : Border.all(color: context.glass.clay),
@@ -2205,8 +2215,13 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 /// The lifted card under the finger: same width, slightly larger, softly
 /// shadowed so it reads as picked up.
 class _DragFeedback extends StatelessWidget {
-  const _DragFeedback({required this.width, required this.child});
+  const _DragFeedback({
+    required this.width,
+    required this.borderRadius,
+    required this.child,
+  });
   final double width;
+  final BorderRadius borderRadius;
   final Widget child;
 
   @override
@@ -2218,14 +2233,16 @@ class _DragFeedback extends StatelessWidget {
         type: MaterialType.transparency,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: context.glass.shadow,
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            borderRadius: borderRadius,
+            boxShadow: Theme.of(context).brightness == Brightness.dark
+                ? const []
+                : [
+                    BoxShadow(
+                      color: context.glass.shadow,
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
           ),
           child: child,
         ),
