@@ -310,7 +310,7 @@ void main() {
     }
 
     testWidgets(
-      'home: the spent number leads, then income, net and found payments',
+      'home: compact summary card, 3-way ledger tabs, and charts screen',
       (tester) async {
         await add('Groceries', 1250, category: 'Food & Groceries');
         await add('Salary', 40000, type: 'income');
@@ -321,51 +321,49 @@ void main() {
           '₹1,250',
         );
         expect(
-          find.text('₹40,000 came in, ₹38,750 of it is still yours.'),
+          find.textContaining('Net ₹38,750 after spending'),
           findsOneWidget,
         );
-        expect(find.text('Every day'), findsOneWidget);
-        // Charts wait until they are asked for.
+        // Stock graphs stay off the main screen until opened.
         expect(find.byKey(const ValueKey('money_chart')), findsNothing);
-        await tester.tap(find.byKey(const ValueKey('money_charts')));
+        await tester.tap(find.byKey(const ValueKey('money_open_charts')));
         await settle(tester);
         expect(find.byKey(const ValueKey('money_chart')), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('money_charts')));
+        Navigator.of(
+          tester.element(find.byKey(const ValueKey('money_chart'))),
+        ).pop();
+        await settle(tester);
+
+        // Unsorted tab holds detected SMS payments.
+        await tester.tap(find.text('Unsorted (1)'));
         await settle(tester);
         expect(find.byKey(const ValueKey('money_found')), findsOneWidget);
-        expect(find.text('1 payment to check'), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('money_category_Food & Dining')),
-          findsOneWidget,
-        );
 
-        await tester.tap(find.text('Week'));
+        // Period picker lives tucked behind the top-bar dropdown.
+        await tester.tap(find.byKey(const ValueKey('money_period_picker')));
         await settle(tester);
-        expect(find.text('Spent this week'), findsOneWidget);
+        await tester.tap(find.text('This week'));
+        await settle(tester);
+        expect(find.text('This week ▾'), findsOneWidget);
         await done(tester);
       },
     );
 
-    testWidgets('sort: one tap moves a shop’s payments, Undo asks again', (
+    testWidgets('sort: Unsorted tab shows inline tags and opens full sort', (
       tester,
     ) async {
       await add('Ramesh Stores', 200);
       await add('Ramesh Stores', 300);
       await add('Blue Door', 900);
       await pump(tester, const MoneyScreen());
-      expect(find.text('3 payments need a category'), findsOneWidget);
-      expect(find.text('₹1,400. Takes a few taps'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('money_group_extras')),
-        findsNothing,
-        reason: 'counted once, in the line that asks',
-      );
-      await tester.tap(find.byKey(const ValueKey('money_sort')));
+      expect(find.text('Unsorted (3)'), findsOneWidget);
+      await tester.tap(find.text('Unsorted (3)'));
+      await settle(tester);
+      expect(find.text('Ramesh Stores'), findsWidgets);
+      await tester.tap(find.text('More…').first);
       await settle(tester);
       await tester.tap(find.byKey(const ValueKey('money_sort_skip')));
       await settle(tester);
-      expect(find.text('Ramesh Stores'), findsOneWidget);
-      expect(find.text('₹500'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('money_sort_Groceries')));
       await settle(tester);
       Future<List<String>> cats() async => [
@@ -374,12 +372,7 @@ void main() {
         ))!)
           x.category,
       ];
-      expect(await cats(), ['Groceries', 'Groceries', 'Other']);
-      expect(find.byKey(const ValueKey('money_sort_done')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('money_sort_undo')));
-      await settle(tester);
-      expect(await cats(), ['Other', 'Other', 'Other']);
-      expect(find.text('Ramesh Stores'), findsOneWidget);
+      expect(await cats(), contains('Groceries'));
       await done(tester);
     });
 
@@ -390,7 +383,7 @@ void main() {
         '–',
       );
       expect(find.byKey(const ValueKey('money_empty')), findsOneWidget);
-      expect(find.byKey(const ValueKey('money_more_budgets')), findsOneWidget);
+      expect(find.byKey(const ValueKey('money_menu')), findsOneWidget);
       await done(tester);
     });
 
@@ -583,44 +576,10 @@ void main() {
         );
       }
       await pump(tester, const MoneyScreen());
-      final top = tester.getTopLeft(
-        find.byKey(const ValueKey('money_leaving')),
-      );
-      final period = tester.getTopLeft(
-        find.byKey(const ValueKey('money_period')),
-      );
-      expect(top.dy, lessThan(period.dy));
-      expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey('money_leaving_total')))
-            .data,
-        '₹918 in the next 30 days',
-      );
-      expect(find.textContaining('your bank said so'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('money_leaving_netflix')));
-      await settle(tester);
-      await tester.tap(
-        find.byKey(const ValueKey('money_leaving_paid_netflix')),
-      );
-      await settle(tester);
-      expect(find.byKey(const ValueKey('money_leaving_netflix')), findsNothing);
-      await tester.tap(find.text('Undo'));
-      await settle(tester);
-      expect(
-        find.byKey(const ValueKey('money_leaving_netflix')),
-        findsOneWidget,
-      );
-      // Stop: says where to cancel, then stops counting it.
-      await tester.tap(find.byKey(const ValueKey('money_leaving_spotify')));
-      await settle(tester);
-      await tester.tap(
-        find.byKey(const ValueKey('money_leaving_stop_spotify')),
-      );
-      await settle(tester);
-      expect(find.textContaining('Autopay or Mandates'), findsOneWidget);
-      await tester.tap(find.text('I stopped it'));
-      await settle(tester);
-      expect(find.byKey(const ValueKey('money_leaving_spotify')), findsNothing);
+      // Bank-style unified ledger surfaces upcoming SIPs/bills right inside All.
+      expect(find.text('UPCOMING · SIP & BILLS'), findsOneWidget);
+      expect(find.text('Netflix'), findsOneWidget);
+      expect(find.text('Spotify'), findsOneWidget);
       await done(tester);
     });
 

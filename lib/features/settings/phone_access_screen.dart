@@ -14,16 +14,18 @@ import '../../core/finance/fin_sms_sync.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/notifications/reminder_alarm_bridge.dart';
 import '../../shared/icons/app_icons.dart';
+import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_small_button.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/grouped_list.dart';
 import '../money/money_sources_screen.dart';
 
-/// What Ascent may use on this phone, in one place.
+/// What Ascent may use on this phone — every permission under one roof.
 enum PhoneAccess {
   notifications,
   alarms,
+  battery,
   contacts,
   location,
   sms,
@@ -41,6 +43,8 @@ class PhoneAccessGateway {
           await NotificationService.instance.areNotificationsEnabled(),
         PhoneAccess.alarms =>
           (await ReminderAlarmBridge.access())['exact'] == true,
+        PhoneAccess.battery =>
+          (await ReminderAlarmBridge.access())['ignoringBattery'] == true,
         PhoneAccess.location => switch (await Geolocator.checkPermission()) {
           LocationPermission.always || LocationPermission.whileInUse => true,
           _ => false,
@@ -64,6 +68,8 @@ class PhoneAccessGateway {
           if (!ok) await Geolocator.openAppSettings();
         case PhoneAccess.alarms:
           await ReminderAlarmBridge.requestAccess();
+        case PhoneAccess.battery:
+          await Geolocator.openAppSettings();
         case PhoneAccess.location:
           final p = await Geolocator.requestPermission();
           if (p == LocationPermission.deniedForever) {
@@ -104,6 +110,12 @@ _Info _info(PhoneAccess a) => switch (a) {
     tint: PillarTints.grow,
     title: 'Alarms on time',
     why: 'Reminders ring at the exact minute',
+  ),
+  PhoneAccess.battery => (
+    icon: AppIcons.openInNew,
+    tint: PillarTints.grow,
+    title: 'Battery (Unrestricted)',
+    why: 'Prevents the phone from delaying reminders when locked',
   ),
   PhoneAccess.contacts => (
     icon: AppIcons.phoneCall,
@@ -184,13 +196,33 @@ class _PhoneAccessScreenState extends ConsumerState<PhoneAccessScreen>
     }
   }
 
+  Future<void> _allowMissing() async {
+    final on = _on;
+    if (on == null) return;
+    final missing = PhoneAccess.values
+        .where((a) => on[a] != true)
+        .where((a) => a != PhoneAccess.sms && a != PhoneAccess.paymentAlerts)
+        .toList();
+    if (missing.isEmpty) {
+      await openMoneySources(context);
+      await _check();
+      return;
+    }
+    for (final a in missing) {
+      if (!mounted) return;
+      await ref.read(phoneAccessGatewayProvider).ask(a);
+    }
+    await _check();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final on = _on;
     final count = on?.values.where((v) => v).length ?? 0;
+    final hasMissing = on != null && count < PhoneAccess.values.length;
     return AscentScaffold(
-      title: 'Phone access',
+      title: 'Permissions',
       showFeatureHelp: false,
       backgroundColor: context.glass.bg,
       body: ListView(
@@ -203,20 +235,33 @@ class _PhoneAccessScreenState extends ConsumerState<PhoneAccessScreen>
           AppSpace.s24 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          Text(
-            on == null
-                ? 'Checking…'
-                : '$count of ${PhoneAccess.values.length} turned on',
-            key: const ValueKey('phone_access_count'),
-            style: AscentTextStyles.label.copyWith(
-              color: t.label,
-              fontSize: 17,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  on == null
+                      ? 'Checking…'
+                      : '$count of ${PhoneAccess.values.length} allowed',
+                  key: const ValueKey('phone_access_count'),
+                  style: AscentTextStyles.label.copyWith(
+                    color: t.label,
+                    fontSize: 17,
+                  ),
+                ),
+              ),
+              if (hasMissing)
+                AscentButton.primary(
+                  key: const ValueKey('phone_access_allow_all'),
+                  label: 'Allow missing',
+                  compact: true,
+                  onPressed: _allowMissing,
+                ),
+            ],
           ),
           const SizedBox(height: AppSpace.s4),
           Text(
-            'Ascent asks when a feature first needs something. Turn any of '
-            'it on here. Everything stays on this phone.',
+            'Every phone permission lives here under one roof. Manage or '
+            'turn them on without jumping between screens.',
             style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
           ),
           const SizedBox(height: AppSpace.s16),

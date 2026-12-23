@@ -107,6 +107,8 @@ Input labels sit above the field (`FieldLabel`, built into `AppTextField`), neve
 
 **No Rotating Tickers & Medical Cross (23 Dec 2026):** `LiveRotator` is retired; use static 1–2 line briefings. Medicine uses minimal medical cross (`AppIcons.medication` → `firstAidKit` `0xe570`, `AscentGlyph.medicine` rounded cross SVG).
 
+**Settings Hub & Bank-Style Money (23 Dec 2026):** Settings uses a 1-screen Hub (Profile row + Search + 7 drill-down categories, all permissions unified in `PhoneAccessScreen`, explicit `Save` for names, `WhatsNewSheet`). Money uses a compact on-card summary, hidden timeline dropdown, unified `All | Sorted | Unsorted` ledger, and dedicated `MoneyChartsScreen`.
+
 ---
 
 ## 6. Component contracts

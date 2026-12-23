@@ -1,8 +1,8 @@
-import '../../core/services/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
-import '../../app/app_navigation.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
@@ -10,40 +10,146 @@ import '../../core/database/app_database.dart';
 import '../../core/finance/fin_engine.dart';
 import '../../core/finance/fin_merchants.dart';
 import '../../core/finance/fin_providers.dart';
-import '../../core/features/feature_registry.dart';
 import '../../core/finance/fin_types.dart';
 import '../../core/providers/database_provider.dart';
-import '../../core/travel/travel_providers.dart';
-import '../../core/travel/travel_service.dart';
-import '../../core/travel/trip_money.dart' show inr;
+import '../../core/services/haptics.dart';
 import '../../shared/icons/app_icons.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
+import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/grouped_list.dart';
-import '../../shared/widgets/history_action.dart';
 import 'add_transaction_sheet.dart';
 import 'budgets_goals_screen.dart';
 import 'money_activity.dart';
-import 'money_chart.dart';
+import 'money_charts_screen.dart';
 import 'money_data.dart';
-import 'package:intl/intl.dart';
+import 'money_leaving.dart';
 import 'money_more_screens.dart';
+import 'money_payment_screen.dart';
 import 'money_review.dart';
 import 'money_sort_screen.dart';
 import 'money_sources_screen.dart';
-import 'money_leaving.dart';
-import 'money_tips.dart';
 
-/// Money in words first: what went out, whether that is more or less than
-/// the same days before, what is left for each day, then where it went.
-/// Charts wait until they are asked for.
-class MoneyScreen extends ConsumerWidget {
+enum _LedgerTab { all, sorted, unsorted }
+
+/// Money — Bank-style clean ledger (23 Dec 2026):
+/// - Compact summary card upfront (no wasted half-screen big number)
+/// - Period (`This week / This month / This year`) tucked behind dropdown pill
+/// - 3-way filter: `All` (transactions + SIPs/repeats inline), `Sorted`
+///   (smart defaults + active categories), `Unsorted (N)` (1-tap quick tag)
+/// - Zero stock charts on main screen; Analytics lives on `MoneyChartsScreen`.
+class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MoneyScreen> createState() => _MoneyScreenState();
+}
+
+class _MoneyScreenState extends ConsumerState<MoneyScreen> {
+  _LedgerTab _tab = _LedgerTab.all;
+  bool _showAllRows = false;
+
+  String _periodLabel(MoneyPeriod p) => switch (p) {
+    MoneyPeriod.week => 'This week',
+    MoneyPeriod.month => 'This month',
+    MoneyPeriod.year => 'This year',
+  };
+
+  Future<void> _pickPeriod(MoneyPeriod current) async {
+    final choice = await showAscentActionMenu<MoneyPeriod>(
+      context: context,
+      title: 'Timeline',
+      actions: const [
+        AscentAction(MoneyPeriod.week, 'This week', AppIcons.calendarToday),
+        AscentAction(MoneyPeriod.month, 'This month', AppIcons.calendarMonth),
+        AscentAction(MoneyPeriod.year, 'This year', AppIcons.calendarMonth),
+      ],
+    );
+    if (choice == null || choice == current) return;
+    AscentHaptics.selectionClick();
+    ref.read(moneyPeriodProvider.notifier).set(choice);
+  }
+
+  Future<void> _openMenu() async {
+    final choice = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Money',
+      actions: const [
+        AscentAction('charts', 'Charts & insights', AppIcons.barChart),
+        AscentAction('budgets', 'Budgets & goals', AppIcons.savings),
+        AscentAction('subs', 'Bills & SIPs', AppIcons.repeat),
+        AscentAction('accounts', 'Accounts', AppIcons.accountBalance),
+        AscentAction('sources', 'Automatic (SMS & alerts)', AppIcons.inbox),
+        AscentAction('history', 'Full history', AppIcons.history),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'charts':
+        pushMoney(context, const MoneyChartsScreen());
+      case 'budgets':
+        pushMoney(context, const BudgetsGoalsScreen());
+      case 'subs':
+        pushMoney(context, const MoneySubscriptionsScreen());
+      case 'accounts':
+        pushMoney(context, const MoneyAccountsScreen());
+      case 'sources':
+        pushMoney(context, const MoneySourcesScreen());
+      case 'history':
+        context.push('/history?module=money');
+    }
+  }
+
+  Future<void> _quickCategorize(FinanceTransaction tx, String category) async {
+    AscentHaptics.selectionClick();
+    final engine = await ref.read(finEngineProvider.future);
+    await engine.setCategory(tx.id, category);
+    if (!mounted) return;
+    AscentSnackBar.show(
+      context,
+      message: 'Sorted ${tx.title} → $category',
+      actionLabel: 'Undo',
+      onAction: () => engine.unsort([tx.id]),
+    );
+  }
+
+  /// Smart top 3 quick-sort categories: 3 necessary starter defaults plus
+  /// promoting the user's most-used recent categories automatically.
+  List<String> _smartQuickCategories(List<FinanceTransaction> txns) {
+    const defaults = [
+      FinCategory.groceries,
+      FinCategory.food,
+      FinCategory.bills,
+    ];
+    final counts = <String, int>{};
+    for (final x in txns) {
+      final c = x.category;
+      if (c.isNotEmpty &&
+          c != FinCategory.other &&
+          c != FinCategory.income &&
+          c != FinCategory.refunds &&
+          c != FinCategory.transfers) {
+        counts[c] = (counts[c] ?? 0) + 1;
+      }
+    }
+    final ranked = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final out = <String>[];
+    for (final e in ranked.take(2)) {
+      out.add(e.key);
+    }
+    for (final d in defaults) {
+      if (out.length >= 3) break;
+      if (!out.contains(d)) out.add(d);
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
     final period = ref.watch(moneyPeriodProvider);
     final now = DateTime.now();
     final range = MoneyRange.of(period, now);
@@ -56,28 +162,35 @@ class MoneyScreen extends ConsumerWidget {
       txns,
       monthlyBudget: budget?.monthlyLimit,
     );
-    var foundSpent = 0;
-    for (final r in reviews) {
-      if (r.found.direction == 'debit' && r.found.currency == 'INR') {
-        foundSpent += r.found.amountMinor;
-      }
-    }
-    // What repeats shows only over months, whatever period is on screen.
-    final since = now.subtract(const Duration(days: 400));
     final year = [
       for (final x in ref.watch(allTxnsProvider).value ?? const [])
-        if (x.date.isAfter(since)) x as FinanceTransaction,
+        if (x.date.isAfter(now.subtract(const Duration(days: 400))))
+          x as FinanceTransaction,
     ];
-    final tips = moneyTips(txns, now, overview: o);
-    final trips =
-        !ref.watch(unlockedFeaturesProvider).contains(AscentFeature.travel)
-        ? const <TripView>[]
-        : tripsIn(ref.watch(tripsProvider).value ?? const [], range);
     final toSort = unsorted(o.current);
-    const gap = SizedBox(height: AppSpace.s12);
+    final unsortedCount = toSort.length + reviews.length;
+    final quickCats = _smartQuickCategories(year);
+    final verdict = moneyVerdict(o, period, money);
+
     return MoneyScaffold(
       title: 'Money',
-      actions: const [HistoryAction(module: 'money')],
+      actions: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: AscentButton.secondary(
+            key: const ValueKey('money_period_picker'),
+            label: '${_periodLabel(period)} ▾',
+            compact: true,
+            onPressed: () => _pickPeriod(period),
+          ),
+        ),
+        AscentButton.icon(
+          key: const ValueKey('money_menu'),
+          icon: AppIcons.moreHoriz,
+          tooltip: 'Money options',
+          onPressed: _openMenu,
+        ),
+      ],
       floatingActionButton: AscentButton.primary(
         key: const ValueKey('money_add'),
         label: 'Add',
@@ -87,663 +200,527 @@ class MoneyScreen extends ConsumerWidget {
       body: ListView(
         key: const ValueKey('money_scroll'),
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-        children: [
-          LeavingSoon(year: year, saving: monthlySaving(year, now)),
-          const SizedBox(height: AppSpace.s20),
-          AscentSegmentedControl<MoneyPeriod>(
-            key: const ValueKey('money_period'),
-            segments: const [
-              AscentSegment(value: MoneyPeriod.week, label: 'Week'),
-              AscentSegment(value: MoneyPeriod.month, label: 'Month'),
-              AscentSegment(value: MoneyPeriod.year, label: 'Year'),
-            ],
-            selected: period,
-            onChanged: (p) {
-              AscentHaptics.selectionClick();
-              ref.read(moneyPeriodProvider.notifier).set(p);
-            },
-          ),
-          const SizedBox(height: AppSpace.s16),
-          _Said(o: o, period: period),
-          gap,
-          _Left(o: o, period: period, repeats: year),
-          if (txns.isEmpty && reviews.isEmpty) ...[
-            gap,
-            EmptyState(
-              key: const ValueKey('money_empty'),
-              icon: AppIcons.accountBalanceWallet,
-              title: 'Your money, at a glance',
-              subtitle:
-                  'Add what you spend, or let Ascent read your bank SMS and payment apps for you.',
-              actionLabel: 'Add an expense',
-              onAction: () => AddTransactionSheet.show(context),
-            ),
-          ],
-          if (reviews.isNotEmpty) ...[
-            gap,
-            _Ask(
-              key: const ValueKey('money_found'),
-              icon: AppIcons.sparkleFill,
-              title:
-                  '${reviews.length} ${reviews.length == 1 ? 'payment' : 'payments'} to check',
-              sub: foundSpent > 0
-                  ? '${money(foundSpent)} found in your SMS and apps'
-                  : 'Found in your SMS and apps',
-              onTap: () => openMoneyReview(context),
-            ),
-          ],
-          if (toSort.isNotEmpty) ...[
-            gap,
-            _Ask(
-              key: const ValueKey('money_sort'),
-              icon: AppIcons.labelOutline,
-              title:
-                  '${toSort.length} ${toSort.length == 1 ? 'payment needs' : 'payments need'} a category',
-              sub: '${money(_sum(toSort))}. Takes a few taps',
-              onTap: () => pushMoney(context, const MoneySortScreen()),
-            ),
-          ],
-          for (final g in MoneyGroup.values)
-            _Group(group: g, o: o, period: period, toSort: toSort),
-          if (o.current.isNotEmpty) _Latest(txns: o.current),
-          if (tips.isNotEmpty) _Tips(tips: tips),
-          if (trips.isNotEmpty) _Trips(trips: trips),
-          if (o.now.spentMinor > 0) ...[
-            const SizedBox(height: AppSpace.s20),
-            _Charts(o: o, period: period),
-          ],
-          const SizedBox(height: AppSpace.s20),
-          const _Places(),
-        ],
-      ),
-    );
-  }
-}
-
-int _sum(List<FinanceTransaction> txns) =>
-    txns.fold(0, (n, t) => n + FinEngine.lineOf(t).amountMinor);
-
-/// A section's name, with its total at the end when it has one.
-class _Head extends StatelessWidget {
-  const _Head(this.title, {this.end});
-  final String title;
-  final Widget? end;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, AppSpace.s20, 4, 8),
-    child: Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: AscentTextStyles.label.copyWith(
-                color: context.tokens.label,
-              ),
-            ),
-          ),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.s16,
+          AppSpace.s8,
+          AppSpace.s16,
+          96,
         ),
-        ?end,
-      ],
-    ),
-  );
-}
-
-/// What went out, then what that means in a sentence.
-class _Said extends StatelessWidget {
-  const _Said({required this.o, required this.period});
-  final MoneyOverview o;
-  final MoneyPeriod period;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final said = moneyVerdict(o, period, money);
-    final income = o.now.incomeMinor, net = o.now.netMinor;
-    return Padding(
-      key: const ValueKey('money_summary'),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(switch (period) {
-            MoneyPeriod.week => 'Spent this week',
-            MoneyPeriod.month => 'Spent this month',
-            MoneyPeriod.year => 'Spent this year',
-          }, style: AscentTextStyles.meta.copyWith(color: t.labelSecondary)),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              o.now.spentMinor == 0 ? '–' : money(o.now.spentMinor),
-              key: const ValueKey('money_spent'),
-              style: AscentTextStyles.tabular(
-                AscentTextStyles.heroNumber,
-              ).copyWith(color: t.label),
-            ),
-          ),
-          if (said != null) ...[
-            const SizedBox(height: 6),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: said.before),
-                  TextSpan(
-                    text: said.change,
-                    style: TextStyle(
-                      color: said.less ? t.success : t.warning,
-                      fontWeight: FontWeight.w700,
+          // 1. Compact bank-style summary card (100% on-card, no wasted space)
+          AscentCard(
+            key: const ValueKey('money_summary'),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _MetricPair(
+                        keyName: const ValueKey('money_spent'),
+                        label: 'Spent',
+                        value: o.now.spentMinor == 0
+                            ? '–'
+                            : money(o.now.spentMinor),
+                        color: t.label,
+                      ),
+                    ),
+                    Container(width: 1, height: 34, color: t.separator),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: o.budgetLeftMinor != null
+                          ? _MetricPair(
+                              label: o.budgetLeftMinor! >= 0 ? 'Left' : 'Over',
+                              value: money(o.budgetLeftMinor!.abs()),
+                              color: o.budgetLeftMinor! >= 0
+                                  ? t.success
+                                  : t.danger,
+                            )
+                          : _MetricPair(
+                              label: 'In',
+                              value: o.now.incomeMinor == 0
+                                  ? '–'
+                                  : money(o.now.incomeMinor),
+                              color: t.success,
+                            ),
+                    ),
+                  ],
+                ),
+                if (verdict != null || o.now.incomeMinor > 0) ...[
+                  const SizedBox(height: 10),
+                  Divider(height: 1, color: t.separator),
+                  const SizedBox(height: 8),
+                  Text(
+                    [
+                      if (verdict != null)
+                        '${verdict.before}${verdict.change}${verdict.after}',
+                      if (o.now.incomeMinor > 0)
+                        'Net ${money(o.now.netMinor)} after spending',
+                    ].join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelSecondary,
                     ),
                   ),
-                  TextSpan(text: said.after),
                 ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.s12),
+
+          // 2. Clean 3-way filter: All | Sorted | Unsorted (N)
+          AscentSegmentedControl<_LedgerTab>(
+            key: const ValueKey('money_ledger_tabs'),
+            selected: _tab,
+            onChanged: (next) {
+              AscentHaptics.selectionClick();
+              setState(() => _tab = next);
+            },
+            segments: [
+              const AscentSegment(value: _LedgerTab.all, label: 'All'),
+              const AscentSegment(value: _LedgerTab.sorted, label: 'Sorted'),
+              AscentSegment(
+                value: _LedgerTab.unsorted,
+                label: unsortedCount > 0
+                    ? 'Unsorted ($unsortedCount)'
+                    : 'Unsorted',
               ),
-              key: const ValueKey('money_verdict'),
-              style: AscentTextStyles.row.copyWith(color: t.label),
-            ),
-          ],
-          if (income > 0) ...[
-            const SizedBox(height: 4),
-            Text(
-              net >= 0
-                  ? '${money(income)} came in, ${money(net)} of it is still yours.'
-                  : '${money(income)} came in, ${money(-net)} more than that went out.',
-              key: const ValueKey('money_income'),
-              style: AscentTextStyles.row.copyWith(color: t.labelSecondary),
-            ),
-          ],
+            ],
+          ),
+          const SizedBox(height: AppSpace.s12),
+
+          // 3. Unified bank-style card content
+          if (txns.isEmpty && reviews.isEmpty && year.isEmpty)
+            AscentCard(
+              padding: const EdgeInsets.all(AppSpace.s16),
+              child: EmptyState.inline(
+                key: const ValueKey('money_empty'),
+                icon: AppIcons.accountBalanceWallet,
+                title: 'No transactions yet',
+                actionLabel: 'Add an expense',
+                onAction: () => AddTransactionSheet.show(context),
+              ),
+            )
+          else
+            switch (_tab) {
+              _LedgerTab.all => _buildAllCard(context, o, year),
+              _LedgerTab.sorted => _buildSortedCard(context, o),
+              _LedgerTab.unsorted => _buildUnsortedCard(
+                context,
+                toSort,
+                reviews,
+                quickCats,
+              ),
+            },
         ],
       ),
     );
   }
-}
 
-/// What is left of the budget, after the bills still to come, and what that
-/// makes a day.
-class _Left extends StatelessWidget {
-  const _Left({required this.o, required this.period, required this.repeats});
-  final MoneyOverview o;
-  final MoneyPeriod period;
-  final List<FinanceTransaction> repeats;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildAllCard(
+    BuildContext context,
+    MoneyOverview o,
+    List<FinanceTransaction> year,
+  ) {
     final t = context.tokens;
-    void open() => pushMoney(context, const BudgetsGoalsScreen());
-    final budget = o.budgetLeftMinor;
-    if (budget == null) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: AscentButton.ghost(
-          key: const ValueKey('money_budget'),
-          label: 'Set a budget to see what’s left each day',
-          onPressed: open,
+    final list = _showAllRows ? o.current : o.current.take(20).toList();
+    final repeats = ref.watch(leavingNowProvider).take(3).toList();
+
+    return AscentCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (repeats.isNotEmpty) ...[
+            Text(
+              'UPCOMING · SIP & BILLS',
+              style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+            ),
+            const SizedBox(height: 6),
+            for (var i = 0; i < repeats.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: t.separator),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            repeats[i].name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AscentTextStyles.row.copyWith(
+                              color: t.label,
+                            ),
+                          ),
+                          Text(
+                            '${repeats[i].kind == LeaveKind.sip ? 'SIP' : 'Repeat'} · ${DateFormat('d MMM').format(repeats[i].on)}',
+                            style: AscentTextStyles.meta.copyWith(
+                              color: t.labelSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (repeats[i].amountMinor != null)
+                      Text(
+                        money(repeats[i].amountMinor!),
+                        style: AscentTextStyles.tabular(
+                          AscentTextStyles.label,
+                        ).copyWith(color: t.labelSecondary),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Divider(height: 1, color: t.separator),
+            const SizedBox(height: 12),
+          ],
+          Text(
+            'TRANSACTIONS',
+            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+          ),
+          const SizedBox(height: 6),
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.s16),
+              child: Text(
+                'No transactions in this period.',
+                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+              ),
+            )
+          else
+            for (var i = 0; i < list.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: t.separator),
+              _LedgerRow(
+                tx: list[i],
+                onTap: () =>
+                    pushMoney(context, MoneyPaymentScreen(id: list[i].id)),
+              ),
+            ],
+          if (o.current.length > 20) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AscentButton.ghost(
+                label: _showAllRows
+                    ? 'Show less'
+                    : 'View all ${o.current.length}',
+                compact: true,
+                onPressed: () => setState(() => _showAllRows = !_showAllRows),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Divider(height: 1, color: t.separator),
+          InkWell(
+            key: const ValueKey('money_open_charts'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => pushMoney(context, const MoneyChartsScreen()),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'View charts & insights',
+                      style: AscentTextStyles.label.copyWith(color: t.action),
+                    ),
+                  ),
+                  Icon(AppIcons.chevronRight, size: 18, color: t.labelTertiary),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSortedCard(BuildContext context, MoneyOverview o) {
+    final t = context.tokens;
+    final byCat = <String, int>{};
+    for (final tx in o.current) {
+      final line = FinEngine.lineOf(tx);
+      if (line.kind == FinKind.income || tx.category == FinCategory.other) {
+        continue;
+      }
+      byCat[tx.category] = (byCat[tx.category] ?? 0) + line.amountMinor;
+    }
+    // Always keep necessary starter categories visible when empty so users
+    // see the clean structure; otherwise show active categories sorted high→low.
+    final entries = byCat.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    return AscentCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'BY CATEGORY',
+            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+          ),
+          const SizedBox(height: 6),
+          if (entries.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.s16),
+              child: Text(
+                'Categorised spending will appear here once you sort your payments.',
+                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+              ),
+            )
+          else
+            for (var i = 0; i < entries.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: t.separator),
+              InkWell(
+                onTap: () => pushMoney(
+                  context,
+                  MoneyTransactionsScreen(category: entries[i].key),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          entries[i].key,
+                          style: AscentTextStyles.row.copyWith(color: t.label),
+                        ),
+                      ),
+                      Text(
+                        money(entries[i].value),
+                        style: AscentTextStyles.tabular(
+                          AscentTextStyles.label,
+                        ).copyWith(color: t.label),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(
+                        AppIcons.chevronRight,
+                        size: 16,
+                        color: t.labelTertiary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUnsortedCard(
+    BuildContext context,
+    List<FinanceTransaction> toSort,
+    List<FinReviewItem> reviews,
+    List<String> quickCats,
+  ) {
+    final t = context.tokens;
+    if (toSort.isEmpty && reviews.isEmpty) {
+      return AscentCard(
+        padding: const EdgeInsets.all(AppSpace.s16),
+        child: Text(
+          'Everything is sorted. New or uncategorised payments will show here.',
+          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
         ),
       );
     }
-    final now = DateTime.now();
-    final last = o.range.to.subtract(const Duration(hours: 1));
-    final days =
-        DateTime(
-          last.year,
-          last.month,
-          last.day,
-        ).difference(DateTime(now.year, now.month, now.day)).inDays +
-        1;
-    final bills = [
-      for (final u in upcomingPayments(repeats, now, within: days - 1))
-        u.payment.amountMinor,
-    ].fold(0, (a, b) => a + b);
-    final left = budget - bills;
-    final tone = left < 0 ? t.danger : t.success;
-    final till = switch (period) {
-      MoneyPeriod.week => 'till Sunday',
-      MoneyPeriod.month =>
-        'till the ${last.day}${last.day == 31 ? 'st' : 'th'}',
-      MoneyPeriod.year => 'till December ends',
-    };
-    Widget part(String big, String small, {Key? k}) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          big,
-          key: k,
-          style: AscentTextStyles.tabular(
-            AscentTextStyles.value,
-          ).copyWith(color: tone),
-        ),
-        Text(
-          small,
-          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-        ),
-      ],
-    );
-    return AscentCard.solid(
-      key: const ValueKey('money_budget'),
-      onTap: open,
-      padding: const EdgeInsets.all(AppSpace.s16),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        spacing: AppSpace.s16,
-        runSpacing: AppSpace.s12,
+    return AscentCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          part(
-            '${money(left.abs())} ${left < 0 ? 'over budget' : 'left'}',
-            bills > 0
-                ? 'After ${money(bills)} of bills still to come'
-                : 'Of ${money(o.budgetMinor!)}',
-          ),
-          if (left > 0)
-            part(
-              '${money(left ~/ days)} a day',
-              till,
-              k: const ValueKey('money_per_day'),
+          if (reviews.isNotEmpty) ...[
+            InkWell(
+              key: const ValueKey('money_found'),
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => openMoneyReview(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${reviews.length} detected in SMS & apps',
+                            style: AscentTextStyles.label.copyWith(
+                              color: t.label,
+                            ),
+                          ),
+                          Text(
+                            'Tap to confirm or dismiss',
+                            style: AscentTextStyles.meta.copyWith(
+                              color: t.labelSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      AppIcons.chevronRight,
+                      size: 18,
+                      color: t.labelTertiary,
+                    ),
+                  ],
+                ),
+              ),
             ),
+            if (toSort.isNotEmpty) Divider(height: 1, color: t.separator),
+          ],
+          for (var i = 0; i < toSort.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: t.separator),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          toSort[i].title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.row.copyWith(color: t.label),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        money(FinEngine.lineOf(toSort[i]).amountMinor),
+                        style: AscentTextStyles.tabular(
+                          AscentTextStyles.label,
+                        ).copyWith(color: t.label),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final c in quickCats)
+                        AscentButton.secondary(
+                          label: c.split(' ').first,
+                          compact: true,
+                          onPressed: () => _quickCategorize(toSort[i], c),
+                        ),
+                      AscentButton.ghost(
+                        label: 'More…',
+                        compact: true,
+                        onPressed: () =>
+                            pushMoney(context, const MoneySortScreen()),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Something only you can answer, in one tap.
-class _Ask extends StatelessWidget {
-  const _Ask({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.sub,
-    required this.onTap,
+class _MetricPair extends StatelessWidget {
+  const _MetricPair({
+    this.keyName,
+    required this.label,
+    required this.value,
+    required this.color,
   });
-  final IconData icon;
-  final String title, sub;
+
+  final Key? keyName;
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            key: keyName,
+            style: AscentTextStyles.tabular(
+              AscentTextStyles.bigNumber,
+            ).copyWith(color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LedgerRow extends StatelessWidget {
+  const _LedgerRow({required this.tx, required this.onTap});
+  final FinanceTransaction tx;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return AscentCard.solid(
+    final line = FinEngine.lineOf(tx);
+    final isIncome = line.kind == FinKind.income;
+    final sign = isIncome ? '+' : '−';
+    final date = DateFormat('d MMM').format(tx.date);
+    final cat = tx.category.isEmpty ? 'Unsorted' : tx.category;
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
       onTap: onTap,
-      padding: const EdgeInsets.all(AppSpace.s16),
-      child: Row(
-        children: [
-          GroupedRow.tile(context, icon, color: t.warning),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AscentTextStyles.label.copyWith(color: t.label),
-                ),
-                Text(
-                  sub,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.labelSecondary,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tx.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.row.copyWith(color: t.label),
                   ),
-                ),
-              ],
-            ),
-          ),
-          Icon(AppIcons.chevronRight, color: t.labelTertiary),
-        ],
-      ),
-    );
-  }
-}
-
-/// One kind of spending with its real total, and the categories in it. Tap a
-/// category to open its payments right there.
-class _Group extends StatefulWidget {
-  const _Group({
-    required this.group,
-    required this.o,
-    required this.period,
-    required this.toSort,
-  });
-  final MoneyGroup group;
-  final MoneyOverview o;
-  final MoneyPeriod period;
-  final List<FinanceTransaction> toSort;
-
-  @override
-  State<_Group> createState() => _GroupState();
-}
-
-class _GroupState extends State<_Group> {
-  final _open = <String>{};
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final o = widget.o;
-    final waiting = {for (final x in widget.toSort) x.id};
-    // What still needs a category has its own line above.
-    final cats = [
-      for (final e in o.now.byCategory.entries)
-        if (MoneyGroup.of(e.key) == widget.group)
-          if (e.value - (e.key == FinCategory.other ? _sum(widget.toSort) : 0)
-              case final v when v > 0)
-            (e.key, v),
-    ];
-    if (cats.isEmpty) return const SizedBox.shrink();
-    final last = lastPeriod(widget.period, o.range);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Head(
-          widget.group.label,
-          end: Text(
-            money(cats.fold(0, (n, c) => n + c.$2)),
-            key: ValueKey('money_group_${widget.group.name}'),
-            style: AscentTextStyles.tabular(
-              AscentTextStyles.label,
-            ).copyWith(color: t.label),
-          ),
-        ),
-        GroupedList(
-          rows: [
-            for (final (c, v) in cats) ...[
-              GroupedRow(
-                key: ValueKey('money_category_$c'),
-                leading: CategoryTile(c, size: 38),
-                title: c,
-                subtitle: switch (o.prev.byCategory[c]) {
-                  null when o.prev.spentMinor == 0 => null,
-                  null => 'Nothing in $last by now',
-                  final b when (v - b).abs() < 5000 => 'Same as $last',
-                  final b =>
-                    '${money((v - b).abs())} ${v > b ? 'more' : 'less'} than $last',
-                },
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    GroupedRow.value(context, money(v)),
-                    const SizedBox(width: 4),
-                    AnimatedRotation(
-                      turns: _open.contains(c) ? .25 : 0,
-                      duration: const Duration(milliseconds: 200),
-                      child: Icon(
-                        AppIcons.chevronRight,
-                        size: 18,
-                        color: t.labelTertiary,
-                      ),
+                  Text(
+                    '$cat · $date',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelSecondary,
                     ),
-                  ],
-                ),
-                onTap: () {
-                  AscentHaptics.selectionClick();
-                  setState(
-                    () => _open.contains(c) ? _open.remove(c) : _open.add(c),
-                  );
-                },
+                  ),
+                ],
               ),
-              if (_open.contains(c)) ..._payments(context, c, waiting),
-            ],
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$sign${money(line.amountMinor)}',
+              style: AscentTextStyles.tabular(
+                AscentTextStyles.label,
+              ).copyWith(color: isIncome ? t.success : t.label),
+            ),
           ],
-        ),
-      ],
-    );
-  }
-
-  List<Widget> _payments(BuildContext context, String c, Set<int> waiting) {
-    final list = [
-      for (final x in widget.o.current)
-        if (FinEngine.lineOf(x) case final l
-            when l.category == c &&
-                (l.kind.isSpending || l.kind.reducesSpending) &&
-                !waiting.contains(x.id))
-          x,
-    ];
-    return [
-      for (final x in list.take(6)) MoneyTxnRow(tx: x, showDate: true),
-      if (list.length > 6)
-        Center(
-          child: AscentButton.ghost(
-            label: 'All ${list.length} in $c',
-            onPressed: () =>
-                pushMoney(context, MoneyTransactionsScreen(category: c)),
-          ),
-        ),
-    ];
-  }
-}
-
-/// The last few payments, so a new one is easy to find.
-class _Latest extends StatelessWidget {
-  const _Latest({required this.txns});
-  final List<FinanceTransaction> txns;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _Head(
-        'Latest payments',
-        end: AscentButton.ghost(
-          key: const ValueKey('money_activity_all'),
-          compact: true,
-          label: 'See all',
-          onPressed: () => pushMoney(context, const MoneyTransactionsScreen()),
         ),
       ),
-      GroupedList(
-        rows: [
-          for (final x in txns.take(3)) MoneyTxnRow(tx: x, showDate: true),
-        ],
-      ),
-    ],
-  );
-}
-
-/// The line over the days and the share of each category, only when asked.
-class _Charts extends StatefulWidget {
-  const _Charts({required this.o, required this.period});
-  final MoneyOverview o;
-  final MoneyPeriod period;
-
-  @override
-  State<_Charts> createState() => _ChartsState();
-}
-
-class _ChartsState extends State<_Charts> {
-  var _shown = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final o = widget.o;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AscentButton.secondary(
-          key: const ValueKey('money_charts'),
-          label: _shown ? 'Hide charts' : 'Show charts',
-          icon: AppIcons.barChart,
-          onPressed: () => setState(() => _shown = !_shown),
-        ),
-        if (_shown) ...[
-          const SizedBox(height: AppSpace.s12),
-          AscentCard.solid(
-            padding: const EdgeInsets.all(AppSpace.s16),
-            child: MoneyChart(
-              o: o,
-              lastWord: lastPeriod(widget.period, o.range),
-              labelOf: (i) => switch (widget.period) {
-                MoneyPeriod.week => DateFormat(
-                  'EEE',
-                ).format(o.range.from.add(Duration(days: i))),
-                MoneyPeriod.month => DateFormat('d MMM').format(
-                  DateTime(o.range.from.year, o.range.from.month, i + 1),
-                ),
-                MoneyPeriod.year => DateFormat(
-                  'MMM',
-                ).format(DateTime(o.range.from.year, i + 1)),
-              },
-            ),
-          ),
-          const _Head('Share of spending'),
-          CategoryBars(
-            summary: o.now,
-            onTap: (c) =>
-                pushMoney(context, MoneyTransactionsScreen(category: c)),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Where the rest of Money lives.
-class _Places extends StatelessWidget {
-  const _Places();
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: AppSpace.s8,
-    runSpacing: AppSpace.s8,
-    children: [
-      for (final (k, icon, label, page)
-          in <(String, IconData, String, Widget Function())>[
-            (
-              'budgets',
-              AppIcons.savings,
-              'Budgets',
-              () => const BudgetsGoalsScreen(),
-            ),
-            (
-              'subs',
-              AppIcons.repeat,
-              'Bills',
-              () => const MoneySubscriptionsScreen(),
-            ),
-            (
-              'accounts',
-              AppIcons.accountBalance,
-              'Accounts',
-              () => const MoneyAccountsScreen(),
-            ),
-            (
-              'sources',
-              AppIcons.inbox,
-              'Automatic',
-              () => const MoneySourcesScreen(),
-            ),
-          ])
-        AscentButton.secondary(
-          key: ValueKey('money_more_$k'),
-          compact: true,
-          icon: icon,
-          label: label,
-          onPressed: () => pushMoney(context, page()),
-        ),
-    ],
-  );
-}
-
-/// Trips with a bill in [r], the latest first.
-List<TripView> tripsIn(List<TripView> all, MoneyRange r) {
-  DateTime last(TripView t) =>
-      t.expenses.map((e) => e.at).reduce((a, b) => a.isAfter(b) ? a : b);
-  return [
-    for (final t in all)
-      if (t.expenses.any(
-        (e) =>
-            e.kind == 'expense' &&
-            !e.at.isBefore(r.from) &&
-            e.at.isBefore(r.to),
-      ))
-        t,
-  ]..sort((a, b) => last(b).compareTo(last(a)));
-}
-
-/// What each trip cost you, and what is still owed. What you paid on a trip
-/// is already in the totals above.
-class _Trips extends StatelessWidget {
-  const _Trips({required this.trips});
-  final List<TripView> trips;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Head('Trips'),
-        GroupedList(
-          key: const ValueKey('money_trips'),
-          rows: [
-            for (final trip in trips.take(3))
-              GroupedRow(
-                key: ValueKey('money_trip_${trip.id}'),
-                leading: GroupedRow.tile(
-                  context,
-                  AppIcons.luggage,
-                  color: t.think,
-                ),
-                title: '${trip.trip.name} · ${inr(trip.myShare)}',
-                subtitle: [
-                  'Your own cost',
-                  if (trip.myNet > .5) 'you owe ${inr(trip.myNet)}',
-                  if (trip.myNet < -.5) '${inr(-trip.myNet)} owed to you',
-                ].join(' · '),
-                onTap: () =>
-                    context.open('/travel/trip?id=${trip.id}&tab=money'),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Ways to save: up to three tips from your own payments, each a tap from
-/// the payments it is about.
-class _Tips extends StatelessWidget {
-  const _Tips({required this.tips});
-  final List<MoneyTip> tips;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Head('Worth knowing'),
-        GroupedList(
-          key: const ValueKey('money_tips'),
-          rows: [
-            for (final tip in tips)
-              GroupedRow(
-                key: ValueKey('money_tip_${tip.kind.name}'),
-                leading: GroupedRow.tile(context, switch (tip.kind) {
-                  TipKind.food => AppIcons.restaurant,
-                  TipKind.subscriptions => AppIcons.repeat,
-                  TipKind.category => AppIcons.savings,
-                }, color: t.money),
-                title: tip.title,
-                subtitle: tip.detail,
-                trailing: Icon(
-                  AppIcons.chevronRight,
-                  size: 18,
-                  color: t.labelTertiary,
-                ),
-                onTap: () {
-                  AscentHaptics.selectionClick();
-                  pushMoney(
-                    context,
-                    tip.kind == TipKind.subscriptions
-                        ? const MoneySubscriptionsScreen()
-                        : MoneyTransactionsScreen(category: tip.category),
-                  );
-                },
-              ),
-          ],
-        ),
-      ],
     );
   }
 }
