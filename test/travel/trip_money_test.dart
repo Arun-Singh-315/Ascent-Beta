@@ -505,6 +505,37 @@ void main() {
       await close(t);
     });
 
+    testWidgets('tap share amount jumps to By person with live status', (
+      t,
+    ) async {
+      await open(t, BillSheet(tripId: trip, title: 'Dinner'));
+      await t.enterText(k('bill_amount'), '1000');
+      await t.pump();
+      expect(k('bill_diet_filter_all'), findsOneWidget);
+      expect(k('bill_diet_filter_veg'), findsOneWidget);
+      expect(k('bill_diet_filter_nonveg'), findsOneWidget);
+      expect(k('bill_owes_summary'), findsOneWidget);
+      expect(k('bill_share_btn'), findsOneWidget);
+
+      await t.tap(k('bill_part_Ravi'));
+      await t.pump();
+      expect(k('bill_custom_Ravi'), findsOneWidget);
+      expect(k('bill_custom_status'), findsOneWidget);
+
+      await t.enterText(k('bill_custom_Ravi'), '400');
+      await t.pump();
+      expect(find.textContaining('Assigned ₹400 of ₹1,000'), findsOneWidget);
+      expect(find.textContaining('₹600 left'), findsOneWidget);
+
+      await t.tap(k('bill_custom_clear'));
+      await t.pump();
+      expect(
+        find.textContaining('Unfilled friends split the rest'),
+        findsOneWidget,
+      );
+      await close(t);
+    });
+
     testWidgets('settle up: pay a friend by UPI, then mark it', (t) async {
       await t.runAsync(
         () =>
