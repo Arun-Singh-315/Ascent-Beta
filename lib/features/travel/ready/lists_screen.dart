@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../app/app_navigation.dart';
 import '../../../app/theme/text_styles.dart';
@@ -10,7 +11,9 @@ import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_plan_service.dart';
 import '../../../core/travel/trip_ready.dart';
 import '../../../core/travel/trip_share.dart';
+import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
+import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../booking/travel_look.dart';
 import '../journey/trip_done.dart';
 import '../plan/plan_look.dart';
@@ -64,6 +67,50 @@ class _ListsScreenState extends ConsumerState<ListsScreen> {
       _Tab.during => CheckPhase.during,
       _Tab.home => CheckPhase.leaving,
     }, t);
+  }
+
+  DateTime _dayFor(TripPlan p, _Tab at) {
+    final n = DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    return switch (at) {
+      _Tab.before => () {
+        final eve = p.start.subtract(const Duration(days: 1));
+        return eve.isBefore(today) ? today : eve;
+      }(),
+      _Tab.during => today,
+      _Tab.home => p.days.last.isBefore(today) ? today : p.days.last,
+    };
+  }
+
+  Future<void> _pushToThings(
+    TripPlan p,
+    _Tab at,
+    List<TripCheckRow> list,
+  ) async {
+    final service = ref.read(tripCheckServiceProvider);
+    final day = _dayFor(p, at);
+    final created = await service.pushToThings(
+      tripName: p.trip.trip.name,
+      items: list,
+      forDay: day,
+    );
+    if (!mounted) return;
+    AscentHaptics.lightImpact();
+    final n = DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    final dayLabel = day == today
+        ? 'today'
+        : DateFormat('EEE d MMM').format(day);
+    if (created.isEmpty) {
+      AscentSnackBar.show(context, message: 'Already in Things for $dayLabel');
+      return;
+    }
+    AscentSnackBar.undo(
+      context,
+      message:
+          'Added ${created.length} ${created.length == 1 ? 'item' : 'items'} to Things for $dayLabel',
+      onUndo: () => service.removePushedTasks(created),
+    );
   }
 
   @override
@@ -222,6 +269,25 @@ class _ListsScreenState extends ConsumerState<ListsScreen> {
               backgroundColor: c.leafTint,
             ),
           ),
+          if (list.any((r) => r.doneAt == null)) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TravelChip(
+                () {
+                  final day = _dayFor(p, at);
+                  final n = DateTime.now();
+                  final today = DateTime(n.year, n.month, n.day);
+                  return day == today
+                      ? 'Push open items to Today’s To-dos'
+                      : 'Push open items to ${DateFormat('EEE d MMM').format(day)}';
+                }(),
+                key: const ValueKey('list_push_things'),
+                icon: AppIcons.addTask,
+                onTap: () => _pushToThings(p, at, list),
+              ),
+            ),
+          ],
           if (at == _Tab.before) heading('Bags'),
           for (final r in list.where((r) => r.phase != CheckPhase.home.name))
             CheckRow(row: r, people: p.trip.people),

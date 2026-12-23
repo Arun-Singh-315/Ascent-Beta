@@ -708,6 +708,62 @@ class TripCheckService {
     }
     return at;
   }
+
+  /// Pushes unfinished checklist items from [items] into Things (`TaskTable`)
+  /// scheduled on [forDay] so they show up right in that day's To-do list.
+  /// Deduplicates against existing open tasks with the same title & date.
+  /// Returns the newly inserted task IDs so callers can offer Undo.
+  Future<List<int>> pushToThings({
+    required String tripName,
+    required List<TripCheckRow> items,
+    required DateTime forDay,
+  }) => db.transaction(() async {
+    final day = DateTime(forDay.year, forDay.month, forDay.day);
+    final open = items
+        .where((r) => r.doneAt == null && r.deletedAt == null)
+        .toList();
+    if (open.isEmpty) return const <int>[];
+
+    final existingRows =
+        await (db.select(db.taskTable)..where(
+              (t) => t.isArchived.equals(false) & t.plannedDate.equals(day),
+            ))
+            .get();
+    final existingTitles = {
+      for (final t in existingRows) t.title.trim().toLowerCase(),
+    };
+
+    final prefix = tripName.trim();
+    final created = <int>[];
+    for (final r in open) {
+      final rawTitle = prefix.isEmpty
+          ? r.title.trim()
+          : '$prefix: ${r.title.trim()}';
+      final title = rawTitle.length > 300
+          ? rawTitle.substring(0, 300)
+          : rawTitle;
+      if (existingTitles.contains(title.toLowerCase())) continue;
+      final id = await db.taskDao.insertTask(
+        TaskTableCompanion.insert(
+          title: title,
+          plannedDate: Value(day),
+          notes: Value(
+            prefix.isEmpty ? 'From Travel checklist' : 'From $prefix checklist',
+          ),
+        ),
+      );
+      created.add(id);
+      existingTitles.add(title.toLowerCase());
+    }
+    return created;
+  });
+
+  /// Deletes tasks previously added by [pushToThings] (used for Undo).
+  Future<void> removePushedTasks(List<int> ids) async {
+    for (final id in ids) {
+      await db.taskDao.deleteTask(id);
+    }
+  }
 }
 
 final tripCheckServiceProvider = Provider<TripCheckService>(
