@@ -103,36 +103,31 @@ void main() {
         ),
       );
 
-  testWidgets('search finds thoughts in Today, Done and Archive at once', (
+  testWidgets('Read mode hides composer and filters, shows pure reading view', (
     tester,
   ) async {
     await setUpWith(_FakeVoice());
     await add('Plan the garden');
-    final done = await add('Plan the budget');
-    final archived = await add('Plan a trip');
-    await add('Something else');
-    await db.thoughtDao.setCompleted(
-      done,
-      true,
-      now: DateTime.now().subtract(const Duration(days: 3)),
-    );
+    final archived = await add('Archived idea');
     await db.thoughtDao.archiveThought(archived);
     await pump(tester);
 
-    await tester.tap(find.byKey(const ValueKey('palace_search_toggle')));
-    await settle(tester);
-    await tester.enterText(find.byKey(const ValueKey('palace_search')), 'plan');
-    await settle(tester);
-
-    expect(find.text('Plan the garden'), findsOneWidget);
-    expect(find.text('Plan the budget'), findsOneWidget);
-    expect(find.text('Plan a trip'), findsOneWidget);
-    expect(find.text('Something else'), findsNothing);
+    expect(find.byKey(const ValueKey('palace_search_toggle')), findsNothing);
     expect(find.byKey(const ValueKey('palace_tabs')), findsNothing);
 
-    await tester.enterText(find.byKey(const ValueKey('palace_search')), 'zzz');
+    await tester.tap(find.byKey(const ValueKey('palace_read_mode_toggle')));
     await settle(tester);
-    expect(find.textContaining('No thoughts match'), findsOneWidget);
+
+    expect(find.byKey(const ValueKey('palace_read_mode_view')), findsOneWidget);
+    expect(find.byKey(const ValueKey('palace_read_filter')), findsOneWidget);
+    expect(find.text('Exit read'), findsOneWidget);
+    expect(find.text('Plan the garden'), findsOneWidget);
+    expect(find.text('Archived idea'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('palace_read_mode_toggle')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('palace_read_mode_view')), findsNothing);
+    expect(find.byKey(const ValueKey('palace_filter_toggle')), findsOneWidget);
     await unmount(tester);
   });
 
@@ -331,13 +326,9 @@ void main() {
           ),
         );
         await settle(tester);
-        await tester.tap(find.byKey(const ValueKey('palace_search_toggle')));
+        await tester.tap(find.byKey(const ValueKey('palace_filter_toggle')));
         await settle(tester);
-        await tester.enterText(
-          find.byKey(const ValueKey('palace_search')),
-          'plan',
-        );
-        await settle(tester);
+        expect(find.byKey(const ValueKey('palace_tabs')), findsOneWidget);
         expect(tester.takeException(), isNull);
         await unmount(tester);
       },

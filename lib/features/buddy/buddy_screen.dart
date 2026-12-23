@@ -33,9 +33,10 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_composer.dart';
+import '../../shared/widgets/ascent_pinned_footer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/scroll_edge_fade.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
-import '../../shared/widgets/live_rotator.dart';
 import 'buddy_look.dart';
 import 'buddy_plan_views.dart';
 import 'plan_pad_screen.dart';
@@ -763,79 +764,88 @@ class _ConnectState extends ConsumerState<_Connect> {
         ],
       ),
     );
-    return ListView(
+    return Column(
       key: const ValueKey('buddy_connect'),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
       children: [
-        // Today's nudges work without a key or a connection.
-        const BuddyPulseCard(),
-        const SizedBox(height: 16),
-        Text(
-          'Make ${widget.name} your buddy',
-          style: AscentTextStyles.greeting.copyWith(color: t.label),
-        ),
-        const SizedBox(height: 14),
-        point(
-          AppIcons.checkCircleOutline,
-          'Plans your day, workouts, work and trips around what you already '
-          'have. You tap Apply; nothing changes on its own.',
-        ),
-        point(
-          AppIcons.psychology,
-          'Remembers your routine and goals, and you can see and edit '
-          'everything it remembers.',
-        ),
-        point(
-          AppIcons.lockOutline,
-          'Uses your own Anthropic key. Only what a question needs is sent; '
-          'the key is locked with this phone’s keystore.',
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Anthropic API key',
-          style: AscentTextStyles.meta.copyWith(
-            color: t.labelSecondary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 6),
-        AppTextField(
-          key: const ValueKey('buddy_key_field'),
-          controller: _key,
-          hintText: 'sk-ant-…',
-          obscureText: !_show,
-          prefixIcon: const Icon(AppIcons.key, size: 20),
-          suffixIcon: IconButton(
-            tooltip: _show ? 'Hide key' : 'Show key',
-            icon: Icon(
-              _show ? AppIcons.visibilityOff : AppIcons.visibility,
-              size: 20,
+        Expanded(
+          child: ScrollEdgeFade(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              children: [
+                // Today's nudges work without a key or a connection.
+                const BuddyPulseCard(),
+                const SizedBox(height: 16),
+                Text(
+                  'Make ${widget.name} your buddy',
+                  style: AscentTextStyles.greeting.copyWith(color: t.label),
+                ),
+                const SizedBox(height: 14),
+                point(
+                  AppIcons.checkCircleOutline,
+                  'Plans your day, workouts, work and trips around what you already '
+                  'have. You tap Apply; nothing changes on its own.',
+                ),
+                point(
+                  AppIcons.psychology,
+                  'Remembers your routine and goals, and you can see and edit '
+                  'everything it remembers.',
+                ),
+                point(
+                  AppIcons.lockOutline,
+                  'Uses your own Anthropic key. Only what a question needs is sent; '
+                  'the key is locked with this phone’s keystore.',
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Anthropic API key',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                AppTextField(
+                  key: const ValueKey('buddy_key_field'),
+                  controller: _key,
+                  hintText: 'sk-ant-…',
+                  obscureText: !_show,
+                  prefixIcon: const Icon(AppIcons.key, size: 20),
+                  suffixIcon: IconButton(
+                    tooltip: _show ? 'Hide key' : 'Show key',
+                    icon: Icon(
+                      _show ? AppIcons.visibilityOff : AppIcons.visibility,
+                      size: 20,
+                    ),
+                    onPressed: () => setState(() => _show = !_show),
+                  ),
+                  onSubmitted: (_) => _save(),
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, left: 4),
+                    child: Text(
+                      _error!,
+                      style: AscentTextStyles.meta.copyWith(color: t.danger),
+                    ),
+                  ),
+                const SizedBox(height: 6),
+                Text(
+                  'Create one at console.anthropic.com → API keys. Usage is billed '
+                  'to your Anthropic account.',
+                  style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+                ),
+              ],
             ),
-            onPressed: () => setState(() => _show = !_show),
           ),
-          onSubmitted: (_) => _save(),
         ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6, left: 4),
-            child: Text(
-              _error!,
-              style: AscentTextStyles.meta.copyWith(color: t.danger),
-            ),
+        AscentPinnedFooter(
+          child: AscentButton.primary(
+            key: const ValueKey('buddy_connect_save'),
+            label: 'Connect',
+            expanded: true,
+            loading: _saving,
+            onPressed: _saving ? null : _save,
           ),
-        const SizedBox(height: 6),
-        Text(
-          'Create one at console.anthropic.com → API keys. Usage is billed '
-          'to your Anthropic account.',
-          style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
-        ),
-        const SizedBox(height: 18),
-        AscentButton.primary(
-          key: const ValueKey('buddy_connect_save'),
-          label: 'Connect',
-          expanded: true,
-          loading: _saving,
-          onPressed: _saving ? null : _save,
         ),
       ],
     );
@@ -1197,39 +1207,56 @@ class _RecordStrip extends ConsumerWidget {
     final t = context.tokens;
     final lines = ref.watch(planRecordProvider).value?.lines ?? const [];
     if (lines.isEmpty) return const SizedBox.shrink();
-    return Container(
-      key: const ValueKey('buddy_record'),
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: t.separator),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'YOUR RECORD',
-            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
-          ),
-          const SizedBox(height: 8),
-          LiveRotator(
-            onOpen: (_) => context.push(yourPlansRoute),
-            children: [
-              for (final l in lines)
-                LiveFact(
-                  icon: AppIcons.insights,
-                  tint: t.warning,
-                  text: l,
-                  style: AscentTextStyles.label.copyWith(
-                    color: t.label,
-                    fontWeight: FontWeight.w500,
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => context.push(yourPlansRoute),
+      child: Container(
+        key: const ValueKey('buddy_record'),
+        margin: const EdgeInsets.only(top: 16),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: t.separator),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  'YOUR RECORD',
+                  style: AscentTextStyles.eyebrow.copyWith(
+                    color: t.labelSecondary,
                   ),
                 ),
+                const Spacer(),
+                Icon(AppIcons.chevronRight, size: 16, color: t.labelTertiary),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < lines.take(2).length; i++) ...[
+              if (i > 0) const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(AppIcons.insights, size: 15, color: t.warning),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      lines[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.label.copyWith(
+                        color: t.label,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

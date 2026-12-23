@@ -22,7 +22,6 @@ import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_composer.dart';
 import '../../../shared/widgets/ascent_press_feedback.dart';
-import '../../../shared/widgets/live_rotator.dart';
 import '../../../shared/widgets/panel_origin.dart';
 import '../../buddy/buddy_look.dart';
 import '../../buddy/buddy_pulse_card.dart';
@@ -452,7 +451,8 @@ class _Starts extends StatelessWidget {
 /// Buddy's live ticker: a small screen inside the card that turns through
 /// what matters right now (a plan under way, what slipped, what's next,
 /// free time, water, how your plans have been going). Tap to open what it
-/// is about, swipe to turn.
+/// Static, high-signal briefing card: top 1–2 actionable facts without
+/// auto-rotation. Each row opens the screen it is about.
 class BuddyTicker extends StatelessWidget {
   const BuddyTicker({super.key, required this.facts});
   final List<BuddyFact> facts;
@@ -470,7 +470,9 @@ class BuddyTicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (facts.isEmpty) return const SizedBox.shrink();
     final t = context.tokens;
+    final shown = facts.take(2).toList();
     return Container(
       key: const ValueKey('home_buddy_ticker'),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -480,32 +482,67 @@ class BuddyTicker extends StatelessWidget {
         border: Border.all(color: t.separator),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'RIGHT NOW',
+            'SUMMARY',
             style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
           ),
           const SizedBox(height: 6),
-          LiveRotator(
-            onOpen: (i) => context.open(facts[i].route),
-            children: [
-              for (final f in facts)
-                LiveFact(
-                  icon: look(t, f.kind).$1,
-                  tint: look(t, f.kind).$2,
-                  text: f.text,
-                  detail: f.detail,
-                  style: AscentTextStyles.label.copyWith(
-                    color: t.label,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  detailStyle: AscentTextStyles.meta.copyWith(
-                    color: t.labelSecondary,
-                  ),
+          for (var i = 0; i < shown.length; i++) ...[
+            if (i > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Divider(height: 1, thickness: 1, color: t.separator),
+              ),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => context.open(shown[i].route),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Icon(
+                      look(t, shown[i].kind).$1,
+                      size: 16,
+                      color: look(t, shown[i].kind).$2,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            shown[i].text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AscentTextStyles.label.copyWith(
+                              color: t.label,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          if (shown[i].detail case final detail?)
+                            Text(
+                              detail,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: t.labelSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      AppIcons.chevronRight,
+                      size: 16,
+                      color: t.labelTertiary,
+                    ),
+                  ],
                 ),
-            ],
-          ),
+              ),
+            ),
+          ],
         ],
       ),
     );

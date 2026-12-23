@@ -472,16 +472,17 @@ void main() {
       expect(find.text('And coming home?'), findsOneWidget);
       router.go('/travel');
       await flush(t);
-      // Every step is on this page with what is known about it.
-      for (final s in TripStep.values) {
-        await t.scrollUntilVisible(
-          find.byKey(ValueKey('step_${s.name}')),
-          120,
-          scrollable: find.byType(Scrollable).first,
-        );
-      }
-      await tap(t, 'step_see');
-      expect(at, '/travel/plan/days?id=$id');
+      // 4-stage momentum readiness bar & Book-in-apps launcher sit cleanly upfront.
+      expect(find.byKey(const ValueKey('travel_hub_tabs')), findsOneWidget);
+      expect(find.byKey(const ValueKey('trip_readiness_bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('travel_book_apps')), findsOneWidget);
+      expect(find.text('1. Basics'), findsOneWidget);
+      expect(find.text('2. Book'), findsOneWidget);
+      expect(find.text('3. Days'), findsOneWidget);
+      expect(find.text('4. Ready'), findsOneWidget);
+      await t.tap(find.text('3. Days'));
+      await flush(t);
+      expect(at, '/travel/plan/places?id=$id');
       await close(t);
     });
 

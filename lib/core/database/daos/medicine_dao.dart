@@ -69,6 +69,15 @@ class MedicineDao extends DatabaseAccessor<AppDatabase>
         .watch();
   }
 
+  /// Watch all medicine dose logs across all days, newest first.
+  Stream<List<MedicineLog>> watchAllLogs() {
+    return (select(medicineLogTable)..orderBy([
+          (l) => OrderingTerm.desc(l.dateStr),
+          (l) => OrderingTerm.desc(l.timeSlot),
+        ]))
+        .watch();
+  }
+
   /// Doses not taken between [from] (inclusive) and [before] (exclusive),
   /// both `yyyy-MM-dd`, for medicines still being taken; oldest first.
   Stream<List<MedicineLog>> watchMissedLogs(String from, String before) {

@@ -430,9 +430,13 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
       }
     });
     _changed();
-    AscentSnackBar.show(context, message: mins != null
-              ? 'Set all items to ${mins}m duration'
-              : 'Cleared durations for all items', duration: const Duration(seconds: 2));
+    AscentSnackBar.show(
+      context,
+      message: mins != null
+          ? 'Set all items to ${mins}m duration'
+          : 'Cleared durations for all items',
+      duration: const Duration(seconds: 2),
+    );
   }
 
   /// Gives untimed (or preset-timed) items consecutive times starting at
@@ -766,15 +770,10 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                       ),
                     ),
                     const SizedBox(width: AppSpace.s8),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: g.clay,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppGeometry.roundedr12,
-                        ),
-                      ),
+                    AscentButton.primary(
+                      label: 'Review items',
+                      compact: true,
                       onPressed: () => Navigator.pop(ctx, _paste.text),
-                      child: const Text('Review items'),
                     ),
                   ],
                 ),
@@ -1118,10 +1117,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                           if (_items.length == 1)
                             ActionChip(
                               label: const Text('Several times a day'),
-                              avatar: const Icon(
-                                AppIcons.repeat,
-                                size: 18,
-                              ),
+                              avatar: const Icon(AppIcons.repeat, size: 18),
                               onPressed: _busy ? null : _repeatDaily,
                             ),
                           ChoiceChip(
@@ -1333,7 +1329,10 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                                                       removed.dispose();
                                                     });
                                               },
-                                        icon: const Icon(AppIcons.close, size: 18),
+                                        icon: const Icon(
+                                          AppIcons.close,
+                                          size: 18,
+                                        ),
                                       ),
                                   ],
                                 ),
@@ -1492,10 +1491,7 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                           ),
                           OutlinedButton.icon(
                             onPressed: _busy ? null : _pasteList,
-                            icon: const Icon(
-                              AppIcons.playlistAdd,
-                              size: 18,
-                            ),
+                            icon: const Icon(AppIcons.playlistAdd, size: 18),
                             label: const Text('Paste list'),
                             style: OutlinedButton.styleFrom(
                               shape: RoundedRectangleBorder(
@@ -1526,17 +1522,17 @@ class _EditorState extends ConsumerState<PlanCollectionEditor> {
                   padding: const EdgeInsets.all(AppSpace.s16),
                   child: SizedBox(
                     width: double.infinity,
-                    child: FilledButton(
+                    child: AscentButton.primary(
+                      label: _busy
+                          ? 'Saving…'
+                          : widget.scheduling != null
+                          ? 'Save schedules'
+                          : widget.editing != null
+                          ? 'Save changes'
+                          : 'Save plan',
+                      loading: _busy,
+                      expanded: true,
                       onPressed: _busy ? null : _save,
-                      child: Text(
-                        _busy
-                            ? 'Saving…'
-                            : widget.scheduling != null
-                            ? 'Save schedules'
-                            : widget.editing != null
-                            ? 'Save changes'
-                            : 'Save plan',
-                      ),
                     ),
                   ),
                 ),
@@ -2061,9 +2057,10 @@ class _SettingsState extends State<_ItemSettings> {
                   ),
                 ),
                 const SizedBox(height: AppSpace.s12),
-                FilledButton(
+                AscentButton.primary(
+                  label: 'Apply details',
+                  expanded: true,
                   onPressed: _choosing ? null : _apply,
-                  child: const Text('Apply details'),
                 ),
               ],
             ),
@@ -2219,7 +2216,9 @@ class _DefaultsState extends ConsumerState<_DefaultsSheet> {
                   value: _remember,
                   onChanged: (v) => setState(() => _remember = v),
                 ),
-                FilledButton(
+                AscentButton.primary(
+                  label: 'Apply',
+                  expanded: true,
                   onPressed: () async {
                     if (_remember) {
                       final p = ref.read(sharedPreferencesProvider);
@@ -2232,7 +2231,6 @@ class _DefaultsState extends ConsumerState<_DefaultsSheet> {
                       Navigator.pop(context, _Defaults(_at, _spacing, _alert));
                     }
                   },
-                  child: const Text('Apply'),
                 ),
               ],
             ),

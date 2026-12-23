@@ -16,6 +16,11 @@ BoxDecoration homeTopCardDecoration(BuildContext context) => LookScope.of(
   context,
 ).heroCard(dark: Theme.of(context).brightness == Brightness.dark);
 
+/// Home's full-width bottom-rounded obsidian slate header (23 Dec 2026).
+BoxDecoration homeHeaderSurfaceDecoration(BuildContext context) => LookScope.of(
+  context,
+).headerSurface(dark: Theme.of(context).brightness == Brightness.dark);
+
 /// Home's top card (the date, hello, Now and the numbers): plain and
 /// shaded, never blue.
 BoxDecoration homeLeadCardDecoration(BuildContext context) => LookScope.of(

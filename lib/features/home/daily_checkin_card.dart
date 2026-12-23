@@ -2,6 +2,7 @@ import '../../shared/widgets/app_text_field.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'widgets/home_section_heading.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
+import 'package:ascent/shared/widgets/ascent_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/glass_theme.dart';
@@ -117,7 +118,10 @@ class _DailyCheckInCardState extends ConsumerState<DailyCheckInCard> {
                   ),
                   if (error != null) Text(error!),
                   const SizedBox(height: 14),
-                  FilledButton(
+                  AscentButton.primary(
+                    label: saving ? 'Saving…' : 'Save check-in',
+                    expanded: true,
+                    loading: saving,
                     onPressed: saving || (!settings.spending && !settings.water)
                         ? null
                         : () async {
@@ -138,7 +142,6 @@ class _DailyCheckInCardState extends ConsumerState<DailyCheckInCard> {
                               }
                             }
                           },
-                    child: Text(saving ? 'Saving…' : 'Save check-in'),
                   ),
                   TextButton(
                     onPressed: saving ? null : () => Navigator.pop(context),

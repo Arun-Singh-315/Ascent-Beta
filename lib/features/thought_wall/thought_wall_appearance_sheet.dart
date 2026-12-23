@@ -3,6 +3,7 @@ import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/color_tokens.dart';
 import '../../app/theme/glass_theme.dart';
 import '../../app/theme/text_styles.dart';
@@ -46,7 +47,7 @@ class _ThoughtWallAppearanceSheetState
       data: Theme.of(context).copyWith(
         chipTheme: ChipThemeData(
           backgroundColor: Colors.transparent,
-          selectedColor: g.clay.withValues(alpha: 0.14),
+          selectedColor: context.tokens.actionTint,
           showCheckmark: false,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),

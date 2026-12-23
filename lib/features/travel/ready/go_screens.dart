@@ -134,6 +134,7 @@ class BookedScreen extends ConsumerWidget {
         BookFor.bus => 'the bus',
         BookFor.cab => 'the ride',
         BookFor.stay => 'a room',
+        BookFor.events => 'tickets',
       };
       final add =
           '/travel/add-booking?trip=$id&next=1${what == BookFor.stay ? '&kind=stay' : ''}';

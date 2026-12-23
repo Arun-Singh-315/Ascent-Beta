@@ -46,24 +46,31 @@ void main() {
     expect((await dao.watchAllThoughts().first).length, 1);
   });
 
-  test('carried then done: one record, shows on both days in History', () async {
-    final id = await add('x', nov18);
-    await dao.carryToToday([id], now: nov20);
-    await dao.setCompleted(id, true, now: nov20);
-    final t = await get(id);
-    Set<HistoryKind> kinds(DateTime day) =>
-        historyForDay([t], day).map((e) => e.kind).toSet();
-    expect(kinds(dayOf(nov18)), {HistoryKind.written});
-    expect(kinds(dayOf(nov20)), {HistoryKind.carriedIn, HistoryKind.finished});
-    expect(placeOf(t, nov20), ThoughtPlace.today); // done today
-    expect(placeOf(t, nov21), ThoughtPlace.done); // done earlier
-  });
+  test(
+    'carried then done: one record, shows on both days in History',
+    () async {
+      final id = await add('x', nov18);
+      await dao.carryToToday([id], now: nov20);
+      await dao.setCompleted(id, true, now: nov20);
+      final t = await get(id);
+      Set<HistoryKind> kinds(DateTime day) =>
+          historyForDay([t], day).map((e) => e.kind).toSet();
+      expect(kinds(dayOf(nov18)), {HistoryKind.written});
+      expect(kinds(dayOf(nov20)), {
+        HistoryKind.carriedIn,
+        HistoryKind.finished,
+      });
+      expect(placeOf(t, nov20), ThoughtPlace.today); // done today
+      expect(placeOf(t, nov21), ThoughtPlace.done); // done earlier
+    },
+  );
 
-  test('archive today stays in Today tagged, then only in Archive', () async {
+  test('archive moves straight out of Today into Archive', () async {
     final id = await add('a', nov20);
     await dao.archiveThought(id, now: nov20);
     final t = await get(id);
-    expect(placeOf(t, nov20), ThoughtPlace.archivedToday);
+    expect(placeOf(t, nov20), ThoughtPlace.archive);
+    expect(isInToday(t, nov20), isFalse);
     expect(placeOf(t, nov21), ThoughtPlace.archive);
     expect(isInToday(t, nov21), isFalse);
   });

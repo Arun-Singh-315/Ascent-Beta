@@ -1,8 +1,9 @@
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/app_theme.dart';
+import 'package:ascent/app/theme/calm_blue_palette.dart';
 import 'package:ascent/app/theme/glass_theme.dart';
+import 'package:ascent/shared/widgets/app_chip.dart';
 import 'package:ascent/shared/widgets/ascent_button.dart';
-import 'package:ascent/shared/widgets/glass_chip.dart';
 import 'package:ascent/app/theme/ascent_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,31 +67,30 @@ void main() {
       },
     );
 
-    testWidgets(
-      'Destructive button in dark mode keeps the danger label',
-      (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AscentTheme.dark(),
-            home: Scaffold(
-              body: Center(
-                child: AscentButton.destructive(
-                  label: 'Discard',
-                  onPressed: () {},
-                ),
+    testWidgets('Destructive button in dark mode keeps the danger label', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AscentTheme.dark(),
+          home: Scaffold(
+            body: Center(
+              child: AscentButton.destructive(
+                label: 'Discard',
+                onPressed: () {},
               ),
             ),
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        final btnFinder = find.widgetWithText(AscentButton, 'Discard');
-        expect(btnFinder, findsOneWidget);
+      final btnFinder = find.widgetWithText(AscentButton, 'Discard');
+      expect(btnFinder, findsOneWidget);
 
-        final text = tester.widget<Text>(find.text('Discard'));
-        expect(text.style?.color, equals(AscentTokens.dark.danger));
-      },
-    );
+      final text = tester.widget<Text>(find.text('Discard'));
+      expect(text.style?.color, equals(CalmBluePalette.darkBtnDangerInk));
+    });
 
     testWidgets('Secondary button uses tonal pair with no border', (
       tester,
@@ -153,7 +153,7 @@ void main() {
       expect(text.style?.color, equals(g.tonalFg));
     });
 
-    testWidgets('GlassChip fires tap callback with proper semantic role', (
+    testWidgets('AppChip fires tap callback with proper semantic role', (
       tester,
     ) async {
       var tapped = false;
@@ -162,7 +162,7 @@ void main() {
           theme: AscentTheme.light(),
           home: Scaffold(
             body: Center(
-              child: GlassChip(label: 'Filter', onTap: () => tapped = true),
+              child: AppChip(label: 'Filter', onTap: () => tapped = true),
             ),
           ),
         ),

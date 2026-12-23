@@ -1,40 +1,46 @@
-import '../../core/services/haptics.dart';
 import 'dart:async';
-import '../../shared/widgets/app_text_field.dart';
-import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
-import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
-import 'package:ascent/shared/icons/app_icons.dart';
-import '../../shared/widgets/ascent_switch_row.dart';
-import '../../shared/widgets/ascent_switch.dart';
-import '../../core/security/app_lock_provider.dart';
-import 'package:ascent/app/theme/text_styles.dart';
+
+import 'package:ascent/app/theme/ascent_tokens.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
-import 'package:ascent/shared/widgets/app_surfaces.dart';
+import 'package:ascent/app/theme/text_styles.dart';
+import 'package:ascent/shared/icons/app_icons.dart';
+import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
+import 'package:ascent/shared/widgets/ascent_dialog.dart';
+import 'package:ascent/shared/widgets/ascent_sheet.dart';
+import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
+import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:drift/drift.dart' as drift;
 import 'package:intl/intl.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
-import '../../app/theme/dimension_tokens.dart';
-import '../../app/theme/glass_theme.dart';
 import '../../core/database/app_database.dart';
 import '../../core/notifications/notification_service.dart';
-import '../../core/notifications/reminder_alarm_bridge.dart';
-import 'widgets/quiet_hours_row.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/settings_provider.dart';
+import '../../core/security/app_lock_provider.dart';
+import '../../core/services/haptics.dart';
 import '../../features/home/widgets/day_one_tutorial_card.dart';
+import '../../shared/widgets/app_chip.dart';
+import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_switch.dart';
+import '../../shared/widgets/ascent_switch_row.dart';
 import '../../shared/widgets/grouped_list.dart';
 import '../../shared/widgets/row_chevron.dart';
+import '../money/money_sources_screen.dart';
 import '../you/you_screen.dart' show showMeAround;
-import 'package:geolocator/geolocator.dart';
-import 'package:ascent/shared/widgets/ascent_sheet.dart';
-import 'package:ascent/shared/widgets/ascent_dialog.dart';
+import 'whats_new_sheet.dart';
+import 'widgets/quiet_hours_row.dart';
 
+/// Settings IA Hub (23 Dec 2026):
+/// Compact Profile row → Live Search → 7 clean drill-down categories.
+/// All phone permissions live under one roof (`Permissions`), assistant &
+/// profile names require an explicit `Save` click (no auto-save), and
+/// `What’s new` summarizes the latest update.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -42,227 +48,106 @@ class SettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen>
-    with WidgetsBindingObserver {
-  final _nameController = TextEditingController();
-  final _roleController = TextEditingController();
-  DateTime? _dateOfBirth;
-  bool _profileLoaded = false;
-
-  // Collapsible section visibility states to keep UI calm & decluttered
-
-  // Live Permission & System Access States
-  bool _notificationsAllowed = false;
-  bool _alarmsAllowed = false;
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _saveDebounce?.cancel();
-    _nameController.dispose();
-    _roleController.dispose();
-    super.dispose();
-  }
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+  String _version = '1.0.0';
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    final profile = ref.read(userProfileStreamProvider).value;
-    if (profile != null) {
-      _initFromProfile(profile);
-    }
-    _checkAllPermissions();
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted && info.version.isNotEmpty) {
+        setState(() => _version = info.version);
+      }
+    } catch (_) {}
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _checkAllPermissions();
-    }
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
-  Future<void> _checkAllPermissions() async {
-    if (!mounted) return;
-    try {
-      bool notif = false;
-      try {
-        notif = await NotificationService.instance.areNotificationsEnabled();
-      } catch (_) {}
-
-      bool alarmReady = notif;
-      try {
-        final access = await ReminderAlarmBridge.access();
-        alarmReady = access['exact'] == true;
-      } catch (_) {}
-
-      if (mounted) {
-        setState(() {
-          _notificationsAllowed = notif;
-          _alarmsAllowed = alarmReady;
-        });
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _openSystemAppSettings() async {
-    AscentHaptics.lightImpact();
-    try {
-      final opened = await Geolocator.openAppSettings();
-      if (!opened && mounted) {
-        AscentSnackBar.show(
-          context,
-          message: 'Open phone Settings > Apps > Ascent to manage permissions.',
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        AscentSnackBar.show(
-          context,
-          message: 'Open phone Settings > Apps > Ascent to manage permissions.',
-        );
-      }
-    }
-  }
-
-  Future<void> _requestNotificationAccess() async {
-    AscentHaptics.lightImpact();
-    try {
-      await NotificationService.instance.requestPermissions();
-      await NotificationService.instance.requestExactAlarmsPermission();
-    } catch (_) {}
-    await _checkAllPermissions();
-  }
-
-  Future<void> _requestAlarmAccess() async {
-    AscentHaptics.lightImpact();
-    try {
-      await ReminderAlarmBridge.requestAccess();
-    } catch (_) {
-      await _openSystemAppSettings();
-    }
-    await _checkAllPermissions();
-  }
-
-  void _initFromProfile(UserProfile? profile) {
-    if (profile == null || _profileLoaded) return;
-    _profileLoaded = true;
-    _nameController.text = profile.name;
-    _roleController.text = profile.targetRole;
-    _dateOfBirth = profile.dateOfBirth;
-  }
-
-  bool _isSaving = false;
-  Timer? _saveDebounce;
-
-  /// Settings apply as you go (iOS style): typing saves after a short pause,
-  /// pickers save at once, and leaving the screen flushes anything pending.
-  void _scheduleSave() {
-    _saveDebounce?.cancel();
-    _saveDebounce = Timer(const Duration(milliseconds: 600), _saveProfile);
-  }
-
-  Future<void> _saveProfile() async {
-    _saveDebounce?.cancel();
-    if (_isSaving) return;
-    _isSaving = true;
-    try {
-      final profileDao = ref.read(userProfileDaoProvider);
-      final current = await profileDao.getProfile();
-      await profileDao.upsertProfile(
-        UserProfileTableCompanion(
-          id: drift.Value(current?.id ?? 1),
-          name: drift.Value(_nameController.text.trim()),
-          targetRole: drift.Value(_roleController.text.trim()),
-          targetCompanies: drift.Value(current?.targetCompanies ?? '[]'),
-          interviewDate: drift.Value(current?.interviewDate),
-          dateOfBirth: drift.Value(_dateOfBirth),
-          weeklyHoursAvailable: drift.Value(
-            current?.weeklyHoursAvailable ?? 10,
-          ),
-          preferredStudyWindow: drift.Value(
-            current?.preferredStudyWindow ?? 'morning',
-          ),
-          onboardingComplete: const drift.Value(true),
-          updatedAt: drift.Value(DateTime.now()),
+  void _pushSubPage(String title, Widget Function(BuildContext) builder) {
+    AscentHaptics.selectionClick();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => AscentScaffold(
+          title: title,
+          showFeatureHelp: false,
+          body: builder(ctx),
         ),
-      );
-    } catch (_) {
-      if (mounted) {
-        AscentSnackBar.show(
-          context,
-          message: 'Couldn\'t save your profile. Please try again.',
-        );
-      }
-    } finally {
-      _isSaving = false;
-    }
+      ),
+    );
   }
 
-  Future<void> _persistAndReturn() async {
-    await _saveProfile();
-    if (!mounted) return;
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go('/home');
-    }
-  }
+  void _openProfile() => _pushSubPage('Profile', (_) => const _ProfilePage());
+
+  void _openPersonalize() =>
+      _pushSubPage('Personalize', (_) => const _PersonalizePage());
+
+  void _openFeatures() =>
+      _pushSubPage('Features', (_) => const _FeaturesPage());
+
+  void _openSecurity() =>
+      _pushSubPage('Privacy & security', (_) => const _SecurityPage());
+
+  void _openData() => _pushSubPage(
+    'Data',
+    (_) => _DataPage(onReset: () => _confirmResetData()),
+  );
+
+  void _openHelp(String userName) =>
+      _pushSubPage('Help', (_) => _HelpPage(userName: userName));
 
   void _confirmResetData() {
-    showAscentSheet(
+    showAscentSheet<void>(
       context: context,
       framed: false,
       builder: (ctx) {
-        final g = ctx.glass;
+        final t = ctx.tokens;
         return Container(
           padding: const EdgeInsets.all(AppSpace.s24),
           decoration: BoxDecoration(
-            color: g.bg,
+            color: t.raised,
             borderRadius: const BorderRadius.vertical(
               top: AppGeometry.radiusr24,
             ),
             border: Border(
-              top: BorderSide(
-                color: g.coral.withValues(alpha: 0.3),
-                width: AppBorderScale.w1point5,
-              ),
+              top: BorderSide(color: t.danger.withValues(alpha: 0.35)),
             ),
           ),
           child: SafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppTag(
-                  width: 50,
-                  height: 50,
-                  nightDecoration: BoxDecoration(
-                    color: g.coralSoft,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: g.coral.withValues(alpha: 0.3)),
-                  ),
-                  child: Icon(AppIcons.warningAmber, color: g.coral, size: 28),
-                ),
-                const SizedBox(height: 16),
+                Icon(AppIcons.warningAmber, color: t.danger, size: 32),
+                const SizedBox(height: 12),
                 Text(
-                  'Reset All Data?',
-                  style: AscentTextStyles.displaySmall.copyWith(color: g.ink),
+                  'Reset all data?',
+                  style: AscentTextStyles.nowTitle.copyWith(color: t.label),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'This will wipe all tasks, applications, consistency history, and reset your onboarding flow. This action cannot be undone.',
+                  'This wipes all tasks, history, thoughts, logs, and resets onboarding. This cannot be undone.',
                   textAlign: TextAlign.center,
-                  style: AscentTextStyles.bodyMedium.copyWith(
-                    color: g.inkMuted,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
                 Row(
                   children: [
                     Expanded(
-                      child: AscentButton.outlined(
+                      child: AscentButton.secondary(
                         label: 'Cancel',
-                        compact: true,
+                        expanded: true,
                         onPressed: () => Navigator.pop(ctx),
                       ),
                     ),
@@ -270,6 +155,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     Expanded(
                       child: AscentButton.destructive(
                         label: 'Reset everything',
+                        expanded: true,
                         onPressed: () async {
                           final nav = Navigator.of(ctx);
                           nav.pop();
@@ -280,10 +166,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           try {
                             await NotificationService.instance.cancelAll();
                           } catch (_) {}
-
-                          if (mounted) {
-                            context.go('/onboarding');
-                          }
+                          if (mounted) context.go('/onboarding');
                         },
                       ),
                     ),
@@ -297,50 +180,732 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
   }
 
-  /// A tappable settings row that opens something.
-  Widget _linkRow({
-    Key? key,
-    required IconData icon,
-    required Color tint,
-    required String title,
-    String? subtitle,
-    required VoidCallback onTap,
-  }) => GroupedRow(
-    key: key,
-    leading: GroupedRow.tile(context, icon, color: tint),
-    title: title,
-    subtitle: subtitle,
-    trailing: const RowChevron(),
-    onTap: () {
-      AscentHaptics.selectionClick();
-      onTap();
-    },
-  );
+  List<_SearchEntry> _allSearchEntries(String userName) => [
+    _SearchEntry(
+      title: 'Profile & personal details',
+      keywords: 'profile name birth dob role',
+      category: 'Profile',
+      icon: AppIcons.person,
+      onTap: _openProfile,
+    ),
+    _SearchEntry(
+      title: 'Make it yours',
+      keywords:
+          'appearance theme light dark font text size density motion touch',
+      category: 'Personalize',
+      icon: AppIcons.tune,
+      onTap: () => context.push('/appearance'),
+    ),
+    _SearchEntry(
+      title: 'Your Home',
+      keywords: 'home cards layout order customize',
+      category: 'Personalize',
+      icon: AppIcons.dashboardCustomize,
+      onTap: () => context.push('/home-layout'),
+    ),
+    _SearchEntry(
+      title: 'Assistant name',
+      keywords: 'assistant riya aria jarvis nova rename update save',
+      category: 'Personalize',
+      icon: AppIcons.psychology,
+      onTap: _openPersonalize,
+    ),
+    _SearchEntry(
+      title: 'Permissions',
+      keywords:
+          'permission notifications alarms battery contacts location sms payment gpay phonepe',
+      category: 'Permissions',
+      icon: AppIcons.shield,
+      onTap: () => context.push('/phone-access'),
+    ),
+    _SearchEntry(
+      title: 'Water reminders',
+      keywords: 'hydration water alert reminder drink',
+      category: 'Features',
+      icon: AppIcons.waterDrop,
+      onTap: () => context.push('/hydration'),
+    ),
+    _SearchEntry(
+      title: 'Medicine & care reminders',
+      keywords: 'medicine dose follow up health care',
+      category: 'Features',
+      icon: AppIcons.medication,
+      onTap: () => context.push('/medicine'),
+    ),
+    _SearchEntry(
+      title: 'Focus settings',
+      keywords: 'focus timer duration ring',
+      category: 'Features',
+      icon: AppIcons.timer,
+      onTap: () => context.push('/focus'),
+    ),
+    _SearchEntry(
+      title: 'Bank SMS & payment alerts',
+      keywords: 'money sms automatic gpay phonepe paytm bank',
+      category: 'Features',
+      icon: AppIcons.inbox,
+      onTap: () => openMoneySources(context),
+    ),
+    _SearchEntry(
+      title: 'Check-ins & quiet hours',
+      keywords: 'check in morning evening briefing quiet hours',
+      category: 'Features',
+      icon: AppIcons.notificationsActive,
+      onTap: _openFeatures,
+    ),
+    _SearchEntry(
+      title: 'App lock & Master PIN',
+      keywords: 'pin lock security fingerprint vault privacy notifications',
+      category: 'Privacy & security',
+      icon: AppIcons.lockOutline,
+      onTap: _openSecurity,
+    ),
+    _SearchEntry(
+      title: 'Backup & restore',
+      keywords: 'backup cloud export restore data',
+      category: 'Data',
+      icon: AppIcons.backup,
+      onTap: () => context.push('/backup'),
+    ),
+    _SearchEntry(
+      title: 'Reset all data',
+      keywords: 'wipe erase delete reset start over',
+      category: 'Data',
+      icon: AppIcons.deleteForever,
+      onTap: _confirmResetData,
+    ),
+    _SearchEntry(
+      title: 'What’s new',
+      keywords: 'update changelog changes version release',
+      category: 'Updates',
+      icon: AppIcons.autoAwesome,
+      onTap: () => WhatsNewSheet.show(context),
+    ),
+    _SearchEntry(
+      title: 'Show me around',
+      keywords: 'tour help guide tutorial welcome',
+      category: 'Help',
+      icon: AppIcons.school,
+      onTap: () => _openHelp(userName),
+    ),
+  ];
 
-  Widget _buildNotificationsSection() {
-    final g = context.glass;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final profile = ref.watch(userProfileStreamProvider).value;
+    final name = (profile?.name ?? '').trim();
+    final displayName = name.isEmpty ? 'Set up profile' : name;
+    final initial = name.isEmpty ? null : name[0].toUpperCase();
+    final trimmed = _query.trim().toLowerCase();
+    final hits = trimmed.isEmpty
+        ? const <_SearchEntry>[]
+        : _allSearchEntries(name)
+              .where(
+                (e) =>
+                    e.title.toLowerCase().contains(trimmed) ||
+                    e.category.toLowerCase().contains(trimmed) ||
+                    e.keywords.contains(trimmed),
+              )
+              .toList();
+
+    return AscentScaffold(
+      title: 'Settings',
+      showFeatureHelp: false,
+      body: ListView(
+        key: const ValueKey('settings_hub_list'),
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
+          AppSpace.s16,
+          AppSpace.s8,
+          AppSpace.s16,
+          AppSpace.s24 + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          // Compact Profile row
+          AscentCard(
+            key: const ValueKey('settings_profile_row'),
+            padding: const EdgeInsets.all(AppSpace.s12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _openProfile,
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: t.actionTint,
+                    ),
+                    child: initial == null
+                        ? Icon(AppIcons.person, size: 22, color: t.action)
+                        : Text(
+                            initial,
+                            style: AscentTextStyles.label.copyWith(
+                              color: t.action,
+                              fontSize: 18,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: AppSpace.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.label.copyWith(
+                            color: t.label,
+                            fontSize: 16,
+                          ),
+                        ),
+                        Text(
+                          'Profile & personal details',
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const RowChevron(),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.s12),
+
+          // Live search across all sub-settings
+          AppTextField(
+            key: const ValueKey('settings_search'),
+            controller: _searchCtrl,
+            hintText: 'Search settings…',
+            prefixIcon: Icon(AppIcons.search, size: 18, color: t.labelTertiary),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+          const SizedBox(height: AppSpace.s16),
+
+          if (trimmed.isNotEmpty) ...[
+            if (hits.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.s24),
+                child: Text(
+                  'No settings match “${_query.trim()}”.',
+                  textAlign: TextAlign.center,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                  ),
+                ),
+              )
+            else
+              GroupedList(
+                rows: [
+                  for (final h in hits)
+                    GroupedRow(
+                      title: h.title,
+                      subtitle: h.category,
+                      leading: GroupedRow.tile(context, h.icon),
+                      trailing: const RowChevron(),
+                      onTap: () {
+                        AscentHaptics.selectionClick();
+                        h.onTap();
+                      },
+                    ),
+                ],
+              ),
+          ] else ...[
+            GroupedList(
+              rows: [
+                GroupedRow(
+                  key: const ValueKey('settings_cat_personalize'),
+                  leading: GroupedRow.tile(
+                    context,
+                    AppIcons.tune,
+                    color: t.action,
+                  ),
+                  title: 'Personalize',
+                  subtitle: 'Theme, text size, Home cards, Assistant name',
+                  trailing: const RowChevron(),
+                  onTap: _openPersonalize,
+                ),
+                GroupedRow(
+                  key: const ValueKey('settings_phone_access'),
+                  leading: GroupedRow.tile(
+                    context,
+                    AppIcons.shield,
+                    color: t.warning,
+                  ),
+                  title: 'Permissions',
+                  subtitle:
+                      'Notifications, alarms, battery, location, SMS & alerts',
+                  trailing: const RowChevron(),
+                  onTap: () => context.push('/phone-access'),
+                ),
+                GroupedRow(
+                  key: const ValueKey('settings_cat_features'),
+                  leading: GroupedRow.tile(
+                    context,
+                    AppIcons.dashboardCustomize,
+                    color: t.think,
+                  ),
+                  title: 'Features',
+                  subtitle: 'Water, Medicine, Focus, Check-ins & Bank SMS',
+                  trailing: const RowChevron(),
+                  onTap: _openFeatures,
+                ),
+                GroupedRow(
+                  key: const ValueKey('settings_cat_security'),
+                  leading: GroupedRow.tile(
+                    context,
+                    AppIcons.lockOutline,
+                    color: t.labelSecondary,
+                  ),
+                  title: 'Privacy & security',
+                  subtitle: 'App lock, Master PIN & notification privacy',
+                  trailing: const RowChevron(),
+                  onTap: _openSecurity,
+                ),
+                GroupedRow(
+                  key: const ValueKey('settings_cat_data'),
+                  leading: GroupedRow.tile(
+                    context,
+                    AppIcons.backup,
+                    color: t.action,
+                  ),
+                  title: 'Data',
+                  subtitle: 'Backup & restore, reset all data',
+                  trailing: const RowChevron(),
+                  onTap: _openData,
+                ),
+                GroupedRow(
+                  key: const ValueKey('settings_whats_new'),
+                  leading: GroupedRow.tile(
+                    context,
+                    AppIcons.autoAwesome,
+                    color: t.success,
+                  ),
+                  title: 'What’s new',
+                  subtitle: 'Version $_version · See latest changes',
+                  trailing: const RowChevron(),
+                  onTap: () => WhatsNewSheet.show(context),
+                ),
+                GroupedRow(
+                  key: const ValueKey('settings_cat_help'),
+                  leading: GroupedRow.tile(
+                    context,
+                    AppIcons.school,
+                    color: t.labelSecondary,
+                  ),
+                  title: 'Help',
+                  subtitle: 'Quick tour & replay welcome',
+                  trailing: const RowChevron(),
+                  onTap: () => _openHelp(name),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchEntry {
+  const _SearchEntry({
+    required this.title,
+    required this.keywords,
+    required this.category,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String title;
+  final String keywords;
+  final String category;
+  final IconData icon;
+  final VoidCallback onTap;
+}
+
+// ---------------------------------------------------------------------------
+// Profile sub-page (explicit Save — no auto-save)
+// ---------------------------------------------------------------------------
+
+class _ProfilePage extends ConsumerStatefulWidget {
+  const _ProfilePage();
+
+  @override
+  ConsumerState<_ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends ConsumerState<_ProfilePage> {
+  final _nameCtrl = TextEditingController();
+  final _roleCtrl = TextEditingController();
+  DateTime? _dob;
+  bool _loaded = false;
+  bool _dirty = false;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _roleCtrl.dispose();
+    super.dispose();
+  }
+
+  void _init(UserProfile? p) {
+    if (p == null || _loaded) return;
+    _loaded = true;
+    _nameCtrl.text = p.name;
+    _roleCtrl.text = p.targetRole;
+    _dob = p.dateOfBirth;
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final dao = ref.read(userProfileDaoProvider);
+      final current = await dao.getProfile();
+      await dao.upsertProfile(
+        UserProfileTableCompanion(
+          id: drift.Value(current?.id ?? 1),
+          name: drift.Value(_nameCtrl.text.trim()),
+          targetRole: drift.Value(_roleCtrl.text.trim()),
+          targetCompanies: drift.Value(current?.targetCompanies ?? '[]'),
+          interviewDate: drift.Value(current?.interviewDate),
+          dateOfBirth: drift.Value(_dob),
+          weeklyHoursAvailable: drift.Value(
+            current?.weeklyHoursAvailable ?? 10,
+          ),
+          preferredStudyWindow: drift.Value(
+            current?.preferredStudyWindow ?? 'morning',
+          ),
+          onboardingComplete: const drift.Value(true),
+          updatedAt: drift.Value(DateTime.now()),
+        ),
+      );
+      if (!mounted) return;
+      AscentHaptics.lightImpact();
+      setState(() {
+        _dirty = false;
+        _saving = false;
+      });
+      AscentSnackBar.success(context, message: 'Profile saved');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        AscentSnackBar.error(
+          context,
+          message: 'Couldn’t save your profile. Try again.',
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final profile = ref.watch(userProfileStreamProvider).value;
+    if (profile != null) _init(profile);
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpace.s16),
       children: [
-        _SectionHeader(title: 'Notifications'),
+        AscentCard(
+          padding: const EdgeInsets.all(AppSpace.s16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Your name',
+                style: AscentTextStyles.label.copyWith(color: t.label),
+              ),
+              const SizedBox(height: 6),
+              AppTextField(
+                key: const ValueKey('settings_profile_name'),
+                controller: _nameCtrl,
+                hintText: 'e.g. Alex Hunter',
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() => _dirty = true),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Date of birth',
+                style: AscentTextStyles.label.copyWith(color: t.label),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                key: const ValueKey('settings_dob_picker'),
+                borderRadius: AppGeometry.roundedr12,
+                onTap: () async {
+                  AscentHaptics.lightImpact();
+                  final picked = await showAscentDatePicker(
+                    context: context,
+                    initialDate: _dob ?? DateTime(2000, 1, 1),
+                    firstDate: DateTime(1900),
+                    lastDate: DateTime.now(),
+                    helpText: 'Date of birth',
+                    quickPicks: false,
+                  );
+                  if (picked != null && mounted) {
+                    setState(() {
+                      _dob = picked;
+                      _dirty = true;
+                    });
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.s12,
+                    vertical: AppSpace.s14,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: AppGeometry.roundedr12,
+                    border: Border.all(color: t.separator),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(AppIcons.cake, size: 18, color: t.labelSecondary),
+                      const SizedBox(width: AppSpace.s10),
+                      Expanded(
+                        child: Text(
+                          _dob != null
+                              ? DateFormat('d MMMM yyyy').format(_dob!)
+                              : 'Select date of birth',
+                          style: AscentTextStyles.row.copyWith(
+                            color: _dob != null ? t.label : t.labelTertiary,
+                          ),
+                        ),
+                      ),
+                      if (_dob != null)
+                        IconButton(
+                          tooltip: 'Clear birth date',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            AppIcons.close,
+                            size: 16,
+                            color: t.labelSecondary,
+                          ),
+                          onPressed: () => setState(() {
+                            _dob = null;
+                            _dirty = true;
+                          }),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'What you do',
+                style: AscentTextStyles.label.copyWith(color: t.label),
+              ),
+              const SizedBox(height: 6),
+              AppTextField(
+                key: const ValueKey('settings_profile_role'),
+                controller: _roleCtrl,
+                hintText: 'e.g. Creator, Student, Builder',
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.done,
+                onChanged: (_) => setState(() => _dirty = true),
+              ),
+              const SizedBox(height: 20),
+              AscentButton.primary(
+                key: const ValueKey('settings_profile_save'),
+                label: 'Save profile',
+                expanded: true,
+                loading: _saving,
+                onPressed: _dirty ? _save : null,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Personalize sub-page (explicit Save for Assistant name — zero auto-save)
+// ---------------------------------------------------------------------------
+
+class _PersonalizePage extends ConsumerWidget {
+  const _PersonalizePage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final assistantName = ref.watch(assistantNameProvider);
+    return ListView(
+      padding: const EdgeInsets.all(AppSpace.s16),
+      children: [
+        GroupedList(
+          rows: [
+            GroupedRow(
+              key: const ValueKey('settings_make_it_yours'),
+              leading: GroupedRow.tile(context, AppIcons.tune, color: t.action),
+              title: 'Make it yours',
+              subtitle: 'Light or dark, text size, room, motion and touch',
+              trailing: const RowChevron(),
+              onTap: () => context.push('/appearance'),
+            ),
+            GroupedRow(
+              key: const ValueKey('settings_home_layout'),
+              leading: GroupedRow.tile(
+                context,
+                AppIcons.dashboardCustomize,
+                color: t.action,
+              ),
+              title: 'Your Home',
+              subtitle: 'Choose and order the cards on Home',
+              trailing: const RowChevron(),
+              onTap: () => context.push('/home-layout'),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.s20),
         AscentCard(
           padding: const EdgeInsets.all(AppSpace.s16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildPermissionTile(
-                icon: AppIcons.notificationsActive,
-                iconColor: g.clay,
-                iconBg: g.claySoft,
-                title: 'Notifications',
-                subtitle: 'Reminders, focus timers and your daily briefing',
-                isGranted: _notificationsAllowed,
-                grantedLabel: 'Allowed',
-                actionLabel: 'Allow',
-                onAction: _requestNotificationAccess,
+              Text(
+                'Assistant’s name',
+                style: AscentTextStyles.label.copyWith(color: t.label),
               ),
-              _Divider(color: g.line),
+              const SizedBox(height: 4),
+              Text(
+                'Changes apply only when you press Save.',
+                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+              ),
+              const SizedBox(height: 12),
+              _AssistantNameEditor(currentName: assistantName),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AssistantNameEditor extends ConsumerStatefulWidget {
+  const _AssistantNameEditor({required this.currentName});
+  final String currentName;
+
+  @override
+  ConsumerState<_AssistantNameEditor> createState() =>
+      _AssistantNameEditorState();
+}
+
+class _AssistantNameEditorState extends ConsumerState<_AssistantNameEditor> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.currentName,
+  );
+  bool _dirty = false;
+
+  @override
+  void didUpdateWidget(covariant _AssistantNameEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentName != widget.currentName && !_dirty) {
+      _controller.text = widget.currentName;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _syncDirty() {
+    final changed =
+        _controller.text.trim().isNotEmpty &&
+        _controller.text.trim() != widget.currentName;
+    if (changed != _dirty) setState(() => _dirty = changed);
+  }
+
+  void _save() {
+    final newName = _controller.text.trim();
+    if (newName.isEmpty) return;
+    AscentHaptics.lightImpact();
+    ref.read(assistantNameProvider.notifier).setName(newName);
+    setState(() => _dirty = false);
+    AscentSnackBar.success(
+      context,
+      message: 'Saved — Assistant is now $newName',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = _controller.text.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          key: const ValueKey('assistant_name_input'),
+          controller: _controller,
+          hintText: 'Choose a name',
+          onChanged: (_) => _syncDirty(),
+          onSubmitted: (_) => _dirty ? _save() : null,
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: ['Riya', 'Aria', 'Jarvis', 'Nova'].map((preset) {
+            return AppChip(
+              key: ValueKey('assistant_preset_$preset'),
+              label: preset,
+              isSelected: draft == preset,
+              // Presets only fill the draft — nothing saves until Save is tapped.
+              onTap: () {
+                AscentHaptics.selectionClick();
+                _controller.text = preset;
+                _syncDirty();
+              },
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 14),
+        AscentButton.primary(
+          key: const ValueKey('assistant_name_save'),
+          label: 'Save',
+          expanded: true,
+          onPressed: _dirty ? _save : null,
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Features sub-page
+// ---------------------------------------------------------------------------
+
+class _FeaturesPage extends ConsumerWidget {
+  const _FeaturesPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    return ListView(
+      padding: const EdgeInsets.all(AppSpace.s16),
+      children: [
+        AscentCard(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s12,
+            vertical: AppSpace.s8,
+          ),
+          child: Column(
+            children: [
               AscentSwitchRow(
+                key: const ValueKey('setting_checkin_switch'),
                 title: 'Check-ins',
                 helper:
                     'A silent brief at 8:00 am, a silent wrap at 8:30 pm, and one question when something you said you’d do is due.',
@@ -349,253 +914,144 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     .read(thingsCheckInsEnabledProvider.notifier)
                     .setEnabled,
               ),
-              _Divider(color: g.line),
+              Divider(height: 1, color: t.separator),
               const QuietHoursRow(),
-              _Divider(color: g.line),
-              _buildPermissionTile(
-                icon: AppIcons.alarmOn,
-                iconColor: g.amber,
-                iconBg: g.amberSoft,
-                title: 'Alarms that ring',
-                subtitle:
-                    'Exact times and full-screen alarms on the lock screen',
-                isGranted: _alarmsAllowed,
-                grantedLabel: 'Ready',
-                actionLabel: 'Set up',
-                onAction: _requestAlarmAccess,
-              ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpace.s12),
+        const SizedBox(height: AppSpace.s16),
         GroupedList(
           rows: [
-            _linkRow(
-              key: const ValueKey('settings_battery'),
-              icon: AppIcons.openInNew,
-              tint: g.amber,
-              title: 'Battery and app info',
-              subtitle: 'Set battery to Unrestricted so alarms ring on time',
-              onTap: _openSystemAppSettings,
+            GroupedRow(
+              leading: GroupedRow.tile(
+                context,
+                AppIcons.waterDrop,
+                color: t.water,
+              ),
+              title: 'Water reminders',
+              subtitle: 'Open Hydration → tap the bell icon',
+              trailing: const RowChevron(),
+              onTap: () => context.push('/hydration'),
+            ),
+            GroupedRow(
+              leading: GroupedRow.tile(
+                context,
+                AppIcons.medication,
+                color: t.care,
+              ),
+              title: 'Medicine & care',
+              subtitle: 'Manage prescriptions and follow-up reminders',
+              trailing: const RowChevron(),
+              onTap: () => context.push('/medicine'),
+            ),
+            GroupedRow(
+              leading: GroupedRow.tile(context, AppIcons.timer, color: t.focus),
+              title: 'Focus defaults',
+              subtitle: 'Duration, auto-done & ring animation',
+              trailing: const RowChevron(),
+              onTap: () => context.push('/focus'),
+            ),
+            GroupedRow(
+              leading: GroupedRow.tile(context, AppIcons.inbox, color: t.money),
+              title: 'Bank SMS & payment alerts',
+              subtitle: 'Automatic expense and ticket detection',
+              trailing: const RowChevron(),
+              onTap: () => openMoneySources(context),
             ),
           ],
         ),
       ],
     );
   }
+}
 
-  Widget _buildPermissionTile({
-    required IconData icon,
-    required Color iconColor,
-    required Color iconBg,
-    required String title,
-    required String subtitle,
-    required bool isGranted,
-    required String grantedLabel,
-    String neededLabel = 'Needed',
-    required String actionLabel,
-    required VoidCallback onAction,
-  }) {
-    final g = context.glass;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppTag(
-            padding: const EdgeInsets.all(AppSpace.s8),
-            nightDecoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: AppGeometry.roundedr10,
-            ),
-            child: Icon(icon, color: iconColor, size: 20),
-          ),
-          const SizedBox(width: AppSpace.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpace.s8,
-                  runSpacing: AppSpace.s4,
-                  children: [
-                    Text(
-                      title,
-                      style: AscentTextStyles.labelMedium
-                          .copyWith(color: g.ink)
-                          .merge(AppTypeRoles.typeRole8),
-                    ),
-                    AppTag(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s8,
-                        vertical: AppSpace.s2,
-                      ),
-                      nightDecoration: BoxDecoration(
-                        color: isGranted ? g.sageSoft : g.coralSoft,
-                        borderRadius: AppGeometry.roundedr8,
-                        border: Border.all(
-                          color: isGranted
-                              ? g.sage.withValues(alpha: 0.3)
-                              : g.coral.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isGranted
-                                ? AppIcons.checkCircle
-                                : AppIcons.infoOutline,
-                            size: 12,
-                            color: isGranted ? g.sage : g.coral,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            isGranted ? grantedLabel : neededLabel,
-                            style: AscentTextStyles.labelSmall.copyWith(
-                              color: isGranted ? g.sage : g.coral,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: AscentTextStyles.bodySmall.copyWith(
-                    color: g.inkMuted,
-                    height: 1.3,
-                  ),
-                ),
-                if (!isGranted) ...[
-                  const SizedBox(height: AppSpace.s6),
-                  AscentButton.outlined(
-                    label: actionLabel,
-                    compact: true,
-                    onPressed: onAction,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+// ---------------------------------------------------------------------------
+// Privacy & Security sub-page (preserves PIN & app lock logic verbatim)
+// ---------------------------------------------------------------------------
+
+class _SecurityPage extends ConsumerWidget {
+  const _SecurityPage();
 
   Future<bool?> _showSetPinDialog(
-    BuildContext context, {
+    BuildContext context,
+    WidgetRef ref, {
     bool isChanging = false,
   }) async {
-    final pinController = TextEditingController();
-    final confirmController = TextEditingController();
+    final pinCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
     String? errorText;
 
     return showAscentFrostedDialog<bool>(
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          final g = ctx.glass;
+          final t = ctx.tokens;
           return AscentDialog(
             icon: AppIcons.lockOutline,
             title: isChanging ? 'Change PIN' : 'Set Master PIN',
             contentWidget: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Set a 4-digit PIN to secure your Ascent workspace and prevent unauthorized access.',
-                  style: AscentTextStyles.bodySmall.copyWith(color: g.inkMuted),
-                ),
-                const SizedBox(height: 16),
-                FieldLabel(
-                  label: 'New 4-digit PIN',
-                  child: TextField(
-                    key: const ValueKey('set_pin_input'),
-                    controller: pinController,
-                    autofocus: true,
-                    keyboardType: TextInputType.number,
-                    obscureText: true,
-                    maxLength: 4,
-                    style: TextStyle(
-                      letterSpacing: 4,
-                      color: g.ink,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    decoration: InputDecoration(counterText: ''),
+                  'Set a 4-digit PIN to secure your Ascent workspace.',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
                   ),
                 ),
-                const SizedBox(height: 12),
-                FieldLabel(
-                  label: 'Confirm PIN',
-                  child: TextField(
-                    key: const ValueKey('confirm_pin_input'),
-                    controller: confirmController,
-                    keyboardType: TextInputType.number,
-                    obscureText: true,
-                    maxLength: 4,
-                    style: TextStyle(
-                      letterSpacing: 4,
-                      color: g.ink,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    decoration: InputDecoration(counterText: ''),
-                  ),
+                const SizedBox(height: 14),
+                AppTextField(
+                  key: const ValueKey('set_pin_input'),
+                  controller: pinCtrl,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  obscureText: true,
+                  hintText: 'New 4-digit PIN',
+                ),
+                const SizedBox(height: 10),
+                AppTextField(
+                  controller: confirmCtrl,
+                  keyboardType: TextInputType.number,
+                  obscureText: true,
+                  hintText: 'Confirm 4-digit PIN',
                 ),
                 if (errorText != null) ...[
                   const SizedBox(height: 8),
                   Text(
                     errorText!,
-                    style: TextStyle(
-                      color: g.coral,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: AscentTextStyles.meta.copyWith(color: t.danger),
                   ),
                 ],
               ],
             ),
             actions: [
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  AscentButton.outlined(
-                    label: 'Cancel',
-                    compact: true,
-                    onPressed: () => Navigator.pop(dialogCtx, false),
-                  ),
-                  AscentButton.primary(
-                    key: const ValueKey('save_pin_button'),
-                    label: 'Save PIN',
-                    compact: true,
-                    onPressed: () async {
-                      final pin = pinController.text.trim();
-                      final confirm = confirmController.text.trim();
-                      if (pin.length < 4) {
-                        setDialogState(
-                          () => errorText = 'PIN must be 4 digits',
-                        );
-                        return;
-                      }
-                      if (pin != confirm) {
-                        setDialogState(() => errorText = 'PINs do not match');
-                        return;
-                      }
-                      final ok = await ref
-                          .read(appLockProvider.notifier)
-                          .setPin(pin);
-                      if (ok && dialogCtx.mounted) {
-                        Navigator.pop(dialogCtx, true);
-                      }
-                    },
-                  ),
-                ],
+              AscentButton.secondary(
+                label: 'Cancel',
+                compact: true,
+                onPressed: () => Navigator.pop(dialogCtx, false),
+              ),
+              AscentButton.primary(
+                key: const ValueKey('save_pin_button'),
+                label: 'Save PIN',
+                compact: true,
+                onPressed: () async {
+                  final pin = pinCtrl.text.trim();
+                  final confirm = confirmCtrl.text.trim();
+                  if (pin.length != 4 || int.tryParse(pin) == null) {
+                    setDialogState(() => errorText = 'PIN must be 4 digits');
+                    return;
+                  }
+                  if (pin != confirm) {
+                    setDialogState(() => errorText = 'PINs do not match');
+                    return;
+                  }
+                  final ok = await ref
+                      .read(appLockProvider.notifier)
+                      .setPin(pin);
+                  if (ok && dialogCtx.mounted) {
+                    Navigator.pop(dialogCtx, true);
+                  }
+                },
               ),
             ],
           );
@@ -604,22 +1060,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
   }
 
-  Widget _buildSecuritySection() {
-    final g = context.glass;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
     final lockState = ref.watch(appLockProvider);
     final notifier = ref.read(appLockProvider.notifier);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ListView(
+      padding: const EdgeInsets.all(AppSpace.s16),
       children: [
-        _SectionHeader(title: 'Privacy and security'),
         AscentCard(
           padding: const EdgeInsets.all(AppSpace.s16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Column(
@@ -627,15 +1081,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       children: [
                         Text(
                           'App lock',
-                          style: AscentTextStyles.labelMedium.copyWith(
-                            color: g.ink,
+                          style: AscentTextStyles.label.copyWith(
+                            color: t.label,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Ask for your PIN or fingerprint when Ascent opens',
-                          style: AscentTextStyles.captionMedium.copyWith(
-                            color: g.inkMuted,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelSecondary,
                           ),
                         ),
                       ],
@@ -647,7 +1101,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     onChanged: (val) async {
                       AscentHaptics.lightImpact();
                       if (val && !lockState.hasMasterPin) {
-                        final setPin = await _showSetPinDialog(context);
+                        final setPin = await _showSetPinDialog(context, ref);
                         if (setPin == true) {
                           await notifier.toggleAppLock(true);
                         }
@@ -659,44 +1113,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ],
               ),
               if (lockState.hasMasterPin) ...[
-                const SizedBox(height: 8),
-                Divider(color: g.line, height: 1),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
+                Divider(height: 1, color: t.separator),
                 InkWell(
-                  onTap: () => _showSetPinDialog(context, isChanging: true),
-                  borderRadius: BorderRadius.circular(8),
+                  onTap: () =>
+                      _showSetPinDialog(context, ref, isChanging: true),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Icon(AppIcons.password, size: 20, color: g.clay),
-                            const SizedBox(width: 10),
-                            Text(
-                              'Change PIN',
-                              style: AscentTextStyles.labelMedium.copyWith(
-                                color: g.ink,
-                              ),
+                        Icon(AppIcons.password, size: 18, color: t.action),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Change PIN',
+                            style: AscentTextStyles.row.copyWith(
+                              color: t.label,
                             ),
-                          ],
+                          ),
                         ),
-                        Icon(
-                          AppIcons.chevronRight,
-                          size: 20,
-                          color: g.inkMuted,
-                        ),
+                        const RowChevron(),
                       ],
                     ),
                   ),
                 ),
               ],
               const SizedBox(height: 8),
-              Divider(color: g.line, height: 1),
+              Divider(height: 1, color: t.separator),
               const SizedBox(height: 12),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Column(
@@ -704,15 +1149,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       children: [
                         Text(
                           'Notifications while locked',
-                          style: AscentTextStyles.labelMedium.copyWith(
-                            color: g.ink,
+                          style: AscentTextStyles.label.copyWith(
+                            color: t.label,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Reminders still arrive while the app is locked',
-                          style: AscentTextStyles.captionMedium.copyWith(
-                            color: g.inkMuted,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelSecondary,
                           ),
                         ),
                       ],
@@ -721,18 +1166,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   AscentSwitch(
                     key: const ValueKey('setting_allow_notifications_switch'),
                     value: lockState.allowNotifications,
-                    onChanged: (val) {
-                      AscentHaptics.lightImpact();
-                      notifier.setAllowNotifications(val);
-                    },
+                    onChanged: (val) => notifier.setAllowNotifications(val),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              Divider(color: g.line, height: 1),
+              Divider(height: 1, color: t.separator),
               const SizedBox(height: 12),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Column(
@@ -740,15 +1181,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       children: [
                         Text(
                           'Hide text on notifications',
-                          style: AscentTextStyles.labelMedium.copyWith(
-                            color: g.ink,
+                          style: AscentTextStyles.label.copyWith(
+                            color: t.label,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Show “Reminder” instead of what it says',
-                          style: AscentTextStyles.captionMedium.copyWith(
-                            color: g.inkMuted,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelSecondary,
                           ),
                         ),
                       ],
@@ -757,453 +1198,102 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   AscentSwitch(
                     key: const ValueKey('setting_redact_notifications_switch'),
                     value: lockState.redactNotificationContent,
-                    onChanged: (val) {
-                      AscentHaptics.lightImpact();
-                      notifier.setRedactContent(val);
-                    },
+                    onChanged: (val) => notifier.setRedactContent(val),
                   ),
                 ],
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpace.s12),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Data & Help sub-pages
+// ---------------------------------------------------------------------------
+
+class _DataPage extends StatelessWidget {
+  const _DataPage({required this.onReset});
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ListView(
+      padding: const EdgeInsets.all(AppSpace.s16),
+      children: [
         GroupedList(
           rows: [
-            _linkRow(
-              key: const ValueKey('settings_phone_access'),
-              icon: AppIcons.shield,
-              tint: g.actionInk,
-              title: 'Phone access',
-              subtitle: 'Notifications, location, bank SMS and more',
-              onTap: () => context.push('/phone-access'),
+            GroupedRow(
+              key: const ValueKey('settings_backup'),
+              leading: GroupedRow.tile(
+                context,
+                AppIcons.backup,
+                color: t.action,
+              ),
+              title: 'Backup & restore',
+              subtitle: 'Keep a copy of everything safe',
+              trailing: const RowChevron(),
+              onTap: () => context.push('/backup'),
+            ),
+            GroupedRow(
+              key: const ValueKey('settings_reset'),
+              leading: GroupedRow.tile(
+                context,
+                AppIcons.deleteForever,
+                color: t.danger,
+              ),
+              title: 'Reset all data',
+              subtitle: 'Erase everything on this phone and start over',
+              onTap: onReset,
             ),
           ],
         ),
       ],
     );
   }
+}
+
+class _HelpPage extends StatelessWidget {
+  const _HelpPage({required this.userName});
+  final String userName;
 
   @override
   Widget build(BuildContext context) {
-    final g = context.glass;
-    final profileAsync = ref.watch(userProfileStreamProvider);
-
-    if (profileAsync.hasValue && profileAsync.value != null) {
-      _initFromProfile(profileAsync.value);
-    }
-
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        await _persistAndReturn();
-      },
-      child: AscentScaffold(
-        title: 'Settings',
-        showBackButton: true,
-        onBack: _persistAndReturn,
-        body: ListView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.s16,
-            vertical: AppSpace.s8,
-          ),
-          children: [
-            _SectionHeader(title: 'Profile'),
-            AscentCard(
-              padding: const EdgeInsets.all(AppSpace.s16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Your name',
-                    style: AscentTextStyles.labelMedium
-                        .copyWith(color: g.ink)
-                        .merge(AppTypeRoles.typeRole8),
-                  ),
-                  const SizedBox(height: 6),
-                  AppTextField(
-                    controller: _nameController,
-                    hintText: 'e.g. Alex Hunter',
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.done,
-                    onChanged: (_) => _scheduleSave(),
-                    onSubmitted: (_) => _saveProfile(),
-                  ),
-                  const SizedBox(height: 14),
-
-                  Text(
-                    'Date of birth',
-                    style: AscentTextStyles.labelMedium
-                        .copyWith(color: g.ink)
-                        .merge(AppTypeRoles.typeRole8),
-                  ),
-                  const SizedBox(height: 6),
-                  InkWell(
-                    key: const ValueKey('settings_dob_picker'),
-                    onTap: () async {
-                      AscentHaptics.lightImpact();
-                      final now = DateTime.now();
-                      final picked = await showAscentDatePicker(
-                        context: context,
-                        initialDate: _dateOfBirth ?? DateTime(2000, 1, 1),
-                        firstDate: DateTime(1900),
-                        lastDate: now,
-                        helpText: 'Date of birth',
-                        quickPicks: false,
-                      );
-                      if (picked != null) {
-                        setState(() => _dateOfBirth = picked);
-                        _saveProfile();
-                      }
-                    },
-                    borderRadius: AppGeometry.roundedr12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s12,
-                        vertical: AppSpace.s14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: g.recessed,
-                        borderRadius: AppGeometry.roundedr12,
-                        border: Border.all(
-                          color: g.controlOutline,
-                          width: AscentDimensions.controlOutlineWidth,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            AppIcons.cake,
-                            size: 18,
-                            color: _dateOfBirth != null ? g.clay : g.inkMuted,
-                          ),
-                          const SizedBox(width: AppSpace.s10),
-                          Expanded(
-                            child: Text(
-                              _dateOfBirth != null
-                                  ? DateFormat(
-                                      'd MMMM yyyy',
-                                    ).format(_dateOfBirth!)
-                                  : 'Select date of birth',
-                              style: AscentTextStyles.bodyMedium.copyWith(
-                                color: _dateOfBirth != null
-                                    ? g.ink
-                                    : g.inkMuted,
-                              ),
-                            ),
-                          ),
-                          if (_dateOfBirth != null)
-                            IconButton(
-                              tooltip: 'Clear birth date',
-                              icon: Icon(
-                                AppIcons.close,
-                                size: 16,
-                                color: g.inkMuted,
-                              ),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(
-                                minWidth: 28,
-                                minHeight: 28,
-                              ),
-                              onPressed: () {
-                                AscentHaptics.lightImpact();
-                                setState(() => _dateOfBirth = null);
-                                _saveProfile();
-                              },
-                            )
-                          else
-                            Icon(
-                              AppIcons.calendarToday,
-                              size: 16,
-                              color: g.inkMuted,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  Text(
-                    'What you do',
-                    style: AscentTextStyles.labelMedium
-                        .copyWith(color: g.ink)
-                        .merge(AppTypeRoles.typeRole8),
-                  ),
-                  const SizedBox(height: 6),
-                  AppTextField(
-                    controller: _roleController,
-                    hintText: 'e.g. Creator, Student, Builder',
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.done,
-                    onChanged: (_) => _scheduleSave(),
-                    onSubmitted: (_) => _saveProfile(),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpace.s28),
-
-            _SectionHeader(title: 'Assistant'),
-            AscentCard(
-              padding: const EdgeInsets.all(AppSpace.s16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Assistant’s name',
-                    style: AscentTextStyles.labelMedium
-                        .copyWith(color: g.ink)
-                        .merge(AppTypeRoles.typeRole8),
-                  ),
-                  const SizedBox(height: 10),
-                  Consumer(
-                    builder: (context, ref, _) {
-                      final currentName = ref.watch(assistantNameProvider);
-                      return _AssistantNameEditor(currentName: currentName);
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpace.s28),
-
-            _SectionHeader(title: 'Appearance'),
-            GroupedList(
-              rows: [
-                _linkRow(
-                  key: const ValueKey('settings_make_it_yours'),
-                  icon: AppIcons.tune,
-                  tint: g.actionInk,
-                  title: 'Make it yours',
-                  subtitle: 'Light or dark, text size, room, motion and touch',
-                  onTap: () => context.push('/appearance'),
-                ),
-                _linkRow(
-                  key: const ValueKey('settings_home_layout'),
-                  icon: AppIcons.dashboardCustomize,
-                  tint: g.actionInk,
-                  title: 'Your Home',
-                  subtitle: 'Choose and order the cards on Home',
-                  onTap: () => context.push('/home-layout'),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.s28),
-
-            _buildNotificationsSection(),
-            const SizedBox(height: AppSpace.s28),
-
-            _buildSecuritySection(),
-            const SizedBox(height: AppSpace.s28),
-
-            _SectionHeader(title: 'Your data'),
-            GroupedList(
-              rows: [
-                _linkRow(
-                  key: const ValueKey('settings_backup'),
-                  icon: AppIcons.backup,
-                  tint: g.actionInk,
-                  title: 'Backup & restore',
-                  subtitle: 'Keep a copy of everything safe',
-                  onTap: () => context.push('/backup'),
-                ),
-                GroupedRow(
-                  key: const ValueKey('settings_reset'),
-                  leading: GroupedRow.tile(
-                    context,
-                    AppIcons.deleteForever,
-                    color: g.coral,
-                  ),
-                  title: 'Reset all data',
-                  subtitle: 'Erase everything on this phone and start over',
-                  onTap: _confirmResetData,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.s28),
-
-            _SectionHeader(title: 'Help'),
-            GroupedList(
-              rows: [
-                _linkRow(
-                  key: const ValueKey('settings_tour'),
-                  icon: AppIcons.autoAwesome,
-                  tint: g.actionInk,
-                  title: 'Show me around',
-                  subtitle: 'A quick tour of what is where',
-                  onTap: () => showMeAround(context),
-                ),
-                _linkRow(
-                  key: const ValueKey('settings_replay_day_one_tutorial'),
-                  icon: AppIcons.school,
-                  tint: g.clay,
-                  title: 'Replay the welcome',
-                  subtitle: 'The first-day walkthrough again',
-                  onTap: () => DayOneTutorialDialog.show(
-                    context,
-                    userName: _nameController.text.trim(),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 40),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// An iOS-style group title above a settings card.
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpace.s4,
-      AppSpace.s0,
-      AppSpace.s4,
-      AppSpace.s8,
-    ),
-    child: Semantics(
-      header: true,
-      child: Text(
-        title,
-        style: AscentTextStyles.label.copyWith(color: context.glass.inkMuted),
-      ),
-    ),
-  );
-}
-
-class _Divider extends StatelessWidget {
-  final Color color;
-
-  const _Divider({required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return AppDivider(height: 20, thickness: 0.8, color: color);
-  }
-}
-
-class _AssistantNameEditor extends ConsumerStatefulWidget {
-  final String currentName;
-
-  const _AssistantNameEditor({required this.currentName});
-
-  @override
-  ConsumerState<_AssistantNameEditor> createState() =>
-      _AssistantNameEditorState();
-}
-
-class _AssistantNameEditorState extends ConsumerState<_AssistantNameEditor> {
-  late final TextEditingController _controller;
-  bool _isEditing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.currentName);
-  }
-
-  @override
-  void didUpdateWidget(covariant _AssistantNameEditor oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.currentName != widget.currentName && !_isEditing) {
-      _controller.text = widget.currentName;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final g = context.glass;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final t = context.tokens;
+    return ListView(
+      padding: const EdgeInsets.all(AppSpace.s16),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                onChanged: (_) {
-                  if (!_isEditing) setState(() => _isEditing = true);
-                },
-                decoration: InputDecoration(
-                  prefixIcon: Icon(
-                    AppIcons.psychology,
-                    size: 20,
-                    color: g.clay,
-                  ),
-                  hintText: 'e.g. Riya',
-                  filled: true,
-                  fillColor: g.recessed,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.s12,
-                    vertical: AppSpace.s14,
-                  ),
-                ),
-                style: AscentTextStyles.bodyMedium
-                    .copyWith(color: g.ink)
-                    .merge(AppTypeRoles.typeRole8),
+        GroupedList(
+          rows: [
+            GroupedRow(
+              key: const ValueKey('settings_tour'),
+              leading: GroupedRow.tile(
+                context,
+                AppIcons.autoAwesome,
+                color: t.action,
               ),
+              title: 'Show me around',
+              subtitle: 'A quick tour of what is where',
+              trailing: const RowChevron(),
+              onTap: () => showMeAround(context),
             ),
-            const SizedBox(width: 8),
-            AscentButton.primary(
-              label: 'Update',
-              compact: true,
-              expanded: false,
-              onPressed: () {
-                final newName = _controller.text.trim();
-                if (newName.isNotEmpty) {
-                  ref.read(assistantNameProvider.notifier).setName(newName);
-                  setState(() => _isEditing = false);
-                  AscentSnackBar.show(
-                    context,
-                    message: 'Assistant renamed to $newName',
-                    duration: const Duration(seconds: 2),
-                  );
-                }
-              },
+            GroupedRow(
+              key: const ValueKey('settings_replay_day_one_tutorial'),
+              leading: GroupedRow.tile(
+                context,
+                AppIcons.school,
+                color: t.labelSecondary,
+              ),
+              title: 'Replay the welcome',
+              subtitle: 'The first-day walkthrough again',
+              trailing: const RowChevron(),
+              onTap: () =>
+                  DayOneTutorialDialog.show(context, userName: userName),
             ),
           ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: ['Riya', 'Aria', 'Jarvis', 'Nova'].map((preset) {
-            final isSelected = widget.currentName == preset;
-            return AppPill.choice(
-              label: Text(preset),
-              selected: isSelected,
-              onSelected: (selected) {
-                if (selected) {
-                  _controller.text = preset;
-                  ref.read(assistantNameProvider.notifier).setName(preset);
-                  setState(() => _isEditing = false);
-                }
-              },
-              labelStyle: AscentTextStyles.labelSmall
-                  .copyWith(
-                    color: isSelected ? AppPalette.white : g.inkSecondary,
-                  )
-                  .merge(AppStateTypography.stateType6(state0: isSelected)),
-              selectedColor: g.clay,
-              backgroundColor: g.fill,
-              side: BorderSide(color: isSelected ? g.clay : g.edge),
-            );
-          }).toList(),
         ),
       ],
     );

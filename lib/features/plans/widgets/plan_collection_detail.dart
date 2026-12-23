@@ -6,6 +6,7 @@ import '../../../app/theme/color_tokens.dart';
 import '../../../shared/widgets/app_surfaces.dart';
 import '../../../core/providers/time_tracking_provider.dart';
 import '../../../core/providers/database_provider.dart';
+import 'package:ascent/shared/widgets/ascent_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -134,11 +135,7 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                         color: g.clay.withValues(alpha: 0.12),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(
-                        AppIcons.editNote,
-                        color: g.clay,
-                        size: 20,
-                      ),
+                      child: Icon(AppIcons.editNote, color: g.clay, size: 20),
                     ),
                     const SizedBox(width: AppSpace.s12),
                     Expanded(
@@ -190,15 +187,10 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                       ),
                     ),
                     const SizedBox(width: AppSpace.s8),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: g.clay,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppGeometry.roundedr12,
-                        ),
-                      ),
+                    AscentButton.primary(
+                      label: 'Save',
+                      compact: true,
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Save'),
                     ),
                   ],
                 ),
@@ -461,7 +453,9 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                     child: Row(
                       children: [
                         Icon(
-                          c.routines > 0 ? AppIcons.eventRepeat : AppIcons.checklist,
+                          c.routines > 0
+                              ? AppIcons.eventRepeat
+                              : AppIcons.checklist,
                           color: g.clay,
                         ),
                         const SizedBox(width: AppSpace.s12),
@@ -1082,9 +1076,8 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                       child: SizedBox(height: AppSpace.s12),
                     ),
                     items.when(
-                      loading: () => const SliverToBoxAdapter(
-                        child: ListSkeleton(),
-                      ),
+                      loading: () =>
+                          const SliverToBoxAdapter(child: ListSkeleton()),
                       error: (e, _) => SliverToBoxAdapter(
                         child: Center(
                           child: Padding(
@@ -1382,37 +1375,19 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                     horizontal: AppSpace.s16,
                     vertical: AppSpace.s12,
                   ),
-                  child: SizedBox(
-                    height: 48,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: g.clay,
-                        foregroundColor: Theme.of(
-                          context,
-                        ).colorScheme.onPrimary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppGeometry.roundedr16,
-                        ),
-                        elevation: 0,
-                      ),
-                      onPressed: _busy || plan.status != 'active'
-                          ? null
-                          : () {
-                              AscentHaptics.lightImpact();
-                              showPlanCollectionEditor(
-                                context,
-                                collectionId: plan.id,
-                              );
-                            },
-                      icon: const Icon(AppIcons.add, size: 20),
-                      label: const Text(
-                        'Add items',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ),
+                  child: AscentButton.primary(
+                    label: 'Add items',
+                    icon: AppIcons.add,
+                    expanded: true,
+                    onPressed: _busy || plan.status != 'active'
+                        ? null
+                        : () {
+                            AscentHaptics.lightImpact();
+                            showPlanCollectionEditor(
+                              context,
+                              collectionId: plan.id,
+                            );
+                          },
                   ),
                 ),
               ),

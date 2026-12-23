@@ -278,12 +278,14 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        // Help sits at the end of Settings as a plain row.
+        // Help is a drill-down category in the Settings IA hub.
         await tester.scrollUntilVisible(
-          find.text('Replay the welcome'),
+          find.text('Help'),
           300,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.tap(find.text('Help'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Replay the welcome'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));

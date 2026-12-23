@@ -83,6 +83,8 @@ void main() {
       ),
     );
     await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('palace_filter_toggle')));
+    await settle(tester);
     expect(find.byKey(const ValueKey('space_chip_bugs')), findsOneWidget);
     expect(find.byKey(const ValueKey('space_chip_suggestions')), findsNothing);
     expect(find.byKey(const ValueKey('space_chip_life_goals')), findsNothing);

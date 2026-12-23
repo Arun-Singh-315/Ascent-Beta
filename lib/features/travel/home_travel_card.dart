@@ -12,6 +12,7 @@ import '../../core/features/feature_registry.dart';
 import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
 import '../../core/utils/human_time.dart';
+import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_icon.dart';
 import '../../shared/widgets/ascent_small_button.dart';
 import '../home/v7/home_region.dart';
@@ -22,7 +23,6 @@ import 'journey/trip_at_hand.dart';
 import 'travel_ui.dart';
 import 'live/now_panel.dart';
 import 'visit_sheet.dart';
-import '../home/v7/home_empty.dart';
 
 /// Home's Travel section. On a trip it is the trip's own live view, the
 /// same as the top of the trip page: setting out, the train and how late it
@@ -83,18 +83,7 @@ class HomeTravelCard extends ConsumerWidget {
           ] else if (ahead)
             const TripAtHand()
           else
-            HomeEmpty(
-              key: const ValueKey('home_travel_empty'),
-              glyph: AscentGlyph.travel,
-              color: tint,
-              title: 'Where to next?',
-              message:
-                  'Name a place and dates. I’ll ask about tickets and a room '
-                  'when it’s time.',
-              actionLabel: 'Plan a trip',
-              actionKey: const ValueKey('home_travel_plan'),
-              onAction: () => context.open('/travel/plan'),
-            ),
+            const _QuickTripStarter(),
           const TicketFoundCard(),
           // On a trip the live view already shows the ticket.
           if (live == null) const NextBookingCard(withinDays: 7),
@@ -234,6 +223,98 @@ class _Prompt extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Home's 1-tap Travel starter: crisp caption + inline destination input
+/// ("Delhi") that opens the guided planner directly.
+class _QuickTripStarter extends StatefulWidget {
+  const _QuickTripStarter();
+
+  @override
+  State<_QuickTripStarter> createState() => _QuickTripStarterState();
+}
+
+class _QuickTripStarterState extends State<_QuickTripStarter> {
+  final _dest = TextEditingController();
+
+  @override
+  void dispose() {
+    _dest.dispose();
+    super.dispose();
+  }
+
+  void _go() {
+    final q = _dest.text.trim();
+    AscentHaptics.selectionClick();
+    FocusScope.of(context).unfocus();
+    context.open(
+      q.isEmpty ? '/travel/plan' : '/travel/plan?q=${Uri.encodeComponent(q)}',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      key: const ValueKey('home_travel_empty'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Where are you heading next?',
+          style: AscentTextStyles.label.copyWith(color: t.label),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          'Type a city and Ascent guides your tickets, days & smart checklist.',
+          style: AscentTextStyles.meta.copyWith(
+            color: t.labelSecondary,
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+          decoration: BoxDecoration(
+            color: t.recessed.withValues(alpha: .45),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: t.separator),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('home_travel_input'),
+                  controller: _dest,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.go,
+                  onSubmitted: (_) => _go(),
+                  style: AscentTextStyles.row.copyWith(color: t.label),
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    hintText: 'e.g. Delhi, Goa, Jaipur',
+                    hintStyle: AscentTextStyles.row.copyWith(
+                      color: t.labelTertiary,
+                    ),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              AscentButton.primary(
+                key: const ValueKey('home_travel_plan'),
+                label: 'Plan ›',
+                compact: true,
+                onPressed: _go,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -193,7 +193,7 @@ void main() {
       }
       expect(find.textContaining('2 scheduled · 2 reminders'), findsOneWidget);
 
-      await t.tap(find.widgetWithText(FilledButton, 'Save plan'));
+      await t.tap(find.text('Save plan'));
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 150)),
       );

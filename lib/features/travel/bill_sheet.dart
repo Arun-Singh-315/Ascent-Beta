@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/travel_palette.dart';
 import '../../core/database/app_database.dart';
 import '../../core/services/haptics.dart';
+import '../../core/travel/ticket_reader.dart';
 import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
 import '../../core/travel/travel_split.dart';
 import '../../shared/icons/app_icons.dart';
+import '../../shared/share/share_out.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'booking/travel_look.dart';
 import 'travel_ui.dart';
@@ -43,6 +47,53 @@ String _typed(double? v) => v == null
     : v == v.roundToDouble()
     ? '${v.round()}'
     : v.toStringAsFixed(2);
+
+/// Best-effort total extracted on-device from a scanned restaurant/cab bill.
+/// Skips subtotal and tax lines when a total line is present.
+double? extractReceiptAmount(String text) {
+  final numRe = RegExp(
+    r'(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)',
+    caseSensitive: false,
+  );
+  final skipRe = RegExp(
+    r'\b(sub\s*total|subtotal|cgst|sgst|igst|gst|vat|tax|service)\b',
+    caseSensitive: false,
+  );
+  final totalRe = RegExp(
+    r'\b(grand\s*total|net\s*payable|amount\s*payable|total\s*payable|bill\s*total|total\s*amount|total)\b',
+    caseSensitive: false,
+  );
+  double? parseMatch(RegExpMatch m) =>
+      double.tryParse((m.group(1) ?? '').replaceAll(',', ''));
+
+  double? bestTotal;
+  for (final raw in text.split('\n')) {
+    final line = raw.trim();
+    if (line.isEmpty || skipRe.hasMatch(line) || !totalRe.hasMatch(line)) {
+      continue;
+    }
+    final matches = numRe.allMatches(line).toList();
+    if (matches.isEmpty) continue;
+    final value = parseMatch(matches.last);
+    if (value != null && value > 0 && value < 1000000) {
+      bestTotal = value;
+    }
+  }
+  if (bestTotal != null) return bestTotal;
+
+  final rupeeRe = RegExp(
+    r'(?:₹|rs\.?|inr)\s*(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)',
+    caseSensitive: false,
+  );
+  double? largest;
+  for (final m in rupeeRe.allMatches(text)) {
+    final v = parseMatch(m);
+    if (v != null && v > 0 && v < 1000000 && (largest == null || v > largest)) {
+      largest = v;
+    }
+  }
+  return largest;
+}
 
 class _DishBox {
   _DishBox([String name = '', double? amount, Set<String>? who])
@@ -103,13 +154,11 @@ class _BillSheetState extends ConsumerState<BillSheet> {
   late DateTime _at = widget.editing?.at ?? widget.from?.date ?? DateTime.now();
   Set<String>? _shared;
   late SplitMode? _mode = SplitMode.from(widget.editing?.splitMode);
-  late bool _more = const [
-    SplitMode.drinks,
-    SplitMode.nights,
-    SplitMode.custom,
-  ].contains(_mode);
+  late bool _more = const [SplitMode.drinks, SplitMode.nights].contains(_mode);
   String? _error;
   bool _saving = false;
+  bool _scanning = false;
+  String _dietFilter = 'all';
 
   @override
   void initState() {
@@ -307,6 +356,148 @@ class _BillSheetState extends ConsumerState<BillSheet> {
     setState(change);
   }
 
+  Future<void> _scanBill() async {
+    final choice = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Scan bill',
+      actions: const [
+        AscentAction('camera', 'Take photo of bill', AppIcons.cameraAlt),
+        AscentAction('file', 'Choose screenshot or PDF', AppIcons.filePdf),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    final src = ref.read(ticketSourceProvider);
+    setState(() {
+      _scanning = true;
+      _error = null;
+    });
+    try {
+      String? path;
+      if (choice == 'camera') {
+        path = await src.camera();
+      } else {
+        final picked = await src.pick();
+        path = picked.isEmpty ? null : picked.first;
+      }
+      if (!mounted || path == null) return;
+      final text = await src.read(path);
+      if (!mounted) return;
+      final amount = extractReceiptAmount(text);
+      if (amount != null && amount > 0) {
+        _amount.text = _typed(amount);
+        AscentHaptics.lightImpact();
+        AscentSnackBar.show(
+          context,
+          message:
+              'Picked up ${rupees(amount)} from bill — double check before saving',
+        );
+      } else {
+        AscentSnackBar.show(
+          context,
+          message:
+              'Couldn’t spot a total on that photo. Type the amount directly.',
+        );
+      }
+      setState(() {});
+    } on PlatformException {
+      if (mounted) {
+        AscentSnackBar.error(
+          context,
+          message: 'Couldn’t open the camera or files.',
+        );
+      }
+    } on TicketUnreadable catch (e) {
+      if (mounted) AscentSnackBar.error(context, message: e.reason);
+    } on TicketLocked {
+      if (mounted) {
+        AscentSnackBar.show(
+          context,
+          message: 'This PDF is password-locked. Type the total directly.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
+
+  void _applyDietFilter(TripView trip, String next) {
+    AscentHaptics.selectionClick();
+    if (next == 'all') {
+      setState(() {
+        _dietFilter = 'all';
+        _shared = trip.people.map((p) => p.id).toSet();
+      });
+      return;
+    }
+    final wantVeg = next == 'veg';
+    final matched = trip.people
+        .where((p) {
+          final isVeg = (_diet[p.id] ?? Diet.from(p.diet))?.vegOnly ?? false;
+          return wantVeg ? isVeg : !isVeg;
+        })
+        .map((p) => p.id)
+        .toSet();
+    if (matched.isEmpty) {
+      AscentSnackBar.show(
+        context,
+        message: wantVeg
+            ? 'No one is marked Veg yet — tap Veg/Non-veg under a friend.'
+            : 'No one is marked Non-veg yet — tap Veg/Non-veg under a friend.',
+      );
+      return;
+    }
+    setState(() {
+      _dietFilter = next;
+      _shared = matched;
+    });
+  }
+
+  String _owesSummary(TripView trip, Map<String, double> parts) {
+    final payerId = _paidBy ?? trip.me?.id;
+    final payer = trip.people.where((p) => p.id == payerId).firstOrNull;
+    final payerName = payer == null
+        ? 'Paid'
+        : payer.isMe
+        ? 'You'
+        : payer.name;
+    final items = <String>[
+      for (final p in trip.people)
+        if (p.id != payerId && (parts[p.id] ?? 0) > .5)
+          '${p.isMe ? 'You owe' : '${p.name} owes'} ${rupees(parts[p.id]!)}',
+    ];
+    if (items.isEmpty) return '$payerName paid · nobody owes anything';
+    return '$payerName paid · ${items.join(' · ')}';
+  }
+
+  void _shareBreakdown(TripView trip, Map<String, double> parts) {
+    final total = _money(_amount.text) ?? 0;
+    final payerId = _paidBy ?? trip.me?.id;
+    final payer = trip.people.where((p) => p.id == payerId).firstOrNull;
+    final payerName = payer == null
+        ? 'Someone'
+        : payer.isMe
+        ? 'Me'
+        : payer.name;
+    final mode = _modeFor(trip);
+    final label = mode == SplitMode.custom ? 'By person' : mode.label;
+    final title = _title.text.trim().isEmpty
+        ? (_category?.label ?? 'Bill')
+        : _title.text.trim();
+    final lines = <String>[
+      '*$title* · ${rupees(total)}',
+      'Paid by: $payerName',
+      'Date: ${DateFormat('EEE d MMM').format(_at)}',
+      'Split: $label',
+      '',
+      for (final p in trip.people)
+        if ((parts[p.id] ?? 0) > .5)
+          '• ${p.isMe ? 'Me' : p.name}: ${rupees(parts[p.id]!)}',
+      '',
+      _owesSummary(trip, parts),
+    ];
+    showShareMenu(context, lines.join('\n'), title: 'Share bill breakdown');
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.travel;
@@ -325,6 +516,13 @@ class _BillSheetState extends ConsumerState<BillSheet> {
     );
     return TravelPage(
       actions: [
+        if (group && parts != null && (_money(_amount.text) ?? 0) > 0)
+          TravelRoundButton(
+            key: const ValueKey('bill_share_btn'),
+            icon: AppIcons.share,
+            label: 'Share breakdown',
+            onTap: () => _shareBreakdown(trip, parts),
+          ),
         if (widget.editing != null)
           TravelRoundButton(
             key: const ValueKey('bill_delete'),
@@ -333,13 +531,31 @@ class _BillSheetState extends ConsumerState<BillSheet> {
             onTap: _delete,
           ),
       ],
-      footer: TravelButton(
-        widget.editing == null ? 'Save bill' : 'Save changes',
-        key: const ValueKey('bill_save'),
-        busy: _saving,
-        onTap: ok && (widget.tripId == null || trip != null)
-            ? () => _save(trip)
-            : null,
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (group && parts != null && (_money(_amount.text) ?? 0) > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                _owesSummary(trip, parts),
+                key: const ValueKey('bill_owes_summary'),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: travelSmall(context).copyWith(color: c.ink),
+              ),
+            ),
+          TravelButton(
+            widget.editing == null ? 'Save bill' : 'Save changes',
+            key: const ValueKey('bill_save'),
+            busy: _saving,
+            onTap: ok && (widget.tripId == null || trip != null)
+                ? () => _save(trip)
+                : null,
+          ),
+        ],
       ),
       children: [
         TextField(
@@ -362,14 +578,39 @@ class _BillSheetState extends ConsumerState<BillSheet> {
           ),
           onChanged: (_) => setState(() => _error = null),
         ),
-        if (_error ?? problem case final e?)
-          Text(
-            e,
-            key: const ValueKey('bill_error'),
-            textAlign: TextAlign.center,
-            style: travelBody(context).copyWith(color: c.clay),
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 4),
+            child: TravelChip(
+              _scanning ? 'Reading bill…' : 'Scan / Photo bill',
+              key: const ValueKey('bill_scan'),
+              icon: AppIcons.cameraAlt,
+              onTap: () {
+                if (!_scanning) _scanBill();
+              },
+            ),
           ),
-        const SizedBox(height: 10),
+        ),
+        if (_error ?? problem case final e?)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              e,
+              key: const ValueKey('bill_error'),
+              textAlign: TextAlign.center,
+              style: travelBody(context).copyWith(color: c.clay),
+            ),
+          ),
+        if (group &&
+            (_category == BillCategory.food ||
+                _modeFor(trip) == SplitMode.diet)) ...[
+          const SizedBox(height: 10),
+          _DietQuickBar(
+            value: _dietFilter,
+            onChanged: (next) => _applyDietFilter(trip, next),
+          ),
+        ],
+        const SizedBox(height: 12),
         TravelField(
           key: const ValueKey('bill_title'),
           controller: _title,
@@ -439,8 +680,8 @@ class _BillSheetState extends ConsumerState<BillSheet> {
     final me = trip.me?.id;
     final ids = _sharers(trip).map((p) => p.id).toSet();
     final own = ids.length == 1 && ids.single == me;
-    TravelChip chip(SplitMode m) => TravelChip(
-      m.label,
+    TravelChip chip(SplitMode m, [String? label]) => TravelChip(
+      label ?? m.label,
       key: ValueKey('bill_mode_${m.name}'),
       on: !own && mode == m,
       onTap: () => _tap(() {
@@ -455,6 +696,7 @@ class _BillSheetState extends ConsumerState<BillSheet> {
       children: [
         chip(SplitMode.diet),
         chip(SplitMode.equal),
+        chip(SplitMode.custom, 'By person'),
         chip(SplitMode.dish),
         if (me != null)
           TravelChip(
@@ -470,7 +712,6 @@ class _BillSheetState extends ConsumerState<BillSheet> {
         if (_more) ...[
           chip(SplitMode.drinks),
           chip(SplitMode.nights),
-          chip(SplitMode.custom),
         ] else
           TravelChip(
             'More',
@@ -552,11 +793,67 @@ class _BillSheetState extends ConsumerState<BillSheet> {
             ),
         ];
       case SplitMode.custom:
+        final sharerIds = _sharers(trip).map((p) => p.id).toSet();
+        var typed = 0.0;
+        var anyTyped = false;
+        for (final id in sharerIds) {
+          final v = _money(_custom[id]?.text ?? '');
+          if (v != null) {
+            typed += v;
+            anyTyped = true;
+          }
+        }
+        final left = total - typed;
+        final status = total <= 0
+            ? 'Type exact amounts for each person below.'
+            : !anyTyped
+            ? 'Type any person’s exact amount. Unfilled friends split the rest.'
+            : left.abs() < 0.5
+            ? 'Matches ${rupees(total)} exactly.'
+            : left > 0
+            ? 'Assigned ${rupees(typed)} of ${rupees(total)} · ${rupees(left)} left'
+            : 'Assigned ${rupees(typed)} · over by ${rupees(-left)}';
+        final c = context.travel;
         return [
           const SizedBox(height: 10),
-          Text(
-            'Type the amounts you know. The rest is shared by the others.',
-            style: travelSmall(context),
+          Container(
+            key: const ValueKey('bill_custom_status'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: left < -0.5 ? c.clay : c.line),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    status,
+                    style: travelSmall(context).copyWith(
+                      color: left < -0.5
+                          ? c.clay
+                          : (anyTyped && left.abs() < 0.5 ? c.leafInk : c.soft),
+                    ),
+                  ),
+                ),
+                if (anyTyped)
+                  TextButton(
+                    key: const ValueKey('bill_custom_clear'),
+                    onPressed: () => _tap(() {
+                      for (final ctrl in _custom.values) {
+                        ctrl.clear();
+                      }
+                    }),
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.soft,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Clear'),
+                  ),
+              ],
+            ),
           ),
         ];
       case _:
@@ -709,13 +1006,73 @@ class _BillSheetState extends ConsumerState<BillSheet> {
               ),
             )
           else if (inIt)
-            Text(
-              rupees(part),
-              key: ValueKey('bill_part_${p.name}'),
-              style: travelHead(context, size: 20),
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => _tap(() {
+                _mode = SplitMode.custom;
+                final ctrl = _customFor(p.id);
+                if (ctrl.text.trim().isEmpty && part != null && part > 0) {
+                  ctrl.text = _typed(part);
+                }
+              }),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Text(
+                  rupees(part),
+                  key: ValueKey('bill_part_${p.name}'),
+                  style: travelHead(context, size: 20),
+                ),
+              ),
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Calm 3-option quick filter (`All | Veg | Non-veg`) for food bills.
+/// Uses transparent-inner bordered styling so dark mode never glares.
+class _DietQuickBar extends StatelessWidget {
+  const _DietQuickBar({required this.value, required this.onChanged});
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.travel;
+    const options = [('all', 'All'), ('veg', 'Veg'), ('nonveg', 'Non-veg')];
+    return Row(
+      children: [
+        for (final (i, (id, label)) in options.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: InkWell(
+              key: ValueKey('bill_diet_filter_$id'),
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => onChanged(id),
+              child: Container(
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: value == id ? c.leafInk : c.line,
+                    width: value == id ? 1.4 : 1,
+                  ),
+                ),
+                child: Text(
+                  label,
+                  style: travelSmall(context).copyWith(
+                    color: value == id ? c.leafInk : c.soft,
+                    fontWeight: value == id ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

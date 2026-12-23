@@ -175,11 +175,13 @@ void main() {
     await t.tap(key('medicine_row_$id'));
     await settle(t);
     // 21 past doses; a skipped one isn't counted as taken.
-    expect(find.text('1/21'), findsOneWidget);
+    expect(find.text('1/21'), findsNWidgets(2));
+    expect(find.text('Days taken'), findsOneWidget);
     expect(find.text('21/60'), findsOneWidget);
     await t.tap(key('medicine_archive'));
     await settle(t);
-    expect(find.text('Archived'), findsOneWidget);
+    expect(find.text('Paused'), findsOneWidget);
+    expect(key('medicine_detail_summary'), findsOneWidget);
     await t.tap(key('medicine_delete'));
     await settle(t);
     await t.tap(find.text('Remove'));

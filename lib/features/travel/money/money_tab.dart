@@ -13,6 +13,7 @@ import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
 import '../../../core/travel/trip_money.dart';
 import '../../../shared/icons/app_icons.dart';
+import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../bill_sheet.dart';
 import '../booking/travel_look.dart';
@@ -123,6 +124,27 @@ class _MoneyTabState extends ConsumerState<MoneyTab> {
               ],
             ),
           ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              key: const ValueKey('money_people_strip'),
+              children: [
+                for (final (i, p) in t.people.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  _PersonNetPill(
+                    name: p.isMe ? 'You' : p.name,
+                    share: t.shareOf(p.id),
+                    net: t.paidBy(p.id) - t.shareOf(p.id),
+                    onTap: () => context.open(
+                      '/travel/plan/bills?id=${t.id}&who=${p.id}',
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
         _Seen(trip: t),
         const SizedBox(height: 14),
@@ -143,7 +165,22 @@ class _MoneyTabState extends ConsumerState<MoneyTab> {
             ),
         ]),
         const SizedBox(height: 26),
-        Text('Every rupee', style: travelHead(context)),
+        Row(
+          children: [
+            Expanded(child: Text('Every rupee', style: travelHead(context))),
+            if (group)
+              TravelRoundButton(
+                key: const ValueKey('money_share_breakdown'),
+                icon: AppIcons.share,
+                label: 'Share breakdown',
+                onTap: () => showShareMenu(
+                  context,
+                  _tripSplitSummary(t),
+                  title: 'Share trip expenses',
+                ),
+              ),
+          ],
+        ),
         if (group) ...[
           const SizedBox(height: 10),
           Wrap(
@@ -412,4 +449,81 @@ class _Bill extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Compact per-friend balance pill on the trip Money tab.
+class _PersonNetPill extends StatelessWidget {
+  const _PersonNetPill({
+    required this.name,
+    required this.share,
+    required this.net,
+    required this.onTap,
+  });
+
+  final String name;
+  final double share;
+  final double net;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.travel;
+    final even = net.abs() <= 0.5;
+    final label = even
+        ? 'Even'
+        : net > 0
+        ? '+${inr(net)}'
+        : '-${inr(-net)}';
+    final tone = even ? c.soft : (net > 0 ? c.leafInk : c.clay);
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: c.line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(name, style: travelStrong(context)),
+            Text(
+              '${inr(share)} · $label',
+              style: travelSmall(context).copyWith(color: tone),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _tripSplitSummary(TripView t) {
+  String who(String? id) {
+    if (id == null) return 'Someone';
+    if (id == t.me?.id) return 'Me';
+    return t.nameOf(id);
+  }
+
+  final lines = <String>[
+    '*${t.trip.name} — Expense split*',
+    'Total spent: ${inr(t.total)}',
+    '',
+    '*Per person*',
+    for (final p in t.people)
+      '• ${p.isMe ? 'Me' : p.name}: share ${inr(t.shareOf(p.id))}, paid ${inr(t.paidBy(p.id))}',
+    if (t.settlements.isNotEmpty) ...[
+      '',
+      '*To settle*',
+      for (final s in t.settlements)
+        '• ${who(s.from)} pays ${who(s.to)} ${inr(s.amount)}',
+    ] else ...[
+      '',
+      'Everyone is even.',
+    ],
+  ];
+  return lines.join('\n');
 }

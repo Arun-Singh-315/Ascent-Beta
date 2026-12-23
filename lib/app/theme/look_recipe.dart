@@ -98,6 +98,30 @@ class LookRecipe {
     boxShadow: dark ? null : _lift,
   );
 
+  /// Full-width bottom-rounded obsidian Home header (23 Dec 2026).
+  /// Extends edge-to-edge behind the status bar; rounded 28 px at the bottom.
+  BoxDecoration headerSurface({required bool dark}) => BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: dark
+          ? const [
+              CalmBluePalette.headerObsidianDarkTop,
+              CalmBluePalette.headerObsidianDarkBottom,
+            ]
+          : const [
+              CalmBluePalette.headerObsidianLightTop,
+              CalmBluePalette.headerObsidianLightBottom,
+            ],
+    ),
+    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+    border: dark
+        ? const Border(
+            bottom: BorderSide(color: CalmBluePalette.headerObsidianEdge),
+          )
+        : null,
+  );
+
   /// Home's top card: the same calm card, a shade deeper towards its foot
   /// and with a clearer edge, so it leads the page without colour.
   BoxDecoration leadCard({required bool dark}) => BoxDecoration(

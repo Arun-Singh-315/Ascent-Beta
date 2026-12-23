@@ -113,8 +113,9 @@ void main() {
 
         expect(tester.takeException(), isNull);
 
-        // The daily allowance that keeps the month on budget.
-        expect(find.byKey(const ValueKey('money_per_day')), findsOneWidget);
+        // Compact bank-style summary card sits upfront with zero overflow.
+        expect(find.byKey(const ValueKey('money_summary')), findsOneWidget);
+        expect(find.byKey(const ValueKey('money_spent')), findsOneWidget);
 
         // The payment is under Latest payments.
         final scrollable = find

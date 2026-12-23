@@ -36,7 +36,6 @@ import '../../../core/services/voice_input.dart';
 import '../../../shared/widgets/skeleton_shimmer.dart';
 import '../../../shared/widgets/undo_snackbar.dart';
 import '../../../shared/widgets/app_chip.dart';
-import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_sheet.dart';
@@ -62,7 +61,8 @@ import 'palace_card.dart';
 import 'palace_providers.dart';
 import 'thought_lifecycle.dart';
 import 'thought_lines.dart';
-import '../../capture/capture_button.dart';
+
+enum _ReadFilter { all, today, byDate }
 
 /// One drawn row of a tab: a header, a card, or a control. Built lazily, so a
 /// tab with thousands of thoughts only builds what is on screen.
@@ -89,7 +89,6 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     with WidgetsBindingObserver {
   final _input = TextEditingController();
   final _focus = FocusNode();
-  final _search = TextEditingController();
   final _scroll = ScrollController();
   NoteDraftBinding? _draft;
   Timer? _dayTimer;
@@ -98,7 +97,10 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   bool _selecting = false;
   bool _saving = false;
   bool _applying = false;
-  bool _searching = false;
+  bool _readMode = false;
+  bool _filtersOpen = false;
+  _ReadFilter _readFilter = _ReadFilter.all;
+  DateTime? _readDate;
 
   /// Earlier thoughts shown under today's; null means automatic (open when
   /// today is quiet).
@@ -329,7 +331,6 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     _draft?.dispose();
     _input.dispose();
     _focus.dispose();
-    _search.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -349,13 +350,12 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       return;
     }
     ref.read(palaceFilterProvider.notifier).clear();
-    _search.clear();
     final place = placeOf(thought, DateTime.now());
     setState(() {
       _highlightId = id;
       _selected.clear();
       _selecting = false;
-      _searching = false;
+      _readMode = false;
       _tab = switch (place) {
         ThoughtPlace.today ||
         ThoughtPlace.archivedToday ||
@@ -874,6 +874,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       title: 'Mindspace',
       actions: [
         const AscentAction('space', 'New space', AppIcons.createNewFolder),
+        const AscentAction('writer', 'Full-page editor', AppIcons.openInFull),
         const AscentAction('appearance', 'Card style', AppIcons.autoAwesome),
         if (space != null)
           AscentAction(
@@ -887,6 +888,8 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     switch (choice) {
       case 'space':
         await _newSpace();
+      case 'writer':
+        await _writeMore();
       case 'open_space':
         _openSpace(space!);
       default:
@@ -1005,29 +1008,14 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                   padding: const EdgeInsets.only(bottom: AppSpace.s8),
                   child: NextStepChips(steps: _nextSteps),
                 ),
-              if (!_listening && (_nextSteps.isEmpty || !_inputEmpty))
+              if (!_listening && _canPaste && _inputEmpty && _nextSteps.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                  child: Row(
-                    children: [
-                      if (_canPaste && _inputEmpty)
-                        Flexible(
-                          child: AppChip(
-                            key: const ValueKey('palace_paste'),
-                            label: 'Paste as a thought',
-                            icon: AppIcons.contentPaste,
-                            onTap: _pasteAsThought,
-                          ),
-                        ),
-                      const Spacer(),
-                      AscentButton.ghost(
-                        key: const ValueKey('palace_write_more'),
-                        label: _inputEmpty ? 'Write more' : 'Open big',
-                        icon: AppIcons.openInFull,
-                        compact: true,
-                        onPressed: _writeMore,
-                      ),
-                    ],
+                  child: AppChip(
+                    key: const ValueKey('palace_paste'),
+                    label: 'Paste as a thought',
+                    icon: AppIcons.contentPaste,
+                    onTap: _pasteAsThought,
                   ),
                 ),
               MessageComposer(
@@ -1148,7 +1136,14 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
             onDragEnd: (d) => _aim(d.velocity.pixelsPerSecond),
             onDragCompleted: () => _endDrag(t, accepted: true),
             onDraggableCanceled: (_, _) => _endDrag(t, accepted: false),
-            feedback: _DragFeedback(width: box.maxWidth, child: card),
+            feedback: _DragFeedback(
+              width: box.maxWidth,
+              borderRadius: PalaceCard.shapeFor(
+                appearance.style,
+                Directionality.of(context),
+              ),
+              child: card,
+            ),
             childWhenDragging: Opacity(opacity: .35, child: card),
             // Another card dropped here: merge the two, or file it with this
             // one's space.
@@ -1167,7 +1162,10 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: PalaceCard.shapeFor(
+                      appearance.style,
+                      Directionality.of(context),
+                    ),
                     border: candidates.isEmpty
                         ? null
                         : Border.all(color: context.glass.clay),
@@ -1476,49 +1474,6 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     return entries;
   }
 
-  /// Search results, grouped by where each thought lives.
-  List<_Entry> _searchGroups(
-    List<Thought> results,
-    DateTime now,
-    ThoughtWallAppearance appearance,
-    Map<String, String> categories,
-  ) {
-    const groups = [
-      ('today', 'Today'),
-      ('earlier', 'Earlier'),
-      ('done', 'Done'),
-      ('archive', 'Archive'),
-    ];
-    String groupOf(ThoughtPlace place) => switch (place) {
-      ThoughtPlace.today || ThoughtPlace.archivedToday => 'today',
-      ThoughtPlace.earlier => 'earlier',
-      ThoughtPlace.done => 'done',
-      ThoughtPlace.archive => 'archive',
-    };
-    final entries = <_Entry>[];
-    for (final (id, label) in groups) {
-      final inGroup = [
-        for (final t in results)
-          if (groupOf(placeOf(t, now)) == id) t,
-      ];
-      if (inGroup.isEmpty) continue;
-      entries.add(_header('search_$id', label, inGroup.length));
-      for (final t in inGroup) {
-        entries.add(
-          _card(
-            's_${t.id}',
-            t,
-            now,
-            appearance,
-            categories,
-            earlier: id == 'earlier',
-          ),
-        );
-      }
-    }
-    return entries;
-  }
-
   _Entry _showMore(VoidCallback onTap) => _Entry('show_more', (context) {
     return Align(
       alignment: Alignment.center,
@@ -1595,6 +1550,254 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     );
   });
 
+  /// Compact bordered text-only button for toggling Read Mode (no icon,
+  /// transparent inner — matches Arun's 23 Dec 2026 Mindspace note).
+  Widget _readModeButton() {
+    final t = context.tokens;
+    final label = _readMode ? 'Exit read' : 'Read';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: OutlinedButton(
+        key: const ValueKey('palace_read_mode_toggle'),
+        onPressed: () {
+          AscentHaptics.selectionClick();
+          FocusScope.of(context).unfocus();
+          setState(() {
+            _readMode = !_readMode;
+            if (_readMode) {
+              _filtersOpen = false;
+              _stopSelecting();
+            }
+          });
+        },
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          foregroundColor: t.label,
+          side: BorderSide(
+            color: _readMode ? t.action.withValues(alpha: .75) : t.separator,
+            width: 1.1,
+          ),
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+          minimumSize: const Size(0, 32),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          textStyle: AscentTextStyles.meta.copyWith(
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+          ),
+        ),
+        child: Text(label),
+      ),
+    );
+  }
+
+  /// Collapsed Filter toggle row in normal mode so thoughts get maximum height.
+  Widget _filterToggleRow(PalaceFilter filter, Map<String, String> categories) {
+    final t = context.tokens;
+    final parts = <String>[
+      if (_tab != PalaceTab.today)
+        switch (_tab) {
+          PalaceTab.done => 'Done',
+          PalaceTab.archive => 'Archive',
+          PalaceTab.history => 'History',
+          PalaceTab.today => 'Today',
+        },
+      if (filter.space != null) categories[filter.space] ?? filter.space!,
+    ];
+    final label = parts.isEmpty ? 'Filter' : 'Filter · ${parts.join(' · ')}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s4,
+        AppSpace.s16,
+        AppSpace.s4,
+      ),
+      child: Row(
+        children: [
+          InkWell(
+            key: const ValueKey('palace_filter_toggle'),
+            borderRadius: BorderRadius.circular(999),
+            onTap: () {
+              AscentHaptics.selectionClick();
+              setState(() => _filtersOpen = !_filtersOpen);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: parts.isNotEmpty || _filtersOpen
+                      ? t.action.withValues(alpha: .55)
+                      : t.separator,
+                ),
+              ),
+              child: Text(
+                _filtersOpen ? '$label ▴' : '$label ▾',
+                style: AscentTextStyles.meta.copyWith(
+                  color: parts.isNotEmpty || _filtersOpen
+                      ? t.label
+                      : t.labelSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Pure distraction-free reading surface: zero actions, zero composer,
+  /// zero search, just airy typography grouped by day with All / Today / By date.
+  Widget _buildReadModeView(DateTime now) {
+    final t = context.tokens;
+    final all =
+        (ref.watch(allThoughtsStreamProvider).value ?? const <Thought>[])
+            .where((th) => !th.isArchived)
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final today = dayOf(now);
+    final filtered = switch (_readFilter) {
+      _ReadFilter.all => all,
+      _ReadFilter.today =>
+        all.where((th) => dayOf(th.createdAt) == today).toList(),
+      _ReadFilter.byDate =>
+        all
+            .where((th) => dayOf(th.createdAt) == dayOf(_readDate ?? today))
+            .toList(),
+    };
+    final groups = groupByDay(filtered, now, (th) => th.createdAt);
+
+    return Column(
+      key: const ValueKey('palace_read_mode_view'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.s16,
+            AppSpace.s4,
+            AppSpace.s16,
+            AppSpace.s8,
+          ),
+          child: AscentSegmentedControl<_ReadFilter>(
+            key: const ValueKey('palace_read_filter'),
+            selected: _readFilter,
+            onChanged: (next) async {
+              setState(() => _readFilter = next);
+              if (next == _ReadFilter.byDate) {
+                final picked = await showAscentDatePicker(
+                  context: context,
+                  initialDate: _readDate ?? today,
+                  firstDate: DateTime(2020),
+                  lastDate: today,
+                );
+                if (picked != null && mounted) {
+                  setState(() => _readDate = dayOf(picked));
+                }
+              }
+            },
+            segments: const [
+              AscentSegment(value: _ReadFilter.all, label: 'All'),
+              AscentSegment(value: _ReadFilter.today, label: 'Today'),
+              AscentSegment(value: _ReadFilter.byDate, label: 'By date'),
+            ],
+          ),
+        ),
+        if (_readFilter == _ReadFilter.byDate)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.s16,
+              0,
+              AppSpace.s16,
+              AppSpace.s8,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AscentButton.ghost(
+                label: dayHeading(_readDate ?? today, now),
+                compact: true,
+                onPressed: () async {
+                  final picked = await showAscentDatePicker(
+                    context: context,
+                    initialDate: _readDate ?? today,
+                    firstDate: DateTime(2020),
+                    lastDate: today,
+                  );
+                  if (picked != null && mounted) {
+                    setState(() => _readDate = dayOf(picked));
+                  }
+                },
+              ),
+            ),
+          ),
+        Expanded(
+          child: groups.isEmpty
+              ? const EmptyState(
+                  icon: AppIcons.bubbleChart,
+                  title: 'Nothing to read here',
+                  subtitle: 'Switch to All or pick another date.',
+                )
+              : ListView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpace.s20,
+                    AppSpace.s8,
+                    AppSpace.s20,
+                    24 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  children: [
+                    for (final group in groups) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: AppSpace.s16,
+                          bottom: AppSpace.s8,
+                        ),
+                        child: Text(
+                          group.label.toUpperCase(),
+                          style: AscentTextStyles.eyebrow.copyWith(
+                            color: t.labelSecondary,
+                          ),
+                        ),
+                      ),
+                      for (var i = 0; i < group.thoughts.length; i++) ...[
+                        if (i > 0)
+                          Divider(height: 1, thickness: 1, color: t.separator),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SelectableText(
+                                displayContent(group.thoughts[i].content),
+                                style: AscentTextStyles.body.copyWith(
+                                  color: t.label,
+                                  fontSize: 16,
+                                  height: 1.6,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                DateFormat('h:mm a')
+                                    .format(group.thoughts[i].createdAt)
+                                    .toLowerCase(),
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: t.labelTertiary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
   // Tabs --------------------------------------------------------------------
 
   Widget _tabs() => Padding(
@@ -1630,23 +1833,6 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           key: ValueKey('tab_history'),
         ),
       ],
-    ),
-  );
-
-  Widget _searchField() => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpace.s16,
-      0,
-      AppSpace.s16,
-      AppSpace.s8,
-    ),
-    child: AppTextField(
-      key: const ValueKey('palace_search'),
-      controller: _search,
-      autofocus: true,
-      hintText: 'Search all thoughts',
-      prefixIcon: const Icon(AppIcons.search),
-      onChanged: ref.read(palaceFilterProvider.notifier).setQuery,
     ),
   );
 
@@ -1826,26 +2012,8 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     var visible = <Thought>[];
     Widget? beforeList;
 
-    final searchingAll = _searching && filter.query.trim().isNotEmpty;
-    if (searchingAll) {
-      final async = ref.watch(palaceSearchProvider);
-      loading = async.isLoading && !async.hasValue;
-      error = async.hasError && !async.hasValue ? async.error : null;
-      final results = async.value ?? const <Thought>[];
-      visible = results;
-      entries = _searchGroups(results, now, appearance, categories);
-      empty = EmptyState(
-        icon: AppIcons.searchOff,
-        title: 'No thoughts match “${filter.query.trim()}”',
-        subtitle: filter.space == null
-            ? 'Search looks through Today, Done and Archive.'
-            : 'Try All spaces, or another word.',
-        actionLabel: filter.space == null ? null : 'Search all spaces',
-        onAction: filter.space == null
-            ? null
-            : () => ref.read(palaceFilterProvider.notifier).setSpace(null),
-      );
-    } else {
+    const searchingAll = false;
+    {
       switch (_tab) {
         case PalaceTab.today:
           final todayAsync = ref.watch(palaceTodayProvider);
@@ -1871,7 +2039,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           section('pinned', 'Pinned', content.pinned);
           section('today', 'Today', content.open);
           section('done_today', 'Done today', content.doneToday);
-          section('archived_today', 'Archived today', content.archivedToday);
+          // Archived thoughts move immediately to Archive (23 Dec 2026).
           // Earlier thoughts come after today's, grouped by day. They start
           // open when today is quiet, so the wall never looks empty while
           // older thoughts hide behind a count.
@@ -2106,9 +2274,14 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     }
 
     return PopScope(
-      canPop: !_selecting,
+      canPop: !_selecting && !_readMode,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _selecting) _stopSelecting();
+        if (didPop) return;
+        if (_readMode) {
+          setState(() => _readMode = false);
+        } else if (_selecting) {
+          _stopSelecting();
+        }
       },
       // One backdrop behind the title and the board, so the large
       // title never sits on a different colour band.
@@ -2116,7 +2289,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         child: AscentScaffold(
           backgroundColor: Colors.transparent,
           title: _selecting ? '${_selected.length} selected' : 'Mindspace',
-          largeTitle: true,
+          largeTitle: !_readMode,
           showBackButton: false,
           subtitle: _selecting ? 'Tap cards to add or remove' : null,
           showFeatureHelp: false,
@@ -2127,7 +2300,9 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                   onPressed: _stopSelecting,
                 )
               : null,
-          onBack: _selecting ? _stopSelecting : null,
+          onBack: _selecting
+              ? _stopSelecting
+              : (_readMode ? () => setState(() => _readMode = false) : null),
           actions: _selecting
               ? [
                   AscentButton.ghost(
@@ -2145,23 +2320,10 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                     }),
                   ),
                 ]
+              : _readMode
+              ? [_readModeButton(), const SizedBox(width: AppSpace.s8)]
               : [
-                  const CaptureButton.nav(),
-                  IconButton(
-                    key: const ValueKey('palace_search_toggle'),
-                    tooltip: _searching ? 'Close search' : 'Search',
-                    icon: Icon(
-                      _searching ? AppIcons.searchOff : AppIcons.search,
-                      color: g.ink,
-                    ),
-                    onPressed: () {
-                      setState(() => _searching = !_searching);
-                      if (!_searching) {
-                        _search.clear();
-                        ref.read(palaceFilterProvider.notifier).setQuery('');
-                      }
-                    },
-                  ),
+                  _readModeButton(),
                   IconButton(
                     key: const ValueKey('board_settings'),
                     tooltip: 'Settings',
@@ -2169,33 +2331,39 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                     onPressed: _settings,
                   ),
                 ],
-          body: Stack(
-            children: [
-              Positioned.fill(
-                child: Column(
+          body: _readMode
+              ? _buildReadModeView(now)
+              : Stack(
                   children: [
-                    if (!_selecting && !searchingAll) _tabs(),
-                    if (_searching && !_selecting) _searchField(),
-                    if (chips != null && !_selecting && !keyboardOpen) ...[
-                      chips,
-                      const SizedBox(height: AppSpace.s4),
-                    ],
-                    Expanded(child: list()),
+                    Positioned.fill(
+                      child: Column(
+                        children: [
+                          if (!_selecting) _filterToggleRow(filter, categories),
+                          if (!_selecting && _filtersOpen) ...[
+                            _tabs(),
+                            if (chips != null && !keyboardOpen) ...[
+                              chips,
+                              const SizedBox(height: AppSpace.s4),
+                            ],
+                          ],
+                          Expanded(child: list()),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _dragging != null
+                          ? _dropDock(categories, _dragging!)
+                          : _selecting
+                          ? _selectionBar()
+                          : (showComposer
+                                ? _composer()
+                                : const SizedBox.shrink()),
+                    ),
                   ],
                 ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: _dragging != null
-                    ? _dropDock(categories, _dragging!)
-                    : _selecting
-                    ? _selectionBar()
-                    : (showComposer ? _composer() : const SizedBox.shrink()),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -2205,8 +2373,13 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 /// The lifted card under the finger: same width, slightly larger, softly
 /// shadowed so it reads as picked up.
 class _DragFeedback extends StatelessWidget {
-  const _DragFeedback({required this.width, required this.child});
+  const _DragFeedback({
+    required this.width,
+    required this.borderRadius,
+    required this.child,
+  });
   final double width;
+  final BorderRadius borderRadius;
   final Widget child;
 
   @override
@@ -2218,14 +2391,16 @@ class _DragFeedback extends StatelessWidget {
         type: MaterialType.transparency,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: context.glass.shadow,
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            borderRadius: borderRadius,
+            boxShadow: Theme.of(context).brightness == Brightness.dark
+                ? const []
+                : [
+                    BoxShadow(
+                      color: context.glass.shadow,
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
           ),
           child: child,
         ),

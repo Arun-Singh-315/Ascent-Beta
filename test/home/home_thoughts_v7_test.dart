@@ -72,25 +72,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   }
 
-  testWidgets('your thoughts on the right, replies from real links', (
-    tester,
-  ) async {
-    await pump(tester, [
-      _t(1, 'A slow Sunday', category: 'ideas', minsAgo: 5),
-      _t(2, 'Just a note'),
-    ]);
-    expect(find.textContaining('Thoughts'), findsOneWidget);
-    // Headers carry no counts (the user's call, Dec 2026).
-    expect(find.textContaining('2 today'), findsNothing);
-    expect(find.byKey(const ValueKey('home_thought_1')), findsOneWidget);
-    expect(
-      find.textContaining('Kept in Ideas', findRichText: true),
-      findsOneWidget,
-    );
-    // A plain note gets no made-up reply.
-    expect(find.textContaining('Just a note'), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_mind_field')), findsOneWidget);
-  });
+  testWidgets(
+    'compact 2-line preview shows latest thoughts without auto-reply clutter',
+    (tester) async {
+      await pump(tester, [
+        _t(1, 'A slow Sunday', category: 'ideas', minsAgo: 5),
+        _t(2, 'Just a note'),
+      ]);
+      expect(find.textContaining('Thoughts'), findsOneWidget);
+      // Headers carry no counts (the user's call, Dec 2026).
+      expect(find.textContaining('2 today'), findsNothing);
+      expect(find.byKey(const ValueKey('home_thought_1')), findsOneWidget);
+      expect(find.textContaining('A slow Sunday'), findsOneWidget);
+      expect(find.textContaining('Just a note'), findsOneWidget);
+      expect(find.textContaining('Kept in Ideas'), findsNothing);
+      expect(find.byKey(const ValueKey('home_mind_field')), findsOneWidget);
+    },
+  );
 
   testWidgets('empty explains what the section is for', (tester) async {
     await pump(tester, const [], dark: true);

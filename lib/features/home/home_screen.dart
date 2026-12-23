@@ -300,6 +300,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       backgroundColor: c.bg,
       extendBody: true,
       body: SafeArea(
+        top: false,
         child: AscentBackdrop(
           tone: BackdropTone.homeWhite,
           child: Stack(
@@ -365,46 +366,37 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                           ahead: _ahead,
                           slivers: [
                             SliverToBoxAdapter(
-                              // Hello, now and rings, your apps.
-                              child: Padding(
+                              // Full-width obsidian header, then shortcuts strip.
+                              child: Column(
                                 key: _headerKey,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpace.s16,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    // Room for the live pill above the card.
-                                    SizedBox(
-                                      height:
-                                          MediaQuery.paddingOf(context).top +
-                                          44,
-                                    ),
-                                    // One card from the top: the hello, what
-                                    // to do now, then the day in numbers.
-                                    HomeTopCardMotion(
-                                      offset: _headerOffset,
-                                      child: TourTarget(
-                                        id: 'home_summary',
-                                        child: HomeNowPanel(
-                                          header: HomeMasthead(
-                                            name: profile?.name ?? '',
-                                          ),
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  HomeTopCardMotion(
+                                    offset: _headerOffset,
+                                    child: TourTarget(
+                                      id: 'home_summary',
+                                      child: HomeNowPanel(
+                                        header: HomeMasthead(
+                                          name: profile?.name ?? '',
                                         ),
                                       ),
                                     ),
-                                    // Your features, small, in one strip.
-                                    if (shown.contains('apps')) ...[
-                                      const SizedBox(height: AppSpace.s12),
-                                      const HomeSectionMenu(
+                                  ),
+                                  // Your features, compact strip with live badges.
+                                  if (shown.contains('apps')) ...[
+                                    const SizedBox(height: AppSpace.s12),
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: AppSpace.s16,
+                                      ),
+                                      child: HomeSectionMenu(
                                         id: 'apps',
                                         child: HomeAppRow(),
                                       ),
-                                    ],
-                                    const SizedBox(height: AppSpace.s16),
+                                    ),
                                   ],
-                                ),
+                                  const SizedBox(height: AppSpace.s16),
+                                ],
                               ),
                             ),
                             // Each section paints on its own layer (the
@@ -507,13 +499,13 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                   },
                 ),
               ),
-              // The live pill: next thing's countdown or a running timer.
+              // The live pill: shown cleanly below status bar inset when active.
               if (profileAsync.value != null)
-                const Positioned(
-                  top: 8,
+                Positioned(
+                  top: MediaQuery.paddingOf(context).top + 10,
                   left: 0,
                   right: 0,
-                  child: Center(child: HomeLivePill()),
+                  child: const Center(child: HomeLivePill()),
                 ),
             ],
           ),

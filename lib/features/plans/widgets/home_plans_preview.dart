@@ -8,7 +8,8 @@ import '../../../core/services/plan_collection_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_chip.dart';
-import '../../../shared/widgets/section_card.dart';
+import '../../../shared/widgets/ascent_button.dart';
+import '../../../shared/widgets/ascent_card.dart';
 import '../planning_providers.dart';
 import 'plan_collection_detail.dart';
 import 'plan_collection_editor.dart';
@@ -95,134 +96,153 @@ class _HomePlansPreviewState extends ConsumerState<HomePlansPreview> {
   Widget build(BuildContext context) {
     final c = context.c;
 
-    final content = ref.watch(planCollectionsProvider).when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, _) => TextButton.icon(
-        onPressed: () => ref.invalidate(planCollectionsProvider),
-        icon: const Icon(AppIcons.refresh, size: 16),
-        label: const Text('Retry plans'),
-      ),
-      data: (all) {
-        final plans = all.where((p) => p.status == 'active').toList();
-        if (plans.isEmpty) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 1. Solid empty state container
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-                decoration: BoxDecoration(
-                  color: c.surfaceAlt,
-                  borderRadius: BorderRadius.circular(Rd.card),
-                  border: Border.all(color: c.border),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      AppIcons.calendarMonth,
-                      size: 32,
-                      color: c.textSecondary,
+    final content = ref
+        .watch(planCollectionsProvider)
+        .when(
+          loading: () => const SizedBox.shrink(),
+          error: (_, _) => TextButton.icon(
+            onPressed: () => ref.invalidate(planCollectionsProvider),
+            icon: const Icon(AppIcons.refresh, size: 16),
+            label: const Text('Retry plans'),
+          ),
+          data: (all) {
+            final plans = all.where((p) => p.status == 'active').toList();
+            if (plans.isEmpty) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Solid empty state container
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 24,
+                      horizontal: 20,
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'No Recurring Plans Yet',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: c.textPrimary,
-                      ),
-                      textAlign: TextAlign.center,
+                    decoration: BoxDecoration(
+                      color: c.surfaceAlt,
+                      borderRadius: BorderRadius.circular(Rd.card),
+                      border: Border.all(color: c.border),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Design routines, weekly rhythms, and habits that organize your days automatically.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: c.textSecondary,
-                        height: 1.4,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: c.accent, // primary clay
-                        foregroundColor: c.onAccent,
-                        elevation: 2,
-                        shadowColor: const Color(0x0A5C4A3E),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(Rd.chip),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          AppIcons.calendarMonth,
+                          size: 32,
+                          color: c.textSecondary,
                         ),
-                        minimumSize: const Size(140, 44),
-                      ),
-                      onPressed: () => showPlanCollectionEditor(context),
-                      icon: const Icon(AppIcons.add, size: 18),
-                      label: const Text('Create a plan'),
+                        const SizedBox(height: 12),
+                        Text(
+                          'No Recurring Plans Yet',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Design routines, weekly rhythms, and habits that organize your days automatically.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: c.textSecondary,
+                            height: 1.4,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        AscentButton.primary(
+                          label: 'Create a plan',
+                          icon: AppIcons.add,
+                          onPressed: () => showPlanCollectionEditor(context),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
+                  ),
+                  const SizedBox(height: 14),
 
-              // 2. Quick start row of two AppChips below
-              _buildQuickStartChips(c),
-            ],
-          );
-        }
+                  // 2. Quick start row of two AppChips below
+                  _buildQuickStartChips(c),
+                ],
+              );
+            }
 
-        final filtered = _selectedFilter == _PlanFilter.all
-            ? plans
-            : plans.where((p) => _classify(p) == _selectedFilter).toList();
+            final filtered = _selectedFilter == _PlanFilter.all
+                ? plans
+                : plans.where((p) => _classify(p) == _selectedFilter).toList();
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Filter row if multiple plans
-            if (plans.length > 1) ...[
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: [
-                    for (final filter in _PlanFilter.values) ...[
-                      AppChip(
-                        label: filter.label,
-                        isSelected: _selectedFilter == filter,
-                        onTap: () => setState(() => _selectedFilter = filter),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Filter row if multiple plans
+                if (plans.length > 1) ...[
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        for (final filter in _PlanFilter.values) ...[
+                          AppChip(
+                            label: filter.label,
+                            isSelected: _selectedFilter == filter,
+                            onTap: () =>
+                                setState(() => _selectedFilter = filter),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
 
-            // Plan rows
-            for (final p in filtered.take(_visibleLimit))
-              _PlanRow(
-                plan: p,
-                kind: _classify(p),
-                onTap: () => showPlanCollectionDetail(context, p.id),
-                onLongPress: () => showPlanActionMenu(context, p),
-              ),
+                // Plan rows
+                for (final p in filtered.take(_visibleLimit))
+                  _PlanRow(
+                    plan: p,
+                    kind: _classify(p),
+                    onTap: () => showPlanCollectionDetail(context, p.id),
+                    onLongPress: () => showPlanActionMenu(context, p),
+                  ),
 
-            const SizedBox(height: 14),
-            _buildQuickStartChips(c),
-          ],
+                const SizedBox(height: 14),
+                _buildQuickStartChips(c),
+              ],
+            );
+          },
         );
-      },
-    );
 
     if (!widget.standalone) return content;
 
-    return SectionCard(
+    return AscentCard(
       key: const ValueKey('home_plans_big_card'),
-      icon: AppIcons.eventRepeat,
-      title: 'Plans & Routines',
-      onOpen: () => context.push('/plans'),
-      child: content,
+      onTap: () => context.push('/plans'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(AppIcons.eventRepeat, size: 18, color: c.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Plans & Routines',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
+                  ),
+                ),
+              ),
+              Icon(AppIcons.chevronRight, size: 22, color: c.textSecondary),
+            ],
+          ),
+          const SizedBox(height: 14),
+          content,
+        ],
+      ),
     );
   }
 

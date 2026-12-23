@@ -1799,23 +1799,21 @@ class _ConversationMessageBubbleState
                                 spacing: 8,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  FilledButton.icon(
+                                  AscentButton.primary(
+                                    label:
+                                        msg.actionType?.endsWith('.delete') ==
+                                            true
+                                        ? 'Delete'
+                                        : 'Save',
+                                    icon:
+                                        msg.actionType?.endsWith('.delete') ==
+                                            true
+                                        ? AppIcons.deleteOutline
+                                        : AppIcons.check,
+                                    compact: true,
                                     onPressed: busy
                                         ? null
                                         : () => onReview(true),
-                                    icon: Icon(
-                                      msg.actionType?.endsWith('.delete') ==
-                                              true
-                                          ? AppIcons.deleteOutline
-                                          : AppIcons.check,
-                                      size: 16,
-                                    ),
-                                    label: Text(
-                                      msg.actionType?.endsWith('.delete') ==
-                                              true
-                                          ? 'Delete'
-                                          : 'Save',
-                                    ),
                                   ),
                                   if (msg.actionType?.endsWith('.create') ==
                                           true ||

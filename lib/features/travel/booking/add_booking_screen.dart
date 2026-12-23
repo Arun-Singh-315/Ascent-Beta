@@ -555,27 +555,60 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
 
   Widget _handOver(BuildContext context) {
     final white = AscentTextStyles.row.copyWith(color: TravelPalette.onPhoto);
-    Widget small(IconData icon, String label, VoidCallback onTap, Key key) =>
-        Expanded(
-          child: PhotoGlass(
-            key: key,
-            onTap: onTap,
-            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+    Widget choice({
+      required Key key,
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required VoidCallback onTap,
+      bool dashed = false,
+    }) => PhotoGlass(
+      key: key,
+      dashed: dashed,
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: TravelPalette.onPhoto.withValues(alpha: .35),
+              ),
+            ),
+            child: Icon(icon, color: TravelPalette.onPhoto, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, color: TravelPalette.onPhoto, size: 25),
-                const SizedBox(height: 6),
                 Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: AscentTextStyles.button.copyWith(
-                    color: TravelPalette.onPhoto,
+                  title,
+                  style: travelStrong(
+                    context,
+                  ).copyWith(color: TravelPalette.onPhoto),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: TravelPalette.onPhoto.withValues(alpha: .82),
                   ),
                 ),
               ],
             ),
           ),
-        );
+          Icon(
+            AppIcons.chevronRight,
+            color: TravelPalette.onPhoto.withValues(alpha: .7),
+            size: 20,
+          ),
+        ],
+      ),
+    );
     return Scaffold(
       backgroundColor: TravelPalette.dark.page,
       body: Stack(
@@ -630,91 +663,84 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
                             Semantics(
                               header: true,
                               child: Text(
-                                'Already booked? Hand me the tickets',
+                                'Add a ticket',
                                 style: travelTitle(
                                   context,
                                   color: TravelPalette.onPhoto,
                                 ).copyWith(fontSize: 32),
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             Text(
-                              'Trains, flights, buses, hotels. All at once is fine.',
+                              'Train, flight, bus, hotel or event. Everything is read on this phone.',
                               style: white,
                             ),
-                            const SizedBox(height: 16),
-                            PhotoGlass(
-                              key: const ValueKey('ticket_pick'),
-                              dashed: true,
-                              onTap: _pick,
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 22,
-                                horizontal: 16,
-                              ),
-                              child: Column(
-                                children: [
-                                  const Icon(
-                                    AppIcons.filePdf,
-                                    color: TravelPalette.onPhoto,
-                                    size: 32,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Choose photos or PDFs',
-                                    textAlign: TextAlign.center,
-                                    style: AscentTextStyles.label.copyWith(
-                                      color: TravelPalette.onPhoto,
-                                      fontSize: 18,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Screenshots work too',
-                                    textAlign: TextAlign.center,
-                                    style: AscentTextStyles.meta.copyWith(
-                                      color: TravelPalette.onPhoto,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            const SizedBox(height: 18),
+                            choice(
+                              key: const ValueKey('ticket_paste'),
+                              icon: AppIcons.chatText,
+                              title: 'Paste SMS / PNR text',
+                              subtitle:
+                                  'Copy a booking message & tap to auto-fill',
+                              onTap: _paste,
                             ),
                             const SizedBox(height: 10),
+                            choice(
+                              key: const ValueKey('ticket_pick'),
+                              icon: AppIcons.filePdf,
+                              title: 'Upload PDF or Screenshot',
+                              subtitle:
+                                  'Password PDFs & multiple tickets supported',
+                              dashed: true,
+                              onTap: _pick,
+                            ),
+                            const SizedBox(height: 10),
+                            choice(
+                              key: const ValueKey('ticket_type'),
+                              icon: AppIcons.edit,
+                              title: 'Fill details manually',
+                              subtitle: 'Type one line or fill the short form',
+                              onTap: _type,
+                            ),
+                            const SizedBox(height: 12),
                             Row(
                               children: [
-                                small(
-                                  AppIcons.cameraAlt,
-                                  'Take photo',
-                                  _photo,
-                                  const ValueKey('ticket_camera'),
-                                ),
-                                const SizedBox(width: 10),
-                                small(
-                                  AppIcons.chatText,
-                                  'Paste SMS',
-                                  _paste,
-                                  const ValueKey('ticket_paste'),
-                                ),
-                                const SizedBox(width: 10),
-                                small(
-                                  AppIcons.edit,
-                                  'Type it',
-                                  _type,
-                                  const ValueKey('ticket_type'),
+                                Expanded(
+                                  child: PhotoGlass(
+                                    key: const ValueKey('ticket_camera'),
+                                    onTap: _photo,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                      horizontal: 12,
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(
+                                          AppIcons.cameraAlt,
+                                          color: TravelPalette.onPhoto,
+                                          size: 18,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            'Take photo of ticket',
+                                            textAlign: TextAlign.center,
+                                            style: AscentTextStyles.button
+                                                .copyWith(
+                                                  color: TravelPalette.onPhoto,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 10),
                             const _SmsSwitch(),
-                            const SizedBox(height: 14),
-                            Text(
-                              'Fastest: press Share in WhatsApp, Gmail or your '
-                              'booking app and pick Ascent. Everything is read '
-                              'on this phone.',
-                              textAlign: TextAlign.center,
-                              style: AscentTextStyles.meta.copyWith(
-                                color: TravelPalette.onPhoto,
-                              ),
-                            ),
                           ],
                         ),
                       ),

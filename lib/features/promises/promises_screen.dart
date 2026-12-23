@@ -10,10 +10,10 @@ import '../../core/promises/promise_providers.dart';
 import '../../core/promises/promise_service.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
+import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/glass_card.dart';
 import 'promise_copy.dart';
 import 'promise_sheet.dart';
 import 'widgets/promise_hero.dart';
@@ -93,7 +93,7 @@ class PromisesScreen extends ConsumerWidget {
                 for (final p in active)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpace.s16),
-                    child: GlassCard(
+                    child: AscentCard(
                       key: ValueKey('promise_card_${p.id}'),
                       padding: const EdgeInsets.all(AppSpace.s20),
                       child: PromiseHero(view: p),
@@ -102,7 +102,7 @@ class PromisesScreen extends ConsumerWidget {
                 if (active.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpace.s16),
-                    child: GlassCard(
+                    child: AscentCard(
                       child: Row(
                         children: [
                           Expanded(
@@ -129,7 +129,7 @@ class PromisesScreen extends ConsumerWidget {
                     style: AscentTextStyles.homeTitle.copyWith(color: g.ink),
                   ),
                   const SizedBox(height: AppSpace.s8),
-                  GlassCard(
+                  AscentCard(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpace.s16,
                       vertical: AppSpace.s4,
@@ -361,7 +361,7 @@ class _CompactList extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpace.s8),
           Expanded(
-            child: GlassCard(
+            child: AscentCard(
               key: const ValueKey('promises_list_card'),
               padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
               child: ScrollCard(

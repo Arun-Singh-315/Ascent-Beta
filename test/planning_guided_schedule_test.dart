@@ -136,7 +136,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Use these times'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(FilledButton, 'Save plan'));
+      await t.tap(find.text('Save plan'));
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 200)),
       );
@@ -286,7 +286,7 @@ void main() {
         .last;
     second.controller!.text = 'Practise RAG';
     await t.pump();
-    await t.tap(find.widgetWithText(FilledButton, 'Save plan'));
+    await t.tap(find.text('Save plan'));
     await t.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );

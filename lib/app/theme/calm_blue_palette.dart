@@ -53,8 +53,17 @@ abstract final class CalmBluePalette {
   static const darkLabelSecondary = Color(0xFFA6B3C6);
   static const darkLabelTertiary = Color(0xFF8796AD);
   static const darkAction = Color(0xFFA9C3E8);
-  static const darkActionFill = Color(0xFF3C5F96);
-  static const darkActionPressed = Color(0xFF334F7E);
+  static const darkActionFill = Color(0xFF2C4A76);
+  static const darkActionPressed = Color(0xFF243E63);
+  static const darkOnAction = Color(0xFFE4ECF7);
+  // Dark-mode bordered-transparent button tokens (Arun, 23 Dec 2026):
+  // zero blue-blending into dark cards and zero glow.
+  static const darkBtnPrimaryEdge = Color(0xFF5D86BA);
+  static const darkBtnPrimaryInk = Color(0xFFDCE7F5);
+  static const darkBtnSecondaryEdge = Color(0xFF394960);
+  static const darkBtnSecondaryInk = Color(0xFFB8C7DB);
+  static const darkBtnDangerEdge = Color(0xFF7A4342);
+  static const darkBtnDangerInk = Color(0xFFEC9087);
   static const darkActionTint = Color(0xFF14213A);
   static const darkActionTintInk = Color(0xFFA9C3E8);
   static const darkSuccess = Color(0xFF6CCB98);
@@ -332,6 +341,14 @@ abstract final class CalmBluePalette {
   static const homeTopNightTop = Color(0xFF1B2D4D);
   static const homeTopNightBottom = Color(0xFF121E35);
   static const homeTopNightEdge = Color(0xFF2A3F63);
+  // Full-width obsidian slate Home header (23 Dec 2026: calm dark anchor,
+  // zero loud blue).
+  static const headerObsidianLightTop = Color(0xFF141D2B);
+  static const headerObsidianLightBottom = Color(0xFF1E2B3E);
+  static const headerObsidianDarkTop = Color(0xFF141922);
+  static const headerObsidianDarkBottom = Color(0xFF1B2330);
+  static const headerObsidianEdge = Color(0xFF2B3442);
+
   // Text on the blue card: blue-tinted whites (≥ 4.5:1 on both blues).
   static const onTopLabelSecondary = Color(0xFFDCE5F3);
   static const onTopLabelTertiary = Color(0xFFCCD8EE);

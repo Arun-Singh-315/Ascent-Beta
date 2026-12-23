@@ -18,7 +18,9 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_dialog.dart';
+import '../../shared/widgets/ascent_pinned_footer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/scroll_edge_fade.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/ascent_switch_row.dart';
 import 'cloud_backup_section.dart';
@@ -231,139 +233,32 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       title: 'Backup & restore',
       subtitle: 'A copy of everything you have added',
       showBackButton: true,
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        physics: const BouncingScrollPhysics(),
+      body: Column(
         children: [
-          section(key: const ValueKey('backup_status'), [
-            Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: (stale ? g.warningInk : g.successInk).withValues(
-                        alpha: .6,
-                      ),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: Icon(
-                    stale
-                        ? AppIcons.cloudOff
-                        : AppIcons.verifiedUser,
-                    color: stale ? g.warningInk : g.successInk,
-                  ),
-                ),
-                const SizedBox(width: AppSpace.s12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        last == null ? 'Not backed up yet' : 'Last backup',
-                        style: AscentTextStyles.caption.copyWith(
-                          color: g.inkSecondary,
-                        ),
-                      ),
-                      Text(
-                        last == null
-                            ? 'Make your first backup'
-                            : humanWhen(last),
-                        style: AscentTextStyles.homeTitle.copyWith(
-                          color: g.ink,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.s12),
-            Text(
-              'Includes Things, Mind, Medicine, Money, Vault and your settings. '
-              'Keep a copy off the phone, like in Google Drive, so a lost or '
-              'reset phone does not lose it.',
-              style: AscentTextStyles.bodyMedium.copyWith(
-                color: g.inkSecondary,
-              ),
-            ),
-            const SizedBox(height: AppSpace.s12),
-            AscentSwitchRow(
-              key: const ValueKey('backup_protect'),
-              title: 'Protect with a password',
-              helper:
-                  'Recommended when you share the file. You need it to '
-                  'restore.',
-              value: _protect,
-              onChanged: (v) => setState(() => _protect = v),
-            ),
-            if (_protect) ...[
-              const SizedBox(height: AppSpace.s8),
-              AppTextField(
-                key: const ValueKey('backup_password'),
-                controller: _password,
-                obscureText: true,
-                hintText: 'Backup password',
-              ),
-            ],
-            const SizedBox(height: AppSpace.s16),
-            AscentButton.primary(
-              key: const ValueKey('backup_now'),
-              label: 'Back up now',
-              icon: AppIcons.backup,
-              expanded: true,
-              loading: _busy,
-              onPressed: _busy ? null : _backUpNow,
-            ),
-          ]),
-          const SizedBox(height: AppSpace.s16),
-          section([
-            AscentSwitchRow(
-              key: const ValueKey('backup_auto'),
-              title: 'Back up every day',
-              helper:
-                  'Keeps the last ${BackupService.keepAuto} on this '
-                  'phone.',
-              value: service.autoEnabled,
-              onChanged: (v) async {
-                await service.setAutoEnabled(v);
-                if (mounted) setState(() {});
-              },
-            ),
-          ]),
-          const SizedBox(height: AppSpace.s16),
-          CloudBackupSection(onRestore: _restore),
-          const SizedBox(height: AppSpace.s24),
-          Text(
-            'On this phone',
-            style: AscentTextStyles.homeTitle.copyWith(color: g.ink),
-          ),
-          const SizedBox(height: AppSpace.s8),
-          if (backups.isEmpty)
-            Text(
-              'No backups here yet. Back up now to make one.',
-              style: AscentTextStyles.bodyMedium.copyWith(color: g.inkMuted),
-            )
-          else
-            section([
-              for (var i = 0; i < backups.length; i++) ...[
-                if (i > 0) Divider(height: 1, color: g.line),
-                InkWell(
-                  key: ValueKey('backup_row_$i'),
-                  onTap: _busy ? null : () => _actions(backups[i]),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 56),
-                    child: Row(
+          Expanded(
+            child: ScrollEdgeFade(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                physics: const BouncingScrollPhysics(),
+                children: [
+                  section(key: const ValueKey('backup_status'), [
+                    Row(
                       children: [
-                        Icon(
-                          backups[i].encrypted
-                              ? AppIcons.lockOutline
-                              : AppIcons.description,
-                          size: 20,
-                          color: g.inkSecondary,
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: (stale ? g.warningInk : g.successInk)
+                                  .withValues(alpha: .6),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Icon(
+                            stale ? AppIcons.cloudOff : AppIcons.verifiedUser,
+                            color: stale ? g.warningInk : g.successInk,
+                          ),
                         ),
                         const SizedBox(width: AppSpace.s12),
                         Expanded(
@@ -371,41 +266,157 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                humanDay(backups[i].createdAt),
-                                style: AscentTextStyles.listRowTitle.copyWith(
-                                  color: g.ink,
+                                last == null
+                                    ? 'Not backed up yet'
+                                    : 'Last backup',
+                                style: AscentTextStyles.caption.copyWith(
+                                  color: g.inkSecondary,
                                 ),
                               ),
                               Text(
-                                [
-                                  humanWhen(
-                                    backups[i].createdAt,
-                                  ).split(' at ').last,
-                                  '${(backups[i].bytes / (1024 * 1024)).toStringAsFixed(1)} MB',
-                                  if (backups[i].auto) 'Daily',
-                                  if (backups[i].encrypted) 'Protected',
-                                ].join(' · '),
-                                style: AscentTextStyles.caption.copyWith(
-                                  color: g.inkMuted,
+                                last == null
+                                    ? 'Make your first backup'
+                                    : humanWhen(last),
+                                style: AscentTextStyles.homeTitle.copyWith(
+                                  color: g.ink,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        Icon(AppIcons.moreHoriz, color: g.inkMuted),
                       ],
                     ),
+                    const SizedBox(height: AppSpace.s12),
+                    Text(
+                      'Includes Things, Mind, Medicine, Money, Vault and your settings. '
+                      'Keep a copy off the phone, like in Google Drive, so a lost or '
+                      'reset phone does not lose it.',
+                      style: AscentTextStyles.bodyMedium.copyWith(
+                        color: g.inkSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.s12),
+                    AscentSwitchRow(
+                      key: const ValueKey('backup_protect'),
+                      title: 'Protect with a password',
+                      helper:
+                          'Recommended when you share the file. You need it to '
+                          'restore.',
+                      value: _protect,
+                      onChanged: (v) => setState(() => _protect = v),
+                    ),
+                    if (_protect) ...[
+                      const SizedBox(height: AppSpace.s8),
+                      AppTextField(
+                        key: const ValueKey('backup_password'),
+                        controller: _password,
+                        obscureText: true,
+                        hintText: 'Backup password',
+                      ),
+                    ],
+                  ]),
+                  const SizedBox(height: AppSpace.s16),
+                  section([
+                    AscentSwitchRow(
+                      key: const ValueKey('backup_auto'),
+                      title: 'Back up every day',
+                      helper:
+                          'Keeps the last ${BackupService.keepAuto} on this '
+                          'phone.',
+                      value: service.autoEnabled,
+                      onChanged: (v) async {
+                        await service.setAutoEnabled(v);
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                  ]),
+                  const SizedBox(height: AppSpace.s16),
+                  CloudBackupSection(onRestore: _restore),
+                  const SizedBox(height: AppSpace.s24),
+                  Text(
+                    'On this phone',
+                    style: AscentTextStyles.homeTitle.copyWith(color: g.ink),
                   ),
-                ),
-              ],
-            ]),
-          const SizedBox(height: AppSpace.s20),
-          AscentButton.secondary(
-            key: const ValueKey('backup_restore_file'),
-            label: 'Restore from a file',
-            icon: AppIcons.settingsBackupRestore,
-            expanded: true,
-            onPressed: _busy ? null : _pickAndRestore,
+                  const SizedBox(height: AppSpace.s8),
+                  if (backups.isEmpty)
+                    Text(
+                      'No backups here yet. Back up now to make one.',
+                      style: AscentTextStyles.bodyMedium.copyWith(
+                        color: g.inkMuted,
+                      ),
+                    )
+                  else
+                    section([
+                      for (var i = 0; i < backups.length; i++) ...[
+                        if (i > 0) Divider(height: 1, color: g.line),
+                        InkWell(
+                          key: ValueKey('backup_row_$i'),
+                          onTap: _busy ? null : () => _actions(backups[i]),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 56),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  backups[i].encrypted
+                                      ? AppIcons.lockOutline
+                                      : AppIcons.description,
+                                  size: 20,
+                                  color: g.inkSecondary,
+                                ),
+                                const SizedBox(width: AppSpace.s12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        humanDay(backups[i].createdAt),
+                                        style: AscentTextStyles.listRowTitle
+                                            .copyWith(color: g.ink),
+                                      ),
+                                      Text(
+                                        [
+                                          humanWhen(
+                                            backups[i].createdAt,
+                                          ).split(' at ').last,
+                                          '${(backups[i].bytes / (1024 * 1024)).toStringAsFixed(1)} MB',
+                                          if (backups[i].auto) 'Daily',
+                                          if (backups[i].encrypted) 'Protected',
+                                        ].join(' · '),
+                                        style: AscentTextStyles.caption
+                                            .copyWith(color: g.inkMuted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(AppIcons.moreHoriz, color: g.inkMuted),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ]),
+                  const SizedBox(height: AppSpace.s20),
+                  AscentButton.secondary(
+                    key: const ValueKey('backup_restore_file'),
+                    label: 'Restore from a file',
+                    icon: AppIcons.settingsBackupRestore,
+                    expanded: true,
+                    onPressed: _busy ? null : _pickAndRestore,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AscentPinnedFooter(
+            child: AscentButton.primary(
+              key: const ValueKey('backup_now'),
+              label: 'Back up now',
+              icon: AppIcons.backup,
+              expanded: true,
+              loading: _busy,
+              onPressed: _busy ? null : _backUpNow,
+            ),
           ),
         ],
       ),

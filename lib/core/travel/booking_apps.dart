@@ -21,7 +21,7 @@ class BookingApp {
   final bool filled;
 }
 
-enum BookFor { train, fly, bus, cab, stay }
+enum BookFor { train, fly, bus, cab, stay, events }
 
 String _iso(DateTime d) =>
     '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
@@ -179,6 +179,30 @@ List<BookingApp> bookingApps(
             u('www.goibibo.com', '/hotels/'),
             package: 'com.goibibo',
           ),
+      ];
+    case BookFor.events:
+      final slug = place
+          .trim()
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+          .replaceAll(RegExp(r'^-+|-+$'), '');
+      return [
+        if (india)
+          BookingApp(
+            'BookMyShow',
+            u(
+              'in.bookmyshow.com',
+              slug.isEmpty ? '/explore/events' : '/explore/events-$slug',
+            ),
+            package: 'com.bt.bms',
+            filled: slug.isNotEmpty,
+            note: 'Events, shows, comedy & activities',
+          ),
+        BookingApp(
+          'Google Things to do',
+          u('www.google.com', '/travel/things-to-do', {'dest': place}),
+          filled: place.trim().isNotEmpty,
+        ),
       ];
   }
 }

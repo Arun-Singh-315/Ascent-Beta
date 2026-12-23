@@ -15,6 +15,7 @@ class AscentSpotlight extends StatefulWidget {
     required this.child,
     this.onDone,
     this.radius = 14,
+    this.borderRadius,
   });
 
   final bool on;
@@ -24,6 +25,10 @@ class AscentSpotlight extends StatefulWidget {
   /// light it again when its row is rebuilt.
   final VoidCallback? onDone;
   final double radius;
+
+  /// Optional exact corner shape (e.g. asymmetric chat-bubble corners) so the
+  /// highlight hugs the card contour seamlessly with zero corner mismatch.
+  final BorderRadiusGeometry? borderRadius;
 
   /// Walks a lazily built list from the top until [found] (the row has been
   /// built), so a far item can be lit. The row then centres itself.
@@ -112,6 +117,10 @@ class _AscentSpotlightState extends State<AscentSpotlight>
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final resolvedRadius =
+        (widget.borderRadius ?? BorderRadius.circular(widget.radius)).resolve(
+          Directionality.of(context),
+        );
     return AnimatedBuilder(
       animation: _glow,
       builder: (_, child) => DecoratedBox(
@@ -119,14 +128,15 @@ class _AscentSpotlightState extends State<AscentSpotlight>
         // The selection tint behind the row, so its words stay crisp.
         decoration: BoxDecoration(
           color: t.actionTint.withValues(alpha: _glow.value),
-          borderRadius: BorderRadius.circular(widget.radius),
+          borderRadius: resolvedRadius,
         ),
         child: DecoratedBox(
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(widget.radius),
+            borderRadius: resolvedRadius,
             border: Border.all(
-              color: t.action.withValues(alpha: .6 * _glow.value),
+              color: t.action.withValues(alpha: .65 * _glow.value),
+              width: 1.5,
             ),
           ),
           child: child,

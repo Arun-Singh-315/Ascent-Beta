@@ -64,11 +64,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
 
-        // Ring text shows "First sip" at cold start
-        expect(find.text('First sip'), findsOneWidget);
-
-        // Prompt encourages first sip
-        expect(find.text('Record your first sip below'), findsOneWidget);
+        // Single-view Hydration prompts cleanly at cold start (zero emojis).
+        expect(find.text('Log your first drink below'), findsOneWidget);
+        expect(find.text('No drinks yet today'), findsOneWidget);
 
         // No emojis in the card
         expect(find.textContaining('🎉'), findsNothing);
