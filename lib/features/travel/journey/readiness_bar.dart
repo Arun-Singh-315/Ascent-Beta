@@ -6,18 +6,28 @@ import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_apps.dart';
+import '../../../core/travel/trip_plan_service.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_sheet.dart';
 import '../plan/book_box.dart';
 import 'trip_readiness.dart';
 
 /// Compact 4-stage momentum strip: shows exact completion percentage, stage
-/// pills (`1. Basics · 2. Book · 3. Days · 4. Ready`), and what's left.
+/// pills (`1. Basics · 2. Book · 3. Days · 4. Ready`), proactive missing
+/// warnings, and a 1-tap link to the trip's single checklist.
 class TripReadinessBar extends StatelessWidget {
-  const TripReadinessBar({super.key, required this.readiness, this.onStageTap});
+  const TripReadinessBar({
+    super.key,
+    required this.readiness,
+    this.onStageTap,
+    this.onAddTicket,
+    this.onOpenChecklist,
+  });
 
   final TripReadiness readiness;
   final ValueChanged<TravelStage>? onStageTap;
+  final VoidCallback? onAddTicket;
+  final VoidCallback? onOpenChecklist;
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +86,76 @@ class TripReadinessBar extends StatelessWidget {
             ],
           ],
         ),
+        if (readiness.warnings.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Container(
+            key: const ValueKey('trip_readiness_warnings'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: p.clay.withValues(alpha: .45)),
+            ),
+            child: Row(
+              children: [
+                Icon(AppIcons.warningAmber, size: 15, color: p.clay),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    readiness.warnings.map((w) => w.title).join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.meta.copyWith(color: p.ink),
+                  ),
+                ),
+                if (onAddTicket != null) ...[
+                  const SizedBox(width: 8),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: onAddTicket,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        'Add',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: p.leafInk,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (onOpenChecklist != null && readiness.checklist.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          InkWell(
+            key: const ValueKey('trip_readiness_checklist_link'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: onOpenChecklist,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+              child: Row(
+                children: [
+                  Icon(AppIcons.checklist, size: 15, color: p.soft),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Checklist · ${readiness.checklist.where((c) => c.done).length} of ${readiness.checklist.length} ready',
+                      style: AscentTextStyles.meta.copyWith(color: p.soft),
+                    ),
+                  ),
+                  Icon(AppIcons.chevronRight, size: 16, color: p.soft),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -149,6 +229,7 @@ Future<void> showTravelAppsSheet(
   DateTime? start,
   DateTime? end,
   int people = 1,
+  TripPlan? plan,
 }) {
   final now = DateTime.now();
   final s = start ?? now.add(const Duration(days: 7));
@@ -234,14 +315,17 @@ Future<void> showTravelAppsSheet(
                             ],
                           ),
                         ),
-                        for (final app in bookingApps(
-                          kind,
-                          place: place.trim().isEmpty ? 'Delhi' : place.trim(),
-                          start: s,
-                          end: e,
-                          india: true,
-                          people: people,
-                        ))
+                        for (final app
+                            in (plan != null
+                                ? appsFor(plan, kind)
+                                : bookingApps(
+                                    kind,
+                                    place: place.trim(),
+                                    start: s,
+                                    end: e,
+                                    india: true,
+                                    people: people,
+                                  )))
                           InkWell(
                             borderRadius: BorderRadius.circular(10),
                             onTap: () async {

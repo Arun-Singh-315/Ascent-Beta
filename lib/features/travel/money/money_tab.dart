@@ -137,7 +137,9 @@ class _MoneyTabState extends ConsumerState<MoneyTab> {
                     name: p.isMe ? 'You' : p.name,
                     share: t.shareOf(p.id),
                     net: t.paidBy(p.id) - t.shareOf(p.id),
-                    onTap: () => context.open('/travel/plan/bills?id=${t.id}'),
+                    onTap: () => context.open(
+                      '/travel/plan/bills?id=${t.id}&who=${p.id}',
+                    ),
                   ),
                 ],
               ],

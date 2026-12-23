@@ -189,9 +189,16 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                             padding: const EdgeInsets.only(top: AppSpace.s16),
                             child: TripReadinessBar(
                               readiness: computeTripReadiness(journey),
+                              onAddTicket: () => context.open(
+                                '/travel/add-booking?trip=${lead.id}',
+                              ),
+                              onOpenChecklist: () => context.open(
+                                '/travel/plan/lists?id=${lead.id}',
+                              ),
                               onStageTap: (stage) => switch (stage) {
-                                TravelStage.basics => context.open(
-                                  '/travel/plan/days?id=${lead.id}',
+                                TravelStage.basics => showTripSheet(
+                                  context,
+                                  editing: lead,
                                 ),
                                 TravelStage.book => context.open(
                                   '/travel/plan/way?id=${lead.id}',
@@ -223,6 +230,7 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                                       start: lead.trip.startDay,
                                       end: lead.trip.endDay,
                                       people: lead.people.length,
+                                      plan: journey.plan,
                                     ),
                                   ),
                                 ),

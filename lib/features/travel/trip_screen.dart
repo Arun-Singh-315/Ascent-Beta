@@ -54,6 +54,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
   late TripTab _tab = widget.tab;
   final _scroll = ScrollController();
   final _tabs = GlobalKey();
+  bool _showRoadmap = false;
 
   /// True once the page has covered the picture, so the clock and the
   /// buttons sit on the page.
@@ -299,9 +300,16 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                                 children: [
                                   TripReadinessBar(
                                     readiness: ready,
+                                    onAddTicket: () => context.open(
+                                      '/travel/add-booking?trip=${t.id}',
+                                    ),
+                                    onOpenChecklist: () => context.open(
+                                      '/travel/plan/lists?id=${t.id}',
+                                    ),
                                     onStageTap: (stage) => switch (stage) {
-                                      TravelStage.basics => context.open(
-                                        '/travel/plan/days?id=${t.id}',
+                                      TravelStage.basics => showTripSheet(
+                                        ctx,
+                                        editing: t,
                                       ),
                                       TravelStage.book => context.open(
                                         '/travel/plan/way?id=${t.id}',
@@ -329,6 +337,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                                             start: t.trip.startDay,
                                             end: t.trip.endDay,
                                             people: t.people.length,
+                                            plan: journey.plan,
                                           ),
                                         ),
                                       ),
@@ -378,9 +387,37 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(
-                                'Your trip, start to end',
-                                style: travelHead(context, size: 22),
+                              child: InkWell(
+                                key: const ValueKey('trip_roadmap_toggle'),
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => setState(
+                                  () => _showRoadmap = !_showRoadmap,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          _showRoadmap
+                                              ? 'Hide all 7 steps'
+                                              : 'See all 7 steps',
+                                          style: travelHead(context, size: 18),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        _showRoadmap
+                                            ? AppIcons.expandLess
+                                            : AppIcons.expandMore,
+                                        size: 20,
+                                        color: p.soft,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                             TravelChip(
@@ -392,8 +429,10 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
-                        TripPath(journey),
+                        if (_showRoadmap) ...[
+                          const SizedBox(height: 4),
+                          TripPath(journey),
+                        ],
                       ],
                       SizedBox(key: _tabs, height: AppSpace.s20),
                       Wrap(
