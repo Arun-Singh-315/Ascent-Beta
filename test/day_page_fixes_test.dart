@@ -98,7 +98,7 @@ void main() {
   ) async {
     for (final (theme, ink) in [
       (AscentTheme.light(), CalmBluePalette.action),
-      (AscentTheme.dark(), CalmBluePalette.darkAction),
+      (AscentTheme.dark(), CalmBluePalette.darkBtnPrimaryInk),
     ]) {
       await tester.pumpWidget(
         MaterialApp(

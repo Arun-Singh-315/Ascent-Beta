@@ -42,7 +42,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      for (final label in ['+10m', '+1h', 'Tomorrow', 'Mark as Done']) {
+      for (final label in ['+10m', '+1h', 'Tomorrow', 'Mark as done']) {
         expect(find.text(label), findsOneWidget);
       }
       expect(tester.takeException(), isNull);

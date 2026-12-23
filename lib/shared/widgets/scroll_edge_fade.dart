@@ -40,10 +40,16 @@ class _ScrollEdgeFadeState extends State<ScrollEdgeFade> {
         child: widget.child,
       ),
     );
-    if (!_hasMoreBelow) return child;
+    // Keep ShaderMask mounted unconditionally so toggling the fade never
+    // unmounts/remounts the scrollable child or resets its scroll position.
     return ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (rect) {
+        if (!_hasMoreBelow) {
+          return const LinearGradient(
+            colors: [Color(0xFF000000), Color(0xFF000000)],
+          ).createShader(rect);
+        }
         final stop = rect.height <= 0
             ? 1.0
             : (1 - widget.extent / rect.height).clamp(0.0, 1.0);

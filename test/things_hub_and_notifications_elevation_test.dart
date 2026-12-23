@@ -204,9 +204,11 @@ void main() {
         await tester.tap(find.text('Review System Design'));
         await tester.pumpAndSettle();
 
-        // Should show option to switch to 25m Focus Timer
-        expect(find.text('Switch to 25m Focus Timer'), findsOneWidget);
-        await tester.tap(find.text('Switch to 25m Focus Timer'));
+        // Open the More menu to switch between To-do and 25m focus.
+        await tester.tap(find.byKey(const ValueKey('activity_detail_more')));
+        await tester.pumpAndSettle();
+        expect(find.text('Switch to 25m focus'), findsOneWidget);
+        await tester.tap(find.text('Switch to 25m focus'));
         await tester.pumpAndSettle();
 
         // Verify task in database has estimatedMinutes updated to 25

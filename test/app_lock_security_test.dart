@@ -359,15 +359,16 @@ void main() {
         await tester.pumpWidget(buildTestApp(child: const SettingsScreen()));
         await tester.pumpAndSettle();
 
-        final target = find.text('Privacy and security');
+        final target = find.text('Privacy & security');
         await tester.scrollUntilVisible(
           target,
           300,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.tap(target);
         await tester.pumpAndSettle();
 
-        expect(target, findsOneWidget);
+        expect(find.text('Privacy & security'), findsOneWidget);
         expect(
           find.byKey(const ValueKey('setting_app_lock_switch')),
           findsOneWidget,
