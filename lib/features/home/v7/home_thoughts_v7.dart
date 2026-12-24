@@ -13,11 +13,11 @@ import '../../../app/theme/text_styles.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/features/feature_registry.dart';
 import '../../../core/providers/database_provider.dart';
+import '../../../core/utils/rich_note_sanitizer.dart';
 import '../../../shared/widgets/ascent_composer.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_small_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
-import '../../thought_wall/board/thought_lines.dart';
 import '../../thought_wall/thought_quick_add.dart';
 import '../model/thought_chat.dart';
 import 'home_empty.dart';
@@ -81,7 +81,7 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
   }
 
   Future<void> _save(String raw) async {
-    final text = raw.trim();
+    final text = sanitizeRichNote(raw);
     if (text.isEmpty || _saving) return;
     setState(() => _saving = true);
     final dao = ref.read(thoughtDaoProvider);
@@ -164,27 +164,36 @@ class _HomeThoughtsSectionState extends ConsumerState<HomeThoughtsSection> {
   }
 }
 
-/// Compact 2-line preview of the latest 4 thoughts, newest first, with no
-/// nested scroll container. Tap any row to open it directly in Mindspace.
+/// Framed mini-window preview of recent thoughts (newest first) with zero
+/// nested scrolling: shows 1 full spacious note when the latest note is big,
+/// or 2 crisp compact notes when short — preserving real line breaks & bullets.
 class _ChatList extends StatelessWidget {
   const _ChatList({required this.chat});
   final List<ChatEntry> chat;
 
+  bool _isBig(ChatEntry e) {
+    final txt = e.text.trim();
+    return txt.length > 110 || txt.split('\n').length >= 3;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    // chat arrives oldest-first from buildThoughtChat; show latest 4 newest-first.
-    final latest = chat.reversed.take(4).toList();
+    final latest = chat.reversed.toList();
+    final firstIsBig = _isBig(latest.first);
+    final shown = firstIsBig
+        ? latest.take(1).toList()
+        : latest.take(2).toList();
     return Column(
       key: const ValueKey('home_thoughts_list'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (var i = 0; i < latest.length; i++) ...[
-          if (i > 0) Divider(height: 1, thickness: 1, color: t.separator),
+        for (var i = 0; i < shown.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
           _CompactThoughtRow(
-            key: ValueKey('home_thought_${latest[i].thought.id}'),
-            entry: latest[i],
+            key: ValueKey('home_thought_${shown[i].thought.id}'),
+            entry: shown[i],
+            spacious: firstIsBig,
           ),
         ],
       ],
@@ -192,12 +201,16 @@ class _ChatList extends StatelessWidget {
   }
 }
 
-/// One compact hairline-separated thought row: up to 2 lines of readable text
-/// with a quiet time label on the right. Hold to throw to To-do / Reminder /
-/// Pin / Archive.
+/// One framed thought preview window. Hold to throw to To-do / Reminder /
+/// Pin / Archive. Tap to open directly in Mindspace.
 class _CompactThoughtRow extends ConsumerWidget {
-  const _CompactThoughtRow({super.key, required this.entry});
+  const _CompactThoughtRow({
+    super.key,
+    required this.entry,
+    this.spacious = false,
+  });
   final ChatEntry entry;
+  final bool spacious;
 
   Future<void> _togglePin(BuildContext context, WidgetRef ref) async {
     final th = entry.thought;
@@ -223,24 +236,17 @@ class _CompactThoughtRow extends ConsumerWidget {
     return DateFormat('d MMM').format(dt);
   }
 
-  String _summaryText(String raw) {
-    final lines = parseThoughtLines(raw);
-    if (!lines.any((l) => l.isItem)) return raw.trim();
-    final parts = lines
-        .take(3)
-        .map((l) => l.isCheckbox ? '${l.isDone ? "☑" : "☐"} ${l.text}' : l.text)
-        .join(', ');
-    final extra = lines.length > 3 ? ' +${lines.length - 3}' : '';
-    return '$parts$extra';
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final th = entry.thought;
-    final summary = _summaryText(entry.text);
+    final cleanText = entry.text.trim();
+    final maxLines = spacious ? 6 : 3;
+    final lines = cleanText.split('\n');
+    final probablyCut =
+        lines.length > maxLines || cleanText.length > (spacious ? 240 : 110);
     return AscentThrowable(
-      title: entry.text.trim().split('\n').first,
+      title: cleanText.split('\n').first,
       targets: [
         ThrowTarget(
           id: 'todo',
@@ -272,50 +278,61 @@ class _CompactThoughtRow extends ConsumerWidget {
           onThrow: () => archiveThoughtsWithUndo(context, ref, [th]),
         ),
       ],
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => context.open('/thought-wall?thought=${th.id}'),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Semantics(
+      child: Material(
+        color: t.recessed.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => context.open('/thought-wall?thought=${th.id}'),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(13, 11, 13, 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: t.separator),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
                   label: 'Thought: ${entry.text}',
                   child: ThoughtRichText(
-                    summary,
-                    maxLines: 2,
+                    cleanText,
+                    maxLines: maxLines,
                     overflow: TextOverflow.ellipsis,
                     style: AscentTextStyles.thought.copyWith(
                       color: t.label,
-                      fontSize: 13.5,
-                      height: 1.32,
+                      fontSize: spacious ? 14.5 : 14,
+                      height: 1.5,
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                const SizedBox(height: 6),
+                Row(
                   children: [
                     if (th.isPinned) ...[
                       Icon(AppIcons.pin, size: 12, color: t.think),
-                      const SizedBox(width: 3),
+                      const SizedBox(width: 4),
                     ],
                     Text(
                       _timeLabel(th.createdAt),
                       style: AscentTextStyles.meta.copyWith(
                         color: t.labelTertiary,
+                        fontSize: 11.2,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      probablyCut ? 'Read more ›' : 'Open ›',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelSecondary,
                         fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

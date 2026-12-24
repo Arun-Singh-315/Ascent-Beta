@@ -3,18 +3,22 @@ import 'package:flutter/material.dart';
 import '../../app/theme/ascent_tokens.dart';
 
 final _inline = RegExp(r'==(.+?)==|\*\*(.+?)\*\*');
-final _heading = RegExp(r'^\s*#\s+');
+final _heading = RegExp(r'^\s*#{1,3}\s+');
+final _bullet = RegExp(r'^\s*([-*•]|-->|->|→)\s+');
+final _checkOpen = RegExp(r'^\s*(?:☐|\[\s\])\s+');
+final _checkDone = RegExp(r'^\s*(?:☑|✓|\[[xX]\])\s+');
 
 /// Spans for one or more lines of a thought: `==marked==` words get a soft
-/// highlighter, `**bold**` words are bold, and `# ` lines read as a small
-/// heading. Text with no marks comes back as one plain span.
+/// highlighter, `**bold**` words are bold, `# ` lines read as a small heading,
+/// and bullets / checkboxes render cleanly with consistent spacing.
 TextSpan thoughtSpan(
   BuildContext context,
   String text,
   TextStyle base, {
   bool highlightAll = false,
 }) {
-  final mark = context.tokens.mark;
+  final t = context.tokens;
+  final mark = t.mark;
   TextStyle marked(TextStyle s) =>
       s.copyWith(backgroundColor: mark, fontWeight: FontWeight.w600);
   final lineBase = highlightAll ? marked(base) : base;
@@ -29,9 +33,41 @@ TextSpan thoughtSpan(
     if (h != null) {
       line = line.substring(h.end);
       style = style.copyWith(
-        fontSize: (base.fontSize ?? 15) + 2,
+        fontSize: (base.fontSize ?? 15) + 1.5,
         fontWeight: FontWeight.w700,
-        height: 1.3,
+        height: 1.38,
+      );
+    } else if (_checkOpen.firstMatch(line) case final m?) {
+      line = line.substring(m.end);
+      children.add(
+        TextSpan(
+          text: '○  ',
+          style: base.copyWith(
+            color: t.labelTertiary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    } else if (_checkDone.firstMatch(line) case final m?) {
+      line = line.substring(m.end);
+      children.add(
+        TextSpan(
+          text: '●  ',
+          style: base.copyWith(color: t.success, fontWeight: FontWeight.w600),
+        ),
+      );
+      style = style.copyWith(
+        color: t.labelSecondary,
+        decoration: TextDecoration.lineThrough,
+      );
+    } else if (_bullet.firstMatch(line) case final m?) {
+      final glyph = m[1] == '-' || m[1] == '*' ? '•' : m[1]!;
+      line = line.substring(m.end);
+      children.add(
+        TextSpan(
+          text: '$glyph  ',
+          style: base.copyWith(color: t.think, fontWeight: FontWeight.w700),
+        ),
       );
     }
     var at = 0;

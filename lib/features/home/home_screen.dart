@@ -32,6 +32,7 @@ import '../../core/providers/time_tracking_provider.dart';
 import '../../core/streak/study_streak_provider.dart';
 import '../capture/capture_sheet.dart';
 import 'v7/home_airy.dart';
+import 'v7/home_glass_header.dart';
 import 'v7/home_header_v7.dart';
 import 'v7/home_life_v7.dart';
 import 'v7/home_promise_v7.dart';
@@ -375,11 +376,7 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                     offset: _headerOffset,
                                     child: TourTarget(
                                       id: 'home_summary',
-                                      child: HomeNowPanel(
-                                        header: HomeMasthead(
-                                          name: profile?.name ?? '',
-                                        ),
-                                      ),
+                                      child: const HomeGlassHeader(),
                                     ),
                                   ),
                                   // Your features, compact strip with live badges.
@@ -499,14 +496,6 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                   },
                 ),
               ),
-              // The live pill: shown cleanly below status bar inset when active.
-              if (profileAsync.value != null)
-                Positioned(
-                  top: MediaQuery.paddingOf(context).top + 10,
-                  left: 0,
-                  right: 0,
-                  child: const Center(child: HomeLivePill()),
-                ),
             ],
           ),
         ),
