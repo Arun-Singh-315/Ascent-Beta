@@ -6,6 +6,7 @@ import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
+import '../../core/finance/fin_dispute.dart';
 import '../../core/finance/fin_engine.dart';
 import '../../core/finance/fin_types.dart';
 import '../../shared/icons/app_icons.dart';
@@ -14,8 +15,10 @@ import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/calm_groups.dart';
 import '../../shared/widgets/skeleton_shimmer.dart';
 import 'add_transaction_sheet.dart';
+import 'money_act_today_screen.dart';
 import 'money_activity.dart';
 import 'money_more_screens.dart';
+import 'money_verify_screen.dart';
 
 void openPayment(BuildContext context, FinanceTransaction tx) =>
     pushMoney(context, MoneyPaymentScreen(id: tx.id));
@@ -116,8 +119,10 @@ class _MoneyPaymentScreenState extends ConsumerState<MoneyPaymentScreen> {
                             'ending ${tx.accountLast4}',
                         ].join(' · '),
                       ),
-                      if (tx.notes?.trim().isNotEmpty ?? false)
-                        fact('Notes', tx.notes!.trim()),
+                      if (visibleTxNote(tx.notes).isNotEmpty)
+                        fact('Notes', visibleTxNote(tx.notes)),
+                      if (complaintNumberOf(tx.notes) != null)
+                        fact('Complaint #', complaintNumberOf(tx.notes)!),
                       if (tx.refId != null) fact('Reference', tx.refId!),
                       fact(
                         'Added',
@@ -149,6 +154,18 @@ class _MoneyPaymentScreenState extends ConsumerState<MoneyPaymentScreen> {
                       label: 'Change category',
                       icon: AppIcons.labelOutline,
                       onPressed: () => changeTxnCategory(context, ref, tx),
+                    ),
+                    AscentButton.secondary(
+                      key: const ValueKey('money_payment_verify'),
+                      label: txVerifyStateOf(tx) == TxVerifyState.disputed
+                          ? 'Act today'
+                          : "Not mine?",
+                      onPressed: () => pushMoney(
+                        context,
+                        txVerifyStateOf(tx) == TxVerifyState.disputed
+                            ? MoneyActTodayScreen(txId: tx.id)
+                            : MoneyVerifyScreen(txId: tx.id),
+                      ),
                     ),
                     AscentButton.destructive(
                       key: const ValueKey('money_payment_delete'),

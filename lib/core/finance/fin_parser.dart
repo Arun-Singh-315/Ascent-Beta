@@ -73,6 +73,7 @@ class FinParser {
     r'|\bpending\b|\bprocessing\b|\breminder\b|\bget (?:₹|rs|inr)|\bexpires?\b'
     r'|will be debited|will be deducted|to be debited|mandate|autopay (?:set|registered|request)|e-?mandate'
     r'|pre-?approved|\boffer\b|\bloan of up to\b|\bcashback of up to\b|\bwin\b|\bapply now\b|\bkyc\b'
+    r'|cyber ?fraud|report cyber|cyber ?crime|helpline 1930|scam alert|fraud awareness|beware of|phishing'
     r'|available balance is|avl bal(?:ance)? (?:in|for|of) (?:your )?a/?c',
   );
 

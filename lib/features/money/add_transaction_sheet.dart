@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:drift/drift.dart' as drift;
 import 'money_activity.dart' show categoryIcon;
+import 'money_category_picker.dart';
 import 'money_format.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/text_styles.dart';
@@ -95,19 +96,6 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       }.contains(c))
         c,
   ];
-
-  /// The ones shown first; the rest behind "More".
-  static const _common = [
-    FinCategory.food,
-    FinCategory.groceries,
-    FinCategory.shopping,
-    FinCategory.transport,
-    FinCategory.bills,
-    FinCategory.rent,
-    FinCategory.health,
-    FinCategory.people,
-  ];
-  bool _allCategories = false;
 
   final List<String> _accounts = const [
     'UPI',
@@ -448,38 +436,72 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
             ),
             if (_type != 'income') ...[
               const SizedBox(height: 14),
-              Text(
-                'Category',
-                style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                key: const ValueKey('money_add_categories'),
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final c in _categories)
-                    if (_allCategories || _common.contains(c) || c == _category)
-                      AppChip(
-                        key: ValueKey('money_add_cat_$c'),
-                        label: c,
-                        icon: categoryIcon(c),
-                        isSelected: _category == c,
-                        onTap: _saving
-                            ? null
-                            : () => setState(() {
-                                _category = c;
-                                _categoryPicked = true;
-                              }),
+              InkWell(
+                key: const ValueKey('money_add_category_picker'),
+                borderRadius: BorderRadius.circular(14),
+                onTap: _saving
+                    ? null
+                    : () async {
+                        final picked = await showMoneyCategoryPicker(
+                          context,
+                          current: _category,
+                        );
+                        if (picked != null && mounted) {
+                          setState(() {
+                            _category = picked;
+                            _categoryPicked = true;
+                          });
+                        }
+                      },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.recessed,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: t.separator),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        categoryIcon(_category),
+                        size: 18,
+                        color: t.labelSecondary,
                       ),
-                  if (!_allCategories)
-                    AppChip(
-                      key: const ValueKey('money_add_cat_more'),
-                      label: 'More',
-                      icon: AppIcons.moreHoriz,
-                      onTap: () => setState(() => _allCategories = true),
-                    ),
-                ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Category',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: t.labelTertiary,
+                                fontSize: 11,
+                              ),
+                            ),
+                            Text(
+                              _category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.row.copyWith(
+                                color: t.label,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        AppIcons.chevronRight,
+                        size: 18,
+                        color: t.labelTertiary,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
             const SizedBox(height: 12),
