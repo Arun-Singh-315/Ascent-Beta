@@ -404,7 +404,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                       key: const ValueKey('money_empty'),
                       icon: AppIcons.accountBalanceWallet,
                       title: 'No transactions yet',
-                      actionLabel: 'Add a payment',
+                      actionLabel: 'Add an expense',
                       onAction: () => AddTransactionSheet.show(context),
                     ),
                   )
