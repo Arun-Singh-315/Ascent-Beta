@@ -2,6 +2,7 @@ import 'package:ascent/features/buddy/buddy_quick_add.dart';
 import 'package:ascent/core/services/quick_capture_service.dart'
     show CaptureKind;
 import '../../../shared/widgets/ascent_throwable.dart';
+import '../../../core/utils/rich_note_sanitizer.dart';
 import '../../../shared/widgets/ascent_dismissible.dart';
 import '../../../core/services/haptics.dart';
 import '../../promises/promise_sheet.dart';
@@ -254,7 +255,8 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   /// Saves the clipboard text as a thought in one tap, with Undo.
   Future<void> _pasteAsThought() async {
     AscentHaptics.lightImpact();
-    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
+    final rawClip = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    final text = rawClip == null ? null : sanitizeRichNote(rawClip);
     if (!mounted) return;
     if (text == null || text.isEmpty) {
       setState(() => _canPaste = false);
@@ -392,7 +394,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   }
 
   Future<int?> _send() async {
-    final raw = _input.text.trim();
+    final raw = sanitizeRichNote(_input.text);
     if (raw.isEmpty || _saving) return null;
     AscentHaptics.mediumImpact();
     final categories =

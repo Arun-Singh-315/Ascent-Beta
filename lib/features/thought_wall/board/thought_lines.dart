@@ -100,13 +100,12 @@ List<ThoughtLine> parseThoughtLines(String content) {
   return out;
 }
 
-/// Bullet items of a list-like thought, or empty when it is not list-like
-/// (fewer than two items, or items are a minority of the lines).
+/// Bullet/checklist items of a thought. Any thought containing at least one
+/// item renders its real bullet glyphs/circles so single-item or mixed
+/// heading+prose+bullet notes never lose their formatting.
 List<ThoughtLine> listItems(String content) {
   final lines = parseThoughtLines(content);
-  final items = lines.where((l) => l.isItem).toList();
-  if (items.length < 2 || items.length * 2 < lines.length) return const [];
-  return items;
+  return lines.where((l) => l.isItem).toList();
 }
 
 /// "2/5" for the card footer, or null with fewer than two items.

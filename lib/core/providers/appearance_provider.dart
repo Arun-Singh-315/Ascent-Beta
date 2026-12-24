@@ -82,7 +82,7 @@ class AppearancePrefs {
     this.textSize = TextSizeChoice.standard,
     this.motion = MotionChoice.auto,
     this.haptics = HapticsChoice.full,
-    this.thoughtFont = ThoughtFont.clean,
+    this.thoughtFont = ThoughtFont.book,
     this.startScreen = StartScreen.home,
     this.density = HomeDensity.balanced,
     this.shade = PageShade.pearl,

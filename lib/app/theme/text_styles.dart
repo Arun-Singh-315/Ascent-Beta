@@ -82,24 +82,23 @@ class AscentTextStyles {
   /// 14.5 · Inter 400 — row titles: to-dos, reminders, doses.
   static TextStyle get row => _inter(16, FontWeight.w400, height: 1.3);
 
-  /// Thoughts in the bundled book serif (Source Serif 4) instead of Inter,
-  /// the person's choice in Make it yours. Set by the app root.
-  static bool thoughtSerif = false;
+  /// Thoughts in the bundled book serif (Source Serif 4) by default for calm
+  /// editorial reading; users can switch back to Inter in Make it yours.
+  static bool thoughtSerif = true;
 
   /// The book serif for thoughts, at the given size.
-  static TextStyle thoughtBook(double size, {double height = 1.45}) =>
+  static TextStyle thoughtBook(double size, {double height = 1.55}) =>
       TextStyle(
         fontFamily: 'SourceSerif4',
         fontSize: size + 0.5,
         fontWeight: FontWeight.w400,
+        letterSpacing: 0.08,
         height: height,
       );
 
-  /// 15 · Inter 400 · 1.4 — a thought, written like a message (or the book
-  /// serif when the person chose it).
-  static TextStyle get thought => thoughtSerif
-      ? thoughtBook(15)
-      : _inter(15, FontWeight.w400, height: 1.4);
+  /// 15 · Source Serif 4 (default) or Inter — calm breathable reading line.
+  static TextStyle get thought =>
+      thoughtSerif ? thoughtBook(15) : _inter(15, FontWeight.w400, height: 1.5);
 
   /// 12 · Inter 400 · tabular — meta and units ("9:00 · 45 min").
   static TextStyle get meta =>
@@ -314,11 +313,8 @@ class AscentTextStyles {
   );
 
   /// 18 px · SemiBold · h 1.3 — card titles and section headings
-  static TextStyle get headlineMedium => GoogleFonts.inter(
-    fontSize: 18,
-    fontWeight: FontWeight.w600,
-    height: 1.3,
-  );
+  static TextStyle get headlineMedium =>
+      GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600, height: 1.3);
 
   // ── Stats / Numbers (JetBrains Mono) ─────────────────────────────────────
 
@@ -377,26 +373,17 @@ class AscentTextStyles {
     height: 1.25,
     letterSpacing: -.2,
   );
-  static TextStyle get interfaceBody => GoogleFonts.inter(
-    fontSize: 17,
-    fontWeight: FontWeight.w400,
-    height: 1.4,
-  );
-  static TextStyle get interfaceNavigation => GoogleFonts.inter(
-    fontSize: 17,
-    fontWeight: FontWeight.w600,
-    height: 1.2,
-  );
+  static TextStyle get interfaceBody =>
+      GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w400, height: 1.4);
+  static TextStyle get interfaceNavigation =>
+      GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w600, height: 1.2);
   static TextStyle get interfaceSupporting => GoogleFonts.inter(
     fontSize: 15,
     fontWeight: FontWeight.w400,
     height: 1.35,
   );
-  static TextStyle get interfaceLabel => GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w500,
-    height: 1.3,
-  );
+  static TextStyle get interfaceLabel =>
+      GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500, height: 1.3);
 
   /// Legacy display role retained for existing consumers.
   static TextStyle get homeDisplay => GoogleFonts.inter(
@@ -461,15 +448,16 @@ class AppTypography {
       AscentTextStyles.thoughtSerif
       ? AscentTextStyles.thoughtBook(
           15.5,
-          height: 1.5,
+          height: 1.55,
         ).copyWith(color: color, decoration: decoration)
       : GoogleFonts.inter(
-        fontSize: 15.5,
-        fontWeight: FontWeight.w400,
-        height: 1.5,
-        color: color,
-        decoration: decoration,
-      );
+          fontSize: 15.5,
+          fontWeight: FontWeight.w400,
+          letterSpacing: 0.08,
+          height: 1.52,
+          color: color,
+          decoration: decoration,
+        );
 
   static TextStyle inter13Regular1({FontWeight? fontWeight, Color? color}) =>
       GoogleFonts.inter(fontSize: 13, fontWeight: fontWeight, color: color);
@@ -498,12 +486,11 @@ class AppTypography {
       GoogleFonts.inter(fontSize: 14, height: 1.4, color: color);
   static TextStyle inter13Regular6({Color? color}) =>
       GoogleFonts.inter(fontSize: 13, color: color);
-  static TextStyle plusJakartaSans14W7007({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: color,
-      );
+  static TextStyle plusJakartaSans14W7007({Color? color}) => GoogleFonts.inter(
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+    color: color,
+  );
   static TextStyle jetBrainsMono10Regular8({Color? color}) =>
       GoogleFonts.jetBrainsMono(fontSize: 10, color: color);
   static TextStyle jetBrainsMono115W7009({Color? color}) =>
@@ -524,35 +511,25 @@ class AppTypography {
         fontWeight: FontWeight.w600,
         color: color,
       );
-  static TextStyle plusJakartaSans16W70012({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
-        color: color,
-      );
+  static TextStyle plusJakartaSans16W70012({Color? color}) => GoogleFonts.inter(
+    fontSize: 16,
+    fontWeight: FontWeight.w700,
+    color: color,
+  );
   static TextStyle plusJakartaSans125Regular15({
     FontWeight? fontWeight,
     Color? color,
-  }) => GoogleFonts.inter(
-    fontSize: 12.5,
-    fontWeight: fontWeight,
+  }) => GoogleFonts.inter(fontSize: 12.5, fontWeight: fontWeight, color: color);
+  static TextStyle plusJakartaSans13W70016({Color? color}) => GoogleFonts.inter(
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.4,
     color: color,
   );
-  static TextStyle plusJakartaSans13W70016({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.4,
-        color: color,
-      );
   static TextStyle plusJakartaSans14Regular17({
     FontWeight? fontWeight,
     Color? color,
-  }) => GoogleFonts.inter(
-    fontSize: 14,
-    fontWeight: fontWeight,
-    color: color,
-  );
+  }) => GoogleFonts.inter(fontSize: 14, fontWeight: fontWeight, color: color);
   static TextStyle plusJakartaSans13Regular18({Color? color}) =>
       GoogleFonts.inter(fontSize: 13, color: color);
   static TextStyle jetBrainsMono48W70019({Color? color}) =>
@@ -562,18 +539,16 @@ class AppTypography {
         letterSpacing: -1,
         color: color,
       );
-  static TextStyle plusJakartaSans12W50020({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: color,
-      );
-  static TextStyle plusJakartaSans14W70021({Color? color}) =>
-      GoogleFonts.inter(
-        fontWeight: FontWeight.w700,
-        fontSize: 14,
-        color: color,
-      );
+  static TextStyle plusJakartaSans12W50020({Color? color}) => GoogleFonts.inter(
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    color: color,
+  );
+  static TextStyle plusJakartaSans14W70021({Color? color}) => GoogleFonts.inter(
+    fontWeight: FontWeight.w700,
+    fontSize: 14,
+    color: color,
+  );
   static TextStyle plusJakartaSans14Regular22({Color? color}) =>
       GoogleFonts.inter(
         fontSize: 14,
@@ -581,20 +556,18 @@ class AppTypography {
         height: 1.35,
         color: color,
       );
-  static TextStyle plusJakartaSans11W80023({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 11,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0.6,
-        color: color,
-      );
-  static TextStyle plusJakartaSans44W80024({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 44,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -1.5,
-        color: color,
-      );
+  static TextStyle plusJakartaSans11W80023({Color? color}) => GoogleFonts.inter(
+    fontSize: 11,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 0.6,
+    color: color,
+  );
+  static TextStyle plusJakartaSans44W80024({Color? color}) => GoogleFonts.inter(
+    fontSize: 44,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -1.5,
+    color: color,
+  );
   static TextStyle plusJakartaSans105W80025({Color? color}) =>
       GoogleFonts.inter(
         fontSize: 10.5,
@@ -608,25 +581,23 @@ class AppTypography {
         fontWeight: FontWeight.w600,
         color: color,
       );
-  static TextStyle plusJakartaSans95W70027({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 9.5,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.8,
-        color: color,
-      );
+  static TextStyle plusJakartaSans95W70027({Color? color}) => GoogleFonts.inter(
+    fontSize: 9.5,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.8,
+    color: color,
+  );
   static TextStyle jetBrainsMono15W70028({Color? color}) =>
       GoogleFonts.jetBrainsMono(
         fontSize: 15,
         fontWeight: FontWeight.w700,
         color: color,
       );
-  static TextStyle plusJakartaSans95W50029({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 9.5,
-        fontWeight: FontWeight.w500,
-        color: color,
-      );
+  static TextStyle plusJakartaSans95W50029({Color? color}) => GoogleFonts.inter(
+    fontSize: 9.5,
+    fontWeight: FontWeight.w500,
+    color: color,
+  );
   static TextStyle plusJakartaSans155W70030({Color? color}) =>
       GoogleFonts.inter(
         fontSize: 15.5,
@@ -649,12 +620,11 @@ class AppTypography {
         fontWeight: FontWeight.w700,
         color: color,
       );
-  static TextStyle plusJakartaSans15W70035({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
-        color: color,
-      );
+  static TextStyle plusJakartaSans15W70035({Color? color}) => GoogleFonts.inter(
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    color: color,
+  );
   static TextStyle jetBrainsMono11Regular36({Color? color}) =>
       GoogleFonts.jetBrainsMono(fontSize: 11, color: color);
   static TextStyle plusJakartaSans125W60037({
@@ -698,25 +668,19 @@ class AppTypography {
   static TextStyle plusJakartaSans115Regular42({
     FontWeight? fontWeight,
     Color? color,
-  }) => GoogleFonts.inter(
-    fontSize: 11.5,
-    fontWeight: fontWeight,
-    color: color,
-  );
+  }) => GoogleFonts.inter(fontSize: 11.5, fontWeight: fontWeight, color: color);
   static TextStyle plusJakartaSans125Regular43({Color? color}) =>
       GoogleFonts.inter(fontSize: 12.5, height: 1.4, color: color);
-  static TextStyle plusJakartaSans13W70044({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
-        color: color,
-      );
-  static TextStyle plusJakartaSans18W70045({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        color: color,
-      );
+  static TextStyle plusJakartaSans13W70044({Color? color}) => GoogleFonts.inter(
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+    color: color,
+  );
+  static TextStyle plusJakartaSans18W70045({Color? color}) => GoogleFonts.inter(
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
+    color: color,
+  );
   static TextStyle jetBrainsMono11W80046({Color? color}) =>
       GoogleFonts.jetBrainsMono(
         fontSize: 11,
@@ -743,13 +707,12 @@ class AppTypography {
         fontWeight: FontWeight.w600,
         color: color,
       );
-  static TextStyle plusJakartaSans16W70050({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
-        height: 1.25,
-        color: color,
-      );
+  static TextStyle plusJakartaSans16W70050({Color? color}) => GoogleFonts.inter(
+    fontSize: 16,
+    fontWeight: FontWeight.w700,
+    height: 1.25,
+    color: color,
+  );
   static TextStyle jetBrainsMono12W80051({Color? color}) =>
       GoogleFonts.jetBrainsMono(
         fontSize: 12,
@@ -839,12 +802,11 @@ class AppTypography {
         fontWeight: FontWeight.w700,
         color: color,
       );
-  static TextStyle plusJakartaSans20W80064({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 20,
-        fontWeight: FontWeight.w800,
-        color: color,
-      );
+  static TextStyle plusJakartaSans20W80064({Color? color}) => GoogleFonts.inter(
+    fontSize: 20,
+    fontWeight: FontWeight.w800,
+    color: color,
+  );
   static TextStyle plusJakartaSans125Regular65({Color? color}) =>
       GoogleFonts.inter(fontSize: 12.5, height: 1.35, color: color);
   static TextStyle jetBrainsMono13W70066({Color? color}) =>
@@ -891,12 +853,11 @@ class AppTypography {
   );
   static TextStyle jetBrainsMonoInheritedRegular72({TextStyle? textStyle}) =>
       GoogleFonts.jetBrainsMono(textStyle: textStyle);
-  static TextStyle plusJakartaSans12W60073({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: color,
-      );
+  static TextStyle plusJakartaSans12W60073({Color? color}) => GoogleFonts.inter(
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    color: color,
+  );
   static TextStyle jetBrainsMono52W40074({Color? color}) =>
       GoogleFonts.jetBrainsMono(
         fontSize: 52,
@@ -911,20 +872,15 @@ class AppTypography {
         fontWeight: FontWeight.w700,
         color: color,
       );
-  static TextStyle plusJakartaSans17W70076({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 17,
-        fontWeight: FontWeight.w700,
-        color: color,
-      );
+  static TextStyle plusJakartaSans17W70076({Color? color}) => GoogleFonts.inter(
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+    color: color,
+  );
   static TextStyle plusJakartaSans115Regular77({
     Color? color,
     FontWeight? fontWeight,
-  }) => GoogleFonts.inter(
-    fontSize: 11.5,
-    color: color,
-    fontWeight: fontWeight,
-  );
+  }) => GoogleFonts.inter(fontSize: 11.5, color: color, fontWeight: fontWeight);
   static TextStyle plusJakartaSans125W70078() =>
       GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700);
   static TextStyle jetBrainsMono10W70079({Color? color}) =>
@@ -934,12 +890,11 @@ class AppTypography {
         letterSpacing: 1.1,
         color: color,
       );
-  static TextStyle plusJakartaSans14W60080({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: color,
-      );
+  static TextStyle plusJakartaSans14W60080({Color? color}) => GoogleFonts.inter(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    color: color,
+  );
   static TextStyle plusJakartaSans115Regular81({Color? color}) =>
       GoogleFonts.inter(fontSize: 11.5, color: color);
   static TextStyle jetBrainsMono10W70082({Color? color}) =>
@@ -949,12 +904,11 @@ class AppTypography {
         fontWeight: FontWeight.w700,
         color: color,
       );
-  static TextStyle plusJakartaSans13W60083({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: color,
-      );
+  static TextStyle plusJakartaSans13W60083({Color? color}) => GoogleFonts.inter(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    color: color,
+  );
   static TextStyle jetBrainsMono13W70084({Color? color}) =>
       GoogleFonts.jetBrainsMono(
         fontSize: 13,
@@ -977,12 +931,11 @@ class AppTypography {
         letterSpacing: 1.1,
         color: color,
       );
-  static TextStyle plusJakartaSans20W70088({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 20,
-        fontWeight: FontWeight.w700,
-        color: color,
-      );
+  static TextStyle plusJakartaSans20W70088({Color? color}) => GoogleFonts.inter(
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    color: color,
+  );
   static TextStyle plusJakartaSans14Regular89({Color? color}) =>
       GoogleFonts.inter(fontSize: 14, height: 1.4, color: color);
   static TextStyle jetBrainsMono42W70090({Color? color}) =>
@@ -997,11 +950,7 @@ class AppTypography {
   static TextStyle plusJakartaSans13Regular92({
     FontWeight? fontWeight,
     Color? color,
-  }) => GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: fontWeight,
-    color: color,
-  );
+  }) => GoogleFonts.inter(fontSize: 13, fontWeight: fontWeight, color: color);
   static TextStyle plusJakartaSans125W70093({Color? color}) =>
       GoogleFonts.inter(
         fontSize: 12.5,
@@ -1016,13 +965,12 @@ class AppTypography {
         letterSpacing: 0.2,
         color: color,
       );
-  static TextStyle plusJakartaSans16W70095({Color? color}) =>
-      GoogleFonts.inter(
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
-        height: 1.3,
-        color: color,
-      );
+  static TextStyle plusJakartaSans16W70095({Color? color}) => GoogleFonts.inter(
+    fontSize: 16,
+    fontWeight: FontWeight.w700,
+    height: 1.3,
+    color: color,
+  );
   static TextStyle jetBrainsMono10W70096({Color? color}) =>
       GoogleFonts.jetBrainsMono(
         fontSize: 10,

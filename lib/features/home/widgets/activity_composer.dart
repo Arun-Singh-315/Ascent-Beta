@@ -2,6 +2,7 @@ import 'package:ascent/features/buddy/buddy_quick_add.dart';
 import 'package:ascent/core/services/quick_capture_service.dart'
     show CaptureKind;
 import '../../../core/services/haptics.dart';
+import '../../../core/utils/rich_note_sanitizer.dart';
 import '../../../app/theme/ascent_tokens.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
@@ -357,7 +358,8 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
   }
 
   Future<void> _send() async {
-    final entries = PlanItemDraft.parseList(_text.text);
+    final clean = sanitizeRichNote(_text.text);
+    final entries = PlanItemDraft.parseList(clean);
     if (entries.isEmpty) {
       setState(() => _error = 'Please enter an activity title');
       AscentHaptics.lightImpact();
@@ -370,9 +372,9 @@ class _ActivityComposerState extends ConsumerState<ActivityComposer> {
         _date == null &&
         _time == null &&
         _reminder == null &&
-        capturedElsewhere(_text.text, CaptureKind.todo) != null) {
+        capturedElsewhere(clean, CaptureKind.todo) != null) {
       setState(() => _saving = true);
-      final added = await routeCapture(context, ref, _text.text);
+      final added = await routeCapture(context, ref, clean);
       if (!mounted) return;
       setState(() => _saving = false);
       if (added) {

@@ -349,6 +349,22 @@ abstract final class CalmBluePalette {
   static const headerObsidianDarkBottom = Color(0xFF1B2330);
   static const headerObsidianEdge = Color(0xFF2B3442);
 
+  // Chromatic liquid glass Home header v8 (24 Dec 2026): muted midnight base
+  // with whisper-quiet cobalt, teal & warm dusk refraction orbs (zero neon).
+  static const glassHeaderBaseLight = Color(0xFF101724);
+  static const glassHeaderBaseDark = Color(0xFF0D1119);
+  static const glassHeaderCobalt = Color(0xFF2A4B8D);
+  static const glassHeaderTeal = Color(0xFF1C5361);
+  static const glassHeaderDusk = Color(0xFF563963);
+  static const glassHeaderRimLight = Color(0x45DCE8FF);
+  static const glassHeaderRimDark = Color(0x28DCE8FF);
+  static const glassHeaderPanelFill = Color(0x14FFFFFF);
+  static const glassHeaderTileActive = Color(0x22FFFFFF);
+  static const glassHeaderTileIdle = Color(0x0DFFFFFF);
+  static const glassHeaderInk = Color(0xFFF3F6FB);
+  static const glassHeaderInkSoft = Color(0xB8DCE6F5);
+  static const glassHeaderInkMuted = Color(0x8CD0DCED);
+
   // Text on the blue card: blue-tinted whites (≥ 4.5:1 on both blues).
   static const onTopLabelSecondary = Color(0xFFDCE5F3);
   static const onTopLabelTertiary = Color(0xFFCCD8EE);

@@ -1,4 +1,5 @@
 import '../../core/services/haptics.dart';
+import '../../core/utils/rich_note_sanitizer.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import '../../shared/widgets/thought_format_bar.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
@@ -202,7 +203,7 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
   }
 
   Future<void> _saveThought() async {
-    final text = _contentController.text.trim();
+    final text = sanitizeRichNote(_contentController.text);
     if (text.isEmpty) {
       setState(() => _saveError = 'Thought cannot be left empty');
       AscentHaptics.lightImpact();
