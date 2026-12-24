@@ -604,11 +604,18 @@ class _ExpandedActiveSlot extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Text(
-                        m.dosage,
-                        style: AscentTextStyles.meta.copyWith(
-                          color: l.isTaken ? t.labelTertiary : t.labelSecondary,
-                          fontWeight: FontWeight.w600,
+                      Flexible(
+                        child: Text(
+                          m.dosage,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: l.isTaken
+                                ? t.labelTertiary
+                                : t.labelSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
