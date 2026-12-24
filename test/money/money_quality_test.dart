@@ -277,37 +277,24 @@ void main() {
         'Uber to office',
       );
       await tester.pump();
+      expect(find.text(FinCategory.transport), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('money_add_category_picker')));
+      await settle(tester);
       expect(
-        (find
-                    .byKey(
-                      const ValueKey('money_add_cat_${FinCategory.transport}'),
-                    )
-                    .evaluate()
-                    .single
-                    .widget
-                as dynamic)
-            .isSelected,
-        isTrue,
-      );
-      expect(
-        find.byKey(const ValueKey('money_add_cat_${FinCategory.travel}')),
-        findsNothing,
-        reason: 'behind More',
-      );
-      await tester.tap(find.byKey(const ValueKey('money_add_cat_more')));
-      await tester.pump();
-      expect(
-        find.byKey(const ValueKey('money_add_cat_${FinCategory.travel}')),
+        find.byKey(const ValueKey('money_cat_option_${FinCategory.travel}')),
         findsOneWidget,
       );
+      await tester.tap(find.byKey(const ValueKey('money_cat_toggle_all')));
+      await tester.pump();
       expect(
-        find.byKey(const ValueKey('money_add_cat_${FinCategory.transfers}')),
+        find.byKey(const ValueKey('money_cat_option_${FinCategory.transfers}')),
         findsNothing,
         reason: 'not something you spend',
       );
       await tester.tap(
-        find.byKey(const ValueKey('money_add_cat_${FinCategory.health}')),
+        find.byKey(const ValueKey('money_cat_option_${FinCategory.health}')),
       );
+      await settle(tester);
       await tester.enterText(
         find.descendant(
           of: find.byKey(const ValueKey('money_add_title')),
@@ -317,16 +304,8 @@ void main() {
       );
       await tester.pump();
       expect(
-        (find
-                    .byKey(
-                      const ValueKey('money_add_cat_${FinCategory.health}'),
-                    )
-                    .evaluate()
-                    .single
-                    .widget
-                as dynamic)
-            .isSelected,
-        isTrue,
+        find.text(FinCategory.health),
+        findsOneWidget,
         reason: 'a pick sticks',
       );
       await done(tester);
