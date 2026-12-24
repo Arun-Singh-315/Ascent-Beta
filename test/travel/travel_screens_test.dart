@@ -240,7 +240,10 @@ void main() {
     }))!;
     await t.pumpWidget(app(TripScreen(id: id)));
     await flush(t);
-    expect(find.text('Add the bill for Thalassa'), findsOneWidget);
+    expect(find.byKey(const ValueKey('trip_here')), findsOneWidget);
+    expect(find.byKey(const ValueKey('trip_add_bill')), findsOneWidget);
+    expect(find.byKey(const ValueKey('trip_things')), findsOneWidget);
+    expect(find.text('Quick add bill'), findsOneWidget);
     final view = (await t.runAsync(() => travel.trip(id)))!;
     expect(nextTripStep(view, DateTime.now())?.kind, NextStepKind.addBill);
     await t.pumpWidget(app(StoryScreen(id: id)));

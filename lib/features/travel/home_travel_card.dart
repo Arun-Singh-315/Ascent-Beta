@@ -250,7 +250,9 @@ class _QuickTripStarterState extends State<_QuickTripStarter> {
     AscentHaptics.selectionClick();
     FocusScope.of(context).unfocus();
     context.open(
-      q.isEmpty ? '/travel/plan' : '/travel/plan?q=${Uri.encodeComponent(q)}',
+      q.isEmpty
+          ? '/travel/v2/basics'
+          : '/travel/v2/basics?name=${Uri.encodeComponent(q)}',
     );
   }
 

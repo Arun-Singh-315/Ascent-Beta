@@ -250,7 +250,9 @@
         <package android:name="com.amazon.avod.thirdpartyclient" />
         <!-- Where trains, flights, buses and rooms are booked. -->
         <package android:name="com.confirmtkt.lite" />
+        <package android:name="cris.org.in.prs.ima" />
         <package android:name="com.ixigo.train.ixitrain" />
+        <package android:name="com.bt.bms" />
         <package android:name="net.skyscanner.android.main" />
         <package android:name="com.makemytrip" />
         <package android:name="in.goindigo.android" />
