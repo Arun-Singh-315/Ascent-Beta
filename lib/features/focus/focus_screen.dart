@@ -761,10 +761,10 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
           overflow: TextOverflow.ellipsis,
           style: AscentTextStyles.homeTitle.copyWith(color: t.label),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         Center(
           child: FocusRing(
-            size: 248,
+            size: 196,
             progress: goal > 0 ? elapsed / goal : 0,
             color: paused ? t.warning : t.action,
             breathing: _ringBreathe && !paused,
@@ -788,7 +788,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                     color: t.labelSecondary,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 _IntegratedMusicPill(
                   key: const ValueKey('focus_music'),
                   active: !paused,
@@ -798,7 +798,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(

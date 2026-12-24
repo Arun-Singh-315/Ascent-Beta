@@ -298,67 +298,29 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  TripReadinessBar(
+                                  TripChannelFlow(
+                                    journey: journey,
                                     readiness: ready,
+                                    onEditBasics: () =>
+                                        showTripSheet(ctx, editing: t),
+                                    onBookApps: () => showTravelAppsSheet(
+                                      ctx,
+                                      place: t.trip.name,
+                                      start: t.trip.startDay,
+                                      end: t.trip.endDay,
+                                      people: t.people.length,
+                                      plan: journey.plan,
+                                    ),
                                     onAddTicket: () => context.open(
                                       '/travel/add-booking?trip=${t.id}',
+                                    ),
+                                    onEditDays: () => context.open(
+                                      '/travel/plan/places?id=${t.id}',
                                     ),
                                     onOpenChecklist: () => context.open(
                                       '/travel/plan/lists?id=${t.id}',
                                     ),
-                                    onStageTap: (stage) => switch (stage) {
-                                      TravelStage.basics => showTripSheet(
-                                        ctx,
-                                        editing: t,
-                                      ),
-                                      TravelStage.book => context.open(
-                                        '/travel/plan/way?id=${t.id}',
-                                      ),
-                                      TravelStage.days => context.open(
-                                        '/travel/plan/places?id=${t.id}',
-                                      ),
-                                      TravelStage.ready => context.open(
-                                        '/travel/plan/ready?id=${t.id}',
-                                      ),
-                                    },
                                   ),
-                                  const SizedBox(height: 12),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: TravelButton(
-                                          'Book in apps',
-                                          key: const ValueKey('trip_book_apps'),
-                                          icon: AppIcons.openInNew,
-                                          look: TravelButtonLook.plain,
-                                          onTap: () => showTravelAppsSheet(
-                                            ctx,
-                                            place: t.trip.name,
-                                            start: t.trip.startDay,
-                                            end: t.trip.endDay,
-                                            people: t.people.length,
-                                            plan: journey.plan,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: TravelButton(
-                                          'Add ticket',
-                                          key: const ValueKey(
-                                            'trip_add_ticket',
-                                          ),
-                                          icon: AppIcons.ticket,
-                                          look: TravelButtonLook.plain,
-                                          onTap: () => context.open(
-                                            '/travel/add-booking?trip=${t.id}',
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 14),
-                                  TripNextCard(journey),
                                   if (t.ended) _NextStep(trip: t),
                                 ],
                               );

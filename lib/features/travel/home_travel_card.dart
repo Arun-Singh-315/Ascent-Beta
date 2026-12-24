@@ -292,9 +292,12 @@ class _QuickTripStarterState extends State<_QuickTripStarter> {
                   onSubmitted: (_) => _go(),
                   style: AscentTextStyles.row.copyWith(color: t.label),
                   decoration: InputDecoration(
+                    filled: false,
+                    fillColor: Colors.transparent,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
                     hintText: 'e.g. Delhi, Goa, Jaipur',
                     hintStyle: AscentTextStyles.row.copyWith(
                       color: t.labelTertiary,
