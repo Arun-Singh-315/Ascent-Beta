@@ -51,10 +51,7 @@ void main() {
         findsNothing,
       );
       expect(find.byKey(const ValueKey('water_log_bar')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('water_today_view_more')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('water_today_card')), findsOneWidget);
       expect(find.byKey(const ValueKey('water_week_row')), findsOneWidget);
 
       // Typing updates button label dynamically from "+ 250 ml" -> "Log 350 ml".

@@ -455,32 +455,21 @@ void main() {
       final id = (await t.runAsync(make))!;
       await open(t, '/travel');
       expect(find.text('6 days to go'), findsOneWidget);
-      expect(find.text('How are you getting there?'), findsOneWidget);
-      await tap(t, 'leg_booked');
-      expect(at, '/travel/add-booking?trip=$id&next=1');
-      router.pop();
-      await flush(t);
-      await tap(t, 'leg_own');
-      // Driving there is driving back too.
-      expect(find.text('Where will you sleep?'), findsOneWidget);
-      expect((await t.runAsync(() => plans.plan(id)))!.way, TripWay.drive);
-      await t.tap(find.text('Undo'));
-      await flush(t);
-      expect(find.text('How are you getting there?'), findsOneWidget);
-      expect((await t.runAsync(() => plans.plan(id)))!.way, TripWay.train);
-      await tap(t, 'leg_later');
-      expect(find.text('And coming home?'), findsOneWidget);
-      router.go('/travel');
-      await flush(t);
-      // 4-stage momentum readiness bar & Book-in-apps launcher sit cleanly upfront.
+      // Single calm linear TripChannelFlow sits upfront (no competing yellow card).
       expect(find.byKey(const ValueKey('travel_hub_tabs')), findsOneWidget);
       expect(find.byKey(const ValueKey('trip_readiness_bar')), findsOneWidget);
       expect(find.byKey(const ValueKey('travel_book_apps')), findsOneWidget);
-      expect(find.text('1. Basics'), findsOneWidget);
-      expect(find.text('2. Book'), findsOneWidget);
-      expect(find.text('3. Days'), findsOneWidget);
-      expect(find.text('4. Ready'), findsOneWidget);
-      await t.tap(find.text('3. Days'));
+      expect(find.byKey(const ValueKey('travel_add_ticket')), findsOneWidget);
+      expect(find.text('Basics'), findsOneWidget);
+      expect(find.text('Book tickets & stay'), findsOneWidget);
+      expect(find.text('Days & places'), findsOneWidget);
+      expect(find.text('Get ready'), findsOneWidget);
+      expect(find.text('Going missing'), findsOneWidget);
+      await tap(t, 'travel_add_ticket');
+      expect(at, '/travel/add-booking?trip=$id');
+      router.pop();
+      await flush(t);
+      await t.tap(find.text('Days & places'));
       await flush(t);
       expect(at, '/travel/plan/places?id=$id');
       await close(t);
@@ -590,7 +579,7 @@ void main() {
         );
         return id;
       }))!;
-      await open(t, '/travel/trip?id=$id');
+      await open(t, '/travel/plan/guide?id=$id&saved=way');
       expect(find.text('And coming home?'), findsOneWidget);
       await tap(t, 'leg_book');
       expect(find.text('Home to Jabalpur'), findsOneWidget);

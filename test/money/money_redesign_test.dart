@@ -529,12 +529,13 @@ void main() {
 
     testWidgets('subscriptions: found and remindable', (tester) async {
       final now = DateTime.now();
-      for (var i = 3; i >= 1; i--) {
+      final day = now.day > 28 ? 28 : now.day;
+      for (var i = 2; i >= 0; i--) {
         await add(
           'Netflix',
           649,
           category: 'Bills & Subscriptions',
-          at: DateTime(now.year, now.month - i, 5),
+          at: DateTime(now.year, now.month - i, day),
         );
       }
       await pump(tester, const MoneySubscriptionsScreen());

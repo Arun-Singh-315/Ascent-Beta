@@ -58,6 +58,10 @@ void main() {
     testWidgets(
       'Hydration renders Apple Health ring gauge and quick intake presets',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
         await tester.pumpWidget(
           buildTestApp(
             child: const HydrationScreen(),
@@ -78,20 +82,46 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        // Header & single-view hero
+        // Header & balanced compact hero card (no empty white void)
         expect(find.text('Hydration'), findsOneWidget);
         expect(find.text('0 L'), findsOneWidget);
-        expect(find.text('of 2.5 L · 0%'), findsOneWidget);
+        expect(find.text('0%'), findsOneWidget);
+        expect(find.text('Target 2.5 L · Edit'), findsOneWidget);
         expect(find.text('Log your first drink below'), findsOneWidget);
 
-        // Smart log bar (replaces chip grid)
+        // Seamless log bar + quick presets
         expect(find.text('Type ml (e.g. 300)'), findsOneWidget);
         expect(find.text('+ 250 ml'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('hydration_quick_150')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('hydration_quick_250')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('hydration_quick_500')),
+          findsOneWidget,
+        );
 
-        // Empty state & summary rows
+        // Inline Today & This week cards (no forced popups)
         expect(find.text('No drinks yet today'), findsOneWidget);
         expect(find.text('Today · 0 drinks'), findsOneWidget);
-        expect(find.text('This week · Charts & history'), findsOneWidget);
+        expect(find.text('This week'), findsOneWidget);
+        expect(find.text('History ›'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // Verify typing survives keyboard height shrink without losing focus.
+        await tester.tap(find.byKey(const ValueKey('hydration_amount_input')));
+        await tester.enterText(
+          find.byKey(const ValueKey('hydration_amount_input')),
+          '350',
+        );
+        await tester.pump();
+        tester.view.physicalSize = const Size(390, 420);
+        await tester.pump();
+        expect(find.text('Log 350 ml'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());
@@ -100,7 +130,7 @@ void main() {
     );
 
     testWidgets(
-      'Hydration handles high-volume logs inside Today sheet without scrolling main screen',
+      'Hydration shows latest drinks inline and opens View all sheet for full day',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
@@ -140,25 +170,35 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        // Main screen stays single-view with summary count
+        // Main screen shows inline latest 3 drinks + View all for >3.
         expect(find.text('Today · 10 drinks'), findsOneWidget);
         expect(
-          find.byKey(const ValueKey('hydration_compact_scroll')),
-          findsNothing,
+          find.descendant(
+            of: find.byKey(const ValueKey('water_today_card')),
+            matching: find.text('+250 ml'),
+          ),
+          findsNWidgets(3),
+        );
+        expect(
+          find.byKey(const ValueKey('water_today_view_more')),
+          findsOneWidget,
         );
 
-        // Open Today sheet to see logs
+        // Open Today sheet to see all logs
         await tester.tap(find.byKey(const ValueKey('water_today_view_more')));
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('water_today_sheet')), findsOneWidget);
         expect(find.text('+250 mL'), findsWidgets);
 
-        // Close sheet, open week sheet to verify Full history entry point
+        // Close sheet and tap inline History › link directly to WaterHistoryScreen.
         await tester.tap(find.byTooltip('Close'));
         await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('water_week_row')),
+        );
         await tester.tap(find.byKey(const ValueKey('water_week_row')));
         await tester.pumpAndSettle();
-        expect(find.text('Full history'), findsOneWidget);
+        expect(find.text('Water history'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());

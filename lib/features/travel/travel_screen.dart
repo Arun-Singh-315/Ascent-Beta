@@ -187,44 +187,14 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                         box(
                           Padding(
                             padding: const EdgeInsets.only(top: AppSpace.s16),
-                            child: TripReadinessBar(
-                              readiness: computeTripReadiness(journey),
-                              onAddTicket: () => context.open(
-                                '/travel/add-booking?trip=${lead.id}',
-                              ),
-                              onOpenChecklist: () => context.open(
-                                '/travel/plan/lists?id=${lead.id}',
-                              ),
-                              onStageTap: (stage) => switch (stage) {
-                                TravelStage.basics => showTripSheet(
-                                  context,
-                                  editing: lead,
-                                ),
-                                TravelStage.book => context.open(
-                                  '/travel/plan/way?id=${lead.id}',
-                                ),
-                                TravelStage.days => context.open(
-                                  '/travel/plan/places?id=${lead.id}',
-                                ),
-                                TravelStage.ready => context.open(
-                                  '/travel/plan/ready?id=${lead.id}',
-                                ),
-                              },
-                            ),
-                          ),
-                        ),
-                        box(
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpace.s12),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: TravelButton(
-                                    'Book in apps',
-                                    key: const ValueKey('travel_book_apps'),
-                                    icon: AppIcons.openInNew,
-                                    look: TravelButtonLook.plain,
-                                    onTap: () => showTravelAppsSheet(
+                            child: journey.need == TripNeed.live
+                                ? _OnNow(trip: lead)
+                                : TripChannelFlow(
+                                    journey: journey,
+                                    readiness: computeTripReadiness(journey),
+                                    onEditBasics: () =>
+                                        showTripSheet(context, editing: lead),
+                                    onBookApps: () => showTravelAppsSheet(
                                       context,
                                       place: lead.trip.name,
                                       start: lead.trip.startDay,
@@ -232,30 +202,16 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                                       people: lead.people.length,
                                       plan: journey.plan,
                                     ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: TravelButton(
-                                    'Add ticket',
-                                    key: const ValueKey('travel_add_ticket'),
-                                    icon: AppIcons.ticket,
-                                    look: TravelButtonLook.plain,
-                                    onTap: () => context.open(
+                                    onAddTicket: () => context.open(
                                       '/travel/add-booking?trip=${lead.id}',
                                     ),
+                                    onEditDays: () => context.open(
+                                      '/travel/plan/places?id=${lead.id}',
+                                    ),
+                                    onOpenChecklist: () => context.open(
+                                      '/travel/plan/lists?id=${lead.id}',
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        box(
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpace.s16),
-                            child: journey.need == TripNeed.live
-                                ? _OnNow(trip: lead)
-                                : TripNextCard(journey),
                           ),
                         ),
                         if (near != null)
@@ -270,14 +226,15 @@ class _TravelScreenState extends ConsumerState<TravelScreen> {
                             ),
                           ),
                       ],
-                      box(const TicketFoundCard(invite: true)),
                       box(NextBookingCard(withinDays: 2, tripId: lead?.id)),
                       if (lead != null && journey != null) ...[
                         box(const SizedBox(height: 12)),
                         box(const Divider(height: 1)),
                         box(TripMoneyRow(lead)),
+                        box(const TicketFoundCard(invite: true)),
                         const _Section('Plan another'),
                       ] else if (lead == null) ...[
+                        box(const TicketFoundCard(invite: true)),
                         box(
                           Padding(
                             padding: const EdgeInsets.only(top: AppSpace.s12),
@@ -705,7 +662,6 @@ class _Hero extends StatelessWidget {
       [?tripDates(t.trip.startDay, t.trip.endDay), tripParty(t)].join(' · '),
       style: onPhotoSmall(context),
     ),
-    if (journey case final j?) ...[const SizedBox(height: 14), JourneyBars(j)],
   ];
 }
 
