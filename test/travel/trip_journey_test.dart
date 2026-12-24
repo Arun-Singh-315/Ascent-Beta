@@ -449,26 +449,26 @@ void main() {
       await flush(t);
     }
 
-    testWidgets('Travel opens on the trip; each answer brings the next', (
+    testWidgets('Travel opens on the scalable trip list and opens Trip Home', (
       t,
     ) async {
       final id = (await t.runAsync(make))!;
       await open(t, '/travel');
-      expect(find.text('6 days to go'), findsOneWidget);
-      // Single calm linear TripChannelFlow sits upfront (no competing yellow card).
       expect(find.byKey(const ValueKey('travel_hub_tabs')), findsOneWidget);
-      expect(find.byKey(const ValueKey('trip_readiness_bar')), findsOneWidget);
-      expect(find.byKey(const ValueKey('travel_book_apps')), findsOneWidget);
-      expect(find.byKey(const ValueKey('travel_add_ticket')), findsOneWidget);
-      expect(find.text('Basics'), findsOneWidget);
-      expect(find.text('Book tickets & stay'), findsOneWidget);
+      expect(find.text('Upcoming (1)'), findsOneWidget);
+      expect(find.text('Past (0)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('travel_book_apps')), findsNothing);
+      expect(find.byKey(const ValueKey('travel_add_ticket')), findsNothing);
+      await tap(t, 'trip_up_next_$id');
+      expect(find.byType(TripScreen), findsOneWidget);
+      expect(find.text('Quick add bill'), findsOneWidget);
       expect(find.text('Days & places'), findsOneWidget);
-      expect(find.text('Get ready'), findsOneWidget);
-      expect(find.text('Going missing'), findsOneWidget);
-      await tap(t, 'travel_add_ticket');
-      expect(at, '/travel/add-booking?trip=$id');
-      router.pop();
-      await flush(t);
+      expect(find.text('Checklist'), findsOneWidget);
+      await Scrollable.ensureVisible(
+        t.element(find.text('Days & places')),
+        alignment: .5,
+      );
+      await t.pump();
       await t.tap(find.text('Days & places'));
       await flush(t);
       expect(at, '/travel/plan/places?id=$id');
@@ -593,11 +593,17 @@ void main() {
       await close(t);
     });
 
-    testWidgets('with no trip it shows how one goes', (t) async {
+    testWidgets('with no trip it shows the single animated starter card', (
+      t,
+    ) async {
       await open(t, '/travel');
-      expect(find.text('Where\nto next?'), findsOneWidget);
-      await tap(t, 'step_where');
-      expect(at, '/travel/plan');
+      expect(
+        find.byKey(const ValueKey('travel_empty_hero_card')),
+        findsOneWidget,
+      );
+      expect(find.text("Let's plan your\nfirst trip"), findsOneWidget);
+      expect(find.byKey(const ValueKey('travel_book_apps')), findsNothing);
+      expect(find.byKey(const ValueKey('travel_add_ticket')), findsNothing);
       await close(t);
     });
 

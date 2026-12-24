@@ -288,10 +288,17 @@ class _ListsScreenState extends ConsumerState<ListsScreen> {
               ),
             ),
           ],
-          if (at == _Tab.before) heading('Bags'),
-          for (final r in list.where((r) => r.phase != CheckPhase.home.name))
-            CheckRow(row: r, people: p.trip.people),
-          if (list.any((r) => r.phase == CheckPhase.home.name)) ...[
+          if (at == _Tab.before) ...[
+            for (final group in _beforeGroups(list)) ...[
+              heading(group.$1),
+              for (final r in group.$2) CheckRow(row: r, people: p.trip.people),
+            ],
+          ] else ...[
+            for (final r in list.where((r) => r.phase != CheckPhase.home.name))
+              CheckRow(row: r, people: p.trip.people),
+          ],
+          if (at == _Tab.before &&
+              list.any((r) => r.phase == CheckPhase.home.name)) ...[
             heading('At home'),
             for (final r in list.where((r) => r.phase == CheckPhase.home.name))
               CheckRow(row: r, people: p.trip.people),
@@ -300,6 +307,41 @@ class _ListsScreenState extends ConsumerState<ListsScreen> {
       );
     },
   );
+}
+
+/// Groups Before-trip items into crisp scannable sections (Screen 5 note).
+List<(String, List<TripCheckRow>)> _beforeGroups(List<TripCheckRow> list) {
+  final docs = <TripCheckRow>[];
+  final meds = <TripCheckRow>[];
+  final tickets = <TripCheckRow>[];
+  final bags = <TripCheckRow>[];
+  for (final r in list.where((r) => r.phase != CheckPhase.home.name)) {
+    final t = r.title.toLowerCase();
+    if (t.contains('id ') ||
+        t.contains('passport') ||
+        t.contains('visa') ||
+        t.contains('card')) {
+      docs.add(r);
+    } else if (t.contains('medicine') ||
+        t.contains('dose') ||
+        t.contains('tablet') ||
+        t.contains('pill')) {
+      meds.add(r);
+    } else if (t.contains('ticket') ||
+        t.contains('qr') ||
+        t.contains('pdf') ||
+        t.contains('boarding')) {
+      tickets.add(r);
+    } else {
+      bags.add(r);
+    }
+  }
+  return [
+    if (docs.isNotEmpty) ('Documents & ID (${docs.length})', docs),
+    if (meds.isNotEmpty) ('Medicines (${meds.length})', meds),
+    if (tickets.isNotEmpty) ('Tickets & QR (${tickets.length})', tickets),
+    if (bags.isNotEmpty) ('Packing (${bags.length})', bags),
+  ];
 }
 
 // ── The last check ────────────────────────────────────────────────────────

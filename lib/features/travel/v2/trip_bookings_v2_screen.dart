@@ -1,0 +1,1511 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../../app/app_navigation.dart';
+import '../../../app/theme/surface_tokens.dart';
+import '../../../app/theme/text_styles.dart';
+import '../../../app/theme/travel_palette.dart';
+import '../../../core/actions/open_apps.dart';
+import '../../../core/travel/booking_apps.dart';
+import '../../../core/travel/booking_providers.dart';
+import '../../../core/travel/booking_service.dart';
+import '../../../core/travel/ticket_parser.dart';
+import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/travel_service.dart';
+import '../../../shared/icons/app_icons.dart';
+import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../travel_ui.dart';
+import 'travel_v2_widgets.dart';
+
+enum BookingSlotKind { outbound, returnLeg, stay, cabs, passes }
+
+/// Computes which required booking slots are missing and which saved bookings
+/// are missing an offline PDF file. Reused by both Bookings v2 and Trip Home.
+class TripBookingStatus {
+  const TripBookingStatus({
+    required this.outbound,
+    required this.returnLeg,
+    required this.stay,
+    required this.cabs,
+    required this.passes,
+    required this.needsStay,
+    required this.missingPdf,
+    required this.totalFare,
+    required this.pdfCount,
+  });
+
+  final BookingView? outbound;
+  final BookingView? returnLeg;
+  final BookingView? stay;
+  final List<BookingView> cabs;
+  final List<BookingView> passes;
+  final bool needsStay;
+  final List<BookingView> missingPdf;
+  final double totalFare;
+  final int pdfCount;
+
+  int get requiredTotal => needsStay ? 3 : 2;
+  int get requiredDone =>
+      (outbound != null ? 1 : 0) +
+      (returnLeg != null ? 1 : 0) +
+      (needsStay && stay != null ? 1 : 0);
+  bool get allBooked => requiredDone == requiredTotal;
+  bool get hasAnyMissing => !allBooked || missingPdf.isNotEmpty;
+
+  String pendingSummaryLine() {
+    final missing = <String>[
+      if (outbound == null) 'Outbound',
+      if (returnLeg == null) 'Return',
+      if (needsStay && stay == null) 'Stay',
+    ];
+    if (missing.isEmpty && missingPdf.isNotEmpty) {
+      return '${missingPdf.length} ticket ${missingPdf.length == 1 ? 'PDF' : 'PDFs'} missing';
+    }
+    if (missing.isEmpty) return 'All booked';
+    return 'Book ${missing.join(' & ')} ASAP';
+  }
+
+  static TripBookingStatus of(TripView trip, List<BookingView> bookings) {
+    final active = bookings.where((b) => !b.cancelled).toList()
+      ..sort((a, b) => a.row.startAt.compareTo(b.row.startAt));
+    final journeys = active
+        .where(
+          (b) =>
+              b.kind == BookingKind.train ||
+              b.kind == BookingKind.flight ||
+              b.kind == BookingKind.bus,
+        )
+        .toList();
+    final stays = active.where((b) => b.kind == BookingKind.stay).toList();
+    final cabs = active.where((b) => b.kind == BookingKind.cab).toList();
+    final passes = active.where((b) => b.kind == BookingKind.other).toList();
+
+    final start = trip.trip.startDay;
+    final end = trip.trip.endDay;
+    final nights = start != null && end != null
+        ? end.difference(start).inDays.clamp(0, 365)
+        : 0;
+
+    final outbound = journeys.isNotEmpty ? journeys.first : null;
+    final returnLeg = journeys.length >= 2 ? journeys.last : null;
+    final stay = stays.isNotEmpty ? stays.first : null;
+    final missingPdf = [
+      for (final b in active)
+        if (b.files.isEmpty &&
+            (b.kind == BookingKind.train ||
+                b.kind == BookingKind.flight ||
+                b.kind == BookingKind.bus ||
+                b.kind == BookingKind.stay))
+          b,
+    ];
+    final totalFare = active.fold<double>(
+      0,
+      (sum, b) => sum + (b.row.price ?? 0),
+    );
+    final pdfCount = active.fold<int>(0, (sum, b) => sum + b.files.length);
+
+    return TripBookingStatus(
+      outbound: outbound,
+      returnLeg: returnLeg,
+      stay: stay,
+      cabs: cabs,
+      passes: passes,
+      needsStay: nights > 0,
+      missingPdf: missingPdf,
+      totalFare: totalFare,
+      pdfCount: pdfCount,
+    );
+  }
+}
+
+/// Screen 3 of 7 — Guided Bookings (`2 of 4`), zero bottom popups:
+/// - Main Bookings page lists clear requirements, warm `Almost booked` nudges
+///   when anything is skipped or missing a PDF, and rich `You're all booked`
+///   summary with inline `PDF ›`.
+/// - Tapping any requirement pushes a calm focused screen (`Book now` /
+///   `Already booked` / `Skip`).
+/// - Tapping `Book now` pushes a full-page `Where to book?` screen with flat
+///   `App` (launches app or falls back to Play Store) & `Web` buttons.
+class TripBookingsV2Screen extends ConsumerWidget {
+  const TripBookingsV2Screen({super.key, required this.tripId});
+  final String tripId;
+
+  String _dateChip(TripView t) {
+    final s = t.trip.startDay;
+    final e = t.trip.endDay;
+    if (s == null) return t.trip.name;
+    if (e == null || e == s) {
+      return '${t.trip.name} · ${DateFormat('d MMM').format(s)}';
+    }
+    return s.month == e.month
+        ? '${t.trip.name} · ${s.day}–${DateFormat('d MMM').format(e)}'
+        : '${t.trip.name} · ${DateFormat('d MMM').format(s)} – ${DateFormat('d MMM').format(e)}';
+  }
+
+  void _openSlot(
+    BuildContext context,
+    TripView trip,
+    TripBookingStatus status,
+    BookingSlotKind slot,
+  ) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            _SingleBookingScreen(trip: trip, status: status, slot: slot),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.travel;
+    final trip = ref.watch(tripProvider(tripId)).value;
+    final bookings = ref.watch(tripBookingsProvider(tripId)).value ?? const [];
+    if (trip == null) {
+      return Scaffold(
+        backgroundColor: p.page,
+        body: const SafeArea(child: Center(child: CircularProgressIndicator())),
+      );
+    }
+
+    final status = TripBookingStatus.of(trip, bookings);
+    final nextSlot = status.outbound == null
+        ? BookingSlotKind.outbound
+        : status.returnLeg == null
+        ? BookingSlotKind.returnLeg
+        : (status.needsStay && status.stay == null)
+        ? BookingSlotKind.stay
+        : null;
+
+    final start = trip.trip.startDay;
+    final end = trip.trip.endDay;
+    final nights = start != null && end != null
+        ? end.difference(start).inDays.clamp(0, 365)
+        : 0;
+
+    return Scaffold(
+      backgroundColor: p.page,
+      body: SafeArea(
+        child: Column(
+          children: [
+            TravelV2TopBar(
+              backLabel: 'Trip',
+              onBack: () => Navigator.of(context).maybePop(),
+              centerLabel: _dateChip(trip),
+              trailingText: '2 of 4',
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.s20,
+                  AppSpace.s8,
+                  AppSpace.s20,
+                  AppSpace.s20,
+                ),
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              status.allBooked && status.missingPdf.isEmpty
+                                  ? 'You\'re all booked'
+                                  : status.requiredDone == 0
+                                  ? 'Bookings'
+                                  : 'Almost booked',
+                              style: AscentTextStyles.screenTitle.copyWith(
+                                color: p.ink,
+                                fontSize: 27,
+                                height: 1.1,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              status.allBooked && status.missingPdf.isEmpty
+                                  ? '${trip.trip.name} is locked in — everything works offline.'
+                                  : status.requiredDone == 0
+                                  ? '${status.requiredTotal} things to lock for this trip. Tap any to begin.'
+                                  : '${status.pendingSummaryLine()} so ${trip.trip.name} feels sorted.',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: p.soft,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (status.requiredDone > 0) ...[
+                        const SizedBox(width: 8),
+                        TravelV2Button(
+                          '+ Add',
+                          compact: true,
+                          primary: false,
+                          onTap: () => context.open(
+                            '/travel/add-booking?trip=${trip.id}',
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  if (status.requiredDone > 0) ...[
+                    TravelV2Card(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      borderColor: status.allBooked
+                          ? p.leaf.withValues(alpha: .48)
+                          : p.line,
+                      child: Row(
+                        children: [
+                          _StatCell(
+                            value:
+                                '${status.requiredDone} / ${status.requiredTotal}',
+                            label: 'Booked',
+                            highlight: status.allBooked,
+                          ),
+                          _StatCell(
+                            value: status.totalFare > 0
+                                ? rupees(status.totalFare)
+                                : '—',
+                            label: 'Total fare',
+                          ),
+                          _StatCell(
+                            value:
+                                '${status.pdfCount} ${status.pdfCount == 1 ? 'PDF' : 'PDFs'}',
+                            label: 'Saved offline',
+                            last: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Warm Personal Nudge section for skipped bookings / missing PDFs
+                  if (status.requiredDone > 0 && status.hasAnyMissing) ...[
+                    TravelV2SectionLabel('Needs attention', amber: true),
+                    TravelV2Card(
+                      borderColor: p.honeyInk.withValues(alpha: .42),
+                      child: Column(
+                        children: [
+                          if (status.outbound == null)
+                            _MissingRow(
+                              icon: AppIcons.train,
+                              title: 'Outbound journey',
+                              subtitle: start != null
+                                  ? 'Book ASAP for ${DateFormat('EEE d MMM').format(start)}'
+                                  : 'Not booked yet',
+                              cta: 'Book ›',
+                              onTap: () => _openSlot(
+                                context,
+                                trip,
+                                status,
+                                BookingSlotKind.outbound,
+                              ),
+                            ),
+                          if (status.returnLeg == null)
+                            _MissingRow(
+                              icon: AppIcons.train,
+                              title: 'Return journey',
+                              subtitle: end != null
+                                  ? 'Book ASAP for ${DateFormat('EEE d MMM').format(end)}'
+                                  : 'Not booked yet',
+                              cta: 'Book ›',
+                              onTap: () => _openSlot(
+                                context,
+                                trip,
+                                status,
+                                BookingSlotKind.returnLeg,
+                              ),
+                            ),
+                          if (status.needsStay && status.stay == null)
+                            _MissingRow(
+                              icon: AppIcons.hotel,
+                              title:
+                                  'Stay · $nights ${nights == 1 ? 'night' : 'nights'}',
+                              subtitle: start != null && end != null
+                                  ? 'Book ASAP for ${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM').format(end)}'
+                                  : 'Not booked yet',
+                              cta: 'Book ›',
+                              onTap: () => _openSlot(
+                                context,
+                                trip,
+                                status,
+                                BookingSlotKind.stay,
+                              ),
+                            ),
+                          for (final m in status.missingPdf)
+                            _MissingRow(
+                              icon: AppIcons.description,
+                              title: m.row.title,
+                              subtitle: 'Attach PDF to keep offline',
+                              cta: 'Attach ›',
+                              outlined: true,
+                              onTap: () =>
+                                  context.open('/travel/booking?id=${m.id}'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Initial Needs Booking checklist when 0 booked
+                  if (status.requiredDone == 0) ...[
+                    TravelV2SectionLabel(
+                      'Needs booking',
+                      trailing: '0 of ${status.requiredTotal} done',
+                    ),
+                    TravelV2Card(
+                      child: Column(
+                        children: [
+                          _ReqRow(
+                            icon: AppIcons.train,
+                            title: 'Outbound journey',
+                            subtitle: start != null
+                                ? '${DateFormat('EEE d MMM').format(start)} · ${trip.people.length} going'
+                                : '${trip.people.length} travellers',
+                            onTap: () => _openSlot(
+                              context,
+                              trip,
+                              status,
+                              BookingSlotKind.outbound,
+                            ),
+                          ),
+                          _ReqRow(
+                            icon: AppIcons.train,
+                            title: 'Return journey',
+                            subtitle: end != null
+                                ? '${DateFormat('EEE d MMM').format(end)} · ${trip.people.length} going'
+                                : '${trip.people.length} travellers',
+                            onTap: () => _openSlot(
+                              context,
+                              trip,
+                              status,
+                              BookingSlotKind.returnLeg,
+                            ),
+                          ),
+                          if (status.needsStay)
+                            _ReqRow(
+                              icon: AppIcons.hotel,
+                              title:
+                                  'Stay · $nights ${nights == 1 ? 'night' : 'nights'}',
+                              subtitle: start != null && end != null
+                                  ? '${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM').format(end)} · ${trip.people.length} guests'
+                                  : '${trip.people.length} guests',
+                              onTap: () => _openSlot(
+                                context,
+                                trip,
+                                status,
+                                BookingSlotKind.stay,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Saved Journey section (boarding-pass style)
+                  if (status.outbound != null || status.returnLeg != null) ...[
+                    TravelV2SectionLabel(
+                      'Journey',
+                      trailing:
+                          status.outbound != null && status.returnLeg != null
+                          ? 'Round trip ✓'
+                          : '1 of 2 saved',
+                    ),
+                    if (status.outbound != null) ...[
+                      TravelV2BoardingCard(
+                        booking: status.outbound!,
+                        badge: 'Outbound · ${status.outbound!.kind.name}',
+                        onTap: () => context.open(
+                          '/travel/booking?id=${status.outbound!.id}',
+                        ),
+                        onOpenPdf: status.outbound!.files.isNotEmpty
+                            ? () => context.open(
+                                '/travel/booking?id=${status.outbound!.id}',
+                              )
+                            : null,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (status.returnLeg != null) ...[
+                      TravelV2BoardingCard(
+                        booking: status.returnLeg!,
+                        badge: 'Return · ${status.returnLeg!.kind.name}',
+                        onTap: () => context.open(
+                          '/travel/booking?id=${status.returnLeg!.id}',
+                        ),
+                        onOpenPdf: status.returnLeg!.files.isNotEmpty
+                            ? () => context.open(
+                                '/travel/booking?id=${status.returnLeg!.id}',
+                              )
+                            : null,
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                  ],
+
+                  // Saved Stay section (distinct voucher card)
+                  if (status.stay != null) ...[
+                    TravelV2SectionLabel('Stay', trailing: 'Confirmed ✓'),
+                    TravelV2Card(
+                      child: InkWell(
+                        onTap: () => context.open(
+                          '/travel/booking?id=${status.stay!.id}',
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(13),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(color: p.line),
+                                ),
+                                child: Icon(
+                                  AppIcons.hotel,
+                                  size: 18,
+                                  color: p.ink,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      status.stay!.row.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AscentTextStyles.listRowTitle
+                                          .copyWith(
+                                            color: p.ink,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    Text(
+                                      [
+                                        if (status.stay!.row.ref != null &&
+                                            status.stay!.row.ref!.isNotEmpty)
+                                          '#${status.stay!.row.ref}',
+                                        DateFormat(
+                                          'd MMM',
+                                        ).format(status.stay!.row.startAt),
+                                      ].join(' · '),
+                                      style: AscentTextStyles.meta.copyWith(
+                                        color: p.soft,
+                                        fontSize: 11.8,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (status.stay!.files.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: p.leaf),
+                                  ),
+                                  child: Text(
+                                    'PDF ›',
+                                    style: AscentTextStyles.meta.copyWith(
+                                      color: p.leafInk,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Optional extras (Cabs & Passes)
+                  TravelV2SectionLabel('Optional extras'),
+                  TravelV2Card(
+                    child: Column(
+                      children: [
+                        _SimpleOptRow(
+                          icon: AppIcons.taxi,
+                          title: 'Cabs & rides',
+                          subtitle: status.cabs.isEmpty
+                              ? 'Uber, Ola, Rapido'
+                              : '${status.cabs.length} saved',
+                          onTap: () => _openSlot(
+                            context,
+                            trip,
+                            status,
+                            BookingSlotKind.cabs,
+                          ),
+                        ),
+                        Divider(height: 1, color: p.line),
+                        _SimpleOptRow(
+                          icon: AppIcons.ticket,
+                          title: 'Shows & passes',
+                          subtitle: status.passes.isEmpty
+                              ? 'BookMyShow & entry QR'
+                              : '${status.passes.length} saved',
+                          onTap: () => _openSlot(
+                            context,
+                            trip,
+                            status,
+                            BookingSlotKind.passes,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.s20,
+                12,
+                AppSpace.s20,
+                16,
+              ),
+              decoration: BoxDecoration(
+                color: p.page,
+                border: Border(top: BorderSide(color: p.line)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (nextSlot != null && status.requiredDone > 0) ...[
+                    TextButton(
+                      onPressed: () =>
+                          context.open('/travel/plan/places?id=${trip.id}'),
+                      child: Text(
+                        'Skip for now & plan Days anyway ›',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: p.soft,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    TravelV2Button(
+                      nextSlot == BookingSlotKind.stay
+                          ? 'Book Stay now ›'
+                          : nextSlot == BookingSlotKind.returnLeg
+                          ? 'Book Return now ›'
+                          : 'Book Outbound now ›',
+                      key: const ValueKey('bookings_v2_primary_cta'),
+                      onTap: () => _openSlot(context, trip, status, nextSlot),
+                    ),
+                  ] else if (nextSlot != null) ...[
+                    Text(
+                      'Skipped items stay clearly tracked under Needs attention.',
+                      textAlign: TextAlign.center,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: p.soft,
+                        fontSize: 11.8,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TravelV2Button(
+                      'Start with Outbound (1 of ${status.requiredTotal}) ›',
+                      key: const ValueKey('bookings_v2_start_queue'),
+                      onTap: () => _openSlot(context, trip, status, nextSlot),
+                    ),
+                  ] else ...[
+                    Text(
+                      'Nothing pending · synced to Days & Trip Money',
+                      textAlign: TextAlign.center,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: p.soft,
+                        fontSize: 11.8,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TravelV2Button(
+                      'Proceed to Days & places ›',
+                      key: const ValueKey('bookings_v2_to_days'),
+                      accentLeaf: true,
+                      onTap: () =>
+                          context.open('/travel/plan/places?id=${trip.id}'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Focused screen for ONE booking item (`Book now` vs `Already booked` vs `Skip`).
+class _SingleBookingScreen extends StatelessWidget {
+  const _SingleBookingScreen({
+    required this.trip,
+    required this.status,
+    required this.slot,
+  });
+
+  final TripView trip;
+  final TripBookingStatus status;
+  final BookingSlotKind slot;
+
+  String get _title => switch (slot) {
+    BookingSlotKind.outbound => 'Outbound journey',
+    BookingSlotKind.returnLeg => 'Return journey',
+    BookingSlotKind.stay => 'Hotel or stay',
+    BookingSlotKind.cabs => 'Cabs & rides',
+    BookingSlotKind.passes => 'Shows & passes',
+  };
+
+  String get _desc => switch (slot) {
+    BookingSlotKind.outbound =>
+      'Getting to ${trip.trip.name} for the start of your trip.',
+    BookingSlotKind.returnLeg =>
+      'Heading back home at the end of ${trip.trip.name}.',
+    BookingSlotKind.stay => 'A place to rest in ${trip.trip.name}.',
+    BookingSlotKind.cabs => 'Station, airport or city rides.',
+    BookingSlotKind.passes => 'Events, comedy, concerts & entry QR tickets.',
+  };
+
+  String get _addKind => switch (slot) {
+    BookingSlotKind.stay => 'stay',
+    BookingSlotKind.cabs => 'cab',
+    BookingSlotKind.passes => 'event',
+    _ => 'train',
+  };
+
+  String get _stepLabel => switch (slot) {
+    BookingSlotKind.outbound => '1 of ${status.requiredTotal}',
+    BookingSlotKind.returnLeg => '2 of ${status.requiredTotal}',
+    BookingSlotKind.stay => '3 of ${status.requiredTotal}',
+    _ => 'Optional',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    final start = trip.trip.startDay;
+    final end = trip.trip.endDay;
+    final whenText = switch (slot) {
+      BookingSlotKind.outbound =>
+        start != null
+            ? DateFormat('EEE d MMM').format(start)
+            : 'Dates flexible',
+      BookingSlotKind.returnLeg =>
+        end != null ? DateFormat('EEE d MMM').format(end) : 'Dates flexible',
+      _ =>
+        start != null && end != null
+            ? '${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM').format(end)}'
+            : 'Dates flexible',
+    };
+
+    return Scaffold(
+      backgroundColor: p.page,
+      body: SafeArea(
+        child: Column(
+          children: [
+            TravelV2TopBar(
+              backLabel: 'Bookings',
+              centerLabel: _stepLabel,
+              trailing: TextButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                child: Text(
+                  'Skip',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: p.soft,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.s20,
+                  AppSpace.s16,
+                  AppSpace.s20,
+                  AppSpace.s20,
+                ),
+                children: [
+                  Text(
+                    _title,
+                    style: AscentTextStyles.screenTitle.copyWith(
+                      color: p.ink,
+                      fontSize: 28,
+                      height: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _desc,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.soft,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  TravelV2Card(
+                    padding: const EdgeInsets.all(15),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                trip.trip.name,
+                                style: AscentTextStyles.cardTitle.copyWith(
+                                  color: p.ink,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '$whenText · ${trip.people.length} ${trip.people.length == 1 ? 'traveller' : 'travellers'}',
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: p.soft,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TravelV2Button(
+                          'Edit',
+                          compact: true,
+                          primary: false,
+                          onTap: () =>
+                              context.open('/travel/v2/basics?id=${trip.id}'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _ChoiceCard(
+                    key: const ValueKey('booking_slot_book_now'),
+                    icon: AppIcons.openInNew,
+                    title: 'Book now',
+                    subtitle: 'Open apps or browser pre-filled for this trip.',
+                    accent: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => WhereToBookScreen(
+                          trip: trip,
+                          slot: slot,
+                          title: _title,
+                          addKind: _addKind,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _ChoiceCard(
+                    key: const ValueKey('booking_slot_already_booked'),
+                    icon: AppIcons.description,
+                    title: 'Already booked',
+                    subtitle:
+                        'Upload ticket PDF, screenshot, paste SMS or enter manually.',
+                    onTap: () => context.open(
+                      '/travel/add-booking?trip=${trip.id}&kind=$_addKind',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.s20,
+                12,
+                AppSpace.s20,
+                16,
+              ),
+              decoration: BoxDecoration(
+                color: p.page,
+                border: Border(top: BorderSide(color: p.line)),
+              ),
+              child: TravelV2Button(
+                'Skip for now · add to Pending',
+                primary: false,
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-page `Where to book?` screen — **zero bottom popups**. Every service
+/// shows simple `App` (opens app directly, or automatically opens its Play
+/// Store page if missing) and `Web` (opens pre-filled browser).
+class WhereToBookScreen extends ConsumerWidget {
+  const WhereToBookScreen({
+    super.key,
+    required this.trip,
+    required this.slot,
+    required this.title,
+    required this.addKind,
+  });
+
+  final TripView trip;
+  final BookingSlotKind slot;
+  final String title;
+  final String addKind;
+
+  List<BookingApp> _apps() {
+    final start = trip.trip.startDay ?? DateTime.now();
+    final end = trip.trip.endDay ?? start;
+    final people = trip.people.length;
+    final place = trip.trip.name;
+
+    switch (slot) {
+      case BookingSlotKind.stay:
+        return bookingApps(
+          BookFor.stay,
+          place: place,
+          start: start,
+          end: end.isAfter(start) ? end : start.add(const Duration(days: 1)),
+          india: true,
+          people: people,
+        );
+      case BookingSlotKind.cabs:
+        return bookingApps(
+          BookFor.cab,
+          place: place,
+          start: start,
+          end: end,
+          india: true,
+          people: people,
+        );
+      case BookingSlotKind.passes:
+        return bookingApps(
+          BookFor.events,
+          place: place,
+          start: start,
+          end: end,
+          india: true,
+          people: people,
+        );
+      case BookingSlotKind.outbound:
+      case BookingSlotKind.returnLeg:
+        final d = slot == BookingSlotKind.returnLeg ? end : start;
+        return [
+          ...bookingApps(
+            BookFor.train,
+            place: place,
+            start: d,
+            end: d,
+            india: true,
+            people: people,
+          ),
+          ...bookingApps(
+            BookFor.fly,
+            place: place,
+            start: d,
+            end: d,
+            india: true,
+            people: people,
+          ).take(2),
+          ...bookingApps(
+            BookFor.bus,
+            place: place,
+            start: d,
+            end: d,
+            india: true,
+            people: people,
+          ).take(1),
+        ];
+    }
+  }
+
+  Future<void> _openApp(
+    BuildContext context,
+    WidgetRef ref,
+    BookingApp app,
+  ) async {
+    final launcher = ref.read(openAppsProvider);
+    final pkg = app.package;
+    if (pkg != null && pkg.isNotEmpty) {
+      final launched =
+          await launcher.view(app.uri, package: pkg) ||
+          await launcher.launch(pkg);
+      if (launched) return;
+      final market = Uri.parse('market://details?id=$pkg');
+      final storeWeb = Uri.https('play.google.com', '/store/apps/details', {
+        'id': pkg,
+      });
+      final storeOk =
+          await launcher.view(market) || await launcher.view(storeWeb);
+      if (!storeOk && context.mounted) {
+        AscentSnackBar.show(
+          context,
+          message: 'Couldn\'t open ${app.name} or Play Store.',
+        );
+      }
+      return;
+    }
+    await _openWeb(context, ref, app);
+  }
+
+  Future<void> _openWeb(
+    BuildContext context,
+    WidgetRef ref,
+    BookingApp app,
+  ) async {
+    final ok = await ref.read(openAppsProvider).view(app.uri);
+    if (!ok && context.mounted) {
+      AscentSnackBar.show(context, message: 'No browser found to open.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.travel;
+    final apps = _apps();
+
+    return Scaffold(
+      backgroundColor: p.page,
+      body: SafeArea(
+        child: Column(
+          children: [
+            TravelV2TopBar(
+              backLabel: title.split(' ').first,
+              centerLabel: trip.trip.name,
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.s20,
+                  AppSpace.s12,
+                  AppSpace.s20,
+                  AppSpace.s20,
+                ),
+                children: [
+                  Text(
+                    'Where to book?',
+                    style: AscentTextStyles.screenTitle.copyWith(
+                      color: p.ink,
+                      fontSize: 27,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Choose App (or Play Store if missing) or open Web.',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.soft,
+                      fontSize: 13.2,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TravelV2Card(
+                    child: Column(
+                      children: [
+                        for (final (i, app) in apps.indexed) ...[
+                          if (i > 0) Divider(height: 1, color: p.line),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 13,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: TravelV2Avatar.colorFor(context, i),
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    app.name
+                                        .trim()
+                                        .substring(
+                                          0,
+                                          app.name.length >= 2 ? 2 : 1,
+                                        )
+                                        .toUpperCase(),
+                                    style: AscentTextStyles.meta.copyWith(
+                                      color: p.card,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        app.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AscentTextStyles.listRowTitle
+                                            .copyWith(
+                                              color: p.ink,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                      Text(
+                                        app.note ??
+                                            (app.filled
+                                                ? 'Pre-filled for your trip'
+                                                : 'Opens ${app.name}'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AscentTextStyles.meta.copyWith(
+                                          color: p.soft,
+                                          fontSize: 11.4,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                if (app.package != null) ...[
+                                  TravelV2Button(
+                                    'App',
+                                    compact: true,
+                                    onTap: () => _openApp(context, ref, app),
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                TravelV2Button(
+                                  'Web',
+                                  compact: true,
+                                  primary: app.package == null,
+                                  onTap: () => _openWeb(context, ref, app),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TravelV2Card(
+                    padding: const EdgeInsets.all(13),
+                    backgroundColor: p.card.withValues(alpha: .65),
+                    child: Text(
+                      'Tip: Tapping App opens it directly if installed — otherwise it opens Play Store automatically so you can install and view.',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: p.soft,
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.s20,
+                12,
+                AppSpace.s20,
+                16,
+              ),
+              decoration: BoxDecoration(
+                color: p.page,
+                border: Border(top: BorderSide(color: p.line)),
+              ),
+              child: TravelV2Button(
+                'I\'ve booked — upload PDF or enter ›',
+                primary: false,
+                onTap: () => context.open(
+                  '/travel/add-booking?trip=${trip.id}&kind=$addKind',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatCell extends StatelessWidget {
+  const _StatCell({
+    required this.value,
+    required this.label,
+    this.highlight = false,
+    this.last = false,
+  });
+
+  final String value;
+  final String label;
+  final bool highlight;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    return Expanded(
+      child: Container(
+        decoration: last
+            ? null
+            : BoxDecoration(
+                border: Border(right: BorderSide(color: p.line)),
+              ),
+        child: Column(
+          children: [
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.cardTitle.copyWith(
+                color: highlight ? p.leafInk : p.ink,
+                fontWeight: FontWeight.w700,
+                fontSize: 15.5,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: AscentTextStyles.meta.copyWith(
+                color: p.soft,
+                fontSize: 10.8,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReqRow extends StatelessWidget {
+  const _ReqRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: p.line.withValues(alpha: .6)),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: p.page,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: p.line),
+              ),
+              child: Icon(icon, size: 18, color: p.ink),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AscentTextStyles.listRowTitle.copyWith(
+                      color: p.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.soft,
+                      fontSize: 11.8,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: p.honeyInk.withValues(alpha: .55)),
+              ),
+              child: Text(
+                'Pending ›',
+                style: AscentTextStyles.meta.copyWith(
+                  color: p.honeyInk,
+                  fontSize: 11.2,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MissingRow extends StatelessWidget {
+  const _MissingRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.cta,
+    required this.onTap,
+    this.outlined = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String cta;
+  final VoidCallback onTap;
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: p.honeyInk.withValues(alpha: .16)),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: p.honeyInk.withValues(alpha: .1),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: p.honeyInk.withValues(alpha: .3)),
+              ),
+              child: Icon(icon, size: 17, color: p.honeyInk),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.listRowTitle.copyWith(
+                      color: p.ink,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.8,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.honeyInk,
+                      fontSize: 11.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: outlined
+                    ? Colors.transparent
+                    : p.honeyInk.withValues(alpha: .16),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: p.honeyInk.withValues(alpha: .65)),
+              ),
+              child: Text(
+                cta,
+                style: AscentTextStyles.meta.copyWith(
+                  color: p.honeyInk,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SimpleOptRow extends StatelessWidget {
+  const _SimpleOptRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: p.page,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: p.line),
+              ),
+              child: Icon(icon, size: 17, color: p.soft),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AscentTextStyles.listRowTitle.copyWith(
+                      color: p.ink,
+                      fontSize: 13.8,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.soft,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              'Open ›',
+              style: AscentTextStyles.meta.copyWith(
+                color: p.soft,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoiceCard extends StatelessWidget {
+  const _ChoiceCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.accent = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    return TravelV2Card(
+      borderColor: accent ? p.leaf : p.line,
+      backgroundColor: accent ? p.leaf.withValues(alpha: .08) : p.card,
+      radius: 20,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: accent ? p.leaf.withValues(alpha: .14) : p.page,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: accent ? p.leaf : p.line),
+                ),
+                child: Icon(icon, size: 21, color: accent ? p.leafInk : p.ink),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AscentTextStyles.cardTitle.copyWith(
+                        color: p.ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: p.soft,
+                        fontSize: 12.6,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(AppIcons.chevronRight, size: 18, color: p.soft),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

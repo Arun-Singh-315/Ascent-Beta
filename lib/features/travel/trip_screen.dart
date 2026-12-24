@@ -1,19 +1,19 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../../app/app_navigation.dart';
+import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
+import '../../app/theme/text_styles.dart';
 import '../../app/theme/travel_palette.dart';
 import '../../core/database/app_database.dart';
 import '../../core/services/haptics.dart';
+import '../../core/travel/booking_providers.dart';
+import '../../core/travel/booking_service.dart';
 import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
-import '../../core/travel/travel_split.dart';
-import '../../core/travel/travel_story.dart';
 import '../../core/travel/trip_checks.dart';
 import '../../core/travel/trip_follow.dart';
 import '../../core/travel/trip_plan_service.dart';
@@ -21,26 +21,28 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'bill_sheet.dart';
-import 'booking/travel_look.dart';
-import 'journey/readiness_bar.dart';
-import 'journey/trip_journey.dart';
-import 'journey/trip_overview.dart';
-import 'journey/trip_readiness.dart';
 import 'live/now_panel.dart';
 import 'live/trail_map.dart';
 import 'money/money_tab.dart';
-import 'plan/plan_look.dart';
-import 'travel_screen.dart';
 import 'travel_ui.dart';
-import 'trip_sheet.dart';
+import 'v2/place_info_screen.dart';
+import 'v2/travel_v2_widgets.dart';
+import 'v2/trip_basics_v2_screen.dart';
+import 'v2/trip_bookings_v2_screen.dart';
 import 'visit_sheet.dart';
 
 enum TripTab { plan, money, people, photos }
 
-/// One trip. On the road it opens on the day's map with now and next; before
-/// and after, on the place's photo. Under it: Timeline (places by day), Money
-/// (bills, categories, who pays whom), People and Photos. Edit, end, share
-/// and delete live in the More menu.
+/// Unified Trip screen:
+/// - **Planned Trip Home (`!live && !ended`):** compact dark header, Bookings
+///   summary upfront with inline `PDF ›` (plus warm pending nudge), explicit
+///   1-line `Quick add bill` (inline payer + avatar toggles + live `₹ each`),
+///   live spend strip, and crisp links to `Days & places` & `Checklist`.
+/// - **Live Trip Mode (`live`):** `NowPanel`, trail map, quick tiles, today's
+///   stops with distance from saved stay, and Going Home return train card on
+///   the final day.
+/// - **Past Trip Archive (`ended`):** settled totals, Report card, Bills, PDFs,
+///   Visited places, and `Plan <city> again ›`.
 class TripScreen extends ConsumerStatefulWidget {
   const TripScreen({super.key, required this.id, this.tab = TripTab.plan});
   final String id;
@@ -51,50 +53,7 @@ class TripScreen extends ConsumerStatefulWidget {
 }
 
 class _TripScreenState extends ConsumerState<TripScreen> {
-  late TripTab _tab = widget.tab;
-  final _scroll = ScrollController();
-  final _tabs = GlobalKey();
-  bool _showRoadmap = false;
-
-  /// True once the page has covered the picture, so the clock and the
-  /// buttons sit on the page.
-  final _covered = ValueNotifier(false);
-
-  @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(
-      () => _covered.value =
-          _scroll.offset >
-          _tall(context) - MediaQuery.paddingOf(context).top - 60,
-    );
-    if (_tab != TripTab.plan) {
-      // Opened for its money: go straight to it.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _toTabs());
-    }
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    _covered.dispose();
-    super.dispose();
-  }
-
-  void _toTabs() {
-    final c = _tabs.currentContext;
-    if (c != null) {
-      Scrollable.ensureVisible(c, alignment: .12);
-    } else if (mounted && ref.read(tripProvider(widget.id)).isLoading) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _toTabs());
-    }
-  }
-
-  static double _tall(BuildContext context) {
-    final h = MediaQuery.sizeOf(context).height;
-    final big = MediaQuery.textScalerOf(context).scale(1) > 1.35;
-    return (h * (big ? .2 : .32)).clamp(130.0, 300.0);
-  }
+  late bool _showingMoney = widget.tab == TripTab.money;
 
   Future<void> _more(TripView t) async {
     final following = ref.read(tripFollowProvider).tripId == t.id;
@@ -103,7 +62,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
       context: context,
       title: t.trip.name,
       actions: [
-        const AscentAction('edit', 'Edit trip and people', AppIcons.edit),
+        const AscentAction('edit', 'Edit basics & crew', AppIcons.edit),
         if (following)
           const AscentAction('stop', 'Stop following', AppIcons.stop),
         if (path.isNotEmpty)
@@ -123,7 +82,11 @@ class _TripScreenState extends ConsumerState<TripScreen> {
     final travel = ref.read(travelServiceProvider);
     switch (action) {
       case 'edit':
-        await showTripSheet(context, editing: t);
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => TripBasicsV2Screen(editingTripId: t.id),
+          ),
+        );
       case 'stop':
         await ref.read(tripFollowProvider.notifier).stop();
       case 'path':
@@ -131,7 +94,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
         if (mounted) {
           AscentSnackBar.show(
             context,
-            message: 'Path deleted. The places you saved stay.',
+            message: 'Path deleted. Your saved places stay.',
           );
         }
       case 'end':
@@ -156,14 +119,475 @@ class _TripScreenState extends ConsumerState<TripScreen> {
     }
   }
 
-  /// What the road needs now and then, one tap behind More.
-  Future<void> _things(TripView t, {required bool planned}) async {
+  String _headerMeta(TripView t) {
+    final s = t.trip.startDay;
+    final e = t.trip.endDay;
+    final dates = s == null
+        ? 'Dates flexible'
+        : e == null || e == s
+        ? DateFormat('d MMM').format(s)
+        : s.month == e.month
+        ? '${s.day}–${DateFormat('d MMM').format(e)}'
+        : '${DateFormat('d MMM').format(s)} – ${DateFormat('d MMM').format(e)}';
+    final crew = t.people.length <= 1
+        ? 'Just you'
+        : t.people.length <= 3
+        ? t.people.map((p) => p.isMe ? 'You' : p.name).join(', ')
+        : '${t.people.length} going';
+    return '$dates · $crew';
+  }
+
+  String _badgeLabel(TripView t, DateTime now) {
+    if (t.ended) return 'Past';
+    final today = DateTime(now.year, now.month, now.day);
+    final s = t.trip.startDay;
+    if (s == null) return 'Draft';
+    final start = DateTime(s.year, s.month, s.day);
+    final e = t.trip.endDay;
+    final end = e == null ? start : DateTime(e.year, e.month, e.day);
+    if (!today.isBefore(start) && !today.isAfter(end)) {
+      final dayNum = today.difference(start).inDays + 1;
+      return today == end && end.isAfter(start)
+          ? 'Going home'
+          : 'Live · Day $dayNum';
+    }
+    final diff = start.difference(today).inDays;
+    return diff <= 0 ? 'Today' : '${diff}d to go';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    final trip = ref.watch(tripProvider(widget.id)).value;
+    if (trip == null) {
+      return Scaffold(
+        backgroundColor: p.page,
+        body: const SafeArea(child: Center(child: CircularProgressIndicator())),
+      );
+    }
+    final bookings = ref.watch(tripBookingsProvider(trip.id)).value ?? const [];
+    final plan = ref.watch(tripPlanProvider(trip.id)).value;
+    final checks = ref.watch(tripChecksProvider(trip.id)).value ?? const [];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final start = trip.trip.startDay;
+    final end = trip.trip.endDay;
+    final isLive =
+        !trip.ended &&
+        start != null &&
+        !today.isBefore(DateTime(start.year, start.month, start.day)) &&
+        !today.isAfter(
+          end == null
+              ? DateTime(start.year, start.month, start.day)
+              : DateTime(end.year, end.month, end.day),
+        );
+    final isPast = trip.ended;
+    final isGoingHome =
+        isLive &&
+        end != null &&
+        today == DateTime(end.year, end.month, end.day) &&
+        DateTime(
+          end.year,
+          end.month,
+          end.day,
+        ).isAfter(DateTime(start.year, start.month, start.day));
+
+    if (_showingMoney) {
+      return Scaffold(
+        backgroundColor: p.page,
+        body: Column(
+          children: [
+            TravelV2HeaderBar(
+              title: trip.trip.name,
+              subtitle: 'Bills, split & settle',
+              backLabel: 'Trip',
+              onBack: () => setState(() => _showingMoney = false),
+              trailingAction: TravelV2Button(
+                '+ Add',
+                compact: true,
+                accentLeaf: true,
+                onTap: () => showBillSheet(context, tripId: trip.id),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.s20,
+                  AppSpace.s16,
+                  AppSpace.s20,
+                  AppSpace.s24,
+                ),
+                children: [MoneyTab(trip: trip)],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: p.page,
+      body: Column(
+        children: [
+          TravelV2HeaderBar(
+            title: trip.trip.name,
+            subtitle: _headerMeta(trip),
+            backLabel: 'Travel',
+            badge: _HeaderBadge(_badgeLabel(trip, now), live: isLive),
+            onMore: () => _more(trip),
+          ),
+          Expanded(
+            child: isPast
+                ? _PastTripBody(
+                    trip: trip,
+                    bookings: bookings,
+                    stopsCount: plan?.stops.length ?? 0,
+                    onOpenMoney: () => setState(() => _showingMoney = true),
+                  )
+                : isLive
+                ? _LiveTripBody(
+                    trip: trip,
+                    bookings: bookings,
+                    plan: plan,
+                    goingHome: isGoingHome,
+                    onOpenMoney: () => setState(() => _showingMoney = true),
+                  )
+                : _PlannedTripHomeBody(
+                    trip: trip,
+                    bookings: bookings,
+                    stopsCount: plan?.stops.length ?? 0,
+                    checks: checks,
+                    onOpenMoney: () => setState(() => _showingMoney = true),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderBadge extends StatelessWidget {
+  const _HeaderBadge(this.label, {this.live = false});
+  final String label;
+  final bool live;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final border = live
+        ? p.leaf
+        : (dark ? t.separator : t.onAction.withValues(alpha: .35));
+    final text = live
+        ? (dark ? p.leafInk : t.onAction)
+        : (dark ? t.labelSecondary : t.onAction);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (live) ...[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: p.leaf, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            label,
+            style: AscentTextStyles.meta.copyWith(
+              color: text,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reopening a planned trip: Bookings summary upfront + explicit Quick Add Bill
+/// + live Spend strip + Days & Checklist rows.
+class _PlannedTripHomeBody extends StatelessWidget {
+  const _PlannedTripHomeBody({
+    required this.trip,
+    required this.bookings,
+    required this.stopsCount,
+    required this.checks,
+    required this.onOpenMoney,
+  });
+
+  final TripView trip;
+  final List<BookingView> bookings;
+  final int stopsCount;
+  final List<TripCheckRow> checks;
+  final VoidCallback onOpenMoney;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    final status = TripBookingStatus.of(trip, bookings);
+    final checkDone = checks.where((c) => c.doneAt != null).length;
+    final checkTotal = checks.length;
+    final meId = trip.me?.id;
+    final myNet = meId == null ? 0.0 : (trip.balances[meId] ?? 0.0);
+    final billCount = trip.expenses.where((e) => e.kind == 'expense').length;
+
+    final netLine = trip.people.length <= 1
+        ? '$billCount ${billCount == 1 ? 'bill' : 'bills'} logged'
+        : myNet > 0.5
+        ? '$billCount bills · You get +${rupees(myNet)}'
+        : myNet < -0.5
+        ? '$billCount bills · You owe ${rupees(myNet.abs())}'
+        : '$billCount bills · All even';
+
+    return ListView(
+      key: const ValueKey('trip_home_scroll'),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s20,
+        AppSpace.s16,
+        AppSpace.s20,
+        AppSpace.s24,
+      ),
+      children: [
+        TravelV2SectionLabel(
+          'Bookings summary · ${status.requiredDone} of ${status.requiredTotal}${status.allBooked ? ' ✓' : ''}',
+          trailing: 'View all ›',
+          onTrailing: () => context.open('/travel/v2/bookings?id=${trip.id}'),
+        ),
+        TravelV2Card(
+          child: Column(
+            children: [
+              if (status.hasAnyMissing)
+                InkWell(
+                  onTap: () =>
+                      context.open('/travel/v2/bookings?id=${trip.id}'),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.honeyInk.withValues(alpha: .08),
+                      border: Border(
+                        bottom: BorderSide(
+                          color: p.honeyInk.withValues(alpha: .22),
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: p.honeyInk.withValues(alpha: .14),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: p.honeyInk.withValues(alpha: .45),
+                            ),
+                          ),
+                          child: Icon(
+                            AppIcons.schedule,
+                            size: 15,
+                            color: p.honeyInk,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                status.pendingSummaryLine(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.listRowTitle.copyWith(
+                                  color: p.ink,
+                                  fontSize: 13.4,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                'Tap to finish so ${trip.trip.name} feels sorted.',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: p.honeyInk,
+                                  fontSize: 11.2,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4.5,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: p.honeyInk),
+                          ),
+                          child: Text(
+                            'Book ›',
+                            style: AscentTextStyles.meta.copyWith(
+                              color: p.honeyInk,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (status.outbound != null)
+                _MiniBookingRow(
+                  icon: AppIcons.train,
+                  booking: status.outbound!,
+                ),
+              if (status.returnLeg != null)
+                _MiniBookingRow(
+                  icon: AppIcons.train,
+                  booking: status.returnLeg!,
+                ),
+              if (status.stay != null)
+                _MiniBookingRow(icon: AppIcons.hotel, booking: status.stay!),
+              if (status.outbound == null &&
+                  status.returnLeg == null &&
+                  status.stay == null &&
+                  !status.hasAnyMissing)
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                    'No bookings yet.',
+                    style: AscentTextStyles.meta.copyWith(color: p.soft),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        TravelV2QuickAddBill(trip: trip),
+        const SizedBox(height: 12),
+
+        // Spend balance strip
+        TravelV2Card(
+          borderColor: p.leaf.withValues(alpha: .42),
+          backgroundColor: p.leaf.withValues(alpha: .07),
+          radius: 16,
+          child: InkWell(
+            key: const ValueKey('trip_spend_strip'),
+            onTap: onOpenMoney,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${rupees(trip.total)} total',
+                          style: AscentTextStyles.cardTitle.copyWith(
+                            color: p.ink,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          netLine,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: p.leafInk,
+                            fontSize: 11.8,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TravelV2Button(
+                    'Split & bills ›',
+                    compact: true,
+                    primary: false,
+                    onTap: onOpenMoney,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        const TravelV2SectionLabel('Your plan'),
+        TravelV2Card(
+          child: Column(
+            children: [
+              _PlanLinkRow(
+                title: 'Days & places',
+                subtitle: stopsCount == 0
+                    ? 'Pick sights & build your day plan'
+                    : '$stopsCount ${stopsCount == 1 ? 'spot' : 'spots'} planned',
+                onTap: () => context.open('/travel/plan/places?id=${trip.id}'),
+              ),
+              Divider(height: 1, color: p.line),
+              _PlanLinkRow(
+                title: 'Checklist',
+                subtitle: checkTotal == 0
+                    ? 'Auto-built from tickets, weather & meds'
+                    : '$checkDone of $checkTotal ready · push to Things',
+                onTap: () => context.open('/travel/plan/lists?id=${trip.id}'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          'Edit Basics, Share, Report card & Delete live inside •••',
+          textAlign: TextAlign.center,
+          style: AscentTextStyles.meta.copyWith(color: p.soft, fontSize: 11.5),
+        ),
+      ],
+    );
+  }
+}
+
+/// Screen 6 — Live Trip Mode (on the day) & Going Home departure day view.
+class _LiveTripBody extends ConsumerWidget {
+  const _LiveTripBody({
+    required this.trip,
+    required this.bookings,
+    required this.plan,
+    required this.goingHome,
+    required this.onOpenMoney,
+  });
+
+  final TripView trip;
+  final List<BookingView> bookings;
+  final TripPlan? plan;
+  final bool goingHome;
+  final VoidCallback onOpenMoney;
+
+  Future<void> _openMore(BuildContext context) async {
     final to = await showAscentActionMenu<String>(
       context: context,
       title: 'On this trip',
       actions: [
         const AscentAction('papers', 'Papers and emergency', AppIcons.ticket),
-        if (planned) const AscentAction('lists', 'Lists', AppIcons.checklist),
+        if (plan != null)
+          const AscentAction('lists', 'Lists', AppIcons.checklist),
         const AscentAction(
           'place',
           'Add a place by name',
@@ -172,813 +596,586 @@ class _TripScreenState extends ConsumerState<TripScreen> {
         const AscentAction('hub', 'Share with friends', AppIcons.share),
       ],
     );
-    if (!mounted || to == null) return;
+    if (!context.mounted || to == null) return;
     if (to == 'place') {
-      await showAddPlaceSheet(context, tripId: t.id);
+      await showAddPlaceSheet(context, tripId: trip.id);
     } else {
-      context.open('/travel/plan/$to?id=${t.id}');
+      context.open('/travel/plan/$to?id=${trip.id}');
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.travel;
-    final trip = ref.watch(tripProvider(widget.id));
-    final t = trip.value;
-    if (t == null) {
-      return TravelPage(
-        title: trip.isLoading ? null : 'This trip was deleted',
-        lead: trip.isLoading ? null : 'Its places are still in Travel.',
-        children: const [],
-      );
-    }
-    final live = t.isLive(DateTime.now());
-    final plan = ref.watch(tripPlanProvider(t.id)).value;
-    final journey = ref.watch(tripJourneyProvider(t.id));
-    final near = tripNeighbour(t, ref.watch(tripsProvider).value ?? const []);
-    // Nothing has been seen or photographed yet, so those tabs wait.
-    final ahead =
-        t.visits.isEmpty && (t.trip.startDay?.isAfter(DateTime.now()) ?? true);
-    final tab = ahead && _tab != TripTab.money ? TripTab.people : _tab;
-    final path = !live
-        ? const <TripPointRow>[]
-        : ref.watch(tripPathProvider(t.id)).value ?? const <TripPointRow>[];
-    final stops = live ? _today(plan) : const <TripStopRow>[];
-    final map = live && TrailMap.has(_todayPath(path), stops);
-    final last = path.lastOrNull;
-    final tall = _tall(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return ValueListenableBuilder(
-      valueListenable: _covered,
-      // White clock over a photo, dark once the page or a map is under it.
-      builder: (context, covered, child) => AnnotatedRegion(
-        value: dark || !map && !covered
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
-        child: child!,
+    final status = TripBookingStatus.of(trip, bookings);
+    final anchor = status.stay?.row;
+    final stops = plan?.stops ?? const [];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final path = ref.watch(tripPathProvider(trip.id)).value ?? const [];
+    final todayPath = path
+        .where(
+          (pt) =>
+              pt.at.year == today.year &&
+              pt.at.month == today.month &&
+              pt.at.day == today.day,
+        )
+        .toList();
+    final todayStops = stops
+        .where(
+          (s) =>
+              s.day != null &&
+              s.day!.year == today.year &&
+              s.day!.month == today.month &&
+              s.day!.day == today.day,
+        )
+        .toList();
+    final hasMap = TrailMap.has(todayPath, todayStops);
+    final lastPt = todayPath.lastOrNull;
+
+    return ListView(
+      key: const ValueKey('trip_live_scroll'),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s20,
+        AppSpace.s16,
+        AppSpace.s20,
+        AppSpace.s24,
       ),
-      child: Scaffold(
-        backgroundColor: p.page,
-        body: Stack(
-          children: [
-            ListView(
-              key: const ValueKey('trip_scroll'),
-              controller: _scroll,
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.paddingOf(context).bottom + AppSpace.s40,
-              ),
-              children: [
-                SizedBox(
-                  height: tall,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (map)
-                        TrailMap(
-                          path: _todayPath(path),
-                          stops: stops,
-                          base: plan?.base,
-                          here:
-                              last == null ||
-                                  DateTime.now().difference(last.at).inHours > 2
-                              ? null
-                              : (last.lat, last.lon),
-                          top: MediaQuery.paddingOf(context).top + 44,
-                        )
-                      else ...[
-                        PlacePhoto(plan?.row.photo, full: true),
-                        const PhotoShade(low: 1),
-                      ],
-                      // The page's rounded shoulder.
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Container(
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: p.page,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(28),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+      children: [
+        if (goingHome && status.returnLeg != null) ...[
+          TravelV2BoardingCard(
+            booking: status.returnLeg!,
+            badge: 'Return · Today',
+            onTap: () =>
+                context.open('/travel/booking?id=${status.returnLeg!.id}'),
+            onCopyPnr: () {
+              final refCode = status.returnLeg!.row.ref ?? '';
+              if (refCode.isEmpty) return;
+              Clipboard.setData(ClipboardData(text: refCode));
+              AscentSnackBar.show(context, message: 'Copied PNR $refCode');
+            },
+            onOpenPdf: status.returnLeg!.files.isNotEmpty
+                ? () =>
+                      context.open('/travel/booking?id=${status.returnLeg!.id}')
+                : null,
+          ),
+          const SizedBox(height: 14),
+        ] else ...[
+          NowPanel(trip: trip),
+          const SizedBox(height: 12),
+          if (hasMap) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: SizedBox(
+                height: 168,
+                child: TrailMap(
+                  path: todayPath,
+                  stops: todayStops,
+                  base: anchor?.lat != null && anchor?.lon != null
+                      ? (anchor!.lat!, anchor.lon!)
+                      : null,
+                  here: lastPt != null ? (lastPt.lat, lastPt.lon) : null,
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (live) ...[
-                        NowPanel(trip: t),
-                        const SizedBox(height: 16),
-                        _Quick(
-                          id: t.id,
-                          onMore: () => _things(t, planned: plan != null),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: _QuickLiveTile(
+                key: const ValueKey('trip_here'),
+                title: 'I’m here',
+                subtitle: 'Save spot',
+                onTap: () => showHereSheet(context),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickLiveTile(
+                key: const ValueKey('trip_add_bill'),
+                title: '+ Add bill',
+                subtitle: '${rupees(trip.total)} spent',
+                onTap: () => showBillSheet(context, tripId: trip.id),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickLiveTile(
+                key: const ValueKey('trip_things'),
+                title: 'More',
+                subtitle: 'Papers & lists',
+                onTap: () => _openMore(context),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _QuickLiveTile(
+                title: 'Bookings',
+                subtitle: '${status.pdfCount} PDFs offline',
+                onTap: () => context.open('/travel/v2/bookings?id=${trip.id}'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickLiveTile(
+                title: 'Checklist',
+                subtitle: goingHome ? 'Going home' : 'During',
+                onTap: () => context.open(
+                  '/travel/plan/lists?id=${trip.id}&tab=${goingHome ? 'home' : 'during'}',
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (stops.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          TravelV2SectionLabel(
+            'Stops & distance',
+            trailing: 'Plan ›',
+            onTrailing: () => context.open('/travel/plan/days?id=${trip.id}'),
+          ),
+          TravelV2Card(
+            child: Column(
+              children: [
+                for (final (i, s) in stops.take(6).indexed) ...[
+                  if (i > 0) Divider(height: 1, color: p.line),
+                  InkWell(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PlaceInfoScreen(
+                          name: s.name,
+                          city: trip.trip.name,
+                          about: s.about,
+                          lat: s.lat,
+                          lon: s.lon,
+                          anchorName: anchor?.title,
+                          anchorLat: anchor?.lat,
+                          anchorLon: anchor?.lon,
                         ),
-                        const SizedBox(height: 18),
-                      ],
-                      _Header(
-                        trip: t,
-                        live: live,
-                        onMoney: () {
-                          setState(() => _tab = TripTab.money);
-                          _toTabs();
-                        },
                       ),
-                      if (journey != null) ...[
-                        if (live)
-                          _NextStep(trip: t)
-                        else ...[
-                          const SizedBox(height: 16),
-                          Builder(
-                            builder: (ctx) {
-                              final ready = computeTripReadiness(journey);
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  TripChannelFlow(
-                                    journey: journey,
-                                    readiness: ready,
-                                    onEditBasics: () =>
-                                        showTripSheet(ctx, editing: t),
-                                    onBookApps: () => showTravelAppsSheet(
-                                      ctx,
-                                      place: t.trip.name,
-                                      start: t.trip.startDay,
-                                      end: t.trip.endDay,
-                                      people: t.people.length,
-                                      plan: journey.plan,
-                                    ),
-                                    onAddTicket: () => context.open(
-                                      '/travel/add-booking?trip=${t.id}',
-                                    ),
-                                    onEditDays: () => context.open(
-                                      '/travel/plan/places?id=${t.id}',
-                                    ),
-                                    onOpenChecklist: () => context.open(
-                                      '/travel/plan/lists?id=${t.id}',
-                                    ),
-                                  ),
-                                  if (t.ended) _NextStep(trip: t),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                        if (near != null) ...[
-                          const SizedBox(height: 12),
-                          TripNeighbourNote(
-                            t,
-                            near,
-                            onTap: () =>
-                                context.open('/travel/trip?id=${near.trip.id}'),
-                          ),
-                        ],
-                        if (!t.ended && TripDays.has(journey)) ...[
-                          const SizedBox(height: AppSpace.s24),
-                          Text(
-                            'Your days',
-                            style: travelHead(context, size: 22),
-                          ),
-                          const SizedBox(height: 10),
-                          TripDays(journey),
-                        ],
-                        const SizedBox(height: AppSpace.s24),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                key: const ValueKey('trip_roadmap_toggle'),
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: () => setState(
-                                  () => _showRoadmap = !_showRoadmap,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          _showRoadmap
-                                              ? 'Hide all 7 steps'
-                                              : 'See all 7 steps',
-                                          style: travelHead(context, size: 18),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Icon(
-                                        _showRoadmap
-                                            ? AppIcons.expandLess
-                                            : AppIcons.expandMore,
-                                        size: 20,
-                                        color: p.soft,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            TravelChip(
-                              'See it all',
-                              key: const ValueKey('trip_whole'),
-                              onTap: () => context.open(
-                                '/travel/plan/guide?id=${t.id}&all=1',
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (_showRoadmap) ...[
-                          const SizedBox(height: 4),
-                          TripPath(journey),
-                        ],
-                      ],
-                      SizedBox(key: _tabs, height: AppSpace.s20),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 11,
+                      ),
+                      child: Row(
                         children: [
-                          for (final (v, name) in const [
-                            (TripTab.plan, 'Timeline'),
-                            (TripTab.money, 'Money'),
-                            (TripTab.people, 'People'),
-                            (TripTab.photos, 'Photos'),
-                          ])
-                            if (!ahead ||
-                                v == TripTab.money ||
-                                v == TripTab.people)
-                              TravelChip(
-                                name,
-                                key: ValueKey('tab_${v.name}'),
-                                on: v == tab,
-                                onTap: () {
-                                  AscentHaptics.selectionClick();
-                                  setState(() => _tab = v);
-                                },
-                              ),
+                          Icon(
+                            s.doneAt != null
+                                ? AppIcons.checkCircle
+                                : AppIcons.place,
+                            size: 18,
+                            color: s.doneAt != null ? p.leaf : p.soft,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AscentTextStyles.listRowTitle.copyWith(
+                                    color: s.doneAt != null ? p.soft : p.ink,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                if (s.lat != null &&
+                                    s.lon != null &&
+                                    anchor?.lat != null &&
+                                    anchor?.lon != null)
+                                  Text(
+                                    '${formatKmShort(haversineKm(anchor!.lat!, anchor.lon!, s.lat!, s.lon!))} from ${anchor.title}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AscentTextStyles.meta.copyWith(
+                                      color: p.soft,
+                                      fontSize: 11.2,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Icon(AppIcons.chevronRight, size: 17, color: p.soft),
                         ],
                       ),
-                      const SizedBox(height: AppSpace.s20),
-                      switch (tab) {
-                        TripTab.plan => _Plan(trip: t),
-                        TripTab.money => MoneyTab(trip: t),
-                        TripTab.people => _People(trip: t),
-                        TripTab.photos => _Photos(trip: t),
-                      },
-                    ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            ValueListenableBuilder(
-              valueListenable: _covered,
-              builder: (context, covered, _) => Container(
-                color: covered ? p.page : null,
-                padding: EdgeInsets.only(
-                  top: MediaQuery.paddingOf(context).top,
-                  left: 8,
-                  right: 8,
-                ),
-                child: Row(
-                  children: [
-                    TravelRoundButton(
-                      icon: AppIcons.arrowBack,
-                      label: 'Back',
-                      onPhoto: !covered && !map,
-                      onTap: () => Navigator.of(context).maybePop(),
-                    ),
-                    Expanded(
-                      child: covered
-                          ? Text(
-                              t.trip.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: travelHead(context),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    TravelRoundButton(
-                      key: const ValueKey('trip_more'),
-                      icon: AppIcons.moreHoriz,
-                      label: 'Trip actions',
-                      onPhoto: !covered && !map,
-                      onTap: () => _more(t),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  static bool _isToday(DateTime d) {
-    final n = DateTime.now();
-    return d.year == n.year && d.month == n.month && d.day == n.day;
-  }
-
-  static List<TripStopRow> _today(TripPlan? p) => [
-    for (final s in p?.stops ?? const <TripStopRow>[])
-      if (s.day != null && _isToday(s.day!)) s,
-  ];
-  static List<TripPointRow> _todayPath(List<TripPointRow> path) => [
-    for (final x in path)
-      if (_isToday(x.at)) x,
-  ];
-}
-
-/// The three small things done most on the road; the rest is under More.
-class _Quick extends StatelessWidget {
-  const _Quick({required this.id, required this.onMore});
-  final String id;
-  final VoidCallback onMore;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [
-      (
-        'I’m here',
-        AppIcons.myLocation,
-        TravelTone.leaf,
-        'here',
-        () => showHereSheet(context),
-      ),
-      (
-        'Add bill',
-        AppIcons.receiptLong,
-        TravelTone.honey,
-        'add_bill',
-        () => showBillSheet(context, tripId: id),
-      ),
-      ('More', AppIcons.moreHoriz, TravelTone.sky, 'things', onMore),
-    ];
-    final big = MediaQuery.textScalerOf(context).scale(1) > 1.35;
-    Widget item((String, IconData, TravelTone, String, VoidCallback) x) =>
-        Semantics(
-          button: true,
-          child: InkWell(
-            key: ValueKey('trip_${x.$4}'),
-            borderRadius: BorderRadius.circular(18),
-            onTap: x.$5,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Flex(
-                direction: big ? Axis.horizontal : Axis.vertical,
-                children: [
-                  TravelIcon(x.$2, tone: x.$3),
-                  const SizedBox(height: 5, width: 12),
-                  if (big)
-                    Flexible(child: Text(x.$1, style: travelStrong(context)))
-                  else
-                    Text(x.$1, style: travelSmall(context)),
                 ],
-              ),
-            ),
-          ),
-        );
-    return big
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [for (final x in items) item(x)],
-          )
-        : Row(children: [for (final x in items) Expanded(child: item(x))]);
-  }
-}
-
-/// Dates, people, what it costs, and the two things added most.
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.trip,
-    required this.live,
-    required this.onMoney,
-  });
-  final TripView trip;
-  final bool live;
-  final VoidCallback onMoney;
-
-  @override
-  Widget build(BuildContext context) {
-    final dates = tripDates(trip.trip.startDay, trip.trip.endDay);
-    if (live) {
-      // Money and People below hold the rest.
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(trip.trip.name, style: travelHead(context, size: 22)),
-          Text(
-            [
-              ?dates,
-              if (trip.total > 0) '${rupees(trip.total)} spent',
-            ].join(' · '),
-            style: travelSmall(context),
-          ),
-          if (trip.trip.budget case final budget?) ...[
-            const SizedBox(height: 10),
-            _BudgetBar(spent: trip.total, budget: budget),
-          ],
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(trip.trip.name, style: travelTitle(context)),
-        if (dates != null) Text(dates, style: travelSmall(context)),
-        // On your own there is nobody to show.
-        if (trip.people.length > 1) ...[
-          const SizedBox(height: 12),
-          InkWell(
-            onTap: () => showTripSheet(context, editing: trip, initialStep: 1),
-            child: Row(
-              children: [
-                for (final (i, x) in trip.people.take(4).indexed)
-                  Align(
-                    widthFactor: i == 0 ? 1 : .78,
-                    child: TravelFace(x.name, i, size: 34),
-                  ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    trip.people.map((x) => x.name).join(', '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: travelBody(context),
-                  ),
-                ),
               ],
             ),
           ),
         ],
-        const SizedBox(height: 6),
-        TripMoneyRow(trip, onTap: onMoney),
-        if (trip.trip.budget case final budget?) ...[
-          const SizedBox(height: 12),
-          _BudgetBar(spent: trip.total, budget: budget),
-        ],
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            TravelChip(
-              'Add bill',
-              key: const ValueKey('trip_add_bill'),
-              icon: AppIcons.receiptLong,
-              onTap: () => showBillSheet(context, tripId: trip.id),
-            ),
-            TravelChip(
-              'Add place',
-              key: const ValueKey('trip_add_place'),
-              icon: AppIcons.addLocationAlt,
-              onTap: () => showAddPlaceSheet(context, tripId: trip.id),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Nothing here yet, and the one thing to do about it.
-class _Empty extends StatelessWidget {
-  const _Empty(this.text, {this.action, this.onTap});
-  final String text;
-  final String? action;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(text, style: travelBody(context)),
-      if (action != null) ...[
         const SizedBox(height: 14),
-        TravelButton(action!, look: TravelButtonLook.honey, onTap: onTap),
-      ],
-    ],
-  );
-}
-
-/// The trip day by day ("Day 2, Sat 28 Nov"), each with the places saved
-/// that day and their bills; days with nothing say so quietly.
-class _Plan extends ConsumerWidget {
-  const _Plan({required this.trip});
-  final TripView trip;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.travel;
-    DateTime d0(DateTime d) => DateTime(d.year, d.month, d.day);
-    final byDay = <DateTime, List<VisitRow>>{};
-    for (final v in trip.visits) {
-      byDay.putIfAbsent(d0(v.at), () => []).add(v);
-    }
-    final billByVisit = <String, double>{};
-    for (final e in trip.expenses) {
-      if (e.visitId != null && e.kind == 'expense') {
-        billByVisit[e.visitId!] = (billByVisit[e.visitId!] ?? 0) + e.amount;
-      }
-    }
-    // Every day of the trip so far (and planned), plus any day with places.
-    final start = trip.trip.startDay == null ? null : d0(trip.trip.startDay!);
-    final now = d0(DateTime.now());
-    final days = <DateTime>{...byDay.keys};
-    if (start != null) {
-      final end = trip.trip.endDay == null ? now : d0(trip.trip.endDay!);
-      for (var i = 0; i < 400; i++) {
-        final d = DateTime(start.year, start.month, start.day + i);
-        if (d.isAfter(end)) break;
-        days.add(d);
-      }
-    }
-    final ordered = days.toList()..sort();
-    if (ordered.isEmpty) {
-      return _Empty(
-        'Tap I’m here at each stop to build the trip.',
-        action: 'Add a place',
-        onTap: () => showAddPlaceSheet(context, tripId: trip.id),
-      );
-    }
-    int no(DateTime d) =>
-        DateTime.utc(
-          d.year,
-          d.month,
-          d.day,
-        ).difference(DateTime.utc(start!.year, start.month, start.day)).inDays +
-        1;
-    // Days with places get their own heading. Runs of empty days fold into
-    // one quiet line ("Day 4–9, ahead"), so a long trip never repeats the
-    // same words down the page.
-    final blocks = <(DateTime, DateTime?)>[];
-    for (final day in ordered) {
-      if (byDay[day] == null && blocks.isNotEmpty) {
-        final (first, last) = blocks.last;
-        final prev = last ?? first;
-        if (byDay[prev] == null &&
-            prev.isAfter(now) == day.isAfter(now) &&
-            prev != now &&
-            day != now &&
-            DateTime(prev.year, prev.month, prev.day + 1) == day) {
-          blocks[blocks.length - 1] = (first, day);
-          continue;
-        }
-      }
-      blocks.add((day, null));
-    }
-    final fmt = DateFormat('EEE d MMM');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (day, until) in blocks)
-          if (byDay[day] == null && day != now)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Text(
-                [
-                  if (start != null)
-                    until == null
-                        ? 'Day ${no(day)}'
-                        : 'Day ${no(day)}–${no(until)}',
-                  until == null
-                      ? fmt.format(day)
-                      : '${fmt.format(day)} – ${fmt.format(until)}',
-                  day.isAfter(now) ? 'ahead' : 'nothing saved',
-                ].join(' · '),
-                style: travelSmall(context),
-              ),
-            )
-          else ...[
-            Text.rich(
-              TextSpan(
-                children: [
-                  if (start != null)
-                    TextSpan(
-                      text: 'Day ${no(day)} · ',
-                      style: TextStyle(color: p.leafInk),
-                    ),
-                  TextSpan(text: fmt.format(day)),
-                  if (day == now)
-                    TextSpan(text: '  Today', style: travelSmall(context)),
-                ],
-              ),
-              style: travelHead(context, size: 17.5),
-            ),
-            if (byDay[day] case final list?)
-              for (final (i, v) in list.indexed)
-                VisitRowTile(
-                  key: ValueKey('trip_visit_${v.id}'),
-                  visit: v,
-                  line: i < list.length - 1,
-                  trailing: billByVisit[v.id] == null
-                      ? null
-                      : rupees(billByVisit[v.id]),
-                )
-            else
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  'Nothing saved yet today.',
-                  style: travelSmall(context),
-                ),
-              ),
-            const SizedBox(height: 20),
-          ],
-      ],
-    );
-  }
-}
-
-/// Every photo from the trip's places.
-class _Photos extends ConsumerWidget {
-  const _Photos({required this.trip});
-  final TripView trip;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.travel;
-    final photos = ref.watch(tripPhotosProvider(trip.id)).value ?? const [];
-    if (photos.isEmpty) {
-      final last = trip.visits.lastOrNull;
-      return last == null
-          ? _Empty(
-              'Photos hang on the places you save. Add a place first.',
-              action: 'Add a place',
-              onTap: () => showAddPlaceSheet(context, tripId: trip.id),
-            )
-          : _Empty(
-              'Photos hang on the places you save.',
-              action: 'Add photos to ${last.name}',
-              onTap: () => addVisitPhotos(context, ref, last.id),
-            );
-    }
-    return GridView.builder(
-      shrinkWrap: true,
-      padding: EdgeInsets.zero,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: photos.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 6,
-        crossAxisSpacing: 6,
-      ),
-      itemBuilder: (_, i) => GestureDetector(
-        onTap: () => showVisitSheet(context, photos[i].visitId),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: Image.file(
-            File(photos[i].path),
-            fit: BoxFit.cover,
-            cacheWidth: 360,
-            errorBuilder: (_, _, _) => ColoredBox(
-              color: p.wash,
-              child: Icon(AppIcons.image, color: p.soft),
-            ),
+        TravelV2QuickAddBill(trip: trip),
+        const SizedBox(height: 12),
+        if (goingHome)
+          TravelV2Button(
+            'End trip & view Report card ›',
+            accentLeaf: true,
+            onTap: () => endTrip(context, ref, trip.id),
+          )
+        else
+          TravelV2Button(
+            'Open Split & bills ›',
+            primary: false,
+            onTap: onOpenMoney,
           ),
-        ),
-      ),
+      ],
     );
   }
 }
 
-/// The one suggested step, as a card with a real button.
-class _NextStep extends ConsumerWidget {
-  const _NextStep({required this.trip});
+/// Past Trip Archive detail opened from Screen 1's `Past` tab.
+class _PastTripBody extends StatelessWidget {
+  const _PastTripBody({
+    required this.trip,
+    required this.bookings,
+    required this.stopsCount,
+    required this.onOpenMoney,
+  });
+
   final TripView trip;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final step = nextTripStep(trip, DateTime.now());
-    // On the road I'm here already sits right above.
-    if (step == null || step.kind == NextStepKind.addPlace) {
-      return const SizedBox.shrink();
-    }
-    final (String, VoidCallback)? go = switch (step.kind) {
-      NextStepKind.addBill => (
-        'Add bill',
-        () => showBillSheet(
-          context,
-          tripId: trip.id,
-          visitId: step.visitId,
-          title:
-              trip.visits
-                  .where((v) => v.id == step.visitId)
-                  .firstOrNull
-                  ?.name ??
-              '',
-        ),
-      ),
-      NextStepKind.addNote => (
-        'Open place',
-        () => showVisitSheet(context, step.visitId!),
-      ),
-      // Ending has its own card before this one shows.
-      NextStepKind.settle ||
-      NextStepKind.addPlace ||
-      NextStepKind.endTrip => null,
-    };
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: TravelNote(
-        key: const ValueKey('trip_next_step'),
-        tone: TravelTone.sky,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            Text(step.label, style: travelStrong(context)),
-            if (go != null)
-              TravelChip(
-                go.$1,
-                key: const ValueKey('trip_step_go'),
-                onTap: go.$2,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Spent against the budget, in words.
-class _BudgetBar extends StatelessWidget {
-  const _BudgetBar({required this.spent, required this.budget});
-  final double spent, budget;
+  final List<BookingView> bookings;
+  final int stopsCount;
+  final VoidCallback onOpenMoney;
 
   @override
   Widget build(BuildContext context) {
     final p = context.travel;
-    final share = (spent / budget).clamp(0.0, 1.0);
-    final over = spent > budget;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final allSettled = trip.settlements.isEmpty;
+    final billCount = trip.expenses.where((e) => e.kind == 'expense').length;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s20,
+        AppSpace.s16,
+        AppSpace.s20,
+        AppSpace.s24,
+      ),
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(7),
-          child: LinearProgressIndicator(
-            value: share,
-            minHeight: 7,
-            color: over
-                ? p.clay
-                : share > .85
-                ? p.honey
-                : p.leaf,
-            backgroundColor: p.leafTint,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          over
-              ? 'Over budget by ${rupees(spent - budget)}'
-              : '${rupees(budget - spent)} left of ${rupees(budget)}',
-          key: const ValueKey('trip_budget_line'),
-          style: travelSmall(context),
-        ),
-      ],
-    );
-  }
-}
-
-/// Everyone on the trip: food, drinks, what they paid and their share.
-class _People extends StatelessWidget {
-  const _People({required this.trip});
-  final TripView trip;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (i, x) in trip.people.indexed)
-        TravelRow(
-          key: ValueKey('trip_person_${x.name}'),
-          leading: TravelFace(x.name, i),
-          title: x.name,
-          sub: [
-            Diet.from(x.diet)?.label ?? 'Eats anything',
-            if (x.drinks) 'drinks',
-            'paid ${rupees(trip.paidBy(x.id))}',
-          ].join(' · '),
-          end: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+        TravelV2Card(
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          child: Row(
             children: [
-              Text(rupees(trip.shareOf(x.id)), style: travelStrong(context)),
-              Text('share', style: travelSmall(context)),
+              _ArchiveStat(rupees(trip.total), 'Total spent'),
+              _ArchiveStat('$stopsCount', 'Spots'),
+              _ArchiveStat(
+                allSettled ? 'Settled ✓' : '${trip.settlements.length} open',
+                'Balances',
+                leaf: allSettled,
+                last: true,
+              ),
             ],
           ),
         ),
-      const SizedBox(height: 16),
-      TravelButton(
-        'Add people or change food and drinks',
-        key: const ValueKey('trip_edit_people'),
-        look: TravelButtonLook.honey,
-        onTap: () => showTripSheet(context, editing: trip, initialStep: 1),
+        const SizedBox(height: 18),
+        const TravelV2SectionLabel('Trip archive', trailing: 'Saved offline'),
+        TravelV2Card(
+          child: Column(
+            children: [
+              _PlanLinkRow(
+                title: 'Report card & recap',
+                subtitle: 'Shareable keepsake postcard',
+                onTap: () => context.open('/travel/plan/story?id=${trip.id}'),
+              ),
+              Divider(height: 1, color: p.line),
+              _PlanLinkRow(
+                title: 'Bills & final split',
+                subtitle:
+                    '$billCount bills · ${allSettled ? 'everyone settled' : 'balances open'}',
+                onTap: onOpenMoney,
+              ),
+              Divider(height: 1, color: p.line),
+              _PlanLinkRow(
+                title: 'Bookings & PDFs',
+                subtitle: '${bookings.length} saved tickets & stays',
+                onTap: () => context.open('/travel/v2/bookings?id=${trip.id}'),
+              ),
+              Divider(height: 1, color: p.line),
+              _PlanLinkRow(
+                title: 'Places visited',
+                subtitle: 'Open visits & photos',
+                onTap: () => context.open('/travel/plan/places?id=${trip.id}'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        TravelV2Button(
+          'Plan ${trip.trip.name} again ›',
+          accentLeaf: true,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TripBasicsV2Screen(initialName: trip.trip.name),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ArchiveStat extends StatelessWidget {
+  const _ArchiveStat(
+    this.value,
+    this.label, {
+    this.leaf = false,
+    this.last = false,
+  });
+  final String value;
+  final String label;
+  final bool leaf;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    return Expanded(
+      child: Container(
+        decoration: last
+            ? null
+            : BoxDecoration(
+                border: Border(right: BorderSide(color: p.line)),
+              ),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: AscentTextStyles.cardTitle.copyWith(
+                color: leaf ? p.leafInk : p.ink,
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: AscentTextStyles.meta.copyWith(
+                color: p.soft,
+                fontSize: 10.8,
+              ),
+            ),
+          ],
+        ),
       ),
-    ],
-  );
+    );
+  }
+}
+
+class _MiniBookingRow extends StatelessWidget {
+  const _MiniBookingRow({required this.icon, required this.booking});
+  final IconData icon;
+  final BookingView booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    final from = booking.row.fromPlace ?? '';
+    final to = booking.row.toPlace ?? '';
+    final routeTitle = from.isNotEmpty && to.isNotEmpty
+        ? '$from → $to'
+        : booking.row.title;
+    return InkWell(
+      onTap: () => context.open('/travel/booking?id=${booking.id}'),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: p.line.withValues(alpha: .55)),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: p.leaf.withValues(alpha: .1),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: p.leaf.withValues(alpha: .4)),
+              ),
+              child: Icon(icon, size: 15, color: p.leafInk),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    routeTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.listRowTitle.copyWith(
+                      color: p.ink,
+                      fontSize: 13.2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    [
+                      DateFormat('d MMM').format(booking.row.startAt),
+                      if (booking.row.number != null &&
+                          booking.row.number!.isNotEmpty)
+                        booking.row.number!,
+                      if (booking.row.ref != null &&
+                          booking.row.ref!.isNotEmpty)
+                        booking.row.ref!,
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.soft,
+                      fontSize: 11.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (booking.files.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: p.leaf),
+                ),
+                child: Text(
+                  'PDF ›',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: p.leafInk,
+                    fontSize: 10.8,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              )
+            else
+              Icon(AppIcons.chevronRight, size: 16, color: p.soft),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickLiveTile extends StatelessWidget {
+  const _QuickLiveTile({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    return TravelV2Card(
+      radius: 14,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Column(
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.meta.copyWith(
+                  color: p.ink,
+                  fontSize: 12.2,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.meta.copyWith(
+                  color: p.soft,
+                  fontSize: 10.6,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlanLinkRow extends StatelessWidget {
+  const _PlanLinkRow({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AscentTextStyles.listRowTitle.copyWith(
+                      color: p.ink,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.8,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.soft,
+                      fontSize: 11.6,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              'Open ›',
+              style: AscentTextStyles.meta.copyWith(
+                color: p.ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shared helper to end a trip and open its Report card.
+Future<void> endTrip(BuildContext context, WidgetRef ref, String tripId) async {
+  await ref.read(travelServiceProvider).endTrip(tripId);
+  if (!context.mounted) return;
+  AscentHaptics.mediumImpact();
+  context.open('/travel/plan/story?id=$tripId');
 }

@@ -259,7 +259,9 @@ void main() {
     await tearDownAll(t);
   });
 
-  testWidgets('trip Plan groups places by day', (t) async {
+  testWidgets('live trip opens on focused controls, bookings and quick bill', (
+    t,
+  ) async {
     await setUpWith();
     final id = (await t.runAsync(() async {
       final id = await travel.createTrip(name: 'Goa');
@@ -270,86 +272,71 @@ void main() {
     _tall(t);
     await t.pumpWidget(app(TripScreen(id: id)));
     await flush(t);
-    // Day-by-day headings, today marked.
-    expect(find.textContaining('Day 1 ·', findRichText: true), findsOneWidget);
-    expect(find.textContaining('Today', findRichText: true), findsWidgets);
-    expect(find.text('Fort Aguada'), findsOneWidget);
-    expect(find.text('Thalassa'), findsOneWidget);
+    expect(find.byKey(const ValueKey('trip_here')), findsOneWidget);
+    expect(find.byKey(const ValueKey('trip_add_bill')), findsOneWidget);
+    expect(find.byKey(const ValueKey('trip_things')), findsOneWidget);
+    expect(find.text('Bookings'), findsOneWidget);
+    expect(find.text('Checklist'), findsOneWidget);
+    expect(find.text('Quick add bill'), findsOneWidget);
     await tearDownAll(t);
   });
 
-  testWidgets('two trips on the same days: a chip switches, and it says so', (
+  testWidgets('two trips on the same days show in Up next and Later', (
     t,
   ) async {
     await setUpWith();
     final today = DateTime.now();
-    final ids = (await t.runAsync(
+    await t.runAsync(
       () async => [
         for (final n in ['Delhi', 'Agra'])
           await travel.createTrip(name: n, start: today, end: today),
       ],
-    ))!;
+    );
     _tall(t);
     await t.pumpWidget(app(const TravelScreen()));
     await flush(t);
-    for (final id in ids) {
-      expect(find.byKey(ValueKey('trip_$id')), findsOneWidget);
-    }
-    for (final (i, other) in ['Agra', 'Delhi'].indexed) {
-      await t.tap(find.byKey(ValueKey('trip_${ids[i]}')));
-      await flush(t);
-      await t.scrollUntilVisible(
-        find.byKey(const ValueKey('trip_neighbour')),
-        120,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('$other is on the same days'), findsOneWidget);
-      await t.drag(
-        find.byKey(const ValueKey('travel_scroll')),
-        const Offset(0, 3000),
-      );
-      await flush(t);
-    }
+    expect(find.byKey(const ValueKey('travel_hub_tabs')), findsOneWidget);
+    expect(find.text('Upcoming (2)'), findsOneWidget);
+    expect(find.text('UP NEXT'), findsOneWidget);
+    expect(find.text('LATER (1)'), findsOneWidget);
+    expect(find.text('Delhi'), findsOneWidget);
+    expect(find.text('Agra'), findsOneWidget);
     await tearDownAll(t);
   });
 
-  testWidgets('Travel starts with an invitation, then lists trips and places', (
-    t,
-  ) async {
-    await setUpWith(travelOn: false);
-    _tall(t);
-    await t.pumpWidget(app(const TravelScreen()));
-    await flush(t);
-    expect(find.text('Where\nto next?'), findsOneWidget);
-    // Everything the old page offered is still one tap away.
-    for (final k in [
-      'travel_here',
-      'travel_add_ticket',
-      'travel_new_trip',
-      'travel_search',
-    ]) {
-      expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
-    }
-    expect(
-      container.read(unlockedFeaturesProvider),
-      contains(AscentFeature.travel),
-      reason: 'opening Travel switches it on',
-    );
-    // Write from the test's own clock, like the screen's queries.
-    travel
-        .createTrip(name: 'Goa')
-        .then((_) => travel.addVisit(name: 'Baga beach'));
-    await flush(t);
-    await flush(t);
-    // The live trip leads with its numbers; places live in the Places tab.
-    expect(find.text('Goa'), findsOneWidget);
-    expect(find.byKey(const ValueKey('travel_add_bill')), findsOneWidget);
-    expect(find.byKey(const ValueKey('travel_here')), findsOneWidget);
-    await t.tap(find.text('Places (1)'));
-    await flush(t);
-    expect(find.text('Places you’ve been'), findsOneWidget);
-    await tearDownAll(t);
-  });
+  testWidgets(
+    'Travel starts with one starter card, then lists trips and places',
+    (t) async {
+      await setUpWith(travelOn: false);
+      _tall(t);
+      await t.pumpWidget(app(const TravelScreen()));
+      await flush(t);
+      expect(
+        find.byKey(const ValueKey('travel_empty_hero_card')),
+        findsOneWidget,
+      );
+      expect(find.text("Let's plan your\nfirst trip"), findsOneWidget);
+      expect(find.byKey(const ValueKey('travel_add_ticket')), findsNothing);
+      expect(find.byKey(const ValueKey('travel_book_apps')), findsNothing);
+      expect(
+        container.read(unlockedFeaturesProvider),
+        contains(AscentFeature.travel),
+        reason: 'opening Travel switches it on',
+      );
+      // Write from the test's own clock, like the screen's queries.
+      travel
+          .createTrip(name: 'Goa')
+          .then((_) => travel.addVisit(name: 'Baga beach'));
+      await flush(t);
+      await flush(t);
+      expect(find.text('Goa'), findsOneWidget);
+      expect(find.text('Upcoming (1)'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('travel_places_button')));
+      await flush(t);
+      expect(find.text('Baga beach'), findsOneWidget);
+      await tearDownAll(t);
+    },
+  );
 
   testWidgets(
     'Home card: no trip asks where to next, then asks about a visit',
@@ -391,7 +378,7 @@ void main() {
     await t.pumpWidget(app(const Scaffold(body: HomeTravelCard())));
     await flush(t);
     expect(find.text('4 days to go'), findsOneWidget);
-    expect(find.text('Next: choose what to see'), findsOneWidget);
+    expect(find.textContaining('Book '), findsOneWidget);
     expect(find.byKey(const ValueKey('home_here')), findsNothing);
     await tearDownAll(t);
   });

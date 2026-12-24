@@ -12,10 +12,12 @@ import '../../../core/travel/day_planner.dart';
 import '../../../core/travel/trip_draft.dart';
 import '../../../core/travel/trip_facts.dart';
 import '../../../core/travel/trip_plan_service.dart';
+import '../../../core/travel/trip_ready.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../booking/booking_words.dart';
 import '../booking/travel_look.dart';
+import '../v2/place_info_screen.dart';
 import 'date_panel.dart';
 import 'plan_look.dart';
 import 'plan_steps.dart';
@@ -51,6 +53,11 @@ class _DaysScreenState extends ConsumerState<DaysScreen> {
       context: context,
       title: s.name,
       actions: [
+        const AscentAction(
+          'wiki',
+          'About & distance (Wiki)',
+          AppIcons.description,
+        ),
         const AscentAction('open', 'See the place', AppIcons.place),
         for (final (n, d) in p.days.indexed)
           if (n != i || s.day == null)
@@ -64,6 +71,24 @@ class _DaysScreenState extends ConsumerState<DaysScreen> {
     );
     if (pick == null || !mounted) return;
     final plans = ref.read(tripPlanServiceProvider);
+    if (pick == 'wiki') {
+      final stay = roomOf(p.bookings);
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PlaceInfoScreen(
+            name: s.name,
+            city: p.trip.trip.name,
+            about: s.about,
+            lat: s.lat,
+            lon: s.lon,
+            anchorName: stay?.row.title,
+            anchorLat: stay?.row.lat,
+            anchorLon: stay?.row.lon,
+          ),
+        ),
+      );
+      return;
+    }
     if (pick == 'open') {
       _open(p, s.name);
     } else if (pick == 'out') {

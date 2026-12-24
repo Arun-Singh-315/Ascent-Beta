@@ -223,9 +223,12 @@ void main() {
 
   testWidgets('from a line typed to a trip kept', (t) async {
     await open(t, '/travel');
-    expect(find.text('Where\nto next?'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('travel_search')));
-    await flush(t);
+    expect(
+      find.byKey(const ValueKey('travel_empty_hero_card')),
+      findsOneWidget,
+    );
+    expect(find.text("Let's plan your\nfirst trip"), findsOneWidget);
+    await open(t, '/travel/plan');
     final box0 = t.state(find.byType(EditableText));
     await t.enterText(
       find.byKey(const ValueKey('place_text')),

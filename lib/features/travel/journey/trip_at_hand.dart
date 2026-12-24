@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_navigation.dart';
 import '../../../core/features/feature_registry.dart';
+import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
 import '../booking/travel_look.dart';
 import '../plan/plan_look.dart';
 import '../travel_ui.dart' show tripDates;
+import '../v2/trip_bookings_v2_screen.dart';
 import 'trip_journey.dart';
 
 /// The trip on now or coming next, if Travel is on.
@@ -41,7 +43,7 @@ class TripAtHand extends ConsumerWidget {
     return TripCard(
       t,
       key: const ValueKey('trip_at_hand'),
-      onTap: () => context.open('/travel'),
+      onTap: () => context.open('/travel/trip?id=${t.id}'),
     );
   }
 }
@@ -62,6 +64,13 @@ class TripCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = trip, now = DateTime.now();
     final j = ref.watch(tripJourneyProvider(t.id));
+    final bookings = ref.watch(tripBookingsProvider(t.id)).value ?? const [];
+    final status = TripBookingStatus.of(t, bookings);
+    final line = !status.allBooked
+        ? status.pendingSummaryLine()
+        : j == null
+        ? tripDates(t.trip.startDay, t.trip.endDay) ?? ''
+        : tripNextLine(j);
     return TravelNote(
       tone: tone,
       onTap: onTap,
@@ -76,9 +85,7 @@ class TripCard extends ConsumerWidget {
                 Text(tripWhen(t, now), style: travelSmall(context)),
                 Text(t.trip.name, style: travelHead(context, size: 18)),
                 Text(
-                  j == null
-                      ? tripDates(t.trip.startDay, t.trip.endDay) ?? ''
-                      : tripNextLine(j),
+                  line,
                   style: travelSmall(
                     context,
                   ).copyWith(color: tone.of(context).$2),

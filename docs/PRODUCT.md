@@ -116,21 +116,17 @@ All payments, Water history and History open on three numbers, then groups by ti
 - Board view lets thoughts be dragged and grouped with spring physics; list view for quick scanning; search across all spaces.
 - Opening a thought uses a Hero expand into the detail sheet.
 
-### 5.3 Travel — where it opens (17 Dec 2026)
+### 5.3 Travel — Travel v2 (24 Dec 2026)
 
-Screens `travel_screen.dart` and `trip_screen.dart`, both built from `lib/features/travel/journey/`: `tripJourney` reads a trip's plan, tickets, lists and choices into seven steps and the one thing to do next; `trip_overview.dart` draws them.
+Screens live in `lib/features/travel/` and `lib/features/travel/v2/` with zero DB migrations (all 15 Drift tables in `travel_tables.dart` reused):
 
-- **Travel opens on a trip:** the one on now, else the nearest, with a chip for each other one. A trip that ended in the last two weeks and was never closed stays here until it is.
-- **What's next** is one card. Tickets out, tickets home and the room each offer: it's booked, I need to book, no ticket (or room) needed, or decide later. "Later" sets a reminder for 9 pm (9 am when it's late), moves on, and comes back once everything else is done. Booking it removes the reminder. These choices are rows in `trip_checks` with the phase `leg`.
-- **Your trip, start to end:** where and when, getting there and back, sleep, places, get ready, on the trip, report card. Each shows what is known and opens its own page. Only the pencil edits.
-- **Your days** are cards to read: weather, tickets and places with times. On the road today comes first.
-- **One question at a time** (`trip_guide.dart`): after a trip is kept, each step asks one thing, says what was saved and shows what comes next ("Step 2 of 5"). The last page is the whole trip: steps, days, checklist, money and "I'll remind you", where reminders are switched off or added in your own words. All done, or Back, opens "You're ready" with what is done and what is still open.
-- **Every ending says so** (`trip_done.dart`): keeping a new trip, finishing the plan, the last check, settling up or closing the report card opens one page: a tick, "You're done here", the next thing for that trip, and all your trips (ahead, then finished), with Plan another and Go to Home. It has no Back arrow; the phone's Back goes Home. Travel's own Back goes Home when nothing is behind it.
-- **Reminders set themselves** once per trip from its weather, medicines and dates, as reminders in Things. They move with the dates and go with the trip (`trip_checks`, phase `remind`).
-- **Trips side by side.** Two on the same days, or within two days of each other, say so and offer **Make them one trip** (`trip_join.dart`): tickets, rooms, places, bills, people and lists come together, with Undo.
-- **On Home and in Buddy:** the trip on now or next shows its photo, when it is and what it needs next (`TripAtHand`), and opens Travel. "Show my trip to Goa" is answered in words from the same steps (`tripBrief`), without a key.
-- **With no trip** it asks "Where to next?" and shows the same seven steps as how a trip goes.
-- Other trips, the passport and places you've been are below; places show three, then all.
+- **Travel Hub (`/travel`, `travel_screen.dart`):** Pure scalable `Upcoming | Past` trip list (`UP NEXT` compact card + hairline `LATER` rows; year-grouped `Past` tab; `Places` sub-page grouping repeat visits). No `Add ticket` or `Book in apps` buttons live on `/travel`. With zero trips, one calm animated `Where to next?` hero card expands smoothly into Basics. Back from Travel goes Home when nothing is behind it.
+- **Focused Basics (`1 of 4`, `/travel/v2/basics`, `trip_basics_v2_screen.dart`):** Real interactive month calendar (no 2/4/6 day preset chips), Netflix-style rounded-square crew avatars with inline `NEW TRAVELLER` picker (no bottom popups, no food/drink fields — handled dynamically per bill), and no redundant slim progress bar.
+- **Guided Bookings (`2 of 4`, `/travel/v2/bookings`, `trip_bookings_v2_screen.dart`):** Clean requirements checklist (`Outbound`, `Return`, `Stay` + optional `Cabs` / `Passes`) opening a focused single-booking screen (`Book now` / `Already booked` / `Skip`). `Book now` opens a full-page **`Where to book?`** screen (zero bottom popups) with `App` (opens app directly via `<queries>` or falls back to Play Store) and `Web`. Warm `Almost booked` nudges catch skipped bookings and missing PDFs; `You're all booked` displays boarding passes, stay voucher, totals strip, and inline `PDF ›`.
+- **Days & Places (`3 of 4`, `days_screen.dart`, `place_info_screen.dart`):** Tapping any stop opens full-page Wikipedia-style `PlaceInfoScreen` (via `travelJson` respecting `wikiBudget`, with offline fallback) and Haversine distance from the saved stay/station.
+- **Checklist (`4 of 4`, `lists_screen.dart`):** `Before` tab groups items into `Documents & ID`, `Medicines`, `Tickets & QR`, `Packing`, and `At home`, with 1-tap `Push open items to Things` (deduplicated + Undo).
+- **Trip Home Overview (`/travel/trip?id=`, `trip_screen.dart`):** Compact dark full-width header, `Bookings summary` with inline `PDF ›`, explicit 1-line `Quick add bill` (`₹` + `What for?` + `Full split ›` + inline `Paid by` cycler + tappable crew `Split` avatars + live per-person math writing straight to `trip_expenses` + `trip_shares`), and `Days & places` / `Checklist` links. Live Trip Mode keeps `NowPanel` (`offerFollow: true`), `TrailMap`, `I’m here`, `Add bill`, `More` menu (`Papers and emergency`, `Lists`, `Add a place by name`, `Share with friends`), and Going Home return-train boarding card with `End trip & view Report card ›`.
+- **Home integration (`home_travel_card.dart`, `trip_at_hand.dart`):** Upcoming `TripAtHand` opens `/travel/trip?id=` directly and surfaces `TripBookingStatus.pendingSummaryLine()` when bookings are incomplete. `_QuickTripStarter` routes straight into `/travel/v2/basics`.
 
 ### 5.3a Travel — tickets and bookings (design v5, 16 Dec 2026)
 
