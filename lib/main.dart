@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'core/backup/backup_service.dart';
 import 'core/backup/backup_providers.dart';
+import 'core/medicine/homeopathy_seed.dart';
 import 'core/services/plan_collection_service.dart';
 import 'core/notifications/alarm_lifecycle.dart';
 import 'core/notifications/reminder_alarm_bridge.dart';
@@ -90,6 +91,19 @@ Future<void> main() async {
       cloudGatewayProvider.overrideWithValue(cloud),
     ],
   );
+
+  // One-time pre-feed of Arun's 4 homeopathy medicines (24 Dec 2026).
+  unawaited(() async {
+    try {
+      await HomeopathySeed.runOnce(
+        db: container.read(databaseProvider),
+        medicines: container.read(medicineServiceProvider),
+        prefs: prefs,
+      );
+    } catch (e) {
+      debugPrint('Homeopathy pre-feed skipped: $e');
+    }
+  }());
 
   // Daily automatic backup, after start-up so it never slows the first frame.
   Future<void>.delayed(const Duration(seconds: 20), () async {
