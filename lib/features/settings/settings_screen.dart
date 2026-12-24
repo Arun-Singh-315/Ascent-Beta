@@ -295,8 +295,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final t = context.tokens;
     final profile = ref.watch(userProfileStreamProvider).value;
     final name = (profile?.name ?? '').trim();
+    final assistantName = ref.watch(assistantNameProvider).trim();
     final displayName = name.isEmpty ? 'Set up profile' : name;
     final initial = name.isEmpty ? null : name[0].toUpperCase();
+    final themeMode = ref.watch(themeModeProvider);
+    final themeLabel = switch (themeMode) {
+      ThemeMode.light => 'Light',
+      ThemeMode.dark => 'Dark',
+      ThemeMode.system => 'System',
+    };
+    final lockOn = ref.watch(appLockProvider).isEnabled;
     final trimmed = _query.trim().toLowerCase();
     final hits = trimmed.isEmpty
         ? const <_SearchEntry>[]
@@ -308,6 +316,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     e.keywords.contains(trimmed),
               )
               .toList();
+
+    Widget valueBadge(String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          text,
+          style: AscentTextStyles.meta.copyWith(
+            color: t.labelTertiary,
+            fontSize: 12.5,
+          ),
+        ),
+        const SizedBox(width: 4),
+        const RowChevron(),
+      ],
+    );
 
     return AscentScaffold(
       title: 'Settings',
@@ -322,57 +345,112 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           AppSpace.s24 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          // Compact Profile row
+          // Profile & Live Status Hero Card (zero empty half-screen void).
           AscentCard(
             key: const ValueKey('settings_profile_row'),
-            padding: const EdgeInsets.all(AppSpace.s12),
+            padding: const EdgeInsets.all(AppSpace.s16),
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
               onTap: _openProfile,
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: t.actionTint,
-                    ),
-                    child: initial == null
-                        ? Icon(AppIcons.person, size: 22, color: t.action)
-                        : Text(
-                            initial,
-                            style: AscentTextStyles.label.copyWith(
-                              color: t.action,
-                              fontSize: 18,
+                  Row(
+                    children: [
+                      Container(
+                        width: 50,
+                        height: 50,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: t.actionTint,
+                          border: Border.all(
+                            color: t.action.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: initial == null
+                            ? Icon(AppIcons.person, size: 24, color: t.action)
+                            : Text(
+                                initial,
+                                style: AscentTextStyles.cardTitle.copyWith(
+                                  color: t.action,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                      ),
+                      const SizedBox(width: AppSpace.s12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.cardTitle.copyWith(
+                                color: t.label,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                  ),
-                  const SizedBox(width: AppSpace.s12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.label.copyWith(
-                            color: t.label,
-                            fontSize: 16,
-                          ),
+                            Text(
+                              'Assistant: ${assistantName.isEmpty ? 'Riya' : assistantName}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: t.labelSecondary,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          'Profile & personal details',
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.labelSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const RowChevron(),
+                    ],
                   ),
-                  const RowChevron(),
+                  const SizedBox(height: 12),
+                  Divider(height: 1, color: t.separator),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _QuickStatusTile(
+                          icon: AppIcons.tune,
+                          label: 'Theme',
+                          value: themeLabel,
+                          onTap: () {
+                            AscentHaptics.selectionClick();
+                            final next = switch (themeMode) {
+                              ThemeMode.system => ThemeMode.light,
+                              ThemeMode.light => ThemeMode.dark,
+                              ThemeMode.dark => ThemeMode.system,
+                            };
+                            ref
+                                .read(themeModeProvider.notifier)
+                                .setThemeMode(next);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _QuickStatusTile(
+                          icon: AppIcons.lockOutline,
+                          label: 'App lock',
+                          value: lockOn ? 'On' : 'Off',
+                          onTap: _openSecurity,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _QuickStatusTile(
+                          icon: AppIcons.shield,
+                          label: 'Access',
+                          value: 'Manage',
+                          onTap: () => context.push('/phone-access'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -418,6 +496,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
           ] else ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(
+                'PREFERENCES',
+                style: AscentTextStyles.eyebrow.copyWith(
+                  color: t.labelSecondary,
+                ),
+              ),
+            ),
             GroupedList(
               rows: [
                 GroupedRow(
@@ -428,22 +515,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: t.action,
                   ),
                   title: 'Personalize',
-                  subtitle: 'Theme, text size, Home cards, Assistant name',
-                  trailing: const RowChevron(),
+                  subtitle: 'Theme, font, Home cards & Assistant name',
+                  trailing: valueBadge(themeLabel),
                   onTap: _openPersonalize,
-                ),
-                GroupedRow(
-                  key: const ValueKey('settings_phone_access'),
-                  leading: GroupedRow.tile(
-                    context,
-                    AppIcons.shield,
-                    color: t.warning,
-                  ),
-                  title: 'Permissions',
-                  subtitle:
-                      'Notifications, alarms, battery, location, SMS & alerts',
-                  trailing: const RowChevron(),
-                  onTap: () => context.push('/phone-access'),
                 ),
                 GroupedRow(
                   key: const ValueKey('settings_cat_features'),
@@ -458,6 +532,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onTap: _openFeatures,
                 ),
                 GroupedRow(
+                  key: const ValueKey('settings_phone_access'),
+                  leading: GroupedRow.tile(
+                    context,
+                    AppIcons.shield,
+                    color: t.warning,
+                  ),
+                  title: 'Permissions',
+                  subtitle:
+                      'Notifications, alarms, battery, location, SMS & alerts',
+                  trailing: const RowChevron(),
+                  onTap: () => context.push('/phone-access'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.s16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(
+                'SYSTEM & DATA',
+                style: AscentTextStyles.eyebrow.copyWith(
+                  color: t.labelSecondary,
+                ),
+              ),
+            ),
+            GroupedList(
+              rows: [
+                GroupedRow(
                   key: const ValueKey('settings_cat_security'),
                   leading: GroupedRow.tile(
                     context,
@@ -466,7 +567,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   title: 'Privacy & security',
                   subtitle: 'App lock, Master PIN & notification privacy',
-                  trailing: const RowChevron(),
+                  trailing: valueBadge(lockOn ? 'On' : 'Off'),
                   onTap: _openSecurity,
                 ),
                 GroupedRow(
@@ -489,8 +590,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: t.success,
                   ),
                   title: 'What’s new',
-                  subtitle: 'Version $_version · See latest changes',
-                  trailing: const RowChevron(),
+                  subtitle: 'See latest updates & fixes',
+                  trailing: valueBadge('v$_version'),
                   onTap: () => WhatsNewSheet.show(context),
                 ),
                 GroupedRow(
@@ -507,8 +608,73 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: AppSpace.s20),
+            Center(
+              child: Text(
+                'Ascent · v$_version · Local-first & private',
+                style: AscentTextStyles.meta.copyWith(
+                  color: t.labelTertiary,
+                  fontSize: 12,
+                ),
+              ),
+            ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _QuickStatusTile extends StatelessWidget {
+  const _QuickStatusTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Material(
+      color: t.recessed,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: t.labelSecondary),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.meta.copyWith(
+                  color: t.label,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.meta.copyWith(
+                  color: t.labelTertiary,
+                  fontSize: 10.5,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
