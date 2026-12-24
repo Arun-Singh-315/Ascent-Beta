@@ -60,7 +60,7 @@ void main() {
     return taken;
   }
 
-  testWidgets('one calm line per time, counted by times, not pills', (
+  testWidgets('shows progress hero and every medicine with exact dose', (
     tester,
   ) async {
     await pump(tester, [
@@ -69,13 +69,13 @@ void main() {
     ]);
     expect(find.byKey(const ValueKey('medicine_slot_00:01')), findsOneWidget);
     expect(find.byKey(const ValueKey('medicine_slot_23:59')), findsOneWidget);
-    // Four medicines read as a few words, the shared note once.
-    expect(find.text('Med 1 · Med 2 · Med 3 · +1'), findsOneWidget);
-    expect(find.text('4 medicines · after food'), findsOneWidget);
-    // Midnight's doses are late by now: the line says so, like a friend.
     expect(find.byKey(const ValueKey('medicine_summary')), findsOneWidget);
-    expect(find.textContaining('are late. Take them'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('0 of 5 taken today'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    for (var i = 1; i <= 4; i++) {
+      expect(find.text('Med $i'), findsOneWidget);
+    }
+    expect(find.text('After food'), findsWidgets);
   });
 
   testWidgets('one tick takes every due dose of that time', (tester) async {
@@ -95,10 +95,13 @@ void main() {
       _log(2, 2, '00:01'),
       _log(3, 3, '00:01'),
     ], onLater: (due, wait) => asked.add((due.length, wait)));
-    await tester.tap(find.byKey(const ValueKey('medicine_slot_00:01')));
+    await tester.tap(find.text('After food').first);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('medicine_dose_1')), findsOneWidget);
-    expect(find.text('Take all 2'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('medicine_take_all_00:01')),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('medicine_later_00:01')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('In 10 minutes'));

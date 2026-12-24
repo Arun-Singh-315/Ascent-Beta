@@ -6,12 +6,13 @@ import 'care_plans_view.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/undo_snackbar.dart';
-import '../../shared/widgets/history_action.dart';
 import '../../shared/widgets/glass_surface.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/theme/ascent_tokens.dart';
+import '../../shared/widgets/ascent_card.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -23,6 +24,7 @@ import '../../core/occurrences/dose_alarm_sync.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
 import '../../core/medicine/medicine_service.dart';
+import '../../core/medicine/medicine_summary.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/widgets/app_chip.dart';
 import '../../shared/widgets/ascent_button.dart';
@@ -41,6 +43,7 @@ import 'medicine_share.dart';
 import 'medicine_summary_screen.dart';
 import '../../shared/share/share_out.dart';
 import 'medicine_today.dart';
+import '../buddy/buddy_pulse_card.dart';
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 
 enum _Filter {
@@ -113,12 +116,16 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     try {
       final service = ref.read(medicineServiceProvider);
       await service.toggleDose(log.id, !log.isTaken);
+      ref.invalidate(buddyPulseProvider);
       AscentHaptics.selectionClick();
       if (!log.isTaken && mounted) {
         showUndoSnackbar(
           context,
           message: 'Dose taken',
-          onUndo: () => service.toggleDose(log.id, false),
+          onUndo: () async {
+            await service.toggleDose(log.id, false);
+            if (mounted) ref.invalidate(buddyPulseProvider);
+          },
         );
       }
     } catch (_) {
@@ -148,11 +155,15 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     final service = ref.read(medicineServiceProvider);
     try {
       await service.setDoses([for (final l in due) l.id], true);
+      ref.invalidate(buddyPulseProvider);
       if (!mounted) return;
       showUndoSnackbar(
         context,
         message: due.length == 1 ? 'Dose taken' : '${due.length} doses taken',
-        onUndo: () => service.setDoses([for (final l in due) l.id], false),
+        onUndo: () async {
+          await service.setDoses([for (final l in due) l.id], false);
+          if (mounted) ref.invalidate(buddyPulseProvider);
+        },
       );
     } catch (_) {
       if (mounted) {
@@ -228,6 +239,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
       await ref
           .read(medicineServiceProvider)
           .skipDose(log.id, reason: selectedReason);
+      ref.invalidate(buddyPulseProvider);
       AscentHaptics.mediumImpact();
       if (mounted) {
         AscentSnackBar.show(
@@ -526,8 +538,8 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     final today = ref.watch(todayMedicineLogsStreamProvider);
     return AscentScaffold(
       backdrop: BackdropTone.care,
-      title: 'Your care',
-      subtitle: 'Medicines, plans & your health story',
+      title: 'Medicines',
+      subtitle: 'Today’s doses, schedule & care plans',
       showFeatureHelp: false,
       actions: [
         IconButton(
@@ -536,16 +548,37 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
           onPressed: () => openMedicineSummary(context),
           icon: const Icon(AppIcons.barChart),
         ),
-        ShareAction(
-          key: const ValueKey('medicine_share'),
-          title: 'Share medicines',
-          tooltip: 'Share medicine list',
-          text: () => medicineShareText(
-            medicines: ref.read(allMedicinesStreamProvider).value ?? const [],
-            today: ref.read(todayMedicineLogsStreamProvider).value ?? const [],
-          ),
+        IconButton(
+          key: const ValueKey('medicine_more_button'),
+          tooltip: 'More',
+          onPressed: () async {
+            final pick = await showAscentActionMenu<String>(
+              context: context,
+              title: 'Medicines',
+              actions: const [
+                AscentAction('share', 'Share medicine list', AppIcons.share),
+                AscentAction('history', 'History', AppIcons.history),
+              ],
+            );
+            if (!context.mounted || pick == null) return;
+            if (pick == 'share') {
+              await showShareMenu(
+                context,
+                medicineShareText(
+                  medicines:
+                      ref.read(allMedicinesStreamProvider).value ?? const [],
+                  today:
+                      ref.read(todayMedicineLogsStreamProvider).value ??
+                      const [],
+                ),
+                title: 'Share medicines',
+              );
+            } else if (pick == 'history') {
+              context.push('/history?module=medicines');
+            }
+          },
+          icon: const Icon(AppIcons.moreHoriz),
         ),
-        const HistoryAction(module: 'medicines'),
         IconButton(
           tooltip: 'Add Medicine',
           onPressed: () => showMedicineForm(context),
@@ -684,6 +717,10 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                               forWhom: _careLine,
                               planOf: (m) => plans[m.carePlanId]?.title,
                             ),
+                          const SizedBox(height: 2),
+                          _ThisWeekMedicineCard(
+                            onOpenSummary: () => openMedicineSummary(context),
+                          ),
                         ],
                       )
                     : _shelf(medicines, plans, logs),
@@ -725,4 +762,152 @@ String partOfDay(String slot) {
   if (h >= 12 && h < 17) return 'Afternoon';
   if (h >= 17 && h < 21) return 'Evening';
   return 'Night';
+}
+
+final _allMedicineLogsProvider = StreamProvider.autoDispose<List<MedicineLog>>(
+  (ref) => ref.watch(medicineDaoProvider).watchAllLogs(),
+);
+
+/// Compact 7-day adherence strip directly below Today's doses so the screen
+/// feels purposeful and complete with zero empty half-screen void.
+class _ThisWeekMedicineCard extends ConsumerWidget {
+  const _ThisWeekMedicineCard({required this.onOpenSummary});
+  final VoidCallback onOpenSummary;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final medicines =
+        ref.watch(allMedicinesStreamProvider).value ?? const <Medicine>[];
+    final logs =
+        ref.watch(_allMedicineLogsProvider).value ?? const <MedicineLog>[];
+    if (medicines.isEmpty) return const SizedBox.shrink();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final summary = computeCareSummary(
+      medicines: medicines,
+      logs: logs,
+      range: MedicineSummaryRange.week,
+      now: now,
+    );
+    final days = [
+      for (var i = 6; i >= 0; i--) today.subtract(Duration(days: i)),
+    ];
+    final byDate = <String, List<MedicineLog>>{};
+    for (final l in logs) {
+      (byDate[l.dateStr] ??= []).add(l);
+    }
+
+    int streak = 0;
+    for (final d in days.reversed) {
+      final list = byDate[DateFormat('yyyy-MM-dd').format(d)] ?? const [];
+      if (list.isEmpty) continue;
+      if (list.every((l) => l.isTaken)) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+
+    return AscentCard.solid(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onOpenSummary,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'This week',
+                      style: AscentTextStyles.cardTitle.copyWith(
+                        color: t.label,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'Summary ›',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  for (final d in days)
+                    Builder(
+                      builder: (_) {
+                        final key = DateFormat('yyyy-MM-dd').format(d);
+                        final dayLogs = byDate[key] ?? const <MedicineLog>[];
+                        final allDone =
+                            dayLogs.isNotEmpty &&
+                            dayLogs.every((l) => l.isTaken);
+                        final someDone = dayLogs.any((l) => l.isTaken);
+                        final color = allDone
+                            ? t.success
+                            : someDone
+                            ? t.warning
+                            : t.recessed;
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              DateFormat('E').format(d).characters.first,
+                              style: AscentTextStyles.meta.copyWith(
+                                fontSize: 11,
+                                color: t.labelTertiary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                                border: allDone || someDone
+                                    ? null
+                                    : Border.all(color: t.separator),
+                              ),
+                              alignment: Alignment.center,
+                              child: allDone
+                                  ? Icon(
+                                      AppIcons.check,
+                                      size: 13,
+                                      color: t.onAction,
+                                    )
+                                  : null,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                streak > 0
+                    ? '${summary.adherencePercent}% adherence · $streak day streak'
+                    : '${summary.adherencePercent}% adherence across the last 7 days',
+                style: AscentTextStyles.meta.copyWith(
+                  color: t.labelSecondary,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

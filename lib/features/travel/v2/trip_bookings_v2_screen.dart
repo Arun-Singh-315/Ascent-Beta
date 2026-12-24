@@ -13,6 +13,8 @@ import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
+import '../../../core/travel/trip_checks.dart';
+import '../../../core/travel/trip_ready.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../travel_ui.dart';
@@ -105,13 +107,15 @@ class TripBookingStatus {
     );
     final pdfCount = active.fold<int>(0, (sum, b) => sum + b.files.length);
 
+    final flexibleDates = start == null || end == null;
     return TripBookingStatus(
       outbound: outbound,
       returnLeg: returnLeg,
       stay: stay,
       cabs: cabs,
       passes: passes,
-      needsStay: nights > 0,
+      // Keep Stay visible even when dates were skipped in Basics.
+      needsStay: flexibleDates || nights > 0,
       missingPdf: missingPdf,
       totalFare: totalFare,
       pdfCount: pdfCount,
@@ -609,17 +613,25 @@ class TripBookingsV2Screen extends ConsumerWidget {
                       onTap: () => _openSlot(context, trip, status, nextSlot),
                     ),
                   ] else if (nextSlot != null) ...[
-                    Text(
-                      'Skipped items stay clearly tracked under Needs attention.',
-                      textAlign: TextAlign.center,
-                      style: AscentTextStyles.meta.copyWith(
-                        color: p.soft,
-                        fontSize: 11.8,
+                    TextButton(
+                      key: const ValueKey('bookings_v2_skip_to_days'),
+                      onPressed: () =>
+                          context.open('/travel/plan/places?id=${trip.id}'),
+                      child: Text(
+                        'Skip for now & plan Days anyway ›',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: p.soft,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     TravelV2Button(
-                      'Start with Outbound (1 of ${status.requiredTotal}) ›',
+                      'Start with ${nextSlot == BookingSlotKind.outbound
+                          ? 'Outbound'
+                          : nextSlot == BookingSlotKind.returnLeg
+                          ? 'Return'
+                          : 'Stay'} (1 of ${status.requiredTotal}) ›',
                       key: const ValueKey('bookings_v2_start_queue'),
                       onTap: () => _openSlot(context, trip, status, nextSlot),
                     ),
@@ -651,8 +663,9 @@ class TripBookingsV2Screen extends ConsumerWidget {
   }
 }
 
-/// Focused screen for ONE booking item (`Book now` vs `Already booked` vs `Skip`).
-class _SingleBookingScreen extends StatelessWidget {
+/// Focused screen for ONE booking item (`Book now` / `Already booked` /
+/// `Skip` -> persists `LegChoice.later` & advances cleanly / `Not needed`).
+class _SingleBookingScreen extends ConsumerWidget {
   const _SingleBookingScreen({
     required this.trip,
     required this.status,
@@ -662,6 +675,63 @@ class _SingleBookingScreen extends StatelessWidget {
   final TripView trip;
   final TripBookingStatus status;
   final BookingSlotKind slot;
+
+  TripLeg? get _leg => switch (slot) {
+    BookingSlotKind.outbound => TripLeg.go,
+    BookingSlotKind.returnLeg => TripLeg.back,
+    BookingSlotKind.stay => TripLeg.stay,
+    _ => null,
+  };
+
+  BookingSlotKind? _nextSlotAfter() {
+    final order = [
+      BookingSlotKind.outbound,
+      BookingSlotKind.returnLeg,
+      if (status.needsStay) BookingSlotKind.stay,
+    ];
+    final idx = order.indexOf(slot);
+    if (idx < 0) return null;
+    for (var i = idx + 1; i < order.length; i++) {
+      final candidate = order[i];
+      final booked = switch (candidate) {
+        BookingSlotKind.outbound => status.outbound != null,
+        BookingSlotKind.returnLeg => status.returnLeg != null,
+        BookingSlotKind.stay => status.stay != null,
+        _ => true,
+      };
+      if (!booked) return candidate;
+    }
+    return null;
+  }
+
+  Future<void> _decideAndAdvance(
+    BuildContext context,
+    WidgetRef ref,
+    LegChoice choice,
+  ) async {
+    final leg = _leg;
+    if (leg != null) {
+      await ref.read(tripCheckServiceProvider).choose(trip.id, leg, choice);
+    }
+    if (!context.mounted) return;
+    final next = _nextSlotAfter();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    if (next != null) {
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              _SingleBookingScreen(trip: trip, status: status, slot: next),
+        ),
+      );
+    } else {
+      final msg = choice == LegChoice.own
+          ? '$_title marked not needed'
+          : '$_title saved to Pending';
+      AscentSnackBar.show(context, message: msg);
+      await Navigator.of(context).maybePop();
+    }
+  }
 
   String get _title => switch (slot) {
     BookingSlotKind.outbound => 'Outbound journey',
@@ -696,7 +766,7 @@ class _SingleBookingScreen extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.travel;
     final start = trip.trip.startDay;
     final end = trip.trip.endDay;
@@ -722,7 +792,9 @@ class _SingleBookingScreen extends StatelessWidget {
               backLabel: 'Bookings',
               centerLabel: _stepLabel,
               trailing: TextButton(
-                onPressed: () => Navigator.of(context).maybePop(),
+                key: const ValueKey('booking_slot_skip_top'),
+                onPressed: () =>
+                    _decideAndAdvance(context, ref, LegChoice.later),
                 child: Text(
                   'Skip',
                   style: AscentTextStyles.meta.copyWith(
@@ -838,10 +910,34 @@ class _SingleBookingScreen extends StatelessWidget {
                 color: p.page,
                 border: Border(top: BorderSide(color: p.line)),
               ),
-              child: TravelV2Button(
-                'Skip for now · add to Pending',
-                primary: false,
-                onTap: () => Navigator.of(context).maybePop(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TravelV2Button(
+                    _nextSlotAfter() != null
+                        ? 'Skip for now · next booking ›'
+                        : 'Skip for now · back to summary',
+                    key: const ValueKey('booking_slot_skip_bottom'),
+                    primary: false,
+                    onTap: () =>
+                        _decideAndAdvance(context, ref, LegChoice.later),
+                  ),
+                  if (_leg != null) ...[
+                    const SizedBox(height: 6),
+                    TextButton(
+                      key: const ValueKey('booking_slot_not_needed'),
+                      onPressed: () =>
+                          _decideAndAdvance(context, ref, LegChoice.own),
+                      child: Text(
+                        'Not needed (own arrangement)',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: p.soft,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
