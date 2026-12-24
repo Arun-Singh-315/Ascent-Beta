@@ -111,7 +111,7 @@ List<ThoughtLine> listItems(String content) {
 /// "2/5" for the card footer, or null with fewer than two items.
 String? progressLabel(String content) {
   final items = listItems(content);
-  if (items.isEmpty) return null;
+  if (items.length < 2) return null;
   final done = items.where((l) => l.isDone).length;
   return '$done/${items.length}';
 }

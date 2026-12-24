@@ -14,8 +14,8 @@ void main() {
     expect(items.map((l) => l.itemIndex), [0, 1, 2]);
   });
 
-  test('single bullet is not list-like', () {
-    expect(listItems('- only one'), isEmpty);
+  test('single bullet still renders as an item, without a progress counter', () {
+    expect(listItems('- only one'), hasLength(1));
     expect(progressLabel('- only one'), isNull);
   });
 
