@@ -16,6 +16,7 @@ import '../../shared/widgets/ascent_small_button.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/grouped_list.dart';
 import '../../shared/widgets/undo_snackbar.dart';
+import '../buddy/buddy_pulse_card.dart';
 
 /// Doses before this day (`yyyy-MM-dd`) were looked at and cleared.
 const missedDosesClearedKey = 'medicine_missed_cleared_before_v1';
@@ -125,6 +126,7 @@ class _MissedSheet extends ConsumerWidget {
     final ids = [for (final d in doses) d.id];
     try {
       await service.setDoses(ids, true);
+      ref.invalidate(buddyPulseProvider);
       if (!context.mounted) return;
       showUndoSnackbar(
         context,
@@ -167,7 +169,13 @@ class _MissedSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
-    final slots = groupMissed(ref.watch(missedDosesProvider).value ?? const []);
+    final allLogs = ref.watch(missedDosesProvider).value ?? const [];
+    final slots = groupMissed(allLogs);
+    final byDate = <String, List<MissedSlot>>{};
+    for (final s in slots) {
+      (byDate[s.date] ??= []).add(s);
+    }
+    final dates = byDate.keys.toList()..sort((a, b) => b.compareTo(a));
     final names = {
       for (final m
           in ref.watch(allMedicinesStreamProvider).value ?? const <Medicine>[])
@@ -185,10 +193,23 @@ class _MissedSheet extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Took some after all? Mark them. Or start fresh: nothing is '
-            'deleted, and today counts from now.',
+            'Took everything already? Mark the whole day or all missed doses in one tap.',
             style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
           ),
+          if (allLogs.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            AscentButton.primary(
+              key: const ValueKey('missed_doses_take_all'),
+              label: allLogs.length == 1
+                  ? 'Mark 1 missed dose taken'
+                  : 'Take all ${allLogs.length} missed doses',
+              expanded: true,
+              onPressed: () async {
+                await _took(context, ref, allLogs);
+                if (context.mounted) Navigator.of(context).pop();
+              },
+            ),
+          ],
           const SizedBox(height: 12),
           if (slots.isEmpty)
             Padding(
@@ -201,23 +222,57 @@ class _MissedSheet extends ConsumerWidget {
           else
             Flexible(
               child: SingleChildScrollView(
-                child: GroupedList(
-                  rows: [
-                    for (final s in slots)
-                      GroupedRow(
-                        key: ValueKey('missed_${s.date}_${s.time}'),
-                        title: _when(s.date, s.time),
-                        subtitle: [
-                          for (final d in s.doses)
-                            names[d.medicineId] ?? 'Medicine',
-                        ].join(', '),
-                        trailing: AscentSmallButton(
-                          label: 'Took it',
-                          semanticLabel:
-                              'Mark ${_when(s.date, s.time)} as taken',
-                          onPressed: () => _took(context, ref, s.doses),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final d in dates) ...[
+                      if (dates.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(2, 6, 2, 6),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _when(
+                                    d,
+                                    byDate[d]!.first.time,
+                                  ).split(' · ').first,
+                                  style: AscentTextStyles.eyebrow.copyWith(
+                                    color: t.labelSecondary,
+                                  ),
+                                ),
+                              ),
+                              AscentSmallButton(
+                                key: ValueKey('missed_day_take_all_$d'),
+                                label: 'Mark day taken',
+                                onPressed: () => _took(context, ref, [
+                                  for (final s in byDate[d]!) ...s.doses,
+                                ]),
+                              ),
+                            ],
+                          ),
                         ),
+                      GroupedList(
+                        rows: [
+                          for (final s in byDate[d]!)
+                            GroupedRow(
+                              key: ValueKey('missed_${s.date}_${s.time}'),
+                              title: _when(s.date, s.time),
+                              subtitle: [
+                                for (final d in s.doses)
+                                  names[d.medicineId] ?? 'Medicine',
+                              ].join(', '),
+                              trailing: AscentSmallButton(
+                                label: 'Took it',
+                                semanticLabel:
+                                    'Mark ${_when(s.date, s.time)} as taken',
+                                onPressed: () => _took(context, ref, s.doses),
+                              ),
+                            ),
+                        ],
                       ),
+                      if (dates.length > 1) const SizedBox(height: 8),
+                    ],
                   ],
                 ),
               ),

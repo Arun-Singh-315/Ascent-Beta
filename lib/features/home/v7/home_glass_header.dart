@@ -19,6 +19,7 @@ import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../calendar/your_days.dart';
+import '../../buddy/buddy_pulse_card.dart';
 import '../../medicine/medicine_today.dart';
 import '../../travel/journey/trip_at_hand.dart';
 import '../model/home_day_provider.dart';
@@ -84,6 +85,7 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
     AscentHaptics.lightImpact();
     final dao = ref.read(waterDaoProvider);
     final id = await dao.addWater(250);
+    ref.invalidate(buddyPulseProvider);
     if (!mounted) return;
     AscentSnackBar.show(
       context,
@@ -99,6 +101,7 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
     final service = ref.read(medicineServiceProvider);
     final ids = [for (final l in due) l.id];
     await service.setDoses(ids, true);
+    ref.invalidate(buddyPulseProvider);
     if (!mounted) return;
     AscentSnackBar.show(
       context,

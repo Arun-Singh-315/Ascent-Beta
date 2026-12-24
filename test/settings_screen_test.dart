@@ -16,10 +16,15 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues(returningUserGuidePrefs);
     final prefs = await SharedPreferences.getInstance();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+        ],
         child: const MaterialApp(home: SettingsScreen()),
       ),
     );
@@ -36,6 +41,8 @@ void main() {
     expect(find.text('Data'), findsOneWidget);
     expect(find.text('What’s new'), findsOneWidget);
     expect(find.text('Help'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
   });
 
   testWidgets('Profile name saves only when Save profile is tapped', (
@@ -82,10 +89,15 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues(returningUserGuidePrefs);
     final prefs = await SharedPreferences.getInstance();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+        ],
         child: const MaterialApp(home: SettingsScreen()),
       ),
     );
@@ -105,5 +117,7 @@ void main() {
       tester.element(find.byKey(const ValueKey('assistant_name_save'))),
     );
     expect(container.read(assistantNameProvider), 'Nova');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
   });
 }
