@@ -6,6 +6,7 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **24 Dec — One-time pre-feed of 4 homeopathy medicines.** Auto-seeds once (guarded by `SharedPreferences` flag + case-insensitive name check, zero duplicates, never touches existing medicines) via `HomeopathySeed.runOnce`: `Homeopathy Tab 1` (`4 tablets`), `Homeopathy Tab 2` (`4 tablets`), `Homeopathy Drops 1` (`15 drops`), `Homeopathy Drops 2` (`20 drops`) — all `system: homeopathy`, `08:00 · 14:00 · 20:00` (3×/day), `30 days`, `15 min away from food`.
 - **24 Dec — Travel v2 end-to-end redesign (replaces 17 Dec "Travel opens on your trip" & 23 Dec `TripChannelFlow` / `Book in apps` on `/travel`).** Rebuilt Travel around 8 calm, progressive-disclosure screens with zero DB migrations:
   - **Travel Hub (`/travel`)**: scalable `Upcoming | Past` pure trip list (`UP NEXT` card + hairline `LATER` rows; zero `Add ticket` / `Book in apps` buttons here). With 0 trips, one big animated `Where to next?` hero card expands smoothly into Basics.
   - **Focused Basics (`1 of 4`, `/travel/v2/basics`)**: real interactive month calendar (zero 2/4/6 day preset chips), Netflix-style rounded-square crew avatars with inline `NEW TRAVELLER` picker, zero food/drink fields (dynamic per bill), zero future step rows below, and NO redundant slim progress bar.
