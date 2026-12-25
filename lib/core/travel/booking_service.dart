@@ -11,6 +11,16 @@ import 'travel_service.dart';
 import 'travel_split.dart';
 import 'travel_stations.dart';
 
+/// Prefix stored in `BookingTable.note` to link an offline uploaded PDF/photo
+/// directly to a trip document slot (zero Drift migrations required).
+const ascentDocNotePrefix = 'ascent_doc:';
+
+/// True when [b] is an offline travel document (Passport, Visa, Aadhaar, etc.)
+/// rather than a transport/stay/event booking.
+bool isDocBooking(BookingView b) =>
+    b.kind == BookingKind.other &&
+    (b.row.note ?? '').startsWith(ascentDocNotePrefix);
+
 /// The original ticket: its name and bytes.
 class TicketFile {
   const TicketFile(this.name, this.bytes);
@@ -59,7 +69,9 @@ class BookingView {
   String? get seatLine {
     final s = seats.where((x) => x.status != 'cancelled').toList();
     if (s.every((x) => x.seat == null)) {
-      return s.any((x) => x.status == 'waiting') ? 'Waiting list' : row.note;
+      if (s.any((x) => x.status == 'waiting')) return 'Waiting list';
+      final n = row.note;
+      return (n != null && n.startsWith(ascentDocNotePrefix)) ? null : n;
     }
     if (s.any((x) => x.status != 'confirmed')) {
       return [
@@ -357,7 +369,7 @@ class BookingService {
   Future<BookingView?> next() async {
     final now = clock();
     for (final b in await bookings()) {
-      if (!b.cancelled && b.until.isAfter(now)) return b;
+      if (!b.cancelled && !isDocBooking(b) && b.until.isAfter(now)) return b;
     }
     return null;
   }

@@ -7,6 +7,7 @@ import '../../../app/theme/travel_palette.dart';
 import '../../../core/actions/open_apps.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_providers.dart';
+import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/trip_plan_service.dart';
@@ -164,7 +165,8 @@ class PapersScreen extends ConsumerWidget {
     final stay = all
         .where((b) => b.kind == BookingKind.stay && !b.cancelled)
         .firstOrNull;
-    final tickets = all.where((b) => !b.cancelled).length;
+    final tickets = all.where((b) => !b.cancelled && !isDocBooking(b)).length;
+    final docsCount = all.where((b) => !b.cancelled && isDocBooking(b)).length;
     Future<void> dial(String n) async {
       final ok = await ref
           .read(openAppsProvider)
@@ -189,14 +191,12 @@ class PapersScreen extends ConsumerWidget {
           leading: const TravelIcon(AppIcons.ticket, tone: TravelTone.leaf),
           title: 'Tickets and bookings',
           sub: tickets == 0
-              ? 'None added yet'
+              ? (docsCount > 0
+                    ? '${countOf(docsCount, 'document')} saved offline'
+                    : 'None added yet')
               : '${countOf(tickets, 'booking')}, with coach, seat and PNR',
           end: const TravelArrow(),
-          onTap: () => context.open(
-            tickets == 0
-                ? '/travel/add-booking?trip=$id'
-                : '/travel/bookings?trip=$id',
-          ),
+          onTap: () => context.open('/travel/v2/bookings?id=$id'),
         ),
         if (stay != null)
           TravelRow(

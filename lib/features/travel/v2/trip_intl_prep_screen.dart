@@ -279,20 +279,31 @@ class _TripIntlPrepScreenState extends ConsumerState<TripIntlPrepScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
+                if (hasPassportFile)
+                  _ChoicePill(
+                    label: 'Saved offline ✓',
+                    active: true,
+                    onTap: () => openOriginalTicket(
+                      context,
+                      ref,
+                      passportDoc!.files.first,
+                    ),
+                  )
+                else
+                  _ChoicePill(
+                    label: passportReady ? 'Ready ✓' : 'Have it ready',
+                    active: passportReady,
+                    onTap: () {
+                      AscentHaptics.selectionClick();
+                      notifier.setDocStatus(
+                        'passport',
+                        checked: !passportReady,
+                        skipped: false,
+                      );
+                    },
+                  ),
                 _ChoicePill(
-                  label: passportReady ? 'Ready ✓' : 'Have it ready',
-                  active: passportReady,
-                  onTap: () {
-                    AscentHaptics.selectionClick();
-                    notifier.setDocStatus(
-                      'passport',
-                      checked: !passportReady,
-                      skipped: false,
-                    );
-                  },
-                ),
-                _ChoicePill(
-                  label: hasPassportFile ? 'Open PDF ›' : 'Attach PDF / photo',
+                  label: hasPassportFile ? 'Manage file ›' : 'Attach PDF / photo',
                   active: hasPassportFile,
                   onTap: hasPassportFile
                       ? () => openOriginalTicket(

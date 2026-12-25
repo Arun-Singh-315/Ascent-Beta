@@ -16,6 +16,7 @@ import '../../core/services/haptics.dart';
 import '../../core/travel/booking_providers.dart';
 import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
+import '../../core/travel/trip_itinerary.dart';
 import '../../core/utils/human_time.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
@@ -408,11 +409,17 @@ class _UpNextCard extends ConsumerWidget {
     final journey = ref.watch(tripJourneyProvider(trip.id));
     final bookings = ref.watch(tripBookingsProvider(trip.id)).value ?? const [];
     final bStatus = TripBookingStatus.of(trip, bookings);
+    final itinerary = ref.watch(tripItineraryProvider(trip.id));
+    final itStats = itinerary.readiness(bookings);
     final readiness = journey == null ? null : computeTripReadiness(journey);
     final done = readiness == null
         ? 0
         : readiness.stagesDone.values.where((v) => v).length;
-    final nextLabel = !bStatus.allBooked
+    final nextLabel = itinerary.isMultiCity
+        ? (itStats.allReady && bStatus.missingPdf.isEmpty
+              ? (done < 4 ? 'Finish Days & Checklist' : 'All set · Open')
+              : itinerary.readinessLine(bookings))
+        : !bStatus.allBooked
         ? bStatus.pendingSummaryLine()
         : done < 4
         ? 'Finish Days & Checklist'

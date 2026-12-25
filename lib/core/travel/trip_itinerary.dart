@@ -8,6 +8,8 @@ import '../providers/settings_provider.dart';
 import 'booking_service.dart';
 import 'ticket_parser.dart';
 
+export 'booking_service.dart' show ascentDocNotePrefix, isDocBooking;
+
 /// Domestic vs International trip lifecycle. Drives which setup cycle runs
 /// before the common Tickets · Hotels · Docs hub.
 enum TripScope {
@@ -417,10 +419,7 @@ const _itineraryPrefix = 'trip_itinerary_v1_';
 
 /// Prefix stored in `BookingTable.note` to link an offline uploaded PDF/photo
 /// directly to a trip document slot (zero Drift migrations required!).
-String docNoteTag(String docKey) => 'ascent_doc:$docKey';
-
-bool isDocBooking(BookingView b) =>
-    b.kind == BookingKind.other && (b.row.note ?? '').startsWith('ascent_doc:');
+String docNoteTag(String docKey) => '$ascentDocNotePrefix$docKey';
 
 /// Matches each [TripLegSlot] to the best available transport booking without
 /// reusing the same booking twice. Exact city matches win; remaining legs stay
@@ -525,6 +524,9 @@ class TripItineraryStore {
 
   Future<void> save(TripItinerary it) =>
       _prefs.setString('$_itineraryPrefix${it.tripId}', jsonEncode(it.toJson()));
+
+  Future<void> delete(String tripId) =>
+      _prefs.remove('$_itineraryPrefix$tripId');
 }
 
 final tripItineraryStoreProvider = Provider<TripItineraryStore>(

@@ -80,6 +80,7 @@ String? bookingAnswer(
           .where(
             (b) =>
                 !b.cancelled &&
+                !isDocBooking(b) &&
                 b.until.isAfter(now) &&
                 (kind == null || b.kind == kind),
           )

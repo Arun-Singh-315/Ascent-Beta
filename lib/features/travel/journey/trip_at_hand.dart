@@ -6,6 +6,7 @@ import '../../../core/features/feature_registry.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
+import '../../../core/travel/trip_itinerary.dart';
 import '../booking/travel_look.dart';
 import '../plan/plan_look.dart';
 import '../travel_ui.dart' show tripDates;
@@ -66,7 +67,15 @@ class TripCard extends ConsumerWidget {
     final j = ref.watch(tripJourneyProvider(t.id));
     final bookings = ref.watch(tripBookingsProvider(t.id)).value ?? const [];
     final status = TripBookingStatus.of(t, bookings);
-    final line = !status.allBooked
+    final it = ref.watch(tripItineraryProvider(t.id));
+    final itStats = it.readiness(bookings);
+    final line = it.isMultiCity
+        ? (itStats.allReady && status.missingPdf.isEmpty
+              ? (j == null
+                    ? tripDates(t.trip.startDay, t.trip.endDay) ?? ''
+                    : tripNextLine(j))
+              : it.readinessLine(bookings))
+        : !status.allBooked
         ? status.pendingSummaryLine()
         : j == null
         ? tripDates(t.trip.startDay, t.trip.endDay) ?? ''

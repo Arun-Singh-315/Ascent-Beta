@@ -239,16 +239,47 @@ class MainActivity : FlutterFragmentActivity() {
         // Travel: a ticket PDF as pictures for the on-phone text reader.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ascent/pdf").setMethodCallHandler { call, result ->
             if (call.method == "write") {
-                val name = call.argument<String>("name")!!
-                val blocks = call.argument<List<Map<String, Any?>>>("blocks")!!
+                val name = call.argument<String>("name")
+                val blocks = call.argument<List<Map<String, Any?>>>("blocks")
+                if (name == null || blocks == null) {
+                    result.error("bad_args", "Missing PDF name or blocks", null)
+                    return@setMethodCallHandler
+                }
                 Thread {
                     val path = try { PdfWriter.write(this, name, blocks) } catch (e: Throwable) { null }
                     runOnUiThread { result.success(path) }
                 }.start()
                 return@setMethodCallHandler
             }
+            if (call.method == "copyUri") {
+                val uriStr = call.argument<String>("uri")
+                if (uriStr.isNullOrBlank()) {
+                    result.error("bad_args", "Missing URI", null)
+                    return@setMethodCallHandler
+                }
+                Thread {
+                    val done: () -> Unit = try {
+                        val uri = android.net.Uri.parse(uriStr)
+                        val ext = if (contentResolver.getType(uri)?.contains("pdf", ignoreCase = true) == true) ".pdf" else ""
+                        val tmp = java.io.File(cacheDir, "picked-${java.util.UUID.randomUUID()}$ext")
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            tmp.outputStream().use { out -> input.copyTo(out) }
+                        } ?: throw java.io.IOException("Could not open URI stream")
+                        { result.success(tmp.path) }
+                    } catch (e: Throwable) {
+                        val detail = "${e.javaClass.simpleName}: ${e.message ?: "unknown"}"
+                        { result.error("unreadable", detail, null) }
+                    }
+                    runOnUiThread { done() }
+                }.start()
+                return@setMethodCallHandler
+            }
             if (call.method != "pages") { result.notImplemented(); return@setMethodCallHandler }
-            val path = call.argument<String>("path")!!
+            val path = call.argument<String>("path")
+            if (path.isNullOrBlank()) {
+                result.error("bad_args", "Missing PDF path", null)
+                return@setMethodCallHandler
+            }
             val password = call.argument<String>("password")
             Thread {
                 val done: () -> Unit = try {

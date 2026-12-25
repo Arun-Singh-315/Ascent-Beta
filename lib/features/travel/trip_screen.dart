@@ -108,14 +108,20 @@ class _TripScreenState extends ConsumerState<TripScreen> {
       case _:
         AscentHaptics.mediumImpact();
         final checks = ref.read(tripCheckServiceProvider);
+        final itStore = ref.read(tripItineraryStoreProvider);
+        final savedIt = itStore.read(t.id);
         if (following) await ref.read(tripFollowProvider.notifier).stop();
         final at = await travel.deleteTrip(t.id);
+        await itStore.delete(t.id);
         if (!mounted) return;
         final page = Navigator.of(context);
         AscentSnackBar.undo(
           context,
           message: 'Trip deleted. Its places stay in Travel.',
-          onUndo: () => checks.restoreTrip(t.id, at),
+          onUndo: () async {
+            await checks.restoreTrip(t.id, at);
+            await itStore.save(savedIt);
+          },
         );
         await page.maybePop();
     }
@@ -373,7 +379,9 @@ class _PlannedTripHomeBody extends ConsumerWidget {
         TravelV2Card(
           child: Column(
             children: [
-              if (status.hasAnyMissing)
+              if (itinerary.isMultiCity
+                  ? (!itStats.allReady || status.missingPdf.isNotEmpty)
+                  : status.hasAnyMissing)
                 InkWell(
                   onTap: () =>
                       context.open('/travel/v2/bookings?id=${trip.id}'),
@@ -414,7 +422,9 @@ class _PlannedTripHomeBody extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                status.pendingSummaryLine(),
+                                itinerary.isMultiCity
+                                    ? itinerary.readinessLine(bookings)
+                                    : status.pendingSummaryLine(),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AscentTextStyles.listRowTitle.copyWith(
@@ -726,7 +736,8 @@ class _LiveTripBody extends ConsumerWidget {
             Expanded(
               child: _QuickLiveTile(
                 title: 'Bookings',
-                subtitle: '${status.pdfCount} PDFs offline',
+                subtitle:
+                    '${status.pdfCount} ${status.pdfCount == 1 ? 'PDF' : 'PDFs'} offline',
                 onTap: () => context.open('/travel/v2/bookings?id=${trip.id}'),
               ),
             ),
@@ -907,7 +918,8 @@ class _PastTripBody extends StatelessWidget {
               Divider(height: 1, color: p.line),
               _PlanLinkRow(
                 title: 'Bookings & PDFs',
-                subtitle: '${bookings.length} saved tickets & stays',
+                subtitle:
+                    '${bookings.where((b) => !b.cancelled && !isDocBooking(b)).length} saved tickets & stays',
                 onTap: () => context.open('/travel/v2/bookings?id=${trip.id}'),
               ),
               Divider(height: 1, color: p.line),

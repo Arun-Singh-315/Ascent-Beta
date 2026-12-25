@@ -226,6 +226,81 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
         : s.name ?? 'Seat ${s.position + 1}';
     final p = context.travel;
     final r = b.row;
+    if (isDocBooking(b)) {
+      return TravelPage(
+        title: r.title,
+        lead: 'Saved offline on this phone — no internet needed.',
+        actions: [
+          TravelRoundButton(
+            icon: AppIcons.deleteOutline,
+            label: 'Delete',
+            onTap: () async {
+              final s = ref.read(bookingServiceProvider);
+              final at = await s.delete(b.id);
+              ref.invalidate(tripBookingsProvider(b.row.tripId));
+              if (!context.mounted) return;
+              AscentSnackBar.show(
+                context,
+                message: 'Document deleted',
+                actionLabel: 'Undo',
+                onAction: () => s.restore(b.id, at),
+              );
+              Navigator.of(context).maybePop();
+            },
+          ),
+        ],
+        footer: TravelButton(
+          'Add PDF or photo',
+          key: const ValueKey('doc_add_file'),
+          onTap: () => _attachFile(b),
+        ),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: p.leaf.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                b.files.isEmpty
+                    ? 'No file attached yet'
+                    : '${b.files.length} ${b.files.length == 1 ? 'file' : 'files'} saved offline',
+                style: AscentTextStyles.meta.copyWith(
+                  color: p.leafInk,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (b.files.isEmpty)
+            TravelNote(
+              tone: TravelTone.leaf,
+              child: Text(
+                'Tap "Add PDF or photo" below to save a copy offline.',
+                style: travelBody(context),
+              ),
+            )
+          else
+            for (final f in b.files)
+              TravelRow(
+                leading: const TravelIcon(
+                  AppIcons.description,
+                  tone: TravelTone.leaf,
+                ),
+                title: f.name,
+                sub: 'Tap to open · remove with trash icon',
+                end: IconButton(
+                  icon: Icon(AppIcons.deleteOutline, size: 18, color: p.soft),
+                  onPressed: () => _removeFile(b, f),
+                ),
+                onTap: () => _original(f),
+              ),
+        ],
+      );
+    }
     final now = DateTime.now();
     // Set, but the phone won't let it ring.
     final silent =
@@ -522,7 +597,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
                 }
               },
             ),
-        if (r.note != null)
+        if (r.note != null && !r.note!.startsWith(ascentDocNotePrefix))
           TravelRow(
             label: stay ? 'Rooms' : 'Class',
             title: r.note!,
@@ -675,9 +750,10 @@ class OriginalTicket extends StatefulWidget {
 class _OriginalTicketState extends State<OriginalTicket> {
   File? _temp;
   bool _failed = false;
+  bool _openedExternally = false;
   bool get _pdf {
     final b = widget.file.bytes;
-    return b.length > 4 && String.fromCharCodes(b.take(4)) == '%PDF';
+    return b.length >= 4 && String.fromCharCodes(b.take(4)) == '%PDF';
   }
 
   @override
@@ -705,7 +781,9 @@ class _OriginalTicketState extends State<OriginalTicket> {
 
   @override
   void dispose() {
-    _temp?.delete().ignore();
+    if (!_openedExternally) {
+      _temp?.delete().ignore();
+    }
     super.dispose();
   }
 
@@ -764,7 +842,10 @@ class _OriginalTicketState extends State<OriginalTicket> {
                             const SizedBox(height: 16),
                             TravelButton(
                               'Open in another app',
-                              onTap: () => OpenFilex.open(_temp!.path),
+                              onTap: () {
+                                _openedExternally = true;
+                                OpenFilex.open(_temp!.path);
+                              },
                             ),
                           ],
                         ],
@@ -776,6 +857,9 @@ class _OriginalTicketState extends State<OriginalTicket> {
                 : PDFView(
                     filePath: _temp!.path,
                     onError: (_) {
+                      if (mounted) setState(() => _failed = true);
+                    },
+                    onPageError: (_, _) {
                       if (mounted) setState(() => _failed = true);
                     },
                   ),

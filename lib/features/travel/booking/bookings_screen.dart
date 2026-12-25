@@ -91,9 +91,10 @@ class BookingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final list = ref.watch(tripBookingsProvider(tripId)).value;
+    final rawList = ref.watch(tripBookingsProvider(tripId)).value;
     final trip = ref.watch(tripProvider(tripId)).value;
-    if (list == null) return const TravelPage(children: []);
+    if (rawList == null) return const TravelPage(children: []);
+    final list = rawList.where((b) => !isDocBooking(b)).toList();
     final plan = ref.watch(tripPlanProvider(tripId)).value;
     final choices = ref.watch(tripChoicesProvider(tripId)).value ?? const {};
     final gaps = [

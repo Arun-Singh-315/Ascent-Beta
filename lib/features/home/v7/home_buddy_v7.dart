@@ -14,6 +14,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/trip_itinerary.dart';
 import '../../buddy/day_check.dart';
 import '../../../core/buddy/plan_record.dart';
 import '../../travel/journey/trip_at_hand.dart';
@@ -247,10 +248,24 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
     final tripStatus = upcomingTrip == null
         ? null
         : TripBookingStatus.of(upcomingTrip, tripBookings);
+    final tripIt = upcomingTrip == null
+        ? null
+        : ref.watch(tripItineraryProvider(upcomingTrip.id));
+    final isMulti = tripIt?.isMultiCity ?? false;
+    final itStats = isMulti ? tripIt!.readiness(tripBookings) : null;
     final pendingBookingCount = tripStatus == null
         ? 0
+        : isMulti
+        ? (itStats!.legsTotal - itStats.legsDone) +
+              (itStats.staysTotal - itStats.staysDone) +
+              tripStatus.missingPdf.length
         : (tripStatus.requiredTotal - tripStatus.requiredDone) +
               tripStatus.missingPdf.length;
+    final tripPendingLine = tripStatus == null
+        ? null
+        : isMulti
+        ? tripIt!.readinessLine(tripBookings)
+        : tripStatus.conciseStatusLine();
 
     return HomeRegion(
       key: const ValueKey('home_buddy'),
@@ -268,7 +283,7 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
               pulse: pulse,
               record: record,
               upcomingTrip: upcomingTrip,
-              tripPendingLine: tripStatus?.conciseStatusLine(),
+              tripPendingLine: tripPendingLine,
               pendingBookingCount: pendingBookingCount,
               bookings: tripBookings,
             );

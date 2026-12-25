@@ -63,58 +63,88 @@ class DeviceTicketSource implements TicketSource {
   Future<String?> clipboard() async =>
       (await Clipboard.getData(Clipboard.kTextPlain))?.text;
 
+  Future<String> _materializeIfUri(String path) async {
+    if (!path.startsWith('content://')) return path;
+    try {
+      final local = await _pdf.invokeMethod<String>('copyUri', {'uri': path});
+      if (local != null && local.isNotEmpty) return local;
+    } on PlatformException catch (e) {
+      throw TicketUnreadable(e.message ?? 'Could not read that file.');
+    }
+    throw const TicketUnreadable('Could not read that file.');
+  }
+
   @override
   Future<TicketFile> load(String path) async {
-    final f = File(path);
-    if (!await f.exists()) {
-      throw const TicketUnreadable('This file could not be found.');
+    final resolved = await _materializeIfUri(path);
+    final isTemp = resolved != path;
+    final f = File(resolved);
+    try {
+      if (!await f.exists()) {
+        throw const TicketUnreadable('This file could not be found.');
+      }
+      final size = await f.length();
+      if (size == 0) {
+        throw const TicketUnreadable('This file is empty (0 bytes).');
+      }
+      if (size > _maxBytes) {
+        final mb = (size / (1024 * 1024)).toStringAsFixed(1);
+        throw TicketUnreadable(
+          'This file is $mb MB (limit 12 MB). Compress it or share a screenshot.',
+        );
+      }
+      final bytes = await f.readAsBytes();
+      if (p.extension(resolved).toLowerCase() == '.pdf' &&
+          (bytes.length < 4 || String.fromCharCodes(bytes.take(4)) != '%PDF')) {
+        throw const TicketUnreadable('This PDF appears damaged or unreadable.');
+      }
+      var name = isTemp
+          ? path.split('/').lastWhere((s) => s.isNotEmpty, orElse: () => p.basename(resolved))
+          : p.basename(path);
+      if (name.isEmpty) name = p.basename(resolved);
+      if (isTemp && p.extension(resolved).toLowerCase() == '.pdf' && !name.toLowerCase().endsWith('.pdf')) {
+        name = '$name.pdf';
+      }
+      return TicketFile(name, bytes);
+    } finally {
+      if (isTemp) f.delete().ignore();
     }
-    final size = await f.length();
-    if (size == 0) {
-      throw const TicketUnreadable('This file is empty (0 bytes).');
-    }
-    if (size > _maxBytes) {
-      final mb = (size / (1024 * 1024)).toStringAsFixed(1);
-      throw TicketUnreadable(
-        'This file is $mb MB (limit 12 MB). Compress it or share a screenshot.',
-      );
-    }
-    final bytes = await f.readAsBytes();
-    if (p.extension(path).toLowerCase() == '.pdf' &&
-        (bytes.length < 4 || String.fromCharCodes(bytes.take(4)) != '%PDF')) {
-      throw const TicketUnreadable('This PDF appears damaged or unreadable.');
-    }
-    return TicketFile(p.basename(path), bytes);
   }
 
   @override
   Future<String> read(String path, {String? password}) async {
-    if (!_isPdf(path)) return _photo(path);
-    final List<String> pages;
+    final resolved = await _materializeIfUri(path);
+    final isTemp = resolved != path;
     try {
-      pages =
-          await _pdf.invokeListMethod<String>('pages', {
-            'path': path,
-            'password': password,
-          }) ??
-          const [];
-    } on PlatformException catch (e) {
-      if (e.code == 'locked') {
-        throw TicketLocked(canAsk: e.details == true, wrong: password != null);
+      if (!_isPdf(resolved)) return await _photo(resolved);
+      final List<String> pages;
+      try {
+        pages =
+            await _pdf.invokeListMethod<String>('pages', {
+              'path': resolved,
+              'password': password,
+            }) ??
+            const [];
+      } on PlatformException catch (e) {
+        if (e.code == 'locked') {
+          throw TicketLocked(canAsk: e.details == true, wrong: password != null);
+        }
+        final detail = e.message?.trim();
+        throw TicketUnreadable(
+          detail != null && detail.isNotEmpty
+              ? 'Could not open PDF ($detail).'
+              : 'This PDF could not be opened.',
+        );
       }
-      final detail = e.message?.trim();
-      throw TicketUnreadable(
-        detail != null && detail.isNotEmpty
-            ? 'Could not open PDF ($detail).'
-            : 'This PDF could not be opened.',
-      );
-    }
-    try {
-      return [for (final x in pages) await _photo(x)].join('\n');
+      try {
+        return [for (final x in pages) await _photo(x)].join('\n');
+      } finally {
+        for (final x in pages) {
+          File(x).delete().ignore();
+        }
+      }
     } finally {
-      for (final x in pages) {
-        File(x).delete().ignore();
-      }
+      if (isTemp) File(resolved).delete().ignore();
     }
   }
 

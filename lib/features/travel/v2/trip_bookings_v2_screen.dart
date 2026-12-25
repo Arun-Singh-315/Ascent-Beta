@@ -1121,6 +1121,10 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                           InkWell(
                             borderRadius: BorderRadius.circular(999),
                             onTap: () {
+                              if (hasFile) {
+                                context.open('/travel/booking?id=${b!.id}');
+                                return;
+                              }
                               AscentHaptics.selectionClick();
                               notifier.toggleDocChecked(doc.key);
                             },
@@ -1454,11 +1458,11 @@ class _SingleBookingScreen extends ConsumerWidget {
     BookingSlotKind.passes => 'Events, comedy, concerts & entry QR tickets.',
   };
 
-  String get _addKind => switch (slot) {
+  String _addKindFor(bool isIntl) => switch (slot) {
     BookingSlotKind.stay => 'stay',
     BookingSlotKind.cabs => 'cab',
-    BookingSlotKind.passes => 'event',
-    _ => 'train',
+    BookingSlotKind.passes => 'other',
+    _ => isIntl ? 'flight' : 'train',
   };
 
   String get _stepLabel => switch (slot) {
@@ -1471,6 +1475,8 @@ class _SingleBookingScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.travel;
+    final isIntl = ref.watch(tripItineraryProvider(trip.id)).isInternational;
+    final addKind = _addKindFor(isIntl);
     final start = trip.trip.startDay;
     final end = trip.trip.endDay;
     final whenText = switch (slot) {
@@ -1583,7 +1589,8 @@ class _SingleBookingScreen extends ConsumerWidget {
                           trip: trip,
                           slot: slot,
                           title: _title,
-                          addKind: _addKind,
+                          addKind: addKind,
+                          isInternational: isIntl,
                         ),
                       ),
                     ),
@@ -1596,7 +1603,7 @@ class _SingleBookingScreen extends ConsumerWidget {
                     subtitle:
                         'Upload ticket PDF, screenshot, paste SMS or enter manually.',
                     onTap: () => context.open(
-                      '/travel/add-booking?trip=${trip.id}&kind=$_addKind',
+                      '/travel/add-booking?trip=${trip.id}&kind=$addKind',
                     ),
                   ),
                 ],
@@ -1660,18 +1667,21 @@ class WhereToBookScreen extends ConsumerWidget {
     required this.slot,
     required this.title,
     required this.addKind,
+    this.isInternational = false,
   });
 
   final TripView trip;
   final BookingSlotKind slot;
   final String title;
   final String addKind;
+  final bool isInternational;
 
   List<BookingApp> _apps() {
     final start = trip.trip.startDay ?? DateTime.now();
     final end = trip.trip.endDay ?? start;
     final people = trip.people.length;
     final place = trip.trip.name;
+    final india = !isInternational;
 
     switch (slot) {
       case BookingSlotKind.stay:
@@ -1680,7 +1690,7 @@ class WhereToBookScreen extends ConsumerWidget {
           place: place,
           start: start,
           end: end.isAfter(start) ? end : start.add(const Duration(days: 1)),
-          india: true,
+          india: india,
           people: people,
         );
       case BookingSlotKind.cabs:
@@ -1689,7 +1699,7 @@ class WhereToBookScreen extends ConsumerWidget {
           place: place,
           start: start,
           end: end,
-          india: true,
+          india: india,
           people: people,
         );
       case BookingSlotKind.passes:
@@ -1698,12 +1708,22 @@ class WhereToBookScreen extends ConsumerWidget {
           place: place,
           start: start,
           end: end,
-          india: true,
+          india: india,
           people: people,
         );
       case BookingSlotKind.outbound:
       case BookingSlotKind.returnLeg:
         final d = slot == BookingSlotKind.returnLeg ? end : start;
+        if (isInternational) {
+          return bookingApps(
+            BookFor.fly,
+            place: place,
+            start: d,
+            end: d,
+            india: false,
+            people: people,
+          );
+        }
         return [
           ...bookingApps(
             BookFor.train,

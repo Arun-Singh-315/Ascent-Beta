@@ -197,7 +197,7 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
         : (tripItinerary != null && tripItinerary.isMultiCity)
         ? tripItinerary.readinessLine(tripBookings)
         : (tripItinerary != null && tripItinerary.isInternational)
-        ? '${tripStatus.conciseStatusLine()} · ${tripItinerary.readinessLine(tripBookings)}'
+        ? '${tripStatus.allBooked ? 'Booked' : '${tripStatus.requiredDone}/${tripStatus.requiredTotal} booked'} · Docs ${tripItinerary.readiness(tripBookings).docsDone}/${tripItinerary.readiness(tripBookings).docsTotal}'
         : tripStatus.conciseStatusLine();
 
     final recentMedia = ref.watch(recentMediaProvider).value ?? const [];
@@ -866,7 +866,7 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
     final statusLine = isMulti
         ? itinerary!.readinessLine(bookings)
         : isIntl
-        ? '${status.conciseStatusLine()} · Docs ${itinerary!.readiness(bookings).docsDone}/${itinerary!.readiness(bookings).docsTotal}'
+        ? '${status.allBooked ? 'Booked' : '${status.requiredDone}/${status.requiredTotal} booked'} · Docs ${itinerary!.readiness(bookings).docsDone}/${itinerary!.readiness(bookings).docsTotal}'
         : status.conciseStatusLine();
     final pending =
         !isLive &&

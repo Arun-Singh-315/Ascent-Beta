@@ -98,6 +98,7 @@ final dayExtrasProvider = FutureProvider.autoDispose
       final bookings = [
         for (final b in await ref.watch(bookingServiceProvider).bookings())
           if (!b.cancelled &&
+              !isDocBooking(b) &&
               (_same(b.row.startAt, start) ||
                   (b.row.endAt != null && _same(b.row.endAt!, start))))
             b,
