@@ -20,6 +20,7 @@ import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
+import '../../../core/travel/trip_itinerary.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_icon.dart';
@@ -188,6 +189,16 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
     final tripStatus = activeTrip == null
         ? null
         : TripBookingStatus.of(activeTrip, tripBookings);
+    final tripItinerary = activeTrip == null
+        ? null
+        : ref.watch(tripItineraryProvider(activeTrip.id));
+    final tripSummaryLine = (tripStatus == null)
+        ? ''
+        : (tripItinerary != null && tripItinerary.isMultiCity)
+        ? tripItinerary.readinessLine(tripBookings)
+        : (tripItinerary != null && tripItinerary.isInternational)
+        ? '${tripStatus.conciseStatusLine()} · ${tripItinerary.readinessLine(tripBookings)}'
+        : tripStatus.conciseStatusLine();
 
     final recentMedia = ref.watch(recentMediaProvider).value ?? const [];
     final mediaNow = continueItem(recentMedia, now);
@@ -426,13 +437,13 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                         if (activeTrip != null &&
                             tripStatus != null &&
                             !_dismissed.contains(
-                              'trip:${activeTrip.id}:${tripStatus.conciseStatusLine()}',
+                              'trip:${activeTrip.id}:$tripSummaryLine',
                             )) ...[
                           const SizedBox(height: 9),
                           Builder(
                             builder: (_) {
                               final tripKey =
-                                  'trip:${activeTrip.id}:${tripStatus.conciseStatusLine()}';
+                                  'trip:${activeTrip.id}:$tripSummaryLine';
                               return Dismissible(
                                 key: ValueKey('dismiss_$tripKey'),
                                 direction: DismissDirection.horizontal,
@@ -442,12 +453,19 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                                   rimColor: rimColor,
                                   trip: activeTrip,
                                   status: tripStatus,
+                                  itinerary: tripItinerary,
+                                  bookings: tripBookings,
                                   isLive: liveTrip != null,
                                   now: now,
                                   onDismiss: () =>
                                       setState(() => _dismissed.add(tripKey)),
                                   onOpen: () => context.open(
-                                    !tripStatus.allBooked && liveTrip == null
+                                    ((tripItinerary?.isMultiCity ?? false)
+                                            ? !(tripItinerary!
+                                                  .readiness(tripBookings)
+                                                  .allReady)
+                                            : !tripStatus.allBooked) &&
+                                            liveTrip == null
                                         ? '/travel/v2/bookings?id=${activeTrip.id}'
                                         : '/travel/trip?id=${activeTrip.id}',
                                   ),
@@ -806,6 +824,8 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
     required this.rimColor,
     required this.trip,
     required this.status,
+    required this.itinerary,
+    required this.bookings,
     required this.isLive,
     required this.now,
     required this.onOpen,
@@ -815,6 +835,8 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
   final Color rimColor;
   final TripView trip;
   final TripBookingStatus status;
+  final TripItinerary? itinerary;
+  final List<BookingView> bookings;
   final bool isLive;
   final DateTime now;
   final VoidCallback onOpen;
@@ -827,11 +849,28 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
     final muted = CalmBluePalette.glassHeaderInkMuted;
     final dates = tripDates(trip.trip.startDay, trip.trip.endDay);
     final count = trip.people.length;
+    final isMulti = itinerary?.isMultiCity ?? false;
+    final isIntl = itinerary?.isInternational ?? false;
+    final itStats = isMulti ? itinerary!.readiness(bookings) : null;
     final meta = [
       if (dates != null && dates.isNotEmpty) dates,
       if (count > 0) '$count ${count == 1 ? 'traveller' : 'travellers'}',
+      if (isIntl) 'International',
     ].join(' · ');
-    final pending = !isLive && status.hasAnyMissing;
+    final routeLine =
+        itinerary != null &&
+            itinerary!.routeCities.length >= 2 &&
+            itinerary!.routeLine.toLowerCase() != trip.trip.name.toLowerCase()
+        ? itinerary!.routeLine
+        : null;
+    final statusLine = isMulti
+        ? itinerary!.readinessLine(bookings)
+        : isIntl
+        ? '${status.conciseStatusLine()} · Docs ${itinerary!.readiness(bookings).docsDone}/${itinerary!.readiness(bookings).docsTotal}'
+        : status.conciseStatusLine();
+    final pending =
+        !isLive &&
+        (isMulti ? !(itStats!.allReady) : status.hasAnyMissing);
     final badgeText = isLive
         ? 'Live'
         : pending
@@ -925,6 +964,18 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                      if (routeLine != null) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          routeLine,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: soft,
+                            fontSize: 11.8,
+                          ),
+                        ),
+                      ],
                       if (meta.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
@@ -953,7 +1004,7 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              status.conciseStatusLine(),
+              statusLine,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AscentTextStyles.meta.copyWith(

@@ -16,12 +16,14 @@ import '../../../core/travel/ticket_reader.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
 import '../../../core/travel/trip_checks.dart';
+import '../../../core/travel/trip_itinerary.dart';
 import '../../../core/travel/trip_ready.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../booking/booking_screen.dart' show openOriginalTicket;
 import '../travel_ui.dart';
 import 'travel_v2_widgets.dart';
+import 'trip_multi_city_section.dart';
 
 enum BookingSlotKind { outbound, returnLeg, stay, cabs, passes }
 
@@ -106,7 +108,9 @@ class TripBookingStatus {
         .toList();
     final stays = active.where((b) => b.kind == BookingKind.stay).toList();
     final cabs = active.where((b) => b.kind == BookingKind.cab).toList();
-    final passes = active.where((b) => b.kind == BookingKind.other).toList();
+    final passes = active
+        .where((b) => b.kind == BookingKind.other && !isDocBooking(b))
+        .toList();
 
     final start = trip.trip.startDay;
     final end = trip.trip.endDay;
@@ -240,7 +244,13 @@ class TripBookingsV2Screen extends ConsumerWidget {
     }
 
     final status = TripBookingStatus.of(trip, bookings);
-    final nextSlot = status.outbound == null
+    final itinerary = ref.watch(tripItineraryProvider(trip.id));
+    final isMultiCity = itinerary.isMultiCity;
+    final itStats = itinerary.readiness(bookings);
+    final hasAnySaved = status.requiredDone > 0 || bookings.any((b) => !b.cancelled);
+    final nextSlot = isMultiCity
+        ? null
+        : status.outbound == null
         ? BookingSlotKind.outbound
         : status.returnLeg == null
         ? BookingSlotKind.returnLeg
@@ -282,7 +292,13 @@ class TripBookingsV2Screen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              status.allBooked && status.missingPdf.isEmpty
+                              isMultiCity
+                                  ? (itStats.allReady &&
+                                            status.missingPdf.isEmpty
+                                        ? 'You\'re all set'
+                                        : 'Route & documents')
+                                  : status.allBooked &&
+                                        status.missingPdf.isEmpty
                                   ? 'You\'re all booked'
                                   : status.requiredDone == 0
                                   ? 'Bookings'
@@ -295,7 +311,12 @@ class TripBookingsV2Screen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              status.allBooked && status.missingPdf.isEmpty
+                              isMultiCity
+                                  ? (status.missingPdf.isNotEmpty
+                                        ? '${itinerary.readinessLine(bookings)} · ${status.missingPdf.length} ticket ${status.missingPdf.length == 1 ? 'PDF' : 'PDFs'} missing'
+                                        : itinerary.readinessLine(bookings))
+                                  : status.allBooked &&
+                                        status.missingPdf.isEmpty
                                   ? '${trip.trip.name} is locked in — everything works offline.'
                                   : status.requiredDone == 0
                                   ? '${status.requiredTotal} things to lock for this trip. Tap any to begin.'
@@ -308,7 +329,7 @@ class TripBookingsV2Screen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      if (status.requiredDone > 0) ...[
+                      if (hasAnySaved || isMultiCity) ...[
                         const SizedBox(width: 8),
                         TravelV2Button(
                           '+ Add',
@@ -323,19 +344,23 @@ class TripBookingsV2Screen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  if (status.requiredDone > 0) ...[
+                  if (hasAnySaved) ...[
                     TravelV2Card(
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      borderColor: status.allBooked
+                      borderColor: (isMultiCity ? itStats.allReady : status.allBooked)
                           ? p.leaf.withValues(alpha: .48)
                           : p.line,
                       child: Row(
                         children: [
                           _StatCell(
-                            value:
-                                '${status.requiredDone} / ${status.requiredTotal}',
-                            label: 'Booked',
-                            highlight: status.allBooked,
+                            value: isMultiCity
+                                ? '${itStats.legsDone}/${itStats.legsTotal}'
+                                : '${status.requiredDone} / ${status.requiredTotal}',
+                            label: isMultiCity ? 'Legs ready' : 'Booked',
+                            highlight: isMultiCity
+                                ? (itStats.legsTotal > 0 &&
+                                      itStats.legsDone >= itStats.legsTotal)
+                                : status.allBooked,
                           ),
                           _StatCell(
                             value: status.totalFare > 0
@@ -355,8 +380,38 @@ class TripBookingsV2Screen extends ConsumerWidget {
                     const SizedBox(height: 16),
                   ],
 
-                  // Warm Personal Nudge section for skipped bookings / missing PDFs
-                  if (status.requiredDone > 0 && status.hasAnyMissing) ...[
+                  // In multi-city mode, the route planner owns legs, per-city
+                  // stays, and docs as one unified source of truth (zero dups).
+                  if (isMultiCity) ...[
+                    TripMultiCitySection(trip: trip, bookings: bookings),
+                    if (status.missingPdf.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      TravelV2SectionLabel('Missing ticket PDFs', amber: true),
+                      TravelV2Card(
+                        borderColor: p.honeyInk.withValues(alpha: .42),
+                        child: Column(
+                          children: [
+                            for (final m in status.missingPdf)
+                              _MissingRow(
+                                icon: AppIcons.description,
+                                title: m.row.title,
+                                subtitle: 'Attach PDF to keep offline',
+                                cta: 'Attach ›',
+                                outlined: true,
+                                onTap: () =>
+                                    _attachPdfToBooking(context, ref, m),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Warm Personal Nudge section for single-city skipped bookings / missing PDFs
+                  if (!isMultiCity &&
+                      status.requiredDone > 0 &&
+                      status.hasAnyMissing) ...[
                     TravelV2SectionLabel('Needs attention', amber: true),
                     TravelV2Card(
                       borderColor: p.honeyInk.withValues(alpha: .42),
@@ -423,8 +478,8 @@ class TripBookingsV2Screen extends ConsumerWidget {
                     const SizedBox(height: 16),
                   ],
 
-                  // Initial Needs Booking checklist when 0 booked
-                  if (status.requiredDone == 0) ...[
+                  // Initial Needs Booking checklist when 0 booked (single-city only)
+                  if (!isMultiCity && status.requiredDone == 0) ...[
                     TravelV2SectionLabel(
                       'Needs booking',
                       trailing: '0 of ${status.requiredTotal} done',
@@ -643,37 +698,12 @@ class TripBookingsV2Screen extends ConsumerWidget {
                     const SizedBox(height: 8),
                   ],
 
-                  // Multi-city quick actions: add extra route legs or city stays
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('bookings_add_leg'),
-                          onPressed: () => context.open(
-                            '/travel/add-booking?trip=${trip.id}&kind=train',
-                          ),
-                          icon: const Icon(AppIcons.add, size: 16),
-                          label: const Text('Add leg'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('bookings_add_stay'),
-                          onPressed: () => context.open(
-                            '/travel/add-booking?trip=${trip.id}&kind=stay',
-                          ),
-                          icon: const Icon(AppIcons.hotel, size: 16),
-                          label: const Text('Add stay'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Categorized Documents (Domestic & International ready)
-                  _TripDocumentsCard(tripId: trip.id),
-                  const SizedBox(height: 16),
+                  // Interactive Multi-City & International section for single-city trips too
+                  // (so switching to International or adding stops is always 1 tap away).
+                  if (!isMultiCity) ...[
+                    TripMultiCitySection(trip: trip, bookings: bookings),
+                    const SizedBox(height: 16),
+                  ],
 
                   // Optional extras (Cabs & Passes)
                   TravelV2SectionLabel('Optional extras'),
@@ -773,7 +803,9 @@ class TripBookingsV2Screen extends ConsumerWidget {
                     ),
                   ] else ...[
                     Text(
-                      'Nothing pending · synced to Days & Trip Money',
+                      isMultiCity && !itStats.allReady
+                          ? '${itinerary.readinessLine(bookings)} · you can plan Days anytime'
+                          : 'Nothing pending · synced to Days & Trip Money',
                       textAlign: TextAlign.center,
                       style: AscentTextStyles.meta.copyWith(
                         color: p.soft,
@@ -1799,175 +1831,6 @@ Future<void> _attachPdfToBooking(
     AscentSnackBar.show(
       context,
       message: added == 1 ? 'Ticket PDF attached.' : '$added files attached.',
-    );
-  }
-}
-
-/// Categorized Documents card for Domestic and International trips.
-/// Guides travellers on every ID/paper needed and jumps straight to Vault.
-class _TripDocumentsCard extends StatefulWidget {
-  const _TripDocumentsCard({required this.tripId});
-  final String tripId;
-
-  @override
-  State<_TripDocumentsCard> createState() => _TripDocumentsCardState();
-}
-
-class _TripDocumentsCardState extends State<_TripDocumentsCard> {
-  bool _international = false;
-
-  static const _domestic = <(IconData, String, String)>[
-    (AppIcons.badge, 'ID proof', 'Aadhaar, PAN or Voter ID'),
-    (AppIcons.description, 'Tickets & vouchers', 'Saved offline per leg/stay'),
-    (AppIcons.taxi, 'Driving licence', 'If renting a bike or car'),
-    (AppIcons.checkCircleOutline, 'Permits & insurance', 'Trek / park permits, policy'),
-  ];
-
-  static const _intl = <(IconData, String, String)>[
-    (AppIcons.badge, 'Passport', 'Valid 6+ months beyond return'),
-    (AppIcons.description, 'Visa & e-Visa', 'Printed & offline PDF copy'),
-    (AppIcons.flight, 'Return flights & stays', 'Proof for immigration'),
-    (AppIcons.checkCircleOutline, 'Travel insurance', 'Medical & baggage policy'),
-    (AppIcons.accountBalanceWallet, 'Forex, eSIM & cards', 'International limits enabled'),
-    (AppIcons.taxi, 'Vaccination & IDP', 'If required by destination'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.travel;
-    final items = _international ? _intl : _domestic;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TravelV2SectionLabel(
-          'Documents',
-          trailing: _international ? 'International' : 'Domestic',
-        ),
-        TravelV2Card(
-          padding: const EdgeInsets.all(13),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => setState(() => _international = false),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: !_international
-                              ? p.leaf.withValues(alpha: 0.12)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: !_international ? p.leaf : p.line,
-                          ),
-                        ),
-                        child: Text(
-                          'Domestic',
-                          textAlign: TextAlign.center,
-                          style: AscentTextStyles.meta.copyWith(
-                            color: !_international ? p.leafInk : p.soft,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => setState(() => _international = true),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: _international
-                              ? p.honey.withValues(alpha: 0.16)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: _international ? p.honey : p.line,
-                          ),
-                        ),
-                        child: Text(
-                          'International',
-                          textAlign: TextAlign.center,
-                          style: AscentTextStyles.meta.copyWith(
-                            color: _international ? p.ink : p.soft,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              for (final (i, item) in items.indexed) ...[
-                if (i > 0) Divider(height: 1, color: p.line.withValues(alpha: 0.6)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  child: Row(
-                    children: [
-                      Icon(item.$1, size: 17, color: p.soft),
-                      const SizedBox(width: 11),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.$2,
-                              style: AscentTextStyles.meta.copyWith(
-                                color: p.ink,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              item.$3,
-                              style: AscentTextStyles.meta.copyWith(
-                                color: p.soft,
-                                fontSize: 11.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 6),
-              Divider(height: 1, color: p.line),
-              InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => context.open('/vault'),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(
-                    children: [
-                      Icon(AppIcons.lock, size: 15, color: p.leafInk),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Open ID & papers in Vault',
-                          style: AscentTextStyles.meta.copyWith(
-                            color: p.leafInk,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      Icon(AppIcons.chevronRight, size: 16, color: p.soft),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

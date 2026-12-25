@@ -16,6 +16,7 @@ import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
 import '../../core/travel/trip_checks.dart';
 import '../../core/travel/trip_follow.dart';
+import '../../core/travel/trip_itinerary.dart';
 import '../../core/travel/trip_plan_service.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
@@ -317,7 +318,7 @@ class _HeaderBadge extends StatelessWidget {
 
 /// Reopening a planned trip: Bookings summary upfront + explicit Quick Add Bill
 /// + live Spend strip + Days & Checklist rows.
-class _PlannedTripHomeBody extends StatelessWidget {
+class _PlannedTripHomeBody extends ConsumerWidget {
   const _PlannedTripHomeBody({
     required this.trip,
     required this.bookings,
@@ -333,9 +334,11 @@ class _PlannedTripHomeBody extends StatelessWidget {
   final VoidCallback onOpenMoney;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.travel;
     final status = TripBookingStatus.of(trip, bookings);
+    final itinerary = ref.watch(tripItineraryProvider(trip.id));
+    final itStats = itinerary.readiness(bookings);
     final checkDone = checks.where((c) => c.doneAt != null).length;
     final checkTotal = checks.length;
     final meId = trip.me?.id;
@@ -361,7 +364,9 @@ class _PlannedTripHomeBody extends StatelessWidget {
       ),
       children: [
         TravelV2SectionLabel(
-          'Bookings summary · ${status.requiredDone} of ${status.requiredTotal}${status.allBooked ? ' ✓' : ''}',
+          itinerary.isMultiCity
+              ? 'Route & docs · ${itinerary.readinessLine(bookings)}${itStats.allReady ? ' ✓' : ''}'
+              : 'Bookings summary · ${status.requiredDone} of ${status.requiredTotal}${status.allBooked ? ' ✓' : ''}${itinerary.isInternational ? ' · Intl' : ''}',
           trailing: 'View all ›',
           onTrailing: () => context.open('/travel/v2/bookings?id=${trip.id}'),
         ),

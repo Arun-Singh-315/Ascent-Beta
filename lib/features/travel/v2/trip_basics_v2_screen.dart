@@ -11,6 +11,7 @@ import '../../../app/theme/travel_palette.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
+import '../../../core/travel/trip_itinerary.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import 'travel_v2_widgets.dart';
@@ -56,6 +57,7 @@ class _TripBasicsV2ScreenState extends ConsumerState<TripBasicsV2Screen> {
   bool _seededFromTrip = false;
   bool _seededPastFriends = false;
   bool _saving = false;
+  TripScope _scope = TripScope.domestic;
 
   @override
   void initState() {
@@ -78,6 +80,7 @@ class _TripBasicsV2ScreenState extends ConsumerState<TripBasicsV2Screen> {
       if (editing != null) {
         _seededFromTrip = true;
         if (_city.text.trim().isEmpty) _city.text = editing.trip.name;
+        _scope = ref.read(tripItineraryProvider(editing.id)).scope;
         _start = editing.trip.startDay;
         _end = editing.trip.endDay;
         if (_start != null) {
@@ -212,6 +215,9 @@ class _TripBasicsV2ScreenState extends ConsumerState<TripBasicsV2Screen> {
             }
           }
         }
+        await ref
+            .read(tripItineraryProvider(id).notifier)
+            .setScope(_scope);
         if (!mounted) return;
         AscentHaptics.lightImpact();
         Navigator.of(context).maybePop(true);
@@ -222,6 +228,12 @@ class _TripBasicsV2ScreenState extends ConsumerState<TripBasicsV2Screen> {
           end: _end ?? _start,
           people: [for (final f in chosenFriends) f.name],
         );
+        final itNotifier = ref.read(tripItineraryProvider(id).notifier);
+        await itNotifier.setScope(_scope);
+        final parsedRoute = parseRouteInput(city);
+        if (parsedRoute.length >= 2) {
+          await itNotifier.setRoute(parsedRoute);
+        }
         if (!mounted) return;
         AscentHaptics.lightImpact();
         context.pushReplacement('/travel/v2/bookings?id=$id');
@@ -363,7 +375,7 @@ class _TripBasicsV2ScreenState extends ConsumerState<TripBasicsV2Screen> {
                 fontWeight: FontWeight.w600,
               ),
               decoration: InputDecoration(
-                hintText: 'Destination city, e.g. Delhi',
+                hintText: 'Destination or route (e.g. Bhopal → Delhi → Rishikesh)',
                 hintStyle: TextStyle(color: p.soft),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -376,8 +388,76 @@ class _TripBasicsV2ScreenState extends ConsumerState<TripBasicsV2Screen> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
         ],
+        Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                key: const ValueKey('basics_scope_domestic'),
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  AscentHaptics.selectionClick();
+                  setState(() => _scope = TripScope.domestic);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _scope == TripScope.domestic
+                        ? p.leaf.withValues(alpha: 0.14)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: _scope == TripScope.domestic ? p.leaf : p.line,
+                    ),
+                  ),
+                  child: Text(
+                    'Domestic',
+                    textAlign: TextAlign.center,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: _scope == TripScope.domestic ? p.leafInk : p.soft,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: InkWell(
+                key: const ValueKey('basics_scope_international'),
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  AscentHaptics.selectionClick();
+                  setState(() => _scope = TripScope.international);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _scope == TripScope.international
+                        ? p.honey.withValues(alpha: 0.16)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: _scope == TripScope.international
+                          ? p.honey
+                          : p.line,
+                    ),
+                  ),
+                  child: Text(
+                    'International',
+                    textAlign: TextAlign.center,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: _scope == TripScope.international ? p.ink : p.soft,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
         Text(
           'When are you\ntravelling?',
           style: AscentTextStyles.screenTitle.copyWith(

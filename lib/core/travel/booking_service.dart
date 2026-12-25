@@ -415,6 +415,72 @@ class BookingService {
     return added;
   }
 
+  /// Attaches an offline PDF/photo directly to a trip document slot (Passport,
+  /// Visa, Aadhaar, Insurance, Permit, etc.) without requiring PNR or dates.
+  /// Stored as a soft-tagged `other` booking row so backups carry the bytes.
+  Future<String> attachTripDocument({
+    required String tripId,
+    required String docKey,
+    required String title,
+    required List<TicketFile> files,
+  }) async {
+    final tag = 'ascent_doc:$docKey';
+    final now = clock();
+    return db.transaction(() async {
+      final existing = await (db.select(db.bookingTable)
+            ..where(
+              (b) =>
+                  b.tripId.equals(tripId) &
+                  b.note.equals(tag) &
+                  b.deletedAt.isNull(),
+            )
+            ..limit(1))
+          .getSingleOrNull();
+      final bookingId = existing?.id ?? newUuid();
+      if (existing == null) {
+        await db.into(db.bookingTable).insert(
+          BookingTableCompanion.insert(
+            id: bookingId,
+            tripId: tripId,
+            kind: BookingKind.other.name,
+            title: title,
+            startAt: now,
+            startTimed: const Value(false),
+            endTimed: const Value(false),
+            note: Value(tag),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+      }
+      final seenRows = await (db.selectOnly(db.bookingFileTable)
+            ..addColumns([db.bookingFileTable.hash])
+            ..where(
+              db.bookingFileTable.bookingId.equals(bookingId) &
+                  db.bookingFileTable.deletedAt.isNull(),
+            ))
+          .get();
+      final seen = {for (final r in seenRows) ?r.read(db.bookingFileTable.hash)};
+      for (final f in files) {
+        if (!seen.add(f.hash)) continue;
+        await db.into(db.bookingFileTable).insert(
+          BookingFileTableCompanion.insert(
+            id: newUuid(),
+            bookingId: bookingId,
+            name: f.name,
+            hash: f.hash,
+            bytes: f.bytes,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+      }
+      await (db.update(db.bookingTable)..where((b) => b.id.equals(bookingId)))
+          .write(BookingTableCompanion(updatedAt: Value(now)));
+      return bookingId;
+    });
+  }
+
   /// Soft-deletes an attached original ticket file.
   Future<void> removeFile(String fileId) async {
     final now = clock();
