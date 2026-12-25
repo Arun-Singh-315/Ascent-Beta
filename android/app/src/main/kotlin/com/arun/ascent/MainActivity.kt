@@ -264,7 +264,7 @@ class MainActivity : FlutterFragmentActivity() {
                         val tmp = java.io.File(cacheDir, "picked-${java.util.UUID.randomUUID()}$ext")
                         contentResolver.openInputStream(uri)?.use { input ->
                             tmp.outputStream().use { out -> input.copyTo(out) }
-                        } ?: throw java.io.IOException("Could not open URI stream")
+                        } ?: throw java.io.IOException("Could not open URI stream");
                         { result.success(tmp.path) }
                     } catch (e: Throwable) {
                         val detail = "${e.javaClass.simpleName}: ${e.message ?: "unknown"}"
