@@ -1,5 +1,22 @@
 import 'package:flutter/foundation.dart';
 
+/// Kind of line detected while typing or rendering a promise.
+enum PromiseLineKind { plain, bullet, checkbox, checkboxDone, numbered }
+
+/// One parsed display line for live typing preview.
+@immutable
+class PromisePreviewLine {
+  const PromisePreviewLine({
+    required this.kind,
+    required this.text,
+    this.marker,
+  });
+
+  final PromiseLineKind kind;
+  final String text;
+  final String? marker;
+}
+
 /// Parsed result of whatever raw text the user typed into the Promise box.
 /// Preserves the user's words while turning messy lists / bullets / arrows /
 /// checkboxes / numbered lines into clean, individually manageable points.
@@ -30,21 +47,36 @@ class ParsedPromiseDraft {
   /// quietly offer a 1-tap "Split into points" action without auto-chopping.
   final bool canSplitInline;
 
-  bool get isCluster => points.length >= 2 || (points.isNotEmpty && !hasExplicitHeading);
+  bool get isCluster =>
+      points.length >= 2 || (points.isNotEmpty && !hasExplicitHeading);
 }
 
+// Matches "-- ", "--- ", "— ", "– ", "- ", "* ", "• ", "-> ", "--> ", "→ ",
+// "[ ] ", "[x] ", "☐ ", "☑ ", "1. ", "1) " — including "--word" with no space.
 final _bulletPrefixRe = RegExp(
-  r'^\s*(?:(?:\[\s?[xX✓]?\s?\])|[☐☑✓✔]|-->|->|→|[-*•◦‣·]|\d{1,3}[.)])\s+',
+  r'^\s*(?:(?:\[\s?[xX✓]?\s?\])\s*|[☐☑✓✔]\s*|-->\s*|->\s*|→\s*|-{1,3}\s*|[—–*•◦‣·]\s*|\d{1,3}[.)]\s+)',
 );
-
+final _checkboxDoneRe = RegExp(r'^\s*(?:\[[xX✓]\]|[☑✓✔])\s*');
+final _checkboxOpenRe = RegExp(r'^\s*(?:\[\s?\]|☐)\s*');
+final _numberedRe = RegExp(r'^\s*(\d{1,3}[.)])\s+');
 final _inlineSplitRe = RegExp(r'\s*[;|]\s*');
 
-/// True when [line] begins with a bullet, arrow, checkbox, or numbered marker.
-bool isMarkedPromiseLine(String line) => _bulletPrefixRe.hasMatch(line);
+/// True when [line] begins with a bullet, dash (`-`/`--`/`—`), arrow, checkbox,
+/// or numbered marker.
+bool isMarkedPromiseLine(String line) {
+  final trimmed = line.trimLeft();
+  if (trimmed.isEmpty) return false;
+  // Avoid mistaking a negative number like "-5" or "-2.5" for a bullet.
+  if (RegExp(r'^-\d').hasMatch(trimmed)) return false;
+  return _bulletPrefixRe.hasMatch(trimmed);
+}
 
-/// Strips bullet / arrow / checkbox / number markers from a single line.
-String stripPromiseMarker(String line) =>
-    line.replaceFirst(_bulletPrefixRe, '').trim();
+/// Strips bullet / dash (`-`, `--`, `—`) / arrow / checkbox / number markers.
+String stripPromiseMarker(String line) {
+  final trimmed = line.trimLeft();
+  if (!isMarkedPromiseLine(trimmed)) return trimmed.trim();
+  return trimmed.replaceFirst(_bulletPrefixRe, '').trim();
+}
 
 /// Offers a gentle inline split when a user wrote e.g.
 /// `No scrolling; read 20 pages; sleep by 11`.
@@ -54,18 +86,53 @@ List<String> splitInlinePromiseClauses(String raw) => raw
     .where((e) => e.isNotEmpty)
     .toList();
 
+/// Produces clean structured preview lines for real-time display while typing.
+List<PromisePreviewLine> parsePromisePreviewLines(String raw) {
+  final normalized = raw.replaceAll('\r\n', '\n').trim();
+  if (normalized.isEmpty) return const [];
+  final lines = normalized.split('\n');
+  final out = <PromisePreviewLine>[];
+  for (final l in lines) {
+    final t = l.trim();
+    if (t.isEmpty) continue;
+    if (_checkboxDoneRe.hasMatch(t)) {
+      out.add(
+        PromisePreviewLine(
+          kind: PromiseLineKind.checkboxDone,
+          text: t.replaceFirst(_checkboxDoneRe, '').trim(),
+        ),
+      );
+    } else if (_checkboxOpenRe.hasMatch(t)) {
+      out.add(
+        PromisePreviewLine(
+          kind: PromiseLineKind.checkbox,
+          text: t.replaceFirst(_checkboxOpenRe, '').trim(),
+        ),
+      );
+    } else if (_numberedRe.hasMatch(t)) {
+      final m = _numberedRe.firstMatch(t)!;
+      out.add(
+        PromisePreviewLine(
+          kind: PromiseLineKind.numbered,
+          marker: m.group(1),
+          text: t.replaceFirst(_numberedRe, '').trim(),
+        ),
+      );
+    } else if (isMarkedPromiseLine(t)) {
+      out.add(
+        PromisePreviewLine(
+          kind: PromiseLineKind.bullet,
+          text: stripPromiseMarker(t),
+        ),
+      );
+    } else {
+      out.add(PromisePreviewLine(kind: PromiseLineKind.plain, text: t));
+    }
+  }
+  return out;
+}
+
 /// Parses raw freeform user text into a clean, calm promise structure.
-///
-/// Examples:
-/// - `"Sleep before 11"` → single vow (`heading: "Sleep before 11"`, `points: []`).
-/// - `"Peaceful nights\n- No phone\n- Read 20 pages\n- Dim lights"` →
-///   `heading: "Peaceful nights"`, `points: ["No phone", "Read 20 pages", "Dim lights"]`.
-/// - `"- No phone\n- Read 20 pages"` (no header line) →
-///   `hasExplicitHeading: false`, `heading: "No phone"`,
-///   `points: ["No phone", "Read 20 pages"]`.
-/// - `"My vow:\n1. Morning walk\n2. Drink water\n\nI want to feel lighter again."` →
-///   `heading: "My vow"`, `points: ["Morning walk", "Drink water"]`,
-///   `proseNote: "I want to feel lighter again."`.
 ParsedPromiseDraft parsePromiseDraft(String raw) {
   final normalized = raw.replaceAll('\r\n', '\n').trim();
   if (normalized.isEmpty) {
@@ -103,7 +170,8 @@ ParsedPromiseDraft parsePromiseDraft(String raw) {
         prose.add(line);
       }
     }
-    final fallbackHeading = pts.isNotEmpty ? pts.first : stripPromiseMarker(first);
+    final fallbackHeading =
+        pts.isNotEmpty ? pts.first : stripPromiseMarker(first);
     final shortHeading = fallbackHeading.length > 64
         ? '${fallbackHeading.substring(0, 61).trimRight()}…'
         : fallbackHeading;
@@ -115,7 +183,6 @@ ParsedPromiseDraft parsePromiseDraft(String raw) {
     );
   }
 
-  // First line is a plain heading (strip a trailing colon if it introduces a list).
   var heading = first.endsWith(':') && first.length > 1
       ? first.substring(0, first.length - 1).trim()
       : first;
@@ -131,17 +198,14 @@ ParsedPromiseDraft parsePromiseDraft(String raw) {
       final cleaned = stripPromiseMarker(line);
       if (cleaned.isNotEmpty) pts.add(cleaned);
     } else if (!anyBullets) {
-      // Plain multi-line input: treat each short line as a selectable point,
-      // and very long lines as prose note so journal paragraphs stay readable.
       if (line.length <= 120) {
         pts.add(line);
       } else {
         prose.add(line);
       }
     } else {
-      // Mixed prose + bullets: keep trailing/long non-bullet lines as prose note,
-      // and short plain lines right inside a list as points.
-      if (line.length > 110 || (pts.isNotEmpty && line.endsWith('.') && line.length > 70)) {
+      if (line.length > 110 ||
+          (pts.isNotEmpty && line.endsWith('.') && line.length > 70)) {
         prose.add(line);
       } else {
         pts.add(line);
@@ -149,7 +213,6 @@ ParsedPromiseDraft parsePromiseDraft(String raw) {
     }
   }
 
-  // If the heading + single prose note had zero points, fold it cleanly.
   if (pts.isEmpty && prose.isNotEmpty) {
     return ParsedPromiseDraft(
       heading: heading,

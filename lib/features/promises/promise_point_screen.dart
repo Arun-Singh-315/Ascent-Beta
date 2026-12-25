@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/promises/promise_meta.dart';
@@ -11,6 +12,7 @@ import '../../core/promises/promise_service.dart';
 import '../../core/services/haptics.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/borderless_input.dart';
 
 /// Soft, personal micro-management & journaling page for ONE individual point
 /// inside a cluster promise.
@@ -38,7 +40,7 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
   late final TextEditingController _noteCtrl;
   late final TextEditingController _todayNoteCtrl;
   bool _seeded = false;
-  bool _showCustomize = false;
+  bool _showCustomize = true; // Upfront customization!
   bool _dirty = false;
 
   @override
@@ -292,11 +294,13 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                t.commit.withValues(alpha: dark ? 0.12 : 0.05),
+                dark
+                    ? t.actionFill.withValues(alpha: 0.22)
+                    : CalmBluePalette.recessed,
                 t.canvas,
                 t.canvas,
               ],
-              stops: const [0, 0.28, 1],
+              stops: const [0, 0.22, 1],
             ),
           ),
           child: SafeArea(
@@ -360,14 +364,11 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                               color: t.label,
                               fontWeight: FontWeight.w600,
                             ),
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
+                        decoration: borderlessInputDecoration(
                           hintText: 'Your commitment',
                           hintStyle: AscentTextStyles.thoughtBook(25).copyWith(
                             color: t.labelTertiary,
                           ),
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -439,10 +440,7 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                           onChanged: (_) => setState(() => _dirty = true),
                           style: AscentTextStyles.thoughtBook(15.5, height: 1.58)
                               .copyWith(color: t.label),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
+                          decoration: borderlessInputDecoration(
                             hintText:
                                 'Why does this matter to you? What usually trips you up, and what helps?',
                             hintStyle: AscentTextStyles.thoughtBook(
@@ -488,10 +486,7 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                           onChanged: (_) => setState(() => _dirty = true),
                           style: AscentTextStyles.thoughtBook(14.8, height: 1.5)
                               .copyWith(color: t.label),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
+                          decoration: borderlessInputDecoration(
                             hintText: 'How did this one feel today?',
                             hintStyle: AscentTextStyles.meta.copyWith(
                               color: t.labelTertiary,
@@ -885,21 +880,20 @@ class _SoftStatusOption extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 11),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected
-                ? activeColor.withValues(alpha: 0.12)
-                : t.surface,
+            color: selected ? activeColor : t.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
-                  ? activeColor.withValues(alpha: 0.55)
-                  : t.separator,
+                  ? activeColor
+                  : t.action.withValues(alpha: 0.24),
+              width: selected ? 1.4 : 1.1,
             ),
           ),
           child: Text(
-            label,
+            selected ? '$label ✓' : label,
             style: AscentTextStyles.meta.copyWith(
-              color: selected ? activeColor : t.labelSecondary,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? Colors.white : t.label,
+              fontWeight: FontWeight.w700,
               fontSize: 13.2,
             ),
           ),
@@ -931,10 +925,10 @@ class _SoftRuleButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? t.commit.withValues(alpha: 0.12) : t.surface,
+          color: selected ? t.actionFill : t.recessed,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? t.commit.withValues(alpha: 0.55) : t.separator,
+            color: selected ? t.actionFill : t.action.withValues(alpha: 0.16),
           ),
         ),
         child: Text(
@@ -942,8 +936,8 @@ class _SoftRuleButton extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AscentTextStyles.meta.copyWith(
-            color: selected ? t.commit : t.labelSecondary,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? t.onAction : t.label,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             fontSize: 12,
           ),
         ),

@@ -95,7 +95,17 @@ I want to wake up calm and clear-headed instead of rushing into the day feeling 
     expect(mixed.proseNote, contains('wake up calm'));
     expect(mixed.isCluster, isTrue);
 
-    // 4. Bullet-only list (no header line)
+    // 4. Bullet-only list (no header line) + double-dash "-- testing"
+    final dashDraft = parsePromiseDraft('-- testing');
+    expect(dashDraft.heading, 'testing');
+    final previewDash = parsePromisePreviewLines('-- testing\n☐ Read\n1. Walk');
+    expect(previewDash.map((l) => l.kind).toList(), [
+      PromiseLineKind.bullet,
+      PromiseLineKind.checkbox,
+      PromiseLineKind.numbered,
+    ]);
+    expect(previewDash.first.text, 'testing');
+
     final listOnly = parsePromiseDraft('''
 • Morning walk
 • Drink water first
@@ -233,7 +243,7 @@ Quiet nights
     expect(nudger.scheduled.last.title, isNot(contains('private')));
   });
 
-  testWidgets('Empty state seals cluster promise, glides composer down, and drills into a point', (tester) async {
+  testWidgets('Empty state previews bullets, asks upfront details before sealing, and drills into a point', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final db = AppDatabase.forTesting(NativeDatabase.memory());
@@ -256,31 +266,55 @@ Quiet nights
     );
     await tester.pumpAndSettle();
 
-    // First-visit cascading quote is visible
+    // First-visit cascading quote + live formatting bar are visible
     expect(find.text('Some vows'), findsOneWidget);
     expect(find.text('are meant only for you.'), findsOneWidget);
+    expect(find.text('• Bullet'), findsOneWidget);
+    expect(find.text('☐ Check'), findsOneWidget);
     expect(find.byKey(const ValueKey('promise_empty_input')), findsOneWidget);
 
-    // Write a multi-point promise right in the box and seal it
+    // Write a multi-point promise right in the box and see LIVE preview
     await tester.enterText(
       find.byKey(const ValueKey('promise_empty_input')),
       'Evenings for me\n- No phone after 10\n- Read 20 pages\n- Five slow breaths',
     );
     await tester.pump();
-    expect(find.text('3 points ready to tap & reflect on'), findsOneWidget);
+    expect(find.text('PREVIEW'), findsOneWidget);
+    expect(find.text('Read 20 pages'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('promise_empty_seal')));
+    // Tapping Continue opens upfront details BEFORE saving (zero silent defaults!)
+    await tester.tap(find.byKey(const ValueKey('promise_empty_continue')));
+    await tester.pumpAndSettle();
+    final composerScroll = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.text('Privacy & code word'),
+      250,
+      scrollable: composerScroll,
+    );
+    expect(find.text('Privacy & code word'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('How long'),
+      250,
+      scrollable: composerScroll,
+    );
+    expect(find.text('How long'), findsOneWidget);
+    expect(find.text('21d'), findsOneWidget);
+    expect((await svc.loadAll()), isEmpty);
+
+    // Seal from composer screen after reviewing details
+    await tester.tap(find.byKey(const ValueKey('promise_save_button')));
     await tester.pumpAndSettle();
 
-    // Established card appears with heading + points + bottom composer bar
+    // Established card appears with heading + points + bottom draft bar
     expect(find.text('Evenings for me'), findsOneWidget);
     expect(find.text('Read 20 pages'), findsOneWidget);
     expect(find.byKey(const ValueKey('promise_bottom_input')), findsOneWidget);
 
-    // Tap the established promise to open PromiseDetailScreen
+    // Tap the established promise to open PromiseDetailScreen with upfront details card
     await tester.tap(find.text('Evenings for me'));
     await tester.pumpAndSettle();
     expect(find.byType(PromiseDetailScreen), findsOneWidget);
+    expect(find.text('DETAILS & PRIVACY'), findsOneWidget);
 
     // Tap one point to open PromisePointScreen & write about it
     await tester.tap(find.text('Read 20 pages'));

@@ -17,6 +17,7 @@ import '../../core/travel/booking_providers.dart';
 import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
 import '../../core/travel/trip_itinerary.dart';
+import '../../core/travel/trip_resume.dart';
 import '../../core/utils/human_time.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
@@ -428,10 +429,18 @@ class _UpNextCard extends ConsumerWidget {
         ? 'Just you'
         : '${trip.people.length} people';
 
+    final isLive = _countdown(trip) == 'Live';
+    final resume = resolveTripResume(
+      trip: trip,
+      bookings: bookings,
+      itinerary: itinerary,
+      isLive: isLive,
+    );
+
     return TravelV2Card(
       child: InkWell(
         key: ValueKey('trip_up_next_${trip.id}'),
-        onTap: () => context.open('/travel/trip?id=${trip.id}'),
+        onTap: () => context.open(resume.route),
         child: Padding(
           padding: const EdgeInsets.all(13),
           child: Row(
@@ -585,7 +594,16 @@ class _CompactTripRow extends ConsumerWidget {
 
     return InkWell(
       key: ValueKey('trip_row_${trip.id}'),
-      onTap: () => context.open('/travel/trip?id=${trip.id}'),
+      onTap: () {
+        final b = ref.read(tripBookingsProvider(trip.id)).value ?? const [];
+        final it = ref.read(tripItineraryProvider(trip.id));
+        final resume = resolveTripResume(
+          trip: trip,
+          bookings: b,
+          itinerary: it,
+        );
+        context.open(resume.route);
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(

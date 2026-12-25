@@ -20,6 +20,7 @@ import '../../../core/travel/travel_vault_bridge.dart';
 import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_itinerary.dart';
 import '../../../core/travel/trip_ready.dart';
+import '../../../core/travel/trip_resume.dart';
 import '../../vault/models/vault_item_model.dart';
 import '../../vault/providers/vault_providers.dart';
 import '../../../shared/icons/app_icons.dart';
@@ -167,8 +168,15 @@ class TripBookingStatus {
 /// - `Hotels` (each city stay tracked independently, incl. return visits)
 /// - `Docs` (Domestic ID/permits OR International Passport/Visa/essentials)
 class TripBookingsV2Screen extends ConsumerStatefulWidget {
-  const TripBookingsV2Screen({super.key, required this.tripId});
+  const TripBookingsV2Screen({
+    super.key,
+    required this.tripId,
+    this.initialTab = 0,
+    this.focusSlot,
+  });
   final String tripId;
+  final int initialTab;
+  final String? focusSlot;
 
   @override
   ConsumerState<TripBookingsV2Screen> createState() =>
@@ -176,9 +184,15 @@ class TripBookingsV2Screen extends ConsumerStatefulWidget {
 }
 
 class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
-  int _tab = 0; // 0 = Tickets, 1 = Hotels, 2 = Docs
+  late int _tab; // 0 = Tickets, 1 = Hotels, 2 = Docs
   final _docCtrl = TextEditingController();
   bool _addingDoc = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = widget.initialTab.clamp(0, 2);
+  }
 
   @override
   void dispose() {
@@ -326,14 +340,33 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
         : 'Hotels';
     final docLabel = 'Docs (${stats.docsDone}/${stats.docsTotal})';
 
+    final resume = resolveTripResume(
+      trip: trip,
+      bookings: bookings,
+      itinerary: it,
+    );
+
     return Scaffold(
       backgroundColor: p.page,
       body: SafeArea(
         child: Column(
           children: [
             TravelV2TopBar(
-              backLabel: 'Trip',
-              onBack: () => Navigator.of(context).maybePop(),
+              backLabel: 'Travel',
+              onBack: () {
+                if (!resume.isComplete) {
+                  AscentSnackBar.show(
+                    context,
+                    message:
+                        'Saved progress (${resume.doneCount}/${resume.totalCount}) · Next: ${resume.nextTitle}',
+                  );
+                }
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).maybePop();
+                } else {
+                  context.open('/travel');
+                }
+              },
               centerLabel: _dateChip(trip),
               trailingText: isIntl ? 'Intl' : 'Domestic',
             ),
@@ -415,6 +448,34 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  // Guided horizontal step tracker + dynamic "what's next" banner
+                  _GuidedStepBanner(
+                    resume: resume,
+                    onOpenStep: (targetTab, kindHint) {
+                      if (targetTab != null && targetTab != _tab) {
+                        setState(() => _tab = targetTab);
+                      }
+                      if (resume.step == TripResumeStep.intlPrep) {
+                        context.open(
+                          '/travel/v2/intl-prep?id=${trip.id}&from=bookings',
+                        );
+                      } else if (resume.step == TripResumeStep.outbound ||
+                          resume.step == TripResumeStep.returnLeg) {
+                        context.open(
+                          '/travel/add-booking?trip=${trip.id}&kind=train',
+                        );
+                      } else if (resume.step == TripResumeStep.hotels) {
+                        setState(() => _tab = 1);
+                      } else if (resume.step == TripResumeStep.docs) {
+                        setState(() => _tab = 2);
+                      } else {
+                        context.open('/travel/trip?id=${trip.id}');
+                      }
+                    },
+                    onOpenOverview: () =>
+                        context.open('/travel/trip?id=${trip.id}'),
                   ),
                   const SizedBox(height: 12),
                   // Clean compact stats strip
@@ -2729,6 +2790,120 @@ Future<void> _attachPdfToBooking(
     AscentSnackBar.show(
       context,
       message: added == 1 ? 'Ticket PDF attached.' : '$added files attached.',
+    );
+  }
+}
+
+/// Guided progress strip + dynamic next-step CTA inside `TripBookingsV2Screen`.
+/// Automatically changes as soon as a ticket/stay/doc is saved so the user
+/// always sees what is DONE, what is NEXT, and can jump straight to it.
+class _GuidedStepBanner extends StatelessWidget {
+  const _GuidedStepBanner({
+    required this.resume,
+    required this.onOpenStep,
+    required this.onOpenOverview,
+  });
+
+  final TripResumeState resume;
+  final void Function(int? tab, String? kindHint) onOpenStep;
+  final VoidCallback onOpenOverview;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    return TravelV2Card(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      borderColor: resume.isComplete
+          ? p.leaf.withValues(alpha: 0.55)
+          : p.ink.withValues(alpha: 0.16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Step badges row
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final b in resume.badges)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: b.done
+                        ? p.leaf.withValues(alpha: 0.14)
+                        : p.page,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: b.done
+                          ? p.leaf.withValues(alpha: 0.45)
+                          : p.line,
+                    ),
+                  ),
+                  child: Text(
+                    b.done ? '${b.label} ✓' : b.label,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: b.done ? p.leafInk : p.soft,
+                      fontSize: 11.2,
+                      fontWeight: b.done ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      resume.isComplete
+                          ? 'Everything is booked'
+                          : 'Next · ${resume.nextTitle}',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: p.ink,
+                        fontSize: 13.6,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      resume.isComplete
+                          ? 'Ready for your trip overview.'
+                          : '${resume.doneCount} of ${resume.totalCount} steps done · saved offline',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: p.soft,
+                        fontSize: 11.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              TravelV2Button(
+                resume.isComplete ? 'Open trip →' : '${resume.nextActionLabel} →',
+                key: const ValueKey('bookings_next_step_cta'),
+                compact: true,
+                primary: true,
+                onTap: resume.isComplete
+                    ? onOpenOverview
+                    : () => onOpenStep(
+                        switch (resume.step) {
+                          TripResumeStep.hotels => 1,
+                          TripResumeStep.docs => 2,
+                          _ => 0,
+                        },
+                        resume.step == TripResumeStep.returnLeg
+                            ? 'return'
+                            : 'outbound',
+                      ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

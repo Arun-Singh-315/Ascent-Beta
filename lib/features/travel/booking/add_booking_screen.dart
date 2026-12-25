@@ -14,7 +14,9 @@ import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/ticket_sms.dart';
 import '../../../core/travel/ticket_reader.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/trip_itinerary.dart';
 import '../../../core/travel/trip_plan_service.dart';
+import '../../../core/travel/trip_resume.dart';
 import '../../../core/travel/travel_service.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/app_text_field.dart';
@@ -480,22 +482,40 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       );
       return;
     }
-    if (trip == widget.tripId && Navigator.of(context).canPop()) {
-      if (_sms != null) {
-        final router = GoRouter.of(context);
-        AscentSnackBar.show(
-          context,
-          message: 'Added to your trip',
-          duration: const Duration(seconds: 6),
-          actionLabel: 'See it',
-          onAction: () => router.push(here),
-        );
+    // Always tell the user clearly what was saved AND what comes next!
+    final tripRow = ref.read(tripProvider(trip)).value;
+    final it = ref.read(tripItineraryProvider(trip));
+    final router = GoRouter.of(context);
+    final nav = Navigator.of(context);
+    final shouldPop = trip == widget.tripId && nav.canPop();
+    ref.read(bookingServiceProvider).bookings(tripId: trip).then((latest) {
+      if (!mounted) return;
+      final resume = tripRow == null
+          ? null
+          : resolveTripResume(
+              trip: tripRow,
+              bookings: latest,
+              itinerary: it,
+            );
+      final nextMsg = resume == null
+          ? 'Booking saved offline.'
+          : resume.isComplete
+          ? 'Saved ✓ · Everything is booked!'
+          : 'Saved ✓ · Next: ${resume.nextTitle}';
+      final nextRoute = resume?.route ?? here;
+      AscentSnackBar.show(
+        context,
+        message: nextMsg,
+        duration: const Duration(seconds: 5),
+        actionLabel: resume == null || resume.isComplete ? 'Open trip' : 'Next →',
+        onAction: () => router.push(nextRoute),
+      );
+      if (shouldPop) {
+        nav.pop(true);
+      } else {
+        router.pushReplacement(nextRoute);
       }
-      // Opened from this trip's bookings: go back to them.
-      Navigator.of(context).pop(true);
-    } else {
-      GoRouter.of(context).pushReplacement(here);
-    }
+    });
   }
 
   void _back() {

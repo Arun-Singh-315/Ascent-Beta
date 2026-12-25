@@ -23,6 +23,7 @@ import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
 import '../../../core/travel/trip_itinerary.dart';
+import '../../../core/travel/trip_resume.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_icon.dart';
@@ -473,16 +474,15 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                                   now: now,
                                   onDismiss: () =>
                                       setState(() => _dismissed.add(tripKey)),
-                                  onOpen: () => context.open(
-                                    ((tripItinerary?.isMultiCity ?? false)
-                                            ? !(tripItinerary!
-                                                  .readiness(tripBookings)
-                                                  .allReady)
-                                            : !tripStatus.allBooked) &&
-                                            liveTrip == null
-                                        ? '/travel/v2/bookings?id=${activeTrip.id}'
-                                        : '/travel/trip?id=${activeTrip.id}',
-                                  ),
+                                  onOpen: () {
+                                    final resume = resolveTripResume(
+                                      trip: activeTrip,
+                                      bookings: tripBookings,
+                                      itinerary: tripItinerary,
+                                      isLive: liveTrip != null,
+                                    );
+                                    context.open(resume.route);
+                                  },
                                 ),
                               );
                             },
@@ -1044,15 +1044,66 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
-              statusLine,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AscentTextStyles.meta.copyWith(
-                color: pending ? badgeColor : soft,
-                fontSize: 12.2,
-                fontWeight: FontWeight.w600,
-              ),
+            Builder(
+              builder: (_) {
+                final resume = resolveTripResume(
+                  trip: trip,
+                  bookings: bookings,
+                  itinerary: itinerary,
+                  isLive: isLive,
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!isLive && resume.badges.isNotEmpty) ...[
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 4,
+                        children: [
+                          for (final b in resume.badges)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: b.done
+                                    ? CalmBluePalette.glassStatusReady
+                                          .withValues(alpha: 0.16)
+                                    : CalmBluePalette.glassStatusPending
+                                          .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                b.done ? '${b.label} ✓' : '${b.label} pending',
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: b.done
+                                      ? CalmBluePalette.glassStatusReady
+                                      : CalmBluePalette.glassStatusPending,
+                                  fontSize: 10.2,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                    ],
+                    Text(
+                      !isLive && !resume.isComplete
+                          ? 'Next: ${resume.nextActionLabel} →'
+                          : statusLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: pending ? badgeColor : soft,
+                        fontSize: 12.2,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ),

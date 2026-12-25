@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/promises/promise_meta.dart';
@@ -14,6 +15,8 @@ import '../../core/services/haptics.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/borderless_input.dart';
+import 'promise_format_widgets.dart';
 
 /// Opens the raw, distraction-free Promise writing screen (also used for editing).
 Future<String?> showPromiseComposer(
@@ -60,7 +63,7 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
   PromiseViewStyle _viewStyle = PromiseViewStyle.cleanList;
   PromiseEncouragementTone _tone = PromiseEncouragementTone.quiet;
   int? _reviewMinute = 21 * 60 + 30; // Default: 9:30 PM quiet night review
-  bool _showOptions = false;
+  bool _showOptions = true; // All details upfront — never hidden!
   bool _saving = false;
   bool _seededMeta = false;
   String? _error;
@@ -276,11 +279,13 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              t.commit.withValues(alpha: dark ? 0.13 : 0.055),
+              dark
+                  ? t.actionFill.withValues(alpha: 0.22)
+                  : CalmBluePalette.recessed,
               t.canvas,
               t.canvas,
             ],
-            stops: const [0, 0.35, 1],
+            stops: const [0, 0.22, 1],
           ),
         ),
         child: SafeArea(
@@ -340,112 +345,86 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
                     ),
                     const SizedBox(height: 22),
 
-                    // The raw, softly bordered personal promise canvas
+                    // Crisp Harbor writing box — zero inner TextField border
                     Container(
                       decoration: BoxDecoration(
                         color: t.surface,
                         borderRadius: BorderRadius.circular(22),
                         border: Border.all(
-                          color: t.separator.withValues(alpha: dark ? 0.95 : 0.9),
-                          width: 1.1,
+                          color: t.action.withValues(alpha: dark ? 0.35 : 0.22),
+                          width: 1.2,
                         ),
+                        boxShadow: dark
+                            ? null
+                            : const [
+                                BoxShadow(
+                                  color: CalmBluePalette.cardShadow,
+                                  blurRadius: 16,
+                                  offset: Offset(0, 5),
+                                ),
+                              ],
                       ),
-                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                      padding: const EdgeInsets.fromLTRB(18, 16, 16, 14),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           TextField(
                             key: const ValueKey('promise_input'),
                             controller: _promise,
-                            autofocus: !isEdit,
+                            autofocus: !isEdit && (widget.initial ?? '').isEmpty,
                             minLines: 4,
                             maxLines: 10,
                             textCapitalization: TextCapitalization.sentences,
                             style: AscentTextStyles.thoughtBook(
                               17,
-                              height: 1.54,
+                              height: 1.52,
                             ).copyWith(color: t.label),
-                            decoration: InputDecoration(
+                            decoration: borderlessInputDecoration(
                               hintText: 'Write your promise here…',
                               hintStyle: AscentTextStyles.thoughtBook(
                                 16.5,
-                                height: 1.52,
+                                height: 1.5,
                               ).copyWith(
                                 color: t.labelTertiary,
                                 fontStyle: FontStyle.italic,
                               ),
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              filled: false,
-                              fillColor: Colors.transparent,
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
                             ),
                             onChanged: (_) => setState(() => _error = null),
                           ),
+                          const SizedBox(height: 12),
+                          Divider(height: 1, color: t.separator),
+                          const SizedBox(height: 10),
                           Builder(
                             builder: (_) {
                               final draft = parsePromiseDraft(_promise.text);
-                              if (draft.points.length >= 2) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(top: 10),
-                                  child: Text(
-                                    '${draft.points.length} points · tap each after saving to write more',
-                                    style: AscentTextStyles.meta.copyWith(
-                                      color: t.labelTertiary,
-                                      fontSize: 11.4,
-                                    ),
-                                  ),
-                                );
-                              }
-                              if (draft.canSplitInline) {
-                                return Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: TextButton(
-                                      onPressed: () {
-                                        final parts = splitInlinePromiseClauses(
-                                          _promise.text,
+                              return PromiseFormatToolbar(
+                                controller: _promise,
+                                showSplit: draft.canSplitInline,
+                                onSplit: () {
+                                  final parts = splitInlinePromiseClauses(
+                                    _promise.text,
+                                  );
+                                  if (parts.length < 2) return;
+                                  AscentHaptics.selectionClick();
+                                  setState(() {
+                                    _promise.text = parts
+                                        .map((p) => '• $p')
+                                        .join('\n');
+                                    _promise.selection =
+                                        TextSelection.collapsed(
+                                          offset: _promise.text.length,
                                         );
-                                        if (parts.length < 2) return;
-                                        AscentHaptics.selectionClick();
-                                        setState(() {
-                                          _promise.text = parts
-                                              .map((p) => '• $p')
-                                              .join('\n');
-                                          _promise.selection =
-                                              TextSelection.collapsed(
-                                                offset: _promise.text.length,
-                                              );
-                                        });
-                                      },
-                                      style: TextButton.styleFrom(
-                                        padding: EdgeInsets.zero,
-                                        minimumSize: Size.zero,
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                      child: Text(
-                                        'Split into points',
-                                        style: AscentTextStyles.meta.copyWith(
-                                          color: t.commit,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-                              return const SizedBox.shrink();
+                                  });
+                                },
+                                onChanged: () => setState(() => _error = null),
+                              );
                             },
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    PromiseLivePreviewCard(rawText: _promise.text),
+                    const SizedBox(height: 18),
 
                     // Clean expandable customize trigger
                     InkWell(
@@ -561,33 +540,59 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
                       ),
                       const SizedBox(height: 12),
 
-                      // 2. Date range calendar
+                      // 2. Date range calendar + 1-tap Harbor presets
                       _OptionCard(
                         title: 'How long',
-                        trailing: _ongoing ? 'Ongoing' : null,
+                        trailing: _ongoing ? 'Ongoing' : '${_computedLengthDays() ?? 21} days',
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            SwitchListTile.adaptive(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                'No end date (ongoing)',
-                                style: AscentTextStyles.meta.copyWith(
-                                  color: t.label,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13.5,
+                            Row(
+                              children: [
+                                for (final preset in const [7, 21, 30]) ...[
+                                  Expanded(
+                                    child: PromiseSelectPill(
+                                      label: '${preset}d',
+                                      selected: !_ongoing &&
+                                          _computedLengthDays() == preset,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 9,
+                                      ),
+                                      onTap: () {
+                                        AscentHaptics.selectionClick();
+                                        setState(() {
+                                          _ongoing = false;
+                                          _endDay = _startDay.add(
+                                            Duration(days: preset - 1),
+                                          );
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                Expanded(
+                                  child: PromiseSelectPill(
+                                    label: 'Ongoing',
+                                    selected: _ongoing,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 9,
+                                    ),
+                                    onTap: () {
+                                      AscentHaptics.selectionClick();
+                                      setState(() => _ongoing = true);
+                                    },
+                                  ),
                                 ),
-                              ),
-                              value: _ongoing,
-                              onChanged: (v) => setState(() => _ongoing = v),
+                              ],
                             ),
                             if (!_ongoing) ...[
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 12),
                               _PromiseRangeCalendar(
                                 month: _visibleMonth,
                                 start: _startDay,
                                 end: _endDay,
-                                accent: t.commit,
+                                accent: t.actionFill,
                                 onPrev: () => setState(
                                   () => _visibleMonth = DateTime(
                                     _visibleMonth.year,
@@ -679,48 +684,16 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
                                     if (tn != PromiseEncouragementTone.quiet)
                                       const SizedBox(width: 8),
                                     Expanded(
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(12),
+                                      child: PromiseSelectPill(
+                                        label: tn.label,
+                                        selected: _tone == tn,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 9,
+                                        ),
                                         onTap: () {
                                           AscentHaptics.selectionClick();
                                           setState(() => _tone = tn);
                                         },
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 9,
-                                          ),
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            color: _tone == tn
-                                                ? t.commit.withValues(
-                                                    alpha: 0.12,
-                                                  )
-                                                : t.canvas,
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                            border: Border.all(
-                                              color: _tone == tn
-                                                  ? t.commit.withValues(
-                                                      alpha: 0.5,
-                                                    )
-                                                  : t.separator,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            tn.label,
-                                            style: AscentTextStyles.meta
-                                                .copyWith(
-                                                  color: _tone == tn
-                                                      ? t.commit
-                                                      : t.labelSecondary,
-                                                  fontWeight: _tone == tn
-                                                      ? FontWeight.w600
-                                                      : FontWeight.w500,
-                                                  fontSize: 12.2,
-                                                ),
-                                          ),
-                                        ),
                                       ),
                                     ),
                                   ],
@@ -741,41 +714,16 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
                               if (vs != PromiseViewStyle.cleanList)
                                 const SizedBox(width: 8),
                               Expanded(
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(12),
+                                child: PromiseSelectPill(
+                                  label: vs.label,
+                                  selected: _viewStyle == vs,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 9,
+                                  ),
                                   onTap: () {
                                     AscentHaptics.selectionClick();
                                     setState(() => _viewStyle = vs);
                                   },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 9,
-                                    ),
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: _viewStyle == vs
-                                          ? t.commit.withValues(alpha: 0.12)
-                                          : t.canvas,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: _viewStyle == vs
-                                            ? t.commit.withValues(alpha: 0.5)
-                                            : t.separator,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      vs.label,
-                                      style: AscentTextStyles.meta.copyWith(
-                                        color: _viewStyle == vs
-                                            ? t.commit
-                                            : t.labelSecondary,
-                                        fontWeight: _viewStyle == vs
-                                            ? FontWeight.w600
-                                            : FontWeight.w500,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
                                 ),
                               ),
                             ],
@@ -865,41 +813,46 @@ class _OptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: t.surface,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: t.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: t.separator),
+        side: BorderSide(
+          color: t.action.withValues(alpha: dark ? 0.25 : 0.14),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: AscentTextStyles.eyebrow.copyWith(
-                    color: t.labelSecondary,
-                    fontSize: 11,
-                    letterSpacing: 0.7,
+      child: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: AscentTextStyles.eyebrow.copyWith(
+                      color: t.action,
+                      fontSize: 11,
+                      letterSpacing: 0.7,
+                    ),
                   ),
                 ),
-              ),
-              if (trailing != null)
-                Text(
-                  trailing!,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.commit,
-                    fontWeight: FontWeight.w700,
+                if (trailing != null)
+                  Text(
+                    trailing!,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.action,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          child,
-        ],
+              ],
+            ),
+            const SizedBox(height: 10),
+            child,
+          ],
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/promises/promise_meta.dart';
@@ -13,7 +14,9 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/borderless_input.dart';
 import 'promise_composer_screen.dart';
+import 'promise_format_widgets.dart';
 import 'promise_night_review_screen.dart';
 import 'promise_point_screen.dart';
 
@@ -296,11 +299,13 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              t.commit.withValues(alpha: dark ? 0.13 : 0.055),
+              dark
+                  ? t.actionFill.withValues(alpha: 0.22)
+                  : CalmBluePalette.recessed,
               t.canvas,
               t.canvas,
             ],
-            stops: const [0, 0.30, 1],
+            stops: const [0, 0.22, 1],
           ),
         ),
         child: SafeArea(
@@ -494,22 +499,30 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
                                         15,
                                         height: 1.4,
                                       ).copyWith(color: t.label),
-                                      decoration: InputDecoration(
-                                        border: InputBorder.none,
-                                        isDense: true,
-                                        contentPadding: EdgeInsets.zero,
-                                        hintText: 'Add a point to this promise…',
-                                        hintStyle: AscentTextStyles.meta.copyWith(
-                                          color: t.labelTertiary,
-                                          fontSize: 13.2,
-                                        ),
+                                    decoration: borderlessInputDecoration(
+                                      hintText: 'Add a point to this promise…',
+                                      hintStyle: AscentTextStyles.meta.copyWith(
+                                        color: t.labelTertiary,
+                                        fontSize: 13.5,
                                       ),
                                     ),
                                   ),
-                                  TextButton(
-                                    onPressed: _addPointInline,
-                                    child: const Text('Add'),
+                                ),
+                                FilledButton(
+                                  onPressed: _addPointInline,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: t.actionFill,
+                                    foregroundColor: t.onAction,
+                                    minimumSize: const Size(0, 38),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(11),
+                                    ),
                                   ),
+                                  child: const Text('Add'),
+                                ),
                                 ],
                               ),
                             )
@@ -548,6 +561,134 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
                               ),
                             ),
                           ],
+
+                          // Upfront Schedule, Privacy & Display Style card (no hidden settings!)
+                          const SizedBox(height: 22),
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: t.surface,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: t.action.withValues(
+                                  alpha: dark ? 0.25 : 0.14,
+                                ),
+                              ),
+                              boxShadow: dark
+                                  ? null
+                                  : const [
+                                      BoxShadow(
+                                        color: CalmBluePalette.cardShadow,
+                                        blurRadius: 14,
+                                        offset: Offset(0, 4),
+                                      ),
+                                    ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      'DETAILS & PRIVACY',
+                                      style: AscentTextStyles.eyebrow.copyWith(
+                                        color: t.action,
+                                        fontSize: 10.8,
+                                        letterSpacing: 1.0,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    PromiseSelectPill(
+                                      label: 'Edit',
+                                      selected: true,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 5,
+                                      ),
+                                      onTap: () => showPromiseComposer(
+                                        context,
+                                        editing: view,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                _DetailInfoRow(
+                                  icon: AppIcons.calendarToday,
+                                  label: 'Dates',
+                                  value: rangeLine,
+                                ),
+                                const SizedBox(height: 10),
+                                _DetailInfoRow(
+                                  icon: meta.isLocked
+                                      ? AppIcons.lock
+                                      : AppIcons.visibility,
+                                  label: 'Privacy',
+                                  value: [
+                                    if (meta.hasCodeWord)
+                                      'Code: ${meta.codeWord!.trim()}'
+                                    else
+                                      'No code word',
+                                    meta.isLocked ? 'Locked' : 'Unlocked',
+                                  ].join(' · '),
+                                ),
+                                const SizedBox(height: 10),
+                                _DetailInfoRow(
+                                  icon: AppIcons.nightsStay,
+                                  label: 'Night review',
+                                  value: view.promise.nudgeMinute == null
+                                      ? 'Off'
+                                      : TimeOfDay(
+                                          hour:
+                                              view.promise.nudgeMinute! ~/ 60,
+                                          minute:
+                                              view.promise.nudgeMinute! % 60,
+                                        ).format(context),
+                                ),
+                                const SizedBox(height: 14),
+                                Divider(height: 1, color: t.separator),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Display style',
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: t.labelSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    for (final s in PromiseViewStyle.values) ...[
+                                      if (s != PromiseViewStyle.cleanList)
+                                        const SizedBox(width: 8),
+                                      Expanded(
+                                        child: PromiseSelectPill(
+                                          label: s.label,
+                                          selected: meta.viewStyle == s,
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 8,
+                                          ),
+                                          onTap: () {
+                                            AscentHaptics.selectionClick();
+                                            ref
+                                                .read(
+                                                  promiseMetaProvider(
+                                                    view.id,
+                                                  ).notifier,
+                                                )
+                                                .save(
+                                                  meta.copyWith(viewStyle: s),
+                                                );
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
 
                           if (meta.mergedFrom.isNotEmpty) ...[
                             const SizedBox(height: 20),
@@ -807,32 +948,86 @@ class _QuietSingleCheck extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 13),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected
-              ? activeColor.withValues(alpha: 0.12)
-              : t.surface,
+          color: selected ? activeColor : t.surface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected
-                ? activeColor.withValues(alpha: 0.55)
-                : t.separator,
+                ? activeColor
+                : t.action.withValues(alpha: dark ? 0.35 : 0.25),
+            width: selected ? 1.4 : 1.1,
           ),
+          boxShadow: dark
+              ? null
+              : const [
+                  BoxShadow(
+                    color: CalmBluePalette.cardShadow,
+                    blurRadius: 10,
+                    offset: Offset(0, 3),
+                  ),
+                ],
         ),
         child: Text(
-          label,
+          selected ? '$label ✓' : label,
           style: AscentTextStyles.meta.copyWith(
-            color: selected ? activeColor : t.labelSecondary,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? Colors.white : t.label,
+            fontWeight: FontWeight.w700,
+            fontSize: 13.6,
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DetailInfoRow extends StatelessWidget {
+  const _DetailInfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: t.action),
+        const SizedBox(width: 10),
+        Text(
+          label,
+          style: AscentTextStyles.meta.copyWith(
+            color: t.labelSecondary,
+            fontSize: 12.8,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AscentTextStyles.meta.copyWith(
+              color: t.label,
+              fontSize: 12.8,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

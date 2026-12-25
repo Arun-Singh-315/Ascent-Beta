@@ -622,6 +622,8 @@ final ascentRouter = GoRouter(
             state.uri.queryParameters['id'] ??
             state.uri.queryParameters['trip'] ??
             '',
+        initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0,
+        focusSlot: state.uri.queryParameters['focus'],
       ),
     ),
     GoRoute(
