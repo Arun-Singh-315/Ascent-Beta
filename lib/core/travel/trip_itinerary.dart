@@ -8,14 +8,44 @@ import '../providers/settings_provider.dart';
 import 'booking_service.dart';
 import 'ticket_parser.dart';
 
-/// Domestic vs International trip scope. Drives smart document checklists,
-/// immigration hints, and readiness counts without blocking anything.
+/// Domestic vs International trip lifecycle. Drives which setup cycle runs
+/// before the common Tickets · Hotels · Docs hub.
 enum TripScope {
   domestic,
   international;
 
   static TripScope from(String? v) =>
       v == 'international' ? TripScope.international : TripScope.domestic;
+}
+
+/// Visa state captured on the International Prep screen.
+enum VisaState {
+  unknown,
+  needToApply,
+  haveIt,
+  onArrival,
+  visaFree;
+
+  static VisaState from(String? v) => switch (v) {
+    'needToApply' => VisaState.needToApply,
+    'haveIt' => VisaState.haveIt,
+    'onArrival' => VisaState.onArrival,
+    'visaFree' => VisaState.visaFree,
+    _ => VisaState.unknown,
+  };
+
+  String get label => switch (this) {
+    VisaState.unknown => 'Not chosen yet',
+    VisaState.needToApply => 'Need to apply',
+    VisaState.haveIt => 'Already have visa',
+    VisaState.onArrival => 'Visa on arrival',
+    VisaState.visaFree => 'Visa-free',
+  };
+
+  bool get isReady =>
+      this == VisaState.haveIt ||
+      this == VisaState.onArrival ||
+      this == VisaState.visaFree;
 }
 
 /// One curated document item in a trip's offline Documents folder.
@@ -51,9 +81,9 @@ class TripLegSlot {
   String get label => '$from → $to';
 }
 
-/// One city stay slot implied by [TripItinerary.routeCities]. Uses [index] so
+/// One city stay slot implied by [TripItinerary.stops]. Uses [index] so
 /// revisiting the same city (e.g. Delhi → Rishikesh → Delhi) tracks each stay
-/// independently!
+/// independently.
 @immutable
 class TripStaySlot {
   const TripStaySlot({
@@ -125,14 +155,17 @@ const internationalDocTemplates = <TripDocItem>[
   ),
 ];
 
-/// Persistent multi-city & international itinerary metadata for a trip.
-/// Stored in SharedPreferences per tripId so zero Drift migration is needed.
+/// Persistent structured multi-city & international itinerary metadata per trip.
+/// Stored in SharedPreferences per tripId (zero Drift migration needed).
 @immutable
 class TripItinerary {
   const TripItinerary({
     required this.tripId,
     this.scope = TripScope.domestic,
-    this.routeCities = const [],
+    this.startCity = '',
+    this.stops = const [],
+    this.roundTrip = true,
+    this.visaState = VisaState.unknown,
     this.skippedLegs = const {},
     this.skippedStays = const {},
     this.checkedDocs = const {},
@@ -143,8 +176,18 @@ class TripItinerary {
   final String tripId;
   final TripScope scope;
 
-  /// Ordered cities visited, e.g. `['Bhopal', 'Delhi', 'Rishikesh', 'Delhi', 'Bhopal']`.
-  final List<String> routeCities;
+  /// Starting city selected in Step 2 (e.g. `Bhopal`).
+  final String startCity;
+
+  /// Ordered destination stops added one by one in Step 2 (e.g. `['Delhi', 'Rishikesh', 'Delhi']`).
+  final List<String> stops;
+
+  /// Whether the traveller returns to [startCity] after the final stop.
+  final bool roundTrip;
+
+  /// Visa readiness captured during the International Prep cycle.
+  final VisaState visaState;
+
   final Set<String> skippedLegs;
   final Set<String> skippedStays;
   final Set<String> checkedDocs;
@@ -152,41 +195,50 @@ class TripItinerary {
   final List<String> customDocs;
 
   bool get isInternational => scope == TripScope.international;
+
+  /// Ordered city sequence built directly from structured fields (no parsing).
+  List<String> get routeCities {
+    final start = startCity.trim();
+    final cleanStops = [
+      for (final s in stops)
+        if (s.trim().isNotEmpty) s.trim(),
+    ];
+    if (start.isEmpty) return cleanStops;
+    return [
+      start,
+      ...cleanStops,
+      if (roundTrip && cleanStops.isNotEmpty) start,
+    ];
+  }
+
+  bool get hasRoute => routeCities.length >= 2;
   bool get isMultiCity => expectedLegs.length > 2 || staySlots.length > 1;
 
-  /// Legs formed by pairing adjacent cities in [routeCities].
+  /// Transport legs formed by pairing adjacent cities in [routeCities].
   List<TripLegSlot> get expectedLegs => [
     for (var i = 0; i + 1 < routeCities.length; i++)
       TripLegSlot(
         index: i,
-        from: routeCities[i].trim(),
-        to: routeCities[i + 1].trim(),
+        from: routeCities[i],
+        to: routeCities[i + 1],
       ),
   ];
 
-  /// Stay stops along the route. If the trip is a round-trip (`first == last`
-  /// and length >= 3), home start/end are excluded; every intermediate city
-  /// (including a second pass through Delhi!) gets its own independent slot.
+  /// Independent hotel/stay slots for every stop in [stops].
+  /// Revisiting the same city (e.g. Delhi → Rishikesh → Delhi) yields
+  /// separate stay slots (`Delhi`, `Rishikesh`, `Delhi (return stay)`).
   List<TripStaySlot> get staySlots {
-    if (routeCities.isEmpty) return const [];
-    if (routeCities.length == 1) {
-      return [TripStaySlot(index: 0, city: routeCities.first)];
-    }
-    final roundTrip =
-        routeCities.length >= 3 &&
-        routeCities.first.trim().toLowerCase() ==
-            routeCities.last.trim().toLowerCase();
-    final startIdx = roundTrip ? 1 : 0;
-    final endIdx = roundTrip ? routeCities.length - 1 : routeCities.length;
     final seen = <String, int>{};
     final out = <TripStaySlot>[];
-    for (var i = startIdx; i < endIdx; i++) {
-      final city = routeCities[i].trim();
+    for (final raw in stops) {
+      final city = raw.trim();
       if (city.isEmpty) continue;
       final norm = city.toLowerCase();
       final count = (seen[norm] ?? 0) + 1;
       seen[norm] = count;
-      out.add(TripStaySlot(index: out.length, city: city, isReturnStop: count > 1));
+      out.add(
+        TripStaySlot(index: out.length, city: city, isReturnStop: count > 1),
+      );
     }
     return out;
   }
@@ -238,7 +290,9 @@ class TripItinerary {
     final docsDone = activeDocs.where((d) {
       final hasFile =
           (matchDocBooking(d.key, bookings)?.files.isNotEmpty) ?? false;
+      final visaReady = d.key == 'visa' && visaState.isReady;
       return hasFile ||
+          visaReady ||
           checkedDocs.contains(d.key) ||
           skippedDocs.contains(d.key);
     }).length;
@@ -263,8 +317,8 @@ class TripItinerary {
   String readinessLine(List<BookingView> bookings) {
     final r = readiness(bookings);
     final parts = <String>[
-      if (r.legsTotal > 0) 'Legs ${r.legsDone}/${r.legsTotal}',
-      if (r.staysTotal > 0) 'Stays ${r.staysDone}/${r.staysTotal}',
+      if (r.legsTotal > 0) 'Tickets ${r.legsDone}/${r.legsTotal}',
+      if (r.staysTotal > 0) 'Hotels ${r.staysDone}/${r.staysTotal}',
       'Docs ${r.docsDone}/${r.docsTotal}',
     ];
     return parts.join(' · ');
@@ -272,7 +326,10 @@ class TripItinerary {
 
   TripItinerary copyWith({
     TripScope? scope,
-    List<String>? routeCities,
+    String? startCity,
+    List<String>? stops,
+    bool? roundTrip,
+    VisaState? visaState,
     Set<String>? skippedLegs,
     Set<String>? skippedStays,
     Set<String>? checkedDocs,
@@ -281,7 +338,10 @@ class TripItinerary {
   }) => TripItinerary(
     tripId: tripId,
     scope: scope ?? this.scope,
-    routeCities: routeCities ?? this.routeCities,
+    startCity: startCity ?? this.startCity,
+    stops: stops ?? this.stops,
+    roundTrip: roundTrip ?? this.roundTrip,
+    visaState: visaState ?? this.visaState,
     skippedLegs: skippedLegs ?? this.skippedLegs,
     skippedStays: skippedStays ?? this.skippedStays,
     checkedDocs: checkedDocs ?? this.checkedDocs,
@@ -291,7 +351,10 @@ class TripItinerary {
 
   Map<String, dynamic> toJson() => {
     'scope': scope.name,
-    'route': routeCities,
+    'startCity': startCity,
+    'stops': stops,
+    'roundTrip': roundTrip,
+    'visaState': visaState.name,
     'skipLegs': skippedLegs.toList(),
     'skipStays': skippedStays.toList(),
     'checkedDocs': checkedDocs.toList(),
@@ -299,27 +362,55 @@ class TripItinerary {
     'customDocs': customDocs,
   };
 
-  factory TripItinerary.fromJson(String tripId, Map<String, dynamic> j) =>
-      TripItinerary(
-        tripId: tripId,
-        scope: TripScope.from(j['scope'] as String?),
-        routeCities: [for (final x in (j['route'] as List? ?? const [])) '$x'],
-        skippedLegs: {
-          for (final x in (j['skipLegs'] as List? ?? const [])) '$x',
-        },
-        skippedStays: {
-          for (final x in (j['skipStays'] as List? ?? const [])) '$x',
-        },
-        checkedDocs: {
-          for (final x in (j['checkedDocs'] as List? ?? const [])) '$x',
-        },
-        skippedDocs: {
-          for (final x in (j['skipDocs'] as List? ?? const [])) '$x',
-        },
-        customDocs: [
-          for (final x in (j['customDocs'] as List? ?? const [])) '$x',
-        ],
-      );
+  factory TripItinerary.fromJson(String tripId, Map<String, dynamic> j) {
+    var startCity = '${j['startCity'] ?? ''}';
+    var stops = [for (final x in (j['stops'] as List? ?? const [])) '$x'];
+    var roundTrip = j['roundTrip'] as bool? ?? true;
+
+    // Back-compat migration for early v1 records that stored a flat `route` list.
+    if (startCity.isEmpty && stops.isEmpty && j['route'] is List) {
+      final legacy = [for (final x in (j['route'] as List)) '$x'.trim()]
+          .where((s) => s.isNotEmpty)
+          .toList();
+      if (legacy.length >= 3 &&
+          legacy.first.toLowerCase() == legacy.last.toLowerCase()) {
+        startCity = legacy.first;
+        stops = legacy.sublist(1, legacy.length - 1);
+        roundTrip = true;
+      } else if (legacy.length >= 2) {
+        startCity = legacy.first;
+        stops = legacy.sublist(1);
+        roundTrip = false;
+      } else if (legacy.length == 1) {
+        stops = legacy;
+        roundTrip = false;
+      }
+    }
+
+    return TripItinerary(
+      tripId: tripId,
+      scope: TripScope.from(j['scope'] as String?),
+      startCity: startCity,
+      stops: stops,
+      roundTrip: roundTrip,
+      visaState: VisaState.from(j['visaState'] as String?),
+      skippedLegs: {
+        for (final x in (j['skipLegs'] as List? ?? const [])) '$x',
+      },
+      skippedStays: {
+        for (final x in (j['skipStays'] as List? ?? const [])) '$x',
+      },
+      checkedDocs: {
+        for (final x in (j['checkedDocs'] as List? ?? const [])) '$x',
+      },
+      skippedDocs: {
+        for (final x in (j['skipDocs'] as List? ?? const [])) '$x',
+      },
+      customDocs: [
+        for (final x in (j['customDocs'] as List? ?? const [])) '$x',
+      ],
+    );
+  }
 }
 
 const _itineraryPrefix = 'trip_itinerary_v1_';
@@ -330,27 +421,6 @@ String docNoteTag(String docKey) => 'ascent_doc:$docKey';
 
 bool isDocBooking(BookingView b) =>
     b.kind == BookingKind.other && (b.row.note ?? '').startsWith('ascent_doc:');
-
-/// Parses a single city or a pasted route chain such as
-/// `"Bhopal → Delhi → Rishikesh → Delhi → Bhopal"`, `"Bhopal -> Delhi"`,
-/// `"Bhopal, Delhi, Rishikesh"`, or `"Bhopal - Delhi - Rishikesh"`.
-/// Preserves intentional return visits (e.g. Delhi #1 and Delhi #2) and keeps
-/// hyphenated city names intact.
-List<String> parseRouteInput(String raw) {
-  final parts = raw
-      .split(RegExp(r'\s*(?:→|-->|->|,|;|\s-\s)\s*'))
-      .map((s) => s.trim())
-      .where((s) => s.isNotEmpty)
-      .toList();
-  final out = <String>[];
-  for (final city in parts) {
-    if (out.isNotEmpty && out.last.toLowerCase() == city.toLowerCase()) {
-      continue;
-    }
-    out.add(city);
-  }
-  return out;
-}
 
 /// Matches each [TripLegSlot] to the best available transport booking without
 /// reusing the same booking twice. Exact city matches win; remaining legs stay
@@ -396,7 +466,7 @@ Map<String, BookingView> matchLegs(
 }
 
 /// Matches each [TripStaySlot] independently so revisiting a city (e.g.
-/// Delhi night 1 + Delhi night 4) binds chronologically to two separate hotels!
+/// Delhi night 1 + Delhi night 4) binds chronologically to two separate hotels.
 Map<String, BookingView> matchStays(
   List<TripStaySlot> staySlots,
   List<BookingView> bookings,
@@ -461,7 +531,7 @@ final tripItineraryStoreProvider = Provider<TripItineraryStore>(
   (ref) => TripItineraryStore(ref.watch(sharedPreferencesProvider)),
 );
 
-/// Reactive notifier for a single trip's multi-city & international itinerary.
+/// Reactive notifier for a single trip's structured itinerary & prep state.
 class TripItineraryNotifier extends Notifier<TripItinerary> {
   TripItineraryNotifier(this.tripId);
   final String tripId;
@@ -476,46 +546,60 @@ class TripItineraryNotifier extends Notifier<TripItinerary> {
 
   Future<void> setScope(TripScope scope) => _commit(state.copyWith(scope: scope));
 
-  Future<void> setRoute(List<String> cities) =>
-      _commit(state.copyWith(routeCities: [for (final c in cities) if (c.trim().isNotEmpty) c.trim()]));
+  Future<void> saveStructure({
+    required TripScope scope,
+    required String startCity,
+    required List<String> stops,
+    required bool roundTrip,
+  }) => _commit(
+    state.copyWith(
+      scope: scope,
+      startCity: startCity.trim(),
+      stops: [
+        for (final s in stops)
+          if (s.trim().isNotEmpty) s.trim(),
+      ],
+      roundTrip: roundTrip,
+    ),
+  );
 
-  Future<void> addCity(String city) {
-    final clean = city.trim();
-    if (clean.isEmpty) return Future.value();
-    if (state.routeCities.isNotEmpty &&
-        state.routeCities.last.trim().toLowerCase() == clean.toLowerCase()) {
-      return Future.value();
+  Future<void> setVisaState(VisaState visa) {
+    final checked = {...state.checkedDocs};
+    final skipped = {...state.skippedDocs};
+    if (visa.isReady) {
+      checked.add('visa');
+      skipped.remove('visa');
+    } else if (visa == VisaState.needToApply) {
+      checked.remove('visa');
+      skipped.remove('visa');
     }
-    return setRoute([...state.routeCities, clean]);
+    return _commit(
+      state.copyWith(
+        visaState: visa,
+        checkedDocs: checked,
+        skippedDocs: skipped,
+      ),
+    );
   }
 
-  /// Appends one city or an entire pasted route chain (`Bhopal → Delhi → Rishikesh`).
-  Future<void> addRouteText(String raw) {
-    final parsed = parseRouteInput(raw);
-    if (parsed.isEmpty) return Future.value();
-    final next = [...state.routeCities];
-    for (final city in parsed) {
-      if (next.isNotEmpty &&
-          next.last.trim().toLowerCase() == city.toLowerCase()) {
-        continue;
-      }
-      next.add(city);
+  Future<void> setDocStatus(String docKey, {bool? checked, bool? skipped}) {
+    final nextChecked = {...state.checkedDocs};
+    final nextSkipped = {...state.skippedDocs};
+    if (checked == true) {
+      nextChecked.add(docKey);
+      nextSkipped.remove(docKey);
+    } else if (checked == false) {
+      nextChecked.remove(docKey);
     }
-    return setRoute(next);
-  }
-
-  Future<void> removeCityAt(int index) {
-    if (index < 0 || index >= state.routeCities.length) return Future.value();
-    final next = [...state.routeCities]..removeAt(index);
-    return setRoute(next);
-  }
-
-  Future<void> makeRoundTrip() {
-    if (state.routeCities.length < 2) return Future.value();
-    final first = state.routeCities.first.trim();
-    final last = state.routeCities.last.trim();
-    if (first.toLowerCase() == last.toLowerCase()) return Future.value();
-    return setRoute([...state.routeCities, first]);
+    if (skipped == true) {
+      nextSkipped.add(docKey);
+      nextChecked.remove(docKey);
+    } else if (skipped == false) {
+      nextSkipped.remove(docKey);
+    }
+    return _commit(
+      state.copyWith(checkedDocs: nextChecked, skippedDocs: nextSkipped),
+    );
   }
 
   Future<void> toggleLegSkip(String legKey) {

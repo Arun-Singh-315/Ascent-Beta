@@ -8,6 +8,7 @@ import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
 import '../../../core/actions/open_apps.dart';
+import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_apps.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
@@ -23,7 +24,6 @@ import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../booking/booking_screen.dart' show openOriginalTicket;
 import '../travel_ui.dart';
 import 'travel_v2_widgets.dart';
-import 'trip_multi_city_section.dart';
 
 enum BookingSlotKind { outbound, returnLeg, stay, cabs, passes }
 
@@ -157,17 +157,30 @@ class TripBookingStatus {
   }
 }
 
-/// Screen 3 of 7 — Guided Bookings (`2 of 4`), zero bottom popups:
-/// - Main Bookings page lists clear requirements, warm `Almost booked` nudges
-///   when anything is skipped or missing a PDF, and rich `You're all booked`
-///   summary with inline `PDF ›`.
-/// - Tapping any requirement pushes a calm focused screen (`Book now` /
-///   `Already booked` / `Skip`).
-/// - Tapping `Book now` pushes a full-page `Where to book?` screen with flat
-///   `App` (launches app or falls back to Play Store) & `Web` buttons.
-class TripBookingsV2Screen extends ConsumerWidget {
+/// Common Bookings, Hotels & Documents hub shared by BOTH Domestic and
+/// International trips. Structured cleanly as 3 calm tabs:
+/// - `Tickets` (every route leg in exact order + optional cabs/passes)
+/// - `Hotels` (each city stay tracked independently, incl. return visits)
+/// - `Docs` (Domestic ID/permits OR International Passport/Visa/essentials)
+class TripBookingsV2Screen extends ConsumerStatefulWidget {
   const TripBookingsV2Screen({super.key, required this.tripId});
   final String tripId;
+
+  @override
+  ConsumerState<TripBookingsV2Screen> createState() =>
+      _TripBookingsV2ScreenState();
+}
+
+class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
+  int _tab = 0; // 0 = Tickets, 1 = Hotels, 2 = Docs
+  final _docCtrl = TextEditingController();
+  bool _addingDoc = false;
+
+  @override
+  void dispose() {
+    _docCtrl.dispose();
+    super.dispose();
+  }
 
   String _dateChip(TripView t) {
     final s = t.trip.startDay;
@@ -195,14 +208,62 @@ class TripBookingsV2Screen extends ConsumerWidget {
     );
   }
 
+  Future<void> _attachDocFile(TripDocItem doc) async {
+    final src = ref.read(ticketSourceProvider);
+    final List<String> paths;
+    try {
+      paths = await src.pick();
+    } on PlatformException {
+      if (mounted) {
+        AscentSnackBar.error(context, message: 'Couldn’t open your files.');
+      }
+      return;
+    }
+    if (paths.isEmpty || !mounted) return;
+    final loaded = <TicketFile>[];
+    String? err;
+    for (final path in paths) {
+      try {
+        loaded.add(await src.load(path));
+      } on TicketUnreadable catch (e) {
+        err = e.reason;
+      } catch (_) {
+        err = 'One file could not be read.';
+      }
+    }
+    if (!mounted) return;
+    if (loaded.isEmpty) {
+      AscentSnackBar.error(context, message: err ?? 'Couldn’t attach file.');
+      return;
+    }
+    await ref
+        .read(bookingServiceProvider)
+        .attachTripDocument(
+          tripId: widget.tripId,
+          docKey: doc.key,
+          title: doc.title,
+          files: loaded,
+        );
+    await ref
+        .read(tripItineraryProvider(widget.tripId).notifier)
+        .setDocStatus(doc.key, checked: true, skipped: false);
+    ref.invalidate(tripBookingsProvider(widget.tripId));
+    if (mounted) {
+      AscentHaptics.lightImpact();
+      AscentSnackBar.show(context, message: '${doc.title} saved offline.');
+    }
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final p = context.travel;
-    final tripAsync = ref.watch(tripProvider(tripId));
+    final tripAsync = ref.watch(tripProvider(widget.tripId));
     final trip = tripAsync.value;
-    final bookings = ref.watch(tripBookingsProvider(tripId)).value ?? const [];
+    final bookings =
+        ref.watch(tripBookingsProvider(widget.tripId)).value ?? const [];
     if (trip == null) {
-      if (tripId.isEmpty || (!tripAsync.isLoading && tripAsync.hasValue)) {
+      if (widget.tripId.isEmpty ||
+          (!tripAsync.isLoading && tripAsync.hasValue)) {
         return Scaffold(
           backgroundColor: p.page,
           body: SafeArea(
@@ -244,25 +305,22 @@ class TripBookingsV2Screen extends ConsumerWidget {
     }
 
     final status = TripBookingStatus.of(trip, bookings);
-    final itinerary = ref.watch(tripItineraryProvider(trip.id));
-    final isMultiCity = itinerary.isMultiCity;
-    final itStats = itinerary.readiness(bookings);
-    final hasAnySaved = status.requiredDone > 0 || bookings.any((b) => !b.cancelled);
-    final nextSlot = isMultiCity
-        ? null
-        : status.outbound == null
-        ? BookingSlotKind.outbound
-        : status.returnLeg == null
-        ? BookingSlotKind.returnLeg
-        : (status.needsStay && status.stay == null)
-        ? BookingSlotKind.stay
-        : null;
+    final it = ref.watch(tripItineraryProvider(trip.id));
+    final notifier = ref.read(tripItineraryProvider(trip.id).notifier);
+    final stats = it.readiness(bookings);
+    final isIntl = it.isInternational;
+    final legs = it.expectedLegs;
+    final stays = it.staySlots;
+    final matchedLegs = matchLegs(legs, bookings);
+    final matchedStays = matchStays(stays, bookings);
 
-    final start = trip.trip.startDay;
-    final end = trip.trip.endDay;
-    final nights = start != null && end != null
-        ? end.difference(start).inDays.clamp(0, 365)
-        : 0;
+    final legLabel = legs.isNotEmpty
+        ? 'Tickets (${stats.legsDone}/${stats.legsTotal})'
+        : 'Tickets';
+    final stayLabel = stays.isNotEmpty
+        ? 'Hotels (${stats.staysDone}/${stats.staysTotal})'
+        : 'Hotels';
+    final docLabel = 'Docs (${stats.docsDone}/${stats.docsTotal})';
 
     return Scaffold(
       backgroundColor: p.page,
@@ -273,16 +331,17 @@ class TripBookingsV2Screen extends ConsumerWidget {
               backLabel: 'Trip',
               onBack: () => Navigator.of(context).maybePop(),
               centerLabel: _dateChip(trip),
-              trailingText: '2 of 4',
+              trailingText: isIntl ? 'Intl' : 'Domestic',
             ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.s20,
-                  AppSpace.s8,
-                  AppSpace.s20,
-                  AppSpace.s20,
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.s20,
+                AppSpace.s8,
+                AppSpace.s20,
+                10,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -292,463 +351,196 @@ class TripBookingsV2Screen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isMultiCity
-                                  ? (itStats.allReady &&
-                                            status.missingPdf.isEmpty
-                                        ? 'You\'re all set'
-                                        : 'Route & documents')
-                                  : status.allBooked &&
-                                        status.missingPdf.isEmpty
-                                  ? 'You\'re all booked'
-                                  : status.requiredDone == 0
-                                  ? 'Bookings'
-                                  : 'Almost booked',
+                              'Tickets, Hotels & Docs',
                               style: AscentTextStyles.screenTitle.copyWith(
                                 color: p.ink,
-                                fontSize: 27,
-                                height: 1.1,
+                                fontSize: 24,
+                                height: 1.12,
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              isMultiCity
-                                  ? (status.missingPdf.isNotEmpty
-                                        ? '${itinerary.readinessLine(bookings)} · ${status.missingPdf.length} ticket ${status.missingPdf.length == 1 ? 'PDF' : 'PDFs'} missing'
-                                        : itinerary.readinessLine(bookings))
-                                  : status.allBooked &&
-                                        status.missingPdf.isEmpty
-                                  ? '${trip.trip.name} is locked in — everything works offline.'
-                                  : status.requiredDone == 0
-                                  ? '${status.requiredTotal} things to lock for this trip. Tap any to begin.'
-                                  : '${status.pendingSummaryLine()} so ${trip.trip.name} feels sorted.',
-                              style: AscentTextStyles.meta.copyWith(
-                                color: p.soft,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (hasAnySaved || isMultiCity) ...[
-                        const SizedBox(width: 8),
-                        TravelV2Button(
-                          '+ Add',
-                          compact: true,
-                          primary: false,
-                          onTap: () => context.open(
-                            '/travel/add-booking?trip=${trip.id}',
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  if (hasAnySaved) ...[
-                    TravelV2Card(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      borderColor: (isMultiCity ? itStats.allReady : status.allBooked)
-                          ? p.leaf.withValues(alpha: .48)
-                          : p.line,
-                      child: Row(
-                        children: [
-                          _StatCell(
-                            value: isMultiCity
-                                ? '${itStats.legsDone}/${itStats.legsTotal}'
-                                : '${status.requiredDone} / ${status.requiredTotal}',
-                            label: isMultiCity ? 'Legs ready' : 'Booked',
-                            highlight: isMultiCity
-                                ? (itStats.legsTotal > 0 &&
-                                      itStats.legsDone >= itStats.legsTotal)
-                                : status.allBooked,
-                          ),
-                          _StatCell(
-                            value: status.totalFare > 0
-                                ? rupees(status.totalFare)
-                                : '—',
-                            label: 'Total fare',
-                          ),
-                          _StatCell(
-                            value:
-                                '${status.pdfCount} ${status.pdfCount == 1 ? 'PDF' : 'PDFs'}',
-                            label: 'Saved offline',
-                            last: true,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // In multi-city mode, the route planner owns legs, per-city
-                  // stays, and docs as one unified source of truth (zero dups).
-                  if (isMultiCity) ...[
-                    TripMultiCitySection(trip: trip, bookings: bookings),
-                    if (status.missingPdf.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      TravelV2SectionLabel('Missing ticket PDFs', amber: true),
-                      TravelV2Card(
-                        borderColor: p.honeyInk.withValues(alpha: .42),
-                        child: Column(
-                          children: [
-                            for (final m in status.missingPdf)
-                              _MissingRow(
-                                icon: AppIcons.description,
-                                title: m.row.title,
-                                subtitle: 'Attach PDF to keep offline',
-                                cta: 'Attach ›',
-                                outlined: true,
-                                onTap: () =>
-                                    _attachPdfToBooking(context, ref, m),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                  ],
-
-                  // Warm Personal Nudge section for single-city skipped bookings / missing PDFs
-                  if (!isMultiCity &&
-                      status.requiredDone > 0 &&
-                      status.hasAnyMissing) ...[
-                    TravelV2SectionLabel('Needs attention', amber: true),
-                    TravelV2Card(
-                      borderColor: p.honeyInk.withValues(alpha: .42),
-                      child: Column(
-                        children: [
-                          if (status.outbound == null)
-                            _MissingRow(
-                              icon: AppIcons.train,
-                              title: 'Outbound journey',
-                              subtitle: start != null
-                                  ? 'Book ASAP for ${DateFormat('EEE d MMM').format(start)}'
-                                  : 'Not booked yet',
-                              cta: 'Book ›',
-                              onTap: () => _openSlot(
-                                context,
-                                trip,
-                                status,
-                                BookingSlotKind.outbound,
-                              ),
-                            ),
-                          if (status.returnLeg == null)
-                            _MissingRow(
-                              icon: AppIcons.train,
-                              title: 'Return journey',
-                              subtitle: end != null
-                                  ? 'Book ASAP for ${DateFormat('EEE d MMM').format(end)}'
-                                  : 'Not booked yet',
-                              cta: 'Book ›',
-                              onTap: () => _openSlot(
-                                context,
-                                trip,
-                                status,
-                                BookingSlotKind.returnLeg,
-                              ),
-                            ),
-                          if (status.needsStay && status.stay == null)
-                            _MissingRow(
-                              icon: AppIcons.hotel,
-                              title:
-                                  'Stay · $nights ${nights == 1 ? 'night' : 'nights'}',
-                              subtitle: start != null && end != null
-                                  ? 'Book ASAP for ${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM').format(end)}'
-                                  : 'Not booked yet',
-                              cta: 'Book ›',
-                              onTap: () => _openSlot(
-                                context,
-                                trip,
-                                status,
-                                BookingSlotKind.stay,
-                              ),
-                            ),
-                          for (final m in status.missingPdf)
-                            _MissingRow(
-                              icon: AppIcons.description,
-                              title: m.row.title,
-                              subtitle: 'Attach PDF to keep offline',
-                              cta: 'Attach ›',
-                              outlined: true,
-                              onTap: () => _attachPdfToBooking(context, ref, m),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // Initial Needs Booking checklist when 0 booked (single-city only)
-                  if (!isMultiCity && status.requiredDone == 0) ...[
-                    TravelV2SectionLabel(
-                      'Needs booking',
-                      trailing: '0 of ${status.requiredTotal} done',
-                    ),
-                    TravelV2Card(
-                      child: Column(
-                        children: [
-                          _ReqRow(
-                            icon: AppIcons.train,
-                            title: 'Outbound journey',
-                            subtitle: start != null
-                                ? '${DateFormat('EEE d MMM').format(start)} · ${trip.people.length} going'
-                                : '${trip.people.length} travellers',
-                            onTap: () => _openSlot(
-                              context,
-                              trip,
-                              status,
-                              BookingSlotKind.outbound,
-                            ),
-                          ),
-                          _ReqRow(
-                            icon: AppIcons.train,
-                            title: 'Return journey',
-                            subtitle: end != null
-                                ? '${DateFormat('EEE d MMM').format(end)} · ${trip.people.length} going'
-                                : '${trip.people.length} travellers',
-                            onTap: () => _openSlot(
-                              context,
-                              trip,
-                              status,
-                              BookingSlotKind.returnLeg,
-                            ),
-                          ),
-                          if (status.needsStay)
-                            _ReqRow(
-                              icon: AppIcons.hotel,
-                              title:
-                                  'Stay · $nights ${nights == 1 ? 'night' : 'nights'}',
-                              subtitle: start != null && end != null
-                                  ? '${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM').format(end)} · ${trip.people.length} guests'
-                                  : '${trip.people.length} guests',
-                              onTap: () => _openSlot(
-                                context,
-                                trip,
-                                status,
-                                BookingSlotKind.stay,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // Saved Journey section (boarding-pass style)
-                  if (status.outbound != null || status.returnLeg != null) ...[
-                    TravelV2SectionLabel(
-                      'Journey',
-                      trailing:
-                          status.outbound != null && status.returnLeg != null
-                          ? 'Round trip ✓'
-                          : '1 of 2 saved',
-                    ),
-                    if (status.outbound != null) ...[
-                      TravelV2BoardingCard(
-                        booking: status.outbound!,
-                        badge: 'Outbound · ${status.outbound!.kind.name}',
-                        onTap: () => context.open(
-                          '/travel/booking?id=${status.outbound!.id}',
-                        ),
-                        onOpenPdf: status.outbound!.files.isNotEmpty
-                            ? () => openOriginalTicket(
-                                context,
-                                ref,
-                                status.outbound!.files.first,
-                              )
-                            : null,
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    for (final mid in status.middleLegs) ...[
-                      TravelV2BoardingCard(
-                        booking: mid,
-                        badge: 'Connecting · ${mid.kind.name}',
-                        onTap: () => context.open('/travel/booking?id=${mid.id}'),
-                        onOpenPdf: mid.files.isNotEmpty
-                            ? () => openOriginalTicket(
-                                context,
-                                ref,
-                                mid.files.first,
-                              )
-                            : null,
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    if (status.returnLeg != null) ...[
-                      TravelV2BoardingCard(
-                        booking: status.returnLeg!,
-                        badge: 'Return · ${status.returnLeg!.kind.name}',
-                        onTap: () => context.open(
-                          '/travel/booking?id=${status.returnLeg!.id}',
-                        ),
-                        onOpenPdf: status.returnLeg!.files.isNotEmpty
-                            ? () => openOriginalTicket(
-                                context,
-                                ref,
-                                status.returnLeg!.files.first,
-                              )
-                            : null,
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-                  ],
-
-                  // Saved Stays section (multi-city ready!)
-                  if (status.allStays.isNotEmpty) ...[
-                    TravelV2SectionLabel(
-                      status.allStays.length == 1
-                          ? 'Stay'
-                          : 'Stays (${status.allStays.length})',
-                      trailing: 'Confirmed ✓',
-                    ),
-                    for (final s in status.allStays) ...[
-                      TravelV2Card(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
-                          onTap: () =>
-                              context.open('/travel/booking?id=${s.id}'),
-                          child: Padding(
-                            padding: const EdgeInsets.all(13),
-                            child: Row(
+                            const SizedBox(height: 3),
+                            Row(
                               children: [
-                                Container(
-                                  width: 38,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(11),
-                                    border: Border.all(color: p.line),
-                                  ),
-                                  child: Icon(
-                                    AppIcons.hotel,
-                                    size: 18,
-                                    color: p.ink,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        s.row.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AscentTextStyles.listRowTitle
-                                            .copyWith(
-                                              color: p.ink,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                      Text(
-                                        [
-                                          if (s.row.ref != null &&
-                                              s.row.ref!.isNotEmpty)
-                                            '#${s.row.ref}',
-                                          DateFormat(
-                                            'd MMM',
-                                          ).format(s.row.startAt),
-                                          if (s.row.toPlace != null &&
-                                              s.row.toPlace!.isNotEmpty)
-                                            s.row.toPlace!,
-                                        ].join(' · '),
-                                        style: AscentTextStyles.meta.copyWith(
-                                          color: p.soft,
-                                          fontSize: 11.8,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (s.files.isNotEmpty)
-                                  InkWell(
-                                    borderRadius: BorderRadius.circular(8),
-                                    onTap: () => openOriginalTicket(
-                                      context,
-                                      ref,
-                                      s.files.first,
+                                Flexible(
+                                  child: Text(
+                                    it.hasRoute
+                                        ? it.routeLine
+                                        : 'Single-city trip',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AscentTextStyles.meta.copyWith(
+                                      color: p.soft,
+                                      fontSize: 12.2,
                                     ),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: p.leaf),
-                                      ),
-                                      child: Text(
-                                        'PDF ›',
-                                        style: AscentTextStyles.meta.copyWith(
-                                          color: p.leafInk,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                InkWell(
+                                  key: const ValueKey('bookings_edit_route'),
+                                  borderRadius: BorderRadius.circular(6),
+                                  onTap: () => context.open(
+                                    '/travel/v2/basics?id=${trip.id}&stage=1',
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 2,
+                                    ),
+                                    child: Text(
+                                      it.hasRoute ? 'Edit' : '+ Stops',
+                                      style: AscentTextStyles.meta.copyWith(
+                                        color: p.leafInk,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ),
+                                ),
                               ],
                             ),
-                          ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(width: 8),
+                      TravelV2Button(
+                        '+ Upload',
+                        compact: true,
+                        primary: false,
+                        onTap: () => context.open(
+                          '/travel/add-booking?trip=${trip.id}',
+                        ),
+                      ),
                     ],
-                    const SizedBox(height: 8),
-                  ],
-
-                  // Interactive Multi-City & International section for single-city trips too
-                  // (so switching to International or adding stops is always 1 tap away).
-                  if (!isMultiCity) ...[
-                    TripMultiCitySection(trip: trip, bookings: bookings),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // Optional extras (Cabs & Passes)
-                  TravelV2SectionLabel('Optional extras'),
+                  ),
+                  const SizedBox(height: 12),
+                  // Clean compact stats strip
                   TravelV2Card(
-                    child: Column(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    borderColor: stats.allReady && status.missingPdf.isEmpty
+                        ? p.leaf.withValues(alpha: .48)
+                        : p.line,
+                    child: Row(
                       children: [
-                        _SimpleOptRow(
-                          icon: AppIcons.taxi,
-                          title: 'Cabs & rides',
-                          subtitle: status.cabs.isEmpty
-                              ? 'Uber, Ola, Rapido'
-                              : '${status.cabs.length} saved',
-                          onTap: () => _openSlot(
-                            context,
-                            trip,
-                            status,
-                            BookingSlotKind.cabs,
-                          ),
+                        _StatCell(
+                          value: legs.isNotEmpty
+                              ? '${stats.legsDone}/${stats.legsTotal}'
+                              : '${status.requiredDone}/${status.requiredTotal}',
+                          label: legs.isNotEmpty ? 'Tickets' : 'Booked',
+                          highlight: legs.isNotEmpty
+                              ? stats.legsDone >= stats.legsTotal
+                              : status.allBooked,
                         ),
-                        Divider(height: 1, color: p.line),
-                        _SimpleOptRow(
-                          icon: AppIcons.ticket,
-                          title: 'Shows & passes',
-                          subtitle: status.passes.isEmpty
-                              ? 'BookMyShow & entry QR'
-                              : '${status.passes.length} saved',
-                          onTap: () => _openSlot(
-                            context,
-                            trip,
-                            status,
-                            BookingSlotKind.passes,
-                          ),
+                        _StatCell(
+                          value: status.totalFare > 0
+                              ? rupees(status.totalFare)
+                              : '—',
+                          label: 'Total fare',
                         ),
+                        _StatCell(
+                          value:
+                              '${status.pdfCount} ${status.pdfCount == 1 ? 'PDF' : 'PDFs'}',
+                          label: 'Offline',
+                          last: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // 3-tab common switcher: Tickets | Hotels | Docs
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: p.card,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: p.line),
+                    ),
+                    child: Row(
+                      children: [
+                        for (final (idx, label) in [
+                          (0, legLabel),
+                          (1, stayLabel),
+                          (2, docLabel),
+                        ])
+                          Expanded(
+                            child: InkWell(
+                              key: ValueKey('bookings_tab_$idx'),
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () {
+                                AscentHaptics.selectionClick();
+                                setState(() => _tab = idx);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _tab == idx
+                                      ? p.leaf.withValues(alpha: 0.14)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: _tab == idx
+                                        ? p.leaf.withValues(alpha: 0.7)
+                                        : Colors.transparent,
+                                  ),
+                                ),
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: _tab == idx ? p.leafInk : p.soft,
+                                    fontSize: 11.8,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.s20,
+                  4,
+                  AppSpace.s20,
+                  AppSpace.s20,
+                ),
+                children: switch (_tab) {
+                  0 => _buildTicketsTab(
+                    context,
+                    trip,
+                    status,
+                    it,
+                    notifier,
+                    legs,
+                    matchedLegs,
+                  ),
+                  1 => _buildHotelsTab(
+                    context,
+                    trip,
+                    status,
+                    it,
+                    notifier,
+                    stays,
+                    matchedStays,
+                  ),
+                  _ => _buildDocsTab(context, trip, bookings, it, notifier),
+                },
+              ),
+            ),
             Container(
               padding: const EdgeInsets.fromLTRB(
                 AppSpace.s20,
-                12,
+                10,
                 AppSpace.s20,
-                16,
+                14,
               ),
               decoration: BoxDecoration(
                 color: p.page,
@@ -757,70 +549,24 @@ class TripBookingsV2Screen extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (nextSlot != null && status.requiredDone > 0) ...[
-                    TextButton(
-                      onPressed: () =>
-                          context.open('/travel/plan/places?id=${trip.id}'),
-                      child: Text(
-                        'Skip for now & plan Days anyway ›',
-                        style: AscentTextStyles.meta.copyWith(
-                          color: p.soft,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                  Text(
+                    status.missingPdf.isNotEmpty
+                        ? '${status.missingPdf.length} ticket ${status.missingPdf.length == 1 ? 'PDF' : 'PDFs'} missing · plan Days anytime'
+                        : '${it.readinessLine(bookings)} · offline ready',
+                    textAlign: TextAlign.center,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.soft,
+                      fontSize: 11.6,
                     ),
-                    TravelV2Button(
-                      nextSlot == BookingSlotKind.stay
-                          ? 'Book Stay now ›'
-                          : nextSlot == BookingSlotKind.returnLeg
-                          ? 'Book Return now ›'
-                          : 'Book Outbound now ›',
-                      key: const ValueKey('bookings_v2_primary_cta'),
-                      onTap: () => _openSlot(context, trip, status, nextSlot),
-                    ),
-                  ] else if (nextSlot != null) ...[
-                    TextButton(
-                      key: const ValueKey('bookings_v2_skip_to_days'),
-                      onPressed: () =>
-                          context.open('/travel/plan/places?id=${trip.id}'),
-                      child: Text(
-                        'Skip for now & plan Days anyway ›',
-                        style: AscentTextStyles.meta.copyWith(
-                          color: p.soft,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    TravelV2Button(
-                      'Start with ${nextSlot == BookingSlotKind.outbound
-                          ? 'Outbound'
-                          : nextSlot == BookingSlotKind.returnLeg
-                          ? 'Return'
-                          : 'Stay'} (1 of ${status.requiredTotal}) ›',
-                      key: const ValueKey('bookings_v2_start_queue'),
-                      onTap: () => _openSlot(context, trip, status, nextSlot),
-                    ),
-                  ] else ...[
-                    Text(
-                      isMultiCity && !itStats.allReady
-                          ? '${itinerary.readinessLine(bookings)} · you can plan Days anytime'
-                          : 'Nothing pending · synced to Days & Trip Money',
-                      textAlign: TextAlign.center,
-                      style: AscentTextStyles.meta.copyWith(
-                        color: p.soft,
-                        fontSize: 11.8,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TravelV2Button(
-                      'Proceed to Days & places ›',
-                      key: const ValueKey('bookings_v2_to_days'),
-                      accentLeaf: true,
-                      onTap: () =>
-                          context.open('/travel/plan/places?id=${trip.id}'),
-                    ),
-                  ],
+                  ),
+                  const SizedBox(height: 8),
+                  TravelV2Button(
+                    'Proceed to Days & places ›',
+                    key: const ValueKey('bookings_v2_to_days'),
+                    accentLeaf: true,
+                    onTap: () =>
+                        context.open('/travel/plan/places?id=${trip.id}'),
+                  ),
                 ],
               ),
             ),
@@ -829,6 +575,795 @@ class TripBookingsV2Screen extends ConsumerWidget {
       ),
     );
   }
+
+  List<Widget> _buildTicketsTab(
+    BuildContext context,
+    TripView trip,
+    TripBookingStatus status,
+    TripItinerary it,
+    TripItineraryNotifier notifier,
+    List<TripLegSlot> legs,
+    Map<String, BookingView> matchedLegs,
+  ) {
+    final p = context.travel;
+    final start = trip.trip.startDay;
+    final end = trip.trip.endDay;
+    final matchedIds = {for (final b in matchedLegs.values) b.id};
+    final allTransports = [
+      if (status.outbound != null) status.outbound!,
+      ...status.middleLegs,
+      if (status.returnLeg != null &&
+          status.returnLeg!.id != status.outbound?.id)
+        status.returnLeg!,
+    ];
+    final extraTransports = allTransports
+        .where((b) => !matchedIds.contains(b.id))
+        .toList();
+
+    return [
+      if (status.missingPdf.isNotEmpty) ...[
+        TravelV2SectionLabel('Missing PDFs', amber: true),
+        TravelV2Card(
+          borderColor: p.honeyInk.withValues(alpha: .42),
+          child: Column(
+            children: [
+              for (final m in status.missingPdf)
+                _MissingRow(
+                  icon: AppIcons.description,
+                  title: m.row.title,
+                  subtitle: 'Attach PDF to keep offline',
+                  cta: 'Attach ›',
+                  outlined: true,
+                  onTap: () => _attachPdfToBooking(context, ref, m),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+      ],
+      if (legs.isNotEmpty) ...[
+        TravelV2SectionLabel(
+          'Journey legs',
+          trailing: '${legs.length} planned',
+        ),
+        for (final (i, leg) in legs.indexed) ...[
+          Builder(
+            builder: (_) {
+              final b = matchedLegs[leg.key];
+              final skipped = it.skippedLegs.contains(leg.key);
+              if (b != null) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TravelV2BoardingCard(
+                    booking: b,
+                    badge: 'Leg ${i + 1} · ${b.kind.name}',
+                    onTap: () => context.open('/travel/booking?id=${b.id}'),
+                    onOpenPdf: b.files.isNotEmpty
+                        ? () => openOriginalTicket(context, ref, b.files.first)
+                        : null,
+                  ),
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: TravelV2Card(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 11,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        skipped
+                            ? AppIcons.removeCircleOutline
+                            : (it.isInternational
+                                  ? AppIcons.flight
+                                  : AppIcons.train),
+                        size: 19,
+                        color: skipped ? p.soft : p.honeyInk,
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Leg ${i + 1} · ${leg.label}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: skipped ? p.soft : p.ink,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.4,
+                                decoration: skipped
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
+                            ),
+                            Text(
+                              skipped
+                                  ? 'Own transport / skipped'
+                                  : 'Not booked yet',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: p.soft,
+                                fontSize: 11.6,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      _TabChipAction(
+                        label: skipped ? 'Undo' : 'Skip',
+                        border: p.line,
+                        ink: p.soft,
+                        onTap: () => notifier.toggleLegSkip(leg.key),
+                      ),
+                      if (!skipped) ...[
+                        const SizedBox(width: 6),
+                        _TabChipAction(
+                          label: 'Add ›',
+                          border: p.leaf,
+                          ink: p.leafInk,
+                          onTap: () => context.open(
+                            '/travel/add-booking?trip=${trip.id}&kind=${it.isInternational ? 'flight' : 'train'}',
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+        if (extraTransports.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          TravelV2SectionLabel('Other saved tickets'),
+          for (final b in extraTransports) ...[
+            TravelV2BoardingCard(
+              booking: b,
+              badge: b.kind.name,
+              onTap: () => context.open('/travel/booking?id=${b.id}'),
+              onOpenPdf: b.files.isNotEmpty
+                  ? () => openOriginalTicket(context, ref, b.files.first)
+                  : null,
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+      ] else ...[
+        TravelV2SectionLabel('Main tickets'),
+        if (status.outbound != null) ...[
+          TravelV2BoardingCard(
+            booking: status.outbound!,
+            badge: 'Outbound · ${status.outbound!.kind.name}',
+            onTap: () =>
+                context.open('/travel/booking?id=${status.outbound!.id}'),
+            onOpenPdf: status.outbound!.files.isNotEmpty
+                ? () => openOriginalTicket(
+                    context,
+                    ref,
+                    status.outbound!.files.first,
+                  )
+                : null,
+          ),
+          const SizedBox(height: 10),
+        ] else ...[
+          TravelV2Card(
+            child: _ReqRow(
+              icon: it.isInternational ? AppIcons.flight : AppIcons.train,
+              title: 'Outbound journey',
+              subtitle: start != null
+                  ? DateFormat('EEE d MMM').format(start)
+                  : 'Upload PDF or book in app',
+              onTap: () =>
+                  _openSlot(context, trip, status, BookingSlotKind.outbound),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        for (final mid in status.middleLegs) ...[
+          TravelV2BoardingCard(
+            booking: mid,
+            badge: 'Connecting · ${mid.kind.name}',
+            onTap: () => context.open('/travel/booking?id=${mid.id}'),
+            onOpenPdf: mid.files.isNotEmpty
+                ? () => openOriginalTicket(context, ref, mid.files.first)
+                : null,
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (status.returnLeg != null &&
+            status.returnLeg!.id != status.outbound?.id) ...[
+          TravelV2BoardingCard(
+            booking: status.returnLeg!,
+            badge: 'Return · ${status.returnLeg!.kind.name}',
+            onTap: () =>
+                context.open('/travel/booking?id=${status.returnLeg!.id}'),
+            onOpenPdf: status.returnLeg!.files.isNotEmpty
+                ? () => openOriginalTicket(
+                    context,
+                    ref,
+                    status.returnLeg!.files.first,
+                  )
+                : null,
+          ),
+          const SizedBox(height: 10),
+        ] else ...[
+          TravelV2Card(
+            child: _ReqRow(
+              icon: it.isInternational ? AppIcons.flight : AppIcons.train,
+              title: 'Return journey',
+              subtitle: end != null
+                  ? DateFormat('EEE d MMM').format(end)
+                  : 'Upload PDF or book in app',
+              onTap: () =>
+                  _openSlot(context, trip, status, BookingSlotKind.returnLeg),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ],
+      const SizedBox(height: 12),
+      TravelV2SectionLabel('Optional extras'),
+      TravelV2Card(
+        child: Column(
+          children: [
+            _SimpleOptRow(
+              icon: AppIcons.taxi,
+              title: 'Cabs & rides',
+              subtitle: status.cabs.isEmpty
+                  ? 'Uber, Ola, Rapido'
+                  : '${status.cabs.length} saved',
+              onTap: () =>
+                  _openSlot(context, trip, status, BookingSlotKind.cabs),
+            ),
+            Divider(height: 1, color: p.line),
+            _SimpleOptRow(
+              icon: AppIcons.ticket,
+              title: 'Shows & passes',
+              subtitle: status.passes.isEmpty
+                  ? 'Entry QR & event tickets'
+                  : '${status.passes.length} saved',
+              onTap: () =>
+                  _openSlot(context, trip, status, BookingSlotKind.passes),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildHotelsTab(
+    BuildContext context,
+    TripView trip,
+    TripBookingStatus status,
+    TripItinerary it,
+    TripItineraryNotifier notifier,
+    List<TripStaySlot> stays,
+    Map<String, BookingView> matchedStays,
+  ) {
+    final p = context.travel;
+    final matchedIds = {for (final b in matchedStays.values) b.id};
+    final extraStays = status.allStays
+        .where((s) => !matchedIds.contains(s.id))
+        .toList();
+
+    Widget stayCard(BookingView s, String label) => TravelV2Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => context.open('/travel/booking?id=${s.id}'),
+        child: Padding(
+          padding: const EdgeInsets.all(13),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: p.line),
+                ),
+                child: Icon(AppIcons.hotel, size: 18, color: p.ink),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: p.leafInk,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      s.row.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.listRowTitle.copyWith(
+                        color: p.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      [
+                        if (s.row.ref != null && s.row.ref!.isNotEmpty)
+                          '#${s.row.ref}',
+                        DateFormat('d MMM').format(s.row.startAt),
+                        if (s.row.toPlace != null && s.row.toPlace!.isNotEmpty)
+                          s.row.toPlace!,
+                      ].join(' · '),
+                      style: AscentTextStyles.meta.copyWith(
+                        color: p.soft,
+                        fontSize: 11.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (s.files.isNotEmpty)
+                _TabChipAction(
+                  label: 'PDF ›',
+                  border: p.leaf,
+                  ink: p.leafInk,
+                  onTap: () => openOriginalTicket(context, ref, s.files.first),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return [
+      if (stays.isNotEmpty) ...[
+        TravelV2SectionLabel(
+          'Stays by stop',
+          trailing: '${stays.length} planned',
+        ),
+        for (final slot in stays) ...[
+          Builder(
+            builder: (_) {
+              final b = matchedStays[slot.key];
+              final skipped = it.skippedStays.contains(slot.key);
+              final label = slot.isReturnStop
+                  ? '${slot.city} (return stay)'
+                  : slot.city;
+              if (b != null) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: stayCard(b, label),
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: TravelV2Card(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        skipped
+                            ? AppIcons.removeCircleOutline
+                            : AppIcons.hotel,
+                        size: 19,
+                        color: skipped ? p.soft : p.honeyInk,
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: skipped ? p.soft : p.ink,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                                decoration: skipped
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
+                            ),
+                            Text(
+                              skipped
+                                  ? 'Own stay / skipped'
+                                  : 'No hotel booked yet',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: p.soft,
+                                fontSize: 11.6,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      _TabChipAction(
+                        label: skipped ? 'Undo' : 'Skip',
+                        border: p.line,
+                        ink: p.soft,
+                        onTap: () => notifier.toggleStaySkip(slot.key),
+                      ),
+                      if (!skipped) ...[
+                        const SizedBox(width: 6),
+                        _TabChipAction(
+                          label: 'Add ›',
+                          border: p.leaf,
+                          ink: p.leafInk,
+                          onTap: () => context.open(
+                            '/travel/add-booking?trip=${trip.id}&kind=stay',
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ] else ...[
+        TravelV2SectionLabel('Hotel / stay'),
+        if (status.allStays.isEmpty)
+          TravelV2Card(
+            child: _ReqRow(
+              icon: AppIcons.hotel,
+              title: 'Add a hotel or stay',
+              subtitle: 'Upload voucher PDF or book in app',
+              onTap: () =>
+                  _openSlot(context, trip, status, BookingSlotKind.stay),
+            ),
+          ),
+      ],
+      if (extraStays.isNotEmpty) ...[
+        if (stays.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          TravelV2SectionLabel('Other saved hotels'),
+        ],
+        for (final s in extraStays) ...[
+          stayCard(s, s.row.toPlace ?? 'Stay'),
+          const SizedBox(height: 9),
+        ],
+      ],
+    ];
+  }
+
+  List<Widget> _buildDocsTab(
+    BuildContext context,
+    TripView trip,
+    List<BookingView> bookings,
+    TripItinerary it,
+    TripItineraryNotifier notifier,
+  ) {
+    final p = context.travel;
+    final docs = it.docs;
+
+    return [
+      if (it.isInternational) ...[
+        TravelV2Card(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          borderColor: p.honey.withValues(alpha: 0.55),
+          child: InkWell(
+            onTap: () => context.open(
+              '/travel/v2/intl-prep?id=${trip.id}&from=bookings',
+            ),
+            child: Row(
+              children: [
+                Icon(AppIcons.flight, size: 18, color: p.ink),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Passport & Visa wizard',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: p.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Visa: ${it.visaState.label}',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: p.soft,
+                          fontSize: 11.6,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  'Edit ›',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: p.leafInk,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+      TravelV2SectionLabel(
+        it.isInternational ? 'International documents' : 'Domestic documents',
+        trailing: 'Stored offline',
+      ),
+      TravelV2Card(
+        child: Column(
+          children: [
+            for (final (i, doc) in docs.indexed) ...[
+              if (i > 0) Divider(height: 1, color: p.line.withValues(alpha: .65)),
+              Builder(
+                builder: (_) {
+                  final b = matchDocBooking(doc.key, bookings);
+                  final hasFile = b?.files.isNotEmpty ?? false;
+                  final visaReady = doc.key == 'visa' && it.visaState.isReady;
+                  final checked =
+                      hasFile || visaReady || it.checkedDocs.contains(doc.key);
+                  final skipped = !checked && it.skippedDocs.contains(doc.key);
+                  return InkWell(
+                    onTap: b != null
+                        ? () => context.open('/travel/booking?id=${b.id}')
+                        : null,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () {
+                              AscentHaptics.selectionClick();
+                              notifier.toggleDocChecked(doc.key);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(
+                                checked
+                                    ? AppIcons.checkCircle
+                                    : skipped
+                                    ? AppIcons.removeCircleOutline
+                                    : AppIcons.radioButtonUnchecked,
+                                size: 20,
+                                color: checked
+                                    ? p.leafInk
+                                    : skipped
+                                    ? p.soft
+                                    : p.line,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  doc.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: skipped ? p.soft : p.ink,
+                                    fontWeight: FontWeight.w600,
+                                    decoration: skipped
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                                ),
+                                Text(
+                                  hasFile
+                                      ? b!.files.length > 1
+                                            ? '${b.files.first.name} +${b.files.length - 1}'
+                                            : b.files.first.name
+                                      : skipped
+                                      ? 'Not needed for this trip'
+                                      : doc.key == 'visa' &&
+                                            it.visaState != VisaState.unknown
+                                      ? it.visaState.label
+                                      : doc.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: hasFile ? p.leafInk : p.soft,
+                                    fontSize: 11.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          if (hasFile)
+                            _TabChipAction(
+                              label: 'PDF ›',
+                              border: p.leaf,
+                              ink: p.leafInk,
+                              onTap: () => openOriginalTicket(
+                                context,
+                                ref,
+                                b!.files.first,
+                              ),
+                            )
+                          else ...[
+                            if (doc.isCustom) ...[
+                              InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () =>
+                                    notifier.removeCustomDoc(doc.title),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    AppIcons.close,
+                                    size: 14,
+                                    color: p.soft,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            if (!checked)
+                              _TabChipAction(
+                                label: skipped ? 'Undo' : 'Skip',
+                                border: p.line,
+                                ink: p.soft,
+                                onTap: () => notifier.toggleDocSkipped(doc.key),
+                              ),
+                            if (!skipped) ...[
+                              const SizedBox(width: 6),
+                              _TabChipAction(
+                                label: 'Attach',
+                                border: p.leaf,
+                                ink: p.leafInk,
+                                onTap: () => _attachDocFile(doc),
+                              ),
+                            ],
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+            Divider(height: 1, color: p.line),
+            if (_addingDoc)
+              Padding(
+                padding: const EdgeInsets.all(11),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _docCtrl,
+                        autofocus: true,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          hintText: 'e.g. Trek permit, Invitation letter',
+                          hintStyle: AscentTextStyles.meta.copyWith(
+                            color: p.soft,
+                          ),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 9,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: p.line),
+                          ),
+                        ),
+                        onSubmitted: (v) {
+                          if (v.trim().isNotEmpty) notifier.addCustomDoc(v);
+                          _docCtrl.clear();
+                          setState(() => _addingDoc = false);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () {
+                        if (_docCtrl.text.trim().isNotEmpty) {
+                          notifier.addCustomDoc(_docCtrl.text);
+                        }
+                        _docCtrl.clear();
+                        setState(() => _addingDoc = false);
+                      },
+                      child: const Text('Add'),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _addingDoc = true),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 11,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(AppIcons.add, size: 16, color: p.leafInk),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Add document',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: p.leafInk,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => context.open('/vault'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 11,
+                      ),
+                      child: Text(
+                        'Open Vault ›',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: p.soft,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    ];
+  }
+}
+
+class _TabChipAction extends StatelessWidget {
+  const _TabChipAction({
+    required this.label,
+    required this.border,
+    required this.ink,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color border;
+  final Color ink;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(8),
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: border),
+      ),
+      child: Text(
+        label,
+        style: AscentTextStyles.meta.copyWith(
+          color: ink,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+  );
 }
 
 /// Focused screen for ONE booking item (`Book now` / `Already booked` /

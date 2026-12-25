@@ -74,6 +74,7 @@ import '../features/travel/travel_screen.dart';
 import '../features/travel/trip_screen.dart';
 import '../features/travel/v2/trip_basics_v2_screen.dart';
 import '../features/travel/v2/trip_bookings_v2_screen.dart';
+import '../features/travel/v2/trip_intl_prep_screen.dart';
 
 // ── Route name constants ─────────────────────────────────────────────────────
 
@@ -599,6 +600,18 @@ final ascentRouter = GoRouter(
       builder: (context, state) => TripBasicsV2Screen(
         initialName: state.uri.queryParameters['name'],
         editingTripId: state.uri.queryParameters['id'],
+        initialStage: int.tryParse(state.uri.queryParameters['stage'] ?? ''),
+      ),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: '/travel/v2/intl-prep',
+      builder: (context, state) => TripIntlPrepScreen(
+        tripId:
+            state.uri.queryParameters['id'] ??
+            state.uri.queryParameters['trip'] ??
+            '',
+        fromBookings: state.uri.queryParameters['from'] == 'bookings',
       ),
     ),
     GoRoute(

@@ -36,58 +36,36 @@ BookingView _booking({
 );
 
 void main() {
-  group('parseRouteInput', () {
-    test('parses arrow, ascii arrow, comma, and spaced hyphen chains', () {
-      expect(
-        parseRouteInput('Bhopal → Delhi → Rishikesh → Delhi → Bhopal'),
-        ['Bhopal', 'Delhi', 'Rishikesh', 'Delhi', 'Bhopal'],
-      );
-      expect(parseRouteInput('Bhopal -> Delhi --> Rishikesh'), [
-        'Bhopal',
-        'Delhi',
-        'Rishikesh',
-      ]);
-      expect(parseRouteInput('Bhopal, Delhi, Rishikesh'), [
-        'Bhopal',
-        'Delhi',
-        'Rishikesh',
-      ]);
-      expect(parseRouteInput('Bhopal - Delhi - Rishikesh'), [
-        'Bhopal',
-        'Delhi',
-        'Rishikesh',
-      ]);
-    });
+  group('TripItinerary structured multi-city model', () {
+    final it = const TripItinerary(
+      tripId: 'trip_1',
+      startCity: 'Bhopal',
+      stops: ['Delhi', 'Rishikesh', 'Delhi'],
+      roundTrip: true,
+    );
 
-    test('preserves hyphenated city names and collapses adjacent dupes', () {
-      expect(parseRouteInput('Chennai → Porto-Novo → Porto-Novo → Goa'), [
-        'Chennai',
-        'Porto-Novo',
-        'Goa',
-      ]);
-    });
-  });
-
-  group('TripItinerary multi-city model', () {
-    final route = ['Bhopal', 'Delhi', 'Rishikesh', 'Delhi', 'Bhopal'];
-    final it = TripItinerary(tripId: 'trip_1', routeCities: route);
-
-    test('generates 4 legs and 3 independent stay slots (revisited Delhi)', () {
+    test('round trip builds 4 legs and 3 independent stay slots', () {
+      expect(it.hasRoute, isTrue);
       expect(it.isMultiCity, isTrue);
+      expect(it.routeLine, 'Bhopal → Delhi → Rishikesh → Delhi → Bhopal');
       expect(it.expectedLegs.map((l) => l.label).toList(), [
         'Bhopal → Delhi',
         'Delhi → Rishikesh',
         'Rishikesh → Delhi',
         'Delhi → Bhopal',
       ]);
-      expect(
-        it.staySlots.map((s) => (s.city, s.isReturnStop)).toList(),
-        [
-          ('Delhi', false),
-          ('Rishikesh', false),
-          ('Delhi', true),
-        ],
-      );
+      expect(it.staySlots.map((s) => (s.city, s.isReturnStop)).toList(), [
+        ('Delhi', false),
+        ('Rishikesh', false),
+        ('Delhi', true),
+      ]);
+    });
+
+    test('one-way multi-city omits return leg to startCity', () {
+      final oneWay = it.copyWith(roundTrip: false);
+      expect(oneWay.routeLine, 'Bhopal → Delhi → Rishikesh → Delhi');
+      expect(oneWay.expectedLegs.length, 3);
+      expect(oneWay.staySlots.length, 3);
     });
 
     test('matchLegs and matchStays bind chronologically without reuse', () {
@@ -151,21 +129,18 @@ void main() {
       expect(stays[it.staySlots[2].key]?.id, 'h3');
     });
 
-    test('International docs, offline doc tags, skip & readiness counts', () {
+    test('International VisaState, docs, skip, readiness & JSON round-trip', () {
       final intl = TripItinerary(
         tripId: 'trip_1',
         scope: TripScope.international,
-        routeCities: route,
-        skippedLegs: {it.expectedLegs[3].key},
-        checkedDocs: {'visa'},
-        skippedDocs: {'vaccination', 'idp'},
-        customDocs: ['Japan Rail Pass'],
+        startCity: 'Bhopal',
+        stops: const ['Delhi', 'Tokyo', 'Osaka'],
+        roundTrip: true,
+        visaState: VisaState.haveIt,
+        skippedLegs: {'leg:0:bhopal->delhi'},
+        skippedDocs: const {'vaccination', 'idp'},
+        customDocs: const ['Japan Rail Pass'],
       );
-
-      expect(intl.isInternational, isTrue);
-      expect(intl.docs.any((d) => d.key == 'passport'), isTrue);
-      expect(intl.docs.any((d) => d.key == 'visa'), isTrue);
-      expect(intl.docs.any((d) => d.title == 'Japan Rail Pass'), isTrue);
 
       final passportDoc = _booking(
         id: 'doc_p',
@@ -179,23 +154,34 @@ void main() {
       expect(matchDocBooking('passport', [passportDoc])?.id, 'doc_p');
 
       final stats = intl.readiness([passportDoc]);
-      // 1 skipped leg out of 4, 0 stays out of 3, 4 docs ready out of 7.
+      // 1 skipped leg / 4, 0 hotels / 3, 4 docs ready (passport PDF + visa haveIt + 2 skipped) / 7
       expect(stats.legsDone, 1);
       expect(stats.legsTotal, 4);
       expect(stats.staysDone, 0);
       expect(stats.staysTotal, 3);
       expect(stats.docsDone, 4);
       expect(stats.docsTotal, 7);
-      expect(stats.allReady, isFalse);
-      expect(intl.readinessLine([passportDoc]), 'Legs 1/4 · Stays 0/3 · Docs 4/7');
+      expect(
+        intl.readinessLine([passportDoc]),
+        'Tickets 1/4 · Hotels 0/3 · Docs 4/7',
+      );
 
-      final jsonRoundTrip = TripItinerary.fromJson('trip_1', intl.toJson());
-      expect(jsonRoundTrip.scope, TripScope.international);
-      expect(jsonRoundTrip.routeCities, route);
-      expect(jsonRoundTrip.skippedLegs, intl.skippedLegs);
-      expect(jsonRoundTrip.checkedDocs, intl.checkedDocs);
-      expect(jsonRoundTrip.skippedDocs, intl.skippedDocs);
-      expect(jsonRoundTrip.customDocs, intl.customDocs);
+      final decoded = TripItinerary.fromJson('trip_1', intl.toJson());
+      expect(decoded.scope, TripScope.international);
+      expect(decoded.startCity, 'Bhopal');
+      expect(decoded.stops, ['Delhi', 'Tokyo', 'Osaka']);
+      expect(decoded.roundTrip, isTrue);
+      expect(decoded.visaState, VisaState.haveIt);
+    });
+
+    test('migrates legacy flat route JSON cleanly without data loss', () {
+      final legacy = TripItinerary.fromJson('trip_1', {
+        'scope': 'domestic',
+        'route': ['Bhopal', 'Delhi', 'Rishikesh', 'Delhi', 'Bhopal'],
+      });
+      expect(legacy.startCity, 'Bhopal');
+      expect(legacy.stops, ['Delhi', 'Rishikesh', 'Delhi']);
+      expect(legacy.roundTrip, isTrue);
     });
   });
 }

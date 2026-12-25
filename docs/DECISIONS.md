@@ -6,6 +6,12 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **25 Dec (Pass 4) — Branching Domestic vs International Travel wizard + common `Tickets | Hotels | Docs` hub (removed text-parsing route hack).**
+  - Replaced `parseRouteInput` / arrow text parsing in `TripItinerary` with real structured fields (`startCity`, `stops`, `roundTrip`, `VisaState`) with back-compat migration for any v1 flat `route` JSON.
+  - Upgraded `TripBasicsV2Screen` into a 4-step guided wizard (`Type: Domestic/International` → `Structured Route & Stops` with `Leaving from`, ordered `Stops`, reorder/remove, `Round trip` toggle, separate editable `Trip name` → `Dates` → `Crew`), branching directly into `TripIntlPrepScreen` (`/travel/v2/intl-prep`) for International trips and skipping straight to the common hub for Domestic trips.
+  - Added `TripIntlPrepScreen` (Passport validity + offline copy, Visa status selector `Visa-free / On arrival / Already have / Need to apply`, plus Insurance/Forex/Vaccination/IDP/custom docs — all non-blocking).
+  - Rebuilt `TripBookingsV2Screen` as the common 3-tab hub shared by BOTH Domestic & International (`Tickets | Hotels | Docs`), deleted dead `trip_multi_city_section.dart`.
+
 - **25 Dec (Pass 3) — Full end-to-end Multi-City & International Travel engine (zero migrations, zero blocking).**
   - Added `TripItinerary` (`lib/core/travel/trip_itinerary.dart`) + `tripItineraryProvider(tripId)` persisted per trip in `SharedPreferences` (`trip_itinerary_v1_<tripId>`), supporting `Domestic | International` scope, multi-city route chains (e.g. `Bhopal → Delhi → Rishikesh → Delhi → Bhopal`), `parseRouteInput` for pasting whole chains in 1 tap, chronological non-reusing `matchLegs` and `matchStays` (revisited cities like `Delhi` get independent return-stay slots!), skip/undo toggles, custom documents, and shared `readiness()` / `readinessLine()`.
   - Added `BookingService.attachTripDocument` storing offline PDF/photo bytes in `BookingFileTable` via soft-tagged `ascent_doc:<docKey>` `other` rows (no PNR or dates required, SHA-256 deduplicated, backup-safe), excluded from `Shows & passes` via `isDocBooking(b)`.
