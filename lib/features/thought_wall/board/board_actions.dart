@@ -372,15 +372,31 @@ Future<void> archiveThoughtsWithUndo(
   }
 }
 
-/// Flips the done state of one thought.
+/// Flips the done state of one thought, offering Undo.
 Future<void> toggleThoughtDone(
   BuildContext context,
   WidgetRef ref,
   Thought thought,
 ) async {
   AscentHaptics.selectionClick();
+  final dao = ref.read(thoughtDaoProvider);
+  final markDone = !thought.isCompleted;
   try {
-    await ref.read(thoughtDaoProvider).toggleCompleted(thought.id);
+    await dao.toggleCompleted(thought.id);
+    if (!context.mounted) return;
+    AscentSnackBar.show(
+      context,
+      message: markDone ? 'Marked done · removed from Today' : 'Moved to Today',
+      icon: markDone ? AppIcons.checkCircleOutline : AppIcons.today,
+      actionLabel: 'Undo',
+      onAction: () async {
+        try {
+          await dao.toggleCompleted(thought.id);
+        } catch (_) {
+          // Newer change wins.
+        }
+      },
+    );
   } catch (_) {
     if (context.mounted) {
       AscentSnackBar.error(

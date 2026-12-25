@@ -101,11 +101,11 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   bool _applying = false;
   bool _readMode = false;
   bool _filtersOpen = false;
-  _ReadFilter _readFilter = _ReadFilter.all;
+  _ReadFilter _readFilter = _ReadFilter.today;
   DateTime? _readDate;
 
-  /// Earlier thoughts shown under today's; null means automatic (open when
-  /// today is quiet).
+  /// Earlier thoughts shown under today's; null means collapsed so Today stays
+  /// focused on active thoughts that matter right now.
   bool? _earlierOpen;
   bool _listening = false;
 
@@ -1602,17 +1602,18 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   /// Collapsed Filter toggle row in normal mode so thoughts get maximum height.
   Widget _filterToggleRow(PalaceFilter filter, Map<String, String> categories) {
     final t = context.tokens;
+    final tabLabel = switch (_tab) {
+      PalaceTab.today => 'Today',
+      PalaceTab.done => 'Done',
+      PalaceTab.archive => 'Archive',
+      PalaceTab.history => 'History',
+    };
     final parts = <String>[
-      if (_tab != PalaceTab.today)
-        switch (_tab) {
-          PalaceTab.done => 'Done',
-          PalaceTab.archive => 'Archive',
-          PalaceTab.history => 'History',
-          PalaceTab.today => 'Today',
-        },
+      tabLabel,
       if (filter.space != null) categories[filter.space] ?? filter.space!,
     ];
-    final label = parts.isEmpty ? 'Filter' : 'Filter · ${parts.join(' · ')}';
+    final hasExtraFilter = _tab != PalaceTab.today || filter.space != null;
+    final label = 'Filter · ${parts.join(' · ')}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.s16,
@@ -1635,15 +1636,15 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: parts.isNotEmpty || _filtersOpen
-                      ? t.action.withValues(alpha: .55)
+                  color: hasExtraFilter || _filtersOpen
+                      ? t.action.withValues(alpha: .65)
                       : t.separator,
                 ),
               ),
               child: Text(
                 _filtersOpen ? '$label ▴' : '$label ▾',
                 style: AscentTextStyles.meta.copyWith(
-                  color: parts.isNotEmpty || _filtersOpen
+                  color: hasExtraFilter || _filtersOpen
                       ? t.label
                       : t.labelSecondary,
                   fontWeight: FontWeight.w600,
@@ -1657,12 +1658,12 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   }
 
   /// Pure distraction-free reading surface: zero actions, zero composer,
-  /// zero search, just airy typography grouped by day with All / Today / By date.
+  /// zero search, active open thoughts only with Today / All / By date.
   Widget _buildReadModeView(DateTime now) {
     final t = context.tokens;
     final all =
         (ref.watch(allThoughtsStreamProvider).value ?? const <Thought>[])
-            .where((th) => !th.isArchived)
+            .where((th) => !th.isArchived && !th.isCompleted)
             .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final today = dayOf(now);
@@ -1706,8 +1707,8 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
               }
             },
             segments: const [
-              AscentSegment(value: _ReadFilter.all, label: 'All'),
               AscentSegment(value: _ReadFilter.today, label: 'Today'),
+              AscentSegment(value: _ReadFilter.all, label: 'All'),
               AscentSegment(value: _ReadFilter.byDate, label: 'By date'),
             ],
           ),
@@ -2046,13 +2047,10 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 
           section('pinned', 'Pinned', content.pinned);
           section('today', 'Today', content.open);
-          section('done_today', 'Done today', content.doneToday);
-          // Archived thoughts move immediately to Archive (23 Dec 2026).
-          // Earlier thoughts come after today's, grouped by day. They start
-          // open when today is quiet, so the wall never looks empty while
-          // older thoughts hide behind a count.
-          final earlierOpen =
-              _earlierOpen ?? (content.pinned.length + content.open.length < 6);
+          // Done and archived thoughts leave Today immediately into their own
+          // tabs. Earlier open thoughts stay collapsed behind the slim bar so
+          // Today holds only active thoughts that matter right now.
+          final earlierOpen = _earlierOpen ?? false;
           if (content.earlier.isNotEmpty && !_selecting) {
             entries.add(
               _earlierRow(
@@ -2093,11 +2091,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           visible = [
             ...content.pinned,
             ...content.open,
-            ...content.doneToday,
-            ...content.archivedToday,
-            if (_earlierOpen ??
-                (content.pinned.length + content.open.length < 6))
-              ...content.earlier,
+            if (earlierOpen) ...content.earlier,
           ];
           if (filter.isActive && entries.isEmpty) {
             empty = const EmptyState(

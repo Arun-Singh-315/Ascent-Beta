@@ -44,15 +44,12 @@ DateTime effectiveDay(Thought t) {
 }
 
 /// The place a thought has on [now]. Pure: the same thought and day always
-/// give the same answer. Archived thoughts leave Today immediately (23 Dec 2026)
-/// instead of lingering dimmed until midnight.
+/// give the same answer. Both done and archived thoughts leave Today
+/// immediately so the main window only holds active, useful thoughts.
 ThoughtPlace placeOf(Thought t, DateTime now) {
   final today = dayOf(now);
   if (t.isArchived) return ThoughtPlace.archive;
-  if (t.isCompleted) {
-    final doneOn = dayOf(t.completedAt ?? t.createdAt);
-    return doneOn.isBefore(today) ? ThoughtPlace.done : ThoughtPlace.today;
-  }
+  if (t.isCompleted) return ThoughtPlace.done;
   return effectiveDay(t).isBefore(today)
       ? ThoughtPlace.earlier
       : ThoughtPlace.today;

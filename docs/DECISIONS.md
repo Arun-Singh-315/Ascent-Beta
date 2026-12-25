@@ -6,6 +6,12 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **25 Dec (Pass 10) — Mindspace & Home Thoughts: active Today-only window (done & archived removed immediately).**
+  - `placeOf()` (`thought_lifecycle.dart`) and `ThoughtDao.watchToday()` now move **done** thoughts out of Today immediately (matching archived thoughts), removing the old `"Done today"` lingering section from the main Mindspace window.
+  - `ThoughtDao.watchRecentThoughts()` and `watchLatestThought()` now exclude completed thoughts too, so **Home → Thoughts** only surfaces open, active thoughts.
+  - `ThoughtBoardScreen`: filter pill always names the active tab (`Filter · Today ▾`, `Filter · Done ▾`, etc.); earlier open thoughts stay collapsed behind `N from earlier · Bring all` instead of auto-expanding onto Today; **Read Mode** excludes completed + archived thoughts and defaults to **`Today`** (`Today | All | By date`).
+  - `toggleThoughtDone` (`board_actions.dart`) now shows an **Undo** snackbar (`Marked done · removed from Today`).
+
 - **25 Dec (Pass 9) — Fresh personal Promises redesign (replaced old ring/chip Promise UI completely).**
   - Deleted all 7 old Promise UI files (`home_promise_v7.dart`, `promise_sheet.dart`, `promise_check_in.dart`, `promise_copy.dart`, `promise_calendar.dart`, `promise_guide.dart`, `promise_hero.dart`); kept Drift `promise_tables.dart` untouched.
   - Added `PromiseMeta` (`lib/core/promises/promise_meta.dart`): `codeWord` alias (shown on Home first card, notifications & encouragement popup), `isLocked` (hides real promise behind biometrics / Vault PIN), `encouragementEnabled`, `mergedFrom`, and `nightNotes` (zero Drift migrations, carried by `BackupService`).
