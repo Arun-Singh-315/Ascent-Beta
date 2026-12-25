@@ -132,10 +132,10 @@ class _MoneyTransactionsScreenState
                         children: [
                           for (final (f, label) in const [
                             (_Filter.all, 'All'),
-                            (_Filter.spent, 'Spent'),
-                            (_Filter.income, 'Income'),
+                            (_Filter.spent, 'Debits'),
+                            (_Filter.income, 'Credits'),
                             (_Filter.refunds, 'Refunds'),
-                            (_Filter.moved, 'Moved'),
+                            (_Filter.moved, 'Transfers'),
                           ])
                             AppChip(
                               key: ValueKey('money_filter_${f.name}'),
@@ -166,7 +166,7 @@ class _MoneyTransactionsScreenState
                   SliverToBoxAdapter(
                     child: CalmSummary(
                       numbers: [
-                        ('${shown.length}', 'Payments'),
+                        ('${shown.length}', 'Transactions'),
                         (money(spent), 'Spent'),
                         if (widget.category == null) (money(income), 'Income'),
                       ],
@@ -336,7 +336,7 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
     ], now);
     final monthly = found.fold<int>(0, (a, r) => a + r.monthlyMinor);
     return MoneyScaffold(
-      title: 'Subscriptions & bills',
+      title: 'Bills & SIPs',
       body: ListView(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),

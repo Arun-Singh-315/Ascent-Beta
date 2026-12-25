@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -55,7 +54,6 @@ class MoneyScreen extends ConsumerStatefulWidget {
 
 class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   _LedgerTab _tab = _LedgerTab.all;
-  bool _showAllRows = false;
 
   String _periodLabel(MoneyPeriod p) => switch (p) {
     MoneyPeriod.week => 'This week',
@@ -66,7 +64,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   Future<void> _pickPeriod(MoneyPeriod current) async {
     final choice = await showAscentActionMenu<MoneyPeriod>(
       context: context,
-      title: 'Timeline',
+      title: 'Period',
       actions: const [
         AscentAction(MoneyPeriod.week, 'This week', AppIcons.calendarToday),
         AscentAction(MoneyPeriod.month, 'This month', AppIcons.calendarMonth),
@@ -76,36 +74,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     if (choice == null || choice == current) return;
     AscentHaptics.selectionClick();
     ref.read(moneyPeriodProvider.notifier).set(choice);
-  }
-
-  Future<void> _openMenu() async {
-    final choice = await showAscentActionMenu<String>(
-      context: context,
-      title: 'Money',
-      actions: const [
-        AscentAction('charts', 'Charts & insights', AppIcons.barChart),
-        AscentAction('budgets', 'Budgets & goals', AppIcons.savings),
-        AscentAction('subs', 'Bills & SIPs', AppIcons.repeat),
-        AscentAction('accounts', 'Accounts', AppIcons.accountBalance),
-        AscentAction('sources', 'Automatic (SMS & alerts)', AppIcons.inbox),
-        AscentAction('history', 'Full history', AppIcons.history),
-      ],
-    );
-    if (!mounted || choice == null) return;
-    switch (choice) {
-      case 'charts':
-        pushMoney(context, const MoneyChartsScreen());
-      case 'budgets':
-        pushMoney(context, const BudgetsGoalsScreen());
-      case 'subs':
-        pushMoney(context, const MoneySubscriptionsScreen());
-      case 'accounts':
-        pushMoney(context, const MoneyAccountsScreen());
-      case 'sources':
-        pushMoney(context, const MoneySourcesScreen());
-      case 'history':
-        context.push('/history?module=money');
-    }
   }
 
   Future<void> _quickCategorize(FinanceTransaction tx, String category) async {
@@ -204,23 +172,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
 
     return MoneyScaffold(
       title: 'Money',
-      actions: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: AscentButton.secondary(
-            key: const ValueKey('money_period_picker'),
-            label: '${_periodLabel(period)} ▾',
-            compact: true,
-            onPressed: () => _pickPeriod(period),
-          ),
-        ),
-        AscentButton.icon(
-          key: const ValueKey('money_menu'),
-          icon: AppIcons.moreHoriz,
-          tooltip: 'Money options',
-          onPressed: _openMenu,
-        ),
-      ],
       body: Column(
         children: [
           Expanded(
@@ -234,7 +185,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                 AppSpace.s20,
               ),
               children: [
-                // 1. Obsidian Glass Hero Mini-Screen
+                // 1. Unified Hero Command Card (period filter + core tools inside; ZERO ⋯ menu)
                 _MoneyHeroCard(
                   overview: o,
                   verdictText: verdict == null
@@ -242,7 +193,17 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                       : '${verdict.before}${verdict.change}${verdict.after}',
                   suspiciousTotalMinor: suspiciousTotal,
                   billsDueMinor: billsDueMinor,
+                  billsDueCount: leaving.length,
                   periodLabel: _periodLabel(period),
+                  onPickPeriod: () => _pickPeriod(period),
+                  onOpenBudgets: () =>
+                      pushMoney(context, const BudgetsGoalsScreen()),
+                  onOpenBills: () =>
+                      pushMoney(context, const MoneySubscriptionsScreen()),
+                  onOpenAccounts: () =>
+                      pushMoney(context, const MoneyAccountsScreen()),
+                  onOpenSources: () =>
+                      pushMoney(context, const MoneySourcesScreen()),
                 ),
 
                 // 2. Disputed / Unauthorized Alert Card (when active)
@@ -284,80 +245,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                   ),
                 ],
 
-                const SizedBox(height: AppSpace.s12),
-
-                // 4. 4 Compact Action Tiles (2×2 at narrow/large text, 4-up normally)
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final compactGrid =
-                        constraints.maxWidth < 340 ||
-                        MediaQuery.textScalerOf(context).scale(1) > 1.35;
-                    final limitTile = _ActionTile(
-                      key: const ValueKey('money_tile_limit'),
-                      label: 'Limit',
-                      value: o.budgetMinor == null
-                          ? 'Set'
-                          : money(o.budgetMinor!),
-                      onTap: () =>
-                          pushMoney(context, const BudgetsGoalsScreen()),
-                    );
-                    final billsTile = _ActionTile(
-                      key: const ValueKey('money_tile_bills'),
-                      label: 'Bills',
-                      value: leaving.isEmpty ? 'None' : '${leaving.length}',
-                      onTap: () =>
-                          pushMoney(context, const MoneySubscriptionsScreen()),
-                    );
-                    final accountsTile = _ActionTile(
-                      key: const ValueKey('money_tile_accounts'),
-                      label: 'Accounts',
-                      value: 'View',
-                      onTap: () =>
-                          pushMoney(context, const MoneyAccountsScreen()),
-                    );
-                    final insightsTile = _ActionTile(
-                      key: const ValueKey('money_tile_insights'),
-                      label: 'Insights',
-                      value: 'Charts',
-                      onTap: () =>
-                          pushMoney(context, const MoneyChartsScreen()),
-                    );
-                    if (compactGrid) {
-                      return Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(child: limitTile),
-                              const SizedBox(width: 8),
-                              Expanded(child: billsTile),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(child: accountsTile),
-                              const SizedBox(width: 8),
-                              Expanded(child: insightsTile),
-                            ],
-                          ),
-                        ],
-                      );
-                    }
-                    return Row(
-                      children: [
-                        Expanded(child: limitTile),
-                        const SizedBox(width: 8),
-                        Expanded(child: billsTile),
-                        const SizedBox(width: 8),
-                        Expanded(child: accountsTile),
-                        const SizedBox(width: 8),
-                        Expanded(child: insightsTile),
-                      ],
-                    );
-                  },
-                ),
-
-                // 5. Where it went (top 3 proportional bars + Other / To check)
+                // 4. Where it went (top 3 proportional bars + single Charts & insights entry)
                 if (o.now.byCategory.isNotEmpty) ...[
                   const SizedBox(height: AppSpace.s12),
                   _WhereItWentCard(
@@ -367,12 +255,14 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                       context,
                       MoneyTransactionsScreen(category: cat),
                     ),
+                    onOpenCharts: () =>
+                        pushMoney(context, const MoneyChartsScreen()),
                   ),
                 ],
 
                 const SizedBox(height: AppSpace.s12),
 
-                // 6. Clean 3-way filter: All | Sorted | Unsorted (N)
+                // 5. Clean 3-way filter: Statement | Categories | Uncategorized (N)
                 AscentSegmentedControl<_LedgerTab>(
                   key: const ValueKey('money_ledger_tabs'),
                   selected: _tab,
@@ -381,22 +271,25 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                     setState(() => _tab = next);
                   },
                   segments: [
-                    const AscentSegment(value: _LedgerTab.all, label: 'All'),
+                    const AscentSegment(
+                      value: _LedgerTab.all,
+                      label: 'Statement',
+                    ),
                     const AscentSegment(
                       value: _LedgerTab.sorted,
-                      label: 'Sorted',
+                      label: 'Categories',
                     ),
                     AscentSegment(
                       value: _LedgerTab.unsorted,
                       label: unsortedCount > 0
-                          ? 'Unsorted ($unsortedCount)'
-                          : 'Unsorted',
+                          ? 'To check ($unsortedCount)'
+                          : 'To check',
                     ),
                   ],
                 ),
                 const SizedBox(height: AppSpace.s12),
 
-                // 7. Recent / Sorted / Unsorted glass summary card
+                // 6. Capped (top 5) Statement / Categories / To check card
                 if (txns.isEmpty && reviews.isEmpty && year.isEmpty)
                   AscentCard(
                     padding: const EdgeInsets.all(AppSpace.s16),
@@ -404,7 +297,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                       key: const ValueKey('money_empty'),
                       icon: AppIcons.accountBalanceWallet,
                       title: 'No transactions yet',
-                      actionLabel: 'Add an expense',
+                      actionLabel: 'Add transaction',
                       onAction: () => AddTransactionSheet.show(context),
                     ),
                   )
@@ -413,7 +306,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                     _LedgerTab.all => _buildAllCard(
                       context,
                       visibleCurrent,
-                      leaving,
                       unsortedCount,
                     ),
                     _LedgerTab.sorted => _buildSortedCard(context, o),
@@ -446,7 +338,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                 width: double.infinity,
                 child: AscentButton.primary(
                   key: const ValueKey('money_add'),
-                  label: 'Add payment',
+                  label: 'Add transaction',
                   icon: AppIcons.add,
                   onPressed: () => AddTransactionSheet.show(context),
                 ),
@@ -461,71 +353,22 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   Widget _buildAllCard(
     BuildContext context,
     List<FinanceTransaction> current,
-    List<Leaving> leaving,
     int unsortedCount,
   ) {
     final t = context.tokens;
-    final list = _showAllRows ? current : current.take(20).toList();
-    final repeats = leaving.take(3).toList();
+    // Strict top-5 cap on MoneyScreen: full scrolling lives on Transactions.
+    final list = current.take(5).toList();
 
     return AscentCard(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (repeats.isNotEmpty) ...[
-            Text(
-              'UPCOMING · SIP & BILLS',
-              style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
-            ),
-            const SizedBox(height: 6),
-            for (var i = 0; i < repeats.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: t.separator),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            repeats[i].name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AscentTextStyles.row.copyWith(
-                              color: t.label,
-                            ),
-                          ),
-                          Text(
-                            '${repeats[i].kind == LeaveKind.sip ? 'SIP' : 'Repeat'} · ${DateFormat('d MMM').format(repeats[i].on)}',
-                            style: AscentTextStyles.meta.copyWith(
-                              color: t.labelSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (repeats[i].amountMinor != null)
-                      Text(
-                        money(repeats[i].amountMinor!),
-                        style: AscentTextStyles.tabular(
-                          AscentTextStyles.label,
-                        ).copyWith(color: t.labelSecondary),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 8),
-            Divider(height: 1, color: t.separator),
-            const SizedBox(height: 12),
-          ],
           Row(
             children: [
               Expanded(
                 child: Text(
-                  'RECENT',
+                  'STATEMENT',
                   style: AscentTextStyles.eyebrow.copyWith(
                     color: t.labelSecondary,
                   ),
@@ -541,7 +384,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                       vertical: 2,
                     ),
                     child: Text(
-                      '$unsortedCount to confirm ›',
+                      '$unsortedCount to check ›',
                       style: AscentTextStyles.meta.copyWith(
                         color: t.action,
                         fontWeight: FontWeight.w600,
@@ -577,32 +420,21 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                 },
               ),
             ],
-          if (current.length > 20) ...[
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AscentButton.ghost(
-                label: _showAllRows
-                    ? 'Show less'
-                    : 'View all ${current.length}',
-                compact: true,
-                onPressed: () => setState(() => _showAllRows = !_showAllRows),
-              ),
-            ),
-          ],
           const SizedBox(height: 8),
           Divider(height: 1, color: t.separator),
           InkWell(
-            key: const ValueKey('money_open_charts'),
+            key: const ValueKey('money_open_transactions'),
             borderRadius: BorderRadius.circular(10),
-            onTap: () => pushMoney(context, const MoneyChartsScreen()),
+            onTap: () => pushMoney(context, const MoneyTransactionsScreen()),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
-                      'View charts & insights',
+                      current.length > 5
+                          ? 'View all ${current.length} transactions'
+                          : 'Open full statement',
                       style: AscentTextStyles.label.copyWith(color: t.action),
                     ),
                   ),
@@ -747,7 +579,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
             ),
             if (toSort.isNotEmpty) Divider(height: 1, color: t.separator),
           ],
-          for (var i = 0; i < toSort.length; i++) ...[
+          for (var i = 0; i < (toSort.length > 5 ? 5 : toSort.length); i++) ...[
             if (i > 0) Divider(height: 1, color: t.separator),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
@@ -796,6 +628,32 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
               ),
             ),
           ],
+          if (toSort.length > 5) ...[
+            const SizedBox(height: 6),
+            Divider(height: 1, color: t.separator),
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => pushMoney(context, const MoneySortScreen()),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Categorize all ${toSort.length} transactions',
+                        style: AscentTextStyles.label.copyWith(color: t.action),
+                      ),
+                    ),
+                    Icon(
+                      AppIcons.chevronRight,
+                      size: 18,
+                      color: t.labelTertiary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -808,14 +666,26 @@ class _MoneyHeroCard extends StatelessWidget {
     required this.verdictText,
     required this.suspiciousTotalMinor,
     required this.billsDueMinor,
+    required this.billsDueCount,
     required this.periodLabel,
+    required this.onPickPeriod,
+    required this.onOpenBudgets,
+    required this.onOpenBills,
+    required this.onOpenAccounts,
+    required this.onOpenSources,
   });
 
   final MoneyOverview overview;
   final String? verdictText;
   final int suspiciousTotalMinor;
   final int billsDueMinor;
+  final int billsDueCount;
   final String periodLabel;
+  final VoidCallback onPickPeriod;
+  final VoidCallback onOpenBudgets;
+  final VoidCallback onOpenBills;
+  final VoidCallback onOpenAccounts;
+  final VoidCallback onOpenSources;
 
   @override
   Widget build(BuildContext context) {
@@ -869,21 +739,60 @@ class _MoneyHeroCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'SPENT · ${periodLabel.toUpperCase()}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AscentTextStyles.eyebrow.copyWith(color: muted),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'SPENT',
+                      style: AscentTextStyles.eyebrow.copyWith(color: muted),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '${overview.now.count} ${overview.now.count == 1 ? 'transaction' : 'transactions'}',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: muted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                '${overview.now.count} ${overview.now.count == 1 ? 'entry' : 'entries'}',
-                style: AscentTextStyles.meta.copyWith(color: muted),
+              // Period filter moved INSIDE the hero card from header
+              InkWell(
+                key: const ValueKey('money_period_picker'),
+                borderRadius: BorderRadius.circular(999),
+                onTap: onPickPeriod,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: CalmBluePalette.glassHeaderTileActive,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: rim, width: 1),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        periodLabel,
+                        style: AscentTextStyles.meta.copyWith(
+                          color: ink,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(AppIcons.expandMore, size: 15, color: ink),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -941,10 +850,102 @@ class _MoneyHeroCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          Container(height: 1, color: rim.withValues(alpha: 0.35)),
+          const SizedBox(height: 10),
+          // Core actions promoted directly from eliminated ⋯ menu (ZERO duplicates below!)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _HeroToolChip(
+                key: const ValueKey('money_tile_limit'),
+                icon: AppIcons.savings,
+                label: overview.budgetMinor == null
+                    ? 'Budgets'
+                    : 'Budget ${money(overview.budgetMinor!)}',
+                ink: ink,
+                rim: rim,
+                onTap: onOpenBudgets,
+              ),
+              _HeroToolChip(
+                key: const ValueKey('money_tile_bills'),
+                icon: AppIcons.repeat,
+                label: billsDueCount > 0
+                    ? 'Bills & SIPs ($billsDueCount)'
+                    : 'Bills & SIPs',
+                ink: ink,
+                rim: rim,
+                onTap: onOpenBills,
+              ),
+              _HeroToolChip(
+                key: const ValueKey('money_tile_accounts'),
+                icon: AppIcons.accountBalance,
+                label: 'Accounts',
+                ink: ink,
+                rim: rim,
+                onTap: onOpenAccounts,
+              ),
+              _HeroToolChip(
+                key: const ValueKey('money_tile_sources'),
+                icon: AppIcons.inbox,
+                label: 'Auto-track',
+                ink: ink,
+                rim: rim,
+                onTap: onOpenSources,
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
+}
+
+class _HeroToolChip extends StatelessWidget {
+  const _HeroToolChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.ink,
+    required this.rim,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color ink;
+  final Color rim;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(999),
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: CalmBluePalette.glassHeaderTileIdle,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: rim.withValues(alpha: 0.65), width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: ink),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: AscentTextStyles.meta.copyWith(
+              color: ink,
+              fontSize: 11.8,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _HeroStat extends StatelessWidget {
@@ -1061,71 +1062,18 @@ class _AlertGlassCard extends StatelessWidget {
   }
 }
 
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        decoration: BoxDecoration(
-          color: t.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: t.separator),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AscentTextStyles.meta.copyWith(
-                color: t.labelTertiary,
-                fontSize: 11,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AscentTextStyles.label.copyWith(
-                color: t.label,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _WhereItWentCard extends StatelessWidget {
   const _WhereItWentCard({
     required this.byCategory,
     required this.toCheckMinor,
     required this.onTapCategory,
+    required this.onOpenCharts,
   });
 
   final Map<String, int> byCategory;
   final int toCheckMinor;
   final ValueChanged<String> onTapCategory;
+  final VoidCallback onOpenCharts;
 
   @override
   Widget build(BuildContext context) {
@@ -1142,9 +1090,35 @@ class _WhereItWentCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'WHERE IT WENT',
-            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'WHERE IT WENT',
+                  style: AscentTextStyles.eyebrow.copyWith(
+                    color: t.labelSecondary,
+                  ),
+                ),
+              ),
+              InkWell(
+                key: const ValueKey('money_open_charts'),
+                borderRadius: BorderRadius.circular(8),
+                onTap: onOpenCharts,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    'Charts & insights ›',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.action,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           for (var i = 0; i < top3.length; i++) ...[
