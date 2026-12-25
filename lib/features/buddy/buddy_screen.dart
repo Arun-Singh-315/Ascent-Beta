@@ -917,8 +917,6 @@ class _Hello extends ConsumerWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const BuddyPulseCard(quietWhenEmpty: true),
-        const SizedBox(height: 20),
         const Center(child: BuddyMark(size: 52)),
         const SizedBox(height: 16),
         Text(

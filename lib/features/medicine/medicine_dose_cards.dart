@@ -246,7 +246,9 @@ class _MedicineDoseCardsState extends State<MedicineDoseCards> {
     final now = DateTime.now();
     final slots = _slots(widget.logs);
     final totalCount = widget.logs.length;
-    final takenCount = widget.logs.where((l) => l.isTaken).length;
+    final takenCount = widget.logs
+        .where((l) => resolveDoseStatus(l, now) == DoseStatus.taken)
+        .length;
     final pct = totalCount == 0
         ? 0.0
         : (takenCount / totalCount).clamp(0.0, 1.0);
@@ -479,18 +481,22 @@ class _ExpandedActiveSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final open = logs.where((l) => !l.isTaken).toList();
     final due = dueDoses(logs, now);
-    final isLate = logs.any((l) => doseState(l, now) == DoseState.late);
-    final badge = isLate
-        ? 'Late'
-        : due.isNotEmpty
-        ? 'Due now'
+    final statuses = [for (final l in logs) resolveDoseStatus(l, now)];
+    final hasMissed = statuses.any((s) => s == DoseStatus.missed);
+    final firstDue = logs
+        .where((l) => resolveDoseStatus(l, now) == DoseStatus.due)
+        .firstOrNull;
+    final winLeft = firstDue != null ? doseWindowLeft(firstDue, now) : null;
+    final badge = due.isNotEmpty
+        ? (winLeft != null ? 'Due · $winLeft' : 'Due now')
+        : hasMissed
+        ? 'Missed'
         : doseIn(slot, now);
-    final badgeColor = isLate
-        ? t.warning
-        : due.isNotEmpty
+    final badgeColor = due.isNotEmpty
         ? t.action
+        : hasMissed
+        ? t.danger
         : t.labelSecondary;
     final notes = {
       for (final l in logs) byId[l.medicineId]?.instructions.trim() ?? '',
@@ -520,7 +526,9 @@ class _ExpandedActiveSlot extends StatelessWidget {
                         Text(
                           '$part · ${_clock(slot)}',
                           style: AscentTextStyles.cardTitle.copyWith(
-                            color: t.label,
+                            color: hasMissed && due.isEmpty
+                                ? t.danger
+                                : t.label,
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
@@ -546,31 +554,54 @@ class _ExpandedActiveSlot extends StatelessWidget {
                       ],
                     ),
                   ),
-                  InkWell(
-                    key: ValueKey('medicine_moment_take_$slot'),
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () => onTakeAll(due.isNotEmpty ? due : open),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 7,
+                  if (due.isNotEmpty)
+                    InkWell(
+                      key: ValueKey('medicine_moment_take_$slot'),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => onTakeAll(due),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: t.action,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          due.length > 1 ? 'Take all' : 'Take',
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.onAction,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: due.isNotEmpty ? t.action : Colors.transparent,
-                        borderRadius: BorderRadius.circular(999),
-                        border: due.isNotEmpty
-                            ? null
-                            : Border.all(color: t.separator),
-                      ),
-                      child: Text(
-                        open.length > 1 ? 'Take all' : 'Take',
-                        style: AscentTextStyles.meta.copyWith(
-                          color: due.isNotEmpty ? t.onAction : t.label,
-                          fontWeight: FontWeight.w600,
+                    )
+                  else if (hasMissed)
+                    InkWell(
+                      key: ValueKey('medicine_moment_take_$slot'),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: onOpen,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: t.danger.withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: Text(
+                          'Update',
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.danger,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -579,48 +610,116 @@ class _ExpandedActiveSlot extends StatelessWidget {
           for (final (i, l) in logs.indexed)
             if (byId[l.medicineId] case final m?) ...[
               if (i > 0) Divider(height: 1, indent: 16, color: t.separator),
-              InkWell(
-                onTap: () => onToggle(l),
-                onLongPress: () => onMenu(l, m),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 11,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          m.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.row.copyWith(
-                            color: l.isTaken ? t.labelSecondary : t.label,
-                            fontWeight: FontWeight.w500,
-                            decoration: l.isTaken
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
-                        ),
+              Builder(
+                builder: (context) {
+                  final st = resolveDoseStatus(l, now);
+                  final isTaken = st == DoseStatus.taken;
+                  final isMissed = st == DoseStatus.missed;
+                  final isSkipped = st == DoseStatus.skipped;
+                  final isUpcoming = st == DoseStatus.upcoming;
+                  final crossed = isTaken || isMissed || isSkipped;
+                  final nameColor = isMissed
+                      ? t.danger
+                      : isTaken
+                      ? t.label
+                      : isSkipped
+                      ? t.labelTertiary
+                      : t.label;
+                  final strikeColor = isMissed
+                      ? t.danger
+                      : isTaken
+                      ? t.label
+                      : t.labelTertiary;
+                  return InkWell(
+                    onTap: () {
+                      if (isUpcoming) {
+                        AscentSnackBar.show(
+                          context,
+                          message:
+                              'Scheduled for ${_clock(slot)}. You can take it then.',
+                        );
+                        return;
+                      }
+                      onMenu(l, m);
+                    },
+                    onLongPress: () => onMenu(l, m),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 11,
                       ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Text(
-                          m.dosage,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: AscentTextStyles.meta.copyWith(
-                            color: l.isTaken
-                                ? t.labelTertiary
-                                : t.labelSecondary,
-                            fontWeight: FontWeight.w600,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              m.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.row.copyWith(
+                                color: nameColor,
+                                fontWeight: FontWeight.w500,
+                                decoration: crossed
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                                decorationColor: crossed ? strikeColor : null,
+                                decorationThickness: crossed ? 1.8 : null,
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 10),
+                          if (isMissed) ...[
+                            Text(
+                              'Missed',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: t.danger,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ] else if (isSkipped) ...[
+                            Text(
+                              'Skipped',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: t.labelTertiary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ] else if (isTaken) ...[
+                            Icon(
+                              AppIcons.check,
+                              size: 14,
+                              color: t.label,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(
+                              m.dosage,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: isMissed
+                                    ? t.danger.withValues(alpha: 0.85)
+                                    : isTaken
+                                    ? t.labelSecondary
+                                    : t.labelSecondary,
+                                fontWeight: FontWeight.w600,
+                                decoration: crossed
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                                decorationColor: crossed ? strikeColor : null,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               ),
             ],
           if (foodNote != null) ...[

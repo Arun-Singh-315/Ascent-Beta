@@ -163,19 +163,6 @@ List<BuddyNudge> nudgesFor(BuddyPulse p, {int max = 3}) {
       ),
     );
   }
-  final doses = p.dosesWaiting;
-  if (doses.isNotEmpty) {
-    out.add(
-      BuddyNudge(
-        NudgeKind.dose,
-        doses.length == 1
-            ? '${doses.single.name} is waiting'
-            : '${_n(doses.length, 'dose', 'doses')} are waiting',
-        'Due at ${_time(doses.first.at)}.',
-        action: 'Open',
-      ),
-    );
-  }
   final late = p.late;
   if (late.isNotEmpty) {
     out.add(

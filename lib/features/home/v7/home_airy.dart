@@ -19,6 +19,7 @@ import '../../../core/travel/travel_providers.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_icon.dart';
+import '../../medicine/medicine_today.dart';
 import '../../travel/journey/trip_at_hand.dart';
 import '../model/home_day_provider.dart';
 import '../widgets/home_now_card.dart';
@@ -133,7 +134,10 @@ class HomeAppRow extends ConsumerWidget {
     final medLogs =
         ref.watch(todayMedicineLogsStreamProvider).value ??
         const <MedicineLog>[];
-    final medCount = medLogs.where((l) => !l.isTaken).length;
+    final now = DateTime.now();
+    // Only badge doses that are actively due right now (0–30 min window),
+    // never future scheduled or missed doses.
+    final medCount = dueDoses(medLogs, now).length;
     final waterMl = ref.watch(todayWaterMlStreamProvider).value ?? 0;
     final waterGoal = ref.watch(dailyWaterGoalStreamProvider).value ?? 2000;
     final waterGlassesLeft = waterGoal > waterMl
@@ -141,7 +145,6 @@ class HomeAppRow extends ConsumerWidget {
         : 0;
     final recentThoughts =
         ref.watch(_homeShortcutThoughtsProvider).value ?? const <Thought>[];
-    final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final mindCount = recentThoughts
         .where(

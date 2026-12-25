@@ -16,6 +16,7 @@ import '../../core/occurrences/occurrence.dart' as occ;
 import '../../core/providers/database_provider.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
@@ -28,6 +29,7 @@ import '../../shared/widgets/skeleton_shimmer.dart';
 import '../../shared/widgets/undo_snackbar.dart';
 import 'care_forms.dart';
 import 'medicine_form_screen.dart';
+import 'medicine_today.dart';
 import 'medicine_summary_screen.dart';
 
 Future<void> openMedicine(BuildContext context, int id) => Navigator.of(
@@ -445,26 +447,76 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
     );
   }
 
+  Future<void> _editPastDose(MedicineLog l) async {
+    final st = resolveDoseStatus(l, DateTime.now());
+    final choice = await showAscentActionMenu<String>(
+      context: context,
+      title:
+          '${DateFormat('EEE d MMM').format(DateTime.parse(l.dateStr))}, ${MedicineService.formatTimeSlot(l.timeSlot).toLowerCase()}',
+      actions: [
+        if (st != DoseStatus.taken)
+          const AscentAction('taken', 'Mark as taken', AppIcons.check),
+        if (st != DoseStatus.missed && st != DoseStatus.upcoming)
+          const AscentAction('missed', 'Mark as missed', AppIcons.undo),
+        if (st != DoseStatus.skipped)
+          const AscentAction('skipped', 'Mark as skipped', AppIcons.skipNext),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    final service = ref.read(medicineServiceProvider);
+    if (choice == 'taken') {
+      await service.toggleDose(l.id, true);
+    } else if (choice == 'missed') {
+      await service.toggleDose(l.id, false);
+    } else if (choice == 'skipped') {
+      await service.skipDose(l.id, reason: 'Skipped by user');
+    }
+    if (mounted) {
+      AscentSnackBar.show(context, message: 'Dose status updated.');
+    }
+  }
+
   Widget _dose(MedicineLog l) {
     final t = context.tokens;
-    final said = l.skipReason != null
+    final st = resolveDoseStatus(l, DateTime.now());
+    final isMissed = st == DoseStatus.missed;
+    final isTaken = st == DoseStatus.taken;
+    final isSkipped = st == DoseStatus.skipped;
+    final said = isSkipped
         ? 'Skipped'
-        : !l.isTaken
-        ? 'Not marked'
+        : isMissed
+        ? 'Missed'
+        : !isTaken
+        ? 'Upcoming'
         : l.takenAt == null
         ? 'Taken'
         : 'Taken ${DateFormat('h:mm a').format(l.takenAt!).toLowerCase()}';
+    final strikeColor = isMissed
+        ? t.danger
+        : isTaken
+        ? t.label
+        : t.labelTertiary;
     return GroupedRow(
       key: ValueKey('medicine_past_${l.id}'),
+      onTap: () => _editPastDose(l),
       title:
           '${DateFormat('EEE d MMM').format(DateTime.parse(l.dateStr))}, ${MedicineService.formatTimeSlot(l.timeSlot).toLowerCase()}',
-      subtitle: l.skipReason,
+      subtitle: l.skipReason ?? (isMissed ? 'Tap to update status' : null),
       trailing: Text(
         said,
         style: AscentTextStyles.meta.copyWith(
-          color: l.isTaken && l.skipReason == null
-              ? t.success
+          color: isMissed
+              ? t.danger
+              : isTaken
+              ? t.label
               : t.labelSecondary,
+          fontWeight: isMissed || isTaken ? FontWeight.w600 : FontWeight.w500,
+          decoration: (isMissed || isTaken || isSkipped)
+              ? TextDecoration.lineThrough
+              : null,
+          decorationColor: (isMissed || isTaken || isSkipped)
+              ? strikeColor
+              : null,
         ),
       ),
     );

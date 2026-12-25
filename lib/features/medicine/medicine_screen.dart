@@ -1,5 +1,4 @@
 import '../../core/services/haptics.dart';
-import 'missed_doses.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
 import 'care_forms.dart';
 import 'care_plans_view.dart';
@@ -140,15 +139,13 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
     }
   }
 
-  /// Takes every due or late dose in [logs] at once (a whole course, like
-  /// four medicines for one illness), with one Undo.
+  /// Takes every currently-due dose (within the 30-min real-time window) at
+  /// once. Missed (>30 min) and future doses are never auto-taken in bulk.
   Future<void> _takeAll(List<MedicineLog> logs) async {
     final now = DateTime.now();
     final due = [
       for (final l in logs)
-        if (doseState(l, now) == DoseState.due ||
-            doseState(l, now) == DoseState.late)
-          l,
+        if (resolveDoseStatus(l, now) == DoseStatus.due) l,
     ];
     if (due.isEmpty) return;
     AscentHaptics.lightImpact();
@@ -279,30 +276,63 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
   }
 
   Future<void> _doseMenu(MedicineLog log, Medicine medicine) async {
-    final state = doseState(log, DateTime.now());
-    final open = state == DoseState.due || state == DoseState.late;
+    final now = DateTime.now();
+    final status = resolveDoseStatus(log, now);
+    final isPastCutoff = status == DoseStatus.missed;
     final choice = await showAscentActionMenu<String>(
       context: context,
       title: '${medicine.name} · ${medicine.dosage}',
       actions: [
-        if (log.isTaken)
-          const AscentAction('toggle', 'Mark not taken', AppIcons.undo)
-        else if (open)
-          const AscentAction('toggle', 'Take now', AppIcons.check),
-        if (open) ...const [
-          AscentAction('snooze', 'Snooze 30 minutes', AppIcons.snooze),
+        if (status == DoseStatus.taken) ...const [
+          AscentAction('unmark', 'Mark missed / not taken', AppIcons.undo),
+          AscentAction('skip', 'Change to skipped', AppIcons.skipNext),
+        ] else if (status == DoseStatus.skipped) ...const [
+          AscentAction('take', 'Actually took it (mark taken)', AppIcons.check),
+          AscentAction('unmark', 'Mark missed / not taken', AppIcons.undo),
+        ] else if (isPastCutoff) ...const [
+          AscentAction(
+            'take',
+            'Forgot to mark — mark taken',
+            AppIcons.check,
+          ),
+          AscentAction('skip', 'Mark as skipped', AppIcons.skipNext),
+        ] else if (status == DoseStatus.due) ...const [
+          AscentAction('take', 'Take now', AppIcons.check),
+          AscentAction('snooze', 'Snooze 10 minutes', AppIcons.snooze),
           AscentAction('skip', 'Skip this dose', AppIcons.skipNext),
         ],
         const AscentAction('open', 'Medicine details', AppIcons.medication),
       ],
     );
     if (!mounted) return;
-    if (choice == 'toggle') {
-      await _toggleDose(log);
+    final service = ref.read(medicineServiceProvider);
+    if (choice == 'take') {
+      await service.toggleDose(log.id, true);
+      ref.invalidate(buddyPulseProvider);
+      if (mounted) {
+        showUndoSnackbar(
+          context,
+          message: isPastCutoff ? 'Updated to taken' : 'Dose taken',
+          onUndo: () async {
+            if (status == DoseStatus.skipped) {
+              await service.skipDose(log.id, reason: log.skipReason ?? 'Skipped');
+            } else {
+              await service.toggleDose(log.id, false);
+            }
+            if (mounted) ref.invalidate(buddyPulseProvider);
+          },
+        );
+      }
+    } else if (choice == 'unmark') {
+      await service.toggleDose(log.id, false);
+      ref.invalidate(buddyPulseProvider);
+      if (mounted) {
+        AscentSnackBar.show(context, message: 'Dose marked not taken');
+      }
     } else if (choice == 'open') {
       openMedicine(context, medicine.id);
     } else if (choice == 'snooze') {
-      await _snoozeDose(log, const Duration(minutes: 30));
+      await _snoozeDose(log, const Duration(minutes: 10));
     } else if (choice == 'skip') {
       await _skipDose(log, medicine);
     }
@@ -702,9 +732,6 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
                               onAction: () => setState(() => _view = 1),
                             ),
                           MedicineHeadsUp(medicines: medicines),
-                          const MissedDosesRow(
-                            padding: EdgeInsets.only(bottom: 12),
-                          ),
                           if (logs.isNotEmpty)
                             MedicineDoseCards(
                               logs: logs,
