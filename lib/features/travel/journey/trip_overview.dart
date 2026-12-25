@@ -13,7 +13,6 @@ import '../../../core/travel/travel_service.dart';
 import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_facts.dart';
 import '../../../core/travel/trip_follow.dart';
-import '../../../core/travel/trip_join.dart';
 import '../../../core/travel/trip_plan_service.dart';
 import '../../../core/travel/trip_ready.dart';
 import '../../../shared/icons/app_icons.dart';
@@ -43,41 +42,6 @@ IconData _stepIcon(TripStep s) => switch (s) {
   TripStep.live => AppIcons.flag,
   TripStep.report => AppIcons.star,
 };
-
-/// How far along the trip is, as seven short bars over its photo.
-class JourneyBars extends StatelessWidget {
-  const JourneyBars(this.journey, {super.key});
-  final TripJourney journey;
-
-  @override
-  Widget build(BuildContext context) {
-    final done = journey.steps.where((s) => s.state == StepMark.done).length;
-    return Semantics(
-      label: '$done of ${journey.steps.length} steps done',
-      child: Row(
-        children: [
-          for (final (i, s) in journey.steps.indexed) ...[
-            if (i > 0) const SizedBox(width: 5),
-            Expanded(
-              child: Container(
-                height: 5,
-                decoration: BoxDecoration(
-                  color: switch (s.state) {
-                    StepMark.done => TravelPalette.onPhoto,
-                    StepMark.now => TravelPalette.light.honey,
-                    StepMark.later => TravelPalette.dark.clay,
-                    StepMark.ahead => TravelPalette.glassEdge,
-                  },
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
 
 // ── What's next ───────────────────────────────────────────────────────────
 
@@ -484,31 +448,6 @@ class TripPath extends ConsumerWidget {
   ]);
 }
 
-/// The same road before there is a trip: what will happen, in order.
-class HowTripsGo extends StatelessWidget {
-  const HowTripsGo({super.key});
-
-  @override
-  Widget build(BuildContext context) => _Road([
-    for (final (s, line) in const [
-      (TripStep.where, 'Type a place. I find the weather, the way and photos'),
-      (TripStep.way, 'Booked already, to book, or no ticket needed'),
-      (TripStep.stay, 'The same three for your room'),
-      (TripStep.see, 'The best places, put in order day by day'),
-      (TripStep.ready, 'A checklist that writes itself, with reminders'),
-      (TripStep.live, 'What’s now, what’s next and shared bills'),
-      (TripStep.report, 'What you saw, spent and who owes whom'),
-    ])
-      (
-        step: s,
-        state: s == TripStep.where ? StepMark.now : StepMark.ahead,
-        lines: [line],
-        tag: null,
-        onTap: s == TripStep.where ? () => context.open('/travel/plan') : null,
-      ),
-  ]);
-}
-
 class _Road extends StatelessWidget {
   const _Road(this.steps);
   final List<
@@ -855,84 +794,6 @@ class TripMoneyRow extends StatelessWidget {
       ].join(' · '),
       end: const TravelArrow(),
       onTap: onTap ?? () => context.open('/travel/trip?id=${t.id}&tab=money'),
-    );
-  }
-}
-
-/// Another trip on the same days, or right before or after this one.
-class TripNeighbourNote extends ConsumerWidget {
-  const TripNeighbourNote(
-    this.trip,
-    this.near, {
-    super.key,
-    required this.onTap,
-  });
-  final TripView trip;
-  final TripNeighbour near;
-  final VoidCallback onTap;
-
-  Future<void> _join(BuildContext context, WidgetRef ref) async {
-    AscentHaptics.mediumImpact();
-    final follow = ref.read(tripFollowProvider);
-    if (follow.tripId == trip.id || follow.tripId == near.trip.id) {
-      await ref.read(tripFollowProvider.notifier).stop();
-    }
-    try {
-      final r = await ref.read(tripJoinProvider).join(trip.id, near.trip.id);
-      if (!context.mounted) return;
-      final router = GoRouter.of(context);
-      AscentSnackBar.undo(
-        context,
-        message: 'Now one trip: ${r.name}',
-        onUndo: () async {
-          router.go('/travel');
-          await r.undo();
-        },
-      );
-      router.go('/travel');
-      router.open('/travel/plan/guide?id=${r.id}&all=1');
-    } on ArgumentError catch (e) {
-      if (context.mounted) {
-        AscentSnackBar.error(context, message: '${e.message}');
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final clash = near.title.endsWith('same days');
-    final tone = clash ? TravelTone.clay : TravelTone.sky;
-    return TravelNote(
-      key: const ValueKey('trip_neighbour'),
-      tone: tone,
-      onTap: onTap,
-      child: Row(
-        children: [
-          Icon(
-            clash ? AppIcons.calendarMonth : AppIcons.link,
-            size: 22,
-            color: tone.of(context).$2,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(near.title, style: travelStrong(context)),
-                Text(near.sub, style: travelSmall(context)),
-                const SizedBox(height: 10),
-                TravelChip(
-                  'Make them one trip',
-                  key: const ValueKey('trip_join'),
-                  onTap: () => _join(context, ref),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          const TravelArrow(),
-        ],
-      ),
     );
   }
 }

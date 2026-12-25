@@ -1,9 +1,6 @@
-import '../../../core/services/haptics.dart';
-import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:flutter/material.dart';
 import '../../../app/theme/color_tokens.dart';
 import '../../../app/theme/home_design.dart';
-import '../../../app/theme/shared_control_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 
 class HomeSectionHeading extends StatelessWidget {
@@ -128,67 +125,3 @@ class HomeSectionHeading extends StatelessWidget {
   }
 }
 
-/// Circular glass launcher button (→) used across all Home section headers
-/// for opening their respective full screens (Things, Mindspace, Plans, Commitments).
-class HomeSectionArrowButton extends StatelessWidget {
-  const HomeSectionArrowButton({
-    super.key,
-    required this.onTap,
-    this.tooltip = 'Open',
-    this.color,
-    this.framed = true,
-    this.diagonal = false,
-  });
-
-  final VoidCallback onTap;
-  final String tooltip;
-  final Color? color;
-  final bool framed, diagonal;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final arrowColor =
-        color ??
-        (dark
-            ? SharedControlColors.actionBlueDark
-            : SharedControlColors.actionBlue);
-
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        shape: const CircleBorder(),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () {
-            AscentHaptics.selectionClick();
-            onTap();
-          },
-          child: Container(
-            width: 48,
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: framed
-                  ? HomeDesign.of(context).canvas
-                  : Colors.transparent,
-              border: framed
-                  ? Border.all(
-                      color: arrowColor.withValues(alpha: dark ? 0.5 : 0.4),
-                      width: 1.1,
-                    )
-                  : null,
-            ),
-            child: Icon(
-              diagonal ? AppIcons.northEast : AppIcons.arrowForward,
-              size: 20,
-              color: arrowColor,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

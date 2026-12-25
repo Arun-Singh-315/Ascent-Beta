@@ -1,4 +1,3 @@
-import 'package:ascent/shared/icons/app_icons.dart';
 import 'package:ascent/app/theme/surface_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -97,76 +96,6 @@ class FeatureGuideHost extends StatefulWidget {
 class _FeatureGuideHostState extends State<FeatureGuideHost> {
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-/// Ambient inline hint displayed in empty states showing key feature tips
-/// without interrupting or modal popups.
-class FeatureEmptyStateHint extends StatelessWidget {
-  const FeatureEmptyStateHint({super.key, required this.feature, this.title});
-
-  final String feature;
-  final String? title;
-
-  @override
-  Widget build(BuildContext context) {
-    final guide = guideFor(feature);
-    if (guide == null) return const SizedBox.shrink();
-
-    final g = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFE2E8F0)
-        : const Color(0xFF1E293B);
-    final muted = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF94A3B8)
-        : const Color(0xFF64748B);
-    final border = Theme.of(context).brightness == Brightness.dark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.black.withValues(alpha: 0.08);
-    final tips = guide.split('\n');
-
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? Colors.white.withValues(alpha: 0.04)
-            : Colors.black.withValues(alpha: 0.02),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              const Icon(AppIcons.lightbulbOutline, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title ?? 'Tips for $feature',
-                  style: TextStyle(
-                    color: g,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ...tips.map((tip) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                tip,
-                style: TextStyle(color: muted, fontSize: 12, height: 1.35),
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
 }
 
 final _tour = <(String, String, String)>[

@@ -11,15 +11,17 @@ import '../../app/theme/glass_theme.dart';
 Color travelTint(BuildContext context) =>
     BrandPalette.pillarTint('travel', dark: context.glass.isDark);
 
+final _inrFormat = NumberFormat.currency(
+  locale: 'en_IN',
+  symbol: '₹',
+  decimalDigits: 0,
+);
+
 /// "₹1,250", whole rupees (shares like ₹3,483.34 read as ₹3,483); "–"
 /// for nothing.
 String rupees(double? v) {
   if (v == null || v.abs() < 0.5) return '–';
-  return NumberFormat.currency(
-    locale: 'en_IN',
-    symbol: '₹',
-    decimalDigits: 0,
-  ).format(v.round());
+  return _inrFormat.format(v.round());
 }
 
 IconData visitIcon(String? kind) => switch (kind) {

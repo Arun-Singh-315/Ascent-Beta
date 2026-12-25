@@ -6,6 +6,12 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **25 Dec (Pass 8) — Dead code, obsolete docs, unused font weights & dependency cleanup.**
+  - Deleted 6 completely unreferenced Dart files (incl. old 601-line `TripChannelFlow` in `lib/features/travel/journey/readiness_bar.dart`), trimmed 24 dead classes across active theme/shared/travel/money/hydration/home files + 19 unused imports, and cached `NumberFormat` inside `rupees()` (`travel_ui.dart`).
+  - Removed obsolete direct dependency `sqlite3_flutter_libs: ^0.6.0+eol` and pinned `sqlite3: ^3.5.2` in `pubspec.yaml`.
+  - Removed 390 KB of unused font weights (`SourceSerif4-Medium.ttf`, `SourceSerif4-ExtraBold.ttf`).
+  - Removed stale temporary docs, old handoffs, superseded audits, and orphaned PNGs (`docs/IOS_MONOCHROME_HOME_CALENDAR_HANDOFF.md`, `MIND_SPACE_IMPLEMENTATION.md`, `PLANS_DESIGN.md`, `ROUTINES_AND_PLAN_UX_SPEC.md`, `docs/plans/`, `docs/reviews/`, `docs/renovation/`, `docs/perf/`); rewrote `docs/README.md` with zero broken links.
+
 - **25 Dec (Pass 7) — Deep Vault ↔ Travel documents integration (zero re-upload, PIN/biometric safe).**
   - Added `lib/core/travel/travel_vault_bridge.dart` (`matchingVaultItems`, `extractPassportExpiryFromVault`, `ensureVaultAccess`, `openLinkedVaultItem`, `pickAndLinkFromVault`) matching non-secret Vault `title`/`category` hints for Passport, Visa, Aadhaar/PAN/ID, DL, IDP, Insurance, Vaccination, Forex/eSIM, Permits, and custom docs.
   - Added `vaultDocLinks: Map<String, int>` to `TripItinerary` (counted in `readiness()`). Picking a Vault item links it securely, copies any attached PDF/photo scans offline into `BookingFileTable` (SHA-256 deduplicated, backup-safe), and auto-fills `passportExpiry` from decrypted Passport fields when present (triggering the 6-month rule check immediately).
