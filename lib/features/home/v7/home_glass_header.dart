@@ -12,6 +12,8 @@ import '../../../core/actions/open_apps.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/features/feature_registry.dart';
 import '../../../core/media/media_history.dart';
+import '../../../core/promises/promise_meta.dart';
+import '../../../core/promises/promise_providers.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
@@ -202,6 +204,16 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
 
     final recentMedia = ref.watch(recentMediaProvider).value ?? const [];
     final mediaNow = continueItem(recentMedia, now);
+
+    final activePromises =
+        ref.watch(activePromisesProvider).value ?? const [];
+    final firstPromise = activePromises.firstOrNull;
+    final promiseCodeWord = firstPromise == null
+        ? null
+        : safePromiseLabel(
+            firstPromise,
+            ref.watch(promiseMetaProvider(firstPromise.id)),
+          );
 
     final hasOverview = hasThings || hasCare || hasMoney;
     final summaryParts = <String>[
@@ -423,8 +435,10 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                             rimColor: rimColor,
                             summaryLine: summaryParts.join('  ·  '),
                             nextTitle: nextTask?.title,
+                            promiseCodeWord: promiseCodeWord,
                             hasCare: hasCare,
                             onOpenThings: () => context.open(AscentTabs.things),
+                            onOpenPromise: () => context.open('/promises'),
                             onAddWater: _addWater,
                             onOpenNext: nextTask == null
                                 ? () => context.open(AscentTabs.things)
@@ -664,8 +678,10 @@ class _MergedTodayCard extends StatelessWidget {
     required this.rimColor,
     required this.summaryLine,
     required this.nextTitle,
+    this.promiseCodeWord,
     required this.hasCare,
     required this.onOpenThings,
+    required this.onOpenPromise,
     required this.onAddWater,
     required this.onOpenNext,
   });
@@ -673,8 +689,10 @@ class _MergedTodayCard extends StatelessWidget {
   final Color rimColor;
   final String summaryLine;
   final String? nextTitle;
+  final String? promiseCodeWord;
   final bool hasCare;
   final VoidCallback onOpenThings;
+  final VoidCallback onOpenPromise;
   final VoidCallback onAddWater;
   final VoidCallback onOpenNext;
 
@@ -736,6 +754,29 @@ class _MergedTodayCard extends StatelessWidget {
                       height: 1.32,
                     ),
                   ),
+                  if (promiseCodeWord != null &&
+                      promiseCodeWord!.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    InkWell(
+                      key: const ValueKey('home_promise_code_word'),
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: onOpenPromise,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 1),
+                        child: Text(
+                          '◈  $promiseCodeWord',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: soft,
+                            fontSize: 11.8,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

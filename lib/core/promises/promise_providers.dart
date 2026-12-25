@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../notifications/notification_service.dart';
 import '../providers/database_provider.dart';
+import 'promise_meta.dart';
 import 'promise_service.dart';
 
 /// Daily promise nudges as device notifications (they open /promises).
@@ -31,12 +32,14 @@ final promiseNudgerProvider = Provider<PromiseNudger?>(
   (ref) => const DevicePromiseNudger(),
 );
 
-final promiseServiceProvider = Provider<PromiseService>(
-  (ref) => PromiseService(
+final promiseServiceProvider = Provider<PromiseService>((ref) {
+  final metaStore = ref.watch(promiseMetaStoreProvider);
+  return PromiseService(
     ref.watch(databaseProvider),
     nudger: ref.watch(promiseNudgerProvider),
-  ),
-);
+    safeTitleOf: (view) => metaStore.read(view.id).safeLabel(view.title),
+  );
+});
 
 /// Every promise (active, done and released), oldest first.
 final promisesProvider = StreamProvider.autoDispose<List<PromiseView>>(

@@ -5,7 +5,7 @@ import '../../../shared/widgets/ascent_throwable.dart';
 import '../../../core/utils/rich_note_sanitizer.dart';
 import '../../../shared/widgets/ascent_dismissible.dart';
 import '../../../core/services/haptics.dart';
-import '../../promises/promise_sheet.dart';
+import '../../promises/promise_composer_screen.dart';
 import '../../../shared/utils/thought_format.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/shared/icons/app_icons.dart';
@@ -812,7 +812,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
           );
         }
       case 'promise':
-        await showPromiseSheet(
+        await showPromiseComposer(
           context,
           initial: ThoughtFormat.plain(
             displayContent(t.content),

@@ -6,6 +6,12 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **25 Dec (Pass 9) — Fresh personal Promises redesign (replaced old ring/chip Promise UI completely).**
+  - Deleted all 7 old Promise UI files (`home_promise_v7.dart`, `promise_sheet.dart`, `promise_check_in.dart`, `promise_copy.dart`, `promise_calendar.dart`, `promise_guide.dart`, `promise_hero.dart`); kept Drift `promise_tables.dart` untouched.
+  - Added `PromiseMeta` (`lib/core/promises/promise_meta.dart`): `codeWord` alias (shown on Home first card, notifications & encouragement popup), `isLocked` (hides real promise behind biometrics / Vault PIN), `encouragementEnabled`, `mergedFrom`, and `nightNotes` (zero Drift migrations, carried by `BackupService`).
+  - Added `PromiseComposerScreen` (raw spacious bordered editorial serif canvas + collapsible `Customize & privacy` with real `From → To` calendar or `Ongoing`, code word, lock toggle, night review time, encouragement toggle, optional `why`; zero starter chips), `PromiseMergeScreen` + `PromiseService.mergePromises` (merges 2–3 promises atomically, sorted earliest start to latest end, `kept` wins per day, soft-deletes old rows), `PromiseNightReviewScreen` (quiet evening check-in + private reflection note), and `maybeShowPromiseEncouragementPopup` (blurred full-screen freeze + centered encouraging popup on occasional app opens, 6h cooldown, code word only).
+  - Updated `HomeGlassHeader` first card (`_MergedTodayCard`) with whisper-quiet `◈ <codeWord>` link to `/promises` and removed old Home Promise carousel; updated `PromiseService.syncNudge` to use `safeTitleOf` so secret promises never leak onto lock-screen notifications.
+
 - **25 Dec (Pass 8) — Dead code, obsolete docs, unused font weights & dependency cleanup.**
   - Deleted 6 completely unreferenced Dart files (incl. old 601-line `TripChannelFlow` in `lib/features/travel/journey/readiness_bar.dart`), trimmed 24 dead classes across active theme/shared/travel/money/hydration/home files + 19 unused imports, and cached `NumberFormat` inside `rupees()` (`travel_ui.dart`).
   - Removed obsolete direct dependency `sqlite3_flutter_libs: ^0.6.0+eol` and pinned `sqlite3: ^3.5.2` in `pubspec.yaml`.

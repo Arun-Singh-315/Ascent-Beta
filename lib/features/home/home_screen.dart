@@ -35,7 +35,7 @@ import 'v7/home_airy.dart';
 import 'v7/home_glass_header.dart';
 import 'v7/home_header_v7.dart';
 import 'v7/home_life_v7.dart';
-import 'v7/home_promise_v7.dart';
+import '../promises/promise_encouragement_overlay.dart';
 import 'v7/home_things_v7.dart';
 import 'v7/home_thoughts_v7.dart';
 import 'v7/home_buddy_v7.dart';
@@ -231,7 +231,11 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
       _welcomeBackDays = daysAway;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _heavierModulesReady = true);
+      if (!mounted) return;
+      setState(() => _heavierModulesReady = true);
+      Future<void>.delayed(const Duration(milliseconds: 900), () {
+        if (mounted) maybeShowPromiseEncouragementPopup(context, ref);
+      });
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Home never opens pop-ups on entry (docs/PRODUCT.md §1): no daily welcome,
@@ -528,7 +532,9 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
           children: [HomeLifeSection(), HomeContinueRow()],
         ),
       ),
-      'promises' => entrance(const HomePromiseSection()),
+      // Promises now live quietly as a code word inside Home's first card +
+      // their dedicated personal screen (/promises) with zero Home clutter.
+      'promises' => null,
       'travel' => entrance(const HomeTravelCard()),
       'checkin'
           when _heavierModulesReady && ref.watch(localHourProvider) >= 17 =>
