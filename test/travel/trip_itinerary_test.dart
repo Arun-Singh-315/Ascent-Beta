@@ -183,5 +183,107 @@ void main() {
       expect(legacy.stops, ['Delhi', 'Rishikesh', 'Delhi']);
       expect(legacy.roundTrip, isTrue);
     });
+
+    test('matches Indian station codes & international airport codes safely', () {
+      expect(placeMatchesCity('BPL', 'Bhopal'), isTrue);
+      expect(placeMatchesCity('RKMP', 'Bhopal'), isTrue);
+      expect(placeMatchesCity('NDLS', 'Delhi'), isTrue);
+      expect(placeMatchesCity('DEL - IGI Airport', 'Delhi'), isTrue);
+      expect(placeMatchesCity('YNRK', 'Rishikesh'), isTrue);
+      expect(placeMatchesCity('DXB', 'Dubai'), isTrue);
+      expect(placeMatchesCity('HND', 'Tokyo'), isTrue);
+      expect(placeMatchesCity('NRT', 'Tokyo'), isTrue);
+      expect(placeMatchesCity('LHR', 'London'), isTrue);
+      expect(placeMatchesCity('CDG', 'Paris'), isTrue);
+      // Must NOT false-match substring "del" inside "model".
+      expect(placeMatchesCity('Model Town', 'Delhi'), isFalse);
+
+      final codeLeg = _booking(
+        id: 'c1',
+        kind: 'train',
+        title: 'Vande Bharat',
+        fromPlace: 'RKMP',
+        toPlace: 'NDLS',
+        startAt: DateTime(2026, 12, 10, 6),
+      );
+      final codeLeg2 = _booking(
+        id: 'c2',
+        kind: 'train',
+        title: 'Yog Nagari Exp',
+        fromPlace: 'NZM',
+        toPlace: 'YNRK',
+        startAt: DateTime(2026, 12, 11, 5),
+      );
+      final matched = matchLegs(it.expectedLegs, [codeLeg2, codeLeg]);
+      expect(matched[it.expectedLegs[0].key]?.id, 'c1');
+      expect(matched[it.expectedLegs[1].key]?.id, 'c2');
+    });
+
+    test('manual legLinks & stayLinks override voucher name mismatches', () {
+      final mysteryHotel = _booking(
+        id: 'mx',
+        kind: 'stay',
+        title: 'Grand Heritage Villa',
+        toPlace: null,
+        startAt: DateTime(2026, 12, 12, 14),
+      );
+      expect(matchStays(it.staySlots, [mysteryHotel]), isEmpty);
+      final linked = matchStays(
+        it.staySlots,
+        [mysteryHotel],
+        links: {it.staySlots[1].key: 'mx'},
+      );
+      expect(linked[it.staySlots[1].key]?.id, 'mx');
+    });
+
+    test('passport expiry 6-month rule & offline country quick info', () {
+      final ret = DateTime(2026, 12, 20);
+      expect(
+        const TripItinerary(tripId: 't').passportValidity(ret),
+        PassportValidity.unknown,
+      );
+      expect(
+        TripItinerary(
+          tripId: 't',
+          passportExpiry: DateTime(2026, 12, 10),
+        ).passportValidity(ret),
+        PassportValidity.expired,
+      );
+      expect(
+        TripItinerary(
+          tripId: 't',
+          passportExpiry: DateTime(2027, 4, 1),
+        ).passportValidity(ret),
+        PassportValidity.underSixMonths,
+      );
+      expect(
+        TripItinerary(
+          tripId: 't',
+          passportExpiry: DateTime(2028, 1, 1),
+        ).passportValidity(ret),
+        PassportValidity.valid,
+      );
+
+      final tokyo = TripItinerary(
+        tripId: 't',
+        scope: TripScope.international,
+        startCity: 'Delhi',
+        stops: const ['Tokyo', 'Osaka'],
+        passportExpiry: DateTime(2028, 5, 14),
+        legLinks: const {'leg:0:delhi->tokyo': 'b9'},
+        stayLinks: const {'stay:0:tokyo': 'h9'},
+      );
+      expect(tokyo.countryInfo('Japan')?.emergencyNumber, '110');
+      expect(tokyo.resolvedEmergencyNumber('Japan'), '110');
+      expect(detectCountryInfo(['Dubai'])?.currency, contains('AED'));
+      expect(detectCountryInfo(['London'])?.emergencyNumber, '999');
+      expect(detectCountryInfo(['New York'])?.emergencyNumber, '911');
+      expect(detectCountryInfo(['Paris'])?.emergencyNumber, '112');
+
+      final rt = TripItinerary.fromJson('t', tokyo.toJson());
+      expect(rt.passportExpiry, DateTime(2028, 5, 14));
+      expect(rt.legLinks, {'leg:0:delhi->tokyo': 'b9'});
+      expect(rt.stayLinks, {'stay:0:tokyo': 'h9'});
+    });
   });
 }

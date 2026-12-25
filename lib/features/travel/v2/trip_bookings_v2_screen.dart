@@ -20,6 +20,7 @@ import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_itinerary.dart';
 import '../../../core/travel/trip_ready.dart';
 import '../../../shared/icons/app_icons.dart';
+import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../booking/booking_screen.dart' show openOriginalTicket;
 import '../travel_ui.dart';
@@ -311,8 +312,8 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
     final isIntl = it.isInternational;
     final legs = it.expectedLegs;
     final stays = it.staySlots;
-    final matchedLegs = matchLegs(legs, bookings);
-    final matchedStays = matchStays(stays, bookings);
+    final matchedLegs = matchLegs(legs, bookings, links: it.legLinks);
+    final matchedStays = matchStays(stays, bookings, links: it.stayLinks);
 
     final legLabel = legs.isNotEmpty
         ? 'Tickets (${stats.legsDone}/${stats.legsTotal})'
@@ -704,9 +705,69 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                           label: 'Add ›',
                           border: p.leaf,
                           ink: p.leafInk,
-                          onTap: () => context.open(
-                            '/travel/add-booking?trip=${trip.id}&kind=${it.isInternational ? 'flight' : 'train'}',
-                          ),
+                          onTap: () async {
+                            final kind = it.isInternational ? 'flight' : 'train';
+                            final pick = await showAscentActionMenu<String>(
+                              context: context,
+                              title: 'Leg ${i + 1} · ${leg.label}',
+                              actions: [
+                                const AscentAction(
+                                  'upload',
+                                  'Upload ticket PDF or enter manually',
+                                  AppIcons.description,
+                                ),
+                                const AscentAction(
+                                  'book',
+                                  'Book in app / browser',
+                                  AppIcons.openInNew,
+                                ),
+                                if (extraTransports.isNotEmpty)
+                                  const AscentAction(
+                                    'link',
+                                    'Link a saved ticket',
+                                    AppIcons.ticket,
+                                  ),
+                              ],
+                            );
+                            if (!context.mounted || pick == null) return;
+                            if (pick == 'upload') {
+                              context.open(
+                                '/travel/add-booking?trip=${trip.id}&kind=$kind',
+                              );
+                            } else if (pick == 'book') {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => WhereToBookScreen(
+                                    trip: trip,
+                                    slot: i == legs.length - 1
+                                        ? BookingSlotKind.returnLeg
+                                        : BookingSlotKind.outbound,
+                                    title: leg.label,
+                                    addKind: kind,
+                                    isInternational: it.isInternational,
+                                    placeOverride: leg.to,
+                                  ),
+                                ),
+                              );
+                            } else if (pick == 'link') {
+                              final chosenId =
+                                  await showAscentActionMenu<String>(
+                                    context: context,
+                                    title: 'Link ticket to ${leg.label}',
+                                    actions: [
+                                      for (final eb in extraTransports)
+                                        AscentAction(
+                                          eb.id,
+                                          '${eb.headline} · ${DateFormat('d MMM').format(eb.row.startAt)}',
+                                          AppIcons.ticket,
+                                        ),
+                                    ],
+                                  );
+                              if (chosenId != null) {
+                                await notifier.linkLeg(leg.key, chosenId);
+                              }
+                            }
+                          },
                         ),
                       ],
                     ],
@@ -728,7 +789,31 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                   ? () => openOriginalTicket(context, ref, b.files.first)
                   : null,
             ),
-            const SizedBox(height: 10),
+            if (legs.isNotEmpty)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () async {
+                    final target = await showAscentActionMenu<String>(
+                      context: context,
+                      title: 'Assign "${b.headline}" to leg',
+                      actions: [
+                        for (final (li, l) in legs.indexed)
+                          AscentAction(
+                            l.key,
+                            'Leg ${li + 1} · ${l.label}',
+                            AppIcons.train,
+                          ),
+                      ],
+                    );
+                    if (target != null) {
+                      await notifier.linkLeg(target, b.id);
+                    }
+                  },
+                  child: const Text('Link to leg ›'),
+                ),
+              ),
+            const SizedBox(height: 6),
           ],
         ],
       ] else ...[
@@ -995,9 +1080,66 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                           label: 'Add ›',
                           border: p.leaf,
                           ink: p.leafInk,
-                          onTap: () => context.open(
-                            '/travel/add-booking?trip=${trip.id}&kind=stay',
-                          ),
+                          onTap: () async {
+                            final pick = await showAscentActionMenu<String>(
+                              context: context,
+                              title: label,
+                              actions: [
+                                const AscentAction(
+                                  'upload',
+                                  'Upload voucher PDF or enter manually',
+                                  AppIcons.description,
+                                ),
+                                const AscentAction(
+                                  'book',
+                                  'Book hotel in app / browser',
+                                  AppIcons.openInNew,
+                                ),
+                                if (extraStays.isNotEmpty)
+                                  const AscentAction(
+                                    'link',
+                                    'Link a saved hotel',
+                                    AppIcons.hotel,
+                                  ),
+                              ],
+                            );
+                            if (!context.mounted || pick == null) return;
+                            if (pick == 'upload') {
+                              context.open(
+                                '/travel/add-booking?trip=${trip.id}&kind=stay',
+                              );
+                            } else if (pick == 'book') {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => WhereToBookScreen(
+                                    trip: trip,
+                                    slot: BookingSlotKind.stay,
+                                    title: label,
+                                    addKind: 'stay',
+                                    isInternational: it.isInternational,
+                                    placeOverride: slot.city,
+                                  ),
+                                ),
+                              );
+                            } else if (pick == 'link') {
+                              final chosenId =
+                                  await showAscentActionMenu<String>(
+                                    context: context,
+                                    title: 'Link hotel to $label',
+                                    actions: [
+                                      for (final es in extraStays)
+                                        AscentAction(
+                                          es.id,
+                                          '${es.row.title} · ${DateFormat('d MMM').format(es.row.startAt)}',
+                                          AppIcons.hotel,
+                                        ),
+                                    ],
+                                  );
+                              if (chosenId != null) {
+                                await notifier.linkStay(slot.key, chosenId);
+                              }
+                            }
+                          },
                         ),
                       ],
                     ],
@@ -1027,7 +1169,33 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
         ],
         for (final s in extraStays) ...[
           stayCard(s, s.row.toPlace ?? 'Stay'),
-          const SizedBox(height: 9),
+          if (stays.isNotEmpty)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () async {
+                  final target = await showAscentActionMenu<String>(
+                    context: context,
+                    title: 'Assign "${s.row.title}" to stop',
+                    actions: [
+                      for (final st in stays)
+                        AscentAction(
+                          st.key,
+                          st.isReturnStop
+                              ? '${st.city} (return stay)'
+                              : st.city,
+                          AppIcons.hotel,
+                        ),
+                    ],
+                  );
+                  if (target != null) {
+                    await notifier.linkStay(target, s.id);
+                  }
+                },
+                child: const Text('Link to stop ›'),
+              ),
+            ),
+          const SizedBox(height: 6),
         ],
       ],
     ];
@@ -1042,12 +1210,21 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
   ) {
     final p = context.travel;
     final docs = it.docs;
+    final returnRef = trip.trip.endDay ?? trip.trip.startDay ?? DateTime.now();
+    final validity = it.passportValidity(returnRef);
+    final countryInfo = it.isInternational
+        ? it.countryInfo(trip.trip.name)
+        : null;
+    final emergency = it.resolvedEmergencyNumber(trip.trip.name);
 
     return [
       if (it.isInternational) ...[
         TravelV2Card(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          borderColor: p.honey.withValues(alpha: 0.55),
+          borderColor: validity == PassportValidity.expired ||
+                  validity == PassportValidity.underSixMonths
+              ? p.honeyInk.withValues(alpha: 0.7)
+              : p.honey.withValues(alpha: 0.55),
           child: InkWell(
             onTap: () => context.open(
               '/travel/v2/intl-prep?id=${trip.id}&from=bookings',
@@ -1068,10 +1245,25 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                         ),
                       ),
                       Text(
-                        'Visa: ${it.visaState.label}',
+                        [
+                          'Visa: ${it.visaState.label}',
+                          if (validity == PassportValidity.expired)
+                            'Passport EXPIRED'
+                          else if (validity == PassportValidity.underSixMonths)
+                            'Passport < 6 mo'
+                          else if (it.passportExpiry != null)
+                            'Exp ${DateFormat('MMM yy').format(it.passportExpiry!)}',
+                        ].join(' · '),
                         style: AscentTextStyles.meta.copyWith(
-                          color: p.soft,
+                          color: validity == PassportValidity.expired ||
+                                  validity == PassportValidity.underSixMonths
+                              ? p.honeyInk
+                              : p.soft,
                           fontSize: 11.6,
+                          fontWeight: validity == PassportValidity.expired ||
+                                  validity == PassportValidity.underSixMonths
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                         ),
                       ),
                     ],
@@ -1088,6 +1280,64 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
             ),
           ),
         ),
+        if (countryInfo != null) ...[
+          const SizedBox(height: 10),
+          TravelV2Card(
+            padding: const EdgeInsets.all(13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${countryInfo.country} · ${countryInfo.currency}',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: p.ink,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.6,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => ref
+                          .read(openAppsProvider)
+                          .view(Uri(scheme: 'tel', path: emergency)),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: p.honeyInk),
+                        ),
+                        child: Text(
+                          'Call $emergency',
+                          style: AscentTextStyles.meta.copyWith(
+                            color: p.honeyInk,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${countryInfo.timezoneNote} · ${countryInfo.visaHint}',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: p.soft,
+                    fontSize: 11.4,
+                    height: 1.32,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
       ],
       TravelV2SectionLabel(
@@ -1668,6 +1918,7 @@ class WhereToBookScreen extends ConsumerWidget {
     required this.title,
     required this.addKind,
     this.isInternational = false,
+    this.placeOverride,
   });
 
   final TripView trip;
@@ -1675,12 +1926,15 @@ class WhereToBookScreen extends ConsumerWidget {
   final String title;
   final String addKind;
   final bool isInternational;
+  final String? placeOverride;
 
   List<BookingApp> _apps() {
     final start = trip.trip.startDay ?? DateTime.now();
     final end = trip.trip.endDay ?? start;
     final people = trip.people.length;
-    final place = trip.trip.name;
+    final place = (placeOverride?.trim().isNotEmpty ?? false)
+        ? placeOverride!.trim()
+        : trip.trip.name;
     final india = !isInternational;
 
     switch (slot) {

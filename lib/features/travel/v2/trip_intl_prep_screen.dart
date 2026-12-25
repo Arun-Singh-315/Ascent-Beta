@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
+import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
@@ -110,6 +112,8 @@ class _TripIntlPrepScreenState extends ConsumerState<TripIntlPrepScreen> {
     final it = ref.watch(tripItineraryProvider(widget.tripId));
     final notifier = ref.read(tripItineraryProvider(widget.tripId).notifier);
     final tripName = trip?.trip.name ?? 'International trip';
+    final returnRef = trip?.trip.endDay ?? trip?.trip.startDay ?? DateTime.now();
+    final countryInfo = it.countryInfo(tripName);
 
     return Scaffold(
       backgroundColor: p.page,
@@ -137,7 +141,14 @@ class _TripIntlPrepScreenState extends ConsumerState<TripIntlPrepScreen> {
                   AppSpace.s20,
                 ),
                 children: _part == 0
-                    ? _buildPassportVisa(context, it, notifier, bookings)
+                    ? _buildPassportVisa(
+                        context,
+                        it,
+                        notifier,
+                        bookings,
+                        returnRef,
+                        countryInfo,
+                      )
                     : _buildEssentials(context, it, notifier, bookings),
               ),
             ),
@@ -192,17 +203,38 @@ class _TripIntlPrepScreenState extends ConsumerState<TripIntlPrepScreen> {
     );
   }
 
+  Future<void> _pickPassportExpiry(
+    TripItineraryNotifier notifier,
+    DateTime? current,
+  ) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? DateTime(now.year + 2, now.month, now.day),
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 15),
+      helpText: 'Passport expiry date',
+    );
+    if (picked != null) {
+      await notifier.setPassportExpiry(picked);
+    }
+  }
+
   List<Widget> _buildPassportVisa(
     BuildContext context,
     TripItinerary it,
     TripItineraryNotifier notifier,
     List<BookingView> bookings,
+    DateTime returnRef,
+    CountryTravelInfo? countryInfo,
   ) {
     final p = context.travel;
+    final t = context.tokens;
     final passportDoc = matchDocBooking('passport', bookings);
     final hasPassportFile = passportDoc?.files.isNotEmpty ?? false;
     final passportReady =
         hasPassportFile || it.checkedDocs.contains('passport');
+    final validity = it.passportValidity(returnRef);
 
     final visaDoc = matchDocBooking('visa', bookings);
     final hasVisaFile = visaDoc?.files.isNotEmpty ?? false;
@@ -315,9 +347,127 @@ class _TripIntlPrepScreenState extends ConsumerState<TripIntlPrepScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            Divider(height: 1, color: p.line.withValues(alpha: 0.7)),
+            const SizedBox(height: 9),
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => _pickPassportExpiry(notifier, it.passportExpiry),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Icon(AppIcons.calendarToday, size: 16, color: p.soft),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            it.passportExpiry == null
+                                ? 'Set expiry date (checks 6-month rule)'
+                                : 'Expires ${DateFormat('d MMM yyyy').format(it.passportExpiry!)}',
+                            style: AscentTextStyles.meta.copyWith(
+                              color: p.ink,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.6,
+                            ),
+                          ),
+                          if (validity == PassportValidity.expired)
+                            Text(
+                              'Expires before return — renew urgently',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: t.danger,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11.4,
+                              ),
+                            )
+                          else if (validity == PassportValidity.underSixMonths)
+                            Text(
+                              'Under 6 months left past return — many countries reject entry',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: p.honeyInk,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11.4,
+                              ),
+                            )
+                          else if (validity == PassportValidity.valid)
+                            Text(
+                              'Valid 6+ months past return ✓',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: p.leafInk,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 11.4,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      it.passportExpiry == null ? 'Pick ›' : 'Change',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: p.leafInk,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
+      if (countryInfo != null) ...[
+        const SizedBox(height: 16),
+        TravelV2SectionLabel('Country quick info', trailing: countryInfo.country),
+        TravelV2Card(
+          padding: const EdgeInsets.all(13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 14,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    'Currency: ${countryInfo.currency}',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.ink,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.2,
+                    ),
+                  ),
+                  Text(
+                    'Emergency: ${countryInfo.emergencyNumber}',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.honeyInk,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.2,
+                    ),
+                  ),
+                  Text(
+                    countryInfo.timezoneNote,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.soft,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                countryInfo.visaHint,
+                style: AscentTextStyles.meta.copyWith(
+                  color: p.soft,
+                  fontSize: 11.8,
+                  height: 1.32,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
       const SizedBox(height: 18),
 
       // Visa card

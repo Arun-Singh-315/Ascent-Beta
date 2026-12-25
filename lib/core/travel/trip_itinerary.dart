@@ -6,9 +6,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/settings_provider.dart';
 import 'booking_service.dart';
+import 'intl_country_info.dart';
 import 'ticket_parser.dart';
 
 export 'booking_service.dart' show ascentDocNotePrefix, isDocBooking;
+export 'intl_country_info.dart' show CountryTravelInfo, detectCountryInfo, placeMatchesCity;
+
+/// Passport validity check against the trip return date (6-month rule).
+enum PassportValidity { unknown, expired, underSixMonths, valid }
 
 /// Domestic vs International trip lifecycle. Drives which setup cycle runs
 /// before the common Tickets · Hotels · Docs hub.
@@ -168,6 +173,10 @@ class TripItinerary {
     this.stops = const [],
     this.roundTrip = true,
     this.visaState = VisaState.unknown,
+    this.passportExpiry,
+    this.emergencyNumber,
+    this.legLinks = const {},
+    this.stayLinks = const {},
     this.skippedLegs = const {},
     this.skippedStays = const {},
     this.checkedDocs = const {},
@@ -190,11 +199,47 @@ class TripItinerary {
   /// Visa readiness captured during the International Prep cycle.
   final VisaState visaState;
 
+  /// Optional passport expiry date for the automatic 6-month rule check.
+  final DateTime? passportExpiry;
+
+  /// Optional manual emergency number override (otherwise auto-detected offline).
+  final String? emergencyNumber;
+
+  /// Manual override links when a ticket/hotel PDF uses an unusual name/code.
+  final Map<String, String> legLinks;
+  final Map<String, String> stayLinks;
+
   final Set<String> skippedLegs;
   final Set<String> skippedStays;
   final Set<String> checkedDocs;
   final Set<String> skippedDocs;
   final List<String> customDocs;
+
+  /// Checks passport expiry relative to [refDate] (trip return date, or today).
+  PassportValidity passportValidity(DateTime refDate) {
+    final exp = passportExpiry;
+    if (exp == null) return PassportValidity.unknown;
+    final e = DateTime(exp.year, exp.month, exp.day);
+    final r = DateTime(refDate.year, refDate.month, refDate.day);
+    if (e.isBefore(r)) return PassportValidity.expired;
+    final sixMonthsAfter = DateTime(r.year, r.month + 6, r.day);
+    if (e.isBefore(sixMonthsAfter)) return PassportValidity.underSixMonths;
+    return PassportValidity.valid;
+  }
+
+  /// Auto-detected offline country info (currency, emergency #, timezone, visa tip).
+  CountryTravelInfo? countryInfo(String tripName) =>
+      detectCountryInfo([...stops, tripName]);
+
+  /// Best local emergency number for this trip (manual override → detected → India 112).
+  String resolvedEmergencyNumber(String tripName) {
+    final custom = emergencyNumber?.trim();
+    if (custom != null && custom.isNotEmpty) return custom;
+    if (isInternational) {
+      return countryInfo(tripName)?.emergencyNumber ?? '112';
+    }
+    return '112';
+  }
 
   bool get isInternational => scope == TripScope.international;
 
@@ -272,7 +317,7 @@ class TripItinerary {
     bool allReady,
   }) readiness(List<BookingView> bookings) {
     final legs = expectedLegs;
-    final matchedLegs = matchLegs(legs, bookings);
+    final matchedLegs = matchLegs(legs, bookings, links: legLinks);
     final legsDone = legs
         .where(
           (l) => matchedLegs.containsKey(l.key) || skippedLegs.contains(l.key),
@@ -280,7 +325,7 @@ class TripItinerary {
         .length;
 
     final stays = staySlots;
-    final matchedStays = matchStays(stays, bookings);
+    final matchedStays = matchStays(stays, bookings, links: stayLinks);
     final staysDone = stays
         .where(
           (s) =>
@@ -332,6 +377,11 @@ class TripItinerary {
     List<String>? stops,
     bool? roundTrip,
     VisaState? visaState,
+    DateTime? passportExpiry,
+    bool clearPassportExpiry = false,
+    String? emergencyNumber,
+    Map<String, String>? legLinks,
+    Map<String, String>? stayLinks,
     Set<String>? skippedLegs,
     Set<String>? skippedStays,
     Set<String>? checkedDocs,
@@ -344,6 +394,12 @@ class TripItinerary {
     stops: stops ?? this.stops,
     roundTrip: roundTrip ?? this.roundTrip,
     visaState: visaState ?? this.visaState,
+    passportExpiry: clearPassportExpiry
+        ? null
+        : (passportExpiry ?? this.passportExpiry),
+    emergencyNumber: emergencyNumber ?? this.emergencyNumber,
+    legLinks: legLinks ?? this.legLinks,
+    stayLinks: stayLinks ?? this.stayLinks,
     skippedLegs: skippedLegs ?? this.skippedLegs,
     skippedStays: skippedStays ?? this.skippedStays,
     checkedDocs: checkedDocs ?? this.checkedDocs,
@@ -357,6 +413,12 @@ class TripItinerary {
     'stops': stops,
     'roundTrip': roundTrip,
     'visaState': visaState.name,
+    if (passportExpiry != null)
+      'passportExpiry': passportExpiry!.toIso8601String(),
+    if (emergencyNumber != null && emergencyNumber!.trim().isNotEmpty)
+      'emergencyNumber': emergencyNumber!.trim(),
+    if (legLinks.isNotEmpty) 'legLinks': legLinks,
+    if (stayLinks.isNotEmpty) 'stayLinks': stayLinks,
     'skipLegs': skippedLegs.toList(),
     'skipStays': skippedStays.toList(),
     'checkedDocs': checkedDocs.toList(),
@@ -396,6 +458,20 @@ class TripItinerary {
       stops: stops,
       roundTrip: roundTrip,
       visaState: VisaState.from(j['visaState'] as String?),
+      passportExpiry: j['passportExpiry'] is String
+          ? DateTime.tryParse(j['passportExpiry'] as String)
+          : null,
+      emergencyNumber: j['emergencyNumber'] as String?,
+      legLinks: {
+        if (j['legLinks'] is Map)
+          for (final e in (j['legLinks'] as Map).entries)
+            '${e.key}': '${e.value}',
+      },
+      stayLinks: {
+        if (j['stayLinks'] is Map)
+          for (final e in (j['stayLinks'] as Map).entries)
+            '${e.key}': '${e.value}',
+      },
       skippedLegs: {
         for (final x in (j['skipLegs'] as List? ?? const [])) '$x',
       },
@@ -422,12 +498,13 @@ const _itineraryPrefix = 'trip_itinerary_v1_';
 String docNoteTag(String docKey) => '$ascentDocNotePrefix$docKey';
 
 /// Matches each [TripLegSlot] to the best available transport booking without
-/// reusing the same booking twice. Exact city matches win; remaining legs stay
-/// cleanly `pending` (or `skipped`).
+/// reusing the same booking twice. Manual [links] win first, followed by
+/// station/airport code & city alias matching chronologically.
 Map<String, BookingView> matchLegs(
   List<TripLegSlot> legs,
-  List<BookingView> bookings,
-) {
+  List<BookingView> bookings, {
+  Map<String, String> links = const {},
+}) {
   final pool = bookings
       .where(
         (b) =>
@@ -438,22 +515,28 @@ Map<String, BookingView> matchLegs(
       )
       .toList()
     ..sort((a, b) => a.row.startAt.compareTo(b.row.startAt));
+  final byId = {for (final b in pool) b.id: b};
   final used = <String>{};
   final out = <String, BookingView>{};
-  bool cityMatch(String? place, String city) {
-    if (place == null || place.trim().isEmpty) return false;
-    final p = place.toLowerCase();
-    final c = city.toLowerCase();
-    return p.contains(c) || c.contains(p);
+
+  // Pass 1: honor explicit manual links.
+  for (final leg in legs) {
+    final targetId = links[leg.key];
+    final linked = targetId == null ? null : byId[targetId];
+    if (linked != null && used.add(linked.id)) {
+      out[leg.key] = linked;
+    }
   }
 
+  // Pass 2: smart auto-match (exact, substring, station & airport codes).
   for (final leg in legs) {
+    if (out.containsKey(leg.key)) continue;
     final hit = pool
         .where(
           (b) =>
               !used.contains(b.id) &&
-              cityMatch(b.row.fromPlace, leg.from) &&
-              cityMatch(b.row.toPlace, leg.to),
+              placeMatchesCity(b.row.fromPlace, leg.from) &&
+              placeMatchesCity(b.row.toPlace, leg.to),
         )
         .firstOrNull;
     if (hit != null) {
@@ -466,27 +549,40 @@ Map<String, BookingView> matchLegs(
 
 /// Matches each [TripStaySlot] independently so revisiting a city (e.g.
 /// Delhi night 1 + Delhi night 4) binds chronologically to two separate hotels.
+/// Manual [links] win first, followed by city/code/alias matching.
 Map<String, BookingView> matchStays(
   List<TripStaySlot> staySlots,
-  List<BookingView> bookings,
-) {
+  List<BookingView> bookings, {
+  Map<String, String> links = const {},
+}) {
   final pool = bookings
       .where((b) => !b.cancelled && b.kind == BookingKind.stay)
       .toList()
     ..sort((a, b) => a.row.startAt.compareTo(b.row.startAt));
+  final byId = {for (final b in pool) b.id: b};
   final used = <String>{};
   final out = <String, BookingView>{};
-  bool stayInCity(BookingView b, String city) {
-    final c = city.toLowerCase();
-    final hay = [b.row.toPlace ?? '', b.row.title, b.row.address ?? '']
-        .join(' ')
-        .toLowerCase();
-    return hay.contains(c);
+
+  // Pass 1: honor explicit manual links.
+  for (final slot in staySlots) {
+    final targetId = links[slot.key];
+    final linked = targetId == null ? null : byId[targetId];
+    if (linked != null && used.add(linked.id)) {
+      out[slot.key] = linked;
+    }
   }
 
+  // Pass 2: smart auto-match (city, address, title, airport/station code).
   for (final slot in staySlots) {
+    if (out.containsKey(slot.key)) continue;
     final hit = pool
-        .where((b) => !used.contains(b.id) && stayInCity(b, slot.city))
+        .where(
+          (b) =>
+              !used.contains(b.id) &&
+              (placeMatchesCity(b.row.toPlace, slot.city) ||
+                  placeMatchesCity(b.row.address, slot.city) ||
+                  placeMatchesCity(b.row.title, slot.city)),
+        )
         .firstOrNull;
     if (hit != null) {
       used.add(hit.id);
@@ -582,6 +678,41 @@ class TripItineraryNotifier extends Notifier<TripItinerary> {
         skippedDocs: skipped,
       ),
     );
+  }
+
+  Future<void> setPassportExpiry(DateTime? date) => _commit(
+    date == null
+        ? state.copyWith(clearPassportExpiry: true)
+        : state.copyWith(passportExpiry: DateTime(date.year, date.month, date.day)),
+  );
+
+  Future<void> setEmergencyNumber(String? number) =>
+      _commit(state.copyWith(emergencyNumber: number?.trim()));
+
+  Future<void> linkLeg(String legKey, String bookingId) {
+    final next = Map<String, String>.from(state.legLinks)
+      ..removeWhere((_, v) => v == bookingId);
+    next[legKey] = bookingId;
+    final skipped = {...state.skippedLegs}..remove(legKey);
+    return _commit(state.copyWith(legLinks: next, skippedLegs: skipped));
+  }
+
+  Future<void> unlinkLeg(String legKey) {
+    final next = Map<String, String>.from(state.legLinks)..remove(legKey);
+    return _commit(state.copyWith(legLinks: next));
+  }
+
+  Future<void> linkStay(String stayKey, String bookingId) {
+    final next = Map<String, String>.from(state.stayLinks)
+      ..removeWhere((_, v) => v == bookingId);
+    next[stayKey] = bookingId;
+    final skipped = {...state.skippedStays}..remove(stayKey);
+    return _commit(state.copyWith(stayLinks: next, skippedStays: skipped));
+  }
+
+  Future<void> unlinkStay(String stayKey) {
+    final next = Map<String, String>.from(state.stayLinks)..remove(stayKey);
+    return _commit(state.copyWith(stayLinks: next));
   }
 
   Future<void> setDocStatus(String docKey, {bool? checked, bool? skipped}) {

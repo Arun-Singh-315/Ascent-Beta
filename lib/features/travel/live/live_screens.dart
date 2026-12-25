@@ -7,9 +7,9 @@ import '../../../app/theme/travel_palette.dart';
 import '../../../core/actions/open_apps.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_providers.dart';
-import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/trip_itinerary.dart';
 import '../../../core/travel/trip_plan_service.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
@@ -167,6 +167,11 @@ class PapersScreen extends ConsumerWidget {
         .firstOrNull;
     final tickets = all.where((b) => !b.cancelled && !isDocBooking(b)).length;
     final docsCount = all.where((b) => !b.cancelled && isDocBooking(b)).length;
+    final it = ref.watch(tripItineraryProvider(id));
+    final emergency = it.resolvedEmergencyNumber(trip?.trip.name ?? '');
+    final countryInfo = it.isInternational
+        ? it.countryInfo(trip?.trip.name ?? '')
+        : null;
     Future<void> dial(String n) async {
       final ok = await ref
           .read(openAppsProvider)
@@ -178,7 +183,7 @@ class PapersScreen extends ConsumerWidget {
 
     return TravelPage(
       title: 'If you need it fast',
-      lead: 'Tickets, the address and 112 need no internet.',
+      lead: 'Tickets, the address and $emergency need no internet.',
       footer: TravelButton(
         'Send where I am',
         key: const ValueKey('papers_where'),
@@ -227,7 +232,7 @@ class PapersScreen extends ConsumerWidget {
         TravelNote(
           key: const ValueKey('papers_112'),
           tone: TravelTone.clay,
-          onTap: () => dial('112'),
+          onTap: () => dial(emergency),
           child: Row(
             children: [
               const Icon(AppIcons.phoneCall, size: 24),
@@ -236,7 +241,12 @@ class PapersScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Emergency, 112', style: travelStrong(context)),
+                    Text(
+                      countryInfo != null
+                          ? 'Emergency (${countryInfo.country}), $emergency'
+                          : 'Emergency, $emergency',
+                      style: travelStrong(context),
+                    ),
                     Text(
                       'Police, ambulance, fire. Opens your dialer',
                       style: travelSmall(context),
