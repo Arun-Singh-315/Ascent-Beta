@@ -177,6 +177,7 @@ class TripItinerary {
     this.emergencyNumber,
     this.legLinks = const {},
     this.stayLinks = const {},
+    this.vaultDocLinks = const {},
     this.skippedLegs = const {},
     this.skippedStays = const {},
     this.checkedDocs = const {},
@@ -208,6 +209,9 @@ class TripItinerary {
   /// Manual override links when a ticket/hotel PDF uses an unusual name/code.
   final Map<String, String> legLinks;
   final Map<String, String> stayLinks;
+
+  /// Links from Travel document slot (`docKey`) to a saved Vault item (`id`).
+  final Map<String, int> vaultDocLinks;
 
   final Set<String> skippedLegs;
   final Set<String> skippedStays;
@@ -337,8 +341,10 @@ class TripItinerary {
     final docsDone = activeDocs.where((d) {
       final hasFile =
           (matchDocBooking(d.key, bookings)?.files.isNotEmpty) ?? false;
+      final inVault = vaultDocLinks.containsKey(d.key);
       final visaReady = d.key == 'visa' && visaState.isReady;
       return hasFile ||
+          inVault ||
           visaReady ||
           checkedDocs.contains(d.key) ||
           skippedDocs.contains(d.key);
@@ -382,6 +388,7 @@ class TripItinerary {
     String? emergencyNumber,
     Map<String, String>? legLinks,
     Map<String, String>? stayLinks,
+    Map<String, int>? vaultDocLinks,
     Set<String>? skippedLegs,
     Set<String>? skippedStays,
     Set<String>? checkedDocs,
@@ -400,6 +407,7 @@ class TripItinerary {
     emergencyNumber: emergencyNumber ?? this.emergencyNumber,
     legLinks: legLinks ?? this.legLinks,
     stayLinks: stayLinks ?? this.stayLinks,
+    vaultDocLinks: vaultDocLinks ?? this.vaultDocLinks,
     skippedLegs: skippedLegs ?? this.skippedLegs,
     skippedStays: skippedStays ?? this.skippedStays,
     checkedDocs: checkedDocs ?? this.checkedDocs,
@@ -419,6 +427,7 @@ class TripItinerary {
       'emergencyNumber': emergencyNumber!.trim(),
     if (legLinks.isNotEmpty) 'legLinks': legLinks,
     if (stayLinks.isNotEmpty) 'stayLinks': stayLinks,
+    if (vaultDocLinks.isNotEmpty) 'vaultDocLinks': vaultDocLinks,
     'skipLegs': skippedLegs.toList(),
     'skipStays': skippedStays.toList(),
     'checkedDocs': checkedDocs.toList(),
@@ -471,6 +480,12 @@ class TripItinerary {
         if (j['stayLinks'] is Map)
           for (final e in (j['stayLinks'] as Map).entries)
             '${e.key}': '${e.value}',
+      },
+      vaultDocLinks: {
+        if (j['vaultDocLinks'] is Map)
+          for (final e in (j['vaultDocLinks'] as Map).entries)
+            if (int.tryParse('${e.value}') != null)
+              '${e.key}': int.parse('${e.value}'),
       },
       skippedLegs: {
         for (final x in (j['skipLegs'] as List? ?? const [])) '$x',
@@ -713,6 +728,25 @@ class TripItineraryNotifier extends Notifier<TripItinerary> {
   Future<void> unlinkStay(String stayKey) {
     final next = Map<String, String>.from(state.stayLinks)..remove(stayKey);
     return _commit(state.copyWith(stayLinks: next));
+  }
+
+  Future<void> linkVaultDoc(String docKey, int vaultItemId) {
+    final next = Map<String, int>.from(state.vaultDocLinks)
+      ..[docKey] = vaultItemId;
+    final checked = {...state.checkedDocs}..add(docKey);
+    final skipped = {...state.skippedDocs}..remove(docKey);
+    return _commit(
+      state.copyWith(
+        vaultDocLinks: next,
+        checkedDocs: checked,
+        skippedDocs: skipped,
+      ),
+    );
+  }
+
+  Future<void> unlinkVaultDoc(String docKey) {
+    final next = Map<String, int>.from(state.vaultDocLinks)..remove(docKey);
+    return _commit(state.copyWith(vaultDocLinks: next));
   }
 
   Future<void> setDocStatus(String docKey, {bool? checked, bool? skipped}) {

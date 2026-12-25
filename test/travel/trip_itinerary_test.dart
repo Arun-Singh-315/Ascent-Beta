@@ -1,6 +1,8 @@
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/travel/booking_service.dart';
+import 'package:ascent/core/travel/travel_vault_bridge.dart';
 import 'package:ascent/core/travel/trip_itinerary.dart';
+import 'package:ascent/features/vault/models/vault_item_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 BookingView _booking({
@@ -284,6 +286,79 @@ void main() {
       expect(rt.passportExpiry, DateTime(2028, 5, 14));
       expect(rt.legLinks, {'leg:0:delhi->tokyo': 'b9'});
       expect(rt.stayLinks, {'stay:0:tokyo': 'h9'});
+    });
+
+    test('Vault matcher, Passport expiry extractor & vaultDocLinks readiness', () {
+      final now = DateTime(2026, 12, 25);
+      final vaultItems = [
+        VaultItem(
+          id: 1,
+          title: 'Indian Passport',
+          category: VaultCategory.idDoc,
+          fields: const {'expiryDate': '14/05/2029'},
+          createdAt: now,
+          updatedAt: now,
+        ),
+        VaultItem(
+          id: 2,
+          title: 'Aadhaar Card',
+          category: VaultCategory.idDoc,
+          fields: const {},
+          createdAt: now,
+          updatedAt: now,
+        ),
+        VaultItem(
+          id: 3,
+          title: 'Travel Insurance Policy',
+          category: VaultCategory.document,
+          fields: const {},
+          createdAt: now,
+          updatedAt: now,
+        ),
+        VaultItem(
+          id: 4,
+          title: 'Gmail Login',
+          category: VaultCategory.login,
+          fields: const {},
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      expect(
+        matchingVaultItems(internationalDocTemplates[0], vaultItems)
+            .map((i) => i.id)
+            .toList(),
+        [1],
+      );
+      expect(
+        matchingVaultItems(domesticDocTemplates[0], vaultItems)
+            .map((i) => i.id)
+            .toList(),
+        [2],
+      );
+      expect(
+        matchingVaultItems(internationalDocTemplates[2], vaultItems)
+            .map((i) => i.id)
+            .toList(),
+        [3],
+      );
+      expect(
+        extractPassportExpiryFromVault(vaultItems.first),
+        DateTime(2029, 5, 14),
+      );
+
+      final linked = const TripItinerary(
+        tripId: 't',
+        scope: TripScope.international,
+        vaultDocLinks: {'passport': 1, 'intl_insurance': 3},
+      );
+      final stats = linked.readiness(const []);
+      expect(stats.docsDone, 2);
+      expect(
+        TripItinerary.fromJson('t', linked.toJson()).vaultDocLinks,
+        {'passport': 1, 'intl_insurance': 3},
+      );
     });
   });
 }

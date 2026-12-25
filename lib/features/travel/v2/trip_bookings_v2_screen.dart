@@ -16,9 +16,12 @@ import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/ticket_reader.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
+import '../../../core/travel/travel_vault_bridge.dart';
 import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_itinerary.dart';
 import '../../../core/travel/trip_ready.dart';
+import '../../vault/models/vault_item_model.dart';
+import '../../vault/providers/vault_providers.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
@@ -1210,6 +1213,8 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
   ) {
     final p = context.travel;
     final docs = it.docs;
+    final vaultItems =
+        ref.watch(vaultItemsStreamProvider).value ?? const <VaultItem>[];
     final returnRef = trip.trip.endDay ?? trip.trip.startDay ?? DateTime.now();
     final validity = it.passportValidity(returnRef);
     final countryInfo = it.isInternational
@@ -1353,13 +1358,24 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                 builder: (_) {
                   final b = matchDocBooking(doc.key, bookings);
                   final hasFile = b?.files.isNotEmpty ?? false;
+                  final linkedVaultId = it.vaultDocLinks[doc.key];
+                  final inVault = linkedVaultId != null;
+                  final vaultMatches =
+                      !hasFile && !inVault
+                      ? matchingVaultItems(doc, vaultItems)
+                      : const <VaultItem>[];
                   final visaReady = doc.key == 'visa' && it.visaState.isReady;
                   final checked =
-                      hasFile || visaReady || it.checkedDocs.contains(doc.key);
+                      hasFile ||
+                      inVault ||
+                      visaReady ||
+                      it.checkedDocs.contains(doc.key);
                   final skipped = !checked && it.skippedDocs.contains(doc.key);
                   return InkWell(
                     onTap: b != null
                         ? () => context.open('/travel/booking?id=${b.id}')
+                        : inVault
+                        ? () => openLinkedVaultItem(context, ref, linkedVaultId)
                         : null,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -1373,6 +1389,14 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                             onTap: () {
                               if (hasFile) {
                                 context.open('/travel/booking?id=${b!.id}');
+                                return;
+                              }
+                              if (inVault) {
+                                openLinkedVaultItem(
+                                  context,
+                                  ref,
+                                  linkedVaultId,
+                                );
                                 return;
                               }
                               AscentHaptics.selectionClick();
@@ -1417,8 +1441,12 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                                       ? b!.files.length > 1
                                             ? '${b.files.first.name} +${b.files.length - 1}'
                                             : b.files.first.name
+                                      : inVault
+                                      ? 'Linked from Vault'
                                       : skipped
                                       ? 'Not needed for this trip'
+                                      : vaultMatches.isNotEmpty
+                                      ? 'Found in Vault: ${vaultMatches.first.title}'
                                       : doc.key == 'visa' &&
                                             it.visaState != VisaState.unknown
                                       ? it.visaState.label
@@ -1426,7 +1454,11 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AscentTextStyles.meta.copyWith(
-                                    color: hasFile ? p.leafInk : p.soft,
+                                    color: hasFile ||
+                                            inVault ||
+                                            vaultMatches.isNotEmpty
+                                        ? p.leafInk
+                                        : p.soft,
                                     fontSize: 11.2,
                                   ),
                                 ),
@@ -1434,7 +1466,20 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          if (hasFile)
+                          if (hasFile) ...[
+                            if (inVault) ...[
+                              _TabChipAction(
+                                label: 'Vault',
+                                border: p.line,
+                                ink: p.soft,
+                                onTap: () => openLinkedVaultItem(
+                                  context,
+                                  ref,
+                                  linkedVaultId,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                            ],
                             _TabChipAction(
                               label: 'PDF ›',
                               border: p.leaf,
@@ -1443,6 +1488,17 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                                 context,
                                 ref,
                                 b!.files.first,
+                              ),
+                            ),
+                          ] else if (inVault)
+                            _TabChipAction(
+                              label: 'Vault ›',
+                              border: p.leaf,
+                              ink: p.leafInk,
+                              onTap: () => openLinkedVaultItem(
+                                context,
+                                ref,
+                                linkedVaultId,
                               ),
                             )
                           else ...[
@@ -1472,10 +1528,43 @@ class _TripBookingsV2ScreenState extends ConsumerState<TripBookingsV2Screen> {
                             if (!skipped) ...[
                               const SizedBox(width: 6),
                               _TabChipAction(
-                                label: 'Attach',
+                                label: vaultMatches.isNotEmpty
+                                    ? 'Use Vault'
+                                    : 'Add ›',
                                 border: p.leaf,
                                 ink: p.leafInk,
-                                onTap: () => _attachDocFile(doc),
+                                onTap: () async {
+                                  final pick =
+                                      await showAscentActionMenu<String>(
+                                        context: context,
+                                        title: doc.title,
+                                        actions: [
+                                          AscentAction(
+                                            'vault',
+                                            vaultMatches.isNotEmpty
+                                                ? 'Pull from Vault (${vaultMatches.first.title})'
+                                                : 'Pick from Vault',
+                                            AppIcons.lock,
+                                          ),
+                                          const AscentAction(
+                                            'upload',
+                                            'Upload PDF or photo from phone',
+                                            AppIcons.description,
+                                          ),
+                                        ],
+                                      );
+                                  if (!context.mounted || pick == null) return;
+                                  if (pick == 'vault') {
+                                    await pickAndLinkFromVault(
+                                      context: context,
+                                      ref: ref,
+                                      tripId: trip.id,
+                                      doc: doc,
+                                    );
+                                  } else {
+                                    await _attachDocFile(doc);
+                                  }
+                                },
                               ),
                             ],
                           ],

@@ -13,6 +13,7 @@ import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_reader.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/travel_vault_bridge.dart';
 import '../../../core/travel/trip_itinerary.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
@@ -345,6 +346,25 @@ class _TripIntlPrepScreenState extends ConsumerState<TripIntlPrepScreen> {
                         )
                       : () => _attachDoc('passport', 'Passport'),
                 ),
+                _ChoicePill(
+                  label: it.vaultDocLinks.containsKey('passport')
+                      ? 'In Vault ✓'
+                      : 'From Vault',
+                  active: it.vaultDocLinks.containsKey('passport'),
+                  onTap: () {
+                    final linkedId = it.vaultDocLinks['passport'];
+                    if (linkedId != null) {
+                      openLinkedVaultItem(context, ref, linkedId);
+                    } else {
+                      pickAndLinkFromVault(
+                        context: context,
+                        ref: ref,
+                        tripId: widget.tripId,
+                        doc: internationalDocTemplates.first,
+                      );
+                    }
+                  },
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -546,6 +566,26 @@ class _TripIntlPrepScreenState extends ConsumerState<TripIntlPrepScreen> {
                           )
                         : () => _attachDoc('visa', 'Visa / e-Visa'),
                   ),
+                  const SizedBox(width: 6),
+                  _ChoicePill(
+                    label: it.vaultDocLinks.containsKey('visa')
+                        ? 'Vault ✓'
+                        : 'Vault',
+                    active: it.vaultDocLinks.containsKey('visa'),
+                    onTap: () {
+                      final linkedId = it.vaultDocLinks['visa'];
+                      if (linkedId != null) {
+                        openLinkedVaultItem(context, ref, linkedId);
+                      } else {
+                        pickAndLinkFromVault(
+                          context: context,
+                          ref: ref,
+                          tripId: widget.tripId,
+                          doc: internationalDocTemplates[1],
+                        );
+                      }
+                    },
+                  ),
                 ],
               ),
             ],
@@ -673,6 +713,25 @@ class _TripIntlPrepScreenState extends ConsumerState<TripIntlPrepScreen> {
                                       b!.files.first,
                                     )
                                   : () => _attachDoc(doc.key, doc.title),
+                            ),
+                            _ChoicePill(
+                              label: it.vaultDocLinks.containsKey(doc.key)
+                                  ? 'In Vault ✓'
+                                  : 'From Vault',
+                              active: it.vaultDocLinks.containsKey(doc.key),
+                              onTap: () {
+                                final linkedId = it.vaultDocLinks[doc.key];
+                                if (linkedId != null) {
+                                  openLinkedVaultItem(context, ref, linkedId);
+                                } else {
+                                  pickAndLinkFromVault(
+                                    context: context,
+                                    ref: ref,
+                                    tripId: widget.tripId,
+                                    doc: doc,
+                                  );
+                                }
+                              },
                             ),
                             if (!hasFile)
                               _ChoicePill(

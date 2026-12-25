@@ -6,6 +6,11 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## December 2026
 
+- **25 Dec (Pass 7) — Deep Vault ↔ Travel documents integration (zero re-upload, PIN/biometric safe).**
+  - Added `lib/core/travel/travel_vault_bridge.dart` (`matchingVaultItems`, `extractPassportExpiryFromVault`, `ensureVaultAccess`, `openLinkedVaultItem`, `pickAndLinkFromVault`) matching non-secret Vault `title`/`category` hints for Passport, Visa, Aadhaar/PAN/ID, DL, IDP, Insurance, Vaccination, Forex/eSIM, Permits, and custom docs.
+  - Added `vaultDocLinks: Map<String, int>` to `TripItinerary` (counted in `readiness()`). Picking a Vault item links it securely, copies any attached PDF/photo scans offline into `BookingFileTable` (SHA-256 deduplicated, backup-safe), and auto-fills `passportExpiry` from decrypted Passport fields when present (triggering the 6-month rule check immediately).
+  - Wired `From Vault` / `In Vault ✓` pills into `TripIntlPrepScreen` (Passport, Visa, essentials) and `Found in Vault` / `Use Vault` / `Vault ›` into `TripBookingsV2Screen` `Docs` tab, gating decrypted reads behind biometrics/Vault PIN.
+
 - **25 Dec (Pass 6) — Real-life Travel readiness: station/airport codes, manual booking links, Passport 6-month expiry check, offline country info & multi-city `Book in app`.**
   - Added `lib/core/travel/intl_country_info.dart`: offline directory for 20 popular international destinations (currency, emergency #, IST time delta, visa hint) + safe token-based `placeMatchesCity` covering Indian railway/airport codes (`BPL`/`RKMP`, `NDLS`/`NZM`/`DEL`, `YNRK`, `BOM`, `BLR`, etc.) and major international airports (`DXB`, `SIN`, `BKK`, `HND`/`NRT`, `LHR`, `CDG`, `JFK`, etc.).
   - Added `passportExpiry` + `passportValidity` (expired / `< 6 months` / valid past return), `legLinks`/`stayLinks` manual overrides, and `resolvedEmergencyNumber` in `TripItinerary`.
