@@ -20,11 +20,14 @@
 -dontwarn io.grpc.**
 
 # ── ML Kit text recognition ────────────────────────────────────────────────
-# Only the Latin recogniser ships; the plugin still references the other
-# scripts' option builders, so R8 must not fail on their absence.
--keep class com.google.mlkit.vision.text.** { *; }
--keep class com.google.mlkit.vision.common.** { *; }
+# Keep ALL of ML Kit & its component DI graph intact so MlKitInitProvider does
+# not hit R8 obfuscation mismatches between vision.text and mlkit.common.
+# Only the Latin recogniser ships; R8 must not warn on other scripts.
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_** { *; }
+-keep class com.google.firebase.components.** { *; }
 -keep class com.arun.ascent.PdfPages { *; }
+-keep class com.arun.ascent.PdfRendererApi35 { *; }
 -dontwarn com.google.mlkit.vision.text.chinese.**
 -dontwarn com.google.mlkit.vision.text.devanagari.**
 -dontwarn com.google.mlkit.vision.text.japanese.**
