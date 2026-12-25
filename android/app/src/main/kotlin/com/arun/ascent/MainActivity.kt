@@ -257,7 +257,8 @@ class MainActivity : FlutterFragmentActivity() {
                 } catch (e: PdfPages.Locked) {
                     { result.error("locked", "This PDF has a password", e.canAsk) }
                 } catch (e: Throwable) {
-                    { result.error("unreadable", "This PDF could not be opened", null) }
+                    val detail = "${e.javaClass.simpleName}: ${e.message ?: "unknown"}"
+                    { result.error("unreadable", detail, null) }
                 }
                 runOnUiThread { done() }
             }.start()

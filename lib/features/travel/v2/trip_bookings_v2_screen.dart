@@ -33,6 +33,7 @@ class TripBookingStatus {
     this.middleLegs = const [],
     required this.returnLeg,
     required this.stay,
+    this.allStays = const [],
     required this.cabs,
     required this.passes,
     required this.needsStay,
@@ -45,6 +46,7 @@ class TripBookingStatus {
   final List<BookingView> middleLegs;
   final BookingView? returnLeg;
   final BookingView? stay;
+  final List<BookingView> allStays;
   final List<BookingView> cabs;
   final List<BookingView> passes;
   final bool needsStay;
@@ -139,6 +141,7 @@ class TripBookingStatus {
       middleLegs: middleLegs,
       returnLeg: returnLeg,
       stay: stay,
+      allStays: stays,
       cabs: cabs,
       passes: passes,
       // Keep Stay visible even when dates were skipped in Basics.
@@ -536,97 +539,141 @@ class TripBookingsV2Screen extends ConsumerWidget {
                     ],
                   ],
 
-                  // Saved Stay section (distinct voucher card)
-                  if (status.stay != null) ...[
-                    TravelV2SectionLabel('Stay', trailing: 'Confirmed ✓'),
-                    TravelV2Card(
-                      child: InkWell(
-                        onTap: () => context.open(
-                          '/travel/booking?id=${status.stay!.id}',
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(13),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(11),
-                                  border: Border.all(color: p.line),
-                                ),
-                                child: Icon(
-                                  AppIcons.hotel,
-                                  size: 18,
-                                  color: p.ink,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      status.stay!.row.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AscentTextStyles.listRowTitle
-                                          .copyWith(
-                                            color: p.ink,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                    Text(
-                                      [
-                                        if (status.stay!.row.ref != null &&
-                                            status.stay!.row.ref!.isNotEmpty)
-                                          '#${status.stay!.row.ref}',
-                                        DateFormat(
-                                          'd MMM',
-                                        ).format(status.stay!.row.startAt),
-                                      ].join(' · '),
-                                      style: AscentTextStyles.meta.copyWith(
-                                        color: p.soft,
-                                        fontSize: 11.8,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (status.stay!.files.isNotEmpty)
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: () => openOriginalTicket(
-                                    context,
-                                    ref,
-                                    status.stay!.files.first,
+                  // Saved Stays section (multi-city ready!)
+                  if (status.allStays.isNotEmpty) ...[
+                    TravelV2SectionLabel(
+                      status.allStays.length == 1
+                          ? 'Stay'
+                          : 'Stays (${status.allStays.length})',
+                      trailing: 'Confirmed ✓',
+                    ),
+                    for (final s in status.allStays) ...[
+                      TravelV2Card(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () =>
+                              context.open('/travel/booking?id=${s.id}'),
+                          child: Padding(
+                            padding: const EdgeInsets.all(13),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(11),
+                                    border: Border.all(color: p.line),
                                   ),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: p.leaf),
-                                    ),
-                                    child: Text(
-                                      'PDF ›',
-                                      style: AscentTextStyles.meta.copyWith(
-                                        color: p.leafInk,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
+                                  child: Icon(
+                                    AppIcons.hotel,
+                                    size: 18,
+                                    color: p.ink,
                                   ),
                                 ),
-                            ],
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        s.row.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AscentTextStyles.listRowTitle
+                                            .copyWith(
+                                              color: p.ink,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                      Text(
+                                        [
+                                          if (s.row.ref != null &&
+                                              s.row.ref!.isNotEmpty)
+                                            '#${s.row.ref}',
+                                          DateFormat(
+                                            'd MMM',
+                                          ).format(s.row.startAt),
+                                          if (s.row.toPlace != null &&
+                                              s.row.toPlace!.isNotEmpty)
+                                            s.row.toPlace!,
+                                        ].join(' · '),
+                                        style: AscentTextStyles.meta.copyWith(
+                                          color: p.soft,
+                                          fontSize: 11.8,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (s.files.isNotEmpty)
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => openOriginalTicket(
+                                      context,
+                                      ref,
+                                      s.files.first,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(color: p.leaf),
+                                      ),
+                                      child: Text(
+                                        'PDF ›',
+                                        style: AscentTextStyles.meta.copyWith(
+                                          color: p.leafInk,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 8),
+                    ],
+                    const SizedBox(height: 8),
                   ],
+
+                  // Multi-city quick actions: add extra route legs or city stays
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('bookings_add_leg'),
+                          onPressed: () => context.open(
+                            '/travel/add-booking?trip=${trip.id}&kind=train',
+                          ),
+                          icon: const Icon(AppIcons.add, size: 16),
+                          label: const Text('Add leg'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('bookings_add_stay'),
+                          onPressed: () => context.open(
+                            '/travel/add-booking?trip=${trip.id}&kind=stay',
+                          ),
+                          icon: const Icon(AppIcons.hotel, size: 16),
+                          label: const Text('Add stay'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Categorized Documents (Domestic & International ready)
+                  _TripDocumentsCard(tripId: trip.id),
+                  const SizedBox(height: 16),
 
                   // Optional extras (Cabs & Passes)
                   TravelV2SectionLabel('Optional extras'),
@@ -1752,6 +1799,175 @@ Future<void> _attachPdfToBooking(
     AscentSnackBar.show(
       context,
       message: added == 1 ? 'Ticket PDF attached.' : '$added files attached.',
+    );
+  }
+}
+
+/// Categorized Documents card for Domestic and International trips.
+/// Guides travellers on every ID/paper needed and jumps straight to Vault.
+class _TripDocumentsCard extends StatefulWidget {
+  const _TripDocumentsCard({required this.tripId});
+  final String tripId;
+
+  @override
+  State<_TripDocumentsCard> createState() => _TripDocumentsCardState();
+}
+
+class _TripDocumentsCardState extends State<_TripDocumentsCard> {
+  bool _international = false;
+
+  static const _domestic = <(IconData, String, String)>[
+    (AppIcons.badge, 'ID proof', 'Aadhaar, PAN or Voter ID'),
+    (AppIcons.description, 'Tickets & vouchers', 'Saved offline per leg/stay'),
+    (AppIcons.taxi, 'Driving licence', 'If renting a bike or car'),
+    (AppIcons.checkCircleOutline, 'Permits & insurance', 'Trek / park permits, policy'),
+  ];
+
+  static const _intl = <(IconData, String, String)>[
+    (AppIcons.badge, 'Passport', 'Valid 6+ months beyond return'),
+    (AppIcons.description, 'Visa & e-Visa', 'Printed & offline PDF copy'),
+    (AppIcons.flight, 'Return flights & stays', 'Proof for immigration'),
+    (AppIcons.checkCircleOutline, 'Travel insurance', 'Medical & baggage policy'),
+    (AppIcons.accountBalanceWallet, 'Forex, eSIM & cards', 'International limits enabled'),
+    (AppIcons.taxi, 'Vaccination & IDP', 'If required by destination'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    final items = _international ? _intl : _domestic;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TravelV2SectionLabel(
+          'Documents',
+          trailing: _international ? 'International' : 'Domestic',
+        ),
+        TravelV2Card(
+          padding: const EdgeInsets.all(13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => setState(() => _international = false),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: !_international
+                              ? p.leaf.withValues(alpha: 0.12)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: !_international ? p.leaf : p.line,
+                          ),
+                        ),
+                        child: Text(
+                          'Domestic',
+                          textAlign: TextAlign.center,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: !_international ? p.leafInk : p.soft,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => setState(() => _international = true),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _international
+                              ? p.honey.withValues(alpha: 0.16)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: _international ? p.honey : p.line,
+                          ),
+                        ),
+                        child: Text(
+                          'International',
+                          textAlign: TextAlign.center,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: _international ? p.ink : p.soft,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (final (i, item) in items.indexed) ...[
+                if (i > 0) Divider(height: 1, color: p.line.withValues(alpha: 0.6)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: Row(
+                    children: [
+                      Icon(item.$1, size: 17, color: p.soft),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.$2,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: p.ink,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              item.$3,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: p.soft,
+                                fontSize: 11.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Divider(height: 1, color: p.line),
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => context.open('/vault'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    children: [
+                      Icon(AppIcons.lock, size: 15, color: p.leafInk),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Open ID & papers in Vault',
+                          style: AscentTextStyles.meta.copyWith(
+                            color: p.leafInk,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Icon(AppIcons.chevronRight, size: 16, color: p.soft),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

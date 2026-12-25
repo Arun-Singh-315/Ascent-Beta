@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.LoadParams
 import android.graphics.pdf.PdfRenderer
+import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import java.io.File
@@ -15,11 +16,19 @@ import java.util.UUID
 object PdfPages {
     class Locked(val canAsk: Boolean) : Exception()
 
-    private const val MAX_PAGES = 4
+    private const val MAX_PAGES = 8
     private const val WIDTH = 1800
 
+    private fun openDescriptor(c: Context, path: String): ParcelFileDescriptor {
+        if (path.startsWith("content://") || path.startsWith("file://")) {
+            return c.contentResolver.openFileDescriptor(Uri.parse(path), "r")
+                ?: throw IllegalStateException("Could not open URI descriptor")
+        }
+        return ParcelFileDescriptor.open(File(path), ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
     fun render(c: Context, path: String, password: String?): List<String> {
-        val fd = ParcelFileDescriptor.open(File(path), ParcelFileDescriptor.MODE_READ_ONLY)
+        val fd = openDescriptor(c, path)
         val canAsk = Build.VERSION.SDK_INT >= 35
         val pdf = try {
             if (canAsk && !password.isNullOrEmpty()) {

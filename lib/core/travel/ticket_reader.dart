@@ -45,7 +45,10 @@ class DeviceTicketSource implements TicketSource {
       type: FileType.custom,
       allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic'],
     );
-    return [for (final f in r) ?f.path];
+    return [
+      for (final f in r)
+        if (f.path != null && f.path!.isNotEmpty) f.path!,
+    ];
   }
 
   @override
@@ -99,7 +102,12 @@ class DeviceTicketSource implements TicketSource {
       if (e.code == 'locked') {
         throw TicketLocked(canAsk: e.details == true, wrong: password != null);
       }
-      throw const TicketUnreadable('This PDF could not be opened.');
+      final detail = e.message?.trim();
+      throw TicketUnreadable(
+        detail != null && detail.isNotEmpty
+            ? 'Could not open PDF ($detail).'
+            : 'This PDF could not be opened.',
+      );
     }
     try {
       return [for (final x in pages) await _photo(x)].join('\n');

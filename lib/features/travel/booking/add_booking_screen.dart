@@ -45,7 +45,7 @@ class _Item {
   bool get readable => problem == null && locked == null && !draft.isEmpty;
 }
 
-/// Spot ticket messages, on or off, where tickets are handed over.
+/// Spot ticket messages, on or off, using the clean Travel v2 row style.
 class _SmsSwitch extends ConsumerWidget {
   const _SmsSwitch();
 
@@ -54,38 +54,15 @@ class _SmsSwitch extends ConsumerWidget {
     final on = ref.watch(ticketSmsProvider).isOn;
     return Semantics(
       toggled: on,
-      child: PhotoGlass(
+      child: TravelRow(
         key: const ValueKey('ticket_sms'),
+        leading: const TravelIcon(AppIcons.chatText, tone: TravelTone.sky),
+        title: 'Auto-detect ticket SMS',
+        sub: on
+            ? 'On — asks before adding a booking'
+            : 'Scans booking SMS on your phone when allowed',
+        end: TravelTick(on),
         onTap: () => setTicketSms(context, ref, on: !on),
-        child: Row(
-          children: [
-            const Icon(AppIcons.chatText, color: TravelPalette.onPhoto),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Spot ticket messages',
-                    style: travelStrong(
-                      context,
-                    ).copyWith(color: TravelPalette.onPhoto),
-                  ),
-                  Text(
-                    on
-                        ? 'On. I ask before adding one'
-                        : 'A booking SMS comes, I ask if it’s for your trip',
-                    style: AscentTextStyles.meta.copyWith(
-                      color: TravelPalette.onPhoto,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            TravelTick(on),
-          ],
-        ),
       ),
     );
   }
@@ -268,8 +245,11 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       i.locked = e;
     } on TicketUnreadable catch (e) {
       i.problem = e.reason;
-    } catch (_) {
-      i.problem = 'This one could not be read.';
+    } catch (e) {
+      final msg = '$e'.replaceAll('\n', ' ').trim();
+      i.problem = msg.isNotEmpty
+          ? 'Could not read file (${msg.length > 80 ? '${msg.substring(0, 80)}…' : msg}).'
+          : 'This one could not be read.';
     }
   }
 
@@ -561,205 +541,98 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   // ── Hand over ──────────────────────────────────────────────────────────
 
   Widget _handOver(BuildContext context) {
-    final white = AscentTextStyles.row.copyWith(color: TravelPalette.onPhoto);
-    Widget choice({
-      required Key key,
-      required IconData icon,
-      required String title,
-      required String subtitle,
-      required VoidCallback onTap,
-      bool dashed = false,
-    }) => PhotoGlass(
-      key: key,
-      dashed: dashed,
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
+    final p = context.travel;
+    final heading = widget.kind == BookingKind.stay
+        ? 'Add stay voucher'
+        : widget.kind == BookingKind.cab
+        ? 'Add cab booking'
+        : 'Import ticket';
+    return TravelPage(
+      onBack: _back,
+      title: heading,
+      lead: 'Read privately on your phone. Nothing is uploaded.',
+      children: [
+        // Primary upfront action — clean, categorized, zero old photo overlay
+        InkWell(
+          key: const ValueKey('ticket_pick'),
+          borderRadius: BorderRadius.circular(20),
+          onTap: _pick,
+          child: Container(
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: TravelPalette.onPhoto.withValues(alpha: .35),
-              ),
+              color: p.leaf.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: p.leaf, width: 1.25),
             ),
-            child: Icon(icon, color: TravelPalette.onPhoto, size: 22),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(
-                  title,
-                  style: travelStrong(
-                    context,
-                  ).copyWith(color: TravelPalette.onPhoto),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: TravelPalette.onPhoto.withValues(alpha: .82),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            AppIcons.chevronRight,
-            color: TravelPalette.onPhoto.withValues(alpha: .7),
-            size: 20,
-          ),
-        ],
-      ),
-    );
-    return Scaffold(
-      backgroundColor: TravelPalette.dark.page,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            'assets/travel/arch.jpg',
-            fit: BoxFit.cover,
-            alignment: Alignment.topCenter,
-            excludeFromSemantics: true,
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  TravelPalette.photoShadeTop,
-                  TravelPalette.photoShadeNone,
-                  TravelPalette.photoShade,
-                ],
-                stops: [0, .22, .66],
-              ),
-            ),
-          ),
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, box) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                const TravelIcon(AppIcons.filePdf, tone: TravelTone.leaf),
+                const SizedBox(width: 14),
+                Expanded(
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: TravelRoundButton(
-                            icon: AppIcons.arrowBack,
-                            label: 'Back',
-                            onPhoto: true,
-                            onTap: () => Navigator.of(context).maybePop(),
-                          ),
+                      Text(
+                        'Upload PDF or screenshot',
+                        style: travelStrong(context).copyWith(
+                          color: p.ink,
+                          fontSize: 16,
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.all(AppSpace.s20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                widget.kind == BookingKind.stay
-                                    ? 'Add your stay'
-                                    : 'Add a ticket',
-                                style: travelTitle(
-                                  context,
-                                  color: TravelPalette.onPhoto,
-                                ).copyWith(fontSize: 32),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Train, flight, bus, hotel or event. Everything is read on this phone.',
-                              style: white,
-                            ),
-                            const SizedBox(height: 18),
-                            choice(
-                              key: const ValueKey('ticket_pick'),
-                              icon: AppIcons.filePdf,
-                              title: 'Upload PDF or Screenshot',
-                              subtitle:
-                                  'PDF, JPG, PNG · max 12 MB · locked PDFs supported',
-                              onTap: _pick,
-                            ),
-                            const SizedBox(height: 10),
-                            choice(
-                              key: const ValueKey('ticket_paste'),
-                              icon: AppIcons.chatText,
-                              title: 'Paste SMS / PNR text',
-                              subtitle:
-                                  'Copy a booking message & tap to auto-fill',
-                              onTap: _paste,
-                            ),
-                            const SizedBox(height: 10),
-                            choice(
-                              key: const ValueKey('ticket_type'),
-                              icon: AppIcons.edit,
-                              title: 'Fill details manually',
-                              subtitle: 'Type one line or fill the short form',
-                              onTap: _type,
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: PhotoGlass(
-                                    key: const ValueKey('ticket_camera'),
-                                    onTap: _photo,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                      horizontal: 12,
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        const Icon(
-                                          AppIcons.cameraAlt,
-                                          color: TravelPalette.onPhoto,
-                                          size: 18,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                          child: Text(
-                                            'Take photo of ticket',
-                                            textAlign: TextAlign.center,
-                                            style: AscentTextStyles.button
-                                                .copyWith(
-                                                  color: TravelPalette.onPhoto,
-                                                ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            const _SmsSwitch(),
-                          ],
-                        ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'PDF, JPG or PNG · max 12 MB · stays offline',
+                        style: AscentTextStyles.meta.copyWith(color: p.soft),
                       ),
                     ],
                   ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Icon(AppIcons.chevronRight, color: p.leafInk, size: 20),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'OTHER WAYS',
+          style: AscentTextStyles.eyebrow.copyWith(color: p.soft),
+        ),
+        const SizedBox(height: 8),
+        TravelRow(
+          key: const ValueKey('ticket_paste'),
+          leading: const TravelIcon(AppIcons.chatText, tone: TravelTone.honey),
+          title: 'Paste SMS or PNR text',
+          sub: 'Copy a booking message and auto-fill details',
+          end: const TravelArrow(),
+          onTap: _paste,
+        ),
+        const SizedBox(height: 8),
+        TravelRow(
+          key: const ValueKey('ticket_camera'),
+          leading: const TravelIcon(AppIcons.cameraAlt, tone: TravelTone.sky),
+          title: 'Take a photo',
+          sub: 'Snap a printed ticket or boarding pass',
+          end: const TravelArrow(),
+          onTap: _photo,
+        ),
+        const SizedBox(height: 8),
+        TravelRow(
+          key: const ValueKey('ticket_type'),
+          leading: const TravelIcon(AppIcons.edit, tone: TravelTone.leaf),
+          title: 'Enter manually',
+          sub: 'Type route, dates, PNR or hotel details',
+          end: const TravelArrow(),
+          onTap: _type,
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'AUTOMATION',
+          style: AscentTextStyles.eyebrow.copyWith(color: p.soft),
+        ),
+        const SizedBox(height: 8),
+        const _SmsSwitch(),
+      ],
     );
   }
 
