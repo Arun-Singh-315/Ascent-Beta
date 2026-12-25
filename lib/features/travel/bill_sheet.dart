@@ -25,6 +25,9 @@ Future<void> showBillSheet(
   String? tripId,
   String? visitId,
   String title = '',
+  double? initialAmount,
+  String? initialPaidBy,
+  Set<String>? initialShared,
   TripExpenseRow? editing,
   FinanceTransaction? from,
 }) => Navigator.of(context, rootNavigator: true).push<void>(
@@ -34,6 +37,9 @@ Future<void> showBillSheet(
       tripId: editing?.tripId ?? tripId,
       visitId: editing?.visitId ?? visitId,
       title: editing?.title ?? from?.title ?? title,
+      initialAmount: initialAmount,
+      initialPaidBy: initialPaidBy,
+      initialShared: initialShared,
       editing: editing,
       from: from,
     ),
@@ -116,11 +122,17 @@ class BillSheet extends ConsumerStatefulWidget {
     this.tripId,
     this.visitId,
     this.title = '',
+    this.initialAmount,
+    this.initialPaidBy,
+    this.initialShared,
     this.editing,
     this.from,
   });
   final String? tripId, visitId;
   final String title;
+  final double? initialAmount;
+  final String? initialPaidBy;
+  final Set<String>? initialShared;
   final TripExpenseRow? editing;
 
   /// A payment Money saw, being turned into a bill.
@@ -133,7 +145,9 @@ class BillSheet extends ConsumerStatefulWidget {
 class _BillSheetState extends ConsumerState<BillSheet> {
   late final _was = BillDetail.parse(widget.editing?.detail);
   late final _amount = TextEditingController(
-    text: _typed(widget.editing?.amount ?? widget.from?.amount),
+    text: _typed(
+      widget.editing?.amount ?? widget.from?.amount ?? widget.initialAmount,
+    ),
   );
   late final _title = TextEditingController(text: widget.title);
   late final _veg = TextEditingController(
@@ -150,9 +164,11 @@ class _BillSheetState extends ConsumerState<BillSheet> {
       BillCategory.from(widget.editing?.category) ??
       guessBillCategory(widget.title);
   late bool _picked = widget.editing?.category != null;
-  late String? _paidBy = widget.editing?.paidBy;
+  late String? _paidBy = widget.editing?.paidBy ?? widget.initialPaidBy;
   late DateTime _at = widget.editing?.at ?? widget.from?.date ?? DateTime.now();
-  Set<String>? _shared;
+  late Set<String>? _shared = widget.initialShared == null
+      ? null
+      : {...widget.initialShared!};
   late SplitMode? _mode = SplitMode.from(widget.editing?.splitMode);
   late bool _more = const [SplitMode.drinks, SplitMode.nights].contains(_mode);
   String? _error;
@@ -340,9 +356,9 @@ class _BillSheetState extends ConsumerState<BillSheet> {
         : start.subtract(const Duration(days: 60));
     final d = await showDatePicker(
       context: context,
-      initialDate: _at.isAfter(now) ? now : _at,
+      initialDate: _at,
       firstDate: from,
-      lastDate: now,
+      lastDate: DateTime(now.year + 2),
     );
     if (d != null) {
       setState(
@@ -535,7 +551,20 @@ class _BillSheetState extends ConsumerState<BillSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (group && parts != null && (_money(_amount.text) ?? 0) > 0)
+          if (_error ?? problem case final e?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                e,
+                key: const ValueKey('bill_error'),
+                textAlign: TextAlign.center,
+                style: travelSmall(context).copyWith(
+                  color: c.clay,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            )
+          else if (group && parts != null && (_money(_amount.text) ?? 0) > 0)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
@@ -591,16 +620,6 @@ class _BillSheetState extends ConsumerState<BillSheet> {
             ),
           ),
         ),
-        if (_error ?? problem case final e?)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              e,
-              key: const ValueKey('bill_error'),
-              textAlign: TextAlign.center,
-              style: travelBody(context).copyWith(color: c.clay),
-            ),
-          ),
         if (group &&
             (_category == BillCategory.food ||
                 _modeFor(trip) == SplitMode.diet)) ...[
@@ -641,7 +660,6 @@ class _BillSheetState extends ConsumerState<BillSheet> {
                   onTap: () => _tap(() {
                     _category = x;
                     _picked = true;
-                    if (widget.editing == null) _mode = null;
                   }),
                 ),
               ],

@@ -15,6 +15,7 @@ import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
 import '../../../core/travel/travel_split.dart';
 import '../../../shared/icons/app_icons.dart';
+import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../bill_sheet.dart';
 import '../travel_ui.dart';
@@ -922,14 +923,33 @@ class _TravelV2QuickAddBillState extends ConsumerState<TravelV2QuickAddBill> {
     super.dispose();
   }
 
-  void _cyclePayer(List<TripPersonRow> people) {
+  double? _parseAmount() =>
+      double.tryParse(_amount.text.replaceAll(RegExp(r'[₹,\s]'), ''));
+
+  Future<void> _pickPayer(List<TripPersonRow> people) async {
     if (people.length <= 1) return;
-    final i = people.indexWhere((p) => p.id == _paidBy);
-    setState(() => _paidBy = people[(i + 1) % people.length].id);
+    if (people.length == 2) {
+      final i = people.indexWhere((p) => p.id == _paidBy);
+      setState(() => _paidBy = people[(i + 1) % 2].id);
+      return;
+    }
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Who paid?',
+      actions: [
+        for (final person in people)
+          AscentAction(
+            person.id,
+            person.isMe ? 'You (${person.name})' : person.name,
+            person.id == _paidBy ? AppIcons.check : AppIcons.person,
+          ),
+      ],
+    );
+    if (pick != null && mounted) setState(() => _paidBy = pick);
   }
 
   Future<void> _save() async {
-    final raw = double.tryParse(_amount.text.replaceAll(',', '').trim());
+    final raw = _parseAmount();
     if (raw == null || raw <= 0) {
       AscentSnackBar.show(context, message: 'Enter an amount first.');
       return;
@@ -948,11 +968,13 @@ class _TravelV2QuickAddBillState extends ConsumerState<TravelV2QuickAddBill> {
     setState(() => _saving = true);
     try {
       final svc = ref.read(travelServiceProvider);
+      final guessedCat = guessBillCategory(title);
       final id = await svc.addBill(
         tripId: widget.trip.id,
         title: title,
         amount: raw,
         paidBy: _paidBy,
+        category: guessedCat,
         sharedWith: included,
         splitMode: SplitMode.equal,
       );
@@ -980,7 +1002,7 @@ class _TravelV2QuickAddBillState extends ConsumerState<TravelV2QuickAddBill> {
     final payer =
         people.where((x) => x.id == _paidBy).firstOrNull ?? people.firstOrNull;
     final included = people.where((x) => !_skipped.contains(x.id)).toList();
-    final amountVal = double.tryParse(_amount.text.replaceAll(',', '').trim());
+    final amountVal = _parseAmount();
     final perPerson =
         (amountVal != null && amountVal > 0 && included.isNotEmpty)
         ? amountVal / included.length
@@ -1005,7 +1027,18 @@ class _TravelV2QuickAddBillState extends ConsumerState<TravelV2QuickAddBill> {
               ),
               InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () => showBillSheet(context, tripId: widget.trip.id),
+                onTap: () => showBillSheet(
+                  context,
+                  tripId: widget.trip.id,
+                  title: _title.text.trim(),
+                  initialAmount: amountVal != null && amountVal > 0
+                      ? amountVal
+                      : null,
+                  initialPaidBy: _paidBy,
+                  initialShared: included.isNotEmpty
+                      ? included.map((e) => e.id).toSet()
+                      : null,
+                ),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 9,
@@ -1147,7 +1180,7 @@ class _TravelV2QuickAddBillState extends ConsumerState<TravelV2QuickAddBill> {
                       if (payer != null)
                         InkWell(
                           borderRadius: BorderRadius.circular(999),
-                          onTap: () => _cyclePayer(people),
+                          onTap: () => _pickPayer(people),
                           child: Container(
                             padding: const EdgeInsets.fromLTRB(3, 3, 9, 3),
                             decoration: BoxDecoration(
@@ -1205,6 +1238,11 @@ class _TravelV2QuickAddBillState extends ConsumerState<TravelV2QuickAddBill> {
                                     _skipped.remove(person.id);
                                   } else if (included.length > 1) {
                                     _skipped.add(person.id);
+                                  } else {
+                                    AscentSnackBar.show(
+                                      context,
+                                      message: 'At least one person must share the bill.',
+                                    );
                                   }
                                 }),
                                 child: Container(
@@ -1268,7 +1306,9 @@ class _TravelV2QuickAddBillState extends ConsumerState<TravelV2QuickAddBill> {
                     Text(
                       perPerson != null
                           ? '${rupees(perPerson)} each · ${included.length} ${included.length == 1 ? 'person' : 'people'}'
-                          : 'Veg / Non-veg / Drinks? Use Full split ›',
+                          : people.length > 1
+                          ? 'Veg / Non-veg / Drinks? Use Full split ›'
+                          : 'Track your trip spend in one tap',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AscentTextStyles.meta.copyWith(

@@ -441,6 +441,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
     builder: (context, t) {
       final c = context.travel;
       final friends = t.people.where((p) => !p.isMe).toList();
+      final everyone = t.people;
       if (friends.isEmpty) {
         return const TravelPage(
           title: 'Just you on this trip',
@@ -448,7 +449,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
           children: [],
         );
       }
-      final who = friends.firstWhere(
+      final who = everyone.firstWhere(
         (p) => p.id == _who,
         orElse: () => friends.first,
       );
@@ -508,7 +509,10 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                       format: ui.ImageByteFormat.png,
                     );
                     im.dispose();
-                    return _save('bill.png', d!.buffer.asUint8List());
+                    return _save(
+                      'bill-${who.id}-${DateTime.now().millisecondsSinceEpoch}.png',
+                      d!.buffer.asUint8List(),
+                    );
                   }),
                 ),
                 TravelChip(
@@ -526,7 +530,12 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                             b,
                             me: me,
                             whole: _whole,
-                            qr: qr == null ? null : await _save('qr.png', qr),
+                            qr: qr == null
+                                ? null
+                                : await _save(
+                                    'qr-${who.id}-${DateTime.now().millisecondsSinceEpoch}.png',
+                                    qr,
+                                  ),
                           ),
                         );
                   }),
@@ -540,9 +549,9 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final p in friends)
+              for (final p in everyone)
                 TravelChip(
-                  p.name,
+                  p.isMe ? 'You' : p.name,
                   key: ValueKey('bills_who_${p.name}'),
                   on: p.id == who.id,
                   onTap: () => setState(() => _who = p.id),

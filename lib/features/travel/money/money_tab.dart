@@ -108,7 +108,7 @@ class _MoneyTabState extends ConsumerState<MoneyTab> {
               runSpacing: 8,
               children: [
                 for (final (a, v) in [
-                  ('You paid out', t.paidBy(t.me!.id)),
+                  if (t.me != null) ('You paid out', t.paidBy(t.me!.id)),
                   if (net > .5) ('You still owe', net),
                   if (net < -.5) ('Coming back to you', -net),
                 ])
@@ -136,7 +136,8 @@ class _MoneyTabState extends ConsumerState<MoneyTab> {
                   _PersonNetPill(
                     name: p.isMe ? 'You' : p.name,
                     share: t.shareOf(p.id),
-                    net: t.paidBy(p.id) - t.shareOf(p.id),
+                    // Use t.balances so settlements/pay-backs are reflected live.
+                    net: t.balances[p.id] ?? 0,
                     onTap: () => context.open(
                       '/travel/plan/bills?id=${t.id}&who=${p.id}',
                     ),
