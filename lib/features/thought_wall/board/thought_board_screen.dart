@@ -43,6 +43,7 @@ import '../../../shared/widgets/ascent_sheet.dart';
 import '../../../shared/widgets/ascent_scaffold.dart';
 import '../../../shared/widgets/ascent_segmented_control.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../../../shared/widgets/thought_rich_text.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/message_composer.dart';
 import '../drop_thought_sheet.dart';
@@ -408,7 +409,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       final added = await routeCapture(context, ref, raw);
       if (mounted) setState(() => _saving = false);
       if (added) {
-        if (_input.text.trim() == raw) _input.clear();
+        _input.clear();
         return null;
       }
     }
@@ -423,7 +424,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
               category: drift.Value(tag?.key ?? wallCategoryKey),
             ),
           );
-      if (_input.text.trim() == raw) _input.clear();
+      _input.clear();
       if (!mounted) return id;
       // A space filter that would hide the new thought is dropped.
       final filter = ref.read(palaceFilterProvider);
@@ -511,7 +512,12 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   Future<void> _toggleItem(Thought t, int itemIndex) async {
     final dao = ref.read(thoughtDaoProvider);
     try {
-      final text = ThoughtChecklistHelper.toggleItemDone(t.content, itemIndex);
+      // Toggle on clean display body (strips [HIGH] prefix so index matches
+      // PalaceCard!) and re-attach [HIGH] if the thought was starred.
+      final hadHigh = t.content.startsWith('[HIGH] ');
+      final body = displayContent(t.content);
+      final updated = ThoughtChecklistHelper.toggleItemDone(body, itemIndex);
+      final text = hadHigh ? '[HIGH] $updated' : updated;
       await dao.setContent(t.id, text);
       // Unticking a bullet reopens a done thought. Ticking the last one only
       // offers "Mark thought done" on the card; it never ticks by itself.
@@ -1770,7 +1776,7 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SelectableText(
+                              ThoughtBlockView(
                                 displayContent(group.thoughts[i].content),
                                 style: AscentTextStyles.body.copyWith(
                                   color: t.label,

@@ -3,7 +3,7 @@
 /// when the user selects a format button and leaves the line blank.
 String sanitizeRichNote(String raw) {
   final markerOnly = RegExp(
-    r'^\s*(?:#{1,6}|-->|->|→|[-*•]|\d{1,3}[.)]|\[[ xX]?\]|☐|☑|✓)\s*$',
+    r'^\s*(?:#{1,6}|>>\s*<<|-->|->|→|(?:[-*•]|\d{1,3}[.)])\s+(?:\[[ xX]?\]|☐|☑|✓)|[-*•]|\d{1,3}[.)]|\[[ xX]?\]|☐|☑|✓|\*{2,}|={2,})\s*$',
   );
   final out = <String>[];
   for (final line in raw.split(RegExp(r'\r?\n'))) {
@@ -17,8 +17,11 @@ String sanitizeRichNote(String raw) {
     if (markerOnly.hasMatch(line)) continue;
     out.add(line.trimRight());
   }
+  while (out.isNotEmpty && out.first.isEmpty) {
+    out.removeAt(0);
+  }
   while (out.isNotEmpty && out.last.isEmpty) {
     out.removeLast();
   }
-  return out.join('\n').trim();
+  return out.join('\n');
 }

@@ -85,14 +85,19 @@ List<ThoughtLine> parseThoughtLines(String content) {
       out.add(ThoughtLine(text: raw.trimRight()));
       continue;
     }
-    final glyph = _glyph.firstMatch(item.rawLine)?.group(1);
+    final glyphRaw = _glyph.firstMatch(item.rawLine)?.group(1);
+    final normalizedGlyph = switch (glyphRaw) {
+      '-' || '*' => '•',
+      '-->' || '->' => '→',
+      _ => glyphRaw,
+    };
     out.add(
       ThoughtLine(
         text: item.text,
         itemIndex: item.index,
         isDone: item.isDone,
         isHighlighted: item.isHighlighted,
-        glyph: glyph == '-' || glyph == '*' ? '•' : glyph,
+        glyph: normalizedGlyph,
         isCheckbox: ThoughtChecklistHelper.isCheckboxLine(item.rawLine),
       ),
     );
@@ -108,16 +113,23 @@ List<ThoughtLine> listItems(String content) {
   return lines.where((l) => l.isItem).toList();
 }
 
-/// "2/5" for the card footer, or null with fewer than two items.
+/// "2/5" for the card footer. When a note mixes plain bullets ("•") with
+/// checkboxes ("☐"/"☑"), count ONLY the checkboxes so ticking every box
+/// reaches "3/3" instead of getting stuck at "3/6".
 String? progressLabel(String content) {
   final items = listItems(content);
-  if (items.length < 2) return null;
-  final done = items.where((l) => l.isDone).length;
-  return '$done/${items.length}';
+  final checks = items.where((l) => l.isCheckbox).toList();
+  final tracked = checks.isNotEmpty ? checks : items;
+  if (tracked.length < 2) return null;
+  final done = tracked.where((l) => l.isDone).length;
+  return '$done/${tracked.length}';
 }
 
-/// True when every item is ticked (at least one item).
+/// True when every trackable item is ticked (checkboxes when mixed with plain
+/// bullets, else all list items).
 bool allItemsDone(String content) {
-  final items = parseThoughtLines(content).where((l) => l.isItem).toList();
-  return items.isNotEmpty && items.every((l) => l.isDone);
+  final items = listItems(content);
+  final checks = items.where((l) => l.isCheckbox).toList();
+  final tracked = checks.isNotEmpty ? checks : items;
+  return tracked.isNotEmpty && tracked.every((l) => l.isDone);
 }

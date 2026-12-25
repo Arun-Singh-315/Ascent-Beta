@@ -196,11 +196,11 @@ class _PalaceCardState extends State<PalaceCard> {
             : null,
         child: SizedBox(
           width: 44,
-          height: 36,
+          height: 32,
           child: Center(
             child: AscentTick(
               done: done,
-              size: 20,
+              size: 19,
               color: context.doneInk,
               idleColor: g.inkMuted,
             ),
@@ -208,10 +208,13 @@ class _PalaceCardState extends State<PalaceCard> {
         ),
       );
     }
-    final glyph = line.glyph ?? '•';
+    // Preserve checkbox identity even in bullet style!
+    final glyph = line.isCheckbox
+        ? (line.isDone ? '☑' : '☐')
+        : (line.glyph ?? '•');
     return SizedBox(
       width: 44,
-      height: 28,
+      height: 32,
       child: Center(
         child: Text(
           glyph,
@@ -289,20 +292,28 @@ class _PalaceCardState extends State<PalaceCard> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: ThoughtRichText(
-                      line.text,
-                      highlightAll: line.isHighlighted,
+                    child: Text.rich(
+                      thoughtInlineSpan(
+                        context,
+                        line.text,
+                        body.copyWith(
+                          fontWeight: line.isHighlighted
+                              ? FontWeight.w600
+                              : null,
+                          color: (style.showsCircle(line) || line.isCheckbox) &&
+                                  line.isDone
+                              ? g.inkMuted
+                              : g.ink,
+                          decoration:
+                              (style.showsCircle(line) || line.isCheckbox) &&
+                                  line.isDone
+                              ? TextDecoration.lineThrough
+                              : null,
+                        ),
+                        highlightAll: line.isHighlighted,
+                      ),
                       maxLines: _expanded ? null : 2,
                       overflow: _expanded ? null : TextOverflow.ellipsis,
-                      style: body.copyWith(
-                        fontWeight: line.isHighlighted ? FontWeight.w600 : null,
-                        color: style.showsCircle(line) && line.isDone
-                            ? g.inkMuted
-                            : g.ink,
-                        decoration: style.showsCircle(line) && line.isDone
-                            ? TextDecoration.lineThrough
-                            : null,
-                      ),
                     ),
                   ),
                 ),
