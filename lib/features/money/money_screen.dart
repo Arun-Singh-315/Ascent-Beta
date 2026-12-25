@@ -53,7 +53,7 @@ class MoneyScreen extends ConsumerStatefulWidget {
 }
 
 class _MoneyScreenState extends ConsumerState<MoneyScreen> {
-  _LedgerTab _tab = _LedgerTab.all;
+  _LedgerTab _tab = _LedgerTab.sorted;
 
   String _periodLabel(MoneyPeriod p) => switch (p) {
     MoneyPeriod.week => 'This week',
@@ -174,152 +174,136 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
       title: 'Money',
       body: Column(
         children: [
+          // 1. Top Half: Obsidian Hero Command Card (period filter + all core tools inside)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.s16,
+              AppSpace.s6,
+              AppSpace.s16,
+              AppSpace.s10,
+            ),
+            child: _MoneyHeroCard(
+              overview: o,
+              verdictText: verdict == null
+                  ? null
+                  : '${verdict.before}${verdict.change}${verdict.after}',
+              suspiciousTotalMinor: suspiciousTotal,
+              billsDueMinor: billsDueMinor,
+              billsDueCount: leaving.length,
+              periodLabel: _periodLabel(period),
+              onPickPeriod: () => _pickPeriod(period),
+              onOpenBudgets: () =>
+                  pushMoney(context, const BudgetsGoalsScreen()),
+              onOpenBills: () =>
+                  pushMoney(context, const MoneySubscriptionsScreen()),
+              onOpenAccounts: () =>
+                  pushMoney(context, const MoneyAccountsScreen()),
+              onOpenSources: () =>
+                  pushMoney(context, const MoneySourcesScreen()),
+              onOpenCharts: () =>
+                  pushMoney(context, const MoneyChartsScreen()),
+            ),
+          ),
+
+          // 2. Bottom Half: ONE unified zero-scroll card (Summary | Recent | To check)
           Expanded(
-            child: ListView(
-              key: const ValueKey('money_scroll'),
-              physics: const BouncingScrollPhysics(),
+            child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpace.s16,
-                AppSpace.s8,
+                0,
                 AppSpace.s16,
-                AppSpace.s20,
+                AppSpace.s10,
               ),
-              children: [
-                // 1. Unified Hero Command Card (period filter + core tools inside; ZERO ⋯ menu)
-                _MoneyHeroCard(
-                  overview: o,
-                  verdictText: verdict == null
-                      ? null
-                      : '${verdict.before}${verdict.change}${verdict.after}',
-                  suspiciousTotalMinor: suspiciousTotal,
-                  billsDueMinor: billsDueMinor,
-                  billsDueCount: leaving.length,
-                  periodLabel: _periodLabel(period),
-                  onPickPeriod: () => _pickPeriod(period),
-                  onOpenBudgets: () =>
-                      pushMoney(context, const BudgetsGoalsScreen()),
-                  onOpenBills: () =>
-                      pushMoney(context, const MoneySubscriptionsScreen()),
-                  onOpenAccounts: () =>
-                      pushMoney(context, const MoneyAccountsScreen()),
-                  onOpenSources: () =>
-                      pushMoney(context, const MoneySourcesScreen()),
-                  onOpenCharts: () =>
-                      pushMoney(context, const MoneyChartsScreen()),
-                ),
-
-                // 2. Disputed / Unauthorized Alert Card (when active)
-                if (disputed.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.s12),
-                  _AlertGlassCard(
-                    key: const ValueKey('money_disputed_banner'),
-                    danger: true,
-                    title:
-                        '${money(FinEngine.lineOf(disputed.first).amountMinor)} disputed — Act today',
-                    subtitle: [
-                      disputed.first.title,
-                      if (complaintNumberOf(disputed.first.notes) != null)
-                        'Ref #${complaintNumberOf(disputed.first.notes)}',
-                    ].join(' · '),
-                    actionLabel: 'Open',
-                    onTap: () => pushMoney(
-                      context,
-                      MoneyActTodayScreen(txId: disputed.first.id),
+              child: AscentCard(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (disputed.isNotEmpty) ...[
+                      _InlineAlertStrip(
+                        key: const ValueKey('money_disputed_banner'),
+                        danger: true,
+                        text:
+                            '${money(FinEngine.lineOf(disputed.first).amountMinor)} disputed · Act today',
+                        onTap: () => pushMoney(
+                          context,
+                          MoneyActTodayScreen(txId: disputed.first.id),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ] else if (suspicious.isNotEmpty) ...[
+                      _InlineAlertStrip(
+                        key: const ValueKey('money_alert_banner'),
+                        danger: false,
+                        text:
+                            'Check ${money(FinEngine.lineOf(suspicious.first).amountMinor)} · ${suspicious.first.title}',
+                        onTap: () => pushMoney(
+                          context,
+                          MoneyVerifyScreen(txId: suspicious.first.id),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    AscentSegmentedControl<_LedgerTab>(
+                      key: const ValueKey('money_ledger_tabs'),
+                      selected: _tab,
+                      onChanged: (next) {
+                        AscentHaptics.selectionClick();
+                        setState(() => _tab = next);
+                      },
+                      segments: [
+                        const AscentSegment(
+                          value: _LedgerTab.sorted,
+                          label: 'Summary',
+                        ),
+                        const AscentSegment(
+                          value: _LedgerTab.all,
+                          label: 'Recent',
+                        ),
+                        AscentSegment(
+                          value: _LedgerTab.unsorted,
+                          label: unsortedCount > 0
+                              ? 'Check ($unsortedCount)'
+                              : 'Check',
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-
-                // 3. Suspicious SMS / Alert Card (when triggered)
-                if (suspicious.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.s12),
-                  _AlertGlassCard(
-                    key: const ValueKey('money_alert_banner'),
-                    danger: false,
-                    title:
-                        'Check this ${money(FinEngine.lineOf(suspicious.first).amountMinor)} payment',
-                    subtitle:
-                        '${suspicious.first.title} · ${DateFormat('d MMM').format(suspicious.first.date)} · ${suspiciousReasonOf(suspicious.first)}',
-                    actionLabel: 'Review',
-                    onTap: () => pushMoney(
-                      context,
-                      MoneyVerifyScreen(txId: suspicious.first.id),
-                    ),
-                  ),
-                ],
-
-                // 4. Where it went (top 3 proportional bars + single Charts & insights entry)
-                if (o.now.byCategory.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.s12),
-                  _WhereItWentCard(
-                    byCategory: o.now.byCategory,
-                    toCheckMinor: suspiciousTotal,
-                    onTapCategory: (cat) => pushMoney(
-                      context,
-                      MoneyTransactionsScreen(category: cat),
-                    ),
-                    onOpenCharts: () =>
-                        pushMoney(context, const MoneyChartsScreen()),
-                  ),
-                ],
-
-                const SizedBox(height: AppSpace.s12),
-
-                // 5. Clean 3-way filter: Statement | Categories | Uncategorized (N)
-                AscentSegmentedControl<_LedgerTab>(
-                  key: const ValueKey('money_ledger_tabs'),
-                  selected: _tab,
-                  onChanged: (next) {
-                    AscentHaptics.selectionClick();
-                    setState(() => _tab = next);
-                  },
-                  segments: [
-                    const AscentSegment(
-                      value: _LedgerTab.all,
-                      label: 'Statement',
-                    ),
-                    const AscentSegment(
-                      value: _LedgerTab.sorted,
-                      label: 'Categories',
-                    ),
-                    AscentSegment(
-                      value: _LedgerTab.unsorted,
-                      label: unsortedCount > 0
-                          ? 'To check ($unsortedCount)'
-                          : 'To check',
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: (txns.isEmpty && reviews.isEmpty && year.isEmpty)
+                          ? Center(
+                              child: EmptyState.inline(
+                                key: const ValueKey('money_empty'),
+                                icon: AppIcons.accountBalanceWallet,
+                                title: 'No transactions yet',
+                                actionLabel: 'Add transaction',
+                                onAction: () =>
+                                    AddTransactionSheet.show(context),
+                              ),
+                            )
+                          : switch (_tab) {
+                              _LedgerTab.sorted => _buildCompactSummaryPane(
+                                context,
+                                o,
+                                suspiciousTotal,
+                                visibleCurrent.length,
+                              ),
+                              _LedgerTab.all => _buildCompactRecentPane(
+                                context,
+                                visibleCurrent,
+                                medianMinor: median,
+                              ),
+                              _LedgerTab.unsorted => _buildCompactCheckPane(
+                                context,
+                                toSort,
+                                reviews,
+                                quickCats,
+                              ),
+                            },
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpace.s12),
-
-                // 6. Capped (top 5) Statement / Categories / To check card
-                if (txns.isEmpty && reviews.isEmpty && year.isEmpty)
-                  AscentCard(
-                    padding: const EdgeInsets.all(AppSpace.s16),
-                    child: EmptyState.inline(
-                      key: const ValueKey('money_empty'),
-                      icon: AppIcons.accountBalanceWallet,
-                      title: 'No transactions yet',
-                      actionLabel: 'Add transaction',
-                      onAction: () => AddTransactionSheet.show(context),
-                    ),
-                  )
-                else
-                  switch (_tab) {
-                    _LedgerTab.all => _buildAllCard(
-                      context,
-                      visibleCurrent,
-                      unsortedCount,
-                      medianMinor: median,
-                    ),
-                    _LedgerTab.sorted => _buildSortedCard(context, o),
-                    _LedgerTab.unsorted => _buildUnsortedCard(
-                      context,
-                      toSort,
-                      reviews,
-                      quickCats,
-                    ),
-                  },
-              ],
+              ),
             ),
           ),
 
@@ -353,237 +337,41 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     );
   }
 
-  Widget _buildAllCard(
+  /// Tab 1 (Summary): Top 3 category bars + Other + direct Open Statement / Charts links.
+  Widget _buildCompactSummaryPane(
     BuildContext context,
-    List<FinanceTransaction> current,
-    int unsortedCount, {
-    int? medianMinor,
-  }) {
-    final t = context.tokens;
-    // Strict top-5 cap on MoneyScreen: full scrolling lives on Transactions.
-    final list = current.take(5).toList();
-
-    return AscentCard(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'STATEMENT',
-                  style: AscentTextStyles.eyebrow.copyWith(
-                    color: t.labelSecondary,
-                  ),
-                ),
-              ),
-              if (unsortedCount > 0)
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => setState(() => _tab = _LedgerTab.unsorted),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
-                    ),
-                    child: Text(
-                      '$unsortedCount to check ›',
-                      style: AscentTextStyles.meta.copyWith(
-                        color: t.action,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          if (list.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.s16),
-              child: Text(
-                'No transactions in this period.',
-                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-              ),
-            )
-          else
-            for (var i = 0; i < list.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: t.separator),
-              _LedgerRow(
-                tx: list[i],
-                onTap: () {
-                  final vState = txVerifyStateOf(list[i]);
-                  if (vState == TxVerifyState.disputed) {
-                    pushMoney(context, MoneyActTodayScreen(txId: list[i].id));
-                  } else if (looksSuspiciousPayment(
-                    list[i],
-                    medianMinor: medianMinor,
-                  )) {
-                    pushMoney(context, MoneyVerifyScreen(txId: list[i].id));
-                  } else {
-                    pushMoney(context, MoneyPaymentScreen(id: list[i].id));
-                  }
-                },
-              ),
-            ],
-          const SizedBox(height: 8),
-          Divider(height: 1, color: t.separator),
-          InkWell(
-            key: const ValueKey('money_open_transactions'),
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => pushMoney(context, const MoneyTransactionsScreen()),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      current.length > 5
-                          ? 'View all ${current.length} transactions'
-                          : 'Open full statement',
-                      style: AscentTextStyles.label.copyWith(color: t.action),
-                    ),
-                  ),
-                  Icon(AppIcons.chevronRight, size: 18, color: t.labelTertiary),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSortedCard(BuildContext context, MoneyOverview o) {
-    final t = context.tokens;
-    final entries = o.now.byCategory.entries
-        .where((e) => e.key != FinCategory.other)
-        .toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
-    return AscentCard(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'BY CATEGORY',
-            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
-          ),
-          const SizedBox(height: 6),
-          if (entries.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.s16),
-              child: Text(
-                'Categorised spending will appear here once you sort your payments.',
-                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-              ),
-            )
-          else
-            for (var i = 0; i < entries.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: t.separator),
-              InkWell(
-                onTap: () => pushMoney(
-                  context,
-                  MoneyTransactionsScreen(category: entries[i].key),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          entries[i].key,
-                          style: AscentTextStyles.row.copyWith(color: t.label),
-                        ),
-                      ),
-                      Text(
-                        money(entries[i].value),
-                        style: AscentTextStyles.tabular(
-                          AscentTextStyles.label,
-                        ).copyWith(color: t.label),
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(
-                        AppIcons.chevronRight,
-                        size: 16,
-                        color: t.labelTertiary,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildUnsortedCard(
-    BuildContext context,
-    List<FinanceTransaction> toSort,
-    List<FinReviewItem> reviews,
-    List<String> quickCats,
+    MoneyOverview o,
+    int toCheckMinor,
+    int totalCount,
   ) {
     final t = context.tokens;
-    if (toSort.isEmpty && reviews.isEmpty) {
-      return AscentCard(
-        padding: const EdgeInsets.all(AppSpace.s16),
-        child: Text(
-          'Everything is sorted. New or uncategorised payments will show here.',
-          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-        ),
-      );
-    }
-    return AscentCard(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (reviews.isNotEmpty) ...[
-            InkWell(
-              key: const ValueKey('money_found'),
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => openMoneyReview(context),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${reviews.length} detected in SMS & apps',
-                            style: AscentTextStyles.label.copyWith(
-                              color: t.label,
-                            ),
-                          ),
-                          Text(
-                            'Tap to confirm or dismiss',
-                            style: AscentTextStyles.meta.copyWith(
-                              color: t.labelSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      AppIcons.chevronRight,
-                      size: 18,
-                      color: t.labelTertiary,
-                    ),
-                  ],
-                ),
-              ),
+    final sorted = o.now.byCategory.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final top3 = sorted.take(3).toList();
+    final otherMinor = sorted.skip(3).fold<int>(0, (s, e) => s + e.value);
+    final maxVal = top3.isEmpty ? 1 : top3.first.value;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (top3.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              'No categorized spending in this period yet.',
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
             ),
-            if (toSort.isNotEmpty) Divider(height: 1, color: t.separator),
-          ],
-          for (var i = 0; i < (toSort.length > 5 ? 5 : toSort.length); i++) ...[
-            if (i > 0) Divider(height: 1, color: t.separator),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
+          )
+        else
+          for (var i = 0; i < top3.length; i++) ...[
+            if (i > 0) const SizedBox(height: 11),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => pushMoney(
+                context,
+                MoneyTransactionsScreen(category: top3[i].key),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -591,71 +379,357 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          toSort[i].title,
+                          top3[i].key,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.row.copyWith(color: t.label),
+                          style: AscentTextStyles.row.copyWith(
+                            color: t.label,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        money(FinEngine.lineOf(toSort[i]).amountMinor),
+                        money(top3[i].value),
                         style: AscentTextStyles.tabular(
                           AscentTextStyles.label,
-                        ).copyWith(color: t.label),
+                        ).copyWith(color: t.label, fontSize: 13.5),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final c in quickCats)
-                        AscentButton.secondary(
-                          label: c.split(' ').first,
-                          compact: true,
-                          onPressed: () => _quickCategorize(toSort[i], c),
-                        ),
-                      AscentButton.ghost(
-                        label: 'More…',
-                        compact: true,
-                        onPressed: () =>
-                            pushMoney(context, const MoneySortScreen()),
-                      ),
-                    ],
+                  const SizedBox(height: 5),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: (top3[i].value / maxVal).clamp(0.04, 1.0),
+                      minHeight: 5,
+                      backgroundColor: dark
+                          ? CalmBluePalette.darkTrack
+                          : CalmBluePalette.track,
+                      valueColor: AlwaysStoppedAnimation(t.action),
+                    ),
                   ),
                 ],
               ),
             ),
           ],
-          if (toSort.length > 5) ...[
-            const SizedBox(height: 6),
-            Divider(height: 1, color: t.separator),
+        if (otherMinor > 0 || toCheckMinor > 0) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              if (otherMinor > 0)
+                Text(
+                  'Other ${money(otherMinor)}',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              if (toCheckMinor > 0)
+                Text(
+                  'To check ${money(toCheckMinor)}',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.warning,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+        ],
+        const Spacer(),
+        Divider(height: 1, color: t.separator),
+        Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                key: const ValueKey('money_open_transactions'),
+                borderRadius: BorderRadius.circular(8),
+                onTap: () =>
+                    pushMoney(context, const MoneyTransactionsScreen()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text(
+                    totalCount > 0
+                        ? 'Open Statement ($totalCount) ›'
+                        : 'Open Statement ›',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.action,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
             InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => pushMoney(context, const MoneySortScreen()),
+              key: const ValueKey('money_open_charts'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => pushMoney(context, const MoneyChartsScreen()),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Categorize all ${toSort.length} transactions',
-                        style: AscentTextStyles.label.copyWith(color: t.action),
-                      ),
-                    ),
-                    Icon(
-                      AppIcons.chevronRight,
-                      size: 18,
-                      color: t.labelTertiary,
-                    ),
-                  ],
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 10,
+                ),
+                child: Text(
+                  'Charts ›',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
           ],
+        ),
+      ],
+    );
+  }
+
+  /// Tab 2 (Recent): Latest 3 compact rows (zero scroll!) + Open Statement link.
+  Widget _buildCompactRecentPane(
+    BuildContext context,
+    List<FinanceTransaction> current, {
+    int? medianMinor,
+  }) {
+    final t = context.tokens;
+    final list = current.take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (list.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              'No transactions in this period.',
+              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            ),
+          )
+        else
+          for (var i = 0; i < list.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: t.separator),
+            _LedgerRow(
+              tx: list[i],
+              onTap: () {
+                final vState = txVerifyStateOf(list[i]);
+                if (vState == TxVerifyState.disputed) {
+                  pushMoney(context, MoneyActTodayScreen(txId: list[i].id));
+                } else if (looksSuspiciousPayment(
+                  list[i],
+                  medianMinor: medianMinor,
+                )) {
+                  pushMoney(context, MoneyVerifyScreen(txId: list[i].id));
+                } else {
+                  pushMoney(context, MoneyPaymentScreen(id: list[i].id));
+                }
+              },
+            ),
+          ],
+        const Spacer(),
+        Divider(height: 1, color: t.separator),
+        InkWell(
+          key: const ValueKey('money_open_transactions'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => pushMoney(context, const MoneyTransactionsScreen()),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    current.length > 3
+                        ? 'View all ${current.length} transactions'
+                        : 'Open full Statement',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.action,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Icon(AppIcons.chevronRight, size: 17, color: t.labelTertiary),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Tab 3 (Check): Up to 2 uncategorized items + SMS review link (zero scroll!).
+  Widget _buildCompactCheckPane(
+    BuildContext context,
+    List<FinanceTransaction> toSort,
+    List<FinReviewItem> reviews,
+    List<String> quickCats,
+  ) {
+    final t = context.tokens;
+    if (toSort.isEmpty && reviews.isEmpty) {
+      return Center(
+        child: Text(
+          'All caught up. Nothing left to check.',
+          style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+        ),
+      );
+    }
+    final shown = toSort.take(2).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (reviews.isNotEmpty) ...[
+          InkWell(
+            key: const ValueKey('money_found'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => openMoneyReview(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${reviews.length} detected in SMS & apps · Review',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.action,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Icon(AppIcons.chevronRight, size: 16, color: t.labelTertiary),
+                ],
+              ),
+            ),
+          ),
+          if (shown.isNotEmpty) Divider(height: 1, color: t.separator),
         ],
+        for (var i = 0; i < shown.length; i++) ...[
+          if (i > 0) Divider(height: 1, color: t.separator),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        shown[i].title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.row.copyWith(
+                          color: t.label,
+                          fontSize: 13.8,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      money(FinEngine.lineOf(shown[i]).amountMinor),
+                      style: AscentTextStyles.tabular(
+                        AscentTextStyles.label,
+                      ).copyWith(color: t.label, fontSize: 13.2),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final c in quickCats)
+                      AscentButton.secondary(
+                        label: c.split(' ').first,
+                        compact: true,
+                        onPressed: () => _quickCategorize(shown[i], c),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+        const Spacer(),
+        Divider(height: 1, color: t.separator),
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => pushMoney(context, const MoneySortScreen()),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    toSort.length > 2
+                        ? 'Categorize all ${toSort.length} transactions'
+                        : 'Open Sort queue',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.action,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Icon(AppIcons.chevronRight, size: 17, color: t.labelTertiary),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InlineAlertStrip extends StatelessWidget {
+  const _InlineAlertStrip({
+    super.key,
+    required this.danger,
+    required this.text,
+    required this.onTap,
+  });
+
+  final bool danger;
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final accent = danger ? t.danger : t.warning;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: accent.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              danger ? AppIcons.warningAmber : AppIcons.infoOutline,
+              size: 15,
+              color: accent,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.meta.copyWith(
+                  color: accent,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.2,
+                ),
+              ),
+            ),
+            Icon(AppIcons.chevronRight, size: 16, color: accent),
+          ],
+        ),
       ),
     );
   }
@@ -991,222 +1065,6 @@ class _HeroStat extends StatelessWidget {
       ),
     ],
   );
-}
-
-class _AlertGlassCard extends StatelessWidget {
-  const _AlertGlassCard({
-    super.key,
-    required this.danger,
-    required this.title,
-    required this.subtitle,
-    required this.actionLabel,
-    required this.onTap,
-  });
-
-  final bool danger;
-  final String title;
-  final String subtitle;
-  final String actionLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = danger ? t.danger : t.warning;
-    final tint = danger
-        ? (dark ? CalmBluePalette.darkDangerTint : CalmBluePalette.dangerTint)
-        : (dark
-              ? CalmBluePalette.darkWarningTint
-              : CalmBluePalette.warningTint);
-    return InkWell(
-      borderRadius: BorderRadius.circular(18),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-        decoration: BoxDecoration(
-          color: tint.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: accent.withValues(alpha: 0.55), width: 1),
-        ),
-        child: Row(
-          children: [
-            Icon(AppIcons.warningAmber, size: 18, color: accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.label.copyWith(
-                      color: t.label,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.labelSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$actionLabel ›',
-              style: AscentTextStyles.meta.copyWith(
-                color: accent,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _WhereItWentCard extends StatelessWidget {
-  const _WhereItWentCard({
-    required this.byCategory,
-    required this.toCheckMinor,
-    required this.onTapCategory,
-    required this.onOpenCharts,
-  });
-
-  final Map<String, int> byCategory;
-  final int toCheckMinor;
-  final ValueChanged<String> onTapCategory;
-  final VoidCallback onOpenCharts;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final sorted = byCategory.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final top3 = sorted.take(3).toList();
-    final otherMinor = sorted.skip(3).fold<int>(0, (s, e) => s + e.value);
-    final maxVal = top3.isEmpty ? 1 : top3.first.value;
-
-    return AscentCard(
-      key: const ValueKey('money_where_it_went'),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'WHERE IT WENT',
-                  style: AscentTextStyles.eyebrow.copyWith(
-                    color: t.labelSecondary,
-                  ),
-                ),
-              ),
-              InkWell(
-                key: const ValueKey('money_open_charts'),
-                borderRadius: BorderRadius.circular(8),
-                onTap: onOpenCharts,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  child: Text(
-                    'Charts & insights ›',
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.action,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (var i = 0; i < top3.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => onTapCategory(top3[i].key),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          top3[i].key,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.row.copyWith(color: t.label),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        money(top3[i].value),
-                        style: AscentTextStyles.tabular(
-                          AscentTextStyles.label,
-                        ).copyWith(color: t.label),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: (top3[i].value / maxVal).clamp(0.04, 1.0),
-                      minHeight: 5,
-                      backgroundColor:
-                          Theme.of(context).brightness == Brightness.dark
-                          ? CalmBluePalette.darkTrack
-                          : CalmBluePalette.track,
-                      valueColor: AlwaysStoppedAnimation(t.action),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          if (otherMinor > 0 || toCheckMinor > 0) ...[
-            const SizedBox(height: 12),
-            Divider(height: 1, color: t.separator),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 12,
-              runSpacing: 4,
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                if (otherMinor > 0)
-                  Text(
-                    'Other ${money(otherMinor)}',
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.labelSecondary,
-                    ),
-                  ),
-                if (toCheckMinor > 0)
-                  Text(
-                    'To check ${money(toCheckMinor)}',
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.warning,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 class _LedgerRow extends StatelessWidget {
