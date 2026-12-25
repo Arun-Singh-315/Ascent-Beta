@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -11,12 +12,14 @@ import '../../../core/travel/booking_apps.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
+import '../../../core/travel/ticket_reader.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
 import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_ready.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../booking/booking_screen.dart' show openOriginalTicket;
 import '../travel_ui.dart';
 import 'travel_v2_widgets.dart';
 
@@ -27,6 +30,7 @@ enum BookingSlotKind { outbound, returnLeg, stay, cabs, passes }
 class TripBookingStatus {
   const TripBookingStatus({
     required this.outbound,
+    this.middleLegs = const [],
     required this.returnLeg,
     required this.stay,
     required this.cabs,
@@ -38,6 +42,7 @@ class TripBookingStatus {
   });
 
   final BookingView? outbound;
+  final List<BookingView> middleLegs;
   final BookingView? returnLeg;
   final BookingView? stay;
   final List<BookingView> cabs;
@@ -68,6 +73,24 @@ class TripBookingStatus {
     return 'Book ${missing.join(' & ')} ASAP';
   }
 
+  /// Calm informative line for Home Header & Travel summaries, e.g.
+  /// "1 of 3 booked · Return & Stay pending" or "All booked · 1 PDF missing".
+  String conciseStatusLine() {
+    final missing = <String>[
+      if (outbound == null) 'Outbound',
+      if (returnLeg == null) 'Return',
+      if (needsStay && stay == null) 'Stay',
+    ];
+    if (missing.isEmpty && missingPdf.isEmpty) return 'All booked · Ready to go';
+    if (missing.isEmpty) {
+      return 'All booked · ${missingPdf.length} ${missingPdf.length == 1 ? 'PDF' : 'PDFs'} missing';
+    }
+    final pdf = missingPdf.isNotEmpty
+        ? ' · ${missingPdf.length} ${missingPdf.length == 1 ? 'PDF' : 'PDFs'} missing'
+        : '';
+    return '$requiredDone of $requiredTotal booked · ${missing.join(' & ')} pending$pdf';
+  }
+
   static TripBookingStatus of(TripView trip, List<BookingView> bookings) {
     final active = bookings.where((b) => !b.cancelled).toList()
       ..sort((a, b) => a.row.startAt.compareTo(b.row.startAt));
@@ -91,6 +114,9 @@ class TripBookingStatus {
 
     final outbound = journeys.isNotEmpty ? journeys.first : null;
     final returnLeg = journeys.length >= 2 ? journeys.last : null;
+    final middleLegs = journeys.length > 2
+        ? journeys.sublist(1, journeys.length - 1)
+        : const <BookingView>[];
     final stay = stays.isNotEmpty ? stays.first : null;
     final missingPdf = [
       for (final b in active)
@@ -110,6 +136,7 @@ class TripBookingStatus {
     final flexibleDates = start == null || end == null;
     return TripBookingStatus(
       outbound: outbound,
+      middleLegs: middleLegs,
       returnLeg: returnLeg,
       stay: stay,
       cabs: cabs,
@@ -349,8 +376,7 @@ class TripBookingsV2Screen extends ConsumerWidget {
                               subtitle: 'Attach PDF to keep offline',
                               cta: 'Attach ›',
                               outlined: true,
-                              onTap: () =>
-                                  context.open('/travel/booking?id=${m.id}'),
+                              onTap: () => _attachPdfToBooking(context, ref, m),
                             ),
                         ],
                       ),
@@ -431,8 +457,25 @@ class TripBookingsV2Screen extends ConsumerWidget {
                           '/travel/booking?id=${status.outbound!.id}',
                         ),
                         onOpenPdf: status.outbound!.files.isNotEmpty
-                            ? () => context.open(
-                                '/travel/booking?id=${status.outbound!.id}',
+                            ? () => openOriginalTicket(
+                                context,
+                                ref,
+                                status.outbound!.files.first,
+                              )
+                            : null,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    for (final mid in status.middleLegs) ...[
+                      TravelV2BoardingCard(
+                        booking: mid,
+                        badge: 'Connecting · ${mid.kind.name}',
+                        onTap: () => context.open('/travel/booking?id=${mid.id}'),
+                        onOpenPdf: mid.files.isNotEmpty
+                            ? () => openOriginalTicket(
+                                context,
+                                ref,
+                                mid.files.first,
                               )
                             : null,
                       ),
@@ -446,8 +489,10 @@ class TripBookingsV2Screen extends ConsumerWidget {
                           '/travel/booking?id=${status.returnLeg!.id}',
                         ),
                         onOpenPdf: status.returnLeg!.files.isNotEmpty
-                            ? () => context.open(
-                                '/travel/booking?id=${status.returnLeg!.id}',
+                            ? () => openOriginalTicket(
+                                context,
+                                ref,
+                                status.returnLeg!.files.first,
                               )
                             : null,
                       ),
@@ -513,21 +558,29 @@ class TripBookingsV2Screen extends ConsumerWidget {
                                 ),
                               ),
                               if (status.stay!.files.isNotEmpty)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 4,
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => openOriginalTicket(
+                                    context,
+                                    ref,
+                                    status.stay!.files.first,
                                   ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: p.leaf),
-                                  ),
-                                  child: Text(
-                                    'PDF ›',
-                                    style: AscentTextStyles.meta.copyWith(
-                                      color: p.leafInk,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: p.leaf),
+                                    ),
+                                    child: Text(
+                                      'PDF ›',
+                                      style: AscentTextStyles.meta.copyWith(
+                                        color: p.leafInk,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -1602,6 +1655,67 @@ class _ChoiceCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Directly picks and attaches PDF/photo files to an existing booking that
+/// is missing its offline copy (fixes the old dead-end "Attach ›" link).
+Future<void> _attachPdfToBooking(
+  BuildContext context,
+  WidgetRef ref,
+  BookingView booking,
+) async {
+  final src = ref.read(ticketSourceProvider);
+  final List<String> paths;
+  try {
+    paths = await src.pick();
+  } on PlatformException {
+    if (context.mounted) {
+      AscentSnackBar.error(context, message: 'Couldn’t open your files.');
+    }
+    return;
+  }
+  if (paths.isEmpty || !context.mounted) return;
+  final loaded = <TicketFile>[];
+  String? error;
+  for (final path in paths) {
+    try {
+      loaded.add(await src.load(path));
+    } on TicketUnreadable catch (e) {
+      error = e.reason;
+    } catch (_) {
+      error = 'One file could not be read.';
+    }
+  }
+  if (!context.mounted) return;
+  if (loaded.isEmpty) {
+    AscentSnackBar.error(
+      context,
+      message: error ?? 'Couldn’t attach that file.',
+    );
+    return;
+  }
+  final added = await ref
+      .read(bookingServiceProvider)
+      .attachFiles(booking.id, loaded);
+  ref.invalidate(bookingProvider(booking.id));
+  ref.invalidate(tripBookingsProvider(booking.row.tripId));
+  if (!context.mounted) return;
+  if (error != null) {
+    AscentSnackBar.show(
+      context,
+      message: 'Attached $added file${added == 1 ? '' : 's'}. $error',
+    );
+  } else if (added == 0) {
+    AscentSnackBar.show(
+      context,
+      message: 'That file is already attached.',
+    );
+  } else {
+    AscentSnackBar.show(
+      context,
+      message: added == 1 ? 'Ticket PDF attached.' : '$added files attached.',
     );
   }
 }

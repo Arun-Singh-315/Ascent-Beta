@@ -18,6 +18,7 @@ import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
+import '../../../core/travel/ticket_reader.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
@@ -26,6 +27,23 @@ import '../../../shared/widgets/ascent_snack_bar.dart';
 import 'booking_words.dart';
 import 'bookings_screen.dart';
 import 'travel_look.dart';
+
+/// Opens a booking's stored original PDF/photo directly (used by `PDF ›` chips).
+Future<void> openOriginalTicket(
+  BuildContext context,
+  WidgetRef ref,
+  ({String id, String name}) f,
+) async {
+  final file = await ref.read(bookingServiceProvider).file(f.id);
+  if (!context.mounted) return;
+  if (file == null) {
+    AscentSnackBar.show(context, message: 'That file isn’t on the phone.');
+    return;
+  }
+  await Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => OriginalTicket(file: file)));
+}
 
 /// One booking, ready to show: coach, berths and PNR in big letters at the
 /// station; the address, phone and dates at the hotel.
@@ -112,16 +130,84 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
     page.maybePop();
   }
 
-  Future<void> _original(({String id, String name}) f) async {
-    final file = await ref.read(bookingServiceProvider).file(f.id);
-    if (!mounted) return;
-    if (file == null) {
-      AscentSnackBar.error(context, message: 'This file is no longer here.');
+  Future<void> _original(({String id, String name}) f) =>
+      openOriginalTicket(context, ref, f);
+
+  Future<void> _attachFile(BookingView b) async {
+    final src = ref.read(ticketSourceProvider);
+    final List<String> paths;
+    try {
+      paths = await src.pick();
+    } on PlatformException {
+      if (mounted) {
+        AscentSnackBar.error(context, message: 'Couldn’t open your files.');
+      }
       return;
     }
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => OriginalTicket(file: file)));
+    if (paths.isEmpty || !mounted) return;
+    final loaded = <TicketFile>[];
+    String? error;
+    for (final path in paths) {
+      try {
+        loaded.add(await src.load(path));
+      } on TicketUnreadable catch (e) {
+        error = e.reason;
+      } catch (_) {
+        error = 'One file could not be read.';
+      }
+    }
+    if (!mounted) return;
+    if (loaded.isEmpty) {
+      AscentSnackBar.error(
+        context,
+        message: error ?? 'Couldn’t attach that file.',
+      );
+      return;
+    }
+    final added = await ref
+        .read(bookingServiceProvider)
+        .attachFiles(b.id, loaded);
+    ref.invalidate(bookingProvider(b.id));
+    ref.invalidate(tripBookingsProvider(b.row.tripId));
+    if (!mounted) return;
+    if (error != null) {
+      AscentSnackBar.show(
+        context,
+        message: 'Attached $added file${added == 1 ? '' : 's'}. $error',
+      );
+    } else if (added == 0) {
+      AscentSnackBar.show(
+        context,
+        message: 'That file is already attached to this booking.',
+      );
+    } else {
+      AscentSnackBar.show(
+        context,
+        message: added == 1 ? 'Ticket PDF attached.' : '$added files attached.',
+      );
+    }
+  }
+
+  Future<void> _removeFile(BookingView b, ({String id, String name}) f) async {
+    final ok = await showAscentActionMenu<bool>(
+      context: context,
+      title: f.name,
+      actions: const [
+        AscentAction(
+          true,
+          'Remove file',
+          AppIcons.deleteOutline,
+          destructive: true,
+        ),
+      ],
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(bookingServiceProvider).removeFile(f.id);
+    ref.invalidate(bookingProvider(b.id));
+    ref.invalidate(tripBookingsProvider(b.row.tripId));
+    if (mounted) {
+      AscentSnackBar.show(context, message: 'Removed attached file.');
+    }
   }
 
   @override
@@ -359,9 +445,38 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
             ),
             title: 'Original ticket',
             sub: f.name,
-            end: const TravelArrow(),
+            end: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(
+                    AppIcons.moreHoriz,
+                    size: 18,
+                    color: p.soft,
+                  ),
+                  tooltip: 'File options',
+                  onPressed: () => _removeFile(b, f),
+                ),
+                const TravelArrow(),
+              ],
+            ),
             onTap: () => _original(f),
           ),
+        TravelRow(
+          key: const ValueKey('booking_attach_pdf'),
+          leading: TravelIcon(
+            AppIcons.filePdf,
+            tone: b.files.isEmpty ? TravelTone.clay : TravelTone.honey,
+          ),
+          title: b.files.isEmpty
+              ? 'Attach ticket PDF or photo'
+              : 'Attach another file',
+          sub: b.files.isEmpty
+              ? 'Keep it offline · PDF, JPG, PNG (max 12 MB)'
+              : 'Add boarding pass or updated copy',
+          end: const TravelArrow(),
+          onTap: () => _attachFile(b),
+        ),
         if (b.until.isAfter(now) && !b.cancelled)
           TravelRow(
             leading: const TravelIcon(AppIcons.badge, tone: TravelTone.honey),

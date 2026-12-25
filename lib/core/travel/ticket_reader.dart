@@ -34,7 +34,7 @@ abstract class TicketSource {
   Future<String> read(String path, {String? password});
 }
 
-const _maxBytes = 10 * 1024 * 1024;
+const _maxBytes = 12 * 1024 * 1024;
 
 class DeviceTicketSource implements TicketSource {
   static const _pdf = MethodChannel('ascent/pdf');
@@ -63,11 +63,25 @@ class DeviceTicketSource implements TicketSource {
   @override
   Future<TicketFile> load(String path) async {
     final f = File(path);
-    final size = await f.length();
-    if (size > _maxBytes) {
-      throw const TicketUnreadable('This file is over 10 MB.');
+    if (!await f.exists()) {
+      throw const TicketUnreadable('This file could not be found.');
     }
-    return TicketFile(p.basename(path), await f.readAsBytes());
+    final size = await f.length();
+    if (size == 0) {
+      throw const TicketUnreadable('This file is empty (0 bytes).');
+    }
+    if (size > _maxBytes) {
+      final mb = (size / (1024 * 1024)).toStringAsFixed(1);
+      throw TicketUnreadable(
+        'This file is $mb MB (limit 12 MB). Compress it or share a screenshot.',
+      );
+    }
+    final bytes = await f.readAsBytes();
+    if (p.extension(path).toLowerCase() == '.pdf' &&
+        (bytes.length < 4 || String.fromCharCodes(bytes.take(4)) != '%PDF')) {
+      throw const TicketUnreadable('This PDF appears damaged or unreadable.');
+    }
+    return TicketFile(p.basename(path), bytes);
   }
 
   @override
@@ -98,11 +112,17 @@ class DeviceTicketSource implements TicketSource {
 
   static bool _isPdf(String path) {
     if (p.extension(path).toLowerCase() == '.pdf') return true;
-    final f = File(path).openSync();
     try {
-      return String.fromCharCodes(f.readSync(4)) == '%PDF';
-    } finally {
-      f.closeSync();
+      final f = File(path);
+      if (!f.existsSync() || f.lengthSync() < 4) return false;
+      final raf = f.openSync();
+      try {
+        return String.fromCharCodes(raf.readSync(4)) == '%PDF';
+      } finally {
+        raf.closeSync();
+      }
+    } on FileSystemException {
+      return false;
     }
   }
 

@@ -132,6 +132,10 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   /// The booking already saved with this ticket's number.
   BookingView? _same;
 
+  /// Files kept when the user switches to manual entry after a failed or
+  /// locked PDF read, so the original PDF is still attached on save.
+  List<TicketFile> _keptFiles = const [];
+
   /// Names to choose from when none on the ticket is known to be you.
   List<String> _who = const [];
   String? _me;
@@ -172,9 +176,10 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
         for (final f in shared.files) _Item(path: f),
         if (shared.text != null) _Item(text: shared.text),
       ]);
-    } else if (widget.kind != null) {
-      _type(widget.kind);
     }
+    // Always keep _Stage.hand visible so Upload PDF / Screenshot / Paste SMS /
+    // Manual entry are all reachable. widget.kind acts purely as a hint for
+    // parsing and manual entry defaults.
   }
 
   @override
@@ -341,16 +346,20 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     if (mounted && t != null) setState(() => _tripId = t);
   }
 
-  void _type([BookingKind? kind]) => setState(() {
-    _items = [];
-    _typedOnly = true;
-    _hand.clear();
-    _base = _draft = TicketDraft(kind: kind ?? BookingKind.train);
-    _line.clear();
-    _bill = true;
-    _remind = true;
-    _stage = _Stage.form;
-  });
+  void _type([BookingKind? kind, List<TicketFile> keep = const []]) =>
+      setState(() {
+        _keptFiles = keep;
+        _items = [];
+        _typedOnly = true;
+        _hand.clear();
+        _base = _draft = TicketDraft(
+          kind: kind ?? widget.kind ?? BookingKind.train,
+        );
+        _line.clear();
+        _bill = true;
+        _remind = true;
+        _stage = _Stage.form;
+      });
 
   static TicketDraft _over(TicketDraft a, TicketDraft b, {bool keep = false}) {
     T? f<T>(T? x, T? y) => keep ? x ?? y : y ?? x;
@@ -413,6 +422,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     if (_saving) return;
     final s = ref.read(bookingServiceProvider);
     final item = _typedOnly ? null : _good[_at];
+    final files = <TicketFile>[?item?.file, ..._keptFiles];
     setState(() => _saving = true);
     try {
       final r = await s.save(
@@ -420,7 +430,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
         editing: widget.bookingId,
         tripId: _newTrip ? null : _tripId,
         newTrip: _newTrip,
-        files: [?item?.file],
+        files: files,
         addBill: _bill && widget.bookingId == null,
         paidBy: _paidBy,
         remind: _remind,
@@ -481,7 +491,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       Navigator.of(context).maybePop();
       return;
     }
-    final here = '/travel/bookings?trip=$trip&built=1';
+    final here = '/travel/v2/bookings?trip=$trip';
     if (widget.next && trip == widget.tripId) {
       openGuide(
         context,
@@ -512,7 +522,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     switch (_stage) {
       case _Stage.hand:
         Navigator.of(context).maybePop();
-      case _Stage.form when widget.bookingId != null || widget.kind != null:
+      case _Stage.form when widget.bookingId != null:
         Navigator.of(context).maybePop();
       case _Stage.form when !_typedOnly:
         setState(() => _stage = _Stage.check);
@@ -528,10 +538,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
     return PopScope(
-      canPop:
-          _stage == _Stage.hand ||
-          widget.bookingId != null ||
-          (_stage == _Stage.form && widget.kind != null),
+      canPop: _stage == _Stage.hand || widget.bookingId != null,
       onPopInvokedWithResult: (did, _) {
         if (!did) _back();
       },
@@ -663,7 +670,9 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
                             Semantics(
                               header: true,
                               child: Text(
-                                'Add a ticket',
+                                widget.kind == BookingKind.stay
+                                    ? 'Add your stay'
+                                    : 'Add a ticket',
                                 style: travelTitle(
                                   context,
                                   color: TravelPalette.onPhoto,
@@ -677,22 +686,21 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
                             ),
                             const SizedBox(height: 18),
                             choice(
+                              key: const ValueKey('ticket_pick'),
+                              icon: AppIcons.filePdf,
+                              title: 'Upload PDF or Screenshot',
+                              subtitle:
+                                  'PDF, JPG, PNG · max 12 MB · locked PDFs supported',
+                              onTap: _pick,
+                            ),
+                            const SizedBox(height: 10),
+                            choice(
                               key: const ValueKey('ticket_paste'),
                               icon: AppIcons.chatText,
                               title: 'Paste SMS / PNR text',
                               subtitle:
                                   'Copy a booking message & tap to auto-fill',
                               onTap: _paste,
-                            ),
-                            const SizedBox(height: 10),
-                            choice(
-                              key: const ValueKey('ticket_pick'),
-                              icon: AppIcons.filePdf,
-                              title: 'Upload PDF or Screenshot',
-                              subtitle:
-                                  'Password PDFs & multiple tickets supported',
-                              dashed: true,
-                              onTap: _pick,
                             ),
                             const SizedBox(height: 10),
                             choice(
@@ -792,9 +800,14 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
                 onTap: () => setState(() => _stage = _Stage.hand),
               ),
               TravelButton(
-                'Type it',
+                _items.any((i) => i.file != null)
+                    ? 'Keep file & fill'
+                    : 'Type it',
                 key: const ValueKey('ticket_type_instead'),
-                onTap: _type,
+                onTap: () => _type(
+                  widget.kind,
+                  [for (final i in _items) ?i.file],
+                ),
               ),
             ]),
       children: [
@@ -872,6 +885,12 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     final d = _draft;
     final good = _good;
     final update = _same != null || good[_at].existing != null;
+    final blockers = <String>[
+      ...d.missing,
+      if (d.priceOr != null) 'confirm price',
+      if (_who.isNotEmpty && _me == null) 'pick who is you',
+    ];
+    final canSave = blockers.isEmpty;
     return TravelPage(
       onBack: _back,
       title: 'Is this right?',
@@ -881,25 +900,39 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
               if (update) 'You added this before. Saving updates it.',
             ].join(' · ')
           : null,
-      footer: TravelButtons([
-        TravelButton(
-          'Edit',
-          key: const ValueKey('ticket_edit'),
-          look: TravelButtonLook.honey,
-          onTap: () => setState(() => _stage = _Stage.form),
-        ),
-        TravelButton(
-          'Save booking',
-          key: const ValueKey('ticket_save'),
-          busy: _saving,
-          onTap:
-              d.missing.isEmpty &&
-                  d.priceOr == null &&
-                  (_who.isEmpty || _me != null)
-              ? _save
-              : null,
-        ),
-      ]),
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!canSave) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Required before saving: ${blockers.join(', ')}.',
+                key: const ValueKey('ticket_save_blockers'),
+                textAlign: TextAlign.center,
+                style: travelSmall(
+                  context,
+                ).copyWith(color: context.travel.clay),
+              ),
+            ),
+          ],
+          TravelButtons([
+            TravelButton(
+              'Edit',
+              key: const ValueKey('ticket_edit'),
+              look: TravelButtonLook.honey,
+              onTap: () => setState(() => _stage = _Stage.form),
+            ),
+            TravelButton(
+              'Save booking',
+              key: const ValueKey('ticket_save'),
+              busy: _saving,
+              onTap: canSave ? _save : null,
+            ),
+          ]),
+        ],
+      ),
       children: [
         TicketCard(draft: d),
         if (d.missing.isNotEmpty || _seatsMissing(d)) ...[

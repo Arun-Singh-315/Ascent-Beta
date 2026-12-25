@@ -379,6 +379,54 @@ class BookingService {
     return r == null ? null : booking(r.bookingId);
   }
 
+  /// Attaches original PDF/photo files to an existing booking, skipping exact
+  /// duplicates by SHA-256 hash. Returns the number of newly attached files.
+  Future<int> attachFiles(String bookingId, List<TicketFile> files) async {
+    if (files.isEmpty) return 0;
+    final now = clock();
+    var added = 0;
+    await db.transaction(() async {
+      final existing = await (db.selectOnly(db.bookingFileTable)
+            ..addColumns([db.bookingFileTable.hash])
+            ..where(
+              db.bookingFileTable.bookingId.equals(bookingId) &
+                  db.bookingFileTable.deletedAt.isNull(),
+            ))
+          .get();
+      final seen = {for (final r in existing) ?r.read(db.bookingFileTable.hash)};
+      for (final f in files) {
+        if (!seen.add(f.hash)) continue;
+        await db.into(db.bookingFileTable).insert(
+          BookingFileTableCompanion.insert(
+            id: newUuid(),
+            bookingId: bookingId,
+            name: f.name,
+            hash: f.hash,
+            bytes: f.bytes,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+        added++;
+      }
+      await (db.update(db.bookingTable)..where((b) => b.id.equals(bookingId)))
+          .write(BookingTableCompanion(updatedAt: Value(now)));
+    });
+    return added;
+  }
+
+  /// Soft-deletes an attached original ticket file.
+  Future<void> removeFile(String fileId) async {
+    final now = clock();
+    await (db.update(db.bookingFileTable)..where((f) => f.id.equals(fileId)))
+        .write(
+          BookingFileTableCompanion(
+            updatedAt: Value(now),
+            deletedAt: Value(now),
+          ),
+        );
+  }
+
   /// The saved booking [d] is a newer copy of: same kind and number.
   Future<BookingView?> sameAs(TicketDraft d) async {
     final ref = d.ref?.trim().toUpperCase();

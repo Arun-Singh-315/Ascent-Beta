@@ -21,6 +21,7 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'bill_sheet.dart';
+import 'booking/booking_screen.dart' show openOriginalTicket;
 import 'live/now_panel.dart';
 import 'live/trail_map.dart';
 import 'money/money_tab.dart';
@@ -655,8 +656,11 @@ class _LiveTripBody extends ConsumerWidget {
               AscentSnackBar.show(context, message: 'Copied PNR $refCode');
             },
             onOpenPdf: status.returnLeg!.files.isNotEmpty
-                ? () =>
-                      context.open('/travel/booking?id=${status.returnLeg!.id}')
+                ? () => openOriginalTicket(
+                    context,
+                    ref,
+                    status.returnLeg!.files.first,
+                  )
                 : null,
           ),
           const SizedBox(height: 14),
@@ -972,13 +976,13 @@ class _ArchiveStat extends StatelessWidget {
   }
 }
 
-class _MiniBookingRow extends StatelessWidget {
+class _MiniBookingRow extends ConsumerWidget {
   const _MiniBookingRow({required this.icon, required this.booking});
   final IconData icon;
   final BookingView booking;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.travel;
     final from = booking.row.fromPlace ?? '';
     final to = booking.row.toPlace ?? '';
@@ -1042,18 +1046,26 @@ class _MiniBookingRow extends StatelessWidget {
               ),
             ),
             if (booking.files.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(color: p.leaf),
-                ),
-                child: Text(
-                  'PDF ›',
-                  style: AscentTextStyles.meta.copyWith(
-                    color: p.leafInk,
-                    fontSize: 10.8,
-                    fontWeight: FontWeight.w700,
+              InkWell(
+                borderRadius: BorderRadius.circular(7),
+                onTap: () =>
+                    openOriginalTicket(context, ref, booking.files.first),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(color: p.leaf),
+                  ),
+                  child: Text(
+                    'PDF ›',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.leafInk,
+                      fontSize: 10.8,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               )
