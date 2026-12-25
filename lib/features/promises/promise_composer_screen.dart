@@ -7,6 +7,7 @@ import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/promises/promise_meta.dart';
+import '../../core/promises/promise_parser.dart';
 import '../../core/promises/promise_providers.dart';
 import '../../core/promises/promise_service.dart';
 import '../../core/services/haptics.dart';
@@ -56,6 +57,8 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
   bool _ongoing = false;
   bool _isLocked = false;
   bool _encourage = true;
+  PromiseViewStyle _viewStyle = PromiseViewStyle.cleanList;
+  PromiseEncouragementTone _tone = PromiseEncouragementTone.quiet;
   int? _reviewMinute = 21 * 60 + 30; // Default: 9:30 PM quiet night review
   bool _showOptions = false;
   bool _saving = false;
@@ -99,6 +102,12 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
       _codeWord.text = meta.codeWord ?? '';
       _isLocked = meta.isLocked;
       _encourage = meta.encouragementEnabled;
+      _viewStyle = meta.viewStyle;
+      _tone = meta.encouragementTone;
+      final rawSeed = meta.toEditableRawText(widget.editing!.title);
+      if (rawSeed.isNotEmpty) {
+        _promise.text = rawSeed;
+      }
     }
   }
 
@@ -162,8 +171,13 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
   }
 
   Future<void> _save() async {
-    final text = _promise.text.trim();
-    if (text.isEmpty) {
+    final raw = _promise.text.trim();
+    if (raw.isEmpty) {
+      setState(() => _error = 'Write your promise first.');
+      return;
+    }
+    final draft = parsePromiseDraft(raw);
+    if (draft.heading.isEmpty) {
       setState(() => _error = 'Write your promise first.');
       return;
     }
@@ -182,18 +196,22 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
       if (widget.editing != null) {
         id = widget.editing!.id;
         final prevMeta = metaStore.read(id);
-        await metaStore.save(
-          id,
-          prevMeta.copyWith(
-            codeWord: alias.isEmpty ? null : alias,
-            clearCodeWord: alias.isEmpty,
-            isLocked: _isLocked,
-            encouragementEnabled: _encourage,
-          ),
+        final nextMeta = buildMetaFromDraft(
+          rawInput: raw,
+          draft: draft,
+          previous: prevMeta,
+        ).copyWith(
+          codeWord: alias.isEmpty ? null : alias,
+          clearCodeWord: alias.isEmpty,
+          isLocked: _isLocked,
+          encouragementEnabled: _encourage,
+          encouragementTone: _tone,
+          viewStyle: _viewStyle,
         );
+        await metaStore.save(id, nextMeta);
         await svc.edit(
           id,
-          title: text,
+          title: draft.heading,
           startDay: Value(_startDay),
           lengthDays: Value(len),
           nudgeMinute: Value(_reviewMinute),
@@ -202,20 +220,24 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
         ref.invalidate(promiseMetaProvider(id));
       } else {
         id = await svc.create(
-          title: text,
+          title: draft.heading,
           startDay: _startDay,
           lengthDays: len,
           nudgeMinute: null, // schedule after saving code word meta below!
           why: whyText.isEmpty ? null : whyText,
         );
-        await metaStore.save(
-          id,
-          PromiseMeta(
-            codeWord: alias.isEmpty ? null : alias,
-            isLocked: _isLocked,
-            encouragementEnabled: _encourage,
-          ),
+        final nextMeta = buildMetaFromDraft(
+          rawInput: raw,
+          draft: draft,
+        ).copyWith(
+          codeWord: alias.isEmpty ? null : alias,
+          clearCodeWord: alias.isEmpty,
+          isLocked: _isLocked,
+          encouragementEnabled: _encourage,
+          encouragementTone: _tone,
+          viewStyle: _viewStyle,
         );
+        await metaStore.save(id, nextMeta);
         if (_reviewMinute != null) {
           await svc.edit(id, nudgeMinute: Value(_reviewMinute));
         }
@@ -254,7 +276,7 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              t.commit.withValues(alpha: dark ? 0.14 : 0.08),
+              t.commit.withValues(alpha: dark ? 0.13 : 0.055),
               t.canvas,
               t.canvas,
             ],
@@ -298,66 +320,129 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
                   children: [
                     Text(
                       isEdit ? 'Refine your vow.' : 'Between you\nand yourself.',
-                      style: AscentTextStyles.screenTitle.copyWith(
+                      style: AscentTextStyles.thoughtBook(
+                        30,
+                        height: 1.16,
+                      ).copyWith(
                         color: t.label,
-                        fontSize: 30,
-                        height: 1.12,
-                        letterSpacing: -0.6,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.4,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'No audience. No noise. Just say it honestly.',
+                      'Write one honest line, or a few quiet points — however it comes out.',
                       style: AscentTextStyles.meta.copyWith(
                         color: t.labelSecondary,
-                        fontSize: 13.5,
+                        fontSize: 13.2,
+                        height: 1.4,
                       ),
                     ),
                     const SizedBox(height: 22),
 
-                    // The raw, beautifully bordered personal promise canvas
+                    // The raw, softly bordered personal promise canvas
                     Container(
                       decoration: BoxDecoration(
                         color: t.surface,
                         borderRadius: BorderRadius.circular(22),
                         border: Border.all(
-                          color: t.commit.withValues(alpha: dark ? 0.55 : 0.48),
-                          width: 1.35,
+                          color: t.separator.withValues(alpha: dark ? 0.95 : 0.9),
+                          width: 1.1,
                         ),
                       ),
-                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                      child: TextField(
-                        key: const ValueKey('promise_input'),
-                        controller: _promise,
-                        autofocus: !isEdit,
-                        minLines: 4,
-                        maxLines: 7,
-                        maxLength: 140,
-                        textCapitalization: TextCapitalization.sentences,
-                        style: AscentTextStyles.thought.copyWith(
-                          color: t.label,
-                          fontSize: 18,
-                          height: 1.5,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'Write your promise here…',
-                          hintStyle: AscentTextStyles.thought.copyWith(
-                            color: t.labelTertiary,
-                            fontSize: 18,
+                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextField(
+                            key: const ValueKey('promise_input'),
+                            controller: _promise,
+                            autofocus: !isEdit,
+                            minLines: 4,
+                            maxLines: 10,
+                            textCapitalization: TextCapitalization.sentences,
+                            style: AscentTextStyles.thoughtBook(
+                              17,
+                              height: 1.54,
+                            ).copyWith(color: t.label),
+                            decoration: InputDecoration(
+                              hintText: 'Write your promise here…',
+                              hintStyle: AscentTextStyles.thoughtBook(
+                                16.5,
+                                height: 1.52,
+                              ).copyWith(
+                                color: t.labelTertiary,
+                                fontStyle: FontStyle.italic,
+                              ),
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              filled: false,
+                              fillColor: Colors.transparent,
+                              isDense: true,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                            onChanged: (_) => setState(() => _error = null),
                           ),
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          filled: false,
-                          fillColor: Colors.transparent,
-                          counterStyle: AscentTextStyles.meta.copyWith(
-                            color: t.labelTertiary,
-                            fontSize: 11,
+                          Builder(
+                            builder: (_) {
+                              final draft = parsePromiseDraft(_promise.text);
+                              if (draft.points.length >= 2) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 10),
+                                  child: Text(
+                                    '${draft.points.length} points · tap each after saving to write more',
+                                    style: AscentTextStyles.meta.copyWith(
+                                      color: t.labelTertiary,
+                                      fontSize: 11.4,
+                                    ),
+                                  ),
+                                );
+                              }
+                              if (draft.canSplitInline) {
+                                return Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: TextButton(
+                                      onPressed: () {
+                                        final parts = splitInlinePromiseClauses(
+                                          _promise.text,
+                                        );
+                                        if (parts.length < 2) return;
+                                        AscentHaptics.selectionClick();
+                                        setState(() {
+                                          _promise.text = parts
+                                              .map((p) => '• $p')
+                                              .join('\n');
+                                          _promise.selection =
+                                              TextSelection.collapsed(
+                                                offset: _promise.text.length,
+                                              );
+                                        });
+                                      },
+                                      style: TextButton.styleFrom(
+                                        padding: EdgeInsets.zero,
+                                        minimumSize: Size.zero,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      child: Text(
+                                        'Split into points',
+                                        style: AscentTextStyles.meta.copyWith(
+                                          color: t.commit,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+                              return const SizedBox.shrink();
+                            },
                           ),
-                        ),
-                        onChanged: (_) {
-                          if (_error != null) setState(() => _error = null);
-                        },
+                        ],
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -576,7 +661,7 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
                                 ),
                               ),
                               subtitle: Text(
-                                'Quietly freezes screen on some opens to remind you',
+                                'Quietly pauses screen on some opens to remind you',
                                 style: AscentTextStyles.meta.copyWith(
                                   color: t.labelSecondary,
                                   fontSize: 11.6,
@@ -585,6 +670,115 @@ class _PromiseComposerScreenState extends ConsumerState<PromiseComposerScreen> {
                               value: _encourage,
                               onChanged: (v) => setState(() => _encourage = v),
                             ),
+                            if (_encourage) ...[
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  for (final tn
+                                      in PromiseEncouragementTone.values) ...[
+                                    if (tn != PromiseEncouragementTone.quiet)
+                                      const SizedBox(width: 8),
+                                    Expanded(
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(12),
+                                        onTap: () {
+                                          AscentHaptics.selectionClick();
+                                          setState(() => _tone = tn);
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 9,
+                                          ),
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: _tone == tn
+                                                ? t.commit.withValues(
+                                                    alpha: 0.12,
+                                                  )
+                                                : t.canvas,
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                            border: Border.all(
+                                              color: _tone == tn
+                                                  ? t.commit.withValues(
+                                                      alpha: 0.5,
+                                                    )
+                                                  : t.separator,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            tn.label,
+                                            style: AscentTextStyles.meta
+                                                .copyWith(
+                                                  color: _tone == tn
+                                                      ? t.commit
+                                                      : t.labelSecondary,
+                                                  fontWeight: _tone == tn
+                                                      ? FontWeight.w600
+                                                      : FontWeight.w500,
+                                                  fontSize: 12.2,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Display style for cluster points
+                      _OptionCard(
+                        title: 'Display style',
+                        child: Row(
+                          children: [
+                            for (final vs in PromiseViewStyle.values) ...[
+                              if (vs != PromiseViewStyle.cleanList)
+                                const SizedBox(width: 8),
+                              Expanded(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () {
+                                    AscentHaptics.selectionClick();
+                                    setState(() => _viewStyle = vs);
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 9,
+                                    ),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: _viewStyle == vs
+                                          ? t.commit.withValues(alpha: 0.12)
+                                          : t.canvas,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: _viewStyle == vs
+                                            ? t.commit.withValues(alpha: 0.5)
+                                            : t.separator,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      vs.label,
+                                      style: AscentTextStyles.meta.copyWith(
+                                        color: _viewStyle == vs
+                                            ? t.commit
+                                            : t.labelSecondary,
+                                        fontWeight: _viewStyle == vs
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

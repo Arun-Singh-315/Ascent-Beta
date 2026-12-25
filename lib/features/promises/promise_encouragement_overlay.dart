@@ -34,7 +34,10 @@ Future<void> maybeShowPromiseEncouragementPopup(
   final chosen = eligible[now.day % eligible.length];
   final meta = store.read(chosen.id);
   final label = safePromiseLabel(chosen, meta);
-  final message = pickEncouragementLine(now.day + now.hour);
+  final message = pickEncouragementLine(
+    now.day + now.hour,
+    tone: meta.encouragementTone,
+  );
 
   await store.markEncouragementShown(now);
   if (!context.mounted) return;

@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -6,23 +7,25 @@ import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/promises/promise_meta.dart';
+import '../../core/promises/promise_parser.dart';
 import '../../core/promises/promise_providers.dart';
 import '../../core/promises/promise_service.dart';
 import '../../core/services/haptics.dart';
 import '../../shared/icons/app_icons.dart';
-import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'promise_composer_screen.dart';
+import 'promise_detail_screen.dart';
 import 'promise_merge_screen.dart';
 import 'promise_night_review_screen.dart';
 
-/// Fresh, calm, personal Promises screen:
-/// - Zero useless starter chips or daytime nagging.
-/// - Shows ALL active promises clearly with code word / lock protection.
-/// - Supports selecting 2–3 promises to **Merge** into one sorted promise.
-/// - Evening **Night review** prompt (and always accessible anytime).
-/// - Quiet `Past` section for finished / released promises.
+/// Soft, serene, personal Promises screen:
+/// - **First visit (0 promises):** cascading serif quote (big → medium → small)
+///   down to mid-screen followed by ONE spacious bordered writing box.
+/// - **On sealing:** quote drifts softly upward while the promise establishes on
+///   the canvas and the input box glides smoothly to the bottom composer bar.
+/// - **Established (1+ promises):** clean light cards showing single vows and
+///   multi-point clusters (locked promises reveal only `◈ <codeWord>`).
 class PromisesScreen extends ConsumerStatefulWidget {
   const PromisesScreen({super.key});
 
@@ -31,9 +34,21 @@ class PromisesScreen extends ConsumerStatefulWidget {
 }
 
 class _PromisesScreenState extends ConsumerState<PromisesScreen> {
+  final TextEditingController _composerCtrl = TextEditingController();
+  final FocusNode _composerFocus = FocusNode();
+
   bool _mergeMode = false;
+  bool _savingQuick = false;
+  bool _justEstablishedFirst = false;
+  String? _newestId;
   final Set<String> _selectedIds = {};
-  final Set<String> _revealed = {};
+
+  @override
+  void dispose() {
+    _composerCtrl.dispose();
+    _composerFocus.dispose();
+    super.dispose();
+  }
 
   void _toggleMergeMode() {
     AscentHaptics.selectionClick();
@@ -59,85 +74,95 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
     }
   }
 
-  Future<void> _openActions(PromiseView p, PromiseMeta meta) async {
-    final locked = meta.isLocked && !_revealed.contains(p.id);
-    if (locked) {
+  Future<void> _sealQuick({required bool wasEmpty}) async {
+    final raw = _composerCtrl.text.trim();
+    if (raw.isEmpty || _savingQuick) return;
+    final draft = parsePromiseDraft(raw);
+    if (draft.heading.isEmpty) return;
+
+    setState(() => _savingQuick = true);
+    try {
+      final svc = ref.read(promiseServiceProvider);
+      final metaStore = ref.read(promiseMetaStoreProvider);
+      final today = dayOf(DateTime.now());
+      final id = await svc.create(
+        title: draft.heading,
+        startDay: today,
+        lengthDays: 21,
+        nudgeMinute: null,
+      );
+      final meta = buildMetaFromDraft(rawInput: raw, draft: draft);
+      await metaStore.save(id, meta);
+      // Schedule quiet default 9:30 PM night review reminder.
+      await svc.edit(id, nudgeMinute: const Value(21 * 60 + 30));
+      ref.invalidate(promiseMetaProvider(id));
+
+      _composerCtrl.clear();
+      _composerFocus.unfocus();
+      AscentHaptics.mediumImpact();
+      if (mounted) {
+        setState(() {
+          _newestId = id;
+          if (wasEmpty) _justEstablishedFirst = true;
+        });
+      }
+    } on ArgumentError catch (e) {
+      if (mounted) {
+        AscentSnackBar.show(context, message: '${e.message}');
+      }
+    } finally {
+      if (mounted) setState(() => _savingQuick = false);
+    }
+  }
+
+  void _splitInlineInComposer() {
+    final parts = splitInlinePromiseClauses(_composerCtrl.text);
+    if (parts.length < 2) return;
+    AscentHaptics.selectionClick();
+    setState(() {
+      _composerCtrl.text = parts.map((p) => '• $p').join('\n');
+      _composerCtrl.selection = TextSelection.collapsed(
+        offset: _composerCtrl.text.length,
+      );
+    });
+  }
+
+  Future<void> _openDetail(PromiseView p, PromiseMeta meta) async {
+    var revealed = false;
+    if (meta.isLocked) {
       final ok = await ensurePromiseUnlocked(context, ref);
       if (!ok || !mounted) return;
-      setState(() => _revealed.add(p.id));
+      revealed = true;
     }
     if (!mounted) return;
-    final action = await showAscentActionMenu<String>(
-      context: context,
-      title: p.title,
-      actions: [
-        const AscentAction('edit', 'Edit promise & privacy', AppIcons.edit),
-        const AscentAction('review', 'Review tonight', AppIcons.nightsStay),
-        if (meta.isLocked)
-          const AscentAction('hide', 'Hide behind lock again', AppIcons.lock),
-        const AscentAction(
-          'release',
-          'End early',
-          AppIcons.checkCircleOutline,
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PromiseDetailScreen(
+          promiseId: p.id,
+          initiallyRevealed: revealed,
         ),
-        const AscentAction(
-          'delete',
-          'Delete promise',
-          AppIcons.deleteOutline,
-          destructive: true,
-        ),
-      ],
+      ),
     );
-    if (!mounted || action == null) return;
-    final svc = ref.read(promiseServiceProvider);
-    final metaStore = ref.read(promiseMetaStoreProvider);
-    switch (action) {
-      case 'edit':
-        await showPromiseComposer(context, editing: p);
-      case 'review':
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const PromiseNightReviewScreen(),
-          ),
-        );
-      case 'hide':
-        setState(() => _revealed.remove(p.id));
-      case 'release':
-        await svc.release(p.id);
-        if (mounted) {
-          AscentSnackBar.undo(
-            context,
-            message: 'Promise ended',
-            onUndo: () => svc.reopen(p.id),
-          );
-        }
-      case 'delete':
-        final savedMeta = metaStore.read(p.id);
-        final at = await svc.delete(p.id);
-        await metaStore.delete(p.id);
-        if (mounted) {
-          AscentSnackBar.undo(
-            context,
-            message: 'Promise deleted',
-            onUndo: () async {
-              await svc.restore(p.id, at);
-              await metaStore.save(p.id, savedMeta);
-            },
-          );
-        }
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final animDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 520);
+
     final allAsync = ref.watch(promisesProvider);
     final active = ref.watch(activePromisesProvider).value ?? const [];
     final all = allAsync.value ?? const [];
     final past = all.where((p) => !p.isActive).toList().reversed.toList();
+    final isEmpty = allAsync.hasValue && active.isEmpty && past.isEmpty;
     final isEvening = DateTime.now().hour >= 19;
     final openTonight = active.where((p) => !p.progress.answeredToday).length;
+    final today = dayOf(DateTime.now());
+    final currentDraft = parsePromiseDraft(_composerCtrl.text);
 
     return Scaffold(
       backgroundColor: t.canvas,
@@ -147,7 +172,7 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              t.commit.withValues(alpha: dark ? 0.14 : 0.08),
+              t.commit.withValues(alpha: dark ? 0.13 : 0.06),
               t.canvas,
               t.canvas,
             ],
@@ -157,6 +182,7 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
         child: SafeArea(
           child: Column(
             children: [
+              // Quiet top header
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 6, 12, 4),
                 child: Row(
@@ -170,8 +196,8 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
                         _mergeMode ? 'Select 2–3 to merge' : 'Promises',
                         style: AscentTextStyles.cardTitle.copyWith(
                           color: t.label,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -181,19 +207,22 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
                         onPressed: _toggleMergeMode,
                         child: Text(_mergeMode ? 'Cancel' : 'Merge'),
                       ),
-                    if (!_mergeMode)
+                    if (!_mergeMode && !isEmpty)
                       IconButton(
                         key: const ValueKey('promises_new'),
-                        tooltip: 'Make a promise',
+                        tooltip: 'Write with options',
                         onPressed: () => showPromiseComposer(context),
                         icon: Icon(AppIcons.add, color: t.label),
                       ),
                   ],
                 ),
               ),
+
+              // Main animated body
               Expanded(
                 child: allAsync.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (_, _) => Center(
                     child: TextButton(
                       onPressed: () => ref.invalidate(promisesProvider),
@@ -201,217 +230,259 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
                     ),
                   ),
                   data: (_) {
-                    if (active.isEmpty && past.isEmpty) {
-                      return _EmptyPromises(
-                        onMake: () => showPromiseComposer(context),
-                      );
-                    }
-                    return ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpace.s20,
-                        AppSpace.s12,
-                        AppSpace.s20,
-                        AppSpace.s32,
-                      ),
+                    return Stack(
                       children: [
-                        if (active.isNotEmpty && !_mergeMode && (isEvening || openTonight > 0)) ...[
-                          InkWell(
-                            key: const ValueKey('promises_night_review'),
-                            borderRadius: BorderRadius.circular(18),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    const PromiseNightReviewScreen(),
+                        // 1. Cascading editorial quote (drifts upward & fades when first promise is sealed)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            ignoring: !isEmpty,
+                            child: AnimatedOpacity(
+                              duration: animDuration,
+                              curve: Curves.easeOutCubic,
+                              opacity: isEmpty ? 1 : 0,
+                              child: AnimatedSlide(
+                                duration: animDuration,
+                                curve: Curves.easeOutCubic,
+                                offset: isEmpty
+                                    ? Offset.zero
+                                    : const Offset(0, -0.08),
+                                child: _CascadingEmptyQuote(
+                                  visible: isEmpty,
+                                ),
                               ),
                             ),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 14,
-                              ),
-                              decoration: BoxDecoration(
-                                color: t.commit.withValues(
-                                  alpha: dark ? 0.16 : 0.10,
+                          ),
+                        ),
+
+                        // 2. Established promises list (fades & settles onto the canvas)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            ignoring: isEmpty,
+                            child: AnimatedOpacity(
+                              duration: animDuration,
+                              curve: Curves.easeOutCubic,
+                              opacity: isEmpty ? 0 : 1,
+                              child: ListView(
+                                padding: EdgeInsets.fromLTRB(
+                                  AppSpace.s20,
+                                  AppSpace.s12,
+                                  AppSpace.s20,
+                                  _mergeMode ? 24 : 96,
                                 ),
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: t.commit.withValues(alpha: 0.42),
-                                ),
-                              ),
-                              child: Row(
                                 children: [
-                                  Icon(
-                                    AppIcons.nightsStay,
-                                    size: 20,
-                                    color: t.commit,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          openTonight == 0
-                                              ? 'Night review complete'
-                                              : 'Night review',
-                                          style: AscentTextStyles.meta.copyWith(
-                                            color: t.label,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 14,
-                                          ),
+                                  if (active.isNotEmpty &&
+                                      !_mergeMode &&
+                                      (isEvening || openTonight > 0)) ...[
+                                    _NightReviewBanner(
+                                      openTonight: openTonight,
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              const PromiseNightReviewScreen(),
                                         ),
-                                        Text(
-                                          openTonight == 0
-                                              ? 'All reviewed tonight · tap to edit note'
-                                              : '$openTonight ${openTonight == 1 ? 'promise' : 'promises'} waiting for tonight’s honest check',
-                                          style: AscentTextStyles.meta.copyWith(
-                                            color: t.labelSecondary,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
-                                  Icon(
-                                    AppIcons.chevronRight,
-                                    size: 18,
-                                    color: t.labelSecondary,
-                                  ),
+                                    const SizedBox(height: 18),
+                                  ],
+                                  for (final p in active) ...[
+                                    Builder(
+                                      builder: (_) {
+                                        final meta = ref.watch(
+                                          promiseMetaProvider(p.id),
+                                        );
+                                        final selected = _selectedIds.contains(
+                                          p.id,
+                                        );
+                                        final isNew =
+                                            _justEstablishedFirst &&
+                                            p.id == _newestId;
+                                        return TweenAnimationBuilder<double>(
+                                          key: ValueKey('anim_${p.id}'),
+                                          duration: isNew
+                                              ? animDuration
+                                              : Duration.zero,
+                                          curve: Curves.easeOutCubic,
+                                          tween: Tween<double>(
+                                            begin: isNew ? 0.96 : 1,
+                                            end: 1,
+                                          ),
+                                          builder: (_, scale, child) =>
+                                              Transform.scale(
+                                                scale: scale,
+                                                child: child,
+                                              ),
+                                          child: _PromiseCard(
+                                            key: ValueKey(
+                                              'promise_card_${p.id}',
+                                            ),
+                                            view: p,
+                                            meta: meta,
+                                            today: today,
+                                            mergeMode: _mergeMode,
+                                            selected: selected,
+                                            showSetupHint: p.id == _newestId &&
+                                                !meta.isLocked &&
+                                                !meta.hasCodeWord,
+                                            onTap: () {
+                                              if (_mergeMode) {
+                                                AscentHaptics.selectionClick();
+                                                setState(() {
+                                                  if (!selected) {
+                                                    if (_selectedIds.length <
+                                                        3) {
+                                                      _selectedIds.add(p.id);
+                                                    }
+                                                  } else {
+                                                    _selectedIds.remove(p.id);
+                                                  }
+                                                });
+                                              } else {
+                                                _openDetail(p, meta);
+                                              }
+                                            },
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  if (active.isEmpty && past.isNotEmpty) ...[
+                                    Container(
+                                      padding: const EdgeInsets.all(18),
+                                      decoration: BoxDecoration(
+                                        color: t.surface,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(color: t.separator),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              'No active promises right now.',
+                                              style: AscentTextStyles.body
+                                                  .copyWith(
+                                                    color: t.labelSecondary,
+                                                  ),
+                                            ),
+                                          ),
+                                          AscentButton.tonal(
+                                            compact: true,
+                                            label: 'Write one',
+                                            onPressed: () =>
+                                                showPromiseComposer(context),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 20),
+                                  ],
+                                  if (past.isNotEmpty && !_mergeMode) ...[
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'PAST',
+                                      style: AscentTextStyles.eyebrow.copyWith(
+                                        color: t.labelTertiary,
+                                        letterSpacing: 1.0,
+                                        fontSize: 10.8,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        color: t.surface,
+                                        borderRadius: BorderRadius.circular(18),
+                                        border: Border.all(color: t.separator),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          for (final (i, p) in past.indexed) ...[
+                                            if (i > 0)
+                                              Divider(
+                                                height: 1,
+                                                color: t.separator,
+                                              ),
+                                            Builder(
+                                              builder: (_) {
+                                                final m = ref.watch(
+                                                  promiseMetaProvider(p.id),
+                                                );
+                                                return ListTile(
+                                                  title: Text(
+                                                    m.safeLabel(p.title),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: AscentTextStyles.meta
+                                                        .copyWith(
+                                                          color: t.label,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                  ),
+                                                  subtitle: Text(
+                                                    p.promise.status == 'done'
+                                                        ? 'Completed · ${p.progress.kept} kept'
+                                                        : 'Ended early · ${p.progress.kept} kept',
+                                                    style: AscentTextStyles.meta
+                                                        .copyWith(
+                                                          color:
+                                                              t.labelSecondary,
+                                                          fontSize: 11.6,
+                                                        ),
+                                                  ),
+                                                  trailing: TextButton(
+                                                    onPressed: () =>
+                                                        showPromiseComposer(
+                                                          context,
+                                                          initial: m.isLocked
+                                                              ? ''
+                                                              : m.toEditableRawText(
+                                                                  p.title,
+                                                                ),
+                                                        ),
+                                                    child: const Text('Again'),
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
                           ),
-                          const SizedBox(height: 18),
-                        ],
-                        for (final p in active) ...[
-                          Builder(
-                            builder: (_) {
-                              final meta = ref.watch(promiseMetaProvider(p.id));
-                              final isHidden =
-                                  meta.isLocked && !_revealed.contains(p.id);
-                              final selected = _selectedIds.contains(p.id);
-                              return _PromiseCard(
-                                key: ValueKey('promise_card_${p.id}'),
-                                view: p,
-                                meta: meta,
-                                hidden: isHidden,
-                                mergeMode: _mergeMode,
-                                selected: selected,
-                                onTap: () {
-                                  if (_mergeMode) {
-                                    AscentHaptics.selectionClick();
-                                    setState(() {
-                                      if (!selected) {
-                                        if (_selectedIds.length < 3) {
-                                          _selectedIds.add(p.id);
-                                        }
-                                      } else {
-                                        _selectedIds.remove(p.id);
-                                      }
-                                    });
-                                  } else {
-                                    _openActions(p, meta);
-                                  }
-                                },
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        if (active.isEmpty && past.isNotEmpty) ...[
-                          Container(
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(
-                              color: t.surface,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: t.separator),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'No active promises right now.',
-                                    style: AscentTextStyles.body.copyWith(
-                                      color: t.labelSecondary,
-                                    ),
-                                  ),
-                                ),
-                                AscentButton.tonal(
-                                  compact: true,
-                                  label: 'Write one',
-                                  onPressed: () => showPromiseComposer(context),
-                                ),
-                              ],
+                        ),
+
+                        // 3. ONE raw bordered composer that glides from mid-screen (empty)
+                        //    down to its resting bottom position (established)!
+                        if (!_mergeMode)
+                          AnimatedAlign(
+                            duration: animDuration,
+                            curve: Curves.easeOutCubic,
+                            alignment: isEmpty
+                                ? const Alignment(0, 0.22)
+                                : Alignment.bottomCenter,
+                            child: _GlidingComposer(
+                              controller: _composerCtrl,
+                              focusNode: _composerFocus,
+                              expanded: isEmpty,
+                              saving: _savingQuick,
+                              canSplitInline: currentDraft.canSplitInline,
+                              detectedPoints: currentDraft.points.length,
+                              onChanged: () => setState(() {}),
+                              onSplitInline: _splitInlineInComposer,
+                              onSubmit: () => _sealQuick(wasEmpty: isEmpty),
                             ),
                           ),
-                          const SizedBox(height: 20),
-                        ],
-                        if (past.isNotEmpty && !_mergeMode) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            'PAST',
-                            style: AscentTextStyles.eyebrow.copyWith(
-                              color: t.labelTertiary,
-                              letterSpacing: 1.0,
-                              fontSize: 11,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            decoration: BoxDecoration(
-                              color: t.surface,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: t.separator),
-                            ),
-                            child: Column(
-                              children: [
-                                for (final (i, p) in past.indexed) ...[
-                                  if (i > 0) Divider(height: 1, color: t.separator),
-                                  Builder(
-                                    builder: (_) {
-                                      final m = ref.watch(
-                                        promiseMetaProvider(p.id),
-                                      );
-                                      return ListTile(
-                                        title: Text(
-                                          m.safeLabel(p.title),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AscentTextStyles.meta.copyWith(
-                                            color: t.label,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                        subtitle: Text(
-                                          p.promise.status == 'done'
-                                              ? 'Completed · ${p.progress.kept} kept'
-                                              : 'Ended early · ${p.progress.kept} kept',
-                                          style: AscentTextStyles.meta.copyWith(
-                                            color: t.labelSecondary,
-                                            fontSize: 11.6,
-                                          ),
-                                        ),
-                                        trailing: TextButton(
-                                          onPressed: () => showPromiseComposer(
-                                            context,
-                                            initial: m.isLocked ? '' : p.title,
-                                          ),
-                                          child: const Text('Again'),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
                       ],
                     );
                   },
                 ),
               ),
+
               if (_mergeMode)
                 Container(
                   padding: const EdgeInsets.fromLTRB(
@@ -443,22 +514,404 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
   }
 }
 
+class _CascadingEmptyQuote extends StatelessWidget {
+  const _CascadingEmptyQuote({required this.visible});
+  final bool visible;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Align(
+      alignment: const Alignment(0, -0.42),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s24),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Some vows',
+                style: AscentTextStyles.thoughtBook(36, height: 1.08).copyWith(
+                  color: t.label,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.6,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'are meant only for you.',
+                style: AscentTextStyles.thoughtBook(25, height: 1.18).copyWith(
+                  color: t.label.withValues(alpha: 0.86),
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Write one honest thing, or a few quiet points. Nobody else sees it.',
+                style: AscentTextStyles.thoughtBook(14.5, height: 1.48).copyWith(
+                  color: t.labelSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlidingComposer extends StatelessWidget {
+  const _GlidingComposer({
+    required this.controller,
+    required this.focusNode,
+    required this.expanded,
+    required this.saving,
+    required this.canSplitInline,
+    required this.detectedPoints,
+    required this.onChanged,
+    required this.onSplitInline,
+    required this.onSubmit,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final bool expanded;
+  final bool saving;
+  final bool canSplitInline;
+  final int detectedPoints;
+  final VoidCallback onChanged;
+  final VoidCallback onSplitInline;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final hasText = controller.text.trim().isNotEmpty;
+
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+      padding: expanded
+          ? const EdgeInsets.symmetric(horizontal: AppSpace.s24)
+          : const EdgeInsets.fromLTRB(
+              AppSpace.s16,
+              10,
+              AppSpace.s16,
+              12,
+            ),
+      decoration: expanded
+          ? null
+          : BoxDecoration(
+              color: t.canvas.withValues(alpha: 0.96),
+              border: Border(
+                top: BorderSide(color: t.separator.withValues(alpha: 0.8)),
+              ),
+            ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+            padding: expanded
+                ? const EdgeInsets.fromLTRB(18, 16, 14, 14)
+                : const EdgeInsets.fromLTRB(16, 10, 8, 10),
+            decoration: BoxDecoration(
+              color: t.surface,
+              borderRadius: BorderRadius.circular(expanded ? 24 : 26),
+              border: Border.all(
+                color: focusNode.hasFocus
+                    ? t.commit.withValues(alpha: 0.55)
+                    : t.separator.withValues(alpha: dark ? 0.95 : 0.9),
+                width: focusNode.hasFocus ? 1.2 : 1,
+              ),
+              boxShadow: expanded
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: dark ? 0.24 : 0.045,
+                        ),
+                        blurRadius: 24,
+                        offset: const Offset(0, 10),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: expanded
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        key: const ValueKey('promise_empty_input'),
+                        controller: controller,
+                        focusNode: focusNode,
+                        minLines: 4,
+                        maxLines: 8,
+                        textCapitalization: TextCapitalization.sentences,
+                        onChanged: (_) => onChanged(),
+                        style: AscentTextStyles.thoughtBook(
+                          16.5,
+                          height: 1.52,
+                        ).copyWith(color: t.label),
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                          hintText: 'Write your promise here…',
+                          hintStyle: AscentTextStyles.thoughtBook(
+                            16,
+                            height: 1.5,
+                          ).copyWith(
+                            color: t.labelTertiary,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          if (detectedPoints >= 2)
+                            Expanded(
+                              child: Text(
+                                '$detectedPoints points ready to tap & reflect on',
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: t.labelTertiary,
+                                  fontSize: 11.4,
+                                ),
+                              ),
+                            )
+                          else if (canSplitInline)
+                            TextButton(
+                              onPressed: onSplitInline,
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Split into points',
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: t.commit,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            )
+                          else
+                            const Spacer(),
+                          FilledButton(
+                            key: const ValueKey('promise_empty_seal'),
+                            onPressed: (!hasText || saving) ? null : onSubmit,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: t.label,
+                              foregroundColor: t.canvas,
+                              disabledBackgroundColor: t.separator,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 10,
+                              ),
+                              minimumSize: Size.zero,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                            ),
+                            child: Text(
+                              saving ? 'Sealing…' : 'Seal',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: t.canvas,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13.2,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const ValueKey('promise_bottom_input'),
+                          controller: controller,
+                          focusNode: focusNode,
+                          minLines: 1,
+                          maxLines: 5,
+                          textCapitalization: TextCapitalization.sentences,
+                          onChanged: (_) => onChanged(),
+                          style: AscentTextStyles.thoughtBook(
+                            15,
+                            height: 1.4,
+                          ).copyWith(color: t.label),
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 4,
+                            ),
+                            hintText: 'Add another promise…',
+                            hintStyle: AscentTextStyles.meta.copyWith(
+                              color: t.labelTertiary,
+                              fontSize: 13.8,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        key: const ValueKey('promise_bottom_seal'),
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: (!hasText || saving) ? null : onSubmit,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: 34,
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: hasText
+                                ? t.label
+                                : t.labelTertiary.withValues(alpha: 0.25),
+                          ),
+                          child: Icon(
+                            AppIcons.arrowUpward,
+                            size: 18,
+                            color: t.canvas,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+          if (!expanded && canSplitInline)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4, left: 6),
+                child: TextButton(
+                  onPressed: onSplitInline,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    'Split into points',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.commit,
+                      fontSize: 11.6,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NightReviewBanner extends StatelessWidget {
+  const _NightReviewBanner({
+    required this.openTonight,
+    required this.onTap,
+  });
+
+  final int openTonight;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      key: const ValueKey('promises_night_review'),
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: t.commit.withValues(alpha: dark ? 0.35 : 0.26),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              AppIcons.nightsStay,
+              size: 19,
+              color: t.commit,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    openTonight == 0
+                        ? 'Night review complete'
+                        : 'Night review',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.label,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.8,
+                    ),
+                  ),
+                  Text(
+                    openTonight == 0
+                        ? 'All reviewed tonight · tap to edit reflection'
+                        : 'Reflect quietly on tonight’s promise',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              AppIcons.chevronRight,
+              size: 18,
+              color: t.labelTertiary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PromiseCard extends StatelessWidget {
   const _PromiseCard({
     super.key,
     required this.view,
     required this.meta,
-    required this.hidden,
+    required this.today,
     required this.mergeMode,
     required this.selected,
+    required this.showSetupHint,
     required this.onTap,
   });
 
   final PromiseView view;
   final PromiseMeta meta;
-  final bool hidden;
+  final DateTime today;
   final bool mergeMode;
   final bool selected;
+  final bool showSetupHint;
   final VoidCallback onTap;
 
   @override
@@ -469,7 +922,10 @@ class _PromiseCard extends StatelessWidget {
     final rangeLine = p.length == null
         ? 'Since ${DateFormat('d MMM').format(start)} · Ongoing'
         : '${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM').format(start.add(Duration(days: p.length! - 1)))}';
+    final hidden = meta.isLocked;
     final displayTitle = hidden ? meta.safeLabel(view.title) : view.title;
+    final clusterSummary = hidden ? null : meta.progressSummaryOn(today);
+    final visiblePoints = hidden ? const <PromisePoint>[] : meta.points;
 
     return InkWell(
       borderRadius: BorderRadius.circular(22),
@@ -482,8 +938,8 @@ class _PromiseCard extends StatelessWidget {
           border: Border.all(
             color: selected
                 ? t.commit
-                : t.separator,
-            width: selected ? 1.6 : 1,
+                : t.separator.withValues(alpha: 0.9),
+            width: selected ? 1.5 : 1,
           ),
         ),
         child: Row(
@@ -497,7 +953,7 @@ class _PromiseCard extends StatelessWidget {
                       ? AppIcons.checkCircle
                       : AppIcons.radioButtonUnchecked,
                   color: selected ? t.commit : t.labelTertiary,
-                  size: 22,
+                  size: 21,
                 ),
               ),
             ],
@@ -511,7 +967,7 @@ class _PromiseCard extends StatelessWidget {
                       child: Row(
                         children: [
                           if (meta.isLocked) ...[
-                            Icon(AppIcons.lock, size: 13, color: t.commit),
+                            Icon(AppIcons.lock, size: 12.5, color: t.commit),
                             const SizedBox(width: 5),
                           ],
                           Text(
@@ -520,39 +976,111 @@ class _PromiseCard extends StatelessWidget {
                                 : 'Private promise',
                             style: AscentTextStyles.meta.copyWith(
                               color: t.commit,
-                              fontSize: 11.8,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.4,
+                              fontSize: 11.6,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.35,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  Text(
-                    displayTitle,
-                    style: AscentTextStyles.thought.copyWith(
-                      color: t.label,
-                      fontSize: 16.5,
-                      height: 1.38,
-                      fontWeight: FontWeight.w600,
+                  if (hidden || meta.hasExplicitHeading || visiblePoints.isEmpty)
+                    Text(
+                      displayTitle,
+                      style: AscentTextStyles.thoughtBook(
+                        17.5,
+                        height: 1.32,
+                      ).copyWith(
+                        color: t.label,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
+                  if (visiblePoints.isNotEmpty) ...[
+                    if (meta.hasExplicitHeading) const SizedBox(height: 8),
+                    for (final pt in visiblePoints.take(4)) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 5),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 5, right: 9),
+                              child: Container(
+                                width: 5.5,
+                                height: 5.5,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: pt.statusOn(today) == 'kept'
+                                      ? t.success
+                                      : pt.isCore
+                                      ? t.commit.withValues(alpha: 0.85)
+                                      : t.labelTertiary.withValues(alpha: 0.55),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                pt.text,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.thoughtBook(
+                                  14.2,
+                                  height: 1.34,
+                                ).copyWith(
+                                  color: pt.state == PromisePointState.done
+                                      ? t.labelTertiary
+                                      : t.label.withValues(alpha: 0.84),
+                                  decoration:
+                                      pt.state == PromisePointState.done
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (visiblePoints.length > 4)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2, left: 14),
+                        child: Text(
+                          '+${visiblePoints.length - 4} more',
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelTertiary,
+                            fontSize: 11.4,
+                          ),
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: 8),
                   Text(
                     [
                       rangeLine,
+                      ?clusterSummary,
                       '${p.kept} kept',
-                      if (p.today == 'kept') 'Kept tonight ✓',
+                      if (p.today == 'kept') 'Kept tonight',
                     ].join(' · '),
                     style: AscentTextStyles.meta.copyWith(
                       color: t.labelSecondary,
-                      fontSize: 12,
+                      fontSize: 11.8,
                     ),
                   ),
+                  if (showSetupHint) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Tap to lock, set dates, or write more',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.commit.withValues(alpha: 0.85),
+                        fontSize: 11.6,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                   if (meta.mergedFrom.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Merged from ${meta.mergedFrom.length} promises',
+                      'Combined from ${meta.mergedFrom.length} promises',
                       style: AscentTextStyles.meta.copyWith(
                         color: t.labelTertiary,
                         fontSize: 11.2,
@@ -563,59 +1091,16 @@ class _PromiseCard extends StatelessWidget {
               ),
             ),
             if (!mergeMode)
-              Icon(
-                hidden ? AppIcons.lock : AppIcons.chevronRight,
-                size: 18,
-                color: t.labelTertiary,
+              Padding(
+                padding: const EdgeInsets.only(top: 2, left: 6),
+                child: Icon(
+                  hidden ? AppIcons.lock : AppIcons.chevronRight,
+                  size: 17,
+                  color: t.labelTertiary.withValues(alpha: 0.75),
+                ),
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _EmptyPromises extends StatelessWidget {
-  const _EmptyPromises({required this.onMake});
-  final VoidCallback onMake;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Padding(
-      padding: const EdgeInsets.all(AppSpace.s24),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            '◈',
-            style: TextStyle(fontSize: 36, color: t.commit),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'No promises yet',
-            style: AscentTextStyles.screenTitle.copyWith(
-              color: t.label,
-              fontSize: 24,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Write one honest promise to yourself. Keep it hidden under a code word, and review it quietly at night.',
-            textAlign: TextAlign.center,
-            style: AscentTextStyles.meta.copyWith(
-              color: t.labelSecondary,
-              fontSize: 13.5,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 24),
-          AscentButton.primary(
-            key: const ValueKey('promise_make_first'),
-            label: 'Write a promise',
-            onPressed: onMake,
-          ),
-        ],
       ),
     );
   }

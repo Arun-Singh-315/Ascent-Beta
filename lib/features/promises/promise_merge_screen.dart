@@ -131,12 +131,37 @@ class _PromiseMergeScreenState extends ConsumerState<PromiseMergeScreen> {
       final metaStore = ref.read(promiseMetaStoreProvider);
       final mergedNotes = <String, String>{};
       final origins = <String>[];
+      final combinedPoints = <PromisePoint>[];
       int? reviewMinute;
       for (final p in widget.selected) {
         final m = metaStore.read(p.id);
         mergedNotes.addAll(m.nightNotes);
         origins.add(m.safeLabel(p.title));
         reviewMinute ??= p.promise.nudgeMinute;
+
+        if (m.points.isNotEmpty) {
+          combinedPoints.addAll(m.points);
+        } else {
+          // Turn each single-line source promise into a selectable point
+          // carrying its why note and dated night reflections!
+          final migratedLogs = <String, PromisePointLog>{
+            for (final e in m.nightNotes.entries)
+              e.key: PromisePointLog(note: e.value),
+          };
+          for (final ci in p.checkIns) {
+            final k = promiseDayKey(dayOf(ci.day));
+            final prev = migratedLogs[k] ?? const PromisePointLog();
+            migratedLogs[k] = prev.copyWith(status: ci.result);
+          }
+          combinedPoints.add(
+            PromisePoint(
+              id: newPromisePointId(),
+              text: p.title,
+              note: (p.promise.why ?? '').trim(),
+              dayLogs: migratedLogs,
+            ),
+          );
+        }
       }
 
       final newId = await svc.mergePromises(
@@ -153,6 +178,7 @@ class _PromiseMergeScreenState extends ConsumerState<PromiseMergeScreen> {
           codeWord: alias.isEmpty ? null : alias,
           isLocked: _locked,
           encouragementEnabled: true,
+          points: combinedPoints,
           mergedFrom: origins,
           nightNotes: mergedNotes,
         ),

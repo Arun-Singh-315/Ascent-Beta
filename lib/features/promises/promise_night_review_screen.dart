@@ -26,11 +26,16 @@ class PromiseNightReviewScreen extends ConsumerStatefulWidget {
 class _PromiseNightReviewScreenState
     extends ConsumerState<PromiseNightReviewScreen> {
   final Map<String, TextEditingController> _noteCtrls = {};
+  final Map<String, TextEditingController> _pointNoteCtrls = {};
+  final Set<String> _openPointNotes = {};
   final Set<String> _revealed = {};
 
   @override
   void dispose() {
     for (final c in _noteCtrls.values) {
+      c.dispose();
+    }
+    for (final c in _pointNoteCtrls.values) {
       c.dispose();
     }
     super.dispose();
@@ -39,6 +44,44 @@ class _PromiseNightReviewScreenState
   TextEditingController _ctrlFor(String id, String initial) =>
       _noteCtrls.putIfAbsent(id, () => TextEditingController(text: initial));
 
+  TextEditingController _pointCtrlFor(String pointId, String initial) =>
+      _pointNoteCtrls.putIfAbsent(
+        pointId,
+        () => TextEditingController(text: initial),
+      );
+
+  Future<void> _answerPoint(
+    PromiseView p,
+    PromisePoint pt,
+    String status,
+  ) async {
+    AscentHaptics.selectionClick();
+    final today = dayOf(DateTime.now());
+    final current = pt.statusOn(today);
+    final clear = current == status;
+    final note = _pointNoteCtrls[pt.id]?.text ?? pt.logOn(today)?.note ?? '';
+    await ref
+        .read(promiseMetaProvider(p.id).notifier)
+        .setPointDayLog(
+          pt.id,
+          today,
+          status: clear ? null : status,
+          clearStatus: clear,
+          note: note,
+        );
+    // Quiet auto-rollup into the parent promise check-in.
+    final updatedMeta = ref.read(promiseMetaProvider(p.id));
+    final due = updatedMeta.duePointsOn(today);
+    if (due.isNotEmpty) {
+      final kept = due.where((x) => x.statusOn(today) == 'kept').length;
+      final answered = due.where((x) => x.statusOn(today) != null).length;
+      if (answered == due.length) {
+        final rollup = kept >= (due.length / 2).ceil() ? 'kept' : 'missed';
+        await ref.read(promiseServiceProvider).checkIn(p.id, rollup, day: today);
+      }
+    }
+  }
+
   Future<void> _answer(PromiseView p, String result) async {
     AscentHaptics.lightImpact();
     final today = dayOf(DateTime.now());
@@ -46,6 +89,16 @@ class _PromiseNightReviewScreenState
     await ref.read(promiseServiceProvider).checkIn(p.id, result, day: today);
     if (note.trim().isNotEmpty) {
       await ref.read(promiseMetaProvider(p.id).notifier).setNightNote(today, note);
+    }
+    // Persist any typed per-point notes tonight too.
+    final meta = ref.read(promiseMetaProvider(p.id));
+    for (final pt in meta.points) {
+      final c = _pointNoteCtrls[pt.id];
+      if (c != null && c.text.trim() != (pt.logOn(today)?.note ?? '')) {
+        await ref
+            .read(promiseMetaProvider(p.id).notifier)
+            .setPointDayLog(pt.id, today, note: c.text);
+      }
     }
     if (mounted) {
       AscentSnackBar.show(
@@ -215,6 +268,184 @@ class _PromiseNightReviewScreenState
                                     ),
                                   ),
                                   const SizedBox(height: 12),
+                                  if (!isHidden &&
+                                      meta.duePointsOn(today).isNotEmpty) ...[
+                                    for (final pt
+                                        in meta.duePointsOn(today)) ...[
+                                      Builder(
+                                        builder: (_) {
+                                          final st = pt.statusOn(today);
+                                          final pCtrl = _pointCtrlFor(
+                                            pt.id,
+                                            pt.logOn(today)?.note ?? '',
+                                          );
+                                          final noteOpen =
+                                              _openPointNotes.contains(pt.id) ||
+                                              pCtrl.text.trim().isNotEmpty;
+                                          return Container(
+                                            margin: const EdgeInsets.only(
+                                              bottom: 8,
+                                            ),
+                                            padding: const EdgeInsets.fromLTRB(
+                                              12,
+                                              10,
+                                              10,
+                                              10,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: t.canvas,
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                              border: Border.all(
+                                                color: st == 'kept'
+                                                    ? t.success.withValues(
+                                                        alpha: 0.45,
+                                                      )
+                                                    : t.separator,
+                                              ),
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        pt.text,
+                                                        style: AscentTextStyles
+                                                            .thoughtBook(
+                                                              14.2,
+                                                              height: 1.35,
+                                                            )
+                                                            .copyWith(
+                                                              color: t.label,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    IconButton(
+                                                      tooltip:
+                                                          'Note for this point',
+                                                      visualDensity:
+                                                          VisualDensity.compact,
+                                                      iconSize: 16,
+                                                      onPressed: () => setState(
+                                                        () {
+                                                          if (_openPointNotes
+                                                              .contains(pt.id)) {
+                                                            _openPointNotes
+                                                                .remove(pt.id);
+                                                          } else {
+                                                            _openPointNotes.add(
+                                                              pt.id,
+                                                            );
+                                                          }
+                                                        },
+                                                      ),
+                                                      icon: Icon(
+                                                        AppIcons.edit,
+                                                        color: noteOpen
+                                                            ? t.commit
+                                                            : t.labelTertiary,
+                                                      ),
+                                                    ),
+                                                    IconButton(
+                                                      tooltip: 'Struggled',
+                                                      visualDensity:
+                                                          VisualDensity.compact,
+                                                      iconSize: 17,
+                                                      onPressed: () =>
+                                                          _answerPoint(
+                                                            p,
+                                                            pt,
+                                                            'missed',
+                                                          ),
+                                                      icon: Icon(
+                                                        AppIcons.close,
+                                                        color: st == 'missed'
+                                                            ? t.warning
+                                                            : t.labelTertiary,
+                                                      ),
+                                                    ),
+                                                    IconButton(
+                                                      tooltip: 'Kept',
+                                                      visualDensity:
+                                                          VisualDensity.compact,
+                                                      iconSize: 18,
+                                                      onPressed: () =>
+                                                          _answerPoint(
+                                                            p,
+                                                            pt,
+                                                            'kept',
+                                                          ),
+                                                      icon: Icon(
+                                                        st == 'kept'
+                                                            ? AppIcons
+                                                                  .checkCircle
+                                                            : AppIcons
+                                                                  .radioButtonUnchecked,
+                                                        color: st == 'kept'
+                                                            ? t.success
+                                                            : t.labelTertiary,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                if (noteOpen) ...[
+                                                  const SizedBox(height: 6),
+                                                  TextField(
+                                                    controller: pCtrl,
+                                                    minLines: 1,
+                                                    maxLines: 3,
+                                                    textCapitalization:
+                                                        TextCapitalization
+                                                            .sentences,
+                                                    style: AscentTextStyles.meta
+                                                        .copyWith(
+                                                          color: t.label,
+                                                          fontSize: 12.6,
+                                                        ),
+                                                    decoration: InputDecoration(
+                                                      hintText:
+                                                          'Note on this point…',
+                                                      isDense: true,
+                                                      contentPadding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 10,
+                                                            vertical: 8,
+                                                          ),
+                                                      border: OutlineInputBorder(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              10,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                    if (meta.progressSummaryOn(today) != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 10,
+                                          left: 2,
+                                        ),
+                                        child: Text(
+                                          meta.progressSummaryOn(today)!,
+                                          style: AscentTextStyles.meta.copyWith(
+                                            color: t.commit,
+                                            fontSize: 11.8,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                   TextField(
                                     controller: ctrl,
                                     minLines: 1,
