@@ -8,32 +8,39 @@ import 'package:intl/intl.dart';
 import '../../../app/app_navigation.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
+import '../../../core/actions/open_apps.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/features/feature_registry.dart';
+import '../../../core/media/media_history.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
 import '../../../core/services/haptics.dart';
+import '../../../core/travel/booking_providers.dart';
+import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/travel_service.dart';
 import '../../../shared/icons/app_icons.dart';
+import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../calendar/your_days.dart';
 import '../../buddy/buddy_pulse_card.dart';
 import '../../medicine/medicine_today.dart';
 import '../../travel/journey/trip_at_hand.dart';
+import '../../travel/journey/trip_journey.dart' show tripWhen;
+import '../../travel/travel_ui.dart' show tripDates;
+import '../../travel/v2/trip_bookings_v2_screen.dart' show TripBookingStatus;
 import '../model/home_day_provider.dart';
 import '../widgets/home_weather.dart';
 import 'home_header_v7.dart';
 
-enum _GlassTab { things, water, spent, care, travel }
-
-/// Home Header v8 — Interactive Chromatic Liquid Glass Mini-Screen (24 Dec).
-/// - Zero `6–12–18–24` time bar
-/// - Zero overlapping floating `HomeLivePill`
-/// - Zero duplicate `NEXT` vs `CARE` entries: each domain appears ONCE
-/// - Ambient slow-breathing chromatic glass refraction (honors disableAnimations)
-/// - Tapping any live stat tile smoothly swaps/expands its frosted mini-screen
+/// Home Header v9 — Merged Informative Glass Screen (25 Dec).
+/// - Zero cramped box-in-box micro-tiles
+/// - Big 1px-bordered Today overview card merged via crisp hairlines
+/// - Rich informative Travel card (dates, crew, booking status like "Pending")
+/// - Compact "Back to it" resume strip right inside the header card
+/// - Quiet single inline dose pill ONLY during the real 30-min due window
 class HomeGlassHeader extends ConsumerStatefulWidget {
   const HomeGlassHeader({super.key, this.fullBleed = true});
   final bool fullBleed;
@@ -48,7 +55,6 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
     vsync: this,
     duration: const Duration(seconds: 12),
   );
-  _GlassTab? _selected;
 
   @override
   void didChangeDependencies() {
@@ -163,31 +169,35 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
     final activeLogs = medLogs
         .where((l) => medById.containsKey(l.medicineId))
         .toList();
-    final medTaken = activeLogs.where((l) => l.isTaken).length;
-    final medRemaining = activeLogs.where((l) => !l.isTaken).toList();
     final now = DateTime.now();
-    final dueNow = dueDoses(medRemaining, now);
+    // Only surface a tiny inline pill when a dose is actively due (0–30 min).
+    final dueNow = dueDoses(activeLogs, now);
 
     final liveTrip = hasTravel ? ref.watch(liveTripProvider) : null;
     final aheadTrip = hasTravel && liveTrip == null
         ? ref.watch(tripAtHandProvider)
         : null;
     final activeTrip = liveTrip ?? aheadTrip;
+    final tripBookings = activeTrip == null
+        ? const <BookingView>[]
+        : (ref.watch(tripBookingsProvider(activeTrip.id)).value ??
+              const <BookingView>[]);
+    final tripStatus = activeTrip == null
+        ? null
+        : TripBookingStatus.of(activeTrip, tripBookings);
 
-    final tabs = <_GlassTab>[
-      if (hasThings) _GlassTab.things,
-      if (hasCare) _GlassTab.water,
-      if (hasMoney) _GlassTab.spent,
-      if (hasCare) _GlassTab.care,
-      if (activeTrip != null) _GlassTab.travel,
+    final recentMedia = ref.watch(recentMediaProvider).value ?? const [];
+    final mediaNow = continueItem(recentMedia, now);
+
+    final hasOverview = hasThings || hasCare || hasMoney;
+    final summaryParts = <String>[
+      if (hasThings)
+        nonDose.isEmpty ? 'No tasks' : '$thingsDone/${nonDose.length} tasks',
+      if (hasCare)
+        '${_compactLiters(waterMl)} / ${_compactLiters(waterGoal)} water',
+      if (hasMoney) '${_compactRupees(spent)} spent',
     ];
-
-    final defaultTab = hasCare && (dueNow.isNotEmpty || medRemaining.isNotEmpty)
-        ? _GlassTab.care
-        : (tabs.isNotEmpty ? tabs.first : _GlassTab.things);
-    final current = _selected != null && tabs.contains(_selected)
-        ? _selected!
-        : defaultTab;
+    final nextTask = thingsOpen.firstOrNull;
 
     final rimColor = appDark
         ? CalmBluePalette.glassHeaderRimDark
@@ -195,6 +205,35 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
     final baseColor = appDark
         ? CalmBluePalette.glassHeaderBaseDark
         : CalmBluePalette.glassHeaderBaseLight;
+
+    Future<void> resumeMedia(MediaItem item) async {
+      AscentHaptics.lightImpact();
+      final media = ref.read(mediaHistoryProvider);
+      final played = await media.resume(item.package);
+      final opened = await ref.read(openAppsProvider).launch(item.package);
+      if (!played && !opened && context.mounted) {
+        AscentSnackBar.show(context, message: 'Couldn’t open ${item.source}');
+      }
+    }
+
+    Future<void> mediaMenu() async {
+      final pick = await showAscentActionMenu<String>(
+        context: context,
+        title: 'Back to it',
+        actions: const [
+          AscentAction(
+            'forget',
+            'Forget what I played',
+            AppIcons.deleteOutline,
+            destructive: true,
+          ),
+        ],
+      );
+      if (pick == 'forget') {
+        await ref.read(mediaHistoryProvider).forget();
+        ref.invalidate(recentMediaProvider);
+      }
+    }
 
     return Container(
       key: const ValueKey('home_now_panel'),
@@ -208,7 +247,6 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
         dark: appDark,
         child: Stack(
           children: [
-            // Living ambient chromatic glass aurora (subtle, eye-safe at night).
             Positioned.fill(
               child: RepaintBoundary(
                 child: AnimatedBuilder(
@@ -222,7 +260,6 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                 ),
               ),
             ),
-            // Specular inner top/edge glass sheen.
             Positioned.fill(
               child: IgnorePointer(
                 child: DecoratedBox(
@@ -252,10 +289,8 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Row 1: Unobstructed Date + Weather | Theme + Avatar
                   _GlassTopBar(initial: first.isEmpty ? null : first[0]),
                   const SizedBox(height: 14),
-                  // Row 2: Crisp single-line greeting (zero noise dumped beneath)
                   Semantics(
                     header: true,
                     child: Text(
@@ -272,123 +307,98 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                       ),
                     ),
                   ),
-                  if (tabs.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    // Row 3: Strictly unique interactive domain selector tiles.
-                    Row(
-                      children: [
-                        for (final (i, tab) in tabs.indexed) ...[
-                          if (i > 0) const SizedBox(width: 7),
-                          Expanded(
-                            child: _DomainTile(
-                              key: ValueKey('home_glass_tab_${tab.name}'),
-                              label: switch (tab) {
-                                _GlassTab.things => 'THINGS',
-                                _GlassTab.water => 'WATER',
-                                _GlassTab.spent => 'SPENT',
-                                _GlassTab.care => 'CARE',
-                                _GlassTab.travel => 'TRIP',
-                              },
-                              value: switch (tab) {
-                                _GlassTab.things =>
-                                  nonDose.isEmpty
-                                      ? '0'
-                                      : '$thingsDone/${nonDose.length}',
-                                _GlassTab.water => _compactLiters(waterMl),
-                                _GlassTab.spent => _compactRupees(spent),
-                                _GlassTab.care =>
-                                  activeLogs.isEmpty
-                                      ? '–'
-                                      : (medRemaining.isEmpty
-                                            ? 'Done'
-                                            : '${medRemaining.length}'),
-                                _GlassTab.travel =>
-                                  activeTrip!.trip.name.length > 7
-                                      ? '${activeTrip.trip.name.substring(0, 6)}…'
-                                      : activeTrip.trip.name,
-                              },
-                              active: tab == current,
-                              onTap: () {
-                                AscentHaptics.selectionClick();
-                                setState(() => _selected = tab);
-                              },
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 11),
-                    // Row 4: Frosted mini-screen panel expanding smoothly in place.
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.topCenter,
+                  // Tiny subtle in-app dose notice ONLY during the real 30-min due window
+                  if (dueNow.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    InkWell(
+                      key: const ValueKey('home_due_dose_pill'),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => _takeDueDoses(dueNow),
                       child: Container(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                        decoration: BoxDecoration(
-                          color: CalmBluePalette.glassHeaderPanelFill,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: rimColor.withValues(alpha: 0.7),
-                            width: 1,
-                          ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
                         ),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: (child, anim) => FadeTransition(
-                            opacity: anim,
-                            child: SlideTransition(
-                              position: Tween<Offset>(
-                                begin: const Offset(0, 0.08),
-                                end: Offset.zero,
-                              ).animate(anim),
-                              child: child,
+                        decoration: BoxDecoration(
+                          color: CalmBluePalette.glassHeaderTileActive,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: rimColor, width: 1),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              AppIcons.medication,
+                              size: 15,
+                              color: CalmBluePalette.glassHeaderInk,
                             ),
-                          ),
-                          child: KeyedSubtree(
-                            key: ValueKey('home_glass_panel_${current.name}'),
-                            child: switch (current) {
-                              _GlassTab.things => _ThingsMiniPanel(
-                                done: thingsDone,
-                                total: nonDose.length,
-                                openItems: thingsOpen.take(2).toList(),
-                                onOpen: () => context.open(AscentTabs.things),
-                              ),
-                              _GlassTab.water => _WaterMiniPanel(
-                                ml: waterMl,
-                                goalMl: waterGoal,
-                                onAdd: _addWater,
-                                onOpen: () => context.open('/hydration'),
-                              ),
-                              _GlassTab.spent => _SpentMiniPanel(
-                                amount: spent,
-                                onOpen: () => context.open('/money'),
-                              ),
-                              _GlassTab.care => _CareMiniPanel(
-                                taken: medTaken,
-                                total: activeLogs.length,
-                                remaining: medRemaining,
-                                dueNow: dueNow,
-                                medById: medById,
-                                now: now,
-                                onTakeDue: () => _takeDueDoses(dueNow),
-                                onOpen: () => context.open('/medicine'),
-                              ),
-                              _GlassTab.travel => _TravelMiniPanel(
-                                tripName: activeTrip!.trip.name,
-                                subtitle: liveTrip != null
-                                    ? (liveTrip.dayLabel(now) ?? 'Live now')
-                                    : 'Upcoming trip',
-                                onOpen: () => context.open(
-                                  '/travel/trip?id=${activeTrip.id}',
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                dueNow.length == 1
+                                    ? 'Dose due now · tap to take'
+                                    : '${dueNow.length} doses due now · tap to take',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: CalmBluePalette.glassHeaderInk,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                            },
-                          ),
+                            ),
+                            Text(
+                              'Take',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: CalmBluePalette.glassHeaderInk,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
+                    ),
+                  ],
+                  // 1. BIG merged Today Overview Card (1 clean border, zero micro-boxes!)
+                  if (hasOverview) ...[
+                    const SizedBox(height: 14),
+                    _MergedTodayCard(
+                      rimColor: rimColor,
+                      summaryLine: summaryParts.join('  ·  '),
+                      nextTitle: nextTask?.title,
+                      hasCare: hasCare,
+                      onOpenThings: () => context.open(AscentTabs.things),
+                      onAddWater: _addWater,
+                      onOpenNext: nextTask == null
+                          ? () => context.open(AscentTabs.things)
+                          : () => context.open(
+                              '/things?focus=${nextTask.id}',
+                            ),
+                    ),
+                  ],
+                  // 2. BIG informative Travel Card (status, dates, crew & pending details!)
+                  if (activeTrip != null && tripStatus != null) ...[
+                    const SizedBox(height: 10),
+                    _InformativeTravelHeaderCard(
+                      rimColor: rimColor,
+                      trip: activeTrip,
+                      status: tripStatus,
+                      isLive: liveTrip != null,
+                      now: now,
+                      onOpen: () => context.open(
+                        !tripStatus.allBooked && liveTrip == null
+                            ? '/travel/v2/bookings?trip=${activeTrip.id}'
+                            : '/travel/trip?id=${activeTrip.id}',
+                      ),
+                    ),
+                  ],
+                  // 3. Slim "Back to it" card RIGHT INSIDE the header (also kept below!)
+                  if (mediaNow != null) ...[
+                    const SizedBox(height: 10),
+                    _HeaderBackToItCard(
+                      rimColor: rimColor,
+                      item: mediaNow,
+                      ago: playedAgo(mediaNow.at, now),
+                      onResume: () => resumeMedia(mediaNow),
+                      onLongPress: mediaMenu,
                     ),
                   ],
                 ],
@@ -546,472 +556,439 @@ class _GlassTopBar extends ConsumerWidget {
   }
 }
 
-class _DomainTile extends StatelessWidget {
-  const _DomainTile({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.active,
-    required this.onTap,
+/// Single big, clean 1px-bordered Today overview card — merges tasks, water,
+/// spend, and next action with subtle hairlines (no cramped box-in-box tiles).
+class _MergedTodayCard extends StatelessWidget {
+  const _MergedTodayCard({
+    required this.rimColor,
+    required this.summaryLine,
+    required this.nextTitle,
+    required this.hasCare,
+    required this.onOpenThings,
+    required this.onAddWater,
+    required this.onOpenNext,
   });
-  final String label;
-  final String value;
-  final bool active;
-  final VoidCallback onTap;
+
+  final Color rimColor;
+  final String summaryLine;
+  final String? nextTitle;
+  final bool hasCare;
+  final VoidCallback onOpenThings;
+  final VoidCallback onAddWater;
+  final VoidCallback onOpenNext;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(end: active ? 1.0 : 0.0),
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          builder: (context, v, child) => DecoratedBox(
-            decoration: BoxDecoration(
-              color: Color.lerp(
-                CalmBluePalette.glassHeaderTileIdle,
-                CalmBluePalette.glassHeaderTileActive,
-                v,
-              ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: Color.lerp(
-                  CalmBluePalette.glassHeaderRimDark.withValues(alpha: 0.45),
-                  CalmBluePalette.glassHeaderRimLight,
-                  v,
-                )!,
-                width: 1.0,
-              ),
-            ),
-            child: child,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.55,
-                    color: active
-                        ? CalmBluePalette.glassHeaderInkSoft
-                        : CalmBluePalette.glassHeaderInkMuted,
+    final ink = CalmBluePalette.glassHeaderInk;
+    final soft = CalmBluePalette.glassHeaderInkSoft;
+    final muted = CalmBluePalette.glassHeaderInkMuted;
+    return Container(
+      key: const ValueKey('home_merged_today_card'),
+      decoration: BoxDecoration(
+        color: CalmBluePalette.glassHeaderPanelFill,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: rimColor.withValues(alpha: 0.72), width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            onTap: onOpenThings,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 13, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'TODAY',
+                        style: AscentTextStyles.eyebrow.copyWith(
+                          color: muted,
+                          fontSize: 10.5,
+                          letterSpacing: 0.9,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        'Open ›',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: soft,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: active
-                          ? CalmBluePalette.glassHeaderInk
-                          : CalmBluePalette.glassHeaderInkSoft,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  const SizedBox(height: 6),
+                  Text(
+                    summaryLine,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.tabular(
+                      AscentTextStyles.row,
+                    ).copyWith(
+                      color: ink,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.32,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GlassActionPill extends StatelessWidget {
-  const _GlassActionPill(this.label, {required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(999),
-    onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: CalmBluePalette.glassHeaderTileActive,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: CalmBluePalette.glassHeaderRimLight),
-      ),
-      child: Text(
-        label,
-        style: AscentTextStyles.meta.copyWith(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: CalmBluePalette.glassHeaderInk,
-        ),
-      ),
-    ),
-  );
-}
-
-class _PanelHeader extends StatelessWidget {
-  const _PanelHeader({
-    required this.eyebrow,
-    this.badge,
-    required this.actionLabel,
-    required this.onAction,
-  });
-  final String eyebrow;
-  final String? badge;
-  final String actionLabel;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Text(
-        eyebrow,
-        style: AscentTextStyles.eyebrow.copyWith(
-          color: CalmBluePalette.glassHeaderInkSoft,
-          fontSize: 10.5,
-          letterSpacing: 0.7,
-        ),
-      ),
-      if (badge != null) ...[
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            badge!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.meta.copyWith(
-              color: CalmBluePalette.glassHeaderInkMuted,
-              fontSize: 11.5,
-            ),
-          ),
-        ),
-      ],
-      const Spacer(),
-      _GlassActionPill(actionLabel, onTap: onAction),
-    ],
-  );
-}
-
-class _ThingsMiniPanel extends StatelessWidget {
-  const _ThingsMiniPanel({
-    required this.done,
-    required this.total,
-    required this.openItems,
-    required this.onOpen,
-  });
-  final int done;
-  final int total;
-  final List<TodayActivityItem> openItems;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _PanelHeader(
-        eyebrow: 'THINGS',
-        badge: total == 0 ? 'Clear' : '$done of $total done',
-        actionLabel: total == 0 ? '+ Add' : 'Open ›',
-        onAction: onOpen,
-      ),
-      const SizedBox(height: 8),
-      if (openItems.isEmpty)
-        Text(
-          total == 0
-              ? 'Nothing planned yet today.'
-              : 'All tasks finished for today.',
-          style: AscentTextStyles.body.copyWith(
-            color: CalmBluePalette.glassHeaderInk,
-            fontSize: 14,
-          ),
-        )
-      else
-        for (final item in openItems)
+          Container(height: 1, color: rimColor.withValues(alpha: 0.35)),
           Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.fromLTRB(16, 9, 10, 9),
             child: Row(
               children: [
-                Container(
-                  width: 5,
-                  height: 5,
-                  decoration: const BoxDecoration(
-                    color: CalmBluePalette.glassHeaderInkSoft,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    item.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.body.copyWith(
-                      color: CalmBluePalette.glassHeaderInk,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: onOpenNext,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Icon(
+                            nextTitle != null
+                                ? AppIcons.schedule
+                                : AppIcons.checkCircleOutline,
+                            size: 15,
+                            color: soft,
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              nextTitle ?? 'Day is open — add a plan',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: soft,
+                                fontSize: 12.8,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
+                if (hasCare) ...[
+                  const SizedBox(width: 8),
+                  InkWell(
+                    key: const ValueKey('home_header_add_water'),
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: onAddWater,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: CalmBluePalette.glassHeaderTileActive,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: rimColor.withValues(alpha: 0.7),
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        '+250 ml',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: ink,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
-            ),
-          ),
-    ],
-  );
-}
-
-class _WaterMiniPanel extends StatelessWidget {
-  const _WaterMiniPanel({
-    required this.ml,
-    required this.goalMl,
-    required this.onAdd,
-    required this.onOpen,
-  });
-  final int ml;
-  final int goalMl;
-  final VoidCallback onAdd;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = goalMl <= 0 ? 0.0 : (ml / goalMl).clamp(0.0, 1.0);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _PanelHeader(
-          eyebrow: 'WATER',
-          badge: '${(pct * 100).round()}% of goal',
-          actionLabel: '+ 250 ml',
-          onAction: onAdd,
-        ),
-        const SizedBox(height: 8),
-        InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onOpen,
-          child: Row(
-            children: [
-              Text(
-                '${(ml / 1000).toStringAsFixed(1)} L',
-                style: AscentTextStyles.cardTitle.copyWith(
-                  color: CalmBluePalette.glassHeaderInk,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'of ${(goalMl / 1000).toStringAsFixed(1)} L',
-                style: AscentTextStyles.meta.copyWith(
-                  color: CalmBluePalette.glassHeaderInkMuted,
-                  fontSize: 13,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                'Details ›',
-                style: AscentTextStyles.meta.copyWith(
-                  color: CalmBluePalette.glassHeaderInkSoft,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(
-            value: pct,
-            minHeight: 5,
-            backgroundColor: CalmBluePalette.glassHeaderTileActive,
-            valueColor: const AlwaysStoppedAnimation(
-              CalmBluePalette.glassHeaderInk,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SpentMiniPanel extends StatelessWidget {
-  const _SpentMiniPanel({required this.amount, required this.onOpen});
-  final double amount;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _PanelHeader(
-        eyebrow: 'SPENT',
-        badge: 'This month',
-        actionLabel: 'Open Money ›',
-        onAction: onOpen,
-      ),
-      const SizedBox(height: 8),
-      Text(
-        '₹${NumberFormat('#,##,###').format(amount.round())}',
-        style: AscentTextStyles.cardTitle.copyWith(
-          color: CalmBluePalette.glassHeaderInk,
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      ),
-      const SizedBox(height: 2),
-      Text(
-        'Tap Open Money to review categories & alerts.',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AscentTextStyles.meta.copyWith(
-          color: CalmBluePalette.glassHeaderInkMuted,
-          fontSize: 12,
-        ),
-      ),
-    ],
-  );
-}
-
-class _CareMiniPanel extends StatelessWidget {
-  const _CareMiniPanel({
-    required this.taken,
-    required this.total,
-    required this.remaining,
-    required this.dueNow,
-    required this.medById,
-    required this.now,
-    required this.onTakeDue,
-    required this.onOpen,
-  });
-  final int taken;
-  final int total;
-  final List<MedicineLog> remaining;
-  final List<MedicineLog> dueNow;
-  final Map<int, Medicine> medById;
-  final DateTime now;
-  final VoidCallback onTakeDue;
-  final VoidCallback onOpen;
-
-  String _formatClock(String slot) {
-    final parts = slot.split(':');
-    final dt = DateTime(
-      2000,
-      1,
-      1,
-      int.tryParse(parts.first) ?? 0,
-      parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0,
-    );
-    return DateFormat('h:mm a').format(dt).toLowerCase();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final sorted = [...remaining]
-      ..sort((a, b) => a.timeSlot.compareTo(b.timeSlot));
-    final nextSlot = sorted.firstOrNull?.timeSlot;
-    final slotDoses = nextSlot == null
-        ? const <MedicineLog>[]
-        : sorted.where((l) => l.timeSlot == nextSlot).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _PanelHeader(
-          eyebrow: 'MEDICINE',
-          badge: total == 0 ? 'None today' : '$taken of $total taken',
-          actionLabel: dueNow.isNotEmpty
-              ? (dueNow.length > 1 ? 'Take ${dueNow.length}' : 'Take')
-              : 'Open ›',
-          onAction: dueNow.isNotEmpty ? onTakeDue : onOpen,
-        ),
-        const SizedBox(height: 8),
-        if (nextSlot == null)
-          Text(
-            total == 0
-                ? 'No doses scheduled today.'
-                : 'All doses complete for today.',
-            style: AscentTextStyles.body.copyWith(
-              color: CalmBluePalette.glassHeaderInk,
-              fontSize: 14,
-            ),
-          )
-        else ...[
-          Text(
-            '${_formatClock(nextSlot)} · ${slotDoses.length} ${slotDoses.length == 1 ? 'item' : 'items'} · ${doseIn(nextSlot, now)}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.cardTitle.copyWith(
-              color: CalmBluePalette.glassHeaderInk,
-              fontSize: 14.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            slotDoses
-                .take(3)
-                .map((l) {
-                  final m = medById[l.medicineId];
-                  return m == null ? 'Medicine' : '${m.name} (${m.dosage})';
-                })
-                .join(' · '),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.meta.copyWith(
-              color: CalmBluePalette.glassHeaderInkSoft,
-              fontSize: 12,
-              height: 1.35,
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 }
 
-class _TravelMiniPanel extends StatelessWidget {
-  const _TravelMiniPanel({
-    required this.tripName,
-    required this.subtitle,
+/// Big, rich, bordered Travel card inside the Home header showing full name,
+/// dates, traveller count, and live booking completeness (never just "Delhi").
+class _InformativeTravelHeaderCard extends StatelessWidget {
+  const _InformativeTravelHeaderCard({
+    required this.rimColor,
+    required this.trip,
+    required this.status,
+    required this.isLive,
+    required this.now,
     required this.onOpen,
   });
-  final String tripName;
-  final String subtitle;
+
+  final Color rimColor;
+  final TripView trip;
+  final TripBookingStatus status;
+  final bool isLive;
+  final DateTime now;
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _PanelHeader(
-        eyebrow: 'TRAVEL',
-        badge: subtitle,
-        actionLabel: 'Open trip ›',
-        onAction: onOpen,
-      ),
-      const SizedBox(height: 8),
-      Text(
-        tripName,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AscentTextStyles.cardTitle.copyWith(
-          color: CalmBluePalette.glassHeaderInk,
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final ink = CalmBluePalette.glassHeaderInk;
+    final soft = CalmBluePalette.glassHeaderInkSoft;
+    final muted = CalmBluePalette.glassHeaderInkMuted;
+    final dates = tripDates(trip.trip.startDay, trip.trip.endDay);
+    final count = trip.people.length;
+    final meta = [
+      if (dates != null && dates.isNotEmpty) dates,
+      if (count > 0) '$count ${count == 1 ? 'traveller' : 'travellers'}',
+    ].join(' · ');
+    final pending = !isLive && status.hasAnyMissing;
+    final badgeText = isLive
+        ? 'Live'
+        : pending
+        ? 'Pending'
+        : 'Ready';
+    final badgeColor = isLive
+        ? const Color(0xFF7CC4FA)
+        : pending
+        ? const Color(0xFFF6C46D)
+        : const Color(0xFF7CD9A3);
+
+    return InkWell(
+      key: const ValueKey('home_header_travel_card'),
+      borderRadius: BorderRadius.circular(20),
+      onTap: onOpen,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+        decoration: BoxDecoration(
+          color: CalmBluePalette.glassHeaderPanelFill,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: rimColor.withValues(alpha: 0.72), width: 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isLive
+                        ? 'TRIP · ${(trip.dayLabel(now) ?? 'LIVE NOW').toUpperCase()}'
+                        : 'TRIP · ${tripWhen(trip, now).toUpperCase()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.eyebrow.copyWith(
+                      color: muted,
+                      fontSize: 10.5,
+                      letterSpacing: 0.85,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: badgeColor.withValues(alpha: 0.55),
+                      width: 1,
+                    ),
+                  ),
+                  child: Text(
+                    badgeText,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: badgeColor,
+                      fontSize: 10.8,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        trip.trip.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.cardTitle.copyWith(
+                          color: ink,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (meta.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          meta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: soft,
+                            fontSize: 12.2,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  pending ? 'Finish ›' : 'Open ›',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: ink,
+                    fontSize: 12.2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              status.conciseStatusLine(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.meta.copyWith(
+                color: pending ? badgeColor : soft,
+                fontSize: 12.2,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
-    ],
-  );
+    );
+  }
+}
+
+/// Slim "Back to it" resume strip placed inside the Home header card so what
+/// was playing is reachable immediately without scrolling down to Life.
+class _HeaderBackToItCard extends StatelessWidget {
+  const _HeaderBackToItCard({
+    required this.rimColor,
+    required this.item,
+    required this.ago,
+    required this.onResume,
+    required this.onLongPress,
+  });
+
+  final Color rimColor;
+  final MediaItem item;
+  final String ago;
+  final VoidCallback onResume;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = CalmBluePalette.glassHeaderInk;
+    final soft = CalmBluePalette.glassHeaderInkSoft;
+    final muted = CalmBluePalette.glassHeaderInkMuted;
+    final sub = [
+      if (item.artist.trim().isNotEmpty) item.artist.trim(),
+      if (item.source.trim().isNotEmpty) item.source.trim(),
+    ].join(' · ');
+
+    return InkWell(
+      key: const ValueKey('home_header_back_to_it'),
+      borderRadius: BorderRadius.circular(18),
+      onTap: onResume,
+      onLongPress: onLongPress,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(13, 10, 11, 10),
+        decoration: BoxDecoration(
+          color: CalmBluePalette.glassHeaderPanelFill,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: rimColor.withValues(alpha: 0.65), width: 1),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: CalmBluePalette.glassHeaderTileActive,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(AppIcons.playArrow, size: 18, color: ink),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'BACK TO IT · ${ago.toUpperCase()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.eyebrow.copyWith(
+                      color: muted,
+                      fontSize: 9.8,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: ink,
+                      fontSize: 13.2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (sub.isNotEmpty)
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: soft,
+                        fontSize: 11.4,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                color: CalmBluePalette.glassHeaderTileActive,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: rimColor.withValues(alpha: 0.7),
+                  width: 1,
+                ),
+              ),
+              child: Text(
+                'Resume',
+                style: AscentTextStyles.meta.copyWith(
+                  color: ink,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Subtle, living chromatic liquid glass aurora drift inside the Home header.

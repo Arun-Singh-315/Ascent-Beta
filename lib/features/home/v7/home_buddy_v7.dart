@@ -6,13 +6,18 @@ import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/buddy_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/buddy/buddy_answer.dart';
-import '../../../core/buddy/buddy_invite.dart';
+import '../../../core/buddy/buddy_key.dart';
 import '../../../core/buddy/buddy_phone_session.dart';
-import '../../../core/buddy/buddy_plans.dart';
 import '../../../core/buddy/day_state.dart';
+import '../../../core/buddy/riya_brief.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/travel/booking_providers.dart';
+import '../../../core/travel/booking_service.dart';
+import '../../../core/travel/travel_providers.dart';
 import '../../buddy/day_check.dart';
 import '../../../core/buddy/plan_record.dart';
+import '../../travel/journey/trip_at_hand.dart';
+import '../../travel/v2/trip_bookings_v2_screen.dart' show TripBookingStatus;
 import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/local_day_provider.dart';
 import '../../../core/providers/settings_provider.dart';
@@ -27,7 +32,6 @@ import '../../buddy/buddy_look.dart';
 import '../../buddy/buddy_pulse_card.dart';
 import '../../buddy/buddy_quick_add.dart';
 import '../../buddy/plan_pad_screen.dart';
-import '../../buddy/your_plans_screen.dart';
 import '../../../app/app_navigation.dart';
 import 'home_region.dart';
 
@@ -226,31 +230,28 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
     final name = ref.watch(assistantNameProvider);
     final pulse = ref.watch(buddyPulseProvider).value;
     final session = ref.watch(buddyPhoneSessionProvider);
-    final invite = pulse == null ? null : buddyInvite(pulse);
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final live = ref.watch(buddyNowPlanProvider);
     final record = ref.watch(planRecordProvider).value;
     final day = ref.watch(dayPictureProvider).value;
     final resting = day?.resting ?? false;
-    final slip = day?.slip(DateTime.now());
-    final allFacts = pulse == null
-        ? const <BuddyFact>[]
-        : buddyFacts(
-            pulse,
-            planLine: live == null
-                ? null
-                : '${live.title} · ${live.done} of ${live.total} done',
-            planDetail: live == null || live.finished
-                ? null
-                : planNowLine(live, DateTime.now()),
-            planRoute: live == null ? null : planRoute(live.id),
-            record: record?.lines ?? const [],
-          );
-    // On a rest day only looking after yourself is worth a mention.
-    final facts = [
-      for (final f in allFacts)
-        if (!resting || f.kind == FactKind.dose || f.kind == FactKind.water) f,
-    ];
+    final now = DateTime.now();
+    final slip = day?.slip(now);
+    final hasClaudeKey = ref.watch(buddyKeyStoreProvider).hasKey;
+    final liveTrip = ref.watch(liveTripProvider);
+    final aheadTrip = liveTrip == null ? ref.watch(tripAtHandProvider) : null;
+    final upcomingTrip = liveTrip ?? aheadTrip;
+    final tripBookings = upcomingTrip == null
+        ? const <BookingView>[]
+        : (ref.watch(tripBookingsProvider(upcomingTrip.id)).value ??
+              const <BookingView>[]);
+    final tripStatus = upcomingTrip == null
+        ? null
+        : TripBookingStatus.of(upcomingTrip, tripBookings);
+    final pendingBookingCount = tripStatus == null
+        ? 0
+        : (tripStatus.requiredTotal - tripStatus.requiredDone) +
+              tripStatus.missingPdf.length;
+
     return HomeRegion(
       key: const ValueKey('home_buddy'),
       child: Builder(
@@ -258,18 +259,31 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
           listenable: session,
           builder: (context, _) {
             final draft = ref.watch(planDraftProvider) != null;
+            final brief = buildRiyaBrief(
+              now: now,
+              hasClaudeKey: hasClaudeKey,
+              resting: resting,
+              hasDraft: draft,
+              slippedCount: pulse?.slipped.length ?? (slip != null ? 2 : 0),
+              pulse: pulse,
+              record: record,
+              upcomingTrip: upcomingTrip,
+              tripPendingLine: tripStatus?.conciseStatusLine(),
+              pendingBookingCount: pendingBookingCount,
+              bookings: tripBookings,
+            );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Header(
                   name: name,
-                  line: resting
-                      ? 'Rest. I’ve got your plan; it can wait.'
-                      : slip != null
-                      ? 'Not your usual day? Tell me and I’ll adjust.'
-                      : draft
-                      ? 'Your plan is waiting. Pick up where you left it.'
-                      : invite?.ask ?? 'Want to plan your day together?',
+                  aiLabel: brief.isAiConnected ? 'Claude AI' : 'On-device AI',
+                  onTap: () => HomeBuddySection.open(card),
+                ),
+                const SizedBox(height: 12),
+                // AI Intelligence brief — replaces raw dose/water/"11h" counters
+                _RiyaBriefBox(
+                  headline: brief.headline,
                   onTap: () => HomeBuddySection.open(card),
                 ),
                 if (draft) ...[
@@ -283,19 +297,9 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
                     onPressed: () => openPlanPad(card),
                   ),
                 ],
-                if (!draft && facts.isNotEmpty) ...[
+                if (!draft && brief.prompts.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  BuddyTicker(facts: facts),
-                ],
-                // The question's answers, one tap from a plan.
-                if (!draft && !resting && slip == null) ...[
-                  const SizedBox(height: 12),
-                  _Starts(
-                    card: card,
-                    starts:
-                        invite?.starts ??
-                        const [('Plan my day', 'Plan my day')],
-                  ),
+                  _SmartPrompts(card: card, prompts: brief.prompts),
                 ],
                 const SizedBox(height: 14),
                 // One place on Home to say anything: added at once ("call
@@ -371,11 +375,15 @@ class _HomeBuddySectionState extends ConsumerState<HomeBuddySection> {
   }
 }
 
-/// Buddy's mark, its name and one line; tap to open Buddy.
+/// Buddy's mark, its name and a clean AI mode badge; tap to open Buddy.
 class _Header extends StatelessWidget {
-  const _Header({required this.name, required this.line, required this.onTap});
+  const _Header({
+    required this.name,
+    required this.aiLabel,
+    required this.onTap,
+  });
   final String name;
-  final String line;
+  final String aiLabel;
   final VoidCallback onTap;
 
   @override
@@ -383,7 +391,7 @@ class _Header extends StatelessWidget {
     final t = context.tokens;
     return Semantics(
       button: true,
-      label: '$name. $line',
+      label: '$name, $aiLabel',
       excludeSemantics: true,
       child: AscentPressFeedback(
         child: GestureDetector(
@@ -394,29 +402,58 @@ class _Header extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 44),
             child: Row(
               children: [
-                const BuddyMark(size: 40),
-                const SizedBox(width: 12),
+                const BuddyMark(size: 38),
+                const SizedBox(width: 11),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         name,
-                        style: AscentTextStyles.label.copyWith(color: t.label),
+                        style: AscentTextStyles.cardTitle.copyWith(
+                          color: t.label,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       Text(
-                        line,
-                        key: const ValueKey('home_buddy_line'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        aiLabel,
                         style: AscentTextStyles.meta.copyWith(
-                          color: t.labelSecondary,
+                          color: t.action,
+                          fontSize: 11.2,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
                 ),
-                Icon(AppIcons.chevronRight, size: 20, color: t.labelTertiary),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: t.action.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Chat',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.action,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(AppIcons.chevronRight, size: 14, color: t.action),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -426,127 +463,80 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Ways to start planning, as chips that open Buddy already asked.
-class _Starts extends StatelessWidget {
-  const _Starts({required this.card, required this.starts});
+/// Calm AI intelligence synthesis card replacing raw dose/water counters.
+class _RiyaBriefBox extends StatelessWidget {
+  const _RiyaBriefBox({required this.headline, required this.onTap});
+  final String headline;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return InkWell(
+      key: const ValueKey('home_buddy_line'),
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: t.recessed.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: t.separator),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(AppIcons.autoAwesome, size: 16, color: t.action),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                headline,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.row.copyWith(
+                  color: t.label,
+                  fontSize: 14.2,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Smart contextual prompts shaped by current trip, schedule, and habits.
+class _SmartPrompts extends StatelessWidget {
+  const _SmartPrompts({required this.card, required this.prompts});
   final BuildContext card;
-  final List<(String, String)> starts;
+  final List<RiyaPrompt> prompts;
 
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: 8,
     runSpacing: 8,
     children: [
-      for (final (label, prompt) in starts)
+      for (final p in prompts)
         AscentButton.outlined(
-          key: ValueKey('home_buddy_start_$label'),
+          key: ValueKey('home_buddy_start_${p.label}'),
           compact: true,
-          label: label,
-          onPressed: () => HomeBuddySection.open(card, prompt: prompt),
+          label: p.label,
+          onPressed: () {
+            if (p.route != null) {
+              AscentHaptics.selectionClick();
+              card.open(p.route!);
+            } else {
+              HomeBuddySection.open(card, prompt: p.prompt);
+            }
+          },
         ),
     ],
   );
-}
-
-/// Buddy's live ticker: a small screen inside the card that turns through
-/// what matters right now (a plan under way, what slipped, what's next,
-/// free time, water, how your plans have been going). Tap to open what it
-/// Static, high-signal briefing card: top 1–2 actionable facts without
-/// auto-rotation. Each row opens the screen it is about.
-class BuddyTicker extends StatelessWidget {
-  const BuddyTicker({super.key, required this.facts});
-  final List<BuddyFact> facts;
-
-  static (IconData, Color) look(AscentTokens t, FactKind k) => switch (k) {
-    FactKind.plan => (AppIcons.timeline, t.action),
-    FactKind.slipped => (AppIcons.eventRepeat, t.warning),
-    FactKind.dose => (AppIcons.medication, t.care),
-    FactKind.next => (AppIcons.schedule, t.action),
-    FactKind.done => (AppIcons.checkCircle, t.success),
-    FactKind.free => (AppIcons.eventAvailable, t.think),
-    FactKind.water => (AppIcons.waterDrop, t.water),
-    FactKind.record => (AppIcons.localFireDepartment, t.warning),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    if (facts.isEmpty) return const SizedBox.shrink();
-    final t = context.tokens;
-    final shown = facts.take(2).toList();
-    return Container(
-      key: const ValueKey('home_buddy_ticker'),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: t.recessed.withValues(alpha: .5),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: t.separator),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'SUMMARY',
-            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
-          ),
-          const SizedBox(height: 6),
-          for (var i = 0; i < shown.length; i++) ...[
-            if (i > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Divider(height: 1, thickness: 1, color: t.separator),
-              ),
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => context.open(shown[i].route),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  children: [
-                    Icon(
-                      look(t, shown[i].kind).$1,
-                      size: 16,
-                      color: look(t, shown[i].kind).$2,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            shown[i].text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AscentTextStyles.label.copyWith(
-                              color: t.label,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          if (shown[i].detail case final detail?)
-                            Text(
-                              detail,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AscentTextStyles.meta.copyWith(
-                                color: t.labelSecondary,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      AppIcons.chevronRight,
-                      size: 16,
-                      color: t.labelTertiary,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 /// What sending will do, under the field while typing.
