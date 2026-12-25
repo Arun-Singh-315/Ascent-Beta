@@ -456,26 +456,34 @@ class RiyaExecutor {
         throw ArgumentError('Invalid period');
       }
     }
-    if (command.id == 'navigation.open' &&
-        !const [
-          '/things',
-          '/your-plans',
-          '/reminders',
-          '/thought-wall',
-          '/money',
-          '/focus',
-          '/calendar',
-          '/plans',
-          '/promises',
-          '/hydration',
-          '/medicine',
-          '/vault',
-          '/travel',
-          '/history',
-          '/settings',
-          '/more',
-        ].contains(a['route'])) {
-      throw ArgumentError('Unsupported destination');
+    if (command.id == 'navigation.open') {
+      final rawRoute = a['route'] as String? ?? '';
+      final path = Uri.tryParse(rawRoute)?.path ?? rawRoute;
+      if (!const [
+        '/things',
+        '/your-plans',
+        '/reminders',
+        '/thought-wall',
+        '/money',
+        '/focus',
+        '/calendar',
+        '/plans',
+        '/promises',
+        '/hydration',
+        '/medicine',
+        '/vault',
+        '/travel',
+        '/travel/trip',
+        '/travel/add-booking',
+        '/travel/v2/basics',
+        '/travel/v2/intl-prep',
+        '/travel/v2/bookings',
+        '/history',
+        '/settings',
+        '/more',
+      ].contains(path)) {
+        throw ArgumentError('Unsupported destination');
+      }
     }
     if (command.id == 'help.feature' &&
         !featureGuides.containsKey(a['feature'])) {

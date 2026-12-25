@@ -413,10 +413,16 @@ class LocalDeterministicAiEngine implements AiEngineInterface {
   Map<String, dynamic>? tryParseActivityOrTask(String input) {
     final lower = input.toLowerCase().trim();
 
-    // Trigger patterns
+    // Trigger patterns — never hijack travel phrases into todos!
+    if (RegExp(
+      r'\b(trip|travel|flight|train|hotel|ticket|itinerary|delhi|mumbai|goa|rishikesh|bhopal|jaipur|dubai|bangkok|singapore|bali)\b',
+      caseSensitive: false,
+    ).hasMatch(lower)) {
+      return null;
+    }
     final isExplicitIntent =
         RegExp(
-          r'^(?:i\s+)?(?:need to|have to|want to|plan to|must|remind me|add\s+(?:a\s+)?(?:task|todo)|create\s+(?:a\s+)?task|todo|complete|finish|call|buy|pay|submit|study|exercise|workout|meditate|walk)\b',
+          r'^(?:i\s+)?(?:need to|have to|want to|must|remind me|add\s+(?:a\s+)?(?:task|todo)|create\s+(?:a\s+)?task|todo|complete|finish|call|buy|pay|submit|study|exercise|workout|meditate|walk)\b',
           caseSensitive: false,
         ).hasMatch(lower) ||
         lower.contains('after waking up') ||

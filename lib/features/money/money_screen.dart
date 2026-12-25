@@ -337,7 +337,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     );
   }
 
-  /// Tab 1 (Summary): Top 3 category bars + Other + direct Open Statement / Charts links.
+  /// Tab 1 (Summary): Balanced top categories with share %, quick stats strip,
+  /// and single clean `Open Statement` action (zero empty void, zero redundant Charts link).
   Widget _buildCompactSummaryPane(
     BuildContext context,
     MoneyOverview o,
@@ -347,143 +348,160 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     final t = context.tokens;
     final sorted = o.now.byCategory.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    final top3 = sorted.take(3).toList();
-    final otherMinor = sorted.skip(3).fold<int>(0, (s, e) => s + e.value);
-    final maxVal = top3.isEmpty ? 1 : top3.first.value;
+    final top4 = sorted.take(4).toList();
+    final totalOut = sorted.fold<int>(0, (s, e) => s + e.value);
+    final otherMinor = sorted.skip(4).fold<int>(0, (s, e) => s + e.value);
+    final maxVal = top4.isEmpty ? 1 : top4.first.value;
+    final avgMinor = totalCount > 0 ? (totalOut ~/ totalCount) : 0;
     final dark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (top3.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text(
-              'No categorized spending in this period yet.',
-              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+        if (top4.isEmpty)
+          Expanded(
+            child: Center(
+              child: Text(
+                'No categorized spending in this period yet.',
+                textAlign: TextAlign.center,
+                style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+              ),
             ),
           )
-        else
-          for (var i = 0; i < top3.length; i++) ...[
-            if (i > 0) const SizedBox(height: 11),
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => pushMoney(
-                context,
-                MoneyTransactionsScreen(category: top3[i].key),
-              ),
+        else ...[
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          top3[i].key,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.row.copyWith(
-                            color: t.label,
-                            fontSize: 14,
+                  for (var i = 0; i < top4.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 11),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => pushMoney(
+                        context,
+                        MoneyTransactionsScreen(category: top4[i].key),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  top4[i].key,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AscentTextStyles.row.copyWith(
+                                    color: t.label,
+                                    fontSize: 13.8,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${totalOut > 0 ? ((top4[i].value * 100) / totalOut).round() : 0}%',
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: t.labelTertiary,
+                                  fontSize: 11.4,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                money(top4[i].value),
+                                style: AscentTextStyles.tabular(
+                                  AscentTextStyles.label,
+                                ).copyWith(color: t.label, fontSize: 13.5),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(5),
+                            child: LinearProgressIndicator(
+                              value: (top4[i].value / maxVal).clamp(0.05, 1.0),
+                              minHeight: 6,
+                              backgroundColor: dark
+                                  ? CalmBluePalette.darkTrack
+                                  : CalmBluePalette.track,
+                              valueColor: AlwaysStoppedAnimation(t.action),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  // Compact stats strip so Summary feels rich and complete — never empty!
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: dark ? t.recessed : CalmBluePalette.recessed,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _SummaryMiniMetric(
+                            label: 'Entries',
+                            value: '$totalCount',
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        money(top3[i].value),
-                        style: AscentTextStyles.tabular(
-                          AscentTextStyles.label,
-                        ).copyWith(color: t.label, fontSize: 13.5),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: (top3[i].value / maxVal).clamp(0.04, 1.0),
-                      minHeight: 5,
-                      backgroundColor: dark
-                          ? CalmBluePalette.darkTrack
-                          : CalmBluePalette.track,
-                      valueColor: AlwaysStoppedAnimation(t.action),
+                        Expanded(
+                          child: _SummaryMiniMetric(
+                            label: 'Avg / entry',
+                            value: avgMinor > 0 ? money(avgMinor) : '—',
+                          ),
+                        ),
+                        Expanded(
+                          child: _SummaryMiniMetric(
+                            label: toCheckMinor > 0 ? 'To check' : 'Other',
+                            value: toCheckMinor > 0
+                                ? money(toCheckMinor)
+                                : (otherMinor > 0 ? money(otherMinor) : '—'),
+                            warn: toCheckMinor > 0,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          ],
-        if (otherMinor > 0 || toCheckMinor > 0) ...[
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              if (otherMinor > 0)
-                Text(
-                  'Other ${money(otherMinor)}',
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.labelSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              if (toCheckMinor > 0)
-                Text(
-                  'To check ${money(toCheckMinor)}',
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.warning,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-            ],
           ),
         ],
-        const Spacer(),
+        const SizedBox(height: 8),
         Divider(height: 1, color: t.separator),
-        Row(
-          children: [
-            Expanded(
-              child: InkWell(
-                key: const ValueKey('money_open_transactions'),
-                borderRadius: BorderRadius.circular(8),
-                onTap: () =>
-                    pushMoney(context, const MoneyTransactionsScreen()),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Text(
-                    totalCount > 0
-                        ? 'Open Statement ($totalCount) ›'
-                        : 'Open Statement ›',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.action,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            InkWell(
-              key: const ValueKey('money_open_charts'),
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => pushMoney(context, const MoneyChartsScreen()),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 10,
-                ),
-                child: Text(
-                  'Charts ›',
+        InkWell(
+          key: const ValueKey('money_open_transactions'),
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => pushMoney(context, const MoneyTransactionsScreen()),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  totalCount > 0
+                      ? 'Open Statement ($totalCount)'
+                      : 'Open Statement',
                   style: AscentTextStyles.meta.copyWith(
-                    color: t.labelSecondary,
-                    fontWeight: FontWeight.w600,
+                    color: t.action,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.2,
                   ),
                 ),
-              ),
+                const SizedBox(width: 4),
+                Icon(AppIcons.chevronRight, size: 17, color: t.action),
+              ],
             ),
-          ],
+          ),
         ),
       ],
     );
@@ -1160,6 +1178,48 @@ class _LedgerRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SummaryMiniMetric extends StatelessWidget {
+  const _SummaryMiniMetric({
+    required this.label,
+    required this.value,
+    this.warn = false,
+  });
+
+  final String label;
+  final String value;
+  final bool warn;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AscentTextStyles.meta.copyWith(
+            color: t.labelTertiary,
+            fontSize: 10.8,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AscentTextStyles.tabular(AscentTextStyles.label).copyWith(
+            color: warn ? t.warning : t.label,
+            fontSize: 13.4,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }

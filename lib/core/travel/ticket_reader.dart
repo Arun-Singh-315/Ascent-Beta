@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'booking_service.dart';
 
@@ -45,10 +46,59 @@ class DeviceTicketSource implements TicketSource {
       type: FileType.custom,
       allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic'],
     );
-    return [
-      for (final f in r)
-        if (f.path != null && f.path!.isNotEmpty) f.path!,
-    ];
+    final out = <String>[];
+    for (final f in r) {
+      // file_picker v12 returns path == null for ALL Android content:// URIs
+      // (Downloads, WhatsApp, Gmail, Google Drive)! Always materialize them
+      // into a real seekable local temp file preserving the true filename.
+      final localPath = f.path;
+      if (localPath != null && localPath.isNotEmpty) {
+        out.add(localPath);
+        continue;
+      }
+      final uriStr = f.uri.toString();
+      if (uriStr.startsWith('content://')) {
+        try {
+          final bytes = await f.readAsBytes();
+          if (bytes.isEmpty) {
+            throw const TicketUnreadable('This file is empty (0 bytes).');
+          }
+          if (bytes.length > _maxBytes) {
+            final mb = (bytes.length / (1024 * 1024)).toStringAsFixed(1);
+            throw TicketUnreadable(
+              'This file is $mb MB (limit 12 MB). Compress it or share a screenshot.',
+            );
+          }
+          final dir = await getTemporaryDirectory();
+          final safeName = f.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+          final ext = p.extension(safeName).isNotEmpty
+              ? ''
+              : (bytes.length >= 4 &&
+                        String.fromCharCodes(bytes.take(4)) == '%PDF'
+                    ? '.pdf'
+                    : '.bin');
+          final tmp = File(
+            p.join(
+              dir.path,
+              'ticket_${DateTime.now().microsecondsSinceEpoch}_$safeName$ext',
+            ),
+          );
+          await tmp.writeAsBytes(bytes, flush: true);
+          out.add(tmp.path);
+          continue;
+        } on TicketUnreadable {
+          rethrow;
+        } catch (_) {
+          // Fallback to native Android copyUri channel in load()/read().
+          out.add(uriStr);
+          continue;
+        }
+      }
+      if (uriStr.isNotEmpty) {
+        out.add(uriStr);
+      }
+    }
+    return out;
   }
 
   @override

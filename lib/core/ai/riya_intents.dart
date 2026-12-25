@@ -1,3 +1,4 @@
+import 'riya_hub_intents.dart';
 import 'riya_productivity.dart';
 import '../database/app_database.dart';
 import 'riya_capabilities.dart';
@@ -24,6 +25,7 @@ class RiyaIntentResolver {
   List<Reminder>? _editChoices;
   bool _interviewChoice = false;
   int _revision;
+  late final _hub = RiyaHubIntents(db);
   late final _workspace = RiyaWorkspaceIntents(db, clock);
 
   late final _productivity = RiyaProductivityIntents(db, clock);
@@ -32,6 +34,7 @@ class RiyaIntentResolver {
       _productivity.restore(state);
   void resetConversation() {
     _clear();
+    _hub.cancel();
     _workspace.cancel();
     _productivity.cancel();
   }
@@ -59,9 +62,19 @@ class RiyaIntentResolver {
     final now = clock();
     if (lower == 'cancel' || lower == 'never mind') {
       _clear();
+      _hub.cancel();
       _workspace.cancel();
       _productivity.cancel();
       return const RiyaResolution(message: 'Cancelled. No changes were made.');
+    }
+    // Check cross-feature Hub intents (Travel + existing trips, Promises,
+    // Medicine, Money, Vault, ambiguous short input) BEFORE guessing Todo!
+    final hub = await _hub.resolve(prompt);
+    if (hub != null) {
+      _clear();
+      _workspace.cancel();
+      _productivity.cancel();
+      return hub;
     }
     final productivity = await _productivity.resolve(prompt);
     if (productivity != null) {

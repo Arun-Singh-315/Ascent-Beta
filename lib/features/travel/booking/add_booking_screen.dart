@@ -101,7 +101,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   int _at = 0;
   TicketDraft _draft = const TicketDraft();
   bool _typedOnly = false, _saving = false;
-  bool _bill = true, _remind = true;
+  bool _bill = false, _remind = true; // Never add trip money silently!
   String? _tripId, _paidBy, _lastTrip;
   bool _newTrip = false;
 
@@ -172,12 +172,28 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   Future<void> _pick() async {
     try {
       final p = await ref.read(ticketSourceProvider).pick();
-      if (mounted && p.isNotEmpty) {
-        await _take([for (final x in p) _Item(path: x)]);
+      if (!mounted) return;
+      if (p.isEmpty) {
+        return;
       }
-    } on PlatformException {
+      await _take([for (final x in p) _Item(path: x)]);
+    } on TicketUnreadable catch (e) {
       if (mounted) {
-        AscentSnackBar.error(context, message: 'Couldn’t open your files.');
+        AscentSnackBar.error(context, message: e.reason);
+      }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        AscentSnackBar.error(
+          context,
+          message: e.message ?? 'Couldn’t open your files.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AscentSnackBar.error(
+          context,
+          message: 'Couldn’t load that file. Try saving it locally first.',
+        );
       }
     }
   }
@@ -305,7 +321,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       _base = _draft = i.draft;
       _hand.clear();
       _line.clear();
-      _bill = (i.draft.price ?? 0) > 0;
+      _bill = false; // Ask explicitly before adding fare to spending!
       _remind = true;
       _who = const [];
       _me = null;
@@ -338,7 +354,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
           kind: kind ?? widget.kind ?? BookingKind.train,
         );
         _line.clear();
-        _bill = true;
+        _bill = false; // Never silently log an expense on manual entry!
         _remind = true;
         _stage = _Stage.form;
       });
@@ -425,7 +441,10 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       // Days already planned fit around the real times.
       if (r.tripId case final trip) {
         await ref.read(tripPlanServiceProvider).refit(trip);
+        ref.invalidate(tripBookingsProvider(trip));
+        ref.invalidate(tripProvider(trip));
       }
+      ref.invalidate(tripsProvider);
       if (_me case final me?) {
         await rememberMyTicketName(ref.read(sharedPreferencesProvider), me);
       }
@@ -981,8 +1000,10 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
             AppIcons.receiptLong,
             tone: TravelTone.leaf,
           ),
-          title: 'Add ${rupees(d.price)} to the trip’s bills',
-          sub: many ? 'Split between everyone' : 'Paid by you',
+          title: 'Add ${rupees(d.price)} to trip spending?',
+          sub: _bill
+              ? (many ? 'Will split between everyone' : 'Will log as paid by you')
+              : 'Off by default · wait until the trip starts or tap to add now',
           end: TravelTick(_bill),
           line: !(many && _bill),
           onTap: () => setState(() => _bill = !_bill),
