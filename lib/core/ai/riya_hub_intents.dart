@@ -107,18 +107,12 @@ class RiyaHubIntents {
       if (handled != null) return handled;
     }
 
-    // Don't hijack explicit read/create commands handled by specialized resolvers.
+    // Don't hijack explicit non-travel commands handled by specialized resolvers.
     if (RegExp(
-      r'^(?:add|create|make|new|delete|remove|edit|rename|change|reschedule|complete|pause|resume|mark|remind me|open |show |list |find |search |start |spent )',
+      r'^(?:delete|remove|edit|rename|change|reschedule|complete|pause|resume|mark|remind me|open |show |list |find |search |start |spent )',
       caseSensitive: false,
     ).hasMatch(lower)) {
-      // Exception: explicit "plan a trip ..." or "book flight ..." should ALWAYS go to Travel!
-      if (!RegExp(
-        r'^(?:plan|book|create|add|start)\s+(?:a\s+)?(?:trip|travel|flight|train|hotel|ticket)\b',
-        caseSensitive: false,
-      ).hasMatch(lower)) {
-        return null;
-      }
+      return null;
     }
 
     // 2. Travel — check REAL saved trips in SQLite first!

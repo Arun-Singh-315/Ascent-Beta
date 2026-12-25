@@ -1050,7 +1050,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                                               (index == messages.length - 1 &&
                                                   !isUser)
                                               ? messageQuickChips
-                                                    .take(2)
+                                                    .take(4)
                                                     .toList()
                                               : const <String>[],
                                           onSelectChip: _handleSubmitted,
