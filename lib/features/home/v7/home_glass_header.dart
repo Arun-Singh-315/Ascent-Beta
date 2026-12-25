@@ -55,6 +55,9 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
     vsync: this,
     duration: const Duration(seconds: 12),
   );
+  // Dismissed header notices for the current view; a brand-new item gets a new
+  // key so it smoothly expands back into the header card.
+  final Set<String> _dismissed = <String>{};
 
   @override
   void didChangeDependencies() {
@@ -307,100 +310,180 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                       ),
                     ),
                   ),
-                  // Tiny subtle in-app dose notice ONLY during the real 30-min due window
-                  if (dueNow.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    InkWell(
-                      key: const ValueKey('home_due_dose_pill'),
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => _takeDueDoses(dueNow),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: CalmBluePalette.glassHeaderTileActive,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: rimColor, width: 1),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              AppIcons.medication,
-                              size: 15,
-                              color: CalmBluePalette.glassHeaderInk,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                dueNow.length == 1
-                                    ? 'Dose due now · tap to take'
-                                    : '${dueNow.length} doses due now · tap to take',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AscentTextStyles.meta.copyWith(
-                                  color: CalmBluePalette.glassHeaderInk,
-                                  fontWeight: FontWeight.w600,
+                  // Dynamic, swipe-dismissible header stack: smoothly shrinks
+                  // when items are swiped away and expands when new ones arrive.
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (dueNow.isNotEmpty &&
+                            !_dismissed.contains(
+                              'dose:${dueNow.map((d) => d.id).join(",")}',
+                            )) ...[
+                          const SizedBox(height: 10),
+                          Builder(
+                            builder: (_) {
+                              final doseKey =
+                                  'dose:${dueNow.map((d) => d.id).join(",")}';
+                              return Dismissible(
+                                key: ValueKey('dismiss_$doseKey'),
+                                direction: DismissDirection.horizontal,
+                                onDismissed: (_) =>
+                                    setState(() => _dismissed.add(doseKey)),
+                                child: InkWell(
+                                  key: const ValueKey('home_due_dose_pill'),
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () => _takeDueDoses(dueNow),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          CalmBluePalette.glassHeaderPanelFill,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: rimColor.withValues(alpha: 0.55),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          AppIcons.medication,
+                                          size: 14,
+                                          color:
+                                              CalmBluePalette.glassHeaderInkSoft,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            dueNow.length == 1
+                                                ? 'Dose due now'
+                                                : '${dueNow.length} doses due now',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AscentTextStyles.meta
+                                                .copyWith(
+                                                  color: CalmBluePalette
+                                                      .glassHeaderInk,
+                                                  fontSize: 12.2,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                          ),
+                                        ),
+                                        Text(
+                                          'Take',
+                                          style: AscentTextStyles.meta.copyWith(
+                                            color:
+                                                CalmBluePalette.glassHeaderInk,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        GestureDetector(
+                                          onTap: () => setState(
+                                            () => _dismissed.add(doseKey),
+                                          ),
+                                          child: Icon(
+                                            AppIcons.close,
+                                            size: 14,
+                                            color: CalmBluePalette
+                                                .glassHeaderInkMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                            Text(
-                              'Take',
-                              style: AscentTextStyles.meta.copyWith(
-                                color: CalmBluePalette.glassHeaderInk,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                              );
+                            },
+                          ),
+                        ],
+                        // 1. Merged Today Overview Card (calm anchor)
+                        if (hasOverview) ...[
+                          const SizedBox(height: 12),
+                          _MergedTodayCard(
+                            rimColor: rimColor,
+                            summaryLine: summaryParts.join('  ·  '),
+                            nextTitle: nextTask?.title,
+                            hasCare: hasCare,
+                            onOpenThings: () => context.open(AscentTabs.things),
+                            onAddWater: _addWater,
+                            onOpenNext: nextTask == null
+                                ? () => context.open(AscentTabs.things)
+                                : () => context.open(
+                                    '/things?focus=${nextTask.id}',
+                                  ),
+                          ),
+                        ],
+                        // 2. Dismissible informative Travel Card
+                        if (activeTrip != null &&
+                            tripStatus != null &&
+                            !_dismissed.contains(
+                              'trip:${activeTrip.id}:${tripStatus.conciseStatusLine()}',
+                            )) ...[
+                          const SizedBox(height: 9),
+                          Builder(
+                            builder: (_) {
+                              final tripKey =
+                                  'trip:${activeTrip.id}:${tripStatus.conciseStatusLine()}';
+                              return Dismissible(
+                                key: ValueKey('dismiss_$tripKey'),
+                                direction: DismissDirection.horizontal,
+                                onDismissed: (_) =>
+                                    setState(() => _dismissed.add(tripKey)),
+                                child: _InformativeTravelHeaderCard(
+                                  rimColor: rimColor,
+                                  trip: activeTrip,
+                                  status: tripStatus,
+                                  isLive: liveTrip != null,
+                                  now: now,
+                                  onDismiss: () =>
+                                      setState(() => _dismissed.add(tripKey)),
+                                  onOpen: () => context.open(
+                                    !tripStatus.allBooked && liveTrip == null
+                                        ? '/travel/v2/bookings?id=${activeTrip.id}'
+                                        : '/travel/trip?id=${activeTrip.id}',
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                        // 3. Dismissible slim "Back to it" card
+                        if (mediaNow != null &&
+                            !_dismissed.contains('media:${mediaNow.title}')) ...[
+                          const SizedBox(height: 9),
+                          Builder(
+                            builder: (_) {
+                              final mediaKey = 'media:${mediaNow.title}';
+                              return Dismissible(
+                                key: ValueKey('dismiss_$mediaKey'),
+                                direction: DismissDirection.horizontal,
+                                onDismissed: (_) =>
+                                    setState(() => _dismissed.add(mediaKey)),
+                                child: _HeaderBackToItCard(
+                                  rimColor: rimColor,
+                                  item: mediaNow,
+                                  ago: playedAgo(mediaNow.at, now),
+                                  onResume: () => resumeMedia(mediaNow),
+                                  onLongPress: mediaMenu,
+                                  onDismiss: () =>
+                                      setState(() => _dismissed.add(mediaKey)),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
-                  // 1. BIG merged Today Overview Card (1 clean border, zero micro-boxes!)
-                  if (hasOverview) ...[
-                    const SizedBox(height: 14),
-                    _MergedTodayCard(
-                      rimColor: rimColor,
-                      summaryLine: summaryParts.join('  ·  '),
-                      nextTitle: nextTask?.title,
-                      hasCare: hasCare,
-                      onOpenThings: () => context.open(AscentTabs.things),
-                      onAddWater: _addWater,
-                      onOpenNext: nextTask == null
-                          ? () => context.open(AscentTabs.things)
-                          : () => context.open(
-                              '/things?focus=${nextTask.id}',
-                            ),
-                    ),
-                  ],
-                  // 2. BIG informative Travel Card (status, dates, crew & pending details!)
-                  if (activeTrip != null && tripStatus != null) ...[
-                    const SizedBox(height: 10),
-                    _InformativeTravelHeaderCard(
-                      rimColor: rimColor,
-                      trip: activeTrip,
-                      status: tripStatus,
-                      isLive: liveTrip != null,
-                      now: now,
-                      onOpen: () => context.open(
-                        !tripStatus.allBooked && liveTrip == null
-                            ? '/travel/v2/bookings?id=${activeTrip.id}'
-                            : '/travel/trip?id=${activeTrip.id}',
-                      ),
-                    ),
-                  ],
-                  // 3. Slim "Back to it" card RIGHT INSIDE the header (also kept below!)
-                  if (mediaNow != null) ...[
-                    const SizedBox(height: 10),
-                    _HeaderBackToItCard(
-                      rimColor: rimColor,
-                      item: mediaNow,
-                      ago: playedAgo(mediaNow.at, now),
-                      onResume: () => resumeMedia(mediaNow),
-                      onLongPress: mediaMenu,
-                    ),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -726,6 +809,7 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
     required this.isLive,
     required this.now,
     required this.onOpen,
+    required this.onDismiss,
   });
 
   final Color rimColor;
@@ -734,6 +818,7 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
   final bool isLive;
   final DateTime now;
   final VoidCallback onOpen;
+  final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -791,14 +876,14 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
+                    horizontal: 7,
+                    vertical: 1.5,
                   ),
                   decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: 0.16),
+                    color: badgeColor.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
-                      color: badgeColor.withValues(alpha: 0.55),
+                      color: badgeColor.withValues(alpha: 0.45),
                       width: 1,
                     ),
                   ),
@@ -806,14 +891,23 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
                     badgeText,
                     style: AscentTextStyles.meta.copyWith(
                       color: badgeColor,
-                      fontSize: 10.8,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 10.2,
+                      fontWeight: FontWeight.w600,
                     ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: onDismiss,
+                  child: Icon(
+                    AppIcons.close,
+                    size: 14,
+                    color: muted,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 5),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -827,8 +921,8 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AscentTextStyles.cardTitle.copyWith(
                           color: ink,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       if (meta.isNotEmpty) ...[
@@ -884,6 +978,7 @@ class _HeaderBackToItCard extends StatelessWidget {
     required this.ago,
     required this.onResume,
     required this.onLongPress,
+    required this.onDismiss,
   });
 
   final Color rimColor;
@@ -891,6 +986,7 @@ class _HeaderBackToItCard extends StatelessWidget {
   final String ago;
   final VoidCallback onResume;
   final VoidCallback onLongPress;
+  final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -966,12 +1062,12 @@ class _HeaderBackToItCard extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: CalmBluePalette.glassHeaderTileActive,
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: rimColor.withValues(alpha: 0.7),
+                  color: rimColor.withValues(alpha: 0.6),
                   width: 1,
                 ),
               ),
@@ -979,10 +1075,15 @@ class _HeaderBackToItCard extends StatelessWidget {
                 'Resume',
                 style: AscentTextStyles.meta.copyWith(
                   color: ink,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 11.2,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
+            ),
+            const SizedBox(width: 6),
+            GestureDetector(
+              onTap: onDismiss,
+              child: Icon(AppIcons.close, size: 14, color: muted),
             ),
           ],
         ),
