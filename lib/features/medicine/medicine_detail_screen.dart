@@ -15,6 +15,7 @@ import '../../core/medicine/refill.dart';
 import '../../core/occurrences/occurrence.dart' as occ;
 import '../../core/providers/database_provider.dart';
 import '../../shared/icons/app_icons.dart';
+import '../buddy/buddy_pulse_card.dart' show buddyPulseProvider;
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
@@ -456,7 +457,9 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
       actions: [
         if (st != DoseStatus.taken)
           const AscentAction('taken', 'Mark as taken', AppIcons.check),
-        if (st != DoseStatus.missed && st != DoseStatus.upcoming)
+        if (st != DoseStatus.missed &&
+            st != DoseStatus.upcoming &&
+            st != DoseStatus.due)
           const AscentAction('missed', 'Mark as missed', AppIcons.undo),
         if (st != DoseStatus.skipped)
           const AscentAction('skipped', 'Mark as skipped', AppIcons.skipNext),
@@ -471,6 +474,7 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
     } else if (choice == 'skipped') {
       await service.skipDose(l.id, reason: 'Skipped by user');
     }
+    ref.invalidate(buddyPulseProvider);
     if (mounted) {
       AscentSnackBar.show(context, message: 'Dose status updated.');
     }
@@ -482,10 +486,13 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
     final isMissed = st == DoseStatus.missed;
     final isTaken = st == DoseStatus.taken;
     final isSkipped = st == DoseStatus.skipped;
+    final isDue = st == DoseStatus.due;
     final said = isSkipped
         ? 'Skipped'
         : isMissed
         ? 'Missed'
+        : isDue
+        ? 'Due now'
         : !isTaken
         ? 'Upcoming'
         : l.takenAt == null

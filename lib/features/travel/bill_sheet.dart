@@ -354,11 +354,17 @@ class _BillSheetState extends ConsumerState<BillSheet> {
     final from = start == null || start.isAfter(_at)
         ? DateTime(_at.year - 1)
         : start.subtract(const Duration(days: 60));
+    final last = DateTime(now.year + 2);
+    final initial = _at.isBefore(from)
+        ? from
+        : _at.isAfter(last)
+        ? last
+        : _at;
     final d = await showDatePicker(
       context: context,
-      initialDate: _at,
+      initialDate: initial,
       firstDate: from,
-      lastDate: DateTime(now.year + 2),
+      lastDate: last,
     );
     if (d != null) {
       setState(

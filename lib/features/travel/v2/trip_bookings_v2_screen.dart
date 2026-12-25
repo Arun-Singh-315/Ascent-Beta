@@ -191,9 +191,45 @@ class TripBookingsV2Screen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.travel;
-    final trip = ref.watch(tripProvider(tripId)).value;
+    final tripAsync = ref.watch(tripProvider(tripId));
+    final trip = tripAsync.value;
     final bookings = ref.watch(tripBookingsProvider(tripId)).value ?? const [];
     if (trip == null) {
+      if (tripId.isEmpty || (!tripAsync.isLoading && tripAsync.hasValue)) {
+        return Scaffold(
+          backgroundColor: p.page,
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.s24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Trip not found',
+                    textAlign: TextAlign.center,
+                    style: AscentTextStyles.cardTitle.copyWith(color: p.ink),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'This trip may have been deleted or the link is incomplete.',
+                    textAlign: TextAlign.center,
+                    style: AscentTextStyles.meta.copyWith(color: p.soft),
+                  ),
+                  const SizedBox(height: 18),
+                  Center(
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(AppIcons.arrowBack, size: 16),
+                      label: const Text('Go back'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
       return Scaffold(
         backgroundColor: p.page,
         body: const SafeArea(child: Center(child: CircularProgressIndicator())),

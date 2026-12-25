@@ -94,7 +94,8 @@ class _MedicineDoseCardsState extends State<MedicineDoseCards> {
     ], widget.planOf ?? (_) => null);
     final open = [
       for (final e in slots.entries)
-        if (!e.value.every((l) => l.isTaken)) e,
+        if (!e.value.every((l) => resolveDoseStatus(l, now) == DoseStatus.taken))
+          e,
     ];
     if (open.isEmpty) return 'All done for today';
     final late = [
@@ -254,7 +255,12 @@ class _MedicineDoseCardsState extends State<MedicineDoseCards> {
         : (takenCount / totalCount).clamp(0.0, 1.0);
     final allDue = dueDoses(widget.logs, now);
     final nextOpen = slots.entries
-        .where((e) => !e.value.every((l) => l.isTaken))
+        .where(
+          (e) => e.value.any((l) {
+            final st = resolveDoseStatus(l, now);
+            return st == DoseStatus.upcoming || st == DoseStatus.due;
+          }),
+        )
         .firstOrNull;
 
     return Column(
@@ -351,9 +357,11 @@ class _MedicineDoseCardsState extends State<MedicineDoseCards> {
         ),
         const SizedBox(height: 12),
 
-        // Done slots collapse to 1 calm line; active/next slot expands showing exact doses!
+        // Only truly taken slots collapse to "Done ✓"; skipped/missed stay visible.
         for (final e in slots.entries) ...[
-          if (e.value.every((l) => l.isTaken))
+          if (e.value.every(
+            (l) => resolveDoseStatus(l, now) == DoseStatus.taken,
+          ))
             _CollapsedDoneSlot(
               key: ValueKey('medicine_slot_${e.key}'),
               slot: e.key,
@@ -771,7 +779,19 @@ class _PillRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final done = state == DoseState.taken;
+    final status = resolveDoseStatus(log, DateTime.now());
+    final isSkipped = status == DoseStatus.skipped;
+    final isMissed = status == DoseStatus.missed;
+    final isTaken = status == DoseStatus.taken;
+    final done = isTaken;
+    final crossed = isTaken || isSkipped || isMissed;
+    final dotColor = isMissed
+        ? t.danger
+        : isSkipped
+        ? t.labelTertiary
+        : isTaken
+        ? t.label
+        : t.care;
     final strength = medicine.dosage.split('·').first.trim();
     final units = medicine.unitsPerDose > 1 ? ' ×${medicine.unitsPerDose}' : '';
     return InkWell(
@@ -788,7 +808,7 @@ class _PillRow extends StatelessWidget {
                 height: 10,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: done ? t.success : t.care,
+                  color: dotColor,
                 ),
               ),
               const SizedBox(width: 14),
@@ -803,11 +823,19 @@ class _PillRow extends StatelessWidget {
                           TextSpan(
                             text: medicine.name,
                             style: AscentTextStyles.row.copyWith(
-                              color: done ? t.labelSecondary : t.label,
-                              decoration: done
+                              color: isMissed
+                                  ? t.danger
+                                  : isSkipped
+                                  ? t.labelTertiary
+                                  : t.label,
+                              decoration: crossed
                                   ? TextDecoration.lineThrough
                                   : null,
-                              decorationColor: t.labelTertiary,
+                              decorationColor: isMissed
+                                  ? t.danger
+                                  : isTaken
+                                  ? t.label
+                                  : t.labelTertiary,
                             ),
                           ),
                           if (strength.isNotEmpty)

@@ -204,6 +204,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                       pushMoney(context, const MoneyAccountsScreen()),
                   onOpenSources: () =>
                       pushMoney(context, const MoneySourcesScreen()),
+                  onOpenCharts: () =>
+                      pushMoney(context, const MoneyChartsScreen()),
                 ),
 
                 // 2. Disputed / Unauthorized Alert Card (when active)
@@ -307,6 +309,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                       context,
                       visibleCurrent,
                       unsortedCount,
+                      medianMinor: median,
                     ),
                     _LedgerTab.sorted => _buildSortedCard(context, o),
                     _LedgerTab.unsorted => _buildUnsortedCard(
@@ -353,8 +356,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   Widget _buildAllCard(
     BuildContext context,
     List<FinanceTransaction> current,
-    int unsortedCount,
-  ) {
+    int unsortedCount, {
+    int? medianMinor,
+  }) {
     final t = context.tokens;
     // Strict top-5 cap on MoneyScreen: full scrolling lives on Transactions.
     final list = current.take(5).toList();
@@ -412,7 +416,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                   final vState = txVerifyStateOf(list[i]);
                   if (vState == TxVerifyState.disputed) {
                     pushMoney(context, MoneyActTodayScreen(txId: list[i].id));
-                  } else if (looksSuspiciousPayment(list[i])) {
+                  } else if (looksSuspiciousPayment(
+                    list[i],
+                    medianMinor: medianMinor,
+                  )) {
                     pushMoney(context, MoneyVerifyScreen(txId: list[i].id));
                   } else {
                     pushMoney(context, MoneyPaymentScreen(id: list[i].id));
@@ -450,15 +457,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
 
   Widget _buildSortedCard(BuildContext context, MoneyOverview o) {
     final t = context.tokens;
-    final byCat = <String, int>{};
-    for (final tx in o.current) {
-      final line = FinEngine.lineOf(tx);
-      if (line.kind == FinKind.income || tx.category == FinCategory.other) {
-        continue;
-      }
-      byCat[tx.category] = (byCat[tx.category] ?? 0) + line.amountMinor;
-    }
-    final entries = byCat.entries.toList()
+    final entries = o.now.byCategory.entries
+        .where((e) => e.key != FinCategory.other)
+        .toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
     return AscentCard(
@@ -673,6 +674,7 @@ class _MoneyHeroCard extends StatelessWidget {
     required this.onOpenBills,
     required this.onOpenAccounts,
     required this.onOpenSources,
+    required this.onOpenCharts,
   });
 
   final MoneyOverview overview;
@@ -686,6 +688,7 @@ class _MoneyHeroCard extends StatelessWidget {
   final VoidCallback onOpenBills;
   final VoidCallback onOpenAccounts;
   final VoidCallback onOpenSources;
+  final VoidCallback onOpenCharts;
 
   @override
   Widget build(BuildContext context) {
@@ -893,6 +896,14 @@ class _MoneyHeroCard extends StatelessWidget {
                 ink: ink,
                 rim: rim,
                 onTap: onOpenSources,
+              ),
+              _HeroToolChip(
+                key: const ValueKey('money_tile_insights'),
+                icon: AppIcons.barChart,
+                label: 'Charts',
+                ink: ink,
+                rim: rim,
+                onTap: onOpenCharts,
               ),
             ],
           ),
@@ -1169,7 +1180,10 @@ class _WhereItWentCard extends StatelessWidget {
             const SizedBox(height: 12),
             Divider(height: 1, color: t.separator),
             const SizedBox(height: 8),
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
               children: [
                 if (otherMinor > 0)
                   Text(
@@ -1178,7 +1192,6 @@ class _WhereItWentCard extends StatelessWidget {
                       color: t.labelSecondary,
                     ),
                   ),
-                const Spacer(),
                 if (toCheckMinor > 0)
                   Text(
                     'To check ${money(toCheckMinor)}',

@@ -491,7 +491,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       Navigator.of(context).maybePop();
       return;
     }
-    final here = '/travel/v2/bookings?trip=$trip';
+    final here = '/travel/v2/bookings?id=$trip';
     if (widget.next && trip == widget.tripId) {
       openGuide(
         context,

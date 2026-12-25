@@ -154,7 +154,7 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
     final thingsDone = nonDose.length - thingsOpen.length;
 
     final waterMl = ref.watch(todayWaterMlStreamProvider).value ?? 0;
-    final waterGoal = ref.watch(dailyWaterGoalStreamProvider).value ?? 2500;
+    final waterGoal = ref.watch(dailyWaterGoalStreamProvider).value ?? 2000;
 
     final spent = hasMoney
         ? (ref.watch(currentMonthSpendingStreamProvider).value ?? 0.0)
@@ -167,7 +167,7 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
         ref.watch(todayMedicineLogsStreamProvider).value ??
         const <MedicineLog>[];
     final activeLogs = medLogs
-        .where((l) => medById.containsKey(l.medicineId))
+        .where((l) => medById[l.medicineId]?.isActive == true)
         .toList();
     final now = DateTime.now();
     // Only surface a tiny inline pill when a dose is actively due (0–30 min).
@@ -385,7 +385,7 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                       now: now,
                       onOpen: () => context.open(
                         !tripStatus.allBooked && liveTrip == null
-                            ? '/travel/v2/bookings?trip=${activeTrip.id}'
+                            ? '/travel/v2/bookings?id=${activeTrip.id}'
                             : '/travel/trip?id=${activeTrip.id}',
                       ),
                     ),
@@ -753,10 +753,10 @@ class _InformativeTravelHeaderCard extends StatelessWidget {
         ? 'Pending'
         : 'Ready';
     final badgeColor = isLive
-        ? const Color(0xFF7CC4FA)
+        ? CalmBluePalette.glassStatusLive
         : pending
-        ? const Color(0xFFF6C46D)
-        : const Color(0xFF7CD9A3);
+        ? CalmBluePalette.glassStatusPending
+        : CalmBluePalette.glassStatusReady;
 
     return InkWell(
       key: const ValueKey('home_header_travel_card'),

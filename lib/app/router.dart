@@ -604,8 +604,12 @@ final ascentRouter = GoRouter(
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
       path: '/travel/v2/bookings',
-      builder: (context, state) =>
-          TripBookingsV2Screen(tripId: state.uri.queryParameters['id'] ?? ''),
+      builder: (context, state) => TripBookingsV2Screen(
+        tripId:
+            state.uri.queryParameters['id'] ??
+            state.uri.queryParameters['trip'] ??
+            '',
+      ),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

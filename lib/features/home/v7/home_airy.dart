@@ -131,13 +131,22 @@ class HomeAppRow extends ConsumerWidget {
     final thingsCount = activities
         .where((a) => !a.isDose && a.status != TodayActivityStatus.done)
         .length;
+    final meds =
+        ref.watch(allMedicinesStreamProvider).value ?? const <Medicine>[];
+    final activeMedIds = {
+      for (final m in meds)
+        if (m.isActive) m.id,
+    };
     final medLogs =
         ref.watch(todayMedicineLogsStreamProvider).value ??
         const <MedicineLog>[];
     final now = DateTime.now();
-    // Only badge doses that are actively due right now (0–30 min window),
-    // never future scheduled or missed doses.
-    final medCount = dueDoses(medLogs, now).length;
+    // Only badge active doses that are actively due right now (0–30 min window),
+    // never paused/deleted/future/missed doses.
+    final medCount = dueDoses(
+      medLogs.where((l) => activeMedIds.contains(l.medicineId)).toList(),
+      now,
+    ).length;
     final waterMl = ref.watch(todayWaterMlStreamProvider).value ?? 0;
     final waterGoal = ref.watch(dailyWaterGoalStreamProvider).value ?? 2000;
     final waterGlassesLeft = waterGoal > waterMl

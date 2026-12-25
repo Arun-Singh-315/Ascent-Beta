@@ -690,7 +690,12 @@ class _OriginalTicketState extends State<OriginalTicket> {
   Future<void> _write() async {
     try {
       final dir = await getTemporaryDirectory();
-      final f = File(p.join(dir.path, 'ticket-open.pdf'));
+      final f = File(
+        p.join(
+          dir.path,
+          'ticket-${DateTime.now().microsecondsSinceEpoch}.pdf',
+        ),
+      );
       await f.writeAsBytes(widget.file.bytes, flush: true);
       if (mounted) setState(() => _temp = f);
     } catch (_) {
@@ -770,7 +775,9 @@ class _OriginalTicketState extends State<OriginalTicket> {
                 ? const SizedBox.shrink()
                 : PDFView(
                     filePath: _temp!.path,
-                    onError: (_) => setState(() => _failed = true),
+                    onError: (_) {
+                      if (mounted) setState(() => _failed = true);
+                    },
                   ),
           ),
         ],

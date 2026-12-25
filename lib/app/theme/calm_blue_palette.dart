@@ -364,6 +364,9 @@ abstract final class CalmBluePalette {
   static const glassHeaderInk = Color(0xFFF3F6FB);
   static const glassHeaderInkSoft = Color(0xB8DCE6F5);
   static const glassHeaderInkMuted = Color(0x8CD0DCED);
+  static const glassStatusLive = Color(0xFF7CC4FA);
+  static const glassStatusPending = Color(0xFFF6C46D);
+  static const glassStatusReady = Color(0xFF7CD9A3);
 
   // Text on the blue card: blue-tinted whites (≥ 4.5:1 on both blues).
   static const onTopLabelSecondary = Color(0xFFDCE5F3);

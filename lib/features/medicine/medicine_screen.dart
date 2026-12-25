@@ -70,12 +70,21 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
   /// Show only one person's medicines; null shows everyone.
   String? _person;
   Timer? _dayTimer;
+  Timer? _minuteTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scheduleDayChange();
+    _startMinuteTick();
+  }
+
+  void _startMinuteTick() {
+    _minuteTimer?.cancel();
+    _minuteTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   void _scheduleDayChange() {
@@ -99,6 +108,9 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
       setState(() {});
       ref.invalidate(todayMedicineLogsStreamProvider);
       _scheduleDayChange();
+      _startMinuteTick();
+    } else if (state == AppLifecycleState.paused) {
+      _minuteTimer?.cancel();
     }
   }
 
@@ -106,6 +118,7 @@ class _MedicineScreenState extends ConsumerState<MedicineScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _dayTimer?.cancel();
+    _minuteTimer?.cancel();
     super.dispose();
   }
 
@@ -829,7 +842,7 @@ class _ThisWeekMedicineCard extends ConsumerWidget {
     for (final d in days.reversed) {
       final list = byDate[DateFormat('yyyy-MM-dd').format(d)] ?? const [];
       if (list.isEmpty) continue;
-      if (list.every((l) => l.isTaken)) {
+      if (list.every((l) => l.isTaken && l.skipReason == null)) {
         streak++;
       } else {
         break;
@@ -878,8 +891,12 @@ class _ThisWeekMedicineCard extends ConsumerWidget {
                         final dayLogs = byDate[key] ?? const <MedicineLog>[];
                         final allDone =
                             dayLogs.isNotEmpty &&
-                            dayLogs.every((l) => l.isTaken);
-                        final someDone = dayLogs.any((l) => l.isTaken);
+                            dayLogs.every(
+                              (l) => l.isTaken && l.skipReason == null,
+                            );
+                        final someDone = dayLogs.any(
+                          (l) => l.isTaken && l.skipReason == null,
+                        );
                         final color = allDone
                             ? t.success
                             : someDone

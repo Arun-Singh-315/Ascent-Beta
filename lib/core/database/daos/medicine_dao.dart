@@ -186,6 +186,12 @@ class MedicineDao extends DatabaseAccessor<AppDatabase>
                   ),
                 );
           }
+          if (log.linkedTaskId != null) {
+            await db.taskDao.syncCompletionFromMedicineDose(
+              log.linkedTaskId!,
+              completed: false,
+            );
+          }
         }
         await _syncDoseAlert(log, true);
       });
