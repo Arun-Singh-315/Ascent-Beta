@@ -441,6 +441,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       // Days already planned fit around the real times.
       if (r.tripId case final trip) {
         await ref.read(tripPlanServiceProvider).refit(trip);
+        ref.invalidate(bookingChangesProvider);
         ref.invalidate(tripBookingsProvider(trip));
         ref.invalidate(tripProvider(trip));
       }
@@ -474,11 +475,14 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       _finish();
     } on ArgumentError catch (e) {
       if (mounted) AscentSnackBar.error(context, message: '${e.message}');
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
+        final msg = '$e'.replaceAll('\n', ' ').trim();
         AscentSnackBar.error(
           context,
-          message: 'Couldn’t save that. Try again.',
+          message: msg.isNotEmpty
+              ? 'Couldn’t save: ${msg.length > 80 ? '${msg.substring(0, 80)}…' : msg}'
+              : 'Couldn’t save that. Try again.',
         );
       }
     } finally {
@@ -501,12 +505,14 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       );
       return;
     }
-    // Always tell the user clearly what was saved AND what comes next!
+    // Always wait briefly for Drift to commit & confirm exact new count + next step!
     final tripRow = ref.read(tripProvider(trip)).value;
     final it = ref.read(tripItineraryProvider(trip));
     final router = GoRouter.of(context);
     final nav = Navigator.of(context);
     final shouldPop = trip == widget.tripId && nav.canPop();
+    ref.invalidate(bookingChangesProvider);
+    ref.invalidate(tripBookingsProvider(trip));
     ref.read(bookingServiceProvider).bookings(tripId: trip).then((latest) {
       if (!mounted) return;
       final resume = tripRow == null
@@ -519,8 +525,8 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       final nextMsg = resume == null
           ? 'Booking saved offline.'
           : resume.isComplete
-          ? 'Saved ✓ · Everything is booked!'
-          : 'Saved ✓ · Next: ${resume.nextTitle}';
+          ? 'Saved ✓ · All steps done!'
+          : 'Saved ✓ (${resume.doneCount}/${resume.totalCount}) · Next: ${resume.nextTitle}';
       final nextRoute = resume?.route ?? here;
       AscentSnackBar.show(
         context,
@@ -589,7 +595,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     return TravelPage(
       onBack: _back,
       title: heading,
-      lead: 'Read privately on your phone. Nothing is uploaded.',
+      lead: 'Stays private on your phone — never sent to any server.',
       children: [
         // Primary upfront action — clean, categorized, zero old photo overlay
         InkWell(
@@ -693,7 +699,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
           ? 'Found one booking'
           : 'Found $good bookings',
       lead: busy || good > 0
-          ? 'On this phone. Nothing is uploaded.'
+          ? 'Saved privately on this phone — never sent online.'
           : _items.any((i) => i.locked?.canAsk ?? false)
           ? 'Banks and booking sites often use your birth date or phone number.'
           : 'A sharper photo, the PDF, or one typed line will do it.',

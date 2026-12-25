@@ -100,7 +100,7 @@ TripResumeState resolveTripResume({
       ? end.difference(start).inDays.clamp(0, 365)
       : 0;
   final needsStay = start == null || end == null || nights > 0;
-  final needsReturn = itinerary != null
+  final needsReturn = itinerary != null && itinerary.expectedLegs.isNotEmpty
       ? itinerary.expectedLegs.length >= 2
       : true;
 

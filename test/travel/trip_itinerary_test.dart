@@ -1,7 +1,9 @@
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/travel/booking_service.dart';
+import 'package:ascent/core/travel/travel_service.dart';
 import 'package:ascent/core/travel/travel_vault_bridge.dart';
 import 'package:ascent/core/travel/trip_itinerary.dart';
+import 'package:ascent/core/travel/trip_resume.dart';
 import 'package:ascent/features/vault/models/vault_item_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -359,6 +361,56 @@ void main() {
         TripItinerary.fromJson('t', linked.toJson()).vaultDocLinks,
         {'passport': 1, 'intl_insurance': 3},
       );
+    });
+
+    test('resolveTripResume keeps Return badge for single-city round trips and advances 0->1', () {
+      final t = TripView(
+        trip: TripRow(
+          id: 't_delhi',
+          name: 'Delhi',
+          startDay: DateTime(2026, 12, 17),
+          endDay: DateTime(2027, 1, 19),
+          createdAt: DateTime(2026, 12, 1),
+          updatedAt: DateTime(2026, 12, 1),
+        ),
+        people: const [],
+        visits: const [],
+        expenses: const [],
+        shares: const [],
+      );
+      final emptyIt = const TripItinerary(tripId: 't_delhi');
+      final before = resolveTripResume(
+        trip: t,
+        bookings: const [],
+        itinerary: emptyIt,
+      );
+      expect(before.badges.map((b) => b.label).toList(), [
+        'Outbound',
+        'Return',
+        'Hotel',
+      ]);
+      expect(before.doneCount, 0);
+      expect(before.step, TripResumeStep.outbound);
+
+      final outBooking = _booking(
+        id: 'b_out',
+        kind: 'train',
+        title: 'Shatabdi Express',
+        fromPlace: 'Bhopal',
+        toPlace: 'Delhi',
+        startAt: DateTime(2026, 12, 17, 15, 0),
+        files: const [(id: 'f1', name: 'ticket.pdf')],
+      );
+      final after = resolveTripResume(
+        trip: t,
+        bookings: [outBooking],
+        itinerary: emptyIt,
+      );
+      expect(after.outboundDone, isTrue);
+      expect(after.returnDone, isFalse);
+      expect(after.doneCount, 1);
+      expect(after.step, TripResumeStep.returnLeg);
+      expect(after.nextTitle, 'Return ticket');
     });
   });
 }
