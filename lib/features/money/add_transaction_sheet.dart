@@ -19,7 +19,10 @@ import '../../shared/widgets/ascent_action_menu.dart';
 
 import '../../app/theme/color_tokens.dart';
 import '../../core/database/app_database.dart';
+import '../../core/finance/fin_dispute.dart';
+import '../../core/finance/fin_providers.dart';
 import '../../core/providers/database_provider.dart';
+import '../../core/validation/input_validators.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/actions/expense_actions.dart';
 import '../../core/services/note_draft_binding.dart';
@@ -40,13 +43,13 @@ class AddTransactionSheet extends ConsumerStatefulWidget {
     this.onSaved,
   });
 
-  static Future<void> show(
+  static Future<String?> show(
     BuildContext context, {
     Map<String, dynamic>? initialData,
     FinanceTransaction? transactionToEdit,
     Future<void> Function(int)? onSaved,
   }) {
-    return showAscentCenteredForm<void>(
+    return showAscentCenteredForm<String?>(
       context: context,
       barrierDismissible: false,
       maxWidth: 420,
@@ -80,6 +83,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   String _account = 'UPI';
   DateTime _date = DateTime.now();
   bool _isRecurring = false;
+  bool _rememberRule = true;
   String? _selectedIntent;
 
   /// What a payment you made can be. Money moved between your own
@@ -125,7 +129,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       if (_accounts.contains(tx.account)) _account = tx.account;
       _date = tx.date;
       _isRecurring = tx.isRecurring;
-      if (tx.notes != null) _notesController.text = tx.notes!;
+      if (tx.notes != null) _notesController.text = visibleTxNote(tx.notes);
     } else if (widget.initialData == null) {
       _drafts.addAll([
         NoteDraftBinding(_amountController, prefs, 'expense_amount'),
@@ -172,6 +176,12 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       if (data['account'] != null && _accounts.contains(data['account'])) {
         _account = data['account'].toString();
       }
+      if (data['type'] == 'income' || data['type'] == 'expense') {
+        _type = data['type'].toString();
+      }
+      if (data['notes'] != null && data['notes'].toString().trim().isNotEmpty) {
+        _notesController.text = data['notes'].toString();
+      }
     }
   }
 
@@ -209,10 +219,22 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
 
   Future<void> _saveTransaction() async {
     if (_saving) return;
-    final amtText = _amountController.text.trim();
-    final amount = double.tryParse(amtText);
-    if (amount == null || !amount.isFinite || amount <= 0) {
-      AscentSnackBar.show(context, message: 'Enter an amount, e.g. 250');
+    final amtErr = validateAmount(
+      _amountController.text,
+      field: 'Amount',
+      min: 0.01,
+      max: 100000000,
+    );
+    if (amtErr != null) {
+      AscentSnackBar.error(context, message: amtErr);
+      return;
+    }
+    final amount = parseMoneyInput(_amountController.text)!;
+    if (_date.isAfter(DateTime.now().add(const Duration(days: 366)))) {
+      AscentSnackBar.error(
+        context,
+        message: 'Transaction date cannot be more than 1 year in the future.',
+      );
       return;
     }
 
@@ -255,6 +277,19 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                 isRecurring: drift.Value(_isRecurring),
               ),
             );
+        if (_rememberRule &&
+            (widget.transactionToEdit!.merchantKey != null ||
+                title != widget.transactionToEdit!.title)) {
+          try {
+            final engine = await ref.read(finEngineProvider.future);
+            await engine.rememberMerchant(
+              widget.transactionToEdit!.id,
+              name: title,
+              category: _type == 'income' ? FinCategory.income : _category,
+              applyPast: true,
+            );
+          } catch (_) {}
+        }
         try {
           await widget.onSaved?.call(widget.transactionToEdit!.id);
         } catch (_) {}
@@ -351,7 +386,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       message: '${tx.title} deleted',
       onUndo: () => dao.restoreTransaction(tx),
     );
-    Navigator.pop(context);
+    Navigator.pop(context, 'deleted');
   }
 
   @override
@@ -580,6 +615,15 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                     ? null
                     : (val) => setState(() => _isRecurring = val),
               ),
+              if (editing)
+                AscentSwitchRow(
+                  title: 'Remember name & category',
+                  helper: 'Auto-fills future payments from the same sender',
+                  value: _rememberRule,
+                  onChanged: _saving
+                      ? null
+                      : (val) => setState(() => _rememberRule = val),
+                ),
             ],
             const SizedBox(height: 18),
             AscentButton.primary(

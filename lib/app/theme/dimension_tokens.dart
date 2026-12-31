@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 
 /// Centralized dimension tokens for the Ascent design system.
 ///
@@ -116,31 +115,3 @@ class AscentSpacing {
   static const double section = AscentDimensions.spaceSection;
 }
 
-/// Convenience extensions on [Radius] and [BorderRadius].
-class AscentRadii {
-  AscentRadii._();
-
-  static const double xsVal = AscentDimensions.radiusXs;
-  static const double smVal = AscentDimensions.radiusSm;
-  static const double mdVal = AscentDimensions.radiusMd;
-  static const double lgVal = AscentDimensions.radiusLg;
-  static const double xlVal = AscentDimensions.radiusXl;
-  static const double xxlVal = AscentDimensions.radiusXxl;
-  static const double fullVal = AscentDimensions.radiusFull;
-
-  static const Radius xs = Radius.circular(AscentDimensions.radiusXs);
-  static const Radius sm = Radius.circular(AscentDimensions.radiusSm);
-  static const Radius md = Radius.circular(AscentDimensions.radiusMd);
-  static const Radius lg = Radius.circular(AscentDimensions.radiusLg);
-  static const Radius xl = Radius.circular(AscentDimensions.radiusXl);
-  static const Radius xxl = Radius.circular(AscentDimensions.radiusXxl);
-  static const Radius full = Radius.circular(AscentDimensions.radiusFull);
-
-  static const BorderRadius borderSm = BorderRadius.all(sm);
-  static const BorderRadius borderMd = BorderRadius.all(md);
-  static const BorderRadius borderLg = BorderRadius.all(lg);
-  static const BorderRadius borderXl = BorderRadius.all(xl);
-  static const BorderRadius borderXxl = BorderRadius.all(xxl);
-  static const BorderRadius borderFull = BorderRadius.all(full);
-  static const BorderRadius sheetTop = BorderRadius.vertical(top: xxl);
-}

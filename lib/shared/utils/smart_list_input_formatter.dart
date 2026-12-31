@@ -15,7 +15,10 @@ class SmartListInputFormatter extends TextInputFormatter {
     if (newValue.text.length > oldValue.text.length &&
         newValue.selection.isCollapsed) {
       final changeStart =
-          oldValue.selection.baseOffset.clamp(0, oldValue.text.length);
+          (oldValue.selection.start < oldValue.selection.end
+                  ? oldValue.selection.start
+                  : oldValue.selection.end)
+              .clamp(0, oldValue.text.length);
       final inserted = newValue.text.substring(
         changeStart,
         newValue.selection.baseOffset.clamp(0, newValue.text.length),
@@ -27,10 +30,12 @@ class SmartListInputFormatter extends TextInputFormatter {
         final lineStart = textBeforeEnter.lastIndexOf('\n') + 1;
         final prevLine = textBeforeEnter.substring(lineStart);
 
-        final bulletMatch =
-            RegExp(r'^(\s*)([☐☑]|[•\-\*]|-->|->|→)\s*(.*)$').firstMatch(prevLine);
-        final numberMatch =
-            RegExp(r'^(\s*)(\d+)([\.\)])\s*(.*)$').firstMatch(prevLine);
+        final bulletMatch = RegExp(
+          r'^(\s*)([☐☑✓]|[•\-\*]|-->|->|→)\s+(.*)$',
+        ).firstMatch(prevLine);
+        final numberMatch = RegExp(
+          r'^(\s*)(\d{1,3})([\.\)])\s+(.*)$',
+        ).firstMatch(prevLine);
 
         if (bulletMatch != null) {
           final indent = bulletMatch.group(1) ?? '';
@@ -45,9 +50,12 @@ class SmartListInputFormatter extends TextInputFormatter {
               selection: TextSelection.collapsed(offset: lineStart),
             );
           } else {
-            // Continue the same kind of list: a checklist line starts a new
-            // unticked box, anything else a plain bullet.
-            final nextMarker = glyph == '☐' || glyph == '☑' ? '☐ ' : '• ';
+            // Continue the same kind of list: checkbox -> ☐, arrow -> →, else •
+            final nextMarker = (glyph == '☐' || glyph == '☑' || glyph == '✓')
+                ? '☐ '
+                : (glyph == '→' || glyph == '->' || glyph == '-->')
+                ? '→ '
+                : '• ';
             final insertText = '\n$indent$nextMarker';
             final newText = oldValue.text.replaceRange(
               changeStart,

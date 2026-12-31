@@ -14,6 +14,7 @@ import '../../core/notifications/water_alerts.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/services/haptics.dart';
+import '../../shared/motion/ascent_motion.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
@@ -24,6 +25,7 @@ import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
 import 'hydration_pace.dart';
+import 'liquid_vessel.dart';
 import 'water_alert_card.dart';
 import 'water_charts.dart';
 import 'water_history_screen.dart';
@@ -276,8 +278,9 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
         : 'Last drink ${last.amountMl} ml · ${DateFormat('h:mm a').format(last.timestamp).toLowerCase()}';
 
     return AscentScaffold(
-      backdrop: BackdropTone.care,
-      title: 'Hydration',
+      backdrop: BackdropTone.calm,
+      title: 'Water',
+      subtitle: 'Ascent Nourish · daily water goal',
       showFeatureHelp: false,
       actions: [
         AscentButton.icon(
@@ -303,340 +306,389 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
               ? '0 L'
               : '${(drank / 1000).toStringAsFixed(drank % 1000 == 0 ? 0 : 1)} L';
 
-          final heroRing = SizedBox.square(
-            dimension: 112,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: share),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 500),
-              curve: Curves.easeOutCubic,
-              builder: (_, v, child) => CustomPaint(
-                painter: _HydrationRingPainter(
-                  value: v,
-                  track: t.recessed,
-                  fill: met ? t.success : t.water,
-                ),
-                child: child,
-              ),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          drankText,
-                          key: const ValueKey('water_total_label'),
-                          style: AscentTextStyles.tabular(
-                            AscentTextStyles.heroNumber,
-                          ).copyWith(color: t.label, fontSize: 28),
-                        ),
-                        Text(
-                          '${(share * 100).round()}%',
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.labelSecondary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          final remaining = waterRemainingMl(drank, targetMl);
+          final perHour = waterMlPerHourNeeded(
+            now: now,
+            drankMl: drank,
+            goalMl: targetMl,
+          );
+          final expectedFrac = expectedWaterFraction(now);
+
+          // Sculpted interactive glass vessel — tap directly to pour +250 ml!
+          final heroVessel = LiquidVessel(
+            fill: share,
+            width: 108,
+            height: 146,
+            paceFraction: expectedFrac,
+            goalMet: met,
+            centerLabel: '${(share * 100).round()}%',
+            centerSublabel: met ? 'Goal hit' : 'Tap +250',
+            semanticLabel:
+                '$drankText of $targetText. Tap vessel to add 250 ml.',
+            onTap: () => _submitDrink(_defaultDrinkMl),
           );
 
           final heroMeta = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                status,
-                style: AscentTextStyles.label.copyWith(color: statusColor),
+                drankText,
+                key: const ValueKey('water_total_label'),
+                style: AscentTextStyles.tabular(
+                  AscentTextStyles.heroNumber,
+                ).copyWith(color: t.label, fontSize: 34, height: 1.05),
               ),
+              const SizedBox(height: 3),
+              Text(
+                status,
+                style: AscentTextStyles.label.copyWith(
+                  color: statusColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (!met && remaining > 0) ...[
+                const SizedBox(height: 2),
+                Text(
+                  perHour != null
+                      ? '$remaining ml left · ~$perHour ml/hr pace'
+                      : '$remaining ml left today',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: t.labelSecondary,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
               const SizedBox(height: 3),
               Text(
                 lastLine,
                 style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
               ),
               const SizedBox(height: AppSpace.s10),
-              InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: () => _showSetGoalDialog(targetMl),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  InkWell(
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: t.separator),
-                  ),
-                  child: Text(
-                    'Target $targetText · Edit',
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.labelSecondary,
-                      fontWeight: FontWeight.w500,
+                    onTap: () => _showSetGoalDialog(targetMl),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.recessed,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Target $targetText · Edit',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.label,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: _openReminders,
-                child: Text(
-                  _reminderSummary(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.labelSecondary,
+                  InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: _openReminders,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.recessed,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        _reminderSummary(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           );
 
-          // Compact balanced hero card — stacks gracefully on ultra-narrow screens.
-          final heroCard = Container(
-            padding: const EdgeInsets.all(AppSpace.s16),
-            decoration: BoxDecoration(
-              color: t.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: t.separator),
-            ),
-            child: LayoutBuilder(
-              builder: (_, box) => box.maxWidth < 260
-                  ? Column(
-                      children: [
-                        heroRing,
-                        const SizedBox(height: AppSpace.s12),
-                        heroMeta,
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        heroRing,
-                        const SizedBox(width: AppSpace.s16),
-                        Expanded(child: heroMeta),
-                      ],
-                    ),
+          // Bespoke tonal hero vessel card — stacks cleanly at 320px @ 2.0x.
+          final heroCard = AscentEntrance(
+            index: 0,
+            child: AscentTonalCard(
+              radius: 24,
+              padding: const EdgeInsets.all(AppSpace.s16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LayoutBuilder(
+                    builder: (_, box) => box.maxWidth < 260
+                        ? Column(
+                            children: [
+                              heroVessel,
+                              const SizedBox(height: AppSpace.s12),
+                              heroMeta,
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              heroVessel,
+                              const SizedBox(width: AppSpace.s16),
+                              Expanded(child: heroMeta),
+                            ],
+                          ),
+                  ),
+                  const SizedBox(height: AppSpace.s14),
+                  WaterPaceBar(
+                    progress: share,
+                    expectedFraction: expectedFrac,
+                    goalMet: met,
+                    height: 8,
+                  ),
+                ],
+              ),
             ),
           );
 
           // Seamless single-shape input bar (filled: false — NO inner box!).
-          final logBar = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                key: const ValueKey('water_log_bar'),
-                padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
-                decoration: BoxDecoration(
-                  color: t.surface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: t.separator),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        key: const ValueKey('hydration_amount_input'),
-                        controller: _amountController,
-                        focusNode: _amountFocus,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(4),
-                        ],
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _submitDrink(),
-                        style: AscentTextStyles.row.copyWith(color: t.label),
-                        decoration: InputDecoration(
-                          filled: false,
-                          fillColor: Colors.transparent,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          errorBorder: InputBorder.none,
-                          focusedErrorBorder: InputBorder.none,
-                          hintText: 'Type ml (e.g. 300)',
-                          hintStyle: AscentTextStyles.row.copyWith(
-                            color: t.labelTertiary,
-                          ),
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 12,
+          final logBar = AscentEntrance(
+            index: 1,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AscentTonalCard(
+                  key: const ValueKey('water_log_bar'),
+                  radius: 18,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const ValueKey('hydration_amount_input'),
+                          controller: _amountController,
+                          focusNode: _amountFocus,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(4),
+                          ],
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _submitDrink(),
+                          style: AscentTextStyles.row.copyWith(color: t.label),
+                          decoration: InputDecoration(
+                            filled: false,
+                            fillColor: Colors.transparent,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            errorBorder: InputBorder.none,
+                            focusedErrorBorder: InputBorder.none,
+                            hintText: 'Type ml (e.g. 300)',
+                            hintStyle: AscentTextStyles.row.copyWith(
+                              color: t.labelTertiary,
+                            ),
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpace.s8),
-                    AscentButton.primary(
-                      key: const ValueKey('hydration_log_button'),
-                      label: _typedMl != null
-                          ? 'Log $_typedMl ml'
-                          : '+ $_defaultDrinkMl ml',
-                      compact: true,
-                      onPressed: () => _submitDrink(),
-                    ),
+                      const SizedBox(width: AppSpace.s8),
+                      AscentButton.primary(
+                        key: const ValueKey('hydration_log_button'),
+                        label: _typedMl != null
+                            ? 'Log $_typedMl ml'
+                            : '+ $_defaultDrinkMl ml',
+                        compact: true,
+                        onPressed: () => _submitDrink(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpace.s10),
+                Wrap(
+                  spacing: AppSpace.s8,
+                  runSpacing: AppSpace.s8,
+                  children: [
+                    for (final (ml, tag) in const [
+                      (150, 'Sip'),
+                      (250, 'Glass'),
+                      (500, 'Bottle'),
+                      (750, 'Flask'),
+                    ])
+                      AscentButton.secondary(
+                        key: ValueKey('hydration_quick_$ml'),
+                        label: '+$ml · $tag',
+                        compact: true,
+                        onPressed: () => _submitDrink(ml),
+                      ),
+                    if (logs.isNotEmpty)
+                      AscentButton.ghost(
+                        key: const ValueKey('hydration_undo'),
+                        label: 'Undo',
+                        compact: true,
+                        onPressed: _undoLast,
+                      ),
                   ],
                 ),
-              ),
-              const SizedBox(height: AppSpace.s8),
-              Wrap(
-                spacing: AppSpace.s8,
-                runSpacing: AppSpace.s8,
-                children: [
-                  for (final ml in const [150, 250, 500])
-                    AscentButton.secondary(
-                      key: ValueKey('hydration_quick_$ml'),
-                      label: '+$ml ml',
-                      compact: true,
-                      onPressed: () => _submitDrink(ml),
-                    ),
-                  if (logs.isNotEmpty)
-                    AscentButton.ghost(
-                      key: const ValueKey('hydration_undo'),
-                      label: 'Undo',
-                      compact: true,
-                      onPressed: _undoLast,
-                    ),
-                ],
-              ),
-            ],
+              ],
+            ),
           );
 
           // Inline Today's drinks (up to 3 latest, zero forced popup).
           final previewLogs = logs.take(3).toList();
-          final todayCard = Container(
-            key: const ValueKey('water_today_card'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-            decoration: BoxDecoration(
-              color: t.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: t.separator),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Today · ${logs.length} ${logs.length == 1 ? 'drink' : 'drinks'}',
-                        style: AscentTextStyles.label.copyWith(color: t.label),
+          final todayCard = AscentEntrance(
+            index: 2,
+            child: AscentTonalCard(
+              key: const ValueKey('water_today_card'),
+              radius: 20,
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Today · ${logs.length} ${logs.length == 1 ? 'drink' : 'drinks'}',
+                          style: AscentTextStyles.label.copyWith(
+                            color: t.label,
+                          ),
+                        ),
                       ),
-                    ),
-                    if (logs.length > 3)
-                      AscentButton.ghost(
-                        key: const ValueKey('water_today_view_more'),
-                        label: 'View all',
-                        compact: true,
-                        onPressed: () => _openTodayLogs(logs),
+                      if (logs.length > 3)
+                        AscentButton.ghost(
+                          key: const ValueKey('water_today_view_more'),
+                          label: 'View all',
+                          compact: true,
+                          onPressed: () => _openTodayLogs(logs),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  if (previewLogs.isEmpty)
+                    Text(
+                      'Every drink you log today shows up here with quick undo.',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelSecondary,
                       ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                if (previewLogs.isEmpty)
-                  Text(
-                    'Every drink you log today shows up here with quick undo.',
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.labelSecondary,
-                    ),
-                  )
-                else
-                  for (var i = 0; i < previewLogs.length; i++) ...[
-                    if (i > 0) Divider(height: 1, color: t.separator),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '+${previewLogs[i].amountMl} ml',
-                              style: AscentTextStyles.row.copyWith(
-                                color: t.label,
-                                fontWeight: FontWeight.w500,
+                    )
+                  else
+                    for (var i = 0; i < previewLogs.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          color: t.separator.withValues(alpha: 0.6),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: t.water,
+                                shape: BoxShape.circle,
                               ),
                             ),
-                          ),
-                          Text(
-                            DateFormat(
-                              'h:mm a',
-                            ).format(previewLogs[i].timestamp).toLowerCase(),
-                            style: AscentTextStyles.meta.copyWith(
-                              color: t.labelSecondary,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '+${previewLogs[i].amountMl} ml',
+                                style:
+                                    AscentTextStyles.tabular(
+                                      AscentTextStyles.row,
+                                    ).copyWith(
+                                      color: t.label,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                              ),
                             ),
-                          ),
-                          IconButton(
-                            tooltip: 'Delete log',
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(
-                              AppIcons.deleteOutline,
-                              size: 18,
-                              color: t.labelTertiary,
+                            Text(
+                              DateFormat(
+                                'h:mm a',
+                              ).format(previewLogs[i].timestamp).toLowerCase(),
+                              style: AscentTextStyles.tabular(
+                                AscentTextStyles.meta,
+                              ).copyWith(color: t.labelSecondary),
                             ),
-                            onPressed: () =>
-                                deleteDrink(context, ref, previewLogs[i]),
-                          ),
-                        ],
+                            IconButton(
+                              tooltip: 'Delete log',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(
+                                AppIcons.deleteOutline,
+                                size: 18,
+                                color: t.labelTertiary,
+                              ),
+                              onPressed: () =>
+                                  deleteDrink(context, ref, previewLogs[i]),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-              ],
+                    ],
+                ],
+              ),
             ),
           );
 
           // Inline This week trends (zero forced popup).
-          final weekCard = Container(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            decoration: BoxDecoration(
-              color: t.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: t.separator),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'This week',
-                        style: AscentTextStyles.label.copyWith(color: t.label),
+          final weekCard = AscentEntrance(
+            index: 3,
+            child: AscentTonalCard(
+              radius: 20,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'This week',
+                          style: AscentTextStyles.label.copyWith(
+                            color: t.label,
+                          ),
+                        ),
+                      ),
+                      AscentButton.ghost(
+                        key: const ValueKey('water_week_row'),
+                        label: 'History ›',
+                        compact: true,
+                        onPressed: _openHistory,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (logs.isNotEmpty) ...[
+                    WaterDayChart(
+                      drinks: [for (final l in logs) (l.timestamp, l.amountMl)],
+                      goalMl: targetMl,
+                      now: now,
+                    ),
+                    if (history.isNotEmpty)
+                      const SizedBox(height: AppSpace.s16),
+                  ],
+                  if (history.isNotEmpty)
+                    WaterWeek(history: history, goalMl: targetMl)
+                  else if (logs.isEmpty)
+                    Text(
+                      'Log your first drink to see today’s pace line and weekly progress here.',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelSecondary,
                       ),
                     ),
-                    AscentButton.ghost(
-                      key: const ValueKey('water_week_row'),
-                      label: 'History ›',
-                      compact: true,
-                      onPressed: _openHistory,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (logs.isNotEmpty) ...[
-                  WaterDayChart(
-                    drinks: [for (final l in logs) (l.timestamp, l.amountMl)],
-                    goalMl: targetMl,
-                    now: now,
-                  ),
-                  if (history.isNotEmpty) const SizedBox(height: AppSpace.s16),
                 ],
-                if (history.isNotEmpty)
-                  WaterWeek(history: history, goalMl: targetMl)
-                else if (logs.isEmpty)
-                  Text(
-                    'Log your first drink to see today’s pace line and weekly progress here.',
-                    style: AscentTextStyles.meta.copyWith(
-                      color: t.labelSecondary,
-                    ),
-                  ),
-              ],
+              ),
             ),
           );
 
@@ -669,53 +721,6 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
       ),
     );
   }
-}
-
-class _HydrationRingPainter extends CustomPainter {
-  const _HydrationRingPainter({
-    required this.value,
-    required this.track,
-    required this.fill,
-  });
-
-  final double value;
-  final Color track;
-  final Color fill;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = 11.0;
-    final rect =
-        Offset(stroke / 2, stroke / 2) &
-        Size(size.width - stroke, size.height - stroke);
-    canvas.drawArc(
-      rect,
-      0,
-      math.pi * 2,
-      false,
-      Paint()
-        ..color = track
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke,
-    );
-    if (value > 0) {
-      canvas.drawArc(
-        rect,
-        -math.pi / 2,
-        math.pi * 2 * value.clamp(0.0, 1.0),
-        false,
-        Paint()
-          ..color = fill
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = stroke,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_HydrationRingPainter old) =>
-      old.value != value || old.track != track || old.fill != fill;
 }
 
 class _TodayLogsSheet extends ConsumerWidget {

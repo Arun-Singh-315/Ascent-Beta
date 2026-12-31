@@ -10,19 +10,26 @@ import '../../core/database/app_database.dart';
 import '../../core/finance/fin_engine.dart';
 import '../../core/finance/fin_summary.dart';
 import '../../core/finance/fin_types.dart';
+import '../../core/finance/people_ledger.dart';
+import '../../core/finance/scheduled_payment.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/icons/app_icons.dart';
+import '../../shared/motion/ascent_motion.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../core/utils/time_groups.dart';
 import '../../shared/widgets/app_chip.dart';
+import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/calm_groups.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/grouped_list.dart';
+import '../../shared/widgets/undo_snackbar.dart';
 import 'money_activity.dart';
 import 'money_data.dart';
+import 'people_ledger_sheet.dart';
+import 'scheduled_payments_sheet.dart';
 
 Future<void> pushMoney(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
@@ -132,10 +139,10 @@ class _MoneyTransactionsScreenState
                         children: [
                           for (final (f, label) in const [
                             (_Filter.all, 'All'),
-                            (_Filter.spent, 'Spent'),
-                            (_Filter.income, 'Income'),
+                            (_Filter.spent, 'Debits'),
+                            (_Filter.income, 'Credits'),
                             (_Filter.refunds, 'Refunds'),
-                            (_Filter.moved, 'Moved'),
+                            (_Filter.moved, 'Transfers'),
                           ])
                             AppChip(
                               key: ValueKey('money_filter_${f.name}'),
@@ -162,16 +169,18 @@ class _MoneyTransactionsScreenState
                       ),
                     ),
                   )
-                else
+                else ...[
                   SliverToBoxAdapter(
-                    child: CalmSummary(
-                      numbers: [
-                        ('${shown.length}', 'Payments'),
-                        (money(spent), 'Spent'),
-                        if (widget.category == null) (money(income), 'Income'),
-                      ],
+                    child: _StatementHeroCard(
+                      count: shown.length,
+                      spentMinor: spent,
+                      incomeMinor: widget.category == null ? income : null,
                     ),
                   ),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpace.s16),
+                  ),
+                ],
                 CalmGroups(
                   groups: [
                     for (final (i, g) in groups.indexed)
@@ -210,6 +219,167 @@ class _MoneyTransactionsScreenState
   }
 }
 
+/// Monetary bank-statement summary card for Transactions: clear Net Flow,
+/// semantic Outflow / Inflow colors, hairline dividers, and generous breathing
+/// room above the grouped statement rows.
+class _StatementHeroCard extends StatelessWidget {
+  const _StatementHeroCard({
+    required this.count,
+    required this.spentMinor,
+    this.incomeMinor,
+  });
+
+  final int count;
+  final int spentMinor;
+  final int? incomeMinor;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final hasIncome = incomeMinor != null;
+    final netMinor = (incomeMinor ?? 0) - spentMinor;
+    final primaryValue = hasIncome
+        ? (netMinor >= 0 ? '+${money(netMinor)}' : '-${money(netMinor.abs())}')
+        : money(spentMinor);
+    final primaryLabel = hasIncome ? 'NET FLOW' : 'TOTAL SPENT';
+    final primaryColor = hasIncome
+        ? (netMinor >= 0 ? t.success : t.danger)
+        : t.label;
+
+    return Container(
+      key: const ValueKey('money_statement_hero'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: t.separator),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  primaryLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.eyebrow.copyWith(
+                    color: t.labelSecondary,
+                    letterSpacing: 0.9,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: t.recessed,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$count ${count == 1 ? 'entry' : 'entries'}',
+                  style: AscentTextStyles.caption.copyWith(
+                    color: t.labelSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              primaryValue,
+              style: AscentTextStyles.tabular(AscentTextStyles.bigNumber)
+                  .copyWith(
+                    color: primaryColor,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                  ),
+            ),
+          ),
+          if (hasIncome) ...[
+            const SizedBox(height: 12),
+            Divider(height: 1, color: t.separator),
+            const SizedBox(height: 10),
+            IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Spent',
+                          style: AscentTextStyles.caption.copyWith(
+                            color: t.labelTertiary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            spentMinor > 0 ? '-${money(spentMinor)}' : '₹0',
+                            style:
+                                AscentTextStyles.tabular(
+                                  AscentTextStyles.label,
+                                ).copyWith(
+                                  color: spentMinor > 0 ? t.danger : t.label,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  VerticalDivider(width: 24, thickness: 1, color: t.separator),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Income',
+                          style: AscentTextStyles.caption.copyWith(
+                            color: t.labelTertiary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            incomeMinor! > 0 ? '+${money(incomeMinor!)}' : '₹0',
+                            style:
+                                AscentTextStyles.tabular(
+                                  AscentTextStyles.label,
+                                ).copyWith(
+                                  color: incomeMinor! > 0 ? t.success : t.label,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Categories in one card: each with its coloured tile, name and share,
 /// the amount bold at the end, and a slim bar in its colour.
 class CategoryBars extends StatelessWidget {
@@ -218,10 +388,14 @@ class CategoryBars extends StatelessWidget {
     required this.summary,
     this.limit,
     this.onTap,
+    this.embedded = false,
   });
   final FinSummary summary;
   final int? limit;
   final ValueChanged<String>? onTap;
+
+  /// When true, renders rows directly without an inner card (avoids card-in-card nesting).
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -230,30 +404,43 @@ class CategoryBars extends StatelessWidget {
     final shown = limit == null ? entries : entries.take(limit!).toList();
     final top = entries.isEmpty ? 1 : entries.first.value;
     final total = summary.byCategory.values.fold<int>(0, (a, b) => a + b);
-    return GroupedList(
-      indent: 64,
-      rows: [
-        for (final e in shown)
-          GroupedRow(
-            key: ValueKey('money_category_${e.key}'),
-            leading: CategoryTile(e.key, size: 36),
-            title: e.key,
-            subtitle:
-                '${(e.value * 100 / (total == 0 ? 1 : total)).round()}% of spending',
-            onTap: onTap == null ? null : () => onTap!(e.key),
-            below: ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: e.value / top,
-                minHeight: 4,
-                backgroundColor: t.recessed,
-                color: categoryTint(context, e.key),
-              ),
+    final rows = [
+      for (final e in shown)
+        GroupedRow(
+          key: ValueKey('money_category_${e.key}'),
+          leading: CategoryTile(e.key, size: 36),
+          title: e.key,
+          subtitle:
+              '${(e.value * 100 / (total == 0 ? 1 : total)).round()}% of spending',
+          onTap: onTap == null ? null : () => onTap!(e.key),
+          below: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: e.value / top,
+              minHeight: 5,
+              backgroundColor: t.recessed,
+              color: categoryTint(context, e.key),
             ),
-            trailing: GroupedRow.value(context, money(e.value)),
           ),
-      ],
-    );
+          trailing: GroupedRow.value(context, money(e.value)),
+        ),
+    ];
+    if (embedded) {
+      return Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 52,
+                color: t.separator.withValues(alpha: 0.7),
+              ),
+            rows[i],
+          ],
+        ],
+      );
+    }
+    return GroupedList(indent: 64, rows: rows);
   }
 }
 
@@ -328,6 +515,11 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final now = DateTime.now();
+    final scheduled = ref.watch(scheduledPaymentsProvider);
+    final activeScheduled = scheduled.where((p) => !p.settled).toList();
+    final settledScheduled = scheduled.where((p) => p.settled).toList();
+    final totals = scheduledMonthlyTotals(scheduled);
+
     final all = ref.watch(allTxnsProvider).value ?? const [];
     final from = now.subtract(const Duration(days: 400));
     final found = detectRecurring([
@@ -335,12 +527,132 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
         if (x.date.isAfter(from)) x,
     ], now);
     final monthly = found.fold<int>(0, (a, r) => a + r.monthlyMinor);
+
     return MoneyScaffold(
-      title: 'Subscriptions & bills',
+      title: 'Bills & SIPs',
       body: ListView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
         children: [
+          // ── Scheduled Commitments Summary + Quick-Add Strip ─────────────
+          AscentEntrance(
+            index: 0,
+            child: AscentTonalCard(
+              radius: 22,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'SCHEDULED COMMITMENTS',
+                              style: AscentTextStyles.eyebrow.copyWith(
+                                color: t.labelSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              totals.totalMinor > 0
+                                  ? '${money(totals.totalMinor)} / mo'
+                                  : 'Track SIPs, cards & dues',
+                              key: const ValueKey('money_sched_total'),
+                              style: AscentTextStyles.tabular(
+                                AscentTextStyles.nowTitle,
+                              ).copyWith(color: t.label),
+                            ),
+                          ],
+                        ),
+                      ),
+                      AscentButton.primary(
+                        key: const ValueKey('money_sched_add'),
+                        label: 'Add',
+                        icon: AppIcons.add,
+                        compact: true,
+                        onPressed: () => showScheduledPaymentSheet(context),
+                      ),
+                    ],
+                  ),
+                  if (totals.totalMinor > 0) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _CommitMetric(
+                            label: 'SIPs',
+                            value: totals.sipMinor > 0
+                                ? money(totals.sipMinor)
+                                : '–',
+                            color: t.money,
+                          ),
+                        ),
+                        Expanded(
+                          child: _CommitMetric(
+                            label: 'Cards & Bills',
+                            value: totals.billsMinor > 0
+                                ? money(totals.billsMinor)
+                                : '–',
+                            color: t.warning,
+                          ),
+                        ),
+                        Expanded(
+                          child: _CommitMetric(
+                            label: 'People',
+                            value: totals.peopleMinor > 0
+                                ? money(totals.peopleMinor)
+                                : '–',
+                            color: t.action,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+
+          if (activeScheduled.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Text(
+              'UPCOMING (${activeScheduled.length})',
+              style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+            ),
+            const SizedBox(height: 8),
+            for (final item in activeScheduled)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _ScheduledPaymentRow(item: item, now: now),
+              ),
+          ],
+
+          if (settledScheduled.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text(
+              'SETTLED (${settledScheduled.length})',
+              style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+            ),
+            const SizedBox(height: 8),
+            for (final item in settledScheduled.take(5))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _ScheduledPaymentRow(item: item, now: now),
+              ),
+          ],
+
+          const SizedBox(height: 20),
+          _PeopleLedgerSection(now: now),
+
+          const SizedBox(height: 20),
+          Text(
+            'DETECTED FROM HISTORY',
+            style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+          ),
+          const SizedBox(height: 8),
           if (found.isEmpty)
             const EmptyState.inline(
               icon: AppIcons.repeat,
@@ -352,7 +664,7 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
               key: const ValueKey('money_subs_total'),
               style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             GroupedList(
               rows: [
                 for (final r in found)
@@ -371,6 +683,172 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CommitMetric extends StatelessWidget {
+  const _CommitMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AscentTextStyles.meta.copyWith(
+            color: t.labelTertiary,
+            fontSize: 11.5,
+          ),
+        ),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AscentTextStyles.tabular(AscentTextStyles.label).copyWith(
+            color: value == '–' ? t.labelTertiary : color,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ScheduledPaymentRow extends ConsumerWidget {
+  const _ScheduledPaymentRow({required this.item, required this.now});
+  final ScheduledPayment item;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final tint = scheduledKindColor(context, item.kind);
+    final days = daysUntilPayment(item, now);
+    final urgent = !item.settled && days <= 1;
+    final dueColor = item.settled
+        ? t.labelTertiary
+        : days < 0
+        ? t.danger
+        : urgent
+        ? t.warning
+        : t.labelSecondary;
+
+    return AscentTonalCard(
+      key: ValueKey('sched_row_${item.id}'),
+      radius: 18,
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+      onTap: () => showScheduledPaymentSheet(context, editing: item),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: item.settled ? 0.08 : 0.14),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              scheduledKindIcon(item.kind),
+              size: 18,
+              color: item.settled ? t.labelTertiary : tint,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.label.copyWith(
+                    color: item.settled ? t.labelTertiary : t.label,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  '${item.kind.shortLabel} · ${item.repeat.label} · ${formatDueShort(item, now)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: dueColor,
+                    fontSize: 12,
+                    fontWeight: urgent ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                item.amountMinor > 0 ? money(item.amountMinor) : '–',
+                style: AscentTextStyles.tabular(AscentTextStyles.label)
+                    .copyWith(
+                      color: item.settled ? t.labelTertiary : t.label,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              if (!item.settled) ...[
+                const SizedBox(height: 4),
+                InkWell(
+                  key: ValueKey('sched_paid_${item.id}'),
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () async {
+                    AscentHaptics.lightImpact();
+                    final notifier = ref.read(
+                      scheduledPaymentsProvider.notifier,
+                    );
+                    final (prev, txId) = await notifier.markPaid(item);
+                    if (!context.mounted) return;
+                    showUndoSnackbar(
+                      context,
+                      message: item.repeat == ScheduledRepeat.once
+                          ? '${item.title} marked paid & logged'
+                          : '${item.title} paid · moved to next cycle',
+                      onUndo: () => notifier.undoPaid(prev, txId),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: t.success.withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Paid',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.success,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ],
       ),
     );
@@ -448,3 +926,190 @@ final _accountsProvider = StreamProvider.autoDispose<List<FinAccount>>((ref) {
     db.finAccountTable,
   )..orderBy([(a) => drift.OrderingTerm.asc(a.bank)])).watch();
 });
+
+class _PeopleLedgerSection extends ConsumerWidget {
+  const _PeopleLedgerSection({required this.now});
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final entries = ref.watch(peopleLedgerProvider);
+    final open = entries.where((e) => !e.isSettled).toList();
+    final net = peopleNetSummary(entries);
+    final bigText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'LENT & BORROWED',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.eyebrow.copyWith(
+                  color: t.labelSecondary,
+                ),
+              ),
+            ),
+            AscentButton.secondary(
+              key: const ValueKey('ledger_add_btn'),
+              label: 'Add',
+              icon: AppIcons.add,
+              compact: true,
+              onPressed: () => showPeopleLedgerSheet(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (open.isEmpty)
+          AscentTonalCard(
+            padding: const EdgeInsets.all(14),
+            onTap: () => showPeopleLedgerSheet(context),
+            child: Row(
+              children: [
+                Icon(AppIcons.personOutline, size: 18, color: t.labelSecondary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Track money lent or borrowed with due-date reminders.',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else ...[
+          AscentTonalCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: bigText
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      Text(
+                        'Owed to me: ${money(net.owedToMeMinor)}',
+                        style: AscentTextStyles.body.copyWith(
+                          color: t.success,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      Text(
+                        'I owe: ${money(net.iOweMinor)}',
+                        style: AscentTextStyles.body.copyWith(
+                          color: t.warning,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Owed to me · ${money(net.owedToMeMinor)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.success,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'I owe · ${money(net.iOweMinor)}',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.warning,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 8),
+          for (final e in open)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: AscentTonalCard(
+                key: ValueKey('ledger_row_${e.id}'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                onTap: () => showPeopleLedgerSheet(context, editing: e),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                e.person,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.body.copyWith(
+                                  color: t.label,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                [
+                                  e.direction.label,
+                                  if (e.dueDate != null)
+                                    formatLedgerDueShort(e.dueDate!, now),
+                                  if (e.note.isNotEmpty) e.note,
+                                ].join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: t.labelSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          money(e.remainingMinor),
+                          style: AscentTextStyles.body.copyWith(
+                            color: e.direction == LedgerDirection.lent
+                                ? t.success
+                                : t.warning,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: AscentButton.outlined(
+                        label: e.direction == LedgerDirection.lent
+                            ? 'Mark received'
+                            : 'Mark paid',
+                        compact: true,
+                        onPressed: () => showLedgerSettleSheet(context, ref, e),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}

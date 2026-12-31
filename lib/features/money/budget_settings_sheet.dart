@@ -8,6 +8,7 @@ import '../../app/theme/ascent_tokens.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../core/database/app_database.dart';
 import '../../core/providers/database_provider.dart';
+import '../../core/validation/input_validators.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_dialog.dart';
 
@@ -65,16 +66,33 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
   }
 
   Future<void> _saveBudget() async {
-    final monthly = double.tryParse(_monthlyController.text.trim());
-    if (monthly == null || monthly <= 0) {
-      AscentSnackBar.show(
-        context,
-        message: 'Enter a monthly budget, e.g. 15000',
-      );
+    final monthlyErr = validateAmount(
+      _monthlyController.text,
+      field: 'Monthly budget',
+      min: 1,
+      max: 1000000000,
+    );
+    if (monthlyErr != null) {
+      AscentSnackBar.error(context, message: monthlyErr);
       return;
     }
+    final monthly = parseMoneyInput(_monthlyController.text)!;
 
-    final daily = double.tryParse(_dailyController.text.trim());
+    final dailyText = _dailyController.text.trim();
+    double? daily;
+    if (dailyText.isNotEmpty) {
+      final dailyErr = validateAmount(
+        dailyText,
+        field: 'Daily target',
+        min: 1,
+        max: monthly,
+      );
+      if (dailyErr != null) {
+        AscentSnackBar.error(context, message: dailyErr);
+        return;
+      }
+      daily = parseMoneyInput(dailyText);
+    }
 
     await ref
         .read(financeDaoProvider)

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/buddy_palette.dart';
 import '../../app/theme/text_styles.dart';
+import '../../core/ai/riya_hub_intents.dart';
 import '../../core/buddy/buddy_agent.dart';
 import '../../core/buddy/buddy_key.dart';
 import '../../core/buddy/buddy_tools.dart';
@@ -25,9 +26,6 @@ import '../../core/providers/database_provider.dart';
 import '../../core/travel/booking_providers.dart';
 import '../../core/travel/travel_providers.dart';
 import '../travel/booking/booking_answer.dart';
-import '../travel/journey/trip_at_hand.dart';
-import '../travel/journey/trip_journey.dart';
-import '../../core/travel/trip_checks.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
@@ -67,6 +65,10 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
   /// The on-phone conversation (no key, or offline). It lives outside this
   /// screen, so going back or switching tabs keeps what was said.
   late final BuddyPhoneSession _session = ref.read(buddyPhoneSessionProvider);
+  RiyaHubIntents? _hubIntents;
+
+  RiyaHubIntents get _hub =>
+      _hubIntents ??= RiyaHubIntents(ref.read(databaseProvider));
 
   /// No key: show the key form instead of on-phone planning.
   bool _showConnect = false;
@@ -133,20 +135,76 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
   /// A plan request opens the plan pad (for tomorrow when it says so).
   void _startLocal(String request) => openPlanPad(context, request);
 
-  /// On the phone: a plan request opens the plan pad; anything else is a quick
-  /// command added straight away ("call mom at 6", "spent 250 on lunch"),
-  /// through the same capture as Home's +, with Undo.
+  /// On the phone: **always asks confirmation first** and connects directly
+  /// to Travel (real saved trips!), Promises, Medicine, Money, Vault, and
+  /// Mindspace instead of blindly dumping typed text into Things!
   Future<void> _phoneSay(String text) async {
     final said = text.trim();
     if (said.isEmpty) return;
+    final lower = said.toLowerCase();
     _input.clear();
+
+    // 1. Explicit confirmation/cancel of a pending quick-add draft.
+    final pendingQuick = _session.pendingQuickAddText;
+    if (pendingQuick != null &&
+        (lower == 'yes, add it' ||
+            lower == 'add as a todo instead' ||
+            lower == 'yes')) {
+      _session.clearOptions();
+      _hub.cancel();
+      AscentHaptics.lightImpact();
+      _session.say(BuddyTurn.user(said));
+      await _commitQuickAdd(pendingQuick);
+      return;
+    }
+    if (lower == 'cancel' &&
+        (_session.pendingOptions.isNotEmpty || pendingQuick != null)) {
+      _session.clearOptions();
+      _hub.cancel();
+      _session.say(BuddyTurn.user(said));
+      _session.say(const BuddyTurn.assistant('Cancelled. Nothing was added.'));
+      _toEnd();
+      return;
+    }
+
     if (buddyPlanAsk.hasMatch(said)) {
+      _session.clearOptions();
+      _hub.cancel();
       _startLocal(said);
       return;
     }
     AscentHaptics.lightImpact();
+    _session.clearOptions();
     _session.say(BuddyTurn.user(said));
     _toEnd();
+
+    // 2. Smart cross-feature Hub router (Travel + real DB trips, Promises,
+    //    Medicine, Money, Vault, Mindspace, ambiguous short inputs).
+    final hubRes = await _hub.resolve(said);
+    if (!mounted) return;
+    if (hubRes != null) {
+      if (hubRes.command?.id == 'navigation.open') {
+        final route = hubRes.command!.arguments['route'] as String?;
+        if (route != null) {
+          _session.say(BuddyTurn.assistant('Opening…'));
+          _toEnd();
+          context.push(route);
+          return;
+        }
+      }
+      if (hubRes.command?.id == 'tasks.create') {
+        final title = hubRes.command!.arguments['title'] as String? ?? said;
+        await _commitQuickAdd(title);
+        return;
+      }
+      _session.say(
+        BuddyTurn.assistant(hubRes.message ?? 'What would you like to do?'),
+      );
+      _session.setOptions(hubRes.options);
+      _toEnd();
+      return;
+    }
+
     if (feelingIn(said) case final kind?) {
       final row = await takeDayOff(context, kind);
       if (!mounted) return;
@@ -161,18 +219,13 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
       return;
     }
     if (isBuddyQuestion(said)) {
-      // On the phone, Buddy answers about today; it never files a question
-      // away as a thought.
       final pulse = await ref.read(buddyPulseProvider.future);
       if (!mounted) return;
       final now = DateTime.now();
       final trips = await ref.read(travelServiceProvider).trips();
       final trip = tripAsked(said, trips, now);
-      final journey = trip == null
-          ? null
-          : await readJourney(ref.read(tripCheckServiceProvider), trip.id);
-      final travel = journey != null
-          ? tripBrief(journey, now)
+      final travel = trip != null
+          ? '${trip.trip.name} is saved in Travel. Open it to check bookings, docs and checklist.'
           : bookingAnswer(
               said,
               await ref.read(bookingServiceProvider).bookings(),
@@ -197,6 +250,21 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
       _toEnd();
       return;
     }
+
+    // 3. NEVER silently dump text into Things! Always ask confirmation first.
+    _session.say(
+      BuddyTurn.assistant(
+        'Add **“$said”** to your Things / Reminders? I haven’t saved anything yet.',
+      ),
+    );
+    _session.setOptions(
+      const ['Yes, add it', 'Open Travel', 'Open Promises', 'Cancel'],
+      quickAddText: said,
+    );
+    _toEnd();
+  }
+
+  Future<void> _commitQuickAdd(String said) async {
     try {
       final receipt = await buddyQuickAdd(ref, said);
       if (!mounted) return;
@@ -313,14 +381,11 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
           : c == null
           ? Column(
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
-                  child: TripAtHand(withinDays: 14),
-                ),
                 Expanded(
                   child: _PhoneWelcome(
                     name: name,
                     turns: _session.turns,
+                    options: _session.pendingOptions,
                     scroll: _scroll,
                     onPick: _startLocal,
                     onSay: _phoneSay,
@@ -353,10 +418,6 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
                   ),
                 if (_draft(c) case final Map<String, dynamic> draft)
                   BuddyDraftBar(plan: draft),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
-                  child: TripAtHand(withinDays: 14),
-                ),
                 Expanded(child: _chat(c, name, t)),
                 SafeArea(
                   top: false,
@@ -610,6 +671,7 @@ class _PhoneWelcome extends StatelessWidget {
   const _PhoneWelcome({
     required this.name,
     required this.turns,
+    this.options = const [],
     required this.scroll,
     required this.onPick,
     required this.onSay,
@@ -617,6 +679,7 @@ class _PhoneWelcome extends StatelessWidget {
   });
   final String name;
   final List<BuddyTurn> turns;
+  final List<String> options;
   final ScrollController scroll;
   final ValueChanged<String> onPick;
 
@@ -685,6 +748,48 @@ class _PhoneWelcome extends StatelessWidget {
             turn.role == 'user'
                 ? _UserBubble(text: turn.text)
                 : _Reply(text: turn.text),
+          if (options.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 4),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final opt in options)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => onSay(opt),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: opt == options.first && opt != 'Cancel'
+                              ? t.actionFill
+                              : t.surface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: opt == options.first && opt != 'Cancel'
+                                ? t.actionFill
+                                : t.action.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Text(
+                          opt,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: opt == options.first && opt != 'Cancel'
+                                ? t.onAction
+                                : t.action,
+                            fontSize: 12.6,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           if (turns.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -917,8 +1022,6 @@ class _Hello extends ConsumerWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const BuddyPulseCard(quietWhenEmpty: true),
-        const SizedBox(height: 20),
         const Center(child: BuddyMark(size: 52)),
         const SizedBox(height: 16),
         Text(

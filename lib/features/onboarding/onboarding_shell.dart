@@ -325,7 +325,8 @@ class _OnboardingShellState extends ConsumerState<OnboardingShell>
 (AscentGlyph?, Color) _look(AscentTokens t, AscentFeature f) => switch (f) {
   AscentFeature.things => (AscentGlyph.things, t.action),
   AscentFeature.mind => (AscentGlyph.mind, t.think),
-  AscentFeature.care => (AscentGlyph.life, t.care),
+  AscentFeature.care => (AscentGlyph.medicine, t.care),
+  AscentFeature.nourish => (AscentGlyph.life, t.water),
   AscentFeature.money => (AscentGlyph.money, t.money),
   AscentFeature.focus => (AscentGlyph.focus, t.focus),
   AscentFeature.travel => (AscentGlyph.travel, t.water),

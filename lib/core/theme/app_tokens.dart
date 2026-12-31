@@ -24,26 +24,6 @@ class AppSpacing {
   static const xxl = 32.0;
 }
 
-/// Centralized elevation and shadow tokens.
-class AppElevation {
-  static const List<BoxShadow> none = [];
-
-  static List<BoxShadow> soft(Color color, {bool dark = false}) => [
-        BoxShadow(
-          color: (dark ? Colors.black : color).withValues(alpha: dark ? 0.35 : 0.05),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
-        ),
-      ];
-
-  static List<BoxShadow> raised(Color color, {bool dark = false}) => [
-        BoxShadow(
-          color: (dark ? Colors.black : color).withValues(alpha: dark ? 0.45 : 0.08),
-          blurRadius: 16,
-          offset: const Offset(0, 4),
-        ),
-      ];
-}
 
 /// Centralized border definitions.
 class AppBorder {
@@ -57,15 +37,6 @@ class AppBorder {
       Border(bottom: BorderSide(color: color, width: width));
 }
 
-/// Backward compatibility aliases for existing codebase references.
-class Sp {
-  static const xs = AppSpacing.xs;
-  static const s = AppSpacing.sm;
-  static const m = AppSpacing.md;
-  static const l = AppSpacing.lg;
-  static const xl = AppSpacing.xl;
-  static const xxl = AppSpacing.xxl;
-}
 
 class Rd {
   static const chip = AppRadius.chip;

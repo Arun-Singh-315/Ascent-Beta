@@ -13,6 +13,7 @@ import '../../app/theme/shared_control_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/providers/database_provider.dart';
+import '../../shared/motion/ascent_motion.dart';
 import '../../shared/widgets/ascent_press_feedback.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 
@@ -41,11 +42,36 @@ class YouGroup {
   final List<YouEntry> entries;
 }
 
-/// Every destination the You tab offers, as app icons grouped like a phone
-/// home screen. It keeps every entry point the old More tab and side drawer
-/// had (CLAUDE.md (workflow)); Backup, Phone access and the tour live in Settings.
+/// Every destination the You tab offers, grouped cleanly into **Ascent Suites**.
+/// Medical tools live strictly in **Ascent Care**; food, fruits, juice and
+/// water live in **Ascent Nourish**. It keeps every entry point the old More
+/// tab and side drawer had (CLAUDE.md (workflow)); Backup, Phone access and the
+/// tour live in Settings.
 const youGroups = [
-  YouGroup('Your day', [
+  YouGroup('Ascent Care · Medical', [
+    YouEntry(
+      icon: AppIcons.medication,
+      tint: PillarTints.live,
+      title: 'Care Plan',
+      subtitle: 'Doses, plans and records',
+      route: '/medicine',
+    ),
+    YouEntry(
+      icon: AppIcons.favoriteOutline,
+      tint: PillarTints.live,
+      title: 'Health',
+      subtitle: 'Steps, sleep and vitals',
+      route: '/health',
+    ),
+  ]),
+  YouGroup('Ascent Nourish · Daily fuel', [
+    YouEntry(
+      icon: AppIcons.eco,
+      tint: PillarTints.grow,
+      title: 'Nourish',
+      subtitle: 'Fruits, juice and healthy habits',
+      route: '/nourish',
+    ),
     YouEntry(
       icon: AppIcons.waterDrop,
       tint: PillarTints.water,
@@ -53,29 +79,8 @@ const youGroups = [
       subtitle: 'Daily goal and quick logs',
       route: '/hydration',
     ),
-    YouEntry(
-      icon: AppIcons.medication,
-      tint: PillarTints.live,
-      title: 'Medicines',
-      subtitle: 'Doses, care plans and reports',
-      route: '/medicine',
-    ),
-    YouEntry(
-      icon: AppIcons.accountBalanceWallet,
-      tint: PillarTints.money,
-      title: 'Money',
-      subtitle: 'Spending, bills and budgets',
-      route: '/money',
-    ),
-    YouEntry(
-      icon: AppIcons.timer,
-      tint: PillarTints.plan,
-      title: 'Focus',
-      subtitle: 'Focus sessions',
-      route: '/focus',
-    ),
   ]),
-  YouGroup('Plan and grow', [
+  YouGroup('Ascent Day & Mind', [
     YouEntry(
       icon: AppIcons.psychology,
       tint: PillarTints.assistant,
@@ -98,41 +103,34 @@ const youGroups = [
       route: '/promises',
     ),
     YouEntry(
-      icon: AppIcons.luggage,
-      tint: PillarTints.plan,
-      title: 'Travel',
-      subtitle: 'Trips, places, bills and photos',
-      route: '/travel',
-    ),
-    YouEntry(
       icon: AppIcons.menuBook,
       tint: PillarTints.grow,
       title: 'Library',
-      subtitle: 'Notes, PDFs and Word files, with progress',
+      subtitle: 'Notes, PDFs and Word files',
       route: '/library',
     ),
   ]),
-  YouGroup('Insights and vault', [
+  YouGroup('Ascent Focus, Money & Vault', [
     YouEntry(
-      icon: AppIcons.insights,
+      icon: AppIcons.timer,
       tint: PillarTints.plan,
-      title: 'Your week',
-      subtitle: 'This week next to the last one',
-      route: '/week',
+      title: 'Focus',
+      subtitle: 'Timed focus sessions',
+      route: '/focus',
     ),
     YouEntry(
-      icon: AppIcons.favoriteOutline,
-      tint: PillarTints.live,
-      title: 'Health',
-      subtitle: 'Steps and sleep in, water out',
-      route: '/health',
+      icon: AppIcons.accountBalanceWallet,
+      tint: PillarTints.money,
+      title: 'Money',
+      subtitle: 'Spending, bills and budgets',
+      route: '/money',
     ),
     YouEntry(
-      icon: AppIcons.history,
-      tint: PillarTints.neutral,
-      title: 'History',
-      subtitle: 'Search everything you did',
-      route: '/history',
+      icon: AppIcons.luggage,
+      tint: PillarTints.plan,
+      title: 'Travel',
+      subtitle: 'Trips, bookings and splits',
+      route: '/travel',
     ),
     YouEntry(
       icon: AppIcons.shield,
@@ -140,6 +138,20 @@ const youGroups = [
       title: 'Vault',
       subtitle: 'Cards, IDs and secure notes',
       route: '/vault',
+    ),
+    YouEntry(
+      icon: AppIcons.insights,
+      tint: PillarTints.plan,
+      title: 'Your week',
+      subtitle: 'This week next to last',
+      route: '/week',
+    ),
+    YouEntry(
+      icon: AppIcons.history,
+      tint: PillarTints.neutral,
+      title: 'History',
+      subtitle: 'Search everything you did',
+      route: '/history',
     ),
   ]),
 ];
@@ -212,7 +224,7 @@ class YouScreen extends ConsumerWidget {
           AppSpace.s16,
           AppSpace.s8,
           AppSpace.s16,
-          AppSpace.s24 + bottom,
+          96 + bottom,
         ),
         children: [
           _Group(
@@ -230,13 +242,111 @@ class YouScreen extends ConsumerWidget {
             ],
           ),
           for (final group in youGroups) ...[
-            const SizedBox(height: AppSpace.s28),
+            const SizedBox(height: AppSpace.s24),
             _GroupHeader(group.title),
-            _AppGrid(entries: group.entries),
+            if (group.entries.length == 2)
+              _SuitePairCard(entries: group.entries)
+            else
+              _AppGrid(entries: group.entries),
           ],
           const SizedBox(height: AppSpace.s28),
           _Group(children: [for (final e in youTools) _Row(entry: e)]),
         ],
+      ),
+    );
+  }
+}
+
+/// Clean side-by-side suite card for 2-item flagship suites (**Ascent Care**,
+/// **Ascent Nourish**) so there is zero empty whitespace. Stacks automatically
+/// on narrow screens or large text scales (`> 1.35×`).
+class _SuitePairCard extends StatelessWidget {
+  const _SuitePairCard({required this.entries});
+  final List<YouEntry> entries;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final stack =
+          c.maxWidth < 300 || MediaQuery.textScalerOf(context).scale(1) > 1.35;
+      if (stack) {
+        return _Group(children: [for (final e in entries) _Row(entry: e)]);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < entries.length; i++) ...[
+            if (i > 0) const SizedBox(width: AppSpace.s10),
+            Expanded(child: _SuiteMiniTile(entry: entries[i])),
+          ],
+        ],
+      );
+    },
+  );
+}
+
+class _SuiteMiniTile extends StatelessWidget {
+  const _SuiteMiniTile({required this.entry});
+  final YouEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final c = PillarTints.adapt(entry.tint, dark: dark);
+    return AscentTonalCard(
+      key: ValueKey('you_row_${entry.route}'),
+      padding: EdgeInsets.zero,
+      radius: 20,
+      onTap: () {
+        AscentHaptics.selectionClick();
+        context.open(entry.route);
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.s14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: c.withValues(alpha: dark ? .2 : .14),
+                    borderRadius: AppGeometry.roundedr12,
+                  ),
+                  child: Icon(entry.icon, size: 22, color: c),
+                ),
+                const Spacer(),
+                Icon(AppIcons.chevronRight, size: 18, color: g.inkMuted),
+              ],
+            ),
+            const SizedBox(height: AppSpace.s10),
+            Text(
+              entry.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.listRowTitle.copyWith(
+                color: g.ink,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (entry.subtitle != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                entry.subtitle!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.caption.copyWith(
+                  color: g.inkMuted,
+                  height: 1.25,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -250,33 +360,28 @@ class _AppGrid extends StatelessWidget {
   final List<YouEntry> entries;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: AppGeometry.roundedr20,
-    child: ColoredBox(
-      color: Theme.of(context).colorScheme.surface,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s8,
-          vertical: AppSpace.s12,
-        ),
-        child: LayoutBuilder(
-          builder: (context, c) {
-            final scale = MediaQuery.textScalerOf(context).scale(1);
-            final cols = c.maxWidth < 300 || scale > 1.3 ? 3 : 4;
-            final w = c.maxWidth / cols;
-            return Wrap(
-              runSpacing: AppSpace.s12,
-              children: [
-                for (final e in entries)
-                  SizedBox(
-                    width: w,
-                    child: _AppIcon(entry: e),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
+  Widget build(BuildContext context) => AscentTonalCard(
+    radius: 20,
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpace.s8,
+      vertical: AppSpace.s12,
+    ),
+    child: LayoutBuilder(
+      builder: (context, c) {
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final cols = c.maxWidth < 300 || scale > 1.3 ? 3 : 4;
+        final w = c.maxWidth / cols;
+        return Wrap(
+          runSpacing: AppSpace.s12,
+          children: [
+            for (final e in entries)
+              SizedBox(
+                width: w,
+                child: _AppIcon(entry: e),
+              ),
+          ],
+        );
+      },
     ),
   );
 }

@@ -139,11 +139,29 @@ class WaterAlertSync {
   final NotificationService service;
   final DateTime Function()? clock;
 
-  static const base = 840000, maxSlots = 40;
+  static const base = 840000, maxSlots = 16;
   static const _source = 'water';
+  static bool _running = false;
+  static bool _queued = false;
 
-  /// One batch: unchanged alerts are left alone.
-  Future<List<DateTime>> sync() => service.batch(_sync);
+  /// One batch: unchanged alerts are left alone. Single-flight coalesces
+  /// rapid `+250 ml` taps so AlarmManager isn't hammered.
+  Future<List<DateTime>> sync() async {
+    if (_running) {
+      _queued = true;
+      return const [];
+    }
+    _running = true;
+    try {
+      return await service.batch(_sync);
+    } finally {
+      _running = false;
+      if (_queued) {
+        _queued = false;
+        await sync();
+      }
+    }
+  }
 
   Future<List<DateTime>> _sync() async {
     final now = clock?.call() ?? DateTime.now();

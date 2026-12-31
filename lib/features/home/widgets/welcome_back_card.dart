@@ -32,10 +32,11 @@ String? welcomeBackLine({
   required int things,
   required int doses,
 }) {
-  final waiting = things + doses;
-  if (waiting == 0) return null;
+  // Keep Welcome Back focused on tasks/plans; medicine history lives quietly
+  // inside Medicine without spamming missed-dose counts across Home.
+  if (things == 0) return null;
   final away = days == 1 ? '1 day away' : '$days days away';
-  return '$away · $waiting ${waiting == 1 ? 'thing' : 'things'} waiting';
+  return '$away · $things ${things == 1 ? 'thing' : 'things'} waiting';
 }
 
 /// After two or more days away, what was missed folds into this one card
@@ -173,15 +174,6 @@ class _WelcomeBackCardState extends ConsumerState<WelcomeBackCard> {
                           detail: '${things.length} missed',
                           onOpen: () => context.open('/things'),
                         ),
-                      if (doses > 0)
-                        _KindRow(
-                          key: const ValueKey('home_welcome_back_doses'),
-                          title: 'Medicine',
-                          detail:
-                              '$doses ${doses == 1 ? 'dose' : 'doses'} not marked',
-                          urgent: true,
-                          onOpen: () => context.open('/medicine'),
-                        ),
                       const SizedBox(height: AppSpace.s12),
                       Text(
                         'What would you like to do?',
@@ -255,13 +247,11 @@ class _KindRow extends StatelessWidget {
     required this.title,
     required this.detail,
     required this.onOpen,
-    this.urgent = false,
   });
 
   final String title;
   final String detail;
   final VoidCallback onOpen;
-  final bool urgent;
 
   @override
   Widget build(BuildContext context) {
@@ -287,7 +277,7 @@ class _KindRow extends StatelessWidget {
               Text(
                 detail,
                 style: AscentTextStyles.meta.copyWith(
-                  color: urgent ? t.warning : t.labelSecondary,
+                  color: t.labelSecondary,
                 ),
               ),
               const SizedBox(width: AppSpace.s4),

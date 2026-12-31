@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -15,7 +16,9 @@ import '../../core/medicine/refill.dart';
 import '../../core/occurrences/occurrence.dart' as occ;
 import '../../core/providers/database_provider.dart';
 import '../../shared/icons/app_icons.dart';
+import '../buddy/buddy_pulse_card.dart' show buddyPulseProvider;
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
@@ -28,6 +31,7 @@ import '../../shared/widgets/skeleton_shimmer.dart';
 import '../../shared/widgets/undo_snackbar.dart';
 import 'care_forms.dart';
 import 'medicine_form_screen.dart';
+import 'medicine_today.dart';
 import 'medicine_summary_screen.dart';
 
 Future<void> openMedicine(BuildContext context, int id) => Navigator.of(
@@ -237,6 +241,13 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
                 icon: AppIcons.add,
                 onPressed: () => setCount(add: true),
               ),
+              AscentButton.ghost(
+                key: ValueKey('medicine_log_cost_${medicine.id}'),
+                label: 'Log cost',
+                icon: AppIcons.accountBalanceWallet,
+                compact: true,
+                onPressed: () => context.push('/money'),
+              ),
               if (info.low)
                 AscentButton.tonal(
                   key: ValueKey('medicine_refill_${medicine.id}'),
@@ -445,26 +456,83 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
     );
   }
 
+  Future<void> _editPastDose(MedicineLog l) async {
+    final st = resolveDoseStatus(l, DateTime.now());
+    final choice = await showAscentActionMenu<String>(
+      context: context,
+      title:
+          '${DateFormat('EEE d MMM').format(DateTime.parse(l.dateStr))}, ${MedicineService.formatTimeSlot(l.timeSlot).toLowerCase()}',
+      actions: [
+        if (st != DoseStatus.taken)
+          const AscentAction('taken', 'Mark as taken', AppIcons.check),
+        if (st != DoseStatus.missed &&
+            st != DoseStatus.upcoming &&
+            st != DoseStatus.due)
+          const AscentAction('missed', 'Mark as missed', AppIcons.undo),
+        if (st != DoseStatus.skipped)
+          const AscentAction('skipped', 'Mark as skipped', AppIcons.skipNext),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    final service = ref.read(medicineServiceProvider);
+    if (choice == 'taken') {
+      await service.toggleDose(l.id, true);
+    } else if (choice == 'missed') {
+      await service.toggleDose(l.id, false);
+    } else if (choice == 'skipped') {
+      await service.skipDose(l.id, reason: 'Skipped by user');
+    }
+    ref.invalidate(buddyPulseProvider);
+    if (mounted) {
+      AscentSnackBar.show(context, message: 'Dose status updated.');
+    }
+  }
+
   Widget _dose(MedicineLog l) {
     final t = context.tokens;
-    final said = l.skipReason != null
+    final st = resolveDoseStatus(l, DateTime.now());
+    final isMissed = st == DoseStatus.missed;
+    final isTaken = st == DoseStatus.taken;
+    final isSkipped = st == DoseStatus.skipped;
+    final isDue = st == DoseStatus.due;
+    final said = isSkipped
         ? 'Skipped'
-        : !l.isTaken
-        ? 'Not marked'
+        : isMissed
+        ? 'Missed'
+        : isDue
+        ? 'Due now'
+        : !isTaken
+        ? 'Upcoming'
         : l.takenAt == null
         ? 'Taken'
         : 'Taken ${DateFormat('h:mm a').format(l.takenAt!).toLowerCase()}';
+    final pillColor = isMissed
+        ? t.warning
+        : isTaken
+        ? t.success
+        : isDue
+        ? t.care
+        : isSkipped
+        ? t.labelTertiary
+        : t.labelSecondary;
     return GroupedRow(
       key: ValueKey('medicine_past_${l.id}'),
+      onTap: () => _editPastDose(l),
       title:
           '${DateFormat('EEE d MMM').format(DateTime.parse(l.dateStr))}, ${MedicineService.formatTimeSlot(l.timeSlot).toLowerCase()}',
-      subtitle: l.skipReason,
-      trailing: Text(
-        said,
-        style: AscentTextStyles.meta.copyWith(
-          color: l.isTaken && l.skipReason == null
-              ? t.success
-              : t.labelSecondary,
+      subtitle: l.skipReason ?? (isMissed ? 'Tap to update status' : null),
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: pillColor.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          said,
+          style: AscentTextStyles.caption.copyWith(
+            color: pillColor,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );

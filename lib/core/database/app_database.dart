@@ -39,6 +39,7 @@ import 'tables/promise_tables.dart';
 import 'tables/travel_tables.dart';
 import 'tables/library_tables.dart';
 import 'tables/fin_engine_tables.dart';
+import 'tables/nourish_tables.dart';
 import '../utils/uuid.dart';
 import '../finance/fin_merchants.dart';
 import '../services/plan_child_protection.dart';
@@ -69,6 +70,7 @@ part 'daos/momentum_dao.dart';
 part 'daos/challenge_dao.dart';
 part 'daos/medicine_dao.dart';
 part 'daos/plan_dao.dart';
+part 'daos/nourish_dao.dart';
 
 @DriftDatabase(
   tables: [
@@ -148,6 +150,8 @@ part 'daos/plan_dao.dart';
     FinReviewTable,
     FinAuditTable,
     FinSourceTable,
+    NourishHabitTable,
+    NourishLogTable,
   ],
   daos: [
     UserProfileDao,
@@ -173,6 +177,7 @@ part 'daos/plan_dao.dart';
     ChallengeDao,
     MedicineDao,
     PlanDao,
+    NourishDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -192,7 +197,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 46;
+  int get schemaVersion => 47;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -589,6 +594,11 @@ class AppDatabase extends _$AppDatabase {
         await addColumnSafely(tripExpenseTable, tripExpenseTable.detail);
         await addColumnSafely(tripExpenseTable, tripExpenseTable.moneyId);
         await addColumnSafely(tripPersonTable, tripPersonTable.upi);
+      }
+      if (from < 47) {
+        // Ascent Nourish: healthy food, fruit, juice & drink habits and logs.
+        await createTableSafely(nourishHabitTable);
+        await createTableSafely(nourishLogTable);
       }
       // Last, once every table it names exists.
       if (from < 45) await _createLookupIndexes();

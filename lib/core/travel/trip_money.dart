@@ -102,9 +102,10 @@ final _d = DateFormat('d MMM');
 String? _dates(TripView t) {
   final a = t.trip.startDay, b = t.trip.endDay;
   if (a == null) return null;
-  return b == null || a == b
-      ? _d.format(a)
-      : '${_d.format(a)} to ${_d.format(b)}';
+  final sameDay =
+      b == null ||
+      (a.year == b.year && a.month == b.month && a.day == b.day);
+  return sameDay ? _d.format(a) : '${_d.format(a)} to ${_d.format(b)}';
 }
 
 /// The bill as a message one friend gets. [whole] adds every expense of the
@@ -279,8 +280,10 @@ enum CostKind {
 
 /// My own cost by kind: my share, not what I paid out.
 Map<CostKind, double> ownCost(TripView t) {
+  final me = t.me;
+  if (me == null) return const {};
   final out = <CostKind, double>{};
-  for (final l in personBill(t, t.me!.id).lines) {
+  for (final l in personBill(t, me.id).lines) {
     final k = CostKind.of(l.bill.category);
     out[k] = (out[k] ?? 0) + l.part;
   }

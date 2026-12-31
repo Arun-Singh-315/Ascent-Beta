@@ -46803,6 +46803,1505 @@ class FinSourceTableCompanion extends UpdateCompanion<FinSourceState> {
   }
 }
 
+class $NourishHabitTableTable extends NourishHabitTable
+    with TableInfo<$NourishHabitTableTable, NourishHabit> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NourishHabitTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _uuidMeta = const VerificationMeta('uuid');
+  @override
+  late final GeneratedColumn<String> uuid = GeneratedColumn<String>(
+    'uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 120,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('fruit'),
+  );
+  static const VerificationMeta _servingNoteMeta = const VerificationMeta(
+    'servingNote',
+  );
+  @override
+  late final GeneratedColumn<String> servingNote = GeneratedColumn<String>(
+    'serving_note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _timeSlotMeta = const VerificationMeta(
+    'timeSlot',
+  );
+  @override
+  late final GeneratedColumn<String> timeSlot = GeneratedColumn<String>(
+    'time_slot',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('11:00'),
+  );
+  static const VerificationMeta _fluidMlMeta = const VerificationMeta(
+    'fluidMl',
+  );
+  @override
+  late final GeneratedColumn<int> fluidMl = GeneratedColumn<int>(
+    'fluid_ml',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _daysOfWeekMeta = const VerificationMeta(
+    'daysOfWeek',
+  );
+  @override
+  late final GeneratedColumn<String> daysOfWeek = GeneratedColumn<String>(
+    'days_of_week',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('1,2,3,4,5,6,7'),
+  );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    uuid,
+    title,
+    category,
+    servingNote,
+    timeSlot,
+    fluidMl,
+    daysOfWeek,
+    isActive,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'nourish_habits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NourishHabit> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('uuid')) {
+      context.handle(
+        _uuidMeta,
+        uuid.isAcceptableOrUnknown(data['uuid']!, _uuidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_uuidMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('serving_note')) {
+      context.handle(
+        _servingNoteMeta,
+        servingNote.isAcceptableOrUnknown(
+          data['serving_note']!,
+          _servingNoteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('time_slot')) {
+      context.handle(
+        _timeSlotMeta,
+        timeSlot.isAcceptableOrUnknown(data['time_slot']!, _timeSlotMeta),
+      );
+    }
+    if (data.containsKey('fluid_ml')) {
+      context.handle(
+        _fluidMlMeta,
+        fluidMl.isAcceptableOrUnknown(data['fluid_ml']!, _fluidMlMeta),
+      );
+    }
+    if (data.containsKey('days_of_week')) {
+      context.handle(
+        _daysOfWeekMeta,
+        daysOfWeek.isAcceptableOrUnknown(
+          data['days_of_week']!,
+          _daysOfWeekMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NourishHabit map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NourishHabit(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      uuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uuid'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      servingNote: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}serving_note'],
+      )!,
+      timeSlot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time_slot'],
+      )!,
+      fluidMl: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fluid_ml'],
+      ),
+      daysOfWeek: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}days_of_week'],
+      )!,
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $NourishHabitTableTable createAlias(String alias) {
+    return $NourishHabitTableTable(attachedDatabase, alias);
+  }
+}
+
+class NourishHabit extends DataClass implements Insertable<NourishHabit> {
+  final int id;
+  final String uuid;
+  final String title;
+
+  /// One of: fruit, juice, nuts, meal, drink, greens.
+  final String category;
+
+  /// Serving / timing hint (e.g. "1 bowl seasonal", "No sugar").
+  final String servingNote;
+
+  /// Scheduled time "HH:mm" (e.g. "07:30", "11:00", "16:30").
+  final String timeSlot;
+
+  /// Optional fluid contribution in mL (for juice, warm water, herbal tea,
+  /// coconut water) that can automatically log into Water with cascade Undo.
+  final int? fluidMl;
+
+  /// Days active as comma-separated weekday numbers "1,2,3,4,5,6,7"
+  /// (DateTime.monday = 1 .. DateTime.sunday = 7).
+  final String daysOfWeek;
+  final bool isActive;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const NourishHabit({
+    required this.id,
+    required this.uuid,
+    required this.title,
+    required this.category,
+    required this.servingNote,
+    required this.timeSlot,
+    this.fluidMl,
+    required this.daysOfWeek,
+    required this.isActive,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['uuid'] = Variable<String>(uuid);
+    map['title'] = Variable<String>(title);
+    map['category'] = Variable<String>(category);
+    map['serving_note'] = Variable<String>(servingNote);
+    map['time_slot'] = Variable<String>(timeSlot);
+    if (!nullToAbsent || fluidMl != null) {
+      map['fluid_ml'] = Variable<int>(fluidMl);
+    }
+    map['days_of_week'] = Variable<String>(daysOfWeek);
+    map['is_active'] = Variable<bool>(isActive);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  NourishHabitTableCompanion toCompanion(bool nullToAbsent) {
+    return NourishHabitTableCompanion(
+      id: Value(id),
+      uuid: Value(uuid),
+      title: Value(title),
+      category: Value(category),
+      servingNote: Value(servingNote),
+      timeSlot: Value(timeSlot),
+      fluidMl: fluidMl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fluidMl),
+      daysOfWeek: Value(daysOfWeek),
+      isActive: Value(isActive),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory NourishHabit.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NourishHabit(
+      id: serializer.fromJson<int>(json['id']),
+      uuid: serializer.fromJson<String>(json['uuid']),
+      title: serializer.fromJson<String>(json['title']),
+      category: serializer.fromJson<String>(json['category']),
+      servingNote: serializer.fromJson<String>(json['servingNote']),
+      timeSlot: serializer.fromJson<String>(json['timeSlot']),
+      fluidMl: serializer.fromJson<int?>(json['fluidMl']),
+      daysOfWeek: serializer.fromJson<String>(json['daysOfWeek']),
+      isActive: serializer.fromJson<bool>(json['isActive']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'uuid': serializer.toJson<String>(uuid),
+      'title': serializer.toJson<String>(title),
+      'category': serializer.toJson<String>(category),
+      'servingNote': serializer.toJson<String>(servingNote),
+      'timeSlot': serializer.toJson<String>(timeSlot),
+      'fluidMl': serializer.toJson<int?>(fluidMl),
+      'daysOfWeek': serializer.toJson<String>(daysOfWeek),
+      'isActive': serializer.toJson<bool>(isActive),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  NourishHabit copyWith({
+    int? id,
+    String? uuid,
+    String? title,
+    String? category,
+    String? servingNote,
+    String? timeSlot,
+    Value<int?> fluidMl = const Value.absent(),
+    String? daysOfWeek,
+    bool? isActive,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => NourishHabit(
+    id: id ?? this.id,
+    uuid: uuid ?? this.uuid,
+    title: title ?? this.title,
+    category: category ?? this.category,
+    servingNote: servingNote ?? this.servingNote,
+    timeSlot: timeSlot ?? this.timeSlot,
+    fluidMl: fluidMl.present ? fluidMl.value : this.fluidMl,
+    daysOfWeek: daysOfWeek ?? this.daysOfWeek,
+    isActive: isActive ?? this.isActive,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  NourishHabit copyWithCompanion(NourishHabitTableCompanion data) {
+    return NourishHabit(
+      id: data.id.present ? data.id.value : this.id,
+      uuid: data.uuid.present ? data.uuid.value : this.uuid,
+      title: data.title.present ? data.title.value : this.title,
+      category: data.category.present ? data.category.value : this.category,
+      servingNote: data.servingNote.present
+          ? data.servingNote.value
+          : this.servingNote,
+      timeSlot: data.timeSlot.present ? data.timeSlot.value : this.timeSlot,
+      fluidMl: data.fluidMl.present ? data.fluidMl.value : this.fluidMl,
+      daysOfWeek: data.daysOfWeek.present
+          ? data.daysOfWeek.value
+          : this.daysOfWeek,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NourishHabit(')
+          ..write('id: $id, ')
+          ..write('uuid: $uuid, ')
+          ..write('title: $title, ')
+          ..write('category: $category, ')
+          ..write('servingNote: $servingNote, ')
+          ..write('timeSlot: $timeSlot, ')
+          ..write('fluidMl: $fluidMl, ')
+          ..write('daysOfWeek: $daysOfWeek, ')
+          ..write('isActive: $isActive, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    uuid,
+    title,
+    category,
+    servingNote,
+    timeSlot,
+    fluidMl,
+    daysOfWeek,
+    isActive,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NourishHabit &&
+          other.id == this.id &&
+          other.uuid == this.uuid &&
+          other.title == this.title &&
+          other.category == this.category &&
+          other.servingNote == this.servingNote &&
+          other.timeSlot == this.timeSlot &&
+          other.fluidMl == this.fluidMl &&
+          other.daysOfWeek == this.daysOfWeek &&
+          other.isActive == this.isActive &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class NourishHabitTableCompanion extends UpdateCompanion<NourishHabit> {
+  final Value<int> id;
+  final Value<String> uuid;
+  final Value<String> title;
+  final Value<String> category;
+  final Value<String> servingNote;
+  final Value<String> timeSlot;
+  final Value<int?> fluidMl;
+  final Value<String> daysOfWeek;
+  final Value<bool> isActive;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  const NourishHabitTableCompanion({
+    this.id = const Value.absent(),
+    this.uuid = const Value.absent(),
+    this.title = const Value.absent(),
+    this.category = const Value.absent(),
+    this.servingNote = const Value.absent(),
+    this.timeSlot = const Value.absent(),
+    this.fluidMl = const Value.absent(),
+    this.daysOfWeek = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+  });
+  NourishHabitTableCompanion.insert({
+    this.id = const Value.absent(),
+    required String uuid,
+    required String title,
+    this.category = const Value.absent(),
+    this.servingNote = const Value.absent(),
+    this.timeSlot = const Value.absent(),
+    this.fluidMl = const Value.absent(),
+    this.daysOfWeek = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+  }) : uuid = Value(uuid),
+       title = Value(title);
+  static Insertable<NourishHabit> custom({
+    Expression<int>? id,
+    Expression<String>? uuid,
+    Expression<String>? title,
+    Expression<String>? category,
+    Expression<String>? servingNote,
+    Expression<String>? timeSlot,
+    Expression<int>? fluidMl,
+    Expression<String>? daysOfWeek,
+    Expression<bool>? isActive,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (uuid != null) 'uuid': uuid,
+      if (title != null) 'title': title,
+      if (category != null) 'category': category,
+      if (servingNote != null) 'serving_note': servingNote,
+      if (timeSlot != null) 'time_slot': timeSlot,
+      if (fluidMl != null) 'fluid_ml': fluidMl,
+      if (daysOfWeek != null) 'days_of_week': daysOfWeek,
+      if (isActive != null) 'is_active': isActive,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+    });
+  }
+
+  NourishHabitTableCompanion copyWith({
+    Value<int>? id,
+    Value<String>? uuid,
+    Value<String>? title,
+    Value<String>? category,
+    Value<String>? servingNote,
+    Value<String>? timeSlot,
+    Value<int?>? fluidMl,
+    Value<String>? daysOfWeek,
+    Value<bool>? isActive,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+  }) {
+    return NourishHabitTableCompanion(
+      id: id ?? this.id,
+      uuid: uuid ?? this.uuid,
+      title: title ?? this.title,
+      category: category ?? this.category,
+      servingNote: servingNote ?? this.servingNote,
+      timeSlot: timeSlot ?? this.timeSlot,
+      fluidMl: fluidMl ?? this.fluidMl,
+      daysOfWeek: daysOfWeek ?? this.daysOfWeek,
+      isActive: isActive ?? this.isActive,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (uuid.present) {
+      map['uuid'] = Variable<String>(uuid.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (servingNote.present) {
+      map['serving_note'] = Variable<String>(servingNote.value);
+    }
+    if (timeSlot.present) {
+      map['time_slot'] = Variable<String>(timeSlot.value);
+    }
+    if (fluidMl.present) {
+      map['fluid_ml'] = Variable<int>(fluidMl.value);
+    }
+    if (daysOfWeek.present) {
+      map['days_of_week'] = Variable<String>(daysOfWeek.value);
+    }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NourishHabitTableCompanion(')
+          ..write('id: $id, ')
+          ..write('uuid: $uuid, ')
+          ..write('title: $title, ')
+          ..write('category: $category, ')
+          ..write('servingNote: $servingNote, ')
+          ..write('timeSlot: $timeSlot, ')
+          ..write('fluidMl: $fluidMl, ')
+          ..write('daysOfWeek: $daysOfWeek, ')
+          ..write('isActive: $isActive, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NourishLogTableTable extends NourishLogTable
+    with TableInfo<$NourishLogTableTable, NourishLog> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NourishLogTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _uuidMeta = const VerificationMeta('uuid');
+  @override
+  late final GeneratedColumn<String> uuid = GeneratedColumn<String>(
+    'uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _habitIdMeta = const VerificationMeta(
+    'habitId',
+  );
+  @override
+  late final GeneratedColumn<int> habitId = GeneratedColumn<int>(
+    'habit_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES nourish_habits (id)',
+    ),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 120,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('fruit'),
+  );
+  static const VerificationMeta _dateStrMeta = const VerificationMeta(
+    'dateStr',
+  );
+  @override
+  late final GeneratedColumn<String> dateStr = GeneratedColumn<String>(
+    'date_str',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('done'),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _fluidMlMeta = const VerificationMeta(
+    'fluidMl',
+  );
+  @override
+  late final GeneratedColumn<int> fluidMl = GeneratedColumn<int>(
+    'fluid_ml',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _linkedWaterLogIdMeta = const VerificationMeta(
+    'linkedWaterLogId',
+  );
+  @override
+  late final GeneratedColumn<int> linkedWaterLogId = GeneratedColumn<int>(
+    'linked_water_log_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _loggedAtMeta = const VerificationMeta(
+    'loggedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> loggedAt = GeneratedColumn<DateTime>(
+    'logged_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    uuid,
+    habitId,
+    title,
+    category,
+    dateStr,
+    status,
+    note,
+    fluidMl,
+    linkedWaterLogId,
+    loggedAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'nourish_logs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NourishLog> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('uuid')) {
+      context.handle(
+        _uuidMeta,
+        uuid.isAcceptableOrUnknown(data['uuid']!, _uuidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_uuidMeta);
+    }
+    if (data.containsKey('habit_id')) {
+      context.handle(
+        _habitIdMeta,
+        habitId.isAcceptableOrUnknown(data['habit_id']!, _habitIdMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('date_str')) {
+      context.handle(
+        _dateStrMeta,
+        dateStr.isAcceptableOrUnknown(data['date_str']!, _dateStrMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateStrMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('fluid_ml')) {
+      context.handle(
+        _fluidMlMeta,
+        fluidMl.isAcceptableOrUnknown(data['fluid_ml']!, _fluidMlMeta),
+      );
+    }
+    if (data.containsKey('linked_water_log_id')) {
+      context.handle(
+        _linkedWaterLogIdMeta,
+        linkedWaterLogId.isAcceptableOrUnknown(
+          data['linked_water_log_id']!,
+          _linkedWaterLogIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('logged_at')) {
+      context.handle(
+        _loggedAtMeta,
+        loggedAt.isAcceptableOrUnknown(data['logged_at']!, _loggedAtMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NourishLog map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NourishLog(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      uuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uuid'],
+      )!,
+      habitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}habit_id'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      dateStr: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date_str'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      fluidMl: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fluid_ml'],
+      ),
+      linkedWaterLogId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}linked_water_log_id'],
+      ),
+      loggedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}logged_at'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $NourishLogTableTable createAlias(String alias) {
+    return $NourishLogTableTable(attachedDatabase, alias);
+  }
+}
+
+class NourishLog extends DataClass implements Insertable<NourishLog> {
+  final int id;
+  final String uuid;
+  final int? habitId;
+  final String title;
+  final String category;
+
+  /// Local calendar day "YYYY-MM-DD".
+  final String dateStr;
+
+  /// "done" or "skipped".
+  final String status;
+  final String note;
+  final int? fluidMl;
+  final int? linkedWaterLogId;
+  final DateTime loggedAt;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const NourishLog({
+    required this.id,
+    required this.uuid,
+    this.habitId,
+    required this.title,
+    required this.category,
+    required this.dateStr,
+    required this.status,
+    required this.note,
+    this.fluidMl,
+    this.linkedWaterLogId,
+    required this.loggedAt,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['uuid'] = Variable<String>(uuid);
+    if (!nullToAbsent || habitId != null) {
+      map['habit_id'] = Variable<int>(habitId);
+    }
+    map['title'] = Variable<String>(title);
+    map['category'] = Variable<String>(category);
+    map['date_str'] = Variable<String>(dateStr);
+    map['status'] = Variable<String>(status);
+    map['note'] = Variable<String>(note);
+    if (!nullToAbsent || fluidMl != null) {
+      map['fluid_ml'] = Variable<int>(fluidMl);
+    }
+    if (!nullToAbsent || linkedWaterLogId != null) {
+      map['linked_water_log_id'] = Variable<int>(linkedWaterLogId);
+    }
+    map['logged_at'] = Variable<DateTime>(loggedAt);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  NourishLogTableCompanion toCompanion(bool nullToAbsent) {
+    return NourishLogTableCompanion(
+      id: Value(id),
+      uuid: Value(uuid),
+      habitId: habitId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(habitId),
+      title: Value(title),
+      category: Value(category),
+      dateStr: Value(dateStr),
+      status: Value(status),
+      note: Value(note),
+      fluidMl: fluidMl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fluidMl),
+      linkedWaterLogId: linkedWaterLogId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(linkedWaterLogId),
+      loggedAt: Value(loggedAt),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory NourishLog.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NourishLog(
+      id: serializer.fromJson<int>(json['id']),
+      uuid: serializer.fromJson<String>(json['uuid']),
+      habitId: serializer.fromJson<int?>(json['habitId']),
+      title: serializer.fromJson<String>(json['title']),
+      category: serializer.fromJson<String>(json['category']),
+      dateStr: serializer.fromJson<String>(json['dateStr']),
+      status: serializer.fromJson<String>(json['status']),
+      note: serializer.fromJson<String>(json['note']),
+      fluidMl: serializer.fromJson<int?>(json['fluidMl']),
+      linkedWaterLogId: serializer.fromJson<int?>(json['linkedWaterLogId']),
+      loggedAt: serializer.fromJson<DateTime>(json['loggedAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'uuid': serializer.toJson<String>(uuid),
+      'habitId': serializer.toJson<int?>(habitId),
+      'title': serializer.toJson<String>(title),
+      'category': serializer.toJson<String>(category),
+      'dateStr': serializer.toJson<String>(dateStr),
+      'status': serializer.toJson<String>(status),
+      'note': serializer.toJson<String>(note),
+      'fluidMl': serializer.toJson<int?>(fluidMl),
+      'linkedWaterLogId': serializer.toJson<int?>(linkedWaterLogId),
+      'loggedAt': serializer.toJson<DateTime>(loggedAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  NourishLog copyWith({
+    int? id,
+    String? uuid,
+    Value<int?> habitId = const Value.absent(),
+    String? title,
+    String? category,
+    String? dateStr,
+    String? status,
+    String? note,
+    Value<int?> fluidMl = const Value.absent(),
+    Value<int?> linkedWaterLogId = const Value.absent(),
+    DateTime? loggedAt,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => NourishLog(
+    id: id ?? this.id,
+    uuid: uuid ?? this.uuid,
+    habitId: habitId.present ? habitId.value : this.habitId,
+    title: title ?? this.title,
+    category: category ?? this.category,
+    dateStr: dateStr ?? this.dateStr,
+    status: status ?? this.status,
+    note: note ?? this.note,
+    fluidMl: fluidMl.present ? fluidMl.value : this.fluidMl,
+    linkedWaterLogId: linkedWaterLogId.present
+        ? linkedWaterLogId.value
+        : this.linkedWaterLogId,
+    loggedAt: loggedAt ?? this.loggedAt,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  NourishLog copyWithCompanion(NourishLogTableCompanion data) {
+    return NourishLog(
+      id: data.id.present ? data.id.value : this.id,
+      uuid: data.uuid.present ? data.uuid.value : this.uuid,
+      habitId: data.habitId.present ? data.habitId.value : this.habitId,
+      title: data.title.present ? data.title.value : this.title,
+      category: data.category.present ? data.category.value : this.category,
+      dateStr: data.dateStr.present ? data.dateStr.value : this.dateStr,
+      status: data.status.present ? data.status.value : this.status,
+      note: data.note.present ? data.note.value : this.note,
+      fluidMl: data.fluidMl.present ? data.fluidMl.value : this.fluidMl,
+      linkedWaterLogId: data.linkedWaterLogId.present
+          ? data.linkedWaterLogId.value
+          : this.linkedWaterLogId,
+      loggedAt: data.loggedAt.present ? data.loggedAt.value : this.loggedAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NourishLog(')
+          ..write('id: $id, ')
+          ..write('uuid: $uuid, ')
+          ..write('habitId: $habitId, ')
+          ..write('title: $title, ')
+          ..write('category: $category, ')
+          ..write('dateStr: $dateStr, ')
+          ..write('status: $status, ')
+          ..write('note: $note, ')
+          ..write('fluidMl: $fluidMl, ')
+          ..write('linkedWaterLogId: $linkedWaterLogId, ')
+          ..write('loggedAt: $loggedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    uuid,
+    habitId,
+    title,
+    category,
+    dateStr,
+    status,
+    note,
+    fluidMl,
+    linkedWaterLogId,
+    loggedAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NourishLog &&
+          other.id == this.id &&
+          other.uuid == this.uuid &&
+          other.habitId == this.habitId &&
+          other.title == this.title &&
+          other.category == this.category &&
+          other.dateStr == this.dateStr &&
+          other.status == this.status &&
+          other.note == this.note &&
+          other.fluidMl == this.fluidMl &&
+          other.linkedWaterLogId == this.linkedWaterLogId &&
+          other.loggedAt == this.loggedAt &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class NourishLogTableCompanion extends UpdateCompanion<NourishLog> {
+  final Value<int> id;
+  final Value<String> uuid;
+  final Value<int?> habitId;
+  final Value<String> title;
+  final Value<String> category;
+  final Value<String> dateStr;
+  final Value<String> status;
+  final Value<String> note;
+  final Value<int?> fluidMl;
+  final Value<int?> linkedWaterLogId;
+  final Value<DateTime> loggedAt;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  const NourishLogTableCompanion({
+    this.id = const Value.absent(),
+    this.uuid = const Value.absent(),
+    this.habitId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.category = const Value.absent(),
+    this.dateStr = const Value.absent(),
+    this.status = const Value.absent(),
+    this.note = const Value.absent(),
+    this.fluidMl = const Value.absent(),
+    this.linkedWaterLogId = const Value.absent(),
+    this.loggedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+  });
+  NourishLogTableCompanion.insert({
+    this.id = const Value.absent(),
+    required String uuid,
+    this.habitId = const Value.absent(),
+    required String title,
+    this.category = const Value.absent(),
+    required String dateStr,
+    this.status = const Value.absent(),
+    this.note = const Value.absent(),
+    this.fluidMl = const Value.absent(),
+    this.linkedWaterLogId = const Value.absent(),
+    this.loggedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+  }) : uuid = Value(uuid),
+       title = Value(title),
+       dateStr = Value(dateStr);
+  static Insertable<NourishLog> custom({
+    Expression<int>? id,
+    Expression<String>? uuid,
+    Expression<int>? habitId,
+    Expression<String>? title,
+    Expression<String>? category,
+    Expression<String>? dateStr,
+    Expression<String>? status,
+    Expression<String>? note,
+    Expression<int>? fluidMl,
+    Expression<int>? linkedWaterLogId,
+    Expression<DateTime>? loggedAt,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (uuid != null) 'uuid': uuid,
+      if (habitId != null) 'habit_id': habitId,
+      if (title != null) 'title': title,
+      if (category != null) 'category': category,
+      if (dateStr != null) 'date_str': dateStr,
+      if (status != null) 'status': status,
+      if (note != null) 'note': note,
+      if (fluidMl != null) 'fluid_ml': fluidMl,
+      if (linkedWaterLogId != null) 'linked_water_log_id': linkedWaterLogId,
+      if (loggedAt != null) 'logged_at': loggedAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+    });
+  }
+
+  NourishLogTableCompanion copyWith({
+    Value<int>? id,
+    Value<String>? uuid,
+    Value<int?>? habitId,
+    Value<String>? title,
+    Value<String>? category,
+    Value<String>? dateStr,
+    Value<String>? status,
+    Value<String>? note,
+    Value<int?>? fluidMl,
+    Value<int?>? linkedWaterLogId,
+    Value<DateTime>? loggedAt,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+  }) {
+    return NourishLogTableCompanion(
+      id: id ?? this.id,
+      uuid: uuid ?? this.uuid,
+      habitId: habitId ?? this.habitId,
+      title: title ?? this.title,
+      category: category ?? this.category,
+      dateStr: dateStr ?? this.dateStr,
+      status: status ?? this.status,
+      note: note ?? this.note,
+      fluidMl: fluidMl ?? this.fluidMl,
+      linkedWaterLogId: linkedWaterLogId ?? this.linkedWaterLogId,
+      loggedAt: loggedAt ?? this.loggedAt,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (uuid.present) {
+      map['uuid'] = Variable<String>(uuid.value);
+    }
+    if (habitId.present) {
+      map['habit_id'] = Variable<int>(habitId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (dateStr.present) {
+      map['date_str'] = Variable<String>(dateStr.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (fluidMl.present) {
+      map['fluid_ml'] = Variable<int>(fluidMl.value);
+    }
+    if (linkedWaterLogId.present) {
+      map['linked_water_log_id'] = Variable<int>(linkedWaterLogId.value);
+    }
+    if (loggedAt.present) {
+      map['logged_at'] = Variable<DateTime>(loggedAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NourishLogTableCompanion(')
+          ..write('id: $id, ')
+          ..write('uuid: $uuid, ')
+          ..write('habitId: $habitId, ')
+          ..write('title: $title, ')
+          ..write('category: $category, ')
+          ..write('dateStr: $dateStr, ')
+          ..write('status: $status, ')
+          ..write('note: $note, ')
+          ..write('fluidMl: $fluidMl, ')
+          ..write('linkedWaterLogId: $linkedWaterLogId, ')
+          ..write('loggedAt: $loggedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -46949,6 +48448,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $FinReviewTableTable finReviewTable = $FinReviewTableTable(this);
   late final $FinAuditTableTable finAuditTable = $FinAuditTableTable(this);
   late final $FinSourceTableTable finSourceTable = $FinSourceTableTable(this);
+  late final $NourishHabitTableTable nourishHabitTable =
+      $NourishHabitTableTable(this);
+  late final $NourishLogTableTable nourishLogTable = $NourishLogTableTable(
+    this,
+  );
   late final UserProfileDao userProfileDao = UserProfileDao(
     this as AppDatabase,
   );
@@ -46988,6 +48492,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final ChallengeDao challengeDao = ChallengeDao(this as AppDatabase);
   late final MedicineDao medicineDao = MedicineDao(this as AppDatabase);
   late final PlanDao planDao = PlanDao(this as AppDatabase);
+  late final NourishDao nourishDao = NourishDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -47069,6 +48574,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     finReviewTable,
     finAuditTable,
     finSourceTable,
+    nourishHabitTable,
+    nourishLogTable,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -77940,6 +79447,946 @@ typedef $$FinSourceTableTableProcessedTableManager =
       FinSourceState,
       PrefetchHooks Function()
     >;
+typedef $$NourishHabitTableTableCreateCompanionBuilder =
+    NourishHabitTableCompanion Function({
+      Value<int> id,
+      required String uuid,
+      required String title,
+      Value<String> category,
+      Value<String> servingNote,
+      Value<String> timeSlot,
+      Value<int?> fluidMl,
+      Value<String> daysOfWeek,
+      Value<bool> isActive,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+    });
+typedef $$NourishHabitTableTableUpdateCompanionBuilder =
+    NourishHabitTableCompanion Function({
+      Value<int> id,
+      Value<String> uuid,
+      Value<String> title,
+      Value<String> category,
+      Value<String> servingNote,
+      Value<String> timeSlot,
+      Value<int?> fluidMl,
+      Value<String> daysOfWeek,
+      Value<bool> isActive,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+    });
+
+final class $$NourishHabitTableTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $NourishHabitTableTable, NourishHabit> {
+  $$NourishHabitTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$NourishLogTableTable, List<NourishLog>>
+  _nourishLogTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.nourishLogTable,
+    aliasName: 'nourish_habits__id__nourish_logs__habit_id',
+  );
+
+  $$NourishLogTableTableProcessedTableManager get nourishLogTableRefs {
+    final manager = $$NourishLogTableTableTableManager(
+      $_db,
+      $_db.nourishLogTable,
+    ).filter((f) => f.habitId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _nourishLogTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$NourishHabitTableTableFilterComposer
+    extends Composer<_$AppDatabase, $NourishHabitTableTable> {
+  $$NourishHabitTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get servingNote => $composableBuilder(
+    column: $table.servingNote,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get timeSlot => $composableBuilder(
+    column: $table.timeSlot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fluidMl => $composableBuilder(
+    column: $table.fluidMl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get daysOfWeek => $composableBuilder(
+    column: $table.daysOfWeek,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> nourishLogTableRefs(
+    Expression<bool> Function($$NourishLogTableTableFilterComposer f) f,
+  ) {
+    final $$NourishLogTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.nourishLogTable,
+      getReferencedColumn: (t) => t.habitId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NourishLogTableTableFilterComposer(
+            $db: $db,
+            $table: $db.nourishLogTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$NourishHabitTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $NourishHabitTableTable> {
+  $$NourishHabitTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get servingNote => $composableBuilder(
+    column: $table.servingNote,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get timeSlot => $composableBuilder(
+    column: $table.timeSlot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fluidMl => $composableBuilder(
+    column: $table.fluidMl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get daysOfWeek => $composableBuilder(
+    column: $table.daysOfWeek,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NourishHabitTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NourishHabitTableTable> {
+  $$NourishHabitTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get uuid =>
+      $composableBuilder(column: $table.uuid, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get servingNote => $composableBuilder(
+    column: $table.servingNote,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get timeSlot =>
+      $composableBuilder(column: $table.timeSlot, builder: (column) => column);
+
+  GeneratedColumn<int> get fluidMl =>
+      $composableBuilder(column: $table.fluidMl, builder: (column) => column);
+
+  GeneratedColumn<String> get daysOfWeek => $composableBuilder(
+    column: $table.daysOfWeek,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  Expression<T> nourishLogTableRefs<T extends Object>(
+    Expression<T> Function($$NourishLogTableTableAnnotationComposer a) f,
+  ) {
+    final $$NourishLogTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.nourishLogTable,
+      getReferencedColumn: (t) => t.habitId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NourishLogTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.nourishLogTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$NourishHabitTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NourishHabitTableTable,
+          NourishHabit,
+          $$NourishHabitTableTableFilterComposer,
+          $$NourishHabitTableTableOrderingComposer,
+          $$NourishHabitTableTableAnnotationComposer,
+          $$NourishHabitTableTableCreateCompanionBuilder,
+          $$NourishHabitTableTableUpdateCompanionBuilder,
+          (NourishHabit, $$NourishHabitTableTableReferences),
+          NourishHabit,
+          PrefetchHooks Function({bool nourishLogTableRefs})
+        > {
+  $$NourishHabitTableTableTableManager(
+    _$AppDatabase db,
+    $NourishHabitTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NourishHabitTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NourishHabitTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NourishHabitTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> uuid = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<String> servingNote = const Value.absent(),
+                Value<String> timeSlot = const Value.absent(),
+                Value<int?> fluidMl = const Value.absent(),
+                Value<String> daysOfWeek = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+              }) => NourishHabitTableCompanion(
+                id: id,
+                uuid: uuid,
+                title: title,
+                category: category,
+                servingNote: servingNote,
+                timeSlot: timeSlot,
+                fluidMl: fluidMl,
+                daysOfWeek: daysOfWeek,
+                isActive: isActive,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String uuid,
+                required String title,
+                Value<String> category = const Value.absent(),
+                Value<String> servingNote = const Value.absent(),
+                Value<String> timeSlot = const Value.absent(),
+                Value<int?> fluidMl = const Value.absent(),
+                Value<String> daysOfWeek = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+              }) => NourishHabitTableCompanion.insert(
+                id: id,
+                uuid: uuid,
+                title: title,
+                category: category,
+                servingNote: servingNote,
+                timeSlot: timeSlot,
+                fluidMl: fluidMl,
+                daysOfWeek: daysOfWeek,
+                isActive: isActive,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$NourishHabitTableTable, NourishHabit>(table),
+                  $$NourishHabitTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({nourishLogTableRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (nourishLogTableRefs) db.nourishLogTable,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (nourishLogTableRefs)
+                    await $_getPrefetchedData<
+                      NourishHabit,
+                      $NourishHabitTableTable,
+                      NourishLog
+                    >(
+                      currentTable: table,
+                      referencedTable: $$NourishHabitTableTableReferences
+                          ._nourishLogTableRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$NourishHabitTableTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).nourishLogTableRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.habitId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$NourishHabitTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NourishHabitTableTable,
+      NourishHabit,
+      $$NourishHabitTableTableFilterComposer,
+      $$NourishHabitTableTableOrderingComposer,
+      $$NourishHabitTableTableAnnotationComposer,
+      $$NourishHabitTableTableCreateCompanionBuilder,
+      $$NourishHabitTableTableUpdateCompanionBuilder,
+      (NourishHabit, $$NourishHabitTableTableReferences),
+      NourishHabit,
+      PrefetchHooks Function({bool nourishLogTableRefs})
+    >;
+typedef $$NourishLogTableTableCreateCompanionBuilder =
+    NourishLogTableCompanion Function({
+      Value<int> id,
+      required String uuid,
+      Value<int?> habitId,
+      required String title,
+      Value<String> category,
+      required String dateStr,
+      Value<String> status,
+      Value<String> note,
+      Value<int?> fluidMl,
+      Value<int?> linkedWaterLogId,
+      Value<DateTime> loggedAt,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+    });
+typedef $$NourishLogTableTableUpdateCompanionBuilder =
+    NourishLogTableCompanion Function({
+      Value<int> id,
+      Value<String> uuid,
+      Value<int?> habitId,
+      Value<String> title,
+      Value<String> category,
+      Value<String> dateStr,
+      Value<String> status,
+      Value<String> note,
+      Value<int?> fluidMl,
+      Value<int?> linkedWaterLogId,
+      Value<DateTime> loggedAt,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+    });
+
+final class $$NourishLogTableTableReferences
+    extends BaseReferences<_$AppDatabase, $NourishLogTableTable, NourishLog> {
+  $$NourishLogTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $NourishHabitTableTable _habitIdTable(_$AppDatabase db) => db
+      .nourishHabitTable
+      .createAlias('nourish_logs__habit_id__nourish_habits__id');
+
+  $$NourishHabitTableTableProcessedTableManager? get habitId {
+    final $_column = $_itemColumn<int>('habit_id');
+    if ($_column == null) return null;
+    final manager = $$NourishHabitTableTableTableManager(
+      $_db,
+      $_db.nourishHabitTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_habitIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$NourishLogTableTableFilterComposer
+    extends Composer<_$AppDatabase, $NourishLogTableTable> {
+  $$NourishLogTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dateStr => $composableBuilder(
+    column: $table.dateStr,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fluidMl => $composableBuilder(
+    column: $table.fluidMl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get linkedWaterLogId => $composableBuilder(
+    column: $table.linkedWaterLogId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get loggedAt => $composableBuilder(
+    column: $table.loggedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$NourishHabitTableTableFilterComposer get habitId {
+    final $$NourishHabitTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.habitId,
+      referencedTable: $db.nourishHabitTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NourishHabitTableTableFilterComposer(
+            $db: $db,
+            $table: $db.nourishHabitTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$NourishLogTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $NourishLogTableTable> {
+  $$NourishLogTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dateStr => $composableBuilder(
+    column: $table.dateStr,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fluidMl => $composableBuilder(
+    column: $table.fluidMl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get linkedWaterLogId => $composableBuilder(
+    column: $table.linkedWaterLogId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get loggedAt => $composableBuilder(
+    column: $table.loggedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$NourishHabitTableTableOrderingComposer get habitId {
+    final $$NourishHabitTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.habitId,
+      referencedTable: $db.nourishHabitTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NourishHabitTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.nourishHabitTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$NourishLogTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NourishLogTableTable> {
+  $$NourishLogTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get uuid =>
+      $composableBuilder(column: $table.uuid, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get dateStr =>
+      $composableBuilder(column: $table.dateStr, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<int> get fluidMl =>
+      $composableBuilder(column: $table.fluidMl, builder: (column) => column);
+
+  GeneratedColumn<int> get linkedWaterLogId => $composableBuilder(
+    column: $table.linkedWaterLogId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get loggedAt =>
+      $composableBuilder(column: $table.loggedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  $$NourishHabitTableTableAnnotationComposer get habitId {
+    final $$NourishHabitTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.habitId,
+          referencedTable: $db.nourishHabitTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$NourishHabitTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.nourishHabitTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$NourishLogTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NourishLogTableTable,
+          NourishLog,
+          $$NourishLogTableTableFilterComposer,
+          $$NourishLogTableTableOrderingComposer,
+          $$NourishLogTableTableAnnotationComposer,
+          $$NourishLogTableTableCreateCompanionBuilder,
+          $$NourishLogTableTableUpdateCompanionBuilder,
+          (NourishLog, $$NourishLogTableTableReferences),
+          NourishLog,
+          PrefetchHooks Function({bool habitId})
+        > {
+  $$NourishLogTableTableTableManager(
+    _$AppDatabase db,
+    $NourishLogTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NourishLogTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NourishLogTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NourishLogTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> uuid = const Value.absent(),
+                Value<int?> habitId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<String> dateStr = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<int?> fluidMl = const Value.absent(),
+                Value<int?> linkedWaterLogId = const Value.absent(),
+                Value<DateTime> loggedAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+              }) => NourishLogTableCompanion(
+                id: id,
+                uuid: uuid,
+                habitId: habitId,
+                title: title,
+                category: category,
+                dateStr: dateStr,
+                status: status,
+                note: note,
+                fluidMl: fluidMl,
+                linkedWaterLogId: linkedWaterLogId,
+                loggedAt: loggedAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String uuid,
+                Value<int?> habitId = const Value.absent(),
+                required String title,
+                Value<String> category = const Value.absent(),
+                required String dateStr,
+                Value<String> status = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<int?> fluidMl = const Value.absent(),
+                Value<int?> linkedWaterLogId = const Value.absent(),
+                Value<DateTime> loggedAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+              }) => NourishLogTableCompanion.insert(
+                id: id,
+                uuid: uuid,
+                habitId: habitId,
+                title: title,
+                category: category,
+                dateStr: dateStr,
+                status: status,
+                note: note,
+                fluidMl: fluidMl,
+                linkedWaterLogId: linkedWaterLogId,
+                loggedAt: loggedAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$NourishLogTableTable, NourishLog>(table),
+                  $$NourishLogTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({habitId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (habitId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.habitId,
+                                referencedTable:
+                                    $$NourishLogTableTableReferences
+                                        ._habitIdTable(db),
+                                referencedColumn:
+                                    $$NourishLogTableTableReferences
+                                        ._habitIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$NourishLogTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NourishLogTableTable,
+      NourishLog,
+      $$NourishLogTableTableFilterComposer,
+      $$NourishLogTableTableOrderingComposer,
+      $$NourishLogTableTableAnnotationComposer,
+      $$NourishLogTableTableCreateCompanionBuilder,
+      $$NourishLogTableTableUpdateCompanionBuilder,
+      (NourishLog, $$NourishLogTableTableReferences),
+      NourishLog,
+      PrefetchHooks Function({bool habitId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -78133,6 +80580,10 @@ class $AppDatabaseManager {
       $$FinAuditTableTableTableManager(_db, _db.finAuditTable);
   $$FinSourceTableTableTableManager get finSourceTable =>
       $$FinSourceTableTableTableManager(_db, _db.finSourceTable);
+  $$NourishHabitTableTableTableManager get nourishHabitTable =>
+      $$NourishHabitTableTableTableManager(_db, _db.nourishHabitTable);
+  $$NourishLogTableTableTableManager get nourishLogTable =>
+      $$NourishLogTableTableTableManager(_db, _db.nourishLogTable);
 }
 
 mixin _$UserProfileDaoMixin on DatabaseAccessor<AppDatabase> {
@@ -78726,4 +81177,29 @@ class PlanDaoManager {
         _db.attachedDatabase,
         _db.occurrenceAlertLinkTable,
       );
+}
+
+mixin _$NourishDaoMixin on DatabaseAccessor<AppDatabase> {
+  $NourishHabitTableTable get nourishHabitTable =>
+      attachedDatabase.nourishHabitTable;
+  $NourishLogTableTable get nourishLogTable => attachedDatabase.nourishLogTable;
+  $WaterLogTableTable get waterLogTable => attachedDatabase.waterLogTable;
+  NourishDaoManager get managers => NourishDaoManager(this);
+}
+
+class NourishDaoManager {
+  final _$NourishDaoMixin _db;
+  NourishDaoManager(this._db);
+  $$NourishHabitTableTableTableManager get nourishHabitTable =>
+      $$NourishHabitTableTableTableManager(
+        _db.attachedDatabase,
+        _db.nourishHabitTable,
+      );
+  $$NourishLogTableTableTableManager get nourishLogTable =>
+      $$NourishLogTableTableTableManager(
+        _db.attachedDatabase,
+        _db.nourishLogTable,
+      );
+  $$WaterLogTableTableTableManager get waterLogTable =>
+      $$WaterLogTableTableTableManager(_db.attachedDatabase, _db.waterLogTable);
 }

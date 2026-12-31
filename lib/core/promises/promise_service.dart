@@ -280,8 +280,16 @@ String promiseLengthLabel(int? days) => days == null ? 'Ongoing' : '$days days';
 
 /// The one write path for promises (docs/PRODUCT.md §7: single DAO path).
 class PromiseService {
-  PromiseService(this.db, {DateTime Function()? clock, this.nudger})
-    : clock = clock ?? DateTime.now;
+  /// Optional safe-label resolver so lock-screen notifications show a
+  /// promise's code word instead of its raw private text.
+  final String Function(PromiseView view)? safeTitleOf;
+
+  PromiseService(
+    this.db, {
+    DateTime Function()? clock,
+    this.nudger,
+    this.safeTitleOf,
+  }) : clock = clock ?? DateTime.now;
   final AppDatabase db;
   final DateTime Function() clock;
   final PromiseNudger? nudger;
@@ -340,9 +348,10 @@ class PromiseService {
 
   // ── Writes ─────────────────────────────────────────────────────────────
 
-  /// Makes a promise starting today. Only [title] is needed.
+  /// Makes a promise starting on [startDay] (today by default). Only [title] is needed.
   Future<String> create({
     required String title,
+    DateTime? startDay,
     int? lengthDays = 21,
     int? nudgeMinute,
     String? why,
@@ -366,7 +375,7 @@ class PromiseService {
             id: id,
             title: t,
             why: Value(_clean(why)),
-            startDay: dayOf(now),
+            startDay: dayOf(startDay ?? now),
             lengthDays: Value(lengthDays),
             nudgeMinute: Value(nudgeMinute),
             kind: Value(kind == PromiseKind.daily ? null : kind.name),
@@ -383,6 +392,7 @@ class PromiseService {
   Future<void> edit(
     String id, {
     String? title,
+    Value<DateTime> startDay = const Value.absent(),
     Value<String?> why = const Value.absent(),
     Value<int?> nudgeMinute = const Value.absent(),
     Value<int?> lengthDays = const Value.absent(),
@@ -392,6 +402,9 @@ class PromiseService {
     await (db.update(db.promiseTable)..where((p) => p.id.equals(id))).write(
       PromiseTableCompanion(
         title: title == null ? const Value.absent() : Value(_cleanTitle(title)),
+        startDay: startDay.present
+            ? Value(dayOf(startDay.value))
+            : const Value.absent(),
         why: why.present ? Value(_clean(why.value)) : const Value.absent(),
         nudgeMinute: nudgeMinute,
         lengthDays: lengthDays,
@@ -399,6 +412,99 @@ class PromiseService {
       ),
     );
     await syncNudge(id);
+  }
+
+  /// Atomically merges 2 or more promises into a single new promise:
+  /// - Copies check-in history day by day (`kept` wins over `missed`).
+  /// - Soft-deletes the old source promises and cancels their notifications.
+  Future<String> mergePromises({
+    required List<String> sourceIds,
+    required String title,
+    required DateTime startDay,
+    int? lengthDays,
+    int? nudgeMinute,
+    String? why,
+  }) async {
+    final ids = sourceIds.toSet().toList();
+    if (ids.length < 2) {
+      throw ArgumentError('Pick at least 2 promises to merge.');
+    }
+    final t = _cleanTitle(title);
+    _checkLength(lengthDays);
+    _checkNudge(nudgeMinute);
+    final now = clock();
+    final newIdVal = newId();
+
+    await db.transaction(() async {
+      final checks = await (db.select(
+        db.promiseCheckInTable,
+      )..where((c) => c.promiseId.isIn(ids) & c.deletedAt.isNull())).get();
+
+      // Deduplicate per day: 'kept' always wins over 'missed'.
+      final byDay = <DateTime, PromiseCheckInRow>{};
+      for (final c in checks) {
+        final d = dayOf(c.day);
+        final prev = byDay[d];
+        if (prev == null || (prev.result != 'kept' && c.result == 'kept')) {
+          byDay[d] = c;
+        }
+      }
+
+      await db
+          .into(db.promiseTable)
+          .insert(
+            PromiseTableCompanion.insert(
+              id: newIdVal,
+              title: t,
+              why: Value(_clean(why)),
+              startDay: dayOf(startDay),
+              lengthDays: Value(lengthDays),
+              nudgeMinute: Value(nudgeMinute),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+
+      for (final entry in byDay.entries) {
+        await db
+            .into(db.promiseCheckInTable)
+            .insert(
+              PromiseCheckInTableCompanion.insert(
+                id: newId(),
+                promiseId: newIdVal,
+                day: entry.key,
+                result: entry.value.result,
+                reason: Value(entry.value.reason),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+      }
+
+      // Soft-delete old source promises & their check-ins so nothing clashes.
+      await (db.update(
+        db.promiseTable,
+      )..where((p) => p.id.isIn(ids))).write(
+        PromiseTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+      );
+      await (db.update(
+        db.promiseCheckInTable,
+      )..where((c) => c.promiseId.isIn(ids) & c.deletedAt.isNull())).write(
+        PromiseCheckInTableCompanion(
+          updatedAt: Value(now),
+          deletedAt: Value(now),
+        ),
+      );
+    });
+
+    final n = nudger;
+    if (n != null) {
+      for (final oldId in ids) {
+        await n.cancel(nudgeId(oldId));
+      }
+    }
+    await syncNudge(newIdVal);
+    return newIdVal;
   }
 
   /// Answers [day] (today by default) with 'kept' or 'missed'. Answering
@@ -593,15 +699,13 @@ class PromiseService {
     if (length != null && _daysBetween(view.promise.startDay, next) >= length) {
       return;
     }
+    final safeTitle = safeTitleOf != null
+        ? safeTitleOf!(view)
+        : view.promise.title;
     await n.schedule(
       nudgeId(id),
-      view.promise.title,
-      switch (view.kind) {
-        PromiseKind.avoid => 'Did you stay clean today?',
-        PromiseKind.weekly => 'Fit one in today?',
-        PromiseKind.byTime => 'Time for it. On time today?',
-        PromiseKind.daily => 'Did you keep your promise today?',
-      },
+      safeTitle,
+      'Quiet night review — did you stay true today?',
       next,
       promiseId: id,
     );

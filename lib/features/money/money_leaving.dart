@@ -3,25 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../app/theme/ascent_tokens.dart';
-import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
 import '../../core/finance/fin_merchants.dart';
 import '../../core/finance/fin_providers.dart';
 import '../../core/finance/fin_types.dart';
-import '../../core/notifications/reminder_alert_sync.dart';
+import '../../core/finance/scheduled_payment.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/radar/radar_parser.dart';
-import '../../core/reminders/reminder_repeat.dart';
-import '../../core/services/haptics.dart';
-import '../../shared/icons/app_icons.dart';
-import '../../shared/widgets/ascent_button.dart';
-import '../../shared/widgets/ascent_dialog.dart';
-import '../../shared/widgets/ascent_snack_bar.dart';
-import '../../shared/widgets/grouped_list.dart';
 import 'money_data.dart';
-import 'money_activity.dart' show money;
 import 'money_more_screens.dart' show allTxnsProvider;
 import 'money_tips.dart';
 
@@ -318,14 +308,16 @@ final leavingChoicesProvider =
       LeavingChoicesNotifier.new,
     );
 
-/// What leaves in the next 30 days, worked out from the past year's
-/// payments, the bank's messages and your choices. Home's Money panel
-/// shows the first of it.
+/// What leaves in the next 30 days, worked out from your scheduled SIPs /
+/// credit cards / pay-someone commitments, the past year's payments, the
+/// bank's messages and your choices. Home's Money panel shows the first of it.
 final leavingNowProvider = Provider.autoDispose<List<Leaving>>((ref) {
   final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final last = today.add(const Duration(days: 30));
   final since = now.subtract(const Duration(days: 400));
   final c = ref.watch(leavingChoicesProvider);
-  return leavingSoon(
+  final detected = leavingSoon(
     txns: [
       for (final x in ref.watch(allTxnsProvider).value ?? const [])
         if (x.date.isAfter(since)) x,
@@ -335,271 +327,44 @@ final leavingNowProvider = Provider.autoDispose<List<Leaving>>((ref) {
     done: c.done,
     stopped: c.stopped,
   );
-});
-
-/// The top of Money: what leaves your account in the next 30 days, so
-/// nothing surprises you. Each payment opens to Paid, Skip, Stop and
-/// Remind me.
-class LeavingSoon extends ConsumerStatefulWidget {
-  const LeavingSoon({super.key, required this.year, required this.saving});
-
-  /// Your payments of the past year.
-  final List<FinanceTransaction> year;
-
-  /// What SIPs come to a month.
-  final int saving;
-
-  @override
-  ConsumerState<LeavingSoon> createState() => _LeavingSoonState();
-}
-
-class _LeavingSoonState extends ConsumerState<LeavingSoon> {
-  String? _open;
-  bool _all = false;
-
-  Future<void> _answer(
-    Leaving l,
-    String said,
-    Future<void> Function() do_,
-  ) async {
-    AscentHaptics.selectionClick();
-    final before = ref.read(leavingChoicesProvider);
-    await do_();
-    if (!mounted) return;
-    setState(() => _open = null);
-    AscentSnackBar.undo(
-      context,
-      message: said,
-      onUndo: () => ref.read(leavingChoicesProvider.notifier).restore(before),
-    );
-  }
-
-  Future<void> _stop(Leaving l) async {
-    final where = switch (l.kind) {
-      LeaveKind.sip =>
-        'Pause or stop it in your investing app (Groww, Zerodha, your bank).',
-      LeaveKind.emi || LeaveKind.card =>
-        'This is a loan or card bill, so it has to be paid. Stop it only if you closed it.',
-      _ =>
-        'Cancel it in ${l.name}’s own settings, and remove the autopay in your UPI app (Autopay or Mandates) or your bank app.',
-    };
-    final ok = await AscentDialog.confirm(
-      context: context,
-      title: 'Stop ${l.name}?',
-      content: '$where I’ll stop counting it until it’s paid again.',
-      confirmLabel: 'I stopped it',
-      cancelLabel: 'Not now',
-    );
-    if (ok != true || !mounted) return;
-    await _answer(
-      l,
-      'Stopped counting ${l.name}',
-      () => ref.read(leavingChoicesProvider.notifier).stop(l),
-    );
-  }
-
-  Future<void> _remind(Leaving l) async {
-    final db = ref.read(databaseProvider);
-    final title = l.amountMinor == null
-        ? 'Pay ${l.name}'
-        : 'Pay ${l.name} ${money(l.amountMinor!)}';
-    final existing =
-        await (db.select(db.reminderTable)..where(
-              (r) =>
-                  r.isActive.equals(true) &
-                  r.title.lower().like('%${l.name.toLowerCase()}%'),
-            ))
-            .get();
-    if (!mounted) return;
-    if (existing.isNotEmpty) {
-      AscentSnackBar.show(context, message: 'Already reminding you');
-      return;
-    }
-    final now = DateTime.now();
-    var at = DateTime(l.on.year, l.on.month, l.on.day - 1, 10);
-    if (!at.isAfter(now)) at = DateTime(l.on.year, l.on.month, l.on.day, 9);
-    if (!at.isAfter(now)) at = now.add(const Duration(hours: 1));
-    final rule = switch (l.everyDays) {
-      7 => 'weekly:${at.weekday}',
-      30 => 'monthly:${at.day}',
-      _ => null,
-    };
-    final id = await db.reminderDao.insertReminder(
-      ReminderTableCompanion.insert(
-        title: title,
-        scheduledAt: at,
-        alertSyncPending: const drift.Value(true),
-        repeatRule: drift.Value(rule),
+  final manual = ref.watch(scheduledPaymentsProvider);
+  final merged = <Leaving>[];
+  final seenKeys = <String>{};
+  for (final s in manual) {
+    if (s.settled) continue;
+    if (s.dueDay.isAfter(last)) continue;
+    final k = _keyOf(s.title);
+    seenKeys.add(k);
+    merged.add(
+      Leaving(
+        key: 'sched:${s.id}',
+        name: s.title,
+        on: s.dueDay,
+        kind: switch (s.kind) {
+          ScheduledPaymentKind.sip => LeaveKind.sip,
+          ScheduledPaymentKind.creditCard => LeaveKind.card,
+          ScheduledPaymentKind.emi => LeaveKind.emi,
+          ScheduledPaymentKind.bill ||
+          ScheduledPaymentKind.paySomeone => LeaveKind.bill,
+        },
+        amountMinor: s.amountMinor > 0 ? s.amountMinor : null,
+        everyDays: switch (s.repeat) {
+          ScheduledRepeat.monthly => 30,
+          ScheduledRepeat.quarterly => 90,
+          ScheduledRepeat.yearly => 365,
+          ScheduledRepeat.once => null,
+        },
       ),
     );
-    try {
-      await ReminderAlertSync.device(db).sync(ids: [id], onlyPending: true);
-    } catch (_) {}
-    if (!mounted) return;
-    setState(() => _open = null);
-    AscentSnackBar.undo(
-      context,
-      message: rule == null
-          ? 'I’ll remind you the day before'
-          : 'I’ll remind you a day before, ${repeatName(rule)!.toLowerCase()}',
-      onUndo: () => db.reminderDao.deleteReminder(id),
-    );
   }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final now = DateTime.now();
-    final c = ref.watch(leavingChoicesProvider);
-    final list = leavingSoon(
-      txns: widget.year,
-      signals: ref.watch(leavingSignalsProvider).value ?? const [],
-      now: now,
-      done: c.done,
-      stopped: c.stopped,
-    );
-    final total = list.fold<int>(0, (n, l) => n + (l.amountMinor ?? 0));
-    final week = list
-        .where((l) => l.on.difference(now).inDays < 7)
-        .fold<int>(0, (n, l) => n + (l.amountMinor ?? 0));
-    final shown = _all ? list : list.take(3).toList();
-
-    return Column(
-      key: const ValueKey('money_leaving'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'Leaving soon',
-                  style: AscentTextStyles.label.copyWith(color: t.label),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                list.isEmpty
-                    ? 'Nothing due in the next 30 days.'
-                    : [
-                        '${money(total)} in the next 30 days',
-                        if (week > 0 && week < total)
-                          '${money(week)} this week',
-                      ].join(', '),
-                key: const ValueKey('money_leaving_total'),
-                style: AscentTextStyles.cardTitle.copyWith(color: t.label),
-              ),
-              if (widget.saving > 0)
-                Text(
-                  'SIPs ${money(widget.saving)} a month',
-                  key: const ValueKey('money_sips'),
-                  style: AscentTextStyles.meta.copyWith(color: t.success),
-                ),
-            ],
-          ),
-        ),
-        if (list.isNotEmpty)
-          GroupedList(
-            key: const ValueKey('money_leaving_list'),
-            rows: [
-              for (final l in shown) _row(context, l, now),
-              if (list.length > 3)
-                GroupedRow(
-                  key: const ValueKey('money_leaving_all'),
-                  title: _all ? 'Show fewer' : 'See all ${list.length}',
-                  onTap: () => setState(() => _all = !_all),
-                ),
-            ],
-          ),
-      ],
-    );
+  for (final d in detected) {
+    if (seenKeys.contains(_keyOf(d.name))) continue;
+    merged.add(d);
   }
-
-  Widget _row(BuildContext context, Leaving l, DateTime now) {
-    final t = context.tokens;
-    final open = _open == l.id;
-    final failed = l.kind == LeaveKind.failed;
-    final soon = l.on.difference(now).inDays < 2;
-    final color = failed
-        ? t.danger
-        : l.kind == LeaveKind.sip
-        ? t.success
-        : soon
-        ? t.warning
-        : t.money;
-    final when = leavingWhen(l, now);
-    return GroupedRow(
-      key: ValueKey('money_leaving_${l.key}'),
-      leading: GroupedRow.tile(context, switch (l.kind) {
-        LeaveKind.failed => AppIcons.errorOutline,
-        LeaveKind.subscription => AppIcons.playCircleOutline,
-        LeaveKind.sip => AppIcons.savings,
-        LeaveKind.emi || LeaveKind.card => AppIcons.creditCard,
-        LeaveKind.bill => AppIcons.repeat,
-      }, color: color),
-      title: l.amountMinor == null
-          ? l.name
-          : '${l.name} · ${money(l.amountMinor!)}',
-      subtitle: [
-        '$when, ${leavingWhat(l)}',
-        if (l.wasMinor != null) 'up from ${money(l.wasMinor!)}',
-        if (l.fromSms) 'your bank said so',
-      ].join(' · '),
-      semanticLabel: open ? null : '${l.name}. $when. Double tap for choices',
-      onTap: () {
-        AscentHaptics.selectionClick();
-        setState(() => _open = open ? null : l.id);
-      },
-      below: !open
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  AscentButton.secondary(
-                    key: ValueKey('money_leaving_paid_${l.key}'),
-                    compact: true,
-                    label: failed ? 'Paid now' : 'Paid',
-                    onPressed: () => _answer(
-                      l,
-                      'Marked ${l.name} paid',
-                      () =>
-                          ref.read(leavingChoicesProvider.notifier).markDone(l),
-                    ),
-                  ),
-                  if (!failed)
-                    AscentButton.outlined(
-                      key: ValueKey('money_leaving_skip_${l.key}'),
-                      compact: true,
-                      label: 'Skip this time',
-                      onPressed: () => _answer(
-                        l,
-                        'Skipped ${l.name} this time',
-                        () => ref
-                            .read(leavingChoicesProvider.notifier)
-                            .markDone(l),
-                      ),
-                    ),
-                  AscentButton.outlined(
-                    key: ValueKey('money_leaving_remind_${l.key}'),
-                    compact: true,
-                    label: 'Remind me',
-                    onPressed: () => _remind(l),
-                  ),
-                  AscentButton.ghost(
-                    key: ValueKey('money_leaving_stop_${l.key}'),
-                    compact: true,
-                    label: 'Stop it',
-                    onPressed: () => _stop(l),
-                  ),
-                ],
-              ),
-            ),
-    );
-  }
-}
+  merged.sort((a, b) {
+    if (a.kind == LeaveKind.failed && b.kind != LeaveKind.failed) return -1;
+    if (b.kind == LeaveKind.failed && a.kind != LeaveKind.failed) return 1;
+    return a.on.compareTo(b.on);
+  });
+  return merged;
+});

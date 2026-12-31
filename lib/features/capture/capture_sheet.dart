@@ -48,7 +48,7 @@ Set<CaptureKind> allowedCaptureKinds(Set<AscentFeature> unlocked) => {
     CaptureKind.expense,
     CaptureKind.income,
   ],
-  if (unlocked.contains(AscentFeature.care)) CaptureKind.water,
+  if (unlocked.contains(AscentFeature.nourish)) CaptureKind.water,
 };
 
 IconData captureIcon(CaptureKind kind) => switch (kind) {

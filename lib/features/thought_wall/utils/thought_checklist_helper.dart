@@ -38,10 +38,10 @@ class ThoughtChecklistHelper {
   ThoughtChecklistHelper._();
 
   static final RegExp _checkedBoxRegex = RegExp(
-    r'^\s*(?:(?:[-*•]|-->|->|→|\d+[\.\)])?\s*\[[xX]\]|☑)\s+(.*)$',
+    r'^\s*(?:(?:[-*•]|-->|->|→|\d{1,3}[\.\)])?\s*\[[xX]\]|☑|✓)\s+(.*)$',
   );
   static final RegExp _uncheckedBoxRegex = RegExp(
-    r'^\s*(?:(?:[-*•]|-->|->|→|\d+[\.\)])?\s*\[\s*\]|☐)\s+(.*)$',
+    r'^\s*(?:(?:[-*•]|-->|->|→|\d{1,3}[\.\)])\s*\[\s*\]|\[\s\]|☐)\s+(.*)$',
   );
 
   /// Whether [line] is a checklist line (a tick box), as opposed to a plain
@@ -49,7 +49,7 @@ class ThoughtChecklistHelper {
   static bool isCheckboxLine(String line) =>
       _checkedBoxRegex.hasMatch(line) || _uncheckedBoxRegex.hasMatch(line);
   static final RegExp _bulletOrNumberedRegex = RegExp(
-    r'^\s*(?:[-*•]|-->|->|→|\d+[\.\)])\s+(.*)$',
+    r'^\s*(?:[-*•]|-->|->|→|\d{1,3}[\.\)])\s+(.*)$',
   );
 
   static ({String cleanText, bool isHighlighted}) _extractHighlight(
@@ -66,12 +66,9 @@ class ThoughtChecklistHelper {
     } else if (cleanText.startsWith('★') || cleanText.startsWith('⭐')) {
       isHighlighted = true;
       cleanText = cleanText.substring(1).trim();
-    } else if (cleanText.startsWith('==') &&
-        cleanText.endsWith('==') &&
-        cleanText.length > 4) {
-      isHighlighted = true;
-      cleanText = cleanText.substring(2, cleanText.length - 2).trim();
     }
+    // Never strip outer ==...== blindly (fixes "==a== and ==b==" corruption).
+    // Inline highlight spans are rendered cleanly by thoughtSpan / ThoughtBlockView.
 
     return (cleanText: cleanText, isHighlighted: isHighlighted);
   }

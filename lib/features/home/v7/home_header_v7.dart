@@ -11,6 +11,7 @@ import 'package:intl/intl.dart' show DateFormat;
 
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/text_styles.dart';
+import '../../../core/providers/appearance_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/time_tracking_provider.dart';
 import '../../../shared/widgets/ascent_icon.dart';
@@ -326,24 +327,34 @@ class HomeCompactBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final intensity = GlassIntensityScope.of(context);
+    final useBlur = intensity.sigma > 0 && !MediaQuery.highContrastOf(context);
     final list = ref.watch(homeTodayListProvider);
     final percent = ref.watch(homeSummaryProvider.select((s) => s.percent));
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          key: const ValueKey('home_compact_bar'),
-          padding: EdgeInsets.fromLTRB(
-            18,
-            MediaQuery.paddingOf(context).top + 40,
-            18,
-            8,
+    final bar = Container(
+      key: const ValueKey('home_compact_bar'),
+      padding: EdgeInsets.fromLTRB(
+        18,
+        MediaQuery.paddingOf(context).top + 40,
+        18,
+        8,
+      ),
+      decoration: BoxDecoration(
+        color: useBlur
+            ? t.canvas.withValues(
+                alpha: dark ? intensity.darkAlpha : intensity.lightAlpha,
+              )
+            : t.canvas,
+        border: Border(
+          bottom: BorderSide(
+            color: dark && useBlur
+                ? Colors.white.withValues(alpha: intensity.rimAlpha)
+                : t.separator,
           ),
-          decoration: BoxDecoration(
-            color: t.canvas.withValues(alpha: .84),
-            border: Border(bottom: BorderSide(color: t.separator)),
-          ),
-          child: Column(
+        ),
+      ),
+      child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
@@ -396,7 +407,15 @@ class HomeCompactBar extends ConsumerWidget {
               ),
             ],
           ),
+        );
+    if (!useBlur) return bar;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: intensity.sigma,
+          sigmaY: intensity.sigma,
         ),
+        child: bar,
       ),
     );
   }

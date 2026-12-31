@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -13,19 +14,41 @@ import '../../../app/app_navigation.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
 import '../../../core/actions/open_apps.dart';
+import '../../../core/actions/quick_apps.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
+import '../../../core/travel/ticket_reader.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/trip_itinerary.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
+import '../../../shared/widgets/ascent_dialog.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
+import 'add_booking_screen.dart';
 import 'booking_words.dart';
-import 'bookings_screen.dart';
+import '../../../core/travel/travel_links.dart';
 import 'travel_look.dart';
+
+/// Opens a booking's stored original PDF/photo directly (used by `PDF ›` chips).
+Future<void> openOriginalTicket(
+  BuildContext context,
+  WidgetRef ref,
+  ({String id, String name}) f,
+) async {
+  final file = await ref.read(bookingServiceProvider).file(f.id);
+  if (!context.mounted) return;
+  if (file == null) {
+    AscentSnackBar.show(context, message: 'That file isn’t on the phone.');
+    return;
+  }
+  await Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => OriginalTicket(file: file)));
+}
 
 /// One booking, ready to show: coach, berths and PNR in big letters at the
 /// station; the address, phone and dates at the hotel.
@@ -59,6 +82,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // The countdown sleeps with the screen.
     if (state == AppLifecycleState.resumed) {
+      ref.invalidate(travelAlertsOnProvider);
       setState(() {});
       _run();
     } else {
@@ -79,29 +103,32 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
     if (mounted) AscentSnackBar.success(context, message: '$what copied');
   }
 
-  Future<void> _more(BookingView b) async {
-    final pick = await showAscentActionMenu<String>(
-      context: context,
-      title: b.headline,
-      actions: const [
-        AscentAction('edit', 'Change', AppIcons.edit),
-        AscentAction(
-          'delete',
-          'Delete booking',
-          AppIcons.deleteOutline,
-          destructive: true,
-        ),
-      ],
+  Future<void> _editBooking(BookingView b) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AddBookingScreen(bookingId: b.id, tripId: b.row.tripId),
+      ),
     );
-    if (!mounted || pick == null) return;
-    if (pick == 'edit') {
-      context.open('/travel/add-booking?id=${b.id}');
-      return;
-    }
+    if (!mounted) return;
+    ref.invalidate(bookingProvider(b.id));
+    ref.invalidate(tripBookingsProvider(b.row.tripId));
+  }
+
+  Future<void> _confirmAndDeleteBooking(BookingView b) async {
+    final ok = await AscentDialog.confirm(
+      context: context,
+      title: 'Delete "${b.headline}"?',
+      content: b.row.expenseId == null
+          ? 'Removes this booking from your trip. You can undo right after.'
+          : 'Removes this booking and its linked bill. You can undo right after.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
+    );
+    if (ok != true || !mounted) return;
     final s = ref.read(bookingServiceProvider);
+    final page = Navigator.of(context);
     final at = await s.delete(b.id);
     if (!mounted) return;
-    final page = Navigator.of(context);
     AscentSnackBar.undo(
       context,
       message: b.row.expenseId == null
@@ -112,16 +139,123 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
     page.maybePop();
   }
 
-  Future<void> _original(({String id, String name}) f) async {
-    final file = await ref.read(bookingServiceProvider).file(f.id);
-    if (!mounted) return;
-    if (file == null) {
-      AscentSnackBar.error(context, message: 'This file is no longer here.');
+  Future<void> _more(BookingView b) async {
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: b.headline,
+      actions: const [
+        AscentAction('edit', 'Edit booking', AppIcons.edit),
+        AscentAction(
+          'delete',
+          'Delete booking',
+          AppIcons.deleteOutline,
+          destructive: true,
+        ),
+      ],
+    );
+    if (!mounted || pick == null) return;
+    if (pick == 'edit') {
+      await _editBooking(b);
       return;
     }
-    await Navigator.of(
+    await _confirmAndDeleteBooking(b);
+  }
+
+  Future<void> _original(({String id, String name}) f) =>
+      openOriginalTicket(context, ref, f);
+
+  Future<void> _attachFile(BookingView b) async {
+    final src = ref.read(ticketSourceProvider);
+    final List<String> paths;
+    try {
+      paths = await src.pick();
+    } on PlatformException {
+      if (mounted) {
+        AscentSnackBar.error(context, message: 'Couldn’t open your files.');
+      }
+      return;
+    }
+    if (paths.isEmpty || !mounted) return;
+    final loaded = <TicketFile>[];
+    String? error;
+    for (final path in paths) {
+      try {
+        loaded.add(await src.load(path));
+      } on TicketUnreadable catch (e) {
+        error = e.reason;
+      } catch (_) {
+        error = 'One file could not be read.';
+      }
+    }
+    if (!mounted) return;
+    if (loaded.isEmpty) {
+      AscentSnackBar.error(
+        context,
+        message: error ?? 'Couldn’t attach that file.',
+      );
+      return;
+    }
+    final added = await ref
+        .read(bookingServiceProvider)
+        .attachFiles(b.id, loaded);
+    ref.invalidate(bookingProvider(b.id));
+    ref.invalidate(tripBookingsProvider(b.row.tripId));
+    if (!mounted) return;
+    if (error != null) {
+      AscentSnackBar.show(
+        context,
+        message: 'Attached $added file${added == 1 ? '' : 's'}. $error',
+      );
+    } else if (added == 0) {
+      AscentSnackBar.show(
+        context,
+        message: 'That file is already attached to this booking.',
+      );
+    } else {
+      AscentSnackBar.show(
+        context,
+        message: added == 1 ? 'Ticket PDF attached.' : '$added files attached.',
+      );
+    }
+  }
+
+  Future<void> _removeFile(BookingView b, ({String id, String name}) f) async {
+    final ok = await showAscentActionMenu<bool>(
+      context: context,
+      title: f.name,
+      actions: const [
+        AscentAction(
+          true,
+          'Remove file',
+          AppIcons.deleteOutline,
+          destructive: true,
+        ),
+      ],
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(bookingServiceProvider).removeFile(f.id);
+    // If removing the last file from a document booking, mark that doc unchecked
+    // so Home, Bookings & Docs immediately reflect the change.
+    final note = b.row.note ?? '';
+    if (note.startsWith(ascentDocNotePrefix) && b.files.length <= 1) {
+      final docKey = note.substring(ascentDocNotePrefix.length);
+      await ref
+          .read(tripItineraryProvider(b.row.tripId).notifier)
+          .setDocStatus(docKey, checked: false);
+    }
+    ref.invalidate(bookingChangesProvider);
+    ref.invalidate(bookingProvider(b.id));
+    ref.invalidate(tripBookingsProvider(b.row.tripId));
+    ref.invalidate(nextBookingProvider);
+    ref.invalidate(tripProvider(b.row.tripId));
+    ref.invalidate(tripsProvider);
+    if (!mounted) return;
+    AscentSnackBar.show(
       context,
-    ).push(MaterialPageRoute<void>(builder: (_) => OriginalTicket(file: file)));
+      message: 'PDF removed · not saved offline now.',
+      actionLabel: 'Attach PDF',
+      onAction: () => _attachFile(b),
+    );
   }
 
   @override
@@ -129,9 +263,32 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
     final v = ref.watch(bookingProvider(widget.id));
     final b = v.value;
     if (b == null) {
+      final loading = v.isLoading;
       return TravelPage(
-        title: v.isLoading ? null : 'This booking was deleted',
-        children: const [],
+        onBack: () {
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).maybePop();
+          } else {
+            context.go('/travel');
+          }
+        },
+        title: loading
+            ? null
+            : (v.hasError ? 'Couldn’t load booking' : 'Booking not found'),
+        lead: loading
+            ? null
+            : (v.hasError
+                  ? 'Could not load this booking right now.'
+                  : 'This booking may have been deleted.'),
+        footer: loading
+            ? null
+            : TravelButton('Go to Travel', onTap: () => context.go('/travel')),
+        children: loading
+            ? const [
+                SizedBox(height: 80),
+                Center(child: CircularProgressIndicator()),
+              ]
+            : const [],
       );
     }
     final trip = ref.watch(tripProvider(b.row.tripId)).value;
@@ -140,6 +297,108 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
         : s.name ?? 'Seat ${s.position + 1}';
     final p = context.travel;
     final r = b.row;
+    if (isDocBooking(b)) {
+      return TravelPage(
+        title: r.title,
+        lead: 'Saved offline on this phone — no internet needed.',
+        actions: [
+          TravelRoundButton(
+            icon: AppIcons.deleteOutline,
+            label: 'Delete',
+            onTap: () async {
+              final ok = await AscentDialog.confirm(
+                context: context,
+                title: 'Delete "${r.title}"?',
+                content:
+                    'Removes this saved document from your trip. You can undo right after.',
+                confirmLabel: 'Delete',
+                isDestructive: true,
+              );
+              if (ok != true || !context.mounted) return;
+              final s = ref.read(bookingServiceProvider);
+              final itNotifier = ref.read(
+                tripItineraryProvider(b.row.tripId).notifier,
+              );
+              final note = b.row.note ?? '';
+              final docKey = note.startsWith(ascentDocNotePrefix)
+                  ? note.substring(ascentDocNotePrefix.length)
+                  : null;
+              final at = await s.delete(b.id);
+              if (docKey != null) {
+                await itNotifier.setDocStatus(docKey, checked: false);
+              }
+              ref.invalidate(bookingChangesProvider);
+              ref.invalidate(tripBookingsProvider(b.row.tripId));
+              ref.invalidate(tripProvider(b.row.tripId));
+              ref.invalidate(tripsProvider);
+              if (!context.mounted) return;
+              AscentSnackBar.show(
+                context,
+                message: 'Document deleted',
+                actionLabel: 'Undo',
+                onAction: () async {
+                  await s.restore(b.id, at);
+                  if (docKey != null) {
+                    await itNotifier.setDocStatus(docKey, checked: true);
+                  }
+                },
+              );
+              Navigator.of(context).maybePop();
+            },
+          ),
+        ],
+        footer: TravelButton(
+          'Add PDF or photo',
+          key: const ValueKey('doc_add_file'),
+          onTap: () => _attachFile(b),
+        ),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: p.leaf.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                b.files.isEmpty
+                    ? 'No file attached yet'
+                    : '${b.files.length} ${b.files.length == 1 ? 'file' : 'files'} saved offline',
+                style: AscentTextStyles.meta.copyWith(
+                  color: p.leafInk,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (b.files.isEmpty)
+            TravelNote(
+              tone: TravelTone.leaf,
+              child: Text(
+                'Tap "Add PDF or photo" below to save a copy offline.',
+                style: travelBody(context),
+              ),
+            )
+          else
+            for (final f in b.files)
+              TravelRow(
+                leading: const TravelIcon(
+                  AppIcons.description,
+                  tone: TravelTone.leaf,
+                ),
+                title: f.name,
+                sub: 'Tap to open · remove with trash icon',
+                end: IconButton(
+                  icon: Icon(AppIcons.deleteOutline, size: 18, color: p.soft),
+                  onPressed: () => _removeFile(b, f),
+                ),
+                onTap: () => _original(f),
+              ),
+        ],
+      );
+    }
     final now = DateTime.now();
     // Set, but the phone won't let it ring.
     final silent =
@@ -211,265 +470,761 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
             )
           : null,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: BoxDecoration(
-              color: b.status == BookingStatus.confirmed
-                  ? p.honeyTint
-                  : p.clayTint,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              b.status == BookingStatus.waiting
-                  ? '$count, still waiting'
-                  : count,
-              style: AscentTextStyles.button.copyWith(
-                color: b.status == BookingStatus.confirmed
-                    ? p.honeyInk
-                    : p.clay,
+        // ONE unified, executive Boarding-Pass / Voucher card with every detail.
+        Container(
+          decoration: BoxDecoration(
+            color: p.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: p.line),
+            boxShadow: Theme.of(context).brightness == Brightness.dark
+                ? null
+                : [
+                    BoxShadow(
+                      color: p.ink.withValues(alpha: 0.045),
+                      blurRadius: 12,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Signature Harbor Navy boarding-pass header
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [p.heroTop, p.heroBottom],
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: p.heroPill,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        bookingIcon(b.kind),
+                        size: 20,
+                        color: p.heroInk,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            b.kind.label.toUpperCase(),
+                            style: AscentTextStyles.eyebrow.copyWith(
+                              color: p.heroMuted,
+                              fontSize: 10.5,
+                              letterSpacing: 0.9,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              stay || !b.kind.moves
+                                  ? r.title
+                                  : [
+                                          if (r.number != null) r.number!,
+                                          if (r.title != b.kind.label &&
+                                              !(r.number != null &&
+                                                  r.title.contains(r.number!)))
+                                            r.title,
+                                        ]
+                                        .join(' · ')
+                                        .replaceFirst(
+                                          RegExp(r'^$'),
+                                          b.kind.label,
+                                        ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.cardTitle.copyWith(
+                                color: p.heroInk,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.heroPill,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: p.heroInk.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Text(
+                        b.status == BookingStatus.waiting
+                            ? '$count · WL'
+                            : count,
+                        style: AscentTextStyles.meta.copyWith(
+                          color: p.heroInk,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        if (b.kind == BookingKind.train && coaches.length == 1)
-          _Big(
-            left: 'Coach',
-            leftValue: coaches.single,
-            right: r.title.contains('${r.number}') || r.number == null
-                ? r.title
-                : r.title == 'Train'
-                ? ''
-                : r.title,
-            rightValue: r.number ?? '',
-          )
-        else
-          Semantics(
-            header: true,
-            child: Text(
-              stay || !b.kind.moves
-                  ? r.title
-                  : [r.number, if (r.title != b.kind.label) r.title]
-                        .whereType<String>()
-                        .toSet()
-                        .join(' ')
-                        .replaceFirst(RegExp(r'^$'), b.kind.label),
-              style: travelTitle(context),
-            ),
-          ),
-        const SizedBox(height: 14),
-        _Times(b),
-        if (b.kind.moves && seats.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Container(
-            key: const ValueKey('booking_seats'),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-            decoration: BoxDecoration(
-              color: p.skyTint,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Wrap(
-              alignment: WrapAlignment.spaceEvenly,
-              spacing: 8,
-              runSpacing: 14,
-              children: [
-                for (final (i, s) in seats.indexed)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 62),
-                    child: Column(
+              Divider(height: 1, color: p.line),
+              // Route / Check-in–out row
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                child: _Times(b),
+              ),
+              // Signature Apple Wallet-style dashed perforation divider with side notches
+              if (r.ref != null ||
+                  (b.kind == BookingKind.train && coaches.length == 1) ||
+                  (r.note != null &&
+                      !r.note!.startsWith(ascentDocNotePrefix)) ||
+                  (r.price != null && r.price! > 0) ||
+                  (stay && r.phone != null)) ...[
+                _TicketPerforation(notchColor: p.page, lineColor: p.line),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Wrap(
+                    spacing: 20,
+                    runSpacing: 12,
+                    children: [
+                      if (r.ref != null)
+                        _DetailField(
+                          key: const ValueKey('booking_ref'),
+                          label: rail ? 'PNR' : 'BOOKING REF',
+                          value: rail && r.ref!.length == 10
+                              ? '${r.ref!.substring(0, 3)} ${r.ref!.substring(3, 6)} ${r.ref!.substring(6)}'
+                              : r.ref!,
+                          trailing: Icon(
+                            AppIcons.copy,
+                            size: 14,
+                            color: p.leafInk,
+                          ),
+                          onTap: () =>
+                              _copy(r.ref!, rail ? 'PNR' : 'Booking number'),
+                        ),
+                      if (b.kind == BookingKind.train && coaches.length == 1)
+                        _DetailField(
+                          label: 'COACH',
+                          value: coaches.single,
+                          valueKey: const ValueKey('booking_coach'),
+                        ),
+                      if (r.note != null &&
+                          !r.note!.startsWith(ascentDocNotePrefix))
+                        _DetailField(
+                          label: stay ? 'ROOMS' : 'CLASS',
+                          value: r.note!,
+                        ),
+                      if (r.price != null && r.price! > 0)
+                        _DetailField(
+                          label: 'FARE',
+                          value:
+                              '₹${r.price!.toStringAsFixed(r.price! % 1 == 0 ? 0 : 2)}',
+                          trailing: Icon(
+                            AppIcons.edit,
+                            size: 13.5,
+                            color: p.leafInk,
+                          ),
+                          onTap: () => _editBooking(b),
+                        ),
+                      if (stay && r.phone != null)
+                        _DetailField(
+                          label: 'PHONE',
+                          value: r.phone!,
+                          trailing: Icon(
+                            AppIcons.copy,
+                            size: 14,
+                            color: p.leafInk,
+                          ),
+                          onTap: () => _copy(r.phone!, 'Phone'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              // Compact passenger & seat rows inside the same card
+              if (b.kind.moves && seats.isNotEmpty) ...[
+                Divider(height: 1, color: p.line),
+                Padding(
+                  key: const ValueKey('booking_seats'),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'PASSENGERS',
+                        style: AscentTextStyles.eyebrow.copyWith(
+                          color: p.soft,
+                          fontSize: 10.5,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      for (final (i, s) in seats.indexed) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                name(s),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.body.copyWith(
+                                  color: p.ink,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: s.status == 'confirmed'
+                                    ? p.skyTint
+                                    : p.clayTint,
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Text(
+                                BookingView.seatOf(s).label!,
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: s.status == 'confirmed'
+                                      ? p.skyInk
+                                      : p.clay,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+              // Boarding point / hotel address inside the same card
+              if (r.address != null) ...[
+                Divider(height: 1, color: p.line),
+                InkWell(
+                  onTap: () => _copy(r.address!, 'Address'),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        TravelFace(name(s), i),
-                        const SizedBox(height: 5),
-                        Text(
-                          coaches.length == 1 && s.status == 'confirmed'
-                              ? s.seat ?? '–'
-                              : BookingView.seatOf(s).label!,
-                          style: travelHead(context, size: 23).copyWith(
-                            color: s.status == 'confirmed' ? p.skyInk : p.clay,
+                        Icon(AppIcons.place, size: 16, color: p.soft),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                stay ? 'ADDRESS' : 'BOARDING AT',
+                                style: AscentTextStyles.eyebrow.copyWith(
+                                  color: p.soft,
+                                  fontSize: 10.5,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                r.address!,
+                                style: AscentTextStyles.body.copyWith(
+                                  color: p.ink,
+                                  fontSize: 14,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        Text(name(s), style: travelSmall(context)),
+                        const SizedBox(width: 8),
+                        Icon(AppIcons.copy, size: 15, color: p.leafInk),
                       ],
                     ),
                   ),
+                ),
               ],
-            ),
-          ),
-        ],
-        const SizedBox(height: 6),
-        if (r.ref != null)
-          TravelRow(
-            key: const ValueKey('booking_ref'),
-            label: rail ? 'PNR' : 'Booking number',
-            title: rail && r.ref!.length == 10
-                ? '${r.ref!.substring(0, 3)} ${r.ref!.substring(3, 6)} ${r.ref!.substring(6)}'
-                : r.ref!,
-            end: TravelChip(
-              'Copy',
-              onTap: () => _copy(r.ref!, rail ? 'PNR' : 'Booking number'),
-            ),
-          ),
-        if (b.kind == BookingKind.train &&
-            r.ref != null &&
-            b.until.isAfter(now) &&
-            !b.cancelled)
-          TravelRow(
-            key: const ValueKey('booking_pnr_status'),
-            leading: const TravelIcon(AppIcons.sync, tone: TravelTone.clay),
-            title: b.status == BookingStatus.waiting
-                ? 'Has the waiting list cleared?'
-                : 'Check coach and berth again',
-            sub: 'Copies the PNR and opens Indian Railways',
-            end: const TravelArrow(),
-            onTap: () async {
-              await _copy(r.ref!, 'PNR');
-              await ref
-                  .read(openAppsProvider)
-                  .view(
-                    Uri.parse(
-                      'https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.html?locale=en',
+              // Offline PDF section directly at the bottom of the card
+              Divider(height: 1, color: p.line),
+              if (b.files.isEmpty &&
+                  !b.cancelled &&
+                  (b.kind == BookingKind.train ||
+                      b.kind == BookingKind.flight ||
+                      b.kind == BookingKind.bus ||
+                      (b.kind == BookingKind.stay &&
+                          ((b.row.ref ?? '').isNotEmpty ||
+                              (b.row.price ?? 0) > 0 ||
+                              (b.row.address ?? '').isNotEmpty))))
+                InkWell(
+                  key: const ValueKey('booking_pdf_missing_alert'),
+                  onTap: () => _attachFile(b),
+                  child: Container(
+                    color: p.clayTint,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
                     ),
-                  );
-            },
+                    child: Row(
+                      children: [
+                        Icon(AppIcons.filePdf, size: 18, color: p.clay),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'PDF missing · tap to attach offline copy',
+                            style: AscentTextStyles.meta.copyWith(
+                              color: p.clay,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Icon(AppIcons.chevronRight, size: 18, color: p.clay),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                for (final (i, f) in b.files.indexed) ...[
+                  if (i > 0) Divider(height: 1, color: p.line),
+                  InkWell(
+                    key: ValueKey('original_${f.id}'),
+                    onTap: () => _original(f),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 11,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(AppIcons.filePdf, size: 18, color: p.leafInk),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  f.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AscentTextStyles.body.copyWith(
+                                    color: p.ink,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  'Saved offline · tap to open',
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: p.soft,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              AppIcons.deleteOutline,
+                              size: 17,
+                              color: p.soft,
+                            ),
+                            tooltip: 'Remove file',
+                            onPressed: () => _removeFile(b, f),
+                          ),
+                          Icon(AppIcons.chevronRight, size: 18, color: p.soft),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+            ],
           ),
-        if (r.address != null)
-          TravelRow(
-            leading: const TravelIcon(AppIcons.place, tone: TravelTone.leaf),
-            label: stay ? 'Address' : 'Where to board',
-            title: r.address!,
-            end: TravelChip('Copy', onTap: () => _copy(r.address!, 'Address')),
-          ),
-        if (stay)
-          TravelRow(
-            key: const ValueKey('booking_nearby'),
-            leading: const TravelIcon(AppIcons.mapFold, tone: TravelTone.honey),
-            title: 'What’s nearby',
-            sub: 'Places to see, food, medicine, ATM',
-            end: const TravelArrow(),
-            onTap: () => context.open('/travel/nearby?booking=${b.id}'),
-          ),
-        for (final f in b.files)
-          TravelRow(
-            key: ValueKey('original_${f.id}'),
-            leading: const TravelIcon(
-              AppIcons.description,
-              tone: TravelTone.leaf,
-            ),
-            title: 'Original ticket',
-            sub: f.name,
-            end: const TravelArrow(),
-            onTap: () => _original(f),
-          ),
-        if (b.until.isAfter(now) && !b.cancelled)
-          TravelRow(
-            leading: const TravelIcon(AppIcons.badge, tone: TravelTone.honey),
-            title: 'Your ID',
-            sub: 'Kept locked in Vault',
-            end: const TravelArrow(),
-            onTap: () => context.open('/vault'),
-          ),
-        if (BookingService.remindAt(r, now) != null || r.reminderId != null)
-          if (!b.cancelled)
-            TravelRow(
-              key: const ValueKey('booking_remind'),
-              leading: const TravelIcon(
-                AppIcons.schedule,
-                tone: TravelTone.sky,
+        ),
+        const SizedBox(height: 14),
+        // Upfront Edit & Delete controls (never buried inside ⋯).
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: TravelButton(
+                'Edit booking',
+                key: const ValueKey('booking_edit'),
+                icon: AppIcons.edit,
+                look: TravelButtonLook.plain,
+                onTap: () => _editBooking(b),
               ),
-              title: 'Remind me',
-              sub: silent
-                  ? 'Notifications are off, so it can’t ring. Tap to allow.'
-                  : switch (BookingService.remindAt(r, now)) {
-                      final at? =>
-                        '${bookingDay(at)}, ${bookingTime(at, BookingKind.stay)}',
-                      _ => 'Already rung',
-                    },
-              end: TravelTick(r.reminderId != null && !silent),
-              onTap: () async {
-                final turnOn = r.reminderId == null || silent;
-                if (r.reminderId == null || !silent) {
-                  await ref
-                      .read(bookingServiceProvider)
-                      .setReminder(b.id, on: turnOn);
-                }
-                if (!turnOn) return;
-                final ok = await ref.read(travelAskAlertsProvider)();
-                ref.invalidate(travelAlertsOnProvider);
-                if (!ok && context.mounted) {
-                  AscentSnackBar.show(
-                    context,
-                    message:
-                        'Allow notifications for Ascent in your phone’s '
-                        'settings, then it can ring.',
-                  );
-                }
-              },
             ),
-        if (r.note != null)
-          TravelRow(
-            label: stay ? 'Rooms' : 'Class',
-            title: r.note!,
-            line: false,
+            Expanded(
+              child: TravelButton(
+                'Delete',
+                key: const ValueKey('booking_delete'),
+                icon: AppIcons.deleteOutline,
+                look: TravelButtonLook.plain,
+                onTap: () => _confirmAndDeleteBooking(b),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Book a ride',
+              style: AscentTextStyles.caption.copyWith(color: p.soft),
+            ),
+            for (final app in rideQuickApps)
+              TravelChip(
+                app.name,
+                on: false,
+                onTap: () =>
+                    openQuickApp(context, ref.read(openAppsProvider), app),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        // ONE restrained grouped utility card (only useful actions, no clutter).
+        Container(
+          decoration: BoxDecoration(
+            color: p.card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: p.line),
           ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              _CardActionRow(
+                key: const ValueKey('booking_attach_pdf'),
+                icon: AppIcons.add,
+                label: b.files.isEmpty
+                    ? 'Attach PDF or photo'
+                    : 'Attach another file',
+                onTap: () => _attachFile(b),
+              ),
+              if (b.kind == BookingKind.train &&
+                  r.ref != null &&
+                  b.until.isAfter(now) &&
+                  !b.cancelled) ...[
+                Divider(height: 1, indent: 46, color: p.line),
+                _CardActionRow(
+                  key: const ValueKey('booking_pnr_status'),
+                  icon: AppIcons.sync,
+                  label: b.status == BookingStatus.waiting
+                      ? 'Check waitlist status'
+                      : 'Check live PNR status',
+                  sub: 'Copies PNR & opens Indian Railways',
+                  onTap: () async {
+                    await _copy(r.ref!, 'PNR');
+                    await ref
+                        .read(openAppsProvider)
+                        .view(
+                          Uri.parse(
+                            'https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.html?locale=en',
+                          ),
+                        );
+                  },
+                ),
+              ],
+              if (stay) ...[
+                Divider(height: 1, indent: 46, color: p.line),
+                _CardActionRow(
+                  key: const ValueKey('booking_nearby'),
+                  icon: AppIcons.place,
+                  label: 'Nearby places & essentials',
+                  onTap: () => context.open('/travel/plan?id=${b.row.tripId}'),
+                ),
+              ],
+              if ((BookingService.remindAt(r, now) != null ||
+                      r.reminderId != null) &&
+                  !b.cancelled) ...[
+                Divider(height: 1, indent: 46, color: p.line),
+                InkWell(
+                  key: const ValueKey('booking_remind'),
+                  onTap: () async {
+                    final turnOn = r.reminderId == null || silent;
+                    if (r.reminderId == null || !silent) {
+                      await ref
+                          .read(bookingServiceProvider)
+                          .setReminder(b.id, on: turnOn);
+                    }
+                    if (!turnOn || !context.mounted) return;
+                    final ok = await ref.read(travelAskAlertsProvider)();
+                    if (!context.mounted) return;
+                    ref.invalidate(travelAlertsOnProvider);
+                    if (!ok && context.mounted) {
+                      AscentSnackBar.show(
+                        context,
+                        message:
+                            'Allow notifications for Ascent in your phone’s '
+                            'settings, then it can ring.',
+                      );
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(AppIcons.schedule, size: 19, color: p.leafInk),
+                        const SizedBox(width: 13),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Reminder alert',
+                                style: AscentTextStyles.body.copyWith(
+                                  color: p.ink,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              Text(
+                                silent
+                                    ? 'Notifications off · tap to enable'
+                                    : switch (BookingService.remindAt(r, now)) {
+                                        final at? =>
+                                          '${bookingDay(at)}, ${bookingTime(at, BookingKind.stay)}',
+                                        _ => 'Already sent',
+                                      },
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: p.soft,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          r.reminderId != null && !silent
+                              ? AppIcons.notificationsActive
+                              : AppIcons.notificationsOff,
+                          size: 18,
+                          color: r.reminderId != null && !silent
+                              ? p.leafInk
+                              : p.soft,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }
 }
 
-class _Big extends StatelessWidget {
-  const _Big({
-    required this.left,
-    required this.leftValue,
-    required this.right,
-    required this.rightValue,
-  });
-  final String left, leftValue, right, rightValue;
+class _TicketPerforation extends StatelessWidget {
+  const _TicketPerforation({required this.notchColor, required this.lineColor});
+  final Color notchColor;
+  final Color lineColor;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.end,
-    children: [
-      ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * .42,
+  Widget build(BuildContext context) => SizedBox(
+    height: 18,
+    child: CustomPaint(
+      painter: _PerforationPainter(
+        notchColor: notchColor,
+        lineColor: lineColor,
+      ),
+    ),
+  );
+}
+
+class _PerforationPainter extends CustomPainter {
+  const _PerforationPainter({
+    required this.notchColor,
+    required this.lineColor,
+  });
+  final Color notchColor;
+  final Color lineColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    const notchR = 8.0;
+    final linePaint = Paint()
+      ..color = lineColor
+      ..strokeWidth = 1.1;
+    var x = notchR + 8;
+    final endX = size.width - notchR - 8;
+    while (x < endX) {
+      canvas.drawLine(
+        Offset(x, cy),
+        Offset((x + 5).clamp(x, endX), cy),
+        linePaint,
+      );
+      x += 10;
+    }
+    final notchPaint = Paint()..color = notchColor;
+    canvas
+      ..drawCircle(Offset(0, cy), notchR, notchPaint)
+      ..drawCircle(Offset(size.width, cy), notchR, notchPaint)
+      ..drawArc(
+        Rect.fromCircle(center: Offset(0, cy), radius: notchR),
+        -1.57,
+        3.14,
+        false,
+        linePaint..style = PaintingStyle.stroke,
+      )
+      ..drawArc(
+        Rect.fromCircle(center: Offset(size.width, cy), radius: notchR),
+        1.57,
+        3.14,
+        false,
+        linePaint,
+      );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PerforationPainter old) =>
+      old.notchColor != notchColor || old.lineColor != lineColor;
+}
+
+class _DetailField extends StatelessWidget {
+  const _DetailField({
+    super.key,
+    required this.label,
+    required this.value,
+    this.valueKey,
+    this.trailing,
+    this.onTap,
+  });
+  final String label;
+  final String value;
+  final Key? valueKey;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: AscentTextStyles.eyebrow.copyWith(
+            color: p.soft,
+            fontSize: 10.2,
+            letterSpacing: 0.7,
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 2),
+        Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(left, style: travelSmall(context)),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                leftValue,
-                key: const ValueKey('booking_coach'),
-                style: travelTitle(
-                  context,
-                ).copyWith(fontSize: 82, height: 1, letterSpacing: -2),
+            Text(
+              value,
+              key: valueKey,
+              style: AscentTextStyles.tabular(AscentTextStyles.body).copyWith(
+                color: p.ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
               ),
             ),
+            if (trailing != null) ...[const SizedBox(width: 6), trailing!],
           ],
         ),
+      ],
+    );
+    if (onTap == null) return body;
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 1),
+        child: body,
       ),
-      const SizedBox(width: 16),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+    );
+  }
+}
+
+class _CardActionRow extends StatelessWidget {
+  const _CardActionRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.sub,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final String? sub;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.travel;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
           children: [
-            Text('Train', style: travelSmall(context)),
-            Text(rightValue, style: travelTitle(context)),
-            if (right.isNotEmpty)
-              Text(
-                right,
-                textAlign: TextAlign.end,
-                style: travelSmall(context),
+            Icon(icon, size: 19, color: p.leafInk),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: AscentTextStyles.body.copyWith(
+                      color: p.ink,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (sub != null)
+                    Text(
+                      sub!,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: p.soft,
+                        fontSize: 12,
+                      ),
+                    ),
+                ],
               ),
+            ),
+            Icon(AppIcons.chevronRight, size: 18, color: p.soft),
           ],
         ),
       ),
-    ],
-  );
+    );
+  }
 }
 
 /// The two ends: leave and reach, or check in and check out.
@@ -560,9 +1315,10 @@ class OriginalTicket extends StatefulWidget {
 class _OriginalTicketState extends State<OriginalTicket> {
   File? _temp;
   bool _failed = false;
+  bool _openedExternally = false;
   bool get _pdf {
     final b = widget.file.bytes;
-    return b.length > 4 && String.fromCharCodes(b.take(4)) == '%PDF';
+    return b.length >= 4 && String.fromCharCodes(b.take(4)) == '%PDF';
   }
 
   @override
@@ -575,7 +1331,9 @@ class _OriginalTicketState extends State<OriginalTicket> {
   Future<void> _write() async {
     try {
       final dir = await getTemporaryDirectory();
-      final f = File(p.join(dir.path, 'ticket-open.pdf'));
+      final f = File(
+        p.join(dir.path, 'ticket-${DateTime.now().microsecondsSinceEpoch}.pdf'),
+      );
       await f.writeAsBytes(widget.file.bytes, flush: true);
       if (mounted) setState(() => _temp = f);
     } catch (_) {
@@ -585,7 +1343,9 @@ class _OriginalTicketState extends State<OriginalTicket> {
 
   @override
   void dispose() {
-    _temp?.delete().ignore();
+    if (!_openedExternally) {
+      _temp?.delete().ignore();
+    }
     super.dispose();
   }
 
@@ -644,7 +1404,17 @@ class _OriginalTicketState extends State<OriginalTicket> {
                             const SizedBox(height: 16),
                             TravelButton(
                               'Open in another app',
-                              onTap: () => OpenFilex.open(_temp!.path),
+                              onTap: () async {
+                                final res = await OpenFilex.open(_temp!.path);
+                                if (res.type == ResultType.done) {
+                                  _openedExternally = true;
+                                } else if (context.mounted) {
+                                  AscentSnackBar.error(
+                                    context,
+                                    message: 'No PDF app found on this phone.',
+                                  );
+                                }
+                              },
                             ),
                           ],
                         ],
@@ -652,10 +1422,15 @@ class _OriginalTicketState extends State<OriginalTicket> {
                     ),
                   )
                 : _temp == null
-                ? const SizedBox.shrink()
+                ? const Center(child: CircularProgressIndicator())
                 : PDFView(
                     filePath: _temp!.path,
-                    onError: (_) => setState(() => _failed = true),
+                    onError: (_) {
+                      if (mounted) setState(() => _failed = true);
+                    },
+                    onPageError: (_, _) {
+                      if (mounted) setState(() => _failed = true);
+                    },
                   ),
           ),
         ],

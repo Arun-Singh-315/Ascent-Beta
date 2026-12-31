@@ -61,12 +61,15 @@ class AscentApp extends ConsumerWidget {
       routerConfig: ascentRouter,
       builder: (context, child) => PageShadeScope(
         shade: look.shade,
-        child: LookScope(
-          look: cards,
-          child: _Appearance(
-            prefs: look,
-            child: WorkspaceLifecycle(
-              child: AppLockGate(child: child ?? const SizedBox.shrink()),
+        child: GlassIntensityScope(
+          intensity: look.glassIntensity,
+          child: LookScope(
+            look: cards,
+            child: _Appearance(
+              prefs: look,
+              child: WorkspaceLifecycle(
+                child: AppLockGate(child: child ?? const SizedBox.shrink()),
+              ),
             ),
           ),
         ),

@@ -12,6 +12,7 @@ import '../../app/theme/text_styles.dart';
 import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
 import '../../core/travel/travel_split.dart';
+import '../../core/validation/input_validators.dart';
 import '../../shared/widgets/app_chip.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_button.dart';
@@ -59,7 +60,7 @@ class _TripSheetState extends ConsumerState<TripSheet> {
   final _person = TextEditingController();
   final _budget = TextEditingController();
   late final List<_Person> _people;
-  late DateTime _start;
+  DateTime? _start;
   int? _days;
   String? _error;
   bool _saving = false;
@@ -72,13 +73,15 @@ class _TripSheetState extends ConsumerState<TripSheet> {
     final e = widget.editing;
     final now = DateTime.now();
     _name = TextEditingController(text: e?.trip.name ?? '');
-    _start = e?.trip.startDay ?? DateTime(now.year, now.month, now.day);
+    _start = e == null
+        ? DateTime(now.year, now.month, now.day)
+        : e.trip.startDay;
     final end = e?.trip.endDay;
     _days = e == null
         ? 3
-        : end == null
+        : (end == null || _start == null)
         ? null
-        : end.difference(_start).inDays + 1;
+        : end.difference(_start!).inDays + 1;
     if (e?.trip.budget case final b?) _budget.text = b.round().toString();
     _people = e == null
         ? [_Person('You')]
@@ -113,8 +116,9 @@ class _TripSheetState extends ConsumerState<TripSheet> {
     });
   }
 
-  DateTime? get _end =>
-      _days == null ? null : _start.add(Duration(days: _days! - 1));
+  DateTime? get _end => (_days == null || _start == null)
+      ? null
+      : _start!.add(Duration(days: _days! - 1));
 
   double? get _budgetValue {
     final v = double.tryParse(_budget.text.replaceAll(RegExp(r'[₹,\s]'), ''));
@@ -123,8 +127,25 @@ class _TripSheetState extends ConsumerState<TripSheet> {
 
   Future<void> _save() async {
     _addPeople();
-    if (_name.text.trim().isEmpty) {
-      setState(() => _error = 'Give the trip a name, e.g. Goa.');
+    final nameErr = validateTitle(_name.text, field: 'Trip name');
+    if (nameErr != null) {
+      setState(() => _error = nameErr);
+      return;
+    }
+    final budgetErr = validateAmount(
+      _budget.text,
+      field: 'Budget',
+      min: 1,
+      max: 100000000,
+      required: false,
+    );
+    if (budgetErr != null) {
+      setState(() => _error = budgetErr);
+      return;
+    }
+    final dateErr = validateDateRange(_start, _end);
+    if (dateErr != null) {
+      setState(() => _error = dateErr);
       return;
     }
     setState(() {
@@ -241,9 +262,11 @@ class _TripSheetState extends ConsumerState<TripSheet> {
                   (AppIcons.luggage, _name.text.trim()),
                   (
                     AppIcons.dateRange,
-                    _end == null
-                        ? 'From ${f.format(_start)}'
-                        : '${f.format(_start)} – ${f.format(_end!)}'
+                    _start == null
+                        ? 'Dates flexible'
+                        : _end == null
+                        ? 'From ${f.format(_start!)}'
+                        : '${f.format(_start!)} – ${f.format(_end!)}'
                               ' · $_days ${_days == 1 ? 'day' : 'days'}',
                   ),
                   (
@@ -275,7 +298,7 @@ class _WhereStep extends StatelessWidget {
     required this.onDays,
   });
   final TextEditingController name;
-  final DateTime start;
+  final DateTime? start;
   final int? days;
   final VoidCallback onName;
   final ValueChanged<DateTime> onStart;
@@ -305,14 +328,16 @@ class _WhereStep extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: AscentButton.tonal(
             key: const ValueKey('trip_start'),
-            label: DateFormat('EEE d MMM').format(start),
+            label: start == null
+                ? 'Flexible · pick date'
+                : DateFormat('EEE d MMM').format(start!),
             icon: AppIcons.event,
             compact: true,
             onPressed: () async {
               final now = DateTime.now();
               final d = await showAscentDatePicker(
                 context: context,
-                initialDate: start,
+                initialDate: start ?? now,
                 firstDate: DateTime(now.year - 5),
                 lastDate: DateTime(now.year + 3),
                 helpText: 'Trip starts',

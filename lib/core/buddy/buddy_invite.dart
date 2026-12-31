@@ -151,17 +151,6 @@ List<BuddyFact> buddyFacts(
       ),
     );
   }
-  final doses = p.dosesWaiting;
-  if (doses.isNotEmpty) {
-    out.add(
-      BuddyFact(
-        FactKind.dose,
-        doses.length == 1
-            ? '${doses.first.name} is waiting'
-            : '${doses.length} doses waiting',
-      ),
-    );
-  }
   final open = [
     for (final t in p.today)
       if (!t.done) t,

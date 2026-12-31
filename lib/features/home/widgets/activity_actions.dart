@@ -8,7 +8,7 @@ import 'package:ascent/features/plans/widgets/plan_protection_dialog.dart';
 import 'package:ascent/features/today/add_activity_sheet.dart';
 import 'package:ascent/shared/widgets/ascent_date_sheet.dart';
 import 'package:ascent/features/reminders/widgets/ios_reminder_dialog.dart';
-import 'package:ascent/features/promises/promise_sheet.dart';
+import 'package:ascent/features/promises/promise_composer_screen.dart';
 import 'package:ascent/shared/widgets/ascent_action_menu.dart';
 import 'package:ascent/shared/widgets/ascent_dialog.dart';
 import 'package:ascent/shared/widgets/ascent_snack_bar.dart';
@@ -340,7 +340,7 @@ Future<void> runActivityAction(
     return;
   }
   if (action == 'to_promise') {
-    await showPromiseSheet(context, initial: activity.title);
+    await showPromiseComposer(context, initial: activity.title);
     return;
   }
   if (action == 'to_thought') {
@@ -592,7 +592,7 @@ String formatActivitySubtitleText(TodayActivityItem act) {
 
   if (act.sourceType == 'medicine' || act.categoryTag == 'Medicine') {
     final at = act.plannedDate;
-    return 'Medicine${at == null ? '' : ' · ${DateFormat.jm().format(at)}'}$createdStr';
+    return 'Care Plan${at == null ? '' : ' · ${DateFormat.jm().format(at)}'}$createdStr';
   }
   if (act.sourceType == 'study' || act.categoryTag == 'Study') {
     final at = act.plannedDate;

@@ -6,10 +6,13 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../database/app_database.dart';
+import '../features/feature_registry.dart';
 import '../providers/database_provider.dart';
 import '../utils/uuid.dart';
 import 'here_locator.dart';
 import 'travel_service.dart';
+import 'trip_checklist_engine.dart';
+import 'trip_itinerary.dart';
 
 final travelServiceProvider = Provider<TravelService>(
   (ref) => TravelService(ref.watch(databaseProvider)),
@@ -37,14 +40,35 @@ final tripProvider = FutureProvider.family<TripView?, String>((ref, id) {
   return ref.watch(travelServiceProvider).trip(id);
 });
 
-/// The trip happening today, if any.
+/// Medicine doses logged/scheduled during the trip's dates: `(taken, total)`.
+final tripDosesProvider = FutureProvider.autoDispose.family<(int, int), String>(
+  (ref, id) async {
+    final t = await ref.watch(tripProvider(id).future);
+    return t == null ? (0, 0) : ref.watch(travelServiceProvider).doses(t.trip);
+  },
+);
+
+/// The trip explicitly started by the user (`startedAt != null`) and not ended.
+/// Never auto-starts just because today reached `startDay`.
 final liveTripProvider = Provider<TripView?>((ref) {
-  final now = DateTime.now();
-  return ref
-      .watch(tripsProvider)
-      .value
-      ?.where((t) => t.isLive(now))
-      .firstOrNull;
+  final trips = ref.watch(tripsProvider).value ?? const <TripView>[];
+  for (final t in trips) {
+    if (t.ended) continue;
+    final it = ref.watch(tripItineraryProvider(t.id));
+    if (it.startedAt != null) return t;
+  }
+  return null;
+});
+
+/// The soonest active/upcoming trip when Travel is unlocked.
+final tripAtHandProvider = Provider.autoDispose<TripView?>((ref) {
+  if (!ref.watch(unlockedFeaturesProvider).contains(AscentFeature.travel)) {
+    return null;
+  }
+  return tripsInPlayCore(
+    ref.watch(tripsProvider).value ?? const [],
+    DateTime.now(),
+  ).firstOrNull;
 });
 
 /// Recent visits, newest first.

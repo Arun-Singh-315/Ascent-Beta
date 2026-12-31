@@ -193,7 +193,7 @@ class _MissedSheet extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Took everything already? Mark the whole day or all missed doses in one tap.',
+            'No rush — mark a whole day or anything you already took in one tap.',
             style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
           ),
           if (allLogs.isNotEmpty) ...[

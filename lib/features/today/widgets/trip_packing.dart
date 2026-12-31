@@ -61,7 +61,8 @@ class TripPacking extends ConsumerWidget {
             children: [
               InkWell(
                 key: const ValueKey('things_packing_all'),
-                onTap: () => context.open('/travel/plan/lists?id=${trip.id}'),
+                onTap: () =>
+                    context.open('/travel/checklist?id=${trip.id}&tab=pack'),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
                   child: Row(

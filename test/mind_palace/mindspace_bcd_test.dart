@@ -108,12 +108,17 @@ void main() {
   ) async {
     await setUpWith(_FakeVoice());
     await add('Plan the garden');
+    final done = await add('Finished task');
+    await db.thoughtDao.setCompleted(done, true);
     final archived = await add('Archived idea');
     await db.thoughtDao.archiveThought(archived);
     await pump(tester);
 
     expect(find.byKey(const ValueKey('palace_search_toggle')), findsNothing);
     expect(find.byKey(const ValueKey('palace_tabs')), findsNothing);
+    expect(find.textContaining('Filter · Today'), findsOneWidget);
+    expect(find.text('Finished task'), findsNothing);
+    expect(find.text('Archived idea'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('palace_read_mode_toggle')));
     await settle(tester);
@@ -122,6 +127,7 @@ void main() {
     expect(find.byKey(const ValueKey('palace_read_filter')), findsOneWidget);
     expect(find.text('Exit read'), findsOneWidget);
     expect(find.text('Plan the garden'), findsOneWidget);
+    expect(find.text('Finished task'), findsNothing);
     expect(find.text('Archived idea'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('palace_read_mode_toggle')));

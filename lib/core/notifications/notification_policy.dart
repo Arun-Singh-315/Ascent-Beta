@@ -115,8 +115,16 @@ class NotifyBudget {
   ];
 
   /// First come, first served: a source only gives way to those before it,
-  /// so water takes what the rest leaves and never pushes a plan step out.
-  static const _order = ['brief', 'plans', 'followUps', 'water'];
+  /// so travel, nourish and water take what the rest leaves and never push a
+  /// plan step out — all nudges share the same hard [perDay] ceiling.
+  static const _order = [
+    'brief',
+    'plans',
+    'followUps',
+    'travel',
+    'nourish',
+    'water',
+  ];
 
   /// How many more [source] may plan on [day].
   int left(String source, DateTime day) {

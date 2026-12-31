@@ -1,8 +1,12 @@
 import 'package:ascent/core/database/app_database.dart';
 import 'package:ascent/core/features/feature_registry.dart';
+import 'package:ascent/core/finance/fin_providers.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
+import 'package:ascent/core/providers/time_tracking_provider.dart';
+import 'package:ascent/features/home/model/home_day_provider.dart';
 import 'package:ascent/features/home/v7/home_glass_header.dart';
+import 'package:ascent/features/money/money_leaving.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +18,7 @@ void main() {
   GoogleFonts.config.allowRuntimeFetching = false;
   late AppDatabase db;
   late SharedPreferences prefs;
+  final fixedNow = DateTime(2026, 12, 27, 15, 0);
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -30,30 +35,62 @@ void main() {
     await t.pump(const Duration(seconds: 2));
   }
 
+  FinanceTransaction sampleTx(int id, String title, double amount, int minsAgo) {
+    final at = fixedNow.subtract(Duration(minutes: minsAgo));
+    return FinanceTransaction(
+      id: id,
+      uuid: 'tx-$id',
+      title: title,
+      amount: amount,
+      amountMinor: (amount * 100).round(),
+      currency: 'INR',
+      type: 'expense',
+      category: 'Food',
+      account: 'Primary',
+      date: at,
+      origin: 'auto',
+      userEdited: true,
+      isRecurring: false,
+      createdAt: at,
+      updatedAt: at,
+    );
+  }
+
   Widget wrap(
     Widget child, {
     bool dark = false,
     double scale = 1.0,
+    List<FinanceTransaction> txns = const [],
+    List<Reminder> reminders = const [],
+    int waterMl = 1800,
+    double todaySpent = 320,
   }) => ProviderScope(
     overrides: [
       databaseProvider.overrideWithValue(db),
       sharedPreferencesProvider.overrideWithValue(prefs),
+      homeMinuteProvider.overrideWith((ref) => Stream.value(fixedNow)),
       unlockedFeaturesProvider.overrideWith(
         () => _FixedFeatures({
           AscentFeature.things,
           AscentFeature.care,
           AscentFeature.money,
+          AscentFeature.mind,
         }),
       ),
-      todayWaterMlStreamProvider.overrideWith((ref) => Stream.value(500)),
-      dailyWaterGoalStreamProvider.overrideWith((ref) => Stream.value(2500)),
-      currentMonthSpendingStreamProvider.overrideWith(
-        (ref) => Stream.value(11317),
+      todayWaterMlStreamProvider.overrideWith((ref) => Stream.value(waterMl)),
+      dailyWaterGoalStreamProvider.overrideWith((ref) => Stream.value(2000)),
+      todaySpendingStreamProvider.overrideWith(
+        (ref) => Stream.value(todaySpent),
       ),
       todayMedicineLogsStreamProvider.overrideWith(
         (ref) => Stream.value(const []),
       ),
       allMedicinesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      recentTransactionsStreamProvider.overrideWith((ref) => Stream.value(txns)),
+      finReviewItemsProvider.overrideWith((ref) => Stream.value(const [])),
+      leavingNowProvider.overrideWithValue(const []),
+      homeVisibleRemindersProvider.overrideWithValue(reminders),
+      recentThoughtsStreamProvider.overrideWith((ref) => Stream.value(const [])),
     ],
     child: MaterialApp(
       theme: dark ? ThemeData.dark() : ThemeData.light(),
@@ -64,32 +101,86 @@ void main() {
         ),
         child: w!,
       ),
-      home: Scaffold(body: child),
+      home: Scaffold(body: SingleChildScrollView(child: child)),
     ),
   );
 
-  testWidgets('renders 4 unique tiles with zero duplicate NEXT or live pill', (
+  testWidgets('pairs cards side-by-side and clears Money to stats window', (
     t,
   ) async {
-    await t.pumpWidget(wrap(const HomeGlassHeader(fullBleed: false)));
+    t.view.physicalSize = const Size(412, 915);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    final overdue = Reminder(
+      id: 1,
+      title: 'Submit tax form',
+      scheduledAt: fixedNow.subtract(const Duration(minutes: 40)),
+      alarmEnabled: false,
+      alertSyncPending: false,
+      isActive: true,
+      createdAt: fixedNow.subtract(const Duration(days: 1)),
+    );
+    await t.pumpWidget(
+      wrap(
+        const HomeGlassHeader(fullBleed: false),
+        txns: [
+          sampleTx(1, 'Swiggy', 320, 12),
+          sampleTx(2, 'Blue Tokai', 280, 90),
+          sampleTx(3, 'Zomato', 540, 200),
+        ],
+        reminders: [overdue],
+        waterMl: 200,
+        todaySpent: 600,
+      ),
+    );
     await t.pump(const Duration(milliseconds: 250));
 
-    expect(find.byKey(const ValueKey('home_live_pill')), findsNothing);
-    expect(find.byKey(const ValueKey('home_glass_tab_things')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_glass_tab_water')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_glass_tab_spent')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_glass_tab_care')), findsOneWidget);
-    expect(find.text('NEXT'), findsNothing);
+    // Urgent and Money are paired side-by-side (same Y top coordinate!).
+    final urgentTop = t.getTopLeft(
+      find.byKey(const ValueKey('home_header_section_urgent')),
+    );
+    final moneyTop = t.getTopLeft(
+      find.byKey(const ValueKey('home_header_section_money')),
+    );
+    expect(urgentTop.dy, equals(moneyTop.dy));
+    expect(moneyTop.dx, greaterThan(urgentTop.dx));
 
-    await t.tap(find.byKey(const ValueKey('home_glass_tab_water')));
+    // Filter to Money expands to show all 3 recent transactions.
+    await t.tap(find.byKey(const ValueKey('home_header_filter_money')));
     await t.pumpAndSettle();
-    expect(find.text('0.5 L'), findsOneWidget);
-    expect(find.text('+ 250 ml'), findsOneWidget);
+    expect(find.text('Swiggy'), findsOneWidget);
+    expect(find.text('Blue Tokai'), findsOneWidget);
+    expect(find.text('Zomato'), findsOneWidget);
 
-    await t.tap(find.byKey(const ValueKey('home_glass_tab_spent')));
+    // Go back to All and clear Urgent, Money, and Care using their × buttons.
+    await t.tap(find.byKey(const ValueKey('home_header_filter_all')));
     await t.pumpAndSettle();
-    expect(find.text('Open Money ›'), findsOneWidget);
-    expect(find.text('₹11,317'), findsOneWidget);
+    await t.tap(
+      find.byKey(
+        const ValueKey('home_header_clear_home_header_section_urgent'),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(
+      find.byKey(const ValueKey('home_header_clear_home_header_section_money')),
+    );
+    await t.pumpAndSettle();
+    await t.tap(
+      find.byKey(const ValueKey('home_header_clear_home_header_section_care')),
+    );
+    await t.pumpAndSettle();
+
+    // Compact fallback Stats window appears with Today spend & Show updates!
+    expect(find.byKey(const ValueKey('home_header_empty_state')), findsOneWidget);
+    expect(find.text('ALL CAUGHT UP'), findsOneWidget);
+    expect(find.text('₹600'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_header_restore')), findsOneWidget);
+
+    // Restore brings updates right back.
+    await t.tap(find.byKey(const ValueKey('home_header_restore')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home_header_section_money')), findsOneWidget);
 
     await flushAndClose(t);
   });
@@ -103,7 +194,13 @@ void main() {
 
     for (final dark in [false, true]) {
       await t.pumpWidget(
-        wrap(const HomeGlassHeader(fullBleed: false), dark: dark, scale: 2.0),
+        wrap(
+          const HomeGlassHeader(fullBleed: false),
+          dark: dark,
+          scale: 2.0,
+          txns: [sampleTx(1, 'Swiggy Instamart', 320, 12)],
+          waterMl: 200,
+        ),
       );
       await t.pump(const Duration(milliseconds: 250));
       expect(t.takeException(), isNull);

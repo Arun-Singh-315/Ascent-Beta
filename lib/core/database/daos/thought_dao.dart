@@ -75,9 +75,13 @@ class ThoughtDao extends DatabaseAccessor<AppDatabase> with _$ThoughtDaoMixin {
 
   Stream<List<Thought>> watchRecentThoughts({int limit = 10}) {
     return (select(thoughtTable)
-          ..where((t) => t.isArchived.equals(false) & t.mood.equals('promise').not())
+          ..where(
+            (t) =>
+                t.isArchived.equals(false) &
+                t.isCompleted.equals(false) &
+                t.mood.equals('promise').not(),
+          )
           ..orderBy([
-            (t) => OrderingTerm.asc(t.isCompleted),
             (t) => OrderingTerm.desc(t.isPinned),
             (t) => OrderingTerm.desc(t.createdAt),
             (t) => OrderingTerm.desc(t.id),
@@ -86,10 +90,15 @@ class ThoughtDao extends DatabaseAccessor<AppDatabase> with _$ThoughtDaoMixin {
         .watch();
   }
 
-  /// Home shows the newest non-archived message, independent of wall pinning.
+  /// Home shows the newest open (non-archived, non-completed) message.
   Stream<Thought?> watchLatestThought() {
     return (select(thoughtTable)
-          ..where((t) => t.isArchived.equals(false) & t.mood.equals('promise').not())
+          ..where(
+            (t) =>
+                t.isArchived.equals(false) &
+                t.isCompleted.equals(false) &
+                t.mood.equals('promise').not(),
+          )
           ..orderBy([
             (t) => OrderingTerm.desc(t.createdAt),
             (t) => OrderingTerm.desc(t.id),
@@ -347,8 +356,8 @@ class ThoughtDao extends DatabaseAccessor<AppDatabase> with _$ThoughtDaoMixin {
     return out;
   }
 
-  /// Today: open thoughts written or carried today, thoughts finished today,
-  /// and thoughts archived today (shown with an "Archived" tag until midnight).
+  /// Today: open thoughts written or carried today only. Done and archived
+  /// thoughts leave Today immediately into their own tabs.
   Stream<List<Thought>> watchToday({
     DateTime? now,
     String? category,
@@ -361,16 +370,12 @@ class ThoughtDao extends DatabaseAccessor<AppDatabase> with _$ThoughtDaoMixin {
           ..where(
             (t) =>
                 _matches(t, category: category, query: query) &
-                ((t.isArchived.equals(false) &
-                        (_inDay(t.createdAt, start, end) |
-                            _inDay(t.carriedOn, start, end) |
-                            (t.isCompleted.equals(true) &
-                                _inDay(t.completedAt, start, end)))) |
-                    (t.isArchived.equals(true) &
-                        _inDay(t.archivedAt, start, end))),
+                t.isArchived.equals(false) &
+                t.isCompleted.equals(false) &
+                (_inDay(t.createdAt, start, end) |
+                    _inDay(t.carriedOn, start, end)),
           )
           ..orderBy([
-            (t) => OrderingTerm.asc(t.isCompleted),
             (t) => OrderingTerm.desc(t.isPinned),
             (t) => OrderingTerm.desc(t.createdAt),
             (t) => OrderingTerm.desc(t.id),

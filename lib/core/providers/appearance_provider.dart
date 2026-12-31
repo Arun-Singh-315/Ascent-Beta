@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/page_shades.dart';
@@ -75,8 +76,54 @@ enum HomeDensity {
   final double gap;
 }
 
+/// How strong the selective iOS frosted-glass effect is on dark-mode chrome
+/// (tab bar, compact bar, sheets, floating bars, and hero rims). Regular list
+/// rows and cards stay opaque so text hierarchy stays razor-sharp.
+enum GlassIntensity {
+  off('Off', 0, 1.0, 1.0, 0.0),
+  subtle('Subtle', 12, 0.86, 0.90, 0.08),
+  medium('Medium', 22, 0.72, 0.82, 0.12),
+  high('Frosted', 32, 0.56, 0.72, 0.18);
+
+  const GlassIntensity(
+    this.label,
+    this.sigma,
+    this.darkAlpha,
+    this.lightAlpha,
+    this.rimAlpha,
+  );
+
+  final String label;
+  final double sigma;
+  final double darkAlpha;
+  final double lightAlpha;
+  final double rimAlpha;
+}
+
+/// Lightweight InheritedWidget delivering the user's chosen [GlassIntensity]
+/// without rebuilding the entire `ThemeData`.
+class GlassIntensityScope extends InheritedWidget {
+  const GlassIntensityScope({
+    super.key,
+    required this.intensity,
+    required super.child,
+  });
+
+  final GlassIntensity intensity;
+
+  static GlassIntensity of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<GlassIntensityScope>()
+          ?.intensity ??
+      GlassIntensity.medium;
+
+  @override
+  bool updateShouldNotify(covariant GlassIntensityScope oldWidget) =>
+      oldWidget.intensity != intensity;
+}
+
 /// Everything a person can choose about how Ascent looks and feels: the
-/// page's white shade, size, room, motion and touch.
+/// page's white shade, glass strength, size, room, motion and touch.
 class AppearancePrefs {
   const AppearancePrefs({
     this.textSize = TextSizeChoice.standard,
@@ -86,6 +133,7 @@ class AppearancePrefs {
     this.startScreen = StartScreen.home,
     this.density = HomeDensity.balanced,
     this.shade = PageShade.pearl,
+    this.glassIntensity = GlassIntensity.medium,
   });
 
   final TextSizeChoice textSize;
@@ -98,6 +146,9 @@ class AppearancePrefs {
   /// The page background in light mode.
   final PageShade shade;
 
+  /// Frosted-glass intensity for chrome, sheets, and hero accents (dark mode).
+  final GlassIntensity glassIntensity;
+
   bool get isDefault => mapEquals(toJson(), const AppearancePrefs().toJson());
 
   AppearancePrefs copyWith({
@@ -108,6 +159,7 @@ class AppearancePrefs {
     StartScreen? startScreen,
     HomeDensity? density,
     PageShade? shade,
+    GlassIntensity? glassIntensity,
   }) => AppearancePrefs(
     textSize: textSize ?? this.textSize,
     motion: motion ?? this.motion,
@@ -116,6 +168,7 @@ class AppearancePrefs {
     startScreen: startScreen ?? this.startScreen,
     density: density ?? this.density,
     shade: shade ?? this.shade,
+    glassIntensity: glassIntensity ?? this.glassIntensity,
   );
 
   Map<String, String> toJson() => {
@@ -126,6 +179,7 @@ class AppearancePrefs {
     'startScreen': startScreen.name,
     'density': density.name,
     'shade': shade.name,
+    'glassIntensity': glassIntensity.name,
   };
 
   static T _pick<T extends Enum>(List<T> values, Object? name, T fallback) =>
@@ -150,6 +204,11 @@ class AppearancePrefs {
       ),
       density: _pick(HomeDensity.values, json['density'], d.density),
       shade: _pick(PageShade.values, json['shade'], d.shade),
+      glassIntensity: _pick(
+        GlassIntensity.values,
+        json['glassIntensity'],
+        d.glassIntensity,
+      ),
     );
   }
 }

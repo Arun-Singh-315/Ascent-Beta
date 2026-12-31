@@ -80,10 +80,7 @@ class ShareIntake {
 
   /// Saves shared text and links as one thought. Files are not thoughts.
   @visibleForTesting
-  static Future<int?> save(
-    List<SharedMediaFile> items,
-    ThoughtDao dao,
-  ) async {
+  static Future<int?> save(List<SharedMediaFile> items, ThoughtDao dao) async {
     final text = _textOf(items);
     if (text.isEmpty) return null;
     return dao.insertThought(
@@ -109,9 +106,7 @@ class ShareIntake {
         container
             .read(sharedTicketsProvider.notifier)
             .put(files: ticket.files, text: ticket.text);
-        open(
-          '/travel/add-booking?share=${DateTime.now().millisecondsSinceEpoch}',
-        );
+        open('/travel/scan?share=${DateTime.now().millisecondsSinceEpoch}');
         return;
       }
       final id = await save(items, container.read(thoughtDaoProvider));

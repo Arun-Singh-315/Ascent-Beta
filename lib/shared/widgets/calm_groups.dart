@@ -6,7 +6,6 @@ import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/services/haptics.dart';
 import '../icons/app_icons.dart';
-import 'app_surfaces.dart';
 import 'ascent_button.dart';
 import 'ascent_card.dart';
 
@@ -144,77 +143,160 @@ class _CalmGroupsState extends State<CalmGroups> {
 
   List<Widget> _group(BuildContext context, CalmGroup g) {
     final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final open = _open[g.id] ?? !g.folded;
     // One row over the limit is shown, not hidden behind "+1 more".
     final all = _all.contains(g.id) || g.count <= widget.limit + 1;
     final shown = all ? g.count : widget.limit;
     final rows = shown + (all ? 0 : 1);
     const radius = Radius.circular(AscentDimensions.radiusLg);
+    final cardBorder = dark ? t.line : t.line.withValues(alpha: 0.9);
+    final cardShadow = dark
+        ? null
+        : [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
+            ),
+          ];
+    final hasOpenRows = open && g.count > 0;
     return [
+      // Header ALWAYS lives inside a crisp card boundary — never floating raw
+      // on the page canvas!
       SliverToBoxAdapter(
-        child: Semantics(
-          header: true,
-          button: true,
-          expanded: open,
-          child: InkWell(
-            key: ValueKey('group_${g.id}'),
-            borderRadius: AppGeometry.roundedr10,
-            onTap: () {
-              AscentHaptics.selectionClick();
-              setState(() => _open[g.id] = !open);
-            },
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${g.title} · ${g.count}',
-                        style: AscentTextStyles.label.copyWith(
-                          color: t.labelSecondary,
-                        ),
-                      ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: hasOpenRows ? null : const BorderRadius.all(radius),
+            border: hasOpenRows
+                ? Border(
+                    top: BorderSide(color: cardBorder),
+                    left: BorderSide(color: cardBorder),
+                    right: BorderSide(color: cardBorder),
+                    bottom: BorderSide(
+                      color: t.separator.withValues(alpha: 0.7),
                     ),
-                    if (g.trailing != null && g.trailing!.isNotEmpty)
-                      Flexible(
-                        child: Text(
-                          g.trailing!,
-                          textAlign: TextAlign.end,
-                          style: AscentTextStyles.tabular(
-                            AscentTextStyles.meta,
-                          ).copyWith(color: t.labelSecondary),
-                        ),
-                      ),
-                    const SizedBox(width: AppSpace.s8),
-                    Icon(
-                      open ? AppIcons.expandLess : AppIcons.expandMore,
-                      size: 20,
-                      color: t.labelTertiary,
+                  )
+                : Border.all(color: cardBorder),
+            boxShadow: hasOpenRows ? null : cardShadow,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Semantics(
+              header: true,
+              button: true,
+              expanded: open,
+              child: InkWell(
+                key: ValueKey('group_${g.id}'),
+                onTap: () {
+                  AscentHaptics.selectionClick();
+                  setState(() => _open[g.id] = !open);
+                },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 50),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.s14,
+                      vertical: 4,
                     ),
-                  ],
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  g.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AscentTextStyles.label.copyWith(
+                                    color: t.label,
+                                    fontSize: 14.2,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: t.recessed,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '${g.count}',
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: t.labelSecondary,
+                                    fontSize: 11.2,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (g.trailing != null && g.trailing!.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 140),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                g.trailing!,
+                                maxLines: 1,
+                                textAlign: TextAlign.end,
+                                style: AscentTextStyles.tabular(
+                                  AscentTextStyles.meta,
+                                ).copyWith(
+                                  color: t.label,
+                                  fontSize: 13.0,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 6),
+                        AnimatedRotation(
+                          turns: open ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            AppIcons.expandMore,
+                            size: 19,
+                            color: t.labelTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-      if (open && g.count > 0)
+      if (hasOpenRows)
         DecoratedSliver(
-          decoration: AppCard.decoration(
-            context,
-            night: BoxDecoration(
-              color: t.surface,
-              borderRadius: const BorderRadius.all(radius),
-              border: Border.all(color: t.line),
+          decoration: BoxDecoration(
+            color: t.surface,
+            border: Border(
+              left: BorderSide(color: cardBorder),
+              right: BorderSide(color: cardBorder),
+              bottom: BorderSide(color: cardBorder),
             ),
+            boxShadow: cardShadow,
           ),
           sliver: SliverList.builder(
             itemCount: rows,
             itemBuilder: (context, i) => ClipRRect(
               borderRadius: BorderRadius.vertical(
-                top: i == 0 ? radius : Radius.zero,
                 bottom: i == rows - 1 ? radius : Radius.zero,
               ),
               child: Material(
@@ -235,12 +317,13 @@ class _CalmGroupsState extends State<CalmGroups> {
                             key: ValueKey('group_more_${g.id}'),
                             onTap: () => setState(() => _all.add(g.id)),
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 48),
+                              constraints: const BoxConstraints(minHeight: 46),
                               child: Center(
                                 child: Text(
                                   '+${g.count - shown} more',
                                   style: AscentTextStyles.label.copyWith(
                                     color: t.action,
+                                    fontSize: 13.5,
                                   ),
                                 ),
                               ),
@@ -252,7 +335,7 @@ class _CalmGroupsState extends State<CalmGroups> {
             ),
           ),
         ),
-      const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s12)),
+      const SliverToBoxAdapter(child: SizedBox(height: 10)),
     ];
   }
 }

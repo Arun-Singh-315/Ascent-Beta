@@ -1,6 +1,7 @@
 import '../../../core/services/haptics.dart';
 
 import 'package:flutter/material.dart';
+import 'home_dark_glass.dart';
 import 'home_region.dart';
 import '../../rituals/home_ritual_row.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
@@ -19,7 +20,9 @@ import '../../../core/travel/travel_providers.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_icon.dart';
-import '../../travel/journey/trip_at_hand.dart';
+import '../../medicine/medicine_today.dart';
+import '../../nourish/nourish_models.dart';
+import '../../nourish/nourish_providers.dart';
 import '../model/home_day_provider.dart';
 import '../widgets/home_now_card.dart';
 import 'home_header_v7.dart';
@@ -57,14 +60,16 @@ List<HomeAppShortcut> homeAppShortcuts(
       t.action,
       AscentTabs.things,
     ),
-  if (on.contains(AscentFeature.care)) ...[
+  if (on.contains(AscentFeature.care))
     HomeAppShortcut(
       'medicine',
-      'Medicine',
+      'Care Plan',
       AppIcons.medicationFill,
       t.care,
       '/medicine',
     ),
+  if (on.contains(AscentFeature.nourish)) ...[
+    HomeAppShortcut('nourish', 'Nourish', AppIcons.eco, t.success, '/nourish'),
     HomeAppShortcut(
       'water',
       'Water',
@@ -130,18 +135,45 @@ class HomeAppRow extends ConsumerWidget {
     final thingsCount = activities
         .where((a) => !a.isDose && a.status != TodayActivityStatus.done)
         .length;
+    final meds =
+        ref.watch(allMedicinesStreamProvider).value ?? const <Medicine>[];
+    final activeMedIds = {
+      for (final m in meds)
+        if (m.isActive) m.id,
+    };
     final medLogs =
         ref.watch(todayMedicineLogsStreamProvider).value ??
         const <MedicineLog>[];
-    final medCount = medLogs.where((l) => !l.isTaken).length;
+    final now = DateTime.now();
+    // Only badge active doses that are actively due right now (0–30 min window),
+    // never paused/deleted/future/missed doses.
+    final medCount = dueDoses(
+      medLogs.where((l) => activeMedIds.contains(l.medicineId)).toList(),
+      now,
+    ).length;
     final waterMl = ref.watch(todayWaterMlStreamProvider).value ?? 0;
     final waterGoal = ref.watch(dailyWaterGoalStreamProvider).value ?? 2000;
     final waterGlassesLeft = waterGoal > waterMl
         ? ((waterGoal - waterMl + 249) ~/ 250)
         : 0;
+    final nourishHabits =
+        ref.watch(nourishHabitsProvider).value ?? const <NourishHabit>[];
+    final nourishLogs =
+        ref.watch(todayNourishLogsProvider).value ?? const <NourishLog>[];
+    final loggedHabitIds = {
+      for (final l in nourishLogs)
+        if (l.habitId != null) l.habitId!,
+    };
+    final nourishLeft = nourishHabits
+        .where(
+          (h) =>
+              h.isActive &&
+              isHabitScheduledOn(h, now.weekday) &&
+              !loggedHabitIds.contains(h.id),
+        )
+        .length;
     final recentThoughts =
         ref.watch(_homeShortcutThoughtsProvider).value ?? const <Thought>[];
-    final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final mindCount = recentThoughts
         .where(
@@ -159,12 +191,46 @@ class HomeAppRow extends ConsumerWidget {
       final n = switch (id) {
         'things' => thingsCount,
         'medicine' => medCount,
+        'nourish' => nourishLeft,
         'water' => waterGlassesLeft,
         'mind' => mindCount,
         'travel' => hasTrip ? 1 : 0,
         _ => 0,
       };
       return n > 0 ? n : null;
+    }
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dockRow = LayoutBuilder(
+      builder: (context, box) {
+        final minSlot = items.length > 7 ? 44.0 : 0.0;
+        final fits = box.maxWidth / items.length >= minSlot;
+        final width = fits ? box.maxWidth / items.length : 46.0;
+        final row = Row(
+          children: [
+            for (final s in items)
+              SizedBox(
+                width: width,
+                child: _AppIcon(shortcut: s, count: countFor(s.id)),
+              ),
+          ],
+        );
+        if (fits) return row;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: row,
+        );
+      },
+    );
+
+    if (isDark) {
+      return HomeDarkGlassCard(
+        key: const ValueKey('home_apps'),
+        radius: 20,
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+        child: dockRow,
+      );
     }
 
     return Container(
@@ -174,20 +240,7 @@ class HomeAppRow extends ConsumerWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: t.label.withValues(alpha: .14)),
       ),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final width = box.maxWidth / items.length;
-          return Row(
-            children: [
-              for (final s in items)
-                SizedBox(
-                  width: width,
-                  child: _AppIcon(shortcut: s, count: countFor(s.id)),
-                ),
-            ],
-          );
-        },
-      ),
+      child: dockRow,
     );
   }
 }
@@ -246,7 +299,7 @@ class _AppIcon extends StatelessWidget {
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
                             color: shortcut.color.withValues(
-                              alpha: dark ? .65 : .55,
+                              alpha: dark ? .85 : .55,
                             ),
                             width: 1,
                           ),

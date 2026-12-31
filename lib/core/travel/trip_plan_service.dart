@@ -6,9 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/app_database.dart';
 import '../providers/database_provider.dart';
+import '../utils/uuid.dart';
 import 'booking_providers.dart';
 import 'booking_service.dart';
 import 'day_planner.dart';
+import 'hubs.dart';
+import 'intl_country_info.dart';
+import 'ticket_parser.dart';
 import 'travel_providers.dart';
 import 'travel_service.dart';
 import 'trip_facts.dart';
@@ -32,16 +36,18 @@ class TripPlan {
 
   String get id => row.id;
   DateTime get start => trip.trip.startDay!;
-  int get dayCount => (trip.trip.endDay == null)
-      ? 1
-      : DateTime.utc(
-                  trip.trip.endDay!.year,
-                  trip.trip.endDay!.month,
-                  trip.trip.endDay!.day,
-                )
-                .difference(DateTime.utc(start.year, start.month, start.day))
-                .inDays +
-            1;
+  int get dayCount {
+    if (trip.trip.endDay == null) return 1;
+    final raw = DateTime.utc(
+          trip.trip.endDay!.year,
+          trip.trip.endDay!.month,
+          trip.trip.endDay!.day,
+        )
+        .difference(DateTime.utc(start.year, start.month, start.day))
+        .inDays +
+        1;
+    return raw < 1 ? 1 : raw;
+  }
   List<DateTime> get days => [
     for (var i = 0; i < dayCount; i++)
       DateTime(start.year, start.month, start.day + i),
@@ -193,6 +199,103 @@ class TripPlanService {
     );
   }
 
+  /// Ensures a [TripPlanRow] exists for a real trip created outside the legacy
+  /// plan wizard (e.g. Travel v2 Basics or ticket upload), so Days, Places,
+  /// Checklist, and Papers never claim the trip was deleted.
+  /// Returns null when the trip does not exist or has no dates yet.
+  Future<TripPlan?> ensurePlan(
+    String id, {
+    String? fallbackFrom,
+    String? fallbackPlace,
+  }) async {
+    final existing = await plan(id);
+    if (existing != null) return existing;
+    final trip = await travel.trip(id);
+    if (trip == null || trip.trip.startDay == null) return null;
+
+    final savedBookings = await bookings.bookings(tripId: id);
+    final activeMoves = savedBookings
+        .where((b) => !b.cancelled && b.kind.moves)
+        .toList()
+      ..sort((a, b) => a.row.startAt.compareTo(b.row.startAt));
+    final firstMove = activeMoves.firstOrNull;
+    final stays = savedBookings
+        .where((b) => !b.cancelled && b.kind == BookingKind.stay)
+        .toList();
+
+    final place = (fallbackPlace?.trim().isNotEmpty ?? false)
+        ? fallbackPlace!.trim()
+        : trip.trip.name.trim().isNotEmpty
+        ? trip.trip.name.trim()
+        : 'Trip';
+    final fromPlace = (fallbackFrom?.trim().isNotEmpty ?? false)
+        ? fallbackFrom!.trim()
+        : firstMove?.row.fromPlace?.trim();
+
+    final isIntlHint = detectCountryInfo([place, trip.trip.name]) != null;
+    // Use neutral coordinates (0, 0) for unknown international places so
+    // `TripPlan.india` does not falsely treat them as domestic India.
+    double lat = isIntlHint ? 0.0 : 20.5937;
+    double lon = isIntlHint ? 0.0 : 78.9629;
+    final anchoredStay = stays.where((b) => b.row.lat != null && b.row.lon != null).firstOrNull;
+    if (anchoredStay != null) {
+      lat = anchoredStay.row.lat!;
+      lon = anchoredStay.row.lon!;
+    } else {
+      try {
+        final hubs = await Hubs.load();
+        final match = hubs.named(place, air: true) ??
+            hubs.named(place, air: false) ??
+            hubs.named(firstMove?.row.toPlace, air: true) ??
+            hubs.named(firstMove?.row.toPlace, air: false);
+        if (match != null) {
+          lat = match.lat;
+          lon = match.lon;
+        }
+      } catch (_) {
+        // Offline fallback coordinates stay fine until user searches online.
+      }
+    }
+
+    final inferredWay = switch (firstMove?.kind) {
+      BookingKind.flight => TripWay.fly.name,
+      BookingKind.train => TripWay.train.name,
+      BookingKind.bus => TripWay.bus.name,
+      _ => null,
+    };
+
+    await db.transaction(() async {
+      final hasRow = await (db.select(
+        db.tripPlanTable,
+      )..where((p) => p.id.equals(id))).getSingleOrNull();
+      final now = clock();
+      if (hasRow == null) {
+        await db.into(db.tripPlanTable).insert(
+          TripPlanTableCompanion.insert(
+            id: id,
+            place: place,
+            lat: lat,
+            lon: lon,
+            fromPlace: Value(fromPlace),
+            way: Value(inferredWay),
+            pace: Value(TripPace.slow.name),
+            facts: Value(jsonEncode(const TripFacts().toJson())),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+      } else if (hasRow.deletedAt != null) {
+        await (db.update(db.tripPlanTable)..where((p) => p.id.equals(id))).write(
+          TripPlanTableCompanion(
+            deletedAt: const Value(null),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+    });
+    return plan(id);
+  }
+
   Future<void> _edit(String id, TripPlanTableCompanion c) =>
       (db.update(db.tripPlanTable)..where((p) => p.id.equals(id))).write(
         c.copyWith(updatedAt: Value(clock())),
@@ -259,6 +362,7 @@ class TripPlanService {
 
   /// The clock to plan by, or null once the trip is over.
   DateTime? _nowFor(TripPlan p) {
+    if (p.days.isEmpty) return null;
     final now = clock();
     return p.days.last.isBefore(_d(now)) ? null : now;
   }
@@ -270,26 +374,78 @@ class TripPlanService {
     final rides = [
       for (final b in p.bookings)
         if (b.kind.moves && b.row.status != 'cancelled') b.row,
-    ];
+    ]..sort((a, b) => a.startAt.compareTo(b.startAt));
     final far = (p.facts.flyKm ?? 0) > 120;
     final night = overnight(p.way, p.facts);
-    final middle = p.start.add(Duration(hours: days.length * 12));
+    final middle = DateTime.utc(
+      p.start.year,
+      p.start.month,
+      p.start.day,
+    ).add(Duration(hours: days.length * 12));
     final hop =
         (p.way == TripWay.fly ? p.facts.airport : p.facts.station)?.road;
+    // Pick the return leg smartly on multi-city trips (preferring a ride whose
+    // destination matches the origin city) instead of blindly splitting at the
+    // trip midpoint and wiping out sightseeing on middle-leg days.
+    final origin = p.row.fromPlace?.trim() ?? '';
+    final backRows = <BookingRow>[];
+    final thereRows = <BookingRow>[];
+    if (rides.length >= 2) {
+      BookingRow? matchedBack;
+      if (origin.isNotEmpty) {
+        for (final r in rides.reversed) {
+          final dest = r.toPlace?.trim() ?? '';
+          if (dest.isNotEmpty && placeMatchesCity(dest, origin)) {
+            matchedBack = r;
+            break;
+          }
+        }
+      }
+      matchedBack ??= rides.last;
+      if (!DateTime.utc(
+        matchedBack.startAt.year,
+        matchedBack.startAt.month,
+        matchedBack.startAt.day,
+        matchedBack.startAt.hour,
+        matchedBack.startAt.minute,
+      ).isBefore(middle) ||
+          origin.isNotEmpty) {
+        backRows.add(matchedBack);
+      }
+      for (final r in rides) {
+        if (!backRows.contains(r)) thereRows.add(r);
+      }
+    } else if (rides.length == 1) {
+      final r = rides.single;
+      final rUtc = DateTime.utc(
+        r.startAt.year,
+        r.startAt.month,
+        r.startAt.day,
+        r.startAt.hour,
+        r.startAt.minute,
+      );
+      if (rUtc.isBefore(middle)) {
+        thereRows.add(r);
+      } else {
+        backRows.add(r);
+      }
+    }
     final out = <DayWindow>[];
     for (final (i, day) in days.indexed) {
       var from = 9 * 60, to = 20 * 60;
-      final there = rides.where((r) => r.startAt.isBefore(middle));
-      final back = rides.where((r) => !r.startAt.isBefore(middle));
+      final there = thereRows;
+      final back = backRows;
       if (there.isNotEmpty) {
-        for (final r in there) {
-          final end = r.endAt ?? r.startAt.add(const Duration(hours: 4));
-          if (_d(end).isAfter(day)) {
-            to = from; // Still on the way.
-          } else if (_same(end, day)) {
-            final at = end.hour * 60 + end.minute + 45 + (hop?.minutes ?? 30);
-            if (at > from) from = at;
-          }
+        // Only the earliest outbound leg delays arrival on the first days;
+        // intermediate city-hop legs on multi-city trips shouldn't blank out
+        // the entire start of the trip.
+        final r = there.first;
+        final end = r.endAt ?? r.startAt.add(const Duration(hours: 4));
+        if (_d(end).isAfter(day)) {
+          to = from; // Still on the way.
+        } else if (_same(end, day)) {
+          final at = end.hour * 60 + end.minute + 45 + (hop?.minutes ?? 30);
+          if (at > from) from = at;
         }
       } else if (far && i == 0) {
         if (night && days.length > 1) {
@@ -478,6 +634,17 @@ class TripPlanService {
           );
         }
       }
+      // Clear out-of-range days on manual stops so refit() doesn't loop forever.
+      for (final s in p.stops) {
+        if ((s.lat == null || s.lon == null) &&
+            s.day != null &&
+            !p.days.any((d) => _same(d, s.day!))) {
+          await _write(
+            s.id,
+            const TripStopTableCompanion(day: Value(null)),
+          );
+        }
+      }
     });
   }
 
@@ -610,6 +777,80 @@ class TripPlanService {
       }
     });
   }
+
+  /// Adds a user-typed place directly offline (no coordinates or internet needed),
+  /// optionally pinned to a specific [day] and [startMin] (minutes after midnight).
+  Future<String> addManualStop(
+    String tripId, {
+    required String name,
+    DateTime? day,
+    int? startMin,
+    int minutes = 90,
+    String? about,
+  }) async {
+    final clean = name.trim();
+    if (clean.isEmpty) throw ArgumentError('Give the place a name.');
+    final safeStartMin = startMin?.clamp(0, 1439);
+    final safeMinutes = minutes < 1 ? 60 : minutes;
+    DateTime? safeDay = day == null ? null : _d(day);
+    final p = await plan(tripId);
+    if (safeDay != null && p != null && p.days.isNotEmpty) {
+      if (!p.days.any((d) => _same(d, safeDay!))) {
+        safeDay = safeDay.isBefore(p.days.first) ? p.days.first : p.days.last;
+      }
+    }
+    final now = clock();
+    final id = newUuid();
+    final existing = await bookings.stops(tripId);
+    final pos = safeDay == null
+        ? existing.length
+        : existing.where((s) => s.day != null && _same(s.day!, safeDay!)).length;
+    await db.into(db.tripStopTable).insert(
+      TripStopTableCompanion.insert(
+        id: id,
+        tripId: tripId,
+        name: clean,
+        about: Value(about?.trim().isEmpty ?? true ? null : about!.trim()),
+        day: Value(safeDay),
+        position: Value(pos),
+        startMin: Value(safeStartMin),
+        minutes: Value(safeMinutes),
+        must: const Value(true),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    return id;
+  }
+
+  /// Updates a stop's exact day, start time, duration, or note.
+  Future<void> updateStopSchedule(
+    String stopId, {
+    DateTime? day,
+    bool clearDay = false,
+    int? startMin,
+    bool clearStartMin = false,
+    int? minutes,
+    String? about,
+  }) => _write(
+    stopId,
+    TripStopTableCompanion(
+      day: clearDay
+          ? const Value(null)
+          : (day == null ? const Value.absent() : Value(_d(day))),
+      startMin: clearStartMin
+          ? const Value(null)
+          : (startMin == null
+              ? const Value.absent()
+              : Value(startMin.clamp(0, 1439))),
+      minutes: minutes == null
+          ? const Value.absent()
+          : Value(minutes < 1 ? 60 : minutes),
+      about: about == null
+          ? const Value.absent()
+          : Value(about.trim().isEmpty ? null : about.trim()),
+    ),
+  );
 
   /// People from earlier trips, the most often first.
   Future<List<String>> companions({int limit = 6}) async {

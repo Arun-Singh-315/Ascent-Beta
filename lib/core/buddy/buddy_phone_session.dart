@@ -11,8 +11,27 @@ class BuddyPhoneSession extends ChangeNotifier {
   /// Quick commands said on the phone, and their answers.
   final turns = <BuddyTurn>[];
 
+  /// Interactive 1-tap action/confirmation pills shown beneath the latest reply.
+  List<String> pendingOptions = const [];
+
+  /// Pending quick-add phrase awaiting explicit confirmation before saving.
+  String? pendingQuickAddText;
+
   void say(BuddyTurn turn) {
     turns.add(turn);
+    notifyListeners();
+  }
+
+  void setOptions(List<String> options, {String? quickAddText}) {
+    pendingOptions = options;
+    pendingQuickAddText = quickAddText;
+    notifyListeners();
+  }
+
+  void clearOptions() {
+    if (pendingOptions.isEmpty && pendingQuickAddText == null) return;
+    pendingOptions = const [];
+    pendingQuickAddText = null;
     notifyListeners();
   }
 }

@@ -323,7 +323,7 @@ class FinParser {
         ),
         RegExp(r'\bfrom\s+vpa\s+(\S+)', caseSensitive: false),
         RegExp(
-          r'\bby\s+(?:neft|imps|rtgs)[-\s/]*(.+?)(?:\.\s|\s+avl|\s+on\b|$)',
+          r'\bby\s+(?:neft|imps|rtgs|upi)[-\s/]*(.+?)(?:\.\s|\s+avl|\s+on\b|\s+ref|$)',
           caseSensitive: false,
         ),
         RegExp(

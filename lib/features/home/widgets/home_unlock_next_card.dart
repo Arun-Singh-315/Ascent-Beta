@@ -10,6 +10,7 @@ import '../../../core/features/feature_registry.dart';
 import '../../../core/providers/local_day_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../shared/widgets/ascent_button.dart';
+import '../v7/home_dark_glass.dart';
 import '../../../shared/widgets/undo_snackbar.dart';
 
 /// Pref: ISO day before which the card stays hidden.
@@ -105,16 +106,10 @@ class _Card extends ConsumerWidget {
         AppSpace.s16,
         AppSpace.s16,
       ),
-      child: Container(
+      child: HomeDarkGlassCard(
         key: const ValueKey('home_unlock_next'),
+        radius: 20,
         padding: const EdgeInsets.all(AppSpace.s16),
-        decoration: BoxDecoration(
-          color: g.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: g.isDark ? Border.all(color: g.line) : null,
-        ),
-        // Centred like Home's other empty cards: icon, question, why,
-        // then the choice.
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [

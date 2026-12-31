@@ -35,7 +35,6 @@ import '../capture/capture_button.dart';
 import '../home/widgets/activity_composer.dart';
 import '../plans/widgets/home_plans_preview.dart';
 import 'models/things_day.dart';
-import '../medicine/missed_doses.dart';
 import 'models/things_sections.dart';
 import 'screens/add_activity_screen.dart';
 import 'things_providers.dart';
@@ -598,11 +597,6 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
       if (trip != null) SliverToBoxAdapter(child: trip),
       if (_wrapupMode && isToday && pending.isNotEmpty)
         SliverToBoxAdapter(child: _wrapup(pending, t)),
-      // Medicine missed on earlier days: one line, never a to-do each.
-      if (isToday)
-        const SliverToBoxAdapter(
-          child: MissedDosesRow(padding: EdgeInsets.fromLTRB(16, 4, 16, 8)),
-        ),
       if (view.overdue.isNotEmpty) ...[
         SliverToBoxAdapter(
           child: Padding(
@@ -735,7 +729,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
                         Text(
                           e.doses.length == 1
                               ? e.doses.single.title
-                              : 'Medicine · ${e.doses.length} doses',
+                              : 'Care Plan · ${e.doses.length} doses',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AscentTextStyles.body.copyWith(
@@ -746,7 +740,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
                         ),
                         Text(
                           e.doses.length == 1
-                              ? (e.taken == 1 ? 'Taken' : 'Medicine')
+                              ? (e.taken == 1 ? 'Taken' : 'Care Plan')
                               : '${e.taken}/${e.doses.length} taken · $names',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

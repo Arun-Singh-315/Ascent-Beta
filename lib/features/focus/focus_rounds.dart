@@ -118,9 +118,46 @@ class _RingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stroke = 10.0;
+    const stroke = 9.0;
     final c = size.center(Offset.zero);
-    final r = size.shortestSide / 2 - stroke;
+    final r = size.shortestSide / 2 - stroke - 8;
+
+    // Precision chronograph 60-tick bezel around the outer dial.
+    const tickCount = 60;
+    final majorPaint = Paint()
+      ..color = track.withValues(alpha: 0.95)
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    final minorPaint = Paint()
+      ..color = track.withValues(alpha: 0.45)
+      ..strokeWidth = 1.0
+      ..strokeCap = StrokeCap.round;
+    final activeTickPaint = Paint()
+      ..color = color.withValues(alpha: 0.72)
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    final outerR = r + stroke + 5;
+    for (var i = 0; i < tickCount; i++) {
+      final isMajor = i % 5 == 0;
+      final frac = i / tickCount;
+      final angle = -math.pi / 2 + frac * 2 * math.pi;
+      final len = isMajor ? 6.0 : 3.0;
+      final p1 = Offset(
+        c.dx + (outerR - len) * math.cos(angle),
+        c.dy + (outerR - len) * math.sin(angle),
+      );
+      final p2 = Offset(
+        c.dx + outerR * math.cos(angle),
+        c.dy + outerR * math.sin(angle),
+      );
+      final lit = progress > 0 && frac <= progress.clamp(0.0, 1.0);
+      canvas.drawLine(
+        p1,
+        p2,
+        lit ? activeTickPaint : (isMajor ? majorPaint : minorPaint),
+      );
+    }
+
     if (glow > 0) {
       canvas.drawCircle(
         c,
@@ -129,11 +166,11 @@ class _RingPainter extends CustomPainter {
           ..shader = RadialGradient(
             colors: [
               color.withValues(alpha: 0),
-              color.withValues(alpha: .10 + .12 * glow),
+              color.withValues(alpha: .09 + .11 * glow),
               color.withValues(alpha: 0),
             ],
-            stops: const [.80, .92, 1],
-          ).createShader(Rect.fromCircle(center: c, radius: r + 24)),
+            stops: const [.78, .92, 1],
+          ).createShader(Rect.fromCircle(center: c, radius: r + 26)),
       );
     }
     final rect = Rect.fromCircle(center: c, radius: r);
@@ -145,19 +182,34 @@ class _RingPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
-        ..color = track,
+        ..color = track.withValues(alpha: 0.65),
     );
-    if (progress <= 0) return;
+    final clamped = progress.clamp(0.0, 1.0);
+    if (clamped <= 0) return;
+    final sweep = 2 * math.pi * clamped;
     canvas.drawArc(
       rect,
       -math.pi / 2,
-      2 * math.pi * progress.clamp(0.0, 1.0),
+      sweep,
       false,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
         ..strokeCap = StrokeCap.round
         ..color = color,
+    );
+
+    // Crisp leading bezel dot gliding along the progress arc tip.
+    final tipAngle = -math.pi / 2 + sweep;
+    final tip = Offset(
+      c.dx + r * math.cos(tipAngle),
+      c.dy + r * math.sin(tipAngle),
+    );
+    canvas.drawCircle(tip, stroke * 0.55, Paint()..color = color);
+    canvas.drawCircle(
+      tip,
+      stroke * 0.25,
+      Paint()..color = Colors.white.withValues(alpha: 0.9),
     );
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/travel_palette.dart';
 import '../../core/database/app_database.dart';
 import '../../core/services/haptics.dart';
@@ -10,9 +11,11 @@ import '../../core/travel/ticket_reader.dart';
 import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
 import '../../core/travel/travel_split.dart';
+import '../../core/travel/trip_itinerary.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/share/share_out.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
+import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'booking/travel_look.dart';
 import 'travel_ui.dart';
@@ -25,6 +28,9 @@ Future<void> showBillSheet(
   String? tripId,
   String? visitId,
   String title = '',
+  double? initialAmount,
+  String? initialPaidBy,
+  Set<String>? initialShared,
   TripExpenseRow? editing,
   FinanceTransaction? from,
 }) => Navigator.of(context, rootNavigator: true).push<void>(
@@ -34,6 +40,9 @@ Future<void> showBillSheet(
       tripId: editing?.tripId ?? tripId,
       visitId: editing?.visitId ?? visitId,
       title: editing?.title ?? from?.title ?? title,
+      initialAmount: initialAmount,
+      initialPaidBy: initialPaidBy,
+      initialShared: initialShared,
       editing: editing,
       from: from,
     ),
@@ -116,11 +125,17 @@ class BillSheet extends ConsumerStatefulWidget {
     this.tripId,
     this.visitId,
     this.title = '',
+    this.initialAmount,
+    this.initialPaidBy,
+    this.initialShared,
     this.editing,
     this.from,
   });
   final String? tripId, visitId;
   final String title;
+  final double? initialAmount;
+  final String? initialPaidBy;
+  final Set<String>? initialShared;
   final TripExpenseRow? editing;
 
   /// A payment Money saw, being turned into a bill.
@@ -133,7 +148,9 @@ class BillSheet extends ConsumerStatefulWidget {
 class _BillSheetState extends ConsumerState<BillSheet> {
   late final _was = BillDetail.parse(widget.editing?.detail);
   late final _amount = TextEditingController(
-    text: _typed(widget.editing?.amount ?? widget.from?.amount),
+    text: _typed(
+      widget.editing?.amount ?? widget.from?.amount ?? widget.initialAmount,
+    ),
   );
   late final _title = TextEditingController(text: widget.title);
   late final _veg = TextEditingController(
@@ -150,9 +167,11 @@ class _BillSheetState extends ConsumerState<BillSheet> {
       BillCategory.from(widget.editing?.category) ??
       guessBillCategory(widget.title);
   late bool _picked = widget.editing?.category != null;
-  late String? _paidBy = widget.editing?.paidBy;
+  late String? _paidBy = widget.editing?.paidBy ?? widget.initialPaidBy;
   late DateTime _at = widget.editing?.at ?? widget.from?.date ?? DateTime.now();
-  Set<String>? _shared;
+  late Set<String>? _shared = widget.initialShared == null
+      ? null
+      : {...widget.initialShared!};
   late SplitMode? _mode = SplitMode.from(widget.editing?.splitMode);
   late bool _more = const [SplitMode.drinks, SplitMode.nights].contains(_mode);
   String? _error;
@@ -317,6 +336,14 @@ class _BillSheetState extends ConsumerState<BillSheet> {
   }
 
   Future<void> _delete() async {
+    final ok = await AscentDialog.confirm(
+      context: context,
+      title: 'Remove this bill?',
+      content: 'You can undo right after removing it.',
+      confirmLabel: 'Remove',
+      isDestructive: true,
+    );
+    if (ok != true || !mounted) return;
     final travel = ref.read(travelServiceProvider);
     final id = widget.editing!.id;
     await travel.deleteBill(id);
@@ -338,11 +365,17 @@ class _BillSheetState extends ConsumerState<BillSheet> {
     final from = start == null || start.isAfter(_at)
         ? DateTime(_at.year - 1)
         : start.subtract(const Duration(days: 60));
+    final last = DateTime(now.year + 2);
+    final initial = _at.isBefore(from)
+        ? from
+        : _at.isAfter(last)
+        ? last
+        : _at;
     final d = await showDatePicker(
       context: context,
-      initialDate: _at.isAfter(now) ? now : _at,
+      initialDate: initial,
       firstDate: from,
-      lastDate: now,
+      lastDate: last,
     );
     if (d != null) {
       setState(
@@ -504,6 +537,10 @@ class _BillSheetState extends ConsumerState<BillSheet> {
     final trip = widget.tripId == null
         ? null
         : ref.watch(tripProvider(widget.tripId!)).value;
+    final currencyCode = widget.tripId == null
+        ? 'INR'
+        : ref.watch(tripItineraryProvider(widget.tripId!)).currencyCode;
+    final currencySym = tripCurrencySymbol(currencyCode);
     final group = trip != null && trip.people.length > 1;
     final (parts, problem) = group ? _preview(trip) : (null, null);
     final now = DateTime.now();
@@ -535,7 +572,19 @@ class _BillSheetState extends ConsumerState<BillSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (group && parts != null && (_money(_amount.text) ?? 0) > 0)
+          if (_error ?? problem case final e?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                e,
+                key: const ValueKey('bill_error'),
+                textAlign: TextAlign.center,
+                style: travelSmall(
+                  context,
+                ).copyWith(color: c.clay, fontWeight: FontWeight.w600),
+              ),
+            )
+          else if (group && parts != null && (_money(_amount.text) ?? 0) > 0)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
@@ -568,7 +617,7 @@ class _BillSheetState extends ConsumerState<BillSheet> {
           cursorColor: c.leafInk,
           style: travelHead(context, size: 48),
           decoration: InputDecoration(
-            hintText: '₹0',
+            hintText: '${currencySym}0',
             hintStyle: travelHead(context, size: 48).copyWith(color: c.line),
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
@@ -591,16 +640,6 @@ class _BillSheetState extends ConsumerState<BillSheet> {
             ),
           ),
         ),
-        if (_error ?? problem case final e?)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              e,
-              key: const ValueKey('bill_error'),
-              textAlign: TextAlign.center,
-              style: travelBody(context).copyWith(color: c.clay),
-            ),
-          ),
         if (group &&
             (_category == BillCategory.food ||
                 _modeFor(trip) == SplitMode.diet)) ...[
@@ -641,7 +680,6 @@ class _BillSheetState extends ConsumerState<BillSheet> {
                   onTap: () => _tap(() {
                     _category = x;
                     _picked = true;
-                    if (widget.editing == null) _mode = null;
                   }),
                 ),
               ],
@@ -820,7 +858,7 @@ class _BillSheetState extends ConsumerState<BillSheet> {
             key: const ValueKey('bill_custom_status'),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: Colors.transparent,
+              color: AppPalette.transparent,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: left < -0.5 ? c.clay : c.line),
             ),
@@ -1054,7 +1092,7 @@ class _DietQuickBar extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: Colors.transparent,
+                  color: AppPalette.transparent,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: value == id ? c.leafInk : c.line,

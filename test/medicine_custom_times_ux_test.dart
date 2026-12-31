@@ -219,9 +219,11 @@ void main() {
           expect(find.text('Add medicine'), findsNothing);
           await capture(t, '${dark ? 'night' : 'day'}-page');
           await t.ensureVisible(
-            find.byKey(const ValueKey('medicine_view_medicines')),
+            find.byKey(const ValueKey('medicine_view_plans')),
           );
-          await t.tap(find.byKey(const ValueKey('medicine_view_medicines')));
+          await t.tap(find.byKey(const ValueKey('medicine_view_plans')));
+          await t.pumpAndSettle();
+          await t.tap(find.byKey(const ValueKey('care_plans_mode_all')));
           await t.pumpAndSettle();
           await capture(t, '${dark ? 'night' : 'day'}-medicines');
           await openEdit(t);
@@ -255,9 +257,11 @@ void main() {
         await mount(t, dark: dark, scale: 2, width: 320);
         try {
           await t.ensureVisible(
-            find.byKey(const ValueKey('medicine_view_medicines')),
+            find.byKey(const ValueKey('medicine_view_plans')),
           );
-          await t.tap(find.byKey(const ValueKey('medicine_view_medicines')));
+          await t.tap(find.byKey(const ValueKey('medicine_view_plans')));
+          await t.pumpAndSettle();
+          await t.tap(find.byKey(const ValueKey('care_plans_mode_all')));
           await t.pumpAndSettle();
           await openEdit(t);
           await tapKey(t, 'medicine_chip_times');

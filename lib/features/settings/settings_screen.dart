@@ -20,7 +20,9 @@ import '../../core/notifications/notification_service.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/security/app_lock_provider.dart';
+import '../../core/security/owner_auth.dart';
 import '../../core/services/haptics.dart';
+import '../../core/validation/input_validators.dart';
 import '../../features/home/widgets/day_one_tutorial_card.dart';
 import '../../shared/widgets/app_chip.dart';
 import '../../shared/widgets/app_text_field.dart';
@@ -106,78 +108,108 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void _openHelp(String userName) =>
       _pushSubPage('Help', (_) => _HelpPage(userName: userName));
 
-  void _confirmResetData() {
-    showAscentSheet<void>(
-      context: context,
-      framed: false,
-      builder: (ctx) {
-        final t = ctx.tokens;
-        return Container(
-          padding: const EdgeInsets.all(AppSpace.s24),
-          decoration: BoxDecoration(
-            color: t.raised,
-            borderRadius: const BorderRadius.vertical(
-              top: AppGeometry.radiusr24,
-            ),
-            border: Border(
-              top: BorderSide(color: t.danger.withValues(alpha: 0.35)),
-            ),
-          ),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(AppIcons.warningAmber, color: t.danger, size: 32),
-                const SizedBox(height: 12),
-                Text(
-                  'Reset all data?',
-                  style: AscentTextStyles.nowTitle.copyWith(color: t.label),
+  Future<void> _confirmResetData() async {
+    final authed = await verifyOwnerAuth(
+      context,
+      ref,
+      reason: 'Confirm your identity before wiping all Ascent data.',
+    );
+    if (!authed || !mounted) return;
+    final resetCtrl = TextEditingController();
+    var canConfirm = false;
+    try {
+      await showAscentSheet<void>(
+        context: context,
+        framed: false,
+        builder: (ctx) {
+          final t = ctx.tokens;
+          return StatefulBuilder(
+            builder: (ctx, setLocal) => Container(
+              padding: const EdgeInsets.all(AppSpace.s24),
+              decoration: BoxDecoration(
+                color: t.raised,
+                borderRadius: const BorderRadius.vertical(
+                  top: AppGeometry.radiusr24,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'This wipes all tasks, history, thoughts, logs, and resets onboarding. This cannot be undone.',
-                  textAlign: TextAlign.center,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.labelSecondary,
-                  ),
+                border: Border(
+                  top: BorderSide(color: t.danger.withValues(alpha: 0.35)),
                 ),
-                const SizedBox(height: 20),
-                Row(
+              ),
+              child: SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: AscentButton.secondary(
-                        label: 'Cancel',
-                        expanded: true,
-                        onPressed: () => Navigator.pop(ctx),
+                    Icon(AppIcons.warningAmber, color: t.danger, size: 32),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Reset all data?',
+                      style: AscentTextStyles.nowTitle.copyWith(color: t.label),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'This wipes all tasks, history, thoughts, logs, and resets onboarding. Type RESET below to confirm.',
+                      textAlign: TextAlign.center,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelSecondary,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: AscentButton.destructive(
-                        label: 'Reset everything',
-                        expanded: true,
-                        onPressed: () async {
-                          final nav = Navigator.of(ctx);
-                          nav.pop();
-                          final prefs = ref.read(sharedPreferencesProvider);
-                          await prefs.clear();
-                          final db = ref.read(databaseProvider);
-                          await db.wipeAllUserData();
-                          try {
-                            await NotificationService.instance.cancelAll();
-                          } catch (_) {}
-                          if (mounted) context.go('/onboarding');
-                        },
+                    const SizedBox(height: 12),
+                    AppTextField(
+                      key: const ValueKey('reset_confirm_input'),
+                      controller: resetCtrl,
+                      textCapitalization: TextCapitalization.characters,
+                      hintText: 'Type RESET to unlock',
+                      onChanged: (v) => setLocal(
+                        () => canConfirm = v.trim().toUpperCase() == 'RESET',
                       ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AscentButton.secondary(
+                            label: 'Cancel',
+                            expanded: true,
+                            onPressed: () => Navigator.pop(ctx),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AscentButton.destructive(
+                            label: 'Reset everything',
+                            expanded: true,
+                            onPressed: !canConfirm
+                                ? null
+                                : () async {
+                                    final nav = Navigator.of(ctx);
+                                    nav.pop();
+                                    final prefs = ref.read(
+                                      sharedPreferencesProvider,
+                                    );
+                                    await prefs.clear();
+                                    final db = ref.read(databaseProvider);
+                                    await db.wipeAllUserData();
+                                    try {
+                                      await NotificationService.instance
+                                          .cancelAll();
+                                    } catch (_) {}
+                                    ref.invalidate(appLockProvider);
+                                    if (mounted) context.go('/onboarding');
+                                  },
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-        );
-      },
-    );
+          );
+        },
+      );
+    } finally {
+      resetCtrl.dispose();
+    }
   }
 
   List<_SearchEntry> _allSearchEntries(String userName) => [
@@ -1147,83 +1179,89 @@ class _SecurityPage extends ConsumerWidget {
     final confirmCtrl = TextEditingController();
     String? errorText;
 
-    return showAscentFrostedDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final t = ctx.tokens;
-          return AscentDialog(
-            icon: AppIcons.lockOutline,
-            title: isChanging ? 'Change PIN' : 'Set Master PIN',
-            contentWidget: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Set a 4-digit PIN to secure your Ascent workspace.',
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.labelSecondary,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                AppTextField(
-                  key: const ValueKey('set_pin_input'),
-                  controller: pinCtrl,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  hintText: 'New 4-digit PIN',
-                ),
-                const SizedBox(height: 10),
-                AppTextField(
-                  controller: confirmCtrl,
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  hintText: 'Confirm 4-digit PIN',
-                ),
-                if (errorText != null) ...[
-                  const SizedBox(height: 8),
+    try {
+      return await showAscentFrostedDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final t = ctx.tokens;
+            return AscentDialog(
+              icon: AppIcons.lockOutline,
+              title: isChanging ? 'Change PIN' : 'Set Master PIN',
+              contentWidget: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   Text(
-                    errorText!,
-                    style: AscentTextStyles.meta.copyWith(color: t.danger),
+                    'Set a 4-digit PIN to secure your Ascent workspace.',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelSecondary,
+                    ),
                   ),
+                  const SizedBox(height: 14),
+                  AppTextField(
+                    key: const ValueKey('set_pin_input'),
+                    controller: pinCtrl,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    hintText: 'New 4-digit PIN',
+                  ),
+                  const SizedBox(height: 10),
+                  AppTextField(
+                    controller: confirmCtrl,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    hintText: 'Confirm 4-digit PIN',
+                  ),
+                  if (errorText != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      errorText!,
+                      style: AscentTextStyles.meta.copyWith(color: t.danger),
+                    ),
+                  ],
                 ],
+              ),
+              actions: [
+                AscentButton.secondary(
+                  label: 'Cancel',
+                  compact: true,
+                  onPressed: () => Navigator.pop(dialogCtx, false),
+                ),
+                AscentButton.primary(
+                  key: const ValueKey('save_pin_button'),
+                  label: 'Save PIN',
+                  compact: true,
+                  onPressed: () async {
+                    final pin = pinCtrl.text.trim();
+                    final confirm = confirmCtrl.text.trim();
+                    final pinErr = validateMasterPin(pin);
+                    if (pinErr != null) {
+                      setDialogState(() => errorText = pinErr);
+                      return;
+                    }
+                    if (pin != confirm) {
+                      setDialogState(() => errorText = 'PINs do not match');
+                      return;
+                    }
+                    final ok = await ref
+                        .read(appLockProvider.notifier)
+                        .setPin(pin);
+                    if (ok && dialogCtx.mounted) {
+                      Navigator.pop(dialogCtx, true);
+                    }
+                  },
+                ),
               ],
-            ),
-            actions: [
-              AscentButton.secondary(
-                label: 'Cancel',
-                compact: true,
-                onPressed: () => Navigator.pop(dialogCtx, false),
-              ),
-              AscentButton.primary(
-                key: const ValueKey('save_pin_button'),
-                label: 'Save PIN',
-                compact: true,
-                onPressed: () async {
-                  final pin = pinCtrl.text.trim();
-                  final confirm = confirmCtrl.text.trim();
-                  if (pin.length != 4 || int.tryParse(pin) == null) {
-                    setDialogState(() => errorText = 'PIN must be 4 digits');
-                    return;
-                  }
-                  if (pin != confirm) {
-                    setDialogState(() => errorText = 'PINs do not match');
-                    return;
-                  }
-                  final ok = await ref
-                      .read(appLockProvider.notifier)
-                      .setPin(pin);
-                  if (ok && dialogCtx.mounted) {
-                    Navigator.pop(dialogCtx, true);
-                  }
-                },
-              ),
-            ],
-          );
-        },
-      ),
-    );
+            );
+          },
+        ),
+      );
+    } finally {
+      pinCtrl.dispose();
+      confirmCtrl.dispose();
+    }
   }
 
   @override
@@ -1268,9 +1306,17 @@ class _SecurityPage extends ConsumerWidget {
                       AscentHaptics.lightImpact();
                       if (val && !lockState.hasMasterPin) {
                         final setPin = await _showSetPinDialog(context, ref);
+                        if (!context.mounted) return;
                         if (setPin == true) {
                           await notifier.toggleAppLock(true);
                         }
+                      } else if (!val && lockState.hasMasterPin) {
+                        final ok = await verifyOwnerAuth(
+                          context,
+                          ref,
+                          reason: 'Verify your identity to turn off App Lock.',
+                        );
+                        if (ok) await notifier.toggleAppLock(false);
                       } else {
                         await notifier.toggleAppLock(val);
                       }
@@ -1282,8 +1328,15 @@ class _SecurityPage extends ConsumerWidget {
                 const SizedBox(height: 12),
                 Divider(height: 1, color: t.separator),
                 InkWell(
-                  onTap: () =>
-                      _showSetPinDialog(context, ref, isChanging: true),
+                  onTap: () async {
+                    final ok = await verifyOwnerAuth(
+                      context,
+                      ref,
+                      reason: 'Verify your current PIN to change it.',
+                    );
+                    if (!ok || !context.mounted) return;
+                    await _showSetPinDialog(context, ref, isChanging: true);
+                  },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Row(

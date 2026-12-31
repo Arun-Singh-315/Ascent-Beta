@@ -18,6 +18,7 @@ import '../../core/providers/database_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/providers/time_tracking_provider.dart';
 import '../../core/services/haptics.dart';
+import '../../shared/motion/ascent_motion.dart';
 import '../../shared/share/share_out.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
@@ -548,6 +549,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
 
     return AscentScaffold(
       title: 'Focus',
+      subtitle: 'Ascent Focus · calm deep work',
       showFeatureHelp: false,
       actions: [
         AscentButton.icon(
@@ -574,137 +576,139 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       key: const ValueKey('focus_idle'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: t.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: t.separator),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Plan this session',
-                style: AscentTextStyles.nowTitle.copyWith(color: t.label),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: AppTextField(
-                      key: const ValueKey('focus_what'),
-                      controller: _what,
-                      hintText: 'What are you working on?',
-                      textCapitalization: TextCapitalization.sentences,
-                      textInputAction: TextInputAction.go,
-                      onChanged: (_) => setState(() {
-                        _taskId = null;
-                        _error = null;
-                      }),
-                      onSubmitted: (_) => _start(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  AscentButton.secondary(
-                    key: const ValueKey('focus_pick_task'),
-                    label: 'Pick',
-                    compact: true,
-                    onPressed: () => _pickTask(tasks),
-                  ),
-                ],
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, left: 4),
-                  child: Text(
-                    _error!,
-                    style: AscentTextStyles.meta.copyWith(color: t.danger),
-                  ),
-                ),
-              const SizedBox(height: 12),
-              Divider(height: 1, color: t.separator),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Duration',
-                      style: AscentTextStyles.row.copyWith(
-                        color: t.labelSecondary,
-                      ),
-                    ),
-                  ),
-                  AscentButton.secondary(
-                    key: const ValueKey('focus_length_picker'),
-                    label: '${_durationLabel(_minutes)} ▾',
-                    compact: true,
-                    onPressed: _pickDuration,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              AscentButton.primary(
-                key: const ValueKey('focus_start'),
-                label: 'Start focus',
-                icon: AppIcons.playArrow,
-                expanded: true,
-                onPressed: _start,
-              ),
-            ],
-          ),
-        ),
-        if (tasks.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
-            decoration: BoxDecoration(
-              color: t.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: t.separator),
-            ),
+        AscentEntrance(
+          index: 0,
+          child: AscentTonalCard(
+            radius: 22,
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'UP NEXT TODAY',
-                  style: AscentTextStyles.eyebrow.copyWith(
-                    color: t.labelSecondary,
-                  ),
+                  'Plan this session',
+                  style: AscentTextStyles.nowTitle.copyWith(color: t.label),
                 ),
-                const SizedBox(height: 6),
-                for (var i = 0; i < tasks.take(3).length; i++) ...[
-                  if (i > 0) Divider(height: 1, color: t.separator),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: AppTextField(
+                        key: const ValueKey('focus_what'),
+                        controller: _what,
+                        hintText: 'What are you working on?',
+                        textCapitalization: TextCapitalization.sentences,
+                        textInputAction: TextInputAction.go,
+                        onChanged: (_) => setState(() {
+                          _taskId = null;
+                          _error = null;
+                        }),
+                        onSubmitted: (_) => _start(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AscentButton.secondary(
+                      key: const ValueKey('focus_pick_task'),
+                      label: 'Pick',
+                      compact: true,
+                      onPressed: () => _pickTask(tasks),
+                    ),
+                  ],
+                ),
+                if (_error != null)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            tasks[i].title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AscentTextStyles.row.copyWith(
-                              color: t.label,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        AscentButton.ghost(
-                          key: ValueKey('focus_start_task_${tasks[i].id}'),
-                          label: 'Start',
-                          compact: true,
-                          onPressed: () => _start(
-                            titleOverride: tasks[i].title,
-                            taskIdOverride: tasks[i].id,
-                          ),
-                        ),
-                      ],
+                    padding: const EdgeInsets.only(top: 6, left: 4),
+                    child: Text(
+                      _error!,
+                      style: AscentTextStyles.meta.copyWith(color: t.danger),
                     ),
                   ),
-                ],
+                const SizedBox(height: 12),
+                Divider(height: 1, color: t.separator.withValues(alpha: 0.6)),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Duration',
+                        style: AscentTextStyles.row.copyWith(
+                          color: t.labelSecondary,
+                        ),
+                      ),
+                    ),
+                    AscentButton.secondary(
+                      key: const ValueKey('focus_length_picker'),
+                      label: '${_durationLabel(_minutes)} ▾',
+                      compact: true,
+                      onPressed: _pickDuration,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                AscentButton.primary(
+                  key: const ValueKey('focus_start'),
+                  label: 'Start focus',
+                  icon: AppIcons.playArrow,
+                  expanded: true,
+                  onPressed: _start,
+                ),
               ],
+            ),
+          ),
+        ),
+        if (tasks.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          AscentEntrance(
+            index: 1,
+            child: AscentTonalCard(
+              radius: 20,
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'UP NEXT TODAY',
+                    style: AscentTextStyles.eyebrow.copyWith(
+                      color: t.labelSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  for (var i = 0; i < tasks.take(3).length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        color: t.separator.withValues(alpha: 0.6),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              tasks[i].title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.row.copyWith(
+                                color: t.label,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          AscentButton.ghost(
+                            key: ValueKey('focus_start_task_${tasks[i].id}'),
+                            label: 'Start',
+                            compact: true,
+                            onPressed: () => _start(
+                              titleOverride: tasks[i].title,
+                              taskIdOverride: tasks[i].id,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],
@@ -745,10 +749,29 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
-          child: Text(
-            paused ? 'Paused' : 'Focusing on',
-            style: AscentTextStyles.meta.copyWith(
-              color: paused ? t.warning : t.labelSecondary,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: (paused ? t.warning : t.action).withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AscentLivePulse(
+                  color: paused ? t.warning : t.action,
+                  size: 6,
+                  active: !paused,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  paused ? 'Paused' : 'Focusing on',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: paused ? t.warning : t.action,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -830,13 +853,9 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         ),
         const SizedBox(height: 20),
         // Practical workspace: switchable Today queue + quick note to Mind.
-        Container(
+        AscentTonalCard(
+          radius: 20,
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-          decoration: BoxDecoration(
-            color: t.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: t.separator),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -912,13 +931,9 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       key: const ValueKey('focus_finish'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
+        AscentTonalCard(
+          radius: 22,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: t.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: t.separator),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

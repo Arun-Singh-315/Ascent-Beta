@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_theme.dart';
+import '../../core/providers/appearance_provider.dart';
 
 /// iOS-style glass for persistent chrome only (docs/DESIGN_SYSTEM.md §3.4): the tab bar,
 /// docked composers, the running-session bar and chips over the header sky.
@@ -34,13 +35,18 @@ class GlassChrome extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = context.glass;
     final dark = g.isDark;
-    final solid = MediaQuery.highContrastOf(context);
+    final intensity = GlassIntensityScope.of(context);
+    final solid = MediaQuery.highContrastOf(context) || intensity.sigma <= 0;
     final base = dark ? g.surface : g.elevated;
     final rim = dark
-        ? Colors.white.withValues(alpha: .10)
+        ? Colors.white.withValues(alpha: solid ? .10 : intensity.rimAlpha)
         : Colors.black.withValues(alpha: .06);
     final decoration = BoxDecoration(
-      color: solid ? base : base.withValues(alpha: dark ? .72 : .78),
+      color: solid
+          ? base
+          : base.withValues(
+              alpha: dark ? intensity.darkAlpha : intensity.lightAlpha,
+            ),
       borderRadius: borderRadius,
       border: rimTopOnly
           ? Border(top: BorderSide(color: rim))
@@ -54,7 +60,10 @@ class GlassChrome extends StatelessWidget {
     return ClipRRect(
       borderRadius: borderRadius,
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        filter: ImageFilter.blur(
+          sigmaX: intensity.sigma,
+          sigmaY: intensity.sigma,
+        ),
         child: body,
       ),
     );

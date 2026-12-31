@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ascent/core/database/app_database.dart';
-import 'package:ascent/features/travel/travel_screen.dart';
+import 'package:ascent/features/travel/redesign/travel_hub_screen.dart';
 
 VisitRow _visit(String id, String name, int hour, {String? area}) {
   final at = DateTime(2026, 12, 5, hour);

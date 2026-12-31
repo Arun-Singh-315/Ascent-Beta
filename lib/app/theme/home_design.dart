@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'shared_control_tokens.dart';
 import 'text_styles.dart';
-import 'monochrome_surfaces.dart';
 
 /// Home's mineral/day and ink/night art direction. Accent washes identify a
 /// module; blue and red retain their shared interaction and semantic meanings.
@@ -89,44 +88,6 @@ class HomeDesign extends ThemeExtension<HomeDesign> {
       : HomeDesign._(darkness + (other.darkness - darkness) * t);
 }
 
-/// Adapts Home's materials to existing shared buttons, date cells and controls.
-/// Other app themes keep their existing neutral recipes.
-class HomeControlSurfaces extends MonochromeSurfaces {
-  HomeControlSurfaces(this.design) : super.level(design.darkness);
-  final HomeDesign design;
-  @override
-  Color get canvas => design.canvas;
-  @override
-  Color get surface => design.surface;
-  @override
-  Color get elevated => design.elevated;
-  @override
-  Color get groupedFill => design.groupedFill;
-  @override
-  Color get primaryText => design.primaryText;
-  @override
-  Color get secondaryText => design.secondaryText;
-  @override
-  Color get tertiaryText => design.tertiaryText;
-  @override
-  Color get separator => design.separator;
-  @override
-  Color get controlOutline => design.controlOutline;
-  @override
-  Color get neutralSelection => design.workTint;
-  @override
-  Color get pressedFill => design.groupedFill;
-  @override
-  Color get disabledText => design.tertiaryText;
-  @override
-  HomeControlSurfaces copyWith({double? darkness}) =>
-      HomeControlSurfaces(design.copyWith(darkness: darkness));
-  @override
-  MonochromeSurfaces lerp(MonochromeSurfaces? other, double t) =>
-      other is HomeControlSurfaces
-      ? HomeControlSurfaces(design.lerp(other.design, t))
-      : super.lerp(other, t);
-}
 
 abstract final class HomeType {
   static TextStyle get greeting =>

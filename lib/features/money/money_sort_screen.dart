@@ -6,6 +6,7 @@ import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/database/app_database.dart';
+import '../../core/finance/fin_dispute.dart';
 import '../../core/finance/fin_engine.dart';
 import '../../core/finance/fin_merchants.dart';
 import '../../core/finance/fin_providers.dart';
@@ -17,6 +18,7 @@ import '../../shared/icons/app_icons.dart';
 import 'money_activity.dart';
 import 'money_data.dart';
 import 'money_payment_screen.dart';
+import 'money_rules_screen.dart';
 
 /// Payments with no category, one shop at a time: "What was this?" and a
 /// tap. The shop is remembered, and all its payments move together.
@@ -72,7 +74,12 @@ class _MoneySortScreenState extends ConsumerState<MoneySortScreen> {
     final all = loaded.value ?? const <FinanceTransaction>[];
     final waiting = [
       for (final x in unsorted(all))
-        if (!x.date.isBefore(range.from) && !_skipped.contains(x.id)) x,
+        if (!x.date.isBefore(range.from) &&
+            !_skipped.contains(x.id) &&
+            txVerifyStateOf(x) != TxVerifyState.wrongEntry &&
+            txVerifyStateOf(x) != TxVerifyState.disputed &&
+            txVerifyStateOf(x) != TxVerifyState.refunded)
+          x,
     ];
     final x = waiting.firstOrNull;
     final undo = _last.isEmpty
@@ -170,6 +177,18 @@ class _MoneySortScreenState extends ConsumerState<MoneySortScreen> {
                 label: 'Not now',
                 onPressed: () =>
                     setState(() => _skipped.addAll(same.map((y) => y.id))),
+              ),
+              AscentButton.ghost(
+                key: const ValueKey('money_sort_rename'),
+                label: 'Edit name',
+                onPressed: () => showRememberMerchantSheet(
+                  context,
+                  ref,
+                  txnId: x.id,
+                  currentTitle: x.title,
+                  currentCategory: x.category,
+                  existingKey: x.merchantKey,
+                ),
               ),
               AscentButton.ghost(
                 label: 'See the payment',

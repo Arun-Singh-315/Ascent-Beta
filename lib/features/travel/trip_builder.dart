@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/providers/database_provider.dart';
 import '../../core/travel/travel_providers.dart';
@@ -23,9 +24,30 @@ class TripBuilder extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tripProvider(id));
     if (t.value case final trip?) return builder(context, trip);
+    final loading = t.isLoading;
     return TravelPage(
-      title: t.isLoading ? null : 'This trip was deleted',
-      children: const [],
+      onBack: () {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).maybePop();
+        } else {
+          context.go('/travel');
+        }
+      },
+      title: loading ? null : (t.hasError ? 'Couldn’t load trip' : 'Trip not found'),
+      lead: loading
+          ? null
+          : (t.hasError
+              ? 'Something went wrong while loading this trip.'
+              : 'This trip may have been deleted.'),
+      footer: loading
+          ? null
+          : TravelButton(
+              'Go to Travel',
+              onTap: () => context.go('/travel'),
+            ),
+      children: loading
+          ? const [SizedBox(height: 80), Center(child: CircularProgressIndicator())]
+          : const [],
     );
   }
 }

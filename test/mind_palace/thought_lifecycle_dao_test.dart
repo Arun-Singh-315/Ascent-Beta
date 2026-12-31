@@ -60,8 +60,9 @@ void main() {
         HistoryKind.carriedIn,
         HistoryKind.finished,
       });
-      expect(placeOf(t, nov20), ThoughtPlace.today); // done today
-      expect(placeOf(t, nov21), ThoughtPlace.done); // done earlier
+      expect(placeOf(t, nov20), ThoughtPlace.done); // leaves Today immediately
+      expect(isInToday(t, nov20), isFalse);
+      expect(placeOf(t, nov21), ThoughtPlace.done); // stays in Done
     },
   );
 
@@ -99,13 +100,21 @@ void main() {
     expect(placeOf(await get(b), nov20), ThoughtPlace.earlier);
   });
 
-  test('Today stream loads only today rows; Earlier only older open', () async {
-    await add('today', nov20);
+  test('Today stream loads only open today rows; Earlier only older open', () async {
+    final openId = await add('today', nov20);
+    final doneId = await add('done today', nov20);
+    await dao.setCompleted(doneId, true, now: nov20);
+    final archId = await add('archived today', nov20);
+    await dao.archiveThought(archId, now: nov20);
     await add('old', nov18);
     final today = await dao.watchToday(now: nov20).first;
     final earlier = await dao.watchEarlier(now: nov20).first;
-    expect(today.map((t) => t.content), ['today']);
+    final recent = await dao.watchRecentThoughts(limit: 10).first;
+    final latest = await dao.watchLatestThought().first;
+    expect(today.map((t) => t.id), [openId]);
     expect(earlier.map((t) => t.content), ['old']);
+    expect(recent.map((t) => t.content), unorderedEquals(['today', 'old']));
+    expect(latest?.id, openId);
   });
 
   test('Done and Archive are paged', () async {

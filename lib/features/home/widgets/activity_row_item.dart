@@ -837,7 +837,7 @@ class _ActivityRowItemState extends ConsumerState<ActivityRowItem> {
             if (finishedLabel == null && timeLabel != null) timeLabel,
           ].join(' · ')
         : [
-            if (activity.sourceType == 'medicine') 'Medicine',
+            if (activity.sourceType == 'medicine') 'Care Plan',
             ?timeLabel,
             if (timed && (activity.targetMinutes ?? 0) > 0)
               '${activity.targetMinutes} min',

@@ -418,16 +418,7 @@ class MedicineService {
         }
       }
 
-      await (db.update(
-        db.medicineLogTable,
-      )..where((l) => l.id.equals(logId))).write(
-        MedicineLogTableCompanion(
-          isTaken: const Value(true),
-          takenAt: Value(clock()),
-          skipReason: Value(reason),
-          snoozedUntil: const Value(null),
-        ),
-      );
+      await db.medicineDao.setDoseSkipped(logId, reason: reason);
     });
     await _alerts();
   }

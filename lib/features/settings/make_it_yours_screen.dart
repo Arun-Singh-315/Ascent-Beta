@@ -66,6 +66,24 @@ class MakeItYoursScreen extends ConsumerWidget {
             selected: look.shade,
             onChanged: (v) => notifier.update((a) => a.copyWith(shade: v)),
           ),
+          _Choice<GlassIntensity>(
+            id: 'glass_intensity',
+            title: 'Glass style (dark mode)',
+            helper: switch (look.glassIntensity) {
+              GlassIntensity.off =>
+                'Solid matte surfaces across bars, sheets and headers.',
+              GlassIntensity.subtle =>
+                'Light translucent sheen on tab bar, sheets and header.',
+              GlassIntensity.medium =>
+                'Balanced iOS-style frosted glass on chrome; crisp cards.',
+              GlassIntensity.high =>
+                'Deep frosted blur on tab bar, sheets and hero accents.',
+            },
+            selected: look.glassIntensity,
+            options: {for (final v in GlassIntensity.values) v: v.label},
+            onChanged: (v) =>
+                notifier.update((a) => a.copyWith(glassIntensity: v)),
+          ),
           _Choice<TextSizeChoice>(
             id: 'text_size',
             title: 'Text size',

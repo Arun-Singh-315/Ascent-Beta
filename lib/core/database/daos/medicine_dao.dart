@@ -109,33 +109,38 @@ class MedicineDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// Mark or unmark a dose as taken, syncing with the linked Task in TaskTable.
+  /// Guards refill stock so toggling a skipped dose back to open never adds
+  /// phantom stock.
   Future<void> setDoseTaken(int logId, bool taken) => db.transaction(() async {
     final log = await (select(
       medicineLogTable,
     )..where((l) => l.id.equals(logId))).getSingleOrNull();
     if (log == null) throw StateError('This dose no longer exists');
-    if (log.isTaken == taken) return;
+    final wasActuallyTaken = log.isTaken && log.skipReason == null;
+    if (wasActuallyTaken == taken && (taken || log.skipReason == null)) return;
     await (update(medicineLogTable)..where((l) => l.id.equals(logId))).write(
       MedicineLogTableCompanion(
         isTaken: Value(taken),
         takenAt: Value(taken ? DateTime.now() : null),
-        // Taking ends a snooze; un-taking also clears a skip.
         snoozedUntil: const Value(null),
-        skipReason: taken ? const Value.absent() : const Value(null),
+        skipReason: const Value(null),
       ),
     );
-    // Refill tracking: a taken dose uses stock, un-taking gives it back.
-    final med = await (select(
-      medicineTable,
-    )..where((m) => m.id.equals(log.medicineId))).getSingleOrNull();
-    final stock = med?.stockCount;
-    if (med != null && stock != null) {
-      final change = taken ? -med.unitsPerDose : med.unitsPerDose;
-      await (update(medicineTable)..where((m) => m.id.equals(med.id))).write(
-        MedicineTableCompanion(
-          stockCount: Value((stock + change).clamp(0, 100000)),
-        ),
-      );
+    // Refill tracking: only decrement when entering true taken state, and only
+    // restore stock when leaving true taken state (never when un-skipping).
+    if (wasActuallyTaken != taken) {
+      final med = await (select(
+        medicineTable,
+      )..where((m) => m.id.equals(log.medicineId))).getSingleOrNull();
+      final stock = med?.stockCount;
+      if (med != null && stock != null) {
+        final change = taken ? -med.unitsPerDose : med.unitsPerDose;
+        await (update(medicineTable)..where((m) => m.id.equals(med.id))).write(
+          MedicineTableCompanion(
+            stockCount: Value((stock + change).clamp(0, 100000)),
+          ),
+        );
+      }
     }
     if (log.linkedTaskId != null) {
       if (!await db.taskDao.syncCompletionFromMedicineDose(
@@ -147,6 +152,49 @@ class MedicineDao extends DatabaseAccessor<AppDatabase>
     }
     await _syncDoseAlert(log, taken);
   });
+
+  /// Atomically sets a dose to skipped without decrementing medicine stock
+  /// (and restores stock if transitioning from true taken -> skipped).
+  Future<void> setDoseSkipped(int logId, {required String reason}) =>
+      db.transaction(() async {
+        final log = await (select(
+          medicineLogTable,
+        )..where((l) => l.id.equals(logId))).getSingleOrNull();
+        if (log == null) throw StateError('This dose no longer exists');
+        final wasActuallyTaken = log.isTaken && log.skipReason == null;
+        await (update(medicineLogTable)..where((l) => l.id.equals(logId)))
+            .write(
+              MedicineLogTableCompanion(
+                isTaken: const Value(true),
+                takenAt: Value(DateTime.now()),
+                skipReason: Value(reason),
+                snoozedUntil: const Value(null),
+              ),
+            );
+        if (wasActuallyTaken) {
+          final med = await (select(
+            medicineTable,
+          )..where((m) => m.id.equals(log.medicineId))).getSingleOrNull();
+          final stock = med?.stockCount;
+          if (med != null && stock != null) {
+            await (update(medicineTable)..where((m) => m.id.equals(med.id)))
+                .write(
+                  MedicineTableCompanion(
+                    stockCount: Value(
+                      (stock + med.unitsPerDose).clamp(0, 100000),
+                    ),
+                  ),
+                );
+          }
+          if (log.linkedTaskId != null) {
+            await db.taskDao.syncCompletionFromMedicineDose(
+              log.linkedTaskId!,
+              completed: false,
+            );
+          }
+        }
+        await _syncDoseAlert(log, true);
+      });
 
   /// Old doses still have a mirror reminder. Its alarm is replaced by the
   /// one read from the log, so the mirror only ever gets switched off.
