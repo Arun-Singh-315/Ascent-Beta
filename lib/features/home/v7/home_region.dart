@@ -8,6 +8,7 @@ import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/look_recipe.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../shared/widgets/ascent_icon.dart';
+import 'home_dark_glass.dart';
 
 /// Home's top card: the one coloured thing on the page, drawn from the
 /// chosen [LookRecipe] (steel blue by default, deep night blue in dark
@@ -78,12 +79,9 @@ class HomeRegion extends ConsumerWidget {
             side,
             tight ? (density.gap * 2 / 3).roundToDouble() : density.gap,
           ),
-      child: DecoratedBox(
-        decoration: homeCardDecoration(context),
-        child: Padding(
-          padding: padding ?? EdgeInsets.all(density.padding),
-          child: child,
-        ),
+      child: HomeDarkGlassCard(
+        padding: padding ?? EdgeInsets.all(density.padding),
+        child: child,
       ),
     );
   }
@@ -221,6 +219,11 @@ class HomeGroup extends ConsumerWidget {
         Text(title, style: style, maxLines: 1),
       ],
     );
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final glassOn =
+        isDark &&
+        !MediaQuery.highContrastOf(context) &&
+        GlassIntensityScope.of(context) != GlassIntensity.off;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, density.gap),
       child: Stack(
@@ -230,9 +233,13 @@ class HomeGroup extends ConsumerWidget {
             padding: EdgeInsets.only(top: legendHeight / 2),
             child: CustomPaint(
               painter: _LegendEdge(
-                color: t.line,
+                color: glassOn
+                    ? Colors.white.withValues(alpha: 0.20)
+                    : t.line,
                 radius: LookScope.of(context).radius,
-                fill: t.recessed.withValues(alpha: .35),
+                fill: glassOn
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : t.recessed.withValues(alpha: .35),
                 gapStart: legendStart - pad,
                 gapWidth: legendWidth + pad * 2,
               ),

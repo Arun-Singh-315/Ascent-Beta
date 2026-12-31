@@ -274,6 +274,26 @@ class MainActivity : FlutterFragmentActivity() {
                 }.start()
                 return@setMethodCallHandler
             }
+            if (call.method == "text") {
+                val path = call.argument<String>("path")
+                if (path.isNullOrBlank()) {
+                    result.error("bad_args", "Missing PDF path", null)
+                    return@setMethodCallHandler
+                }
+                val password = call.argument<String>("password")
+                Thread {
+                    val done: () -> Unit = try {
+                        val extracted = PdfPages.extractText(this, path, password);
+                        { result.success(extracted) }
+                    } catch (e: PdfPages.Locked) {
+                        { result.error("locked", "This PDF has a password", e.canAsk) }
+                    } catch (e: Throwable) {
+                        { result.success("") }
+                    }
+                    runOnUiThread { done() }
+                }.start()
+                return@setMethodCallHandler
+            }
             if (call.method != "pages") { result.notImplemented(); return@setMethodCallHandler }
             val path = call.argument<String>("path")
             if (path.isNullOrBlank()) {

@@ -13,6 +13,7 @@ import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/backup/backup_providers.dart';
 import '../../core/backup/backup_service.dart';
+import '../../core/security/owner_auth.dart';
 import '../../core/utils/human_time.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
@@ -56,6 +57,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       );
       return;
     }
+    final authed = await verifyOwnerAuth(
+      context,
+      ref,
+      reason: 'Verify your identity before exporting a full backup.',
+    );
+    if (!authed || !mounted) return;
     setState(() => _busy = true);
     AscentHaptics.lightImpact();
     try {
@@ -94,6 +101,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   );
 
   Future<void> _restore(File file) async {
+    final authed = await verifyOwnerAuth(
+      context,
+      ref,
+      reason: 'Verify your identity before restoring a full backup.',
+    );
+    if (!authed || !mounted) return;
     String? password;
     if (BackupService.isEncrypted(file)) {
       password = await _askPassword();
@@ -288,9 +301,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     ),
                     const SizedBox(height: AppSpace.s12),
                     Text(
-                      'Includes Things, Mind, Medicine, Money, Vault and your settings. '
-                      'Keep a copy off the phone, like in Google Drive, so a lost or '
-                      'reset phone does not lose it.',
+                      'Includes Things, Mind, Care Plan, Money, Travel, Vault and your settings. '
+                      'Attached report files (PDF/photos) stay on this phone, so keep originals too. '
+                      'Save a copy off the phone, like in Google Drive.',
                       style: AscentTextStyles.bodyMedium.copyWith(
                         color: g.inkSecondary,
                       ),

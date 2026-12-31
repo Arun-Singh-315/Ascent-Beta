@@ -28,6 +28,11 @@
 -keep class com.google.firebase.components.** { *; }
 -keep class com.arun.ascent.PdfPages { *; }
 -keep class com.arun.ascent.PdfRendererApi35 { *; }
+-keep class com.tom_roush.pdfbox.** { *; }
+-keep class com.tom_roush.fontbox.** { *; }
+-dontwarn com.tom_roush.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.apache.commons.**
 -dontwarn com.google.mlkit.vision.text.chinese.**
 -dontwarn com.google.mlkit.vision.text.devanagari.**
 -dontwarn com.google.mlkit.vision.text.japanese.**

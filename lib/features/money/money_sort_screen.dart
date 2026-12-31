@@ -18,6 +18,7 @@ import '../../shared/icons/app_icons.dart';
 import 'money_activity.dart';
 import 'money_data.dart';
 import 'money_payment_screen.dart';
+import 'money_rules_screen.dart';
 
 /// Payments with no category, one shop at a time: "What was this?" and a
 /// tap. The shop is remembered, and all its payments move together.
@@ -176,6 +177,18 @@ class _MoneySortScreenState extends ConsumerState<MoneySortScreen> {
                 label: 'Not now',
                 onPressed: () =>
                     setState(() => _skipped.addAll(same.map((y) => y.id))),
+              ),
+              AscentButton.ghost(
+                key: const ValueKey('money_sort_rename'),
+                label: 'Edit name',
+                onPressed: () => showRememberMerchantSheet(
+                  context,
+                  ref,
+                  txnId: x.id,
+                  currentTitle: x.title,
+                  currentCategory: x.category,
+                  existingKey: x.merchantKey,
+                ),
               ),
               AscentButton.ghost(
                 label: 'See the payment',

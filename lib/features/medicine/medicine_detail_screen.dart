@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
@@ -239,6 +240,13 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
                 label: 'Restock',
                 icon: AppIcons.add,
                 onPressed: () => setCount(add: true),
+              ),
+              AscentButton.ghost(
+                key: ValueKey('medicine_log_cost_${medicine.id}'),
+                label: 'Log cost',
+                icon: AppIcons.accountBalanceWallet,
+                compact: true,
+                onPressed: () => context.push('/money'),
               ),
               if (info.low)
                 AscentButton.tonal(
@@ -498,32 +506,33 @@ class _MedicineDetailScreenState extends ConsumerState<MedicineDetailScreen> {
         : l.takenAt == null
         ? 'Taken'
         : 'Taken ${DateFormat('h:mm a').format(l.takenAt!).toLowerCase()}';
-    final strikeColor = isMissed
-        ? t.danger
+    final pillColor = isMissed
+        ? t.warning
         : isTaken
-        ? t.label
-        : t.labelTertiary;
+        ? t.success
+        : isDue
+        ? t.care
+        : isSkipped
+        ? t.labelTertiary
+        : t.labelSecondary;
     return GroupedRow(
       key: ValueKey('medicine_past_${l.id}'),
       onTap: () => _editPastDose(l),
       title:
           '${DateFormat('EEE d MMM').format(DateTime.parse(l.dateStr))}, ${MedicineService.formatTimeSlot(l.timeSlot).toLowerCase()}',
       subtitle: l.skipReason ?? (isMissed ? 'Tap to update status' : null),
-      trailing: Text(
-        said,
-        style: AscentTextStyles.meta.copyWith(
-          color: isMissed
-              ? t.danger
-              : isTaken
-              ? t.label
-              : t.labelSecondary,
-          fontWeight: isMissed || isTaken ? FontWeight.w600 : FontWeight.w500,
-          decoration: (isMissed || isTaken || isSkipped)
-              ? TextDecoration.lineThrough
-              : null,
-          decorationColor: (isMissed || isTaken || isSkipped)
-              ? strikeColor
-              : null,
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: pillColor.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          said,
+          style: AscentTextStyles.caption.copyWith(
+            color: pillColor,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );

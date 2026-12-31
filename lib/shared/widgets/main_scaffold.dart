@@ -125,8 +125,9 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
   }
 }
 
-/// The glass tab bar. Labels stay whole at large text sizes: icons and
-/// labels shrink to fit rather than wrapping or overflowing.
+/// The floating glass capsule tab bar. Features a gliding spring active pill
+/// behind the selected destination while keeping icons and labels crisp and
+/// single-line even at `320 px @ 2.0×` text scale.
 class _AscentTabBar extends StatelessWidget {
   const _AscentTabBar({
     required this.currentIndex,
@@ -140,32 +141,91 @@ class _AscentTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
+    final dark = g.isDark;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return GlassChrome(
-      key: const ValueKey('ascent_tab_bar'),
-      rimTopOnly: true,
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final alignmentX = tabs.length <= 1
+        ? 0.0
+        : -1.0 + (2.0 * currentIndex) / (tabs.length - 1);
+
+    return Padding(
       padding: EdgeInsets.fromLTRB(
+        AppSpace.s12,
         AppSpace.s4,
-        AppSpace.s4,
-        AppSpace.s4,
-        AppSpace.s4 + bottomInset,
+        AppSpace.s12,
+        (bottomInset > 0 ? bottomInset : AppSpace.s10) + AppSpace.s4,
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < tabs.length; i++)
-            Expanded(
-              child: TourTarget(
-                id: 'tab_${tabs[i].id}',
-                child: _TabButton(
-                  key: ValueKey('tab_${tabs[i].id}'),
-                  item: tabs[i],
-                  active: i == currentIndex,
-                  centre: i == MainScaffold.assistantIndex,
-                  onTap: () => onTap(i),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? 0.36 : 0.08),
+              blurRadius: 26,
+              offset: const Offset(0, 10),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? 0.2 : 0.03),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: GlassChrome(
+          key: const ValueKey('ascent_tab_bar'),
+          borderRadius: BorderRadius.circular(28),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s6,
+            vertical: AppSpace.s6,
+          ),
+          child: Stack(
+            children: [
+              // Gliding active destination pill behind the tab row.
+              Positioned.fill(
+                child: AnimatedAlign(
+                  alignment: Alignment(alignmentX, 0),
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / tabs.length,
+                    heightFactor: 1,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: g.actionInk.withValues(
+                            alpha: dark ? 0.16 : 0.10,
+                          ),
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-        ],
+              Row(
+                children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    Expanded(
+                      child: TourTarget(
+                        id: 'tab_${tabs[i].id}',
+                        child: _TabButton(
+                          key: ValueKey('tab_${tabs[i].id}'),
+                          item: tabs[i],
+                          active: i == currentIndex,
+                          centre: i == MainScaffold.assistantIndex,
+                          onTap: () => onTap(i),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -189,10 +249,18 @@ class _TabButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = context.glass;
     final fg = active ? g.actionInk : g.inkMuted;
-    final icon = Icon(
-      active ? item.activeIcon : item.icon,
-      size: 24,
-      color: fg,
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final icon = AnimatedScale(
+      scale: active && !reduceMotion ? 1.06 : 1.0,
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      curve: Curves.easeOutBack,
+      child: Icon(
+        active ? item.activeIcon : item.icon,
+        size: centre ? 22 : 22,
+        color: fg,
+      ),
     );
     return Semantics(
       button: true,
@@ -203,47 +271,49 @@ class _TabButton extends StatelessWidget {
         onTap: onTap,
         containedInkWell: true,
         highlightShape: BoxShape.rectangle,
-        borderRadius: AppGeometry.roundedr12,
+        borderRadius: BorderRadius.circular(22),
+        splashColor: g.actionInk.withValues(alpha: 0.08),
+        highlightColor: Colors.transparent,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
+          constraints: const BoxConstraints(minHeight: 50),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s2,
+                horizontal: AppSpace.s4,
                 vertical: AppSpace.s4,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (centre)
-                    // The assistant sits in the centre on a tinted tile.
+                  if (centre && !active)
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: g.actionInk.withValues(
-                          alpha: active ? .16 : .08,
-                        ),
-                        borderRadius: AppGeometry.roundedr12,
+                        color: g.actionInk.withValues(alpha: 0.07),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpace.s12,
-                          vertical: AppSpace.s2,
+                          horizontal: AppSpace.s8,
+                          vertical: 1,
                         ),
                         child: icon,
                       ),
                     )
                   else
                     icon,
-                  const SizedBox(height: AppSpace.s2),
-                  Text(
-                    item.label,
-                    maxLines: 1,
-                    softWrap: false,
+                  const SizedBox(height: 2),
+                  AnimatedDefaultTextStyle(
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
                     style: AscentTextStyles.tabLabel.copyWith(
                       color: fg,
+                      fontSize: 11.5,
                       fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                      letterSpacing: active ? -0.1 : 0,
                     ),
+                    child: Text(item.label, maxLines: 1, softWrap: false),
                   ),
                 ],
               ),

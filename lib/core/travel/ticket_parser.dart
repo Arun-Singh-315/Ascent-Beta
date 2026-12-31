@@ -1,3 +1,4 @@
+import 'metro_ticket_parser.dart';
 import 'travel_stations.dart';
 
 /// What a booking is for.
@@ -5,6 +6,7 @@ enum BookingKind {
   train('Train'),
   flight('Flight'),
   bus('Bus'),
+  metro('Metro'),
   cab('Taxi'),
   stay('Hotel'),
   other('Other');
@@ -240,13 +242,26 @@ class TicketParser {
     if (text.trim().isEmpty) {
       return TicketDraft(kind: hint ?? BookingKind.other);
     }
-    final kind = hint ?? _kind(text, typed: typed);
-    final d = switch (kind) {
-      BookingKind.train => _train(text, now, typed),
-      BookingKind.flight => _flight(text, now, typed),
-      BookingKind.stay => _stay(text, now, typed),
-      _ => _road(text, now, typed, kind),
+    // Strip multi-page legal/instructions/GST/helpline footers before reading
+    // stations, PNRs, dates, or passengers so page-2 footers (like
+    // "National Consumer Helpline (NCH)") never overwrite real ticket details.
+    final coreText = typed ? text : _stripFooters(text);
+    final detected = _kind(coreText, typed: typed, now: now);
+    final kind = typed
+        ? (hint ?? detected)
+        : (detected != BookingKind.other ? detected : (hint ?? detected));
+    final d0 = switch (kind) {
+      BookingKind.train => _train(coreText, now, typed),
+      BookingKind.flight => _flight(coreText, now, typed),
+      BookingKind.metro => parseMetroTicket(coreText, now: now).toTicketDraft(),
+      BookingKind.stay => _stay(coreText, now, typed),
+      _ => _road(coreText, now, typed, kind),
     };
+    // If unsorted raw PDF stream placed the passenger/PNR rows after an
+    // "Acronyms:" marker, recover seats from the full text cleanly.
+    final d = kind == BookingKind.train && d0.seats.isEmpty && !typed
+        ? d0.copyWith(seats: _trainSeats(text))
+        : d0;
     // "goa flight 3 jan": the place comes before the ride.
     final place = typed && kind.moves && d.from == null && d.to == null
         ? _first(text, '^\\s*([A-Za-z][A-Za-z ]{2,28}?)\\s+(?:$_rideWords)\\b')
@@ -254,11 +269,14 @@ class TicketParser {
     final cancelled =
         _r(
           r'\b(has been|is|was|successfully|booking|ticket)\s+cancell?ed\b',
-        ).hasMatch(text) ||
-        _r(r'\b(status|booking status)\s*:?\s*cancell?ed\b').hasMatch(text);
+        ).hasMatch(coreText) ||
+        _r(r'\b(status|booking status)\s*:?\s*cancell?ed\b').hasMatch(coreText);
     final waiting =
         d.seats.isNotEmpty && d.seats.every((s) => s.status == 'waiting');
-    final price = d.price ?? _price(text, typed: typed);
+    final price =
+        d.price ??
+        _price(coreText, typed: typed) ??
+        _price(text, typed: typed);
     final less = photo ? _withoutSeven(text, price) : null;
     return d.copyWith(
       status: cancelled
@@ -345,7 +363,7 @@ class TicketParser {
 
   // ── Kind ───────────────────────────────────────────────────────────────
 
-  BookingKind _kind(String t, {required bool typed}) {
+  BookingKind _kind(String t, {required bool typed, required DateTime now}) {
     final s = <BookingKind, int>{};
     void add(BookingKind k, String p, int n) {
       if (_r(p).hasMatch(t)) s[k] = (s[k] ?? 0) + n;
@@ -365,10 +383,10 @@ class TicketParser {
     if (_flightNo.hasMatch(t)) {
       s[BookingKind.flight] = (s[BookingKind.flight] ?? 0) + 3;
     }
-    add(BookingKind.bus, r'\b(redbus|abhibus|bus)\b', 3);
+    add(BookingKind.bus, r'\b(redbus|abhibus|smartbus|zingbus|flixbus|bus)\b', 3);
     add(
       BookingKind.bus,
-      r'\b(boarding point|dropping point|travels|volvo|msrtc|ksrtc|upsrtc|hrtc)\b',
+      r'\b(boarding point|dropping point|drop point|travels|volvo|intrcity|msrtc|ksrtc|upsrtc|hrtc|apsrtc|tsrtc|tgsrtc|rsrtc|gsrtc|osrtc|bsrtc|wbtc|tnstc)\b',
       2,
     );
     add(BookingKind.stay, r'check[ -]?out\b', 4);
@@ -377,20 +395,23 @@ class TicketParser {
     add(BookingKind.stay, r'\b(nights?|room|rooms|guests?)\b', 1);
     add(
       BookingKind.stay,
-      r'\b(property|voucher|booking\.com|agoda|airbnb|oyo)\b',
+      r'\b(property|voucher|booking\.com|agoda|airbnb|oyo|fabhotels?|treebo)\b',
       2,
     );
     if (_stayWords.hasMatch(t)) {
       s[BookingKind.stay] = (s[BookingKind.stay] ?? 0) + 2;
     }
-    add(BookingKind.cab, r'\b(cab|taxi|driver|ola|uber|savaari)\b', 3);
+    if (looksLikeMetroTicket(t)) {
+      s[BookingKind.metro] = (s[BookingKind.metro] ?? 0) + 5;
+    }
+    add(BookingKind.cab, r'\b(cab|taxi|driver|ola|uber|rapido|blusmart|namma yatri|savaari)\b', 3);
     if (typed && RegExp(r'(^|\s)\d{5}\b').hasMatch(t)) {
       s[BookingKind.train] = (s[BookingKind.train] ?? 0) + 2;
     }
     // "Blue Lagoon 2 jan to 4 jan": two days and no route is a place to stay.
     if (typed &&
         s.isEmpty &&
-        _dates(t, DateTime.now()).length >= 2 &&
+        _dates(t, now).length >= 2 &&
         _fromTo(t) == (null, null)) {
       return BookingKind.stay;
     }
@@ -402,20 +423,35 @@ class TicketParser {
   // ── Train ──────────────────────────────────────────────────────────────
 
   static final _codeSkip = {
-    'SL',
-    'CC',
-    'EC',
-    'GN',
-    'TQ',
-    'FC',
-    'HS',
-    'WL',
-    'CNF',
-    'RAC',
-    'PNR',
-    'AC', //
+    'SL', 'CC', 'EC', 'GN', 'TQ', 'FC', 'HS', 'WL', 'CNF', 'RAC', 'PNR', 'AC',
     'GST', 'PDF', 'IST', 'ERS', 'VRM', 'INR', 'SMS', 'OTP', 'PQWL', 'GNWL',
+    'RLWL', 'RSWL', 'NCH', 'PRS', 'TDR', 'PG', 'IR', 'IVR', 'HRS', 'KM', 'AIC',
+    'NA', 'ID', 'OR', 'EQ', 'LD', 'SS', 'DF', 'IC', 'SF', 'SP', 'NR', 'WR',
+    'CR', 'ER', 'SR', 'SC', 'NC', 'NE', 'NW', 'SW', 'SE', 'WC', 'WT', 'DL',
+    'MP', 'UP', 'MH', 'KA', 'TN', 'WB', 'RJ', 'GJ', 'AP', 'TS', 'KL', 'PB',
+    'HR', 'BR', 'CG', 'JH', 'OD', 'UK', 'HP', 'JK', 'AS', 'GA', 'MN', 'ML',
+    'MZ', 'NL', 'SK', 'TR', 'AR', 'CH', 'DN', 'PY', 'AN', 'LA', 'NO', 'TO',
+    'BY', 'IN', 'OF', 'IS', 'IT', 'US', '3A', '2A', '1A', '3E', '2S', 'CK',
+    'PT', 'DGCA', 'UIN', 'SAC', 'IGST', 'CGST', 'SGST', 'UT', 'OK', 'AI',
   };
+
+  static final _stationJunk = RegExp(
+    r'\b(helpline|consumer|ministry|department|bank|card|railways|govt|government|portal|website|email|charges|supply|invoice|gst|tax|policy|insurance|rules|instructions|acronyms|customer|care|enquiry|authority|corporation|limited|company|complaint|refund|cancellation|clerkage|quota|distance|class|status|booking|general|tatkal|adult|child|infant)\b',
+    caseSensitive: false,
+  );
+
+  /// Cuts off legal/instructions/GST/terms footers that come AFTER the real
+  /// ticket details on multi-page PDFs (IRCTC ERS, MakeMyTrip, IndiGo, RedBus).
+  static String _stripFooters(String t) {
+    final cut = RegExp(
+      r'^\s*(?:indian railways gst details|gst details|instructions\s*:|important information\b|digi yatra\b|terms (?:and|&) conditions\b|beware of fraudulent|note\s*:\s*for any assistance|acronyms\s*:|for any assistance,?\s*use only)',
+      caseSensitive: false,
+      multiLine: true,
+    ).firstMatch(t);
+    if (cut == null) return t;
+    // Only cut if there is enough main content before the footer.
+    return cut.start > 120 ? t.substring(0, cut.start) : t;
+  }
 
   TicketDraft _train(String t, DateTime now, bool typed) {
     final ref =
@@ -445,7 +481,9 @@ class TicketParser {
             r'^(sleeper|class|quota|doj|date|dep|on|from|general|coach|boarding|has|is|will)\b',
           ).hasMatch(n)) {
         title = _nice(
-          n.replaceAll(_r(r'\s+(sleeper|class|quota|pnr)\b.*$'), ''),
+          n
+              .replaceAll(_r(r'\s+(sleeper|class|quota|pnr|third|second|first|ac|chair|exec|economy|3a|2a|1a|3e|cc|ec|2s|sl)\b.*$'), '')
+              .trim(),
         );
       }
     }
@@ -465,13 +503,17 @@ class TicketParser {
             '',
           )
           .trim();
-      if (name.length < 3) continue;
+      if (name.length < 3 || _stationJunk.hasMatch(name)) continue;
       if (places.isEmpty || places.last.$2 != code) places.add((name, code));
     }
     String? from, to;
     if (places.length >= 2) {
       from = stationName(places.first.$2) ?? _nice(places.first.$1);
-      to = stationName(places.last.$2) ?? _nice(places.last.$1);
+      final dest = places.skip(1).firstWhere(
+        (p) => p.$2 != places.first.$2,
+        orElse: () => places.last,
+      );
+      to = stationName(dest.$2) ?? _nice(dest.$1);
     } else {
       for (final m in RegExp(
         r'\b([A-Z]{2,5})\s*(?:-|–|→|>| TO | to )\s*([A-Z]{2,5})\b',
@@ -587,6 +629,13 @@ class TicketParser {
       }
       return rows;
     }
+    final rawNames = [
+      for (final m in RegExp(
+        r'^\s*\d{1,2}[.)]\s+([A-Z][A-Za-z ]{2,28}?)\s*$',
+        multiLine: true,
+      ).allMatches(t))
+        if (!_stationJunk.hasMatch(m.group(1)!)) _nice(m.group(1)!),
+    ];
     // "S4 33 to 36", "S4 33-36".
     final range = RegExp(
       r'\b([SBAHMDCEG]\d{1,2})\s*[,/ -]\s*(\d{1,3})\s*(?:to|-|–)\s*(\d{1,3})\b(?!\s*(?:[-/]\d|[A-Za-z]{3}\b))',
@@ -632,6 +681,11 @@ class TicketParser {
         ).firstMatch(t);
     if (who != null && out.isNotEmpty) {
       out[0] = out[0].copyWith(name: _nice(who.group(1)!));
+    } else if (rawNames.isNotEmpty && out.isNotEmpty) {
+      return [
+        for (var i = 0; i < out.length && i < 12; i++)
+          i < rawNames.length ? out[i].copyWith(name: rawNames[i]) : out[i],
+      ];
     }
     return out.take(12).toList();
   }
@@ -669,6 +723,14 @@ class TicketParser {
   TicketDraft _flight(String t, DateTime now, bool typed) {
     final no = _flightNo.firstMatch(t);
     final ref =
+        RegExp(
+              r'(?:pnr|booking ref(?:erence)?|confirmation (?:code|number|no)|record locator|e-?ticket\s*(?:no|number))(?:\s*(?:no|number))?(?:\s+is\b)?\.?[^A-Z0-9\n]{0,6}\s*\n?(?:[^\n]{0,40}\n){0,8}\s*((?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{6})\b',
+              caseSensitive: false,
+            )
+            .allMatches(t)
+            .map((m) => m.group(1)!)
+            .where((s) => s == s.toUpperCase())
+            .firstOrNull ??
         RegExp(
               r'(?:pnr|booking ref(?:erence)?|confirmation (?:code|number|no)|record locator)(?:\s*(?:no|number))?(?:\s+is\b)?\.?[^A-Z0-9\n]{0,6}\n?\s*((?=[A-Z0-9]*[A-Z])[A-Z0-9]{6})\b',
               caseSensitive: false,
@@ -728,7 +790,7 @@ class TicketParser {
             case final m?)
           TicketSeat(name: _nice(m.group(1)!), seat: m.group(2)),
     ];
-    final names = {
+    final rawNames = {
       for (final m in RegExp(
         r'\b(?:MR|MRS|MS|MSTR|MISS|DR|Mr|Mrs|Ms|Mstr|Miss|Dr)\b\.?[ ]+([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+){0,2})',
       ).allMatches(t))
@@ -736,18 +798,45 @@ class TicketParser {
           m.group(1)!.replaceAll(_r(r'\s+(seat|pnr|adult|child)\b.*$'), ''),
         ),
     }.toList();
-    final seatNos = [
-      for (final m in RegExp(r'\b(\d{1,2}[A-K])\b').allMatches(
-        // "Terminal 1D" and "Gate 12A" look like seats.
-        t
-            .replaceAll(_flightNo, ' ')
-            .replaceAll(
-              _r(r'\b(?:terminal|gate|t)\s*[-:]?\s*\d{1,2}[A-Z]?\b'),
-              ' ',
-            ),
-      ))
-        m.group(1)!,
-    ].where((s) => _r(r'\bseat').hasMatch(t) || typed).toSet().toList();
+    // Drop shorter wrapped prefixes (e.g. "Venkata Prajwal" when
+    // "Venkata Prajwal Mangipudi" is already present).
+    final names = [
+      for (final name in rawNames)
+        if (!rawNames.any(
+          (other) =>
+              other != name &&
+              other.length > name.length &&
+              other.toLowerCase().startsWith('${name.toLowerCase()} '),
+        ))
+          name,
+    ];
+    final hasExplicitSeat =
+        typed ||
+        _r(r'\bseat\s*(?:no|number|#|:|-)?\s*\d{1,2}[A-K]\b').hasMatch(t) ||
+        (_r(r'\bseat\b').hasMatch(t) &&
+            !_r(r'\btravell?er\s+seat\s+meal\b').hasMatch(t));
+    final airlineCodes = RegExp(
+      '\\b(?:${_airlines.keys.join('|')})\\b',
+    );
+    final seatNos = hasExplicitSeat
+        ? {
+            for (final m in RegExp(r'\b(\d{1,2}[A-K])\b').allMatches(
+              // "Terminal 1D", "Gate 12A", "6E", "03 h", "7 Kgs" look like seats.
+              t
+                  .replaceAll(_flightNo, ' ')
+                  .replaceAll(airlineCodes, ' ')
+                  .replaceAll(
+                    _r(r'\b(?:terminal|gate|t)\s*[-:]?\s*\d{1,2}[A-Z]?\b'),
+                    ' ',
+                  )
+                  .replaceAll(
+                    _r(r'\b\d{1,2}\s*(?:h|hr|hrs|kg|kgs|piece|pieces)\b'),
+                    ' ',
+                  ),
+            ))
+              m.group(1)!,
+          }.toList()
+        : const <String>[];
     final n = names.length > seatNos.length ? names.length : seatNos.length;
     return TicketDraft(
       kind: BookingKind.flight,
@@ -958,9 +1047,10 @@ class TicketParser {
         ) ??
         dates.firstOrNull?.$1;
     final dep =
+        _labelledTime(t, r'\b(departure|dep)(?!\s+date\b)(?:\s+time)?\b') ??
         _labelledTime(
           t,
-          r'\b(departure|dep|boarding time|reporting time|pick[ -]?up(?: time)?|time)\b',
+          r'\b(boarding time|reporting time|pick[ -]?up(?: time)?|time)\b',
         ) ??
         _times(t).firstOrNull;
     final arr = _labelledTime(
@@ -1250,9 +1340,13 @@ class TicketParser {
 
   static String? _ref(String t) =>
       RegExp(
-        r'(?:booking|reservation|confirmation|ticket|voucher|order|pnr|crn)\s*(?:id|no|number|ref(?:erence)?|code|pin)?\.?\s*[:#-]\s*#?\s*((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{3,23})',
+        r'(?:booking|reservation|confirmation|ticket|voucher|order|pnr|crn)\s*(?:id|no|number|ref(?:erence)?|code|pin)?\.?\s*[:#-]\s*#?\s*((?=[A-Z0-9.-]*\d)[A-Z0-9][A-Z0-9.-]{3,23})',
         caseSensitive: false,
-      ).firstMatch(t)?.group(1)?.toUpperCase() ??
+      )
+          .firstMatch(t)
+          ?.group(1)
+          ?.replaceFirst(RegExp(r'[.-]+$'), '')
+          .toUpperCase() ??
       _refSaid(t);
 
   /// As a message says it, with no colon: "Booking Reference GO88123",
@@ -1297,18 +1391,27 @@ class TicketParser {
         s == null ? null : double.tryParse(s.replaceAll(',', ''));
     bool ok(double? v) => v != null && v >= 1 && v < 10000000;
     for (final label in [
-      r'total fare|grand total|total amount|total paid|amount paid|total price|total payable|you paid|paid amount|total cost|net amount',
+      r'total fare(?:\s*\([^)]*\))?|grand total|total amount(?:\s*\([^)]*\))?|total paid|amount paid|total price|total payable|you paid|paid amount|total cost|net amount',
       r'\btotal\b',
       r'\bfare\b|\bprice\b|\bpaid\b|\bamount\b',
     ]) {
       for (final m in _r(label).allMatches(t)) {
-        final end = m.end + 50;
+        final end = m.end + 90;
         final near = t.substring(m.end, end > t.length ? t.length : end);
+        final money = _money.firstMatch(near);
+        // OCR often turns "₹ 19,964" into "7 19,964"; skip that lone "7".
+        final cleanedNear = money != null
+            ? near
+            : near.replaceFirst(
+                RegExp(
+                  r'(?<!\d)7\s+(?=\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d{2,}(?:\.\d{1,2})?(?!\d))',
+                ),
+                '',
+              );
         final hit = RegExp(
           r'(?<!\d)(?<!\d[.:/-])([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d:/%-]|\s*(?:nights?|rooms?|guests?|adults?|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))',
           caseSensitive: false,
-        ).firstMatch(near);
-        final money = _money.firstMatch(near);
+        ).firstMatch(cleanedNear);
         final v =
             num_(money?.group(1) ?? money?.group(2)) ?? num_(hit?.group(1));
         if (ok(v)) return v;

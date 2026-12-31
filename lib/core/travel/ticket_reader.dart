@@ -145,7 +145,7 @@ class DeviceTicketSource implements TicketSource {
       }
       final bytes = await f.readAsBytes();
       if (p.extension(resolved).toLowerCase() == '.pdf' &&
-          (bytes.length < 4 || String.fromCharCodes(bytes.take(4)) != '%PDF')) {
+          !_hasPdfHeader(bytes)) {
         throw const TicketUnreadable('This PDF appears damaged or unreadable.');
       }
       var name = isTemp
@@ -167,6 +167,24 @@ class DeviceTicketSource implements TicketSource {
     final isTemp = resolved != path;
     try {
       if (!_isPdf(resolved)) return await _photo(resolved);
+      // 1. Try exact native vector PDF text extraction FIRST (instant, zero OCR
+      //    errors on IRCTC, MakeMyTrip, IndiGo, RedBus, Booking.com e-tickets).
+      try {
+        final directText = await _pdf.invokeMethod<String>('text', {
+          'path': resolved,
+          'password': password,
+        });
+        if (directText != null &&
+            directText.replaceAll(RegExp(r'\s+'), '').length >= 40) {
+          return directText;
+        }
+      } on PlatformException catch (e) {
+        if (e.code == 'locked') {
+          throw TicketLocked(canAsk: e.details == true, wrong: password != null);
+        }
+        // Any non-locked extraction error falls through cleanly to OCR below.
+      }
+      // 2. Fallback for scanned/image-only PDFs: render pages & run ML Kit OCR.
       final List<String> pages;
       try {
         pages =
@@ -198,6 +216,19 @@ class DeviceTicketSource implements TicketSource {
     }
   }
 
+  static bool _hasPdfHeader(List<int> bytes) {
+    final limit = math.min(bytes.length, 1024);
+    for (var i = 0; i + 4 <= limit; i++) {
+      if (bytes[i] == 0x25 && // %
+          bytes[i + 1] == 0x50 && // P
+          bytes[i + 2] == 0x44 && // D
+          bytes[i + 3] == 0x46) { // F
+        return true;
+      }
+    }
+    return false;
+  }
+
   static bool _isPdf(String path) {
     if (p.extension(path).toLowerCase() == '.pdf') return true;
     try {
@@ -205,7 +236,7 @@ class DeviceTicketSource implements TicketSource {
       if (!f.existsSync() || f.lengthSync() < 4) return false;
       final raf = f.openSync();
       try {
-        return String.fromCharCodes(raf.readSync(4)) == '%PDF';
+        return _hasPdfHeader(raf.readSync(1024));
       } finally {
         raf.closeSync();
       }

@@ -251,4 +251,44 @@ void main() {
       await dir.delete(recursive: true);
     }
   });
+
+  test(
+    'categorizes Care Plan names (Heart, BP, Cholesterol) in notifications',
+    () async {
+      final heartId = await db
+          .into(db.carePlanTable)
+          .insert(CarePlanTableCompanion.insert(title: 'Heart'));
+      final bpId = await db
+          .into(db.carePlanTable)
+          .insert(CarePlanTableCompanion.insert(title: 'BP'));
+      final cholId = await db
+          .into(db.carePlanTable)
+          .insert(CarePlanTableCompanion.insert(title: 'Cholesterol'));
+
+      for (final (name, dose, planId) in [
+        ('Aspirin', '75 mg', heartId),
+        ('Telmisartan', '40 mg', bpId),
+        ('Rosuvastatin', '10 mg', cholId),
+      ]) {
+        final mId = await medicines.addMedicine(
+          name: name,
+          dosage: dose,
+          scheduledTimes: const ['08:00'],
+          durationDays: 1,
+          startDate: DateTime(2026, 12, 6),
+        );
+        await (db.update(db.medicineTable)..where((m) => m.id.equals(mId)))
+            .write(MedicineTableCompanion(carePlanId: Value(planId)));
+      }
+
+      await sync().sync();
+      final morning = moments.single;
+      final copy = doseCopy(morning);
+      expect(copy.title, 'Heart, BP +1 · 3 medicines');
+      expect(copy.summary, 'Care · Heart, BP +1 · 8:00 am');
+      expect(copy.body, contains('[Heart] Aspirin · 75 mg'));
+      expect(copy.body, contains('[BP] Telmisartan · 40 mg'));
+      expect(copy.body, contains('[Cholesterol] Rosuvastatin · 10 mg'));
+    },
+  );
 }

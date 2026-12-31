@@ -22,7 +22,7 @@ void main() {
 
     final pick = await resolver.resolve('Plan trip to Delhi');
     expect(pick?.command?.id, 'navigation.open');
-    expect(pick?.command?.arguments['route'], '/travel/v2/basics?name=Delhi');
+    expect(pick?.command?.arguments['route'], '/travel/new?city=Delhi');
     // Must pass RiyaExecutor validation allowlist!
     RiyaExecutor(db).validate(pick!.command!);
   });
@@ -51,7 +51,7 @@ void main() {
     expect(open?.command?.id, 'navigation.open');
     expect(
       open?.command?.arguments['route'],
-      '/travel/v2/bookings?id=trip_delhi_1',
+      '/travel/trip?id=trip_delhi_1',
     );
     RiyaExecutor(db).validate(open!.command!);
   });

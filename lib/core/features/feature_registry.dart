@@ -8,7 +8,7 @@ import '../providers/settings_provider.dart';
 /// everything other surfaces need: name, pitch, icon, route and the routes it
 /// owns. Home tiles and sections, shortcuts, onboarding and the "Unlock next"
 /// card all read this registry instead of keeping their own lists.
-enum AscentFeature { things, mind, care, money, focus, vault, travel }
+enum AscentFeature { things, mind, care, nourish, money, focus, vault, travel }
 
 @immutable
 class FeatureSpec {
@@ -52,9 +52,9 @@ class FeatureSpec {
 const featureSpecs = <FeatureSpec>[
   FeatureSpec(
     id: AscentFeature.things,
-    title: 'Things',
+    title: 'Ascent Day',
     pick: 'Plan my day',
-    pitch: 'To-dos, timed activities and reminders in one list.',
+    pitch: 'To-dos, timed activities, plans and promises in one list.',
     icon: AppIcons.checklist,
     route: '/things',
     tintId: 'things',
@@ -69,7 +69,7 @@ const featureSpecs = <FeatureSpec>[
   ),
   FeatureSpec(
     id: AscentFeature.mind,
-    title: 'Mind',
+    title: 'Ascent Mind',
     pick: 'Capture thoughts',
     pitch: 'A calm wall for ideas, notes and checklists.',
     icon: AppIcons.bubbleChart,
@@ -79,17 +79,27 @@ const featureSpecs = <FeatureSpec>[
   ),
   FeatureSpec(
     id: AscentFeature.care,
-    title: 'Care',
-    pick: 'Take care of myself',
-    pitch: 'Water and medicine, logged in one tap.',
-    icon: AppIcons.favoriteOutline,
-    route: '/hydration',
+    title: 'Ascent Care',
+    pick: 'Manage my care plan',
+    pitch: 'Care Plan, doses, health records and doctor prep.',
+    icon: AppIcons.medication,
+    route: '/medicine',
     tintId: 'health',
-    routes: {'/hydration', '/medicine'},
+    routes: {'/medicine', '/health'},
+  ),
+  FeatureSpec(
+    id: AscentFeature.nourish,
+    title: 'Ascent Nourish',
+    pick: 'Eat & hydrate better',
+    pitch: 'Fruits, fresh juice, water and daily healthy habits.',
+    icon: AppIcons.eco,
+    route: '/nourish',
+    tintId: 'health',
+    routes: {'/nourish', '/hydration'},
   ),
   FeatureSpec(
     id: AscentFeature.money,
-    title: 'Money',
+    title: 'Ascent Money',
     pick: 'Track money',
     pitch: 'See where today’s money went.',
     icon: AppIcons.accountBalanceWallet,
@@ -99,7 +109,7 @@ const featureSpecs = <FeatureSpec>[
   ),
   FeatureSpec(
     id: AscentFeature.focus,
-    title: 'Focus',
+    title: 'Ascent Focus',
     pick: 'Focus better',
     pitch: 'Timed focus sessions that build a gentle streak.',
     icon: AppIcons.timer,
@@ -110,7 +120,7 @@ const featureSpecs = <FeatureSpec>[
   ),
   FeatureSpec(
     id: AscentFeature.vault,
-    title: 'Vault',
+    title: 'Ascent Vault',
     pick: 'Keep things safe',
     pitch: 'Cards, IDs and notes, locked on this device.',
     icon: AppIcons.lockOutline,
@@ -121,7 +131,7 @@ const featureSpecs = <FeatureSpec>[
   ),
   FeatureSpec(
     id: AscentFeature.travel,
-    title: 'Travel',
+    title: 'Ascent Travel',
     pick: 'Remember my trips',
     pitch: 'Tap I’m here anywhere; split bills and keep photos by place.',
     icon: AppIcons.luggage,
@@ -148,20 +158,28 @@ AscentFeature? featureForRoute(String route) {
 const defaultStarterFeatures = {AscentFeature.things, AscentFeature.mind};
 
 const unlockedFeaturesKey = 'ascent_unlocked_features_v1';
+const _nourishExplicitLockKey = 'ascent_nourish_explicit_lock_v1';
 
 /// Features switched on for this person. People who installed Ascent before
-/// gating existed have no stored value and keep everything.
+/// gating existed have no stored value and keep everything. Existing users who
+/// had `care` unlocked before Nourish split out from medical Care also keep
+/// `nourish` (Water + healthy fuel) automatically unless they explicitly lock it.
 class UnlockedFeaturesNotifier extends Notifier<Set<AscentFeature>> {
   @override
   Set<AscentFeature> build() {
-    final stored = ref
-        .watch(sharedPreferencesProvider)
-        .getStringList(unlockedFeaturesKey);
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final stored = prefs.getStringList(unlockedFeaturesKey);
     if (stored == null) return AscentFeature.values.toSet();
-    return {
+    final set = {
       for (final name in stored)
         ...AscentFeature.values.where((f) => f.name == name),
     };
+    if (set.contains(AscentFeature.care) &&
+        !set.contains(AscentFeature.nourish) &&
+        !(prefs.getBool(_nourishExplicitLockKey) ?? false)) {
+      set.add(AscentFeature.nourish);
+    }
+    return set;
   }
 
   Future<void> set(Set<AscentFeature> features) async {
@@ -175,9 +193,23 @@ class UnlockedFeaturesNotifier extends Notifier<Set<AscentFeature>> {
     );
   }
 
-  Future<void> unlock(AscentFeature f) => set({...state, f});
+  Future<void> unlock(AscentFeature f) async {
+    if (f == AscentFeature.nourish) {
+      await ref
+          .read(sharedPreferencesProvider)
+          .setBool(_nourishExplicitLockKey, false);
+    }
+    await set({...state, f});
+  }
 
-  Future<void> lock(AscentFeature f) => set({...state}..remove(f));
+  Future<void> lock(AscentFeature f) async {
+    if (f == AscentFeature.nourish) {
+      await ref
+          .read(sharedPreferencesProvider)
+          .setBool(_nourishExplicitLockKey, true);
+    }
+    await set({...state}..remove(f));
+  }
 }
 
 final unlockedFeaturesProvider =

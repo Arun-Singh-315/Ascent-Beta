@@ -1,18 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="100%" height="100%">
-  <!-- Ascent "Sunrise peak" (Dec 2026); drawn the same in scripts/draw_logo.py -->
+  <!-- Ascent minimal B&W geometric peak (Dec 2026); matches assets/icon/app_icon.png -->
   <defs>
-    <linearGradient id="dawn" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#BFDBFF"/>
-      <stop offset="0.5" stop-color="#CDEFE3"/>
-      <stop offset="1" stop-color="#FFD7BD"/>
-    </linearGradient>
-    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFC35C"/>
-      <stop offset="1" stop-color="#FF9466"/>
-    </linearGradient>
+    <radialGradient id="obsidian" cx="50%" cy="46%" r="62%">
+      <stop offset="0%" stop-color="#191D24"/>
+      <stop offset="56%" stop-color="#0C0E13"/>
+      <stop offset="100%" stop-color="#060709"/>
+    </radialGradient>
   </defs>
-  <rect width="1024" height="1024" rx="236" fill="url(#dawn)"/>
-  <circle cx="650" cy="330" r="158" fill="url(#sun)"/>
-  <path d="M210 820 L330 640" stroke="#6F9BE6" stroke-width="96" stroke-linecap="round" fill="none"/>
-  <path d="M330 820 L470 300 L790 820" stroke="#2F68C8" stroke-width="120" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect width="1024" height="1024" rx="236" fill="url(#obsidian)"/>
+  <path
+    d="M484 314 Q512 260 540 314 L748 704 Q762 737 724 737 L632 737 L536 558 Q512 514 488 558 L392 737 L300 737 Q262 737 276 704 Z"
+    fill="#F2F2F6"/>
 </svg>

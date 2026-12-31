@@ -462,6 +462,10 @@ class TravelService {
     if (start != null && end != null && end.isBefore(start)) {
       throw ArgumentError('The trip ends before it starts.');
     }
+    if (budget != null &&
+        (!budget.isFinite || budget <= 0 || budget > 100000000)) {
+      throw ArgumentError('Budget must be between 1 and 100,000,000.');
+    }
     final now = clock();
     final id = newUuid();
     await db.transaction(() async {
@@ -471,7 +475,7 @@ class TravelService {
             TripTableCompanion.insert(
               id: id,
               name: n,
-              startDay: Value(start == null ? _day(now) : _day(start)),
+              startDay: Value(start == null ? null : _day(start)),
               endDay: Value(end == null ? null : _day(end)),
               budget: Value(budget != null && budget > 0 ? budget : null),
               createdAt: now,
@@ -503,21 +507,32 @@ class TravelService {
     Value<DateTime?> start = const Value.absent(),
     Value<DateTime?> end = const Value.absent(),
     Value<double?> budget = const Value.absent(),
-  }) => (db.update(db.tripTable)..where((t) => t.id.equals(id))).write(
-    TripTableCompanion(
-      budget: budget,
-      name: name == null
-          ? const Value.absent()
-          : Value(_clean(name, 'Give the trip a name.')),
-      startDay: start.present
-          ? Value(start.value == null ? null : _day(start.value!))
-          : const Value.absent(),
-      endDay: end.present
-          ? Value(end.value == null ? null : _day(end.value!))
-          : const Value.absent(),
-      updatedAt: Value(clock()),
-    ),
-  );
+  }) async {
+    final cur = await (db.select(
+      db.tripTable,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (cur == null) return;
+    final nextStart = start.present
+        ? (start.value == null ? null : _day(start.value!))
+        : cur.startDay;
+    final nextEnd = end.present
+        ? (end.value == null ? null : _day(end.value!))
+        : cur.endDay;
+    if (nextStart != null && nextEnd != null && nextEnd.isBefore(nextStart)) {
+      throw ArgumentError('The trip ends before it starts.');
+    }
+    await (db.update(db.tripTable)..where((t) => t.id.equals(id))).write(
+      TripTableCompanion(
+        budget: budget,
+        name: name == null
+            ? const Value.absent()
+            : Value(_clean(name, 'Give the trip a name.')),
+        startDay: start.present ? Value(nextStart) : const Value.absent(),
+        endDay: end.present ? Value(nextEnd) : const Value.absent(),
+        updatedAt: Value(clock()),
+      ),
+    );
+  }
 
   /// Soft-deletes a trip. Its visits stay as everyday visits; its bills go.
   Future<DateTime> deleteTrip(String id) async {
@@ -526,6 +541,18 @@ class TravelService {
       await (db.update(db.tripTable)..where((t) => t.id.equals(id))).write(
         TripTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
       );
+      // Soft-delete bills' shares too so no orphan rows remain.
+      final expenses = await (db.select(
+        db.tripExpenseTable,
+      )..where((e) => e.tripId.equals(id) & e.deletedAt.isNull())).get();
+      if (expenses.isNotEmpty) {
+        final expIds = expenses.map((e) => e.id).toList();
+        await (db.update(
+          db.tripShareTable,
+        )..where((s) => s.expenseId.isIn(expIds) & s.deletedAt.isNull())).write(
+          TripShareTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+        );
+      }
       await (db.update(
         db.tripExpenseTable,
       )..where((e) => e.tripId.equals(id) & e.deletedAt.isNull())).write(
@@ -534,7 +561,7 @@ class TravelService {
       await (db.update(db.visitTable)..where((v) => v.tripId.equals(id))).write(
         VisitTableCompanion(tripId: const Value(null), updatedAt: Value(now)),
       );
-      // Its bookings go too, with their reminders and originals.
+      // Its bookings go too, with their reminders, seats and originals.
       final booked = await (db.select(
         db.bookingTable,
       )..where((b) => b.tripId.equals(id) & b.deletedAt.isNull())).get();
@@ -542,6 +569,14 @@ class TravelService {
         if (b.reminderId != null) {
           await db.reminderDao.deleteReminder(b.reminderId!);
         }
+        await (db.update(
+          db.bookingSeatTable,
+        )..where((s) => s.bookingId.equals(b.id) & s.deletedAt.isNull())).write(
+          BookingSeatTableCompanion(
+            updatedAt: Value(now),
+            deletedAt: Value(now),
+          ),
+        );
         await (db.update(
           db.bookingFileTable,
         )..where((f) => f.bookingId.equals(b.id) & f.deletedAt.isNull())).write(
@@ -551,6 +586,11 @@ class TravelService {
           ),
         );
       }
+      await (db.update(
+        db.tripPersonTable,
+      )..where((p) => p.tripId.equals(id) & p.deletedAt.isNull())).write(
+        TripPersonTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+      );
       await (db.update(
         db.bookingTable,
       )..where((b) => b.tripId.equals(id) & b.deletedAt.isNull())).write(
@@ -650,11 +690,14 @@ class TravelService {
     )..where((r) => r.id.equals(id))).getSingleOrNull();
     if (t == null) return;
     final today = _day(now);
+    final safeEnd = t.startDay != null && today.isBefore(t.startDay!)
+        ? t.startDay!
+        : today;
     await (db.update(db.tripTable)..where((r) => r.id.equals(id))).write(
       TripTableCompanion(
         endedAt: Value(now),
-        endDay: t.endDay == null || t.endDay!.isAfter(today)
-            ? Value(today)
+        endDay: t.endDay == null || t.endDay!.isAfter(safeEnd)
+            ? Value(safeEnd)
             : const Value.absent(),
         updatedAt: Value(now),
       ),
@@ -928,6 +971,7 @@ class TravelService {
     double? vegPart,
     BillDetail detail = const BillDetail(),
     int? moneyId,
+    double? myMoneyAmount,
   }) async {
     if (!amount.isFinite || amount <= 0 || amount > 100000000) {
       throw ArgumentError('Enter an amount above zero.');
@@ -1018,7 +1062,7 @@ class TravelService {
               ),
             );
       }
-      await _toMoney(bill, add: !wasMine);
+      await _toMoney(bill, add: !wasMine, myMoneyAmount: myMoneyAmount);
     });
     return bill;
   }
@@ -1059,7 +1103,11 @@ class TravelService {
   /// within a day) is linked, not added again. Only a payment written here is
   /// ever changed or removed, and never after the person edited it in Money
   /// or a bank message confirmed it.
-  Future<void> _toMoney(String billId, {required bool add}) async {
+  Future<void> _toMoney(
+    String billId, {
+    required bool add,
+    double? myMoneyAmount,
+  }) async {
     final e = await _billRow(billId);
     if (e == null) return;
     final money = db.financeTransactionTable;
@@ -1077,14 +1125,57 @@ class TravelService {
       if (seen.isEmpty) await db.financeDao.deleteTransaction(own.id);
       return;
     }
+
+    // Never log someone else's half of a shared ticket/bill as YOUR spending.
+    var moneyAmount = e.amount;
+    if (myMoneyAmount != null) {
+      moneyAmount = _round2(myMoneyAmount);
+    } else if (e.tripId != null) {
+      final meRow =
+          await (db.select(db.tripPersonTable)..where(
+                (p) =>
+                    p.tripId.equals(e.tripId!) &
+                    p.isMe.equals(true) &
+                    p.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      final shares = await (db.select(
+        db.tripShareTable,
+      )..where((s) => s.expenseId.equals(billId) & s.deletedAt.isNull())).get();
+      if (meRow != null && shares.length > 1) {
+        final mine = shares.where((s) => s.personId == meRow.id).firstOrNull;
+        moneyAmount = mine == null ? 0 : _round2(mine.amount);
+      }
+    }
+
+    // If your personal share is ₹0 (e.g. booked entirely for someone else),
+    // don't charge Money at all.
+    if (moneyAmount <= 0) {
+      if (own != null && !own.userEdited) {
+        final seen =
+            await (db.select(db.finExtractionTable)
+                  ..where((x) => x.transactionId.equals(own.id))
+                  ..limit(1))
+                .get();
+        if (seen.isEmpty) await db.financeDao.deleteTransaction(own.id);
+      }
+      return;
+    }
+
     final trip = e.tripId == null
         ? null
         : await (db.select(
             db.tripTable,
           )..where((t) => t.id.equals(e.tripId!))).getSingleOrNull();
+    final isSplit = (moneyAmount - e.amount).abs() > 0.5;
+    final noteParts = [
+      if (trip != null) '${trip.name} trip',
+      if (isSplit)
+        'Your share of ₹${e.amount.toStringAsFixed(e.amount % 1 == 0 ? 0 : 2)}',
+    ];
     final row = FinanceTransactionTableCompanion(
       title: Value(e.title),
-      amount: Value(e.amount),
+      amount: Value(moneyAmount),
       type: const Value('expense'),
       category: Value(switch (BillCategory.from(e.category)) {
         BillCategory.food || BillCategory.drinks => FinCategory.food,
@@ -1092,7 +1183,7 @@ class TravelService {
         _ => FinCategory.travel,
       }),
       date: Value(e.at),
-      notes: Value(trip == null ? null : '${trip.name} trip'),
+      notes: Value(noteParts.isEmpty ? null : noteParts.join(' · ')),
       uuid: Value(uuid),
     );
     if (own != null) {
@@ -1116,7 +1207,10 @@ class TravelService {
                   (m.kind.equals('purchase') |
                       (m.kind.isNull() & m.type.equals('expense'))) &
                   m.deletedAt.isNull() &
-                  m.amount.isBetweenValues(e.amount - .99, e.amount + .99) &
+                  m.amount.isBetweenValues(
+                    moneyAmount - .99,
+                    moneyAmount + .99,
+                  ) &
                   m.date.isBetweenValues(e.at.subtract(day), e.at.add(day)),
             ))
             .get();

@@ -25,6 +25,82 @@ class CareRepository {
             ]))
           .watch();
 
+  /// Every care record across all plans, newest first, for the Records vault.
+  Stream<List<CareRecord>> watchAllRecords() =>
+      (db.select(db.careRecordTable)..orderBy([
+            (r) => OrderingTerm.desc(r.recordedAt),
+            (r) => OrderingTerm.desc(r.id),
+          ]))
+          .watch();
+
+  /// Links an existing medicine to [planId], or moves it back to Everyday care
+  /// when [planId] is null.
+  Future<void> linkMedicineToPlan(int medicineId, int? planId) async {
+    if (planId != null) {
+      final exists = await (db.select(
+        db.carePlanTable,
+      )..where((p) => p.id.equals(planId))).getSingleOrNull();
+      if (exists == null) throw StateError('Care plan no longer exists');
+    }
+    final count =
+        await (db.update(db.medicineTable)
+              ..where((m) => m.id.equals(medicineId)))
+            .write(MedicineTableCompanion(carePlanId: Value(planId)));
+    if (count != 1) throw StateError('Medicine no longer exists');
+  }
+
+  /// Deletes a care plan and its records while safely keeping every medicine
+  /// schedule & reminder intact (moved back to Everyday care). Returns an
+  /// Undo closure that restores the plan, its records, and medicine links.
+  Future<Future<void> Function()> deletePlanWithUndo(int id) async {
+    final revision = db.workspaceRevision;
+    late CarePlan plan;
+    late List<CareRecord> records;
+    late List<int> linkedMedicineIds;
+    await db.transaction(() async {
+      final row = await (db.select(
+        db.carePlanTable,
+      )..where((p) => p.id.equals(id))).getSingleOrNull();
+      if (row == null) throw StateError('Care plan no longer exists');
+      plan = row;
+      records = await (db.select(
+        db.careRecordTable,
+      )..where((r) => r.carePlanId.equals(id))).get();
+      final meds = await (db.select(
+        db.medicineTable,
+      )..where((m) => m.carePlanId.equals(id))).get();
+      linkedMedicineIds = [for (final m in meds) m.id];
+      if (linkedMedicineIds.isNotEmpty) {
+        await (db.update(db.medicineTable)
+              ..where((m) => m.carePlanId.equals(id)))
+            .write(const MedicineTableCompanion(carePlanId: Value(null)));
+      }
+      await (db.delete(
+        db.careRecordTable,
+      )..where((r) => r.carePlanId.equals(id))).go();
+      await (db.delete(db.carePlanTable)..where((p) => p.id.equals(id))).go();
+    });
+    var restored = false;
+    return () async {
+      if (restored) return;
+      if (revision != db.workspaceRevision) {
+        throw StateError('Workspace changed');
+      }
+      await db.transaction(() async {
+        await db.into(db.carePlanTable).insert(plan.toCompanion(true));
+        for (final r in records) {
+          await db.into(db.careRecordTable).insert(r.toCompanion(true));
+        }
+        if (linkedMedicineIds.isNotEmpty) {
+          await (db.update(db.medicineTable)
+                ..where((m) => m.id.isIn(linkedMedicineIds)))
+              .write(MedicineTableCompanion(carePlanId: Value(plan.id)));
+        }
+      });
+      restored = true;
+    };
+  }
+
   Future<int> savePlan({
     int? id,
     required String title,

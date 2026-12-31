@@ -12,7 +12,7 @@ object TravelSms {
         "(?i)\\bpnr\\b|\\b(booking|reservation|confirmation|ticket)\\s*(id|no|ref|reference|number|code)\\b"
     )
     private val travel = Regex(
-        "(?i)\\b(trn|train|doj|flight|flt|bus|boarding|departs?|departure|coach|berth|seats?|check[ -]?in|hotel|irctc|indigo|airlines?)\\b"
+        "(?i)\\b(trn|train|doj|flight|flt|bus|metro|dmrc|bmrcl|cmrl|kmrl|nmrc|jmrc|uber|ola|rapido|blusmart|namma yatri|cab|fastag|boarding|departs?|departure|coach|berth|seats?|check[ -]?in|hotel|irctc|indigo|airlines?)\\b"
     )
     // A sign-in code or a cancelled ticket. "Free cancellation" is neither.
     private val never = Regex("(?i)\\botp (is|for)\\b|\\bis (your|the) (otp|one)|\\bcancell?ed\\b|\\brefund (of|amount|initiated)\\b")

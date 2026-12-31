@@ -22,6 +22,7 @@ import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
 import 'money_review.dart';
+import 'money_rules_screen.dart';
 
 Future<void> openMoneySources(BuildContext context) => Navigator.of(
   context,
@@ -52,6 +53,41 @@ class MoneySourcesScreen extends ConsumerWidget {
             const SizedBox(height: 16),
           ],
           const _PhotosCard(),
+          const SizedBox(height: 16),
+          AscentCard.solid(
+            padding: const EdgeInsets.all(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const MoneyRulesScreen()),
+              ),
+              child: Row(
+                children: [
+                  const Icon(AppIcons.labelOutline, size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Saved names & rules',
+                          style: AscentTextStyles.cardTitle.copyWith(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          'People & shops Ascent remembers automatically',
+                          style: AscentTextStyles.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(AppIcons.chevronRight, size: 20),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 28),
           _ReviewSection(items: reviews),
         ],

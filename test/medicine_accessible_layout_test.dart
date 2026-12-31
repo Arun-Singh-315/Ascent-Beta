@@ -75,7 +75,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(tester.takeException(), isNull);
-    await tester.tap(find.byKey(const ValueKey('medicine_view_medicines')));
+    await tester.tap(find.byKey(const ValueKey('medicine_view_plans')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('care_plans_mode_all')));
     await tester.pumpAndSettle();
     final row = find.byWidgetPredicate(
       (w) => '${w.key}'.contains('medicine_row_'),

@@ -83,7 +83,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         // Header & balanced compact hero card (no empty white void)
-        expect(find.text('Hydration'), findsOneWidget);
+        expect(find.text('Water'), findsOneWidget);
         expect(find.text('0 L'), findsOneWidget);
         expect(find.text('0%'), findsOneWidget);
         expect(find.text('Target 2.5 L · Edit'), findsOneWidget);
@@ -250,7 +250,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.text('Hydration'), findsOneWidget);
+        expect(find.text('Water'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());

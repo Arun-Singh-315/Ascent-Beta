@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
+import '../../core/actions/open_apps.dart';
+import '../../core/actions/quick_apps.dart';
 import '../../core/database/app_database.dart';
 import '../../core/finance/fin_dispute.dart';
 import '../../core/finance/fin_engine.dart';
@@ -18,6 +20,7 @@ import 'add_transaction_sheet.dart';
 import 'money_act_today_screen.dart';
 import 'money_activity.dart';
 import 'money_more_screens.dart';
+import 'money_rules_screen.dart';
 import 'money_verify_screen.dart';
 
 void openPayment(BuildContext context, FinanceTransaction tx) =>
@@ -126,7 +129,9 @@ class _MoneyPaymentScreenState extends ConsumerState<MoneyPaymentScreen> {
                       if (tx.refId != null) fact('Reference', tx.refId!),
                       fact(
                         'Added',
-                        tx.origin == 'auto'
+                        tx.uuid?.startsWith('trip:') == true
+                            ? 'From a trip booking — edit your share anytime'
+                            : tx.origin == 'auto'
                             ? 'Found in your messages'
                             : 'By you',
                       ),
@@ -136,48 +141,103 @@ class _MoneyPaymentScreenState extends ConsumerState<MoneyPaymentScreen> {
               ),
               const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s16)),
               SliverToBoxAdapter(
-                child: Wrap(
-                  spacing: AppSpace.s8,
-                  runSpacing: AppSpace.s8,
-                  children: [
-                    AscentButton.tonal(
-                      key: const ValueKey('money_payment_edit'),
-                      label: 'Edit',
-                      icon: AppIcons.edit,
-                      onPressed: () => AddTransactionSheet.show(
-                        context,
-                        transactionToEdit: tx,
-                      ),
-                    ),
-                    AscentButton.secondary(
-                      key: const ValueKey('money_payment_category'),
-                      label: 'Change category',
-                      icon: AppIcons.labelOutline,
-                      onPressed: () => changeTxnCategory(context, ref, tx),
-                    ),
-                    AscentButton.secondary(
-                      key: const ValueKey('money_payment_verify'),
-                      label: txVerifyStateOf(tx) == TxVerifyState.disputed
-                          ? 'Act today'
-                          : "Not mine?",
-                      onPressed: () => pushMoney(
-                        context,
-                        txVerifyStateOf(tx) == TxVerifyState.disputed
-                            ? MoneyActTodayScreen(txId: tx.id)
-                            : MoneyVerifyScreen(txId: tx.id),
-                      ),
-                    ),
-                    AscentButton.destructive(
-                      key: const ValueKey('money_payment_delete'),
-                      label: 'Delete',
-                      icon: AppIcons.deleteOutline,
-                      onPressed: () async {
-                        _leaving = true;
-                        await deleteTxn(context, ref, tx);
-                        if (mounted) Navigator.of(context).pop();
-                      },
-                    ),
-                  ],
+                child: Builder(
+                  builder: (context) {
+                    final quick = quickAppForMerchant(tx.title, tx.merchantKey);
+                    return Wrap(
+                      spacing: AppSpace.s8,
+                      runSpacing: AppSpace.s8,
+                      children: [
+                        AscentButton.tonal(
+                          key: const ValueKey('money_payment_edit'),
+                          label: 'Edit',
+                          icon: AppIcons.edit,
+                          onPressed: () async {
+                            final nav = Navigator.of(context);
+                            final res = await AddTransactionSheet.show(
+                              context,
+                              transactionToEdit: tx,
+                            );
+                            if (res == 'deleted' && mounted) {
+                              nav.maybePop();
+                            }
+                          },
+                        ),
+                        AscentButton.secondary(
+                          key: const ValueKey('money_payment_again'),
+                          label: 'Log again',
+                          icon: AppIcons.repeat,
+                          onPressed: () => AddTransactionSheet.show(
+                            context,
+                            initialData: {
+                              'title': tx.title,
+                              'amount':
+                                  tx.amount.truncateToDouble() == tx.amount
+                                  ? tx.amount.toInt()
+                                  : tx.amount,
+                              'category': tx.category,
+                              'account': tx.account,
+                              'type': tx.type,
+                              'notes': visibleTxNote(tx.notes),
+                            },
+                          ),
+                        ),
+                        if (quick != null)
+                          AscentButton.secondary(
+                            key: const ValueKey('money_payment_quick_app'),
+                            label: '${quick.verb} · ${quick.app.name}',
+                            icon: AppIcons.openInNew,
+                            onPressed: () => openQuickApp(
+                              context,
+                              ref.read(openAppsProvider),
+                              quick.app,
+                            ),
+                          ),
+                        AscentButton.secondary(
+                          key: const ValueKey('money_payment_remember'),
+                          label: 'Name & remember',
+                          icon: AppIcons.labelOutline,
+                          onPressed: () => showRememberMerchantSheet(
+                            context,
+                            ref,
+                            txnId: tx.id,
+                            currentTitle: tx.title,
+                            currentCategory: line.category,
+                            existingKey: tx.merchantKey,
+                          ),
+                        ),
+                        AscentButton.secondary(
+                          key: const ValueKey('money_payment_category'),
+                          label: 'Change category',
+                          icon: AppIcons.labelOutline,
+                          onPressed: () => changeTxnCategory(context, ref, tx),
+                        ),
+                        AscentButton.secondary(
+                          key: const ValueKey('money_payment_verify'),
+                          label: txVerifyStateOf(tx) == TxVerifyState.disputed
+                              ? 'Act today'
+                              : "Not mine?",
+                          onPressed: () => pushMoney(
+                            context,
+                            txVerifyStateOf(tx) == TxVerifyState.disputed
+                                ? MoneyActTodayScreen(txId: tx.id)
+                                : MoneyVerifyScreen(txId: tx.id),
+                          ),
+                        ),
+                        AscentButton.destructive(
+                          key: const ValueKey('money_payment_delete'),
+                          label: 'Delete',
+                          icon: AppIcons.deleteOutline,
+                          onPressed: () async {
+                            _leaving = true;
+                            final nav = Navigator.of(context);
+                            await deleteTxn(context, ref, tx);
+                            if (mounted) nav.pop();
+                          },
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s16)),

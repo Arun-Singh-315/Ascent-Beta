@@ -531,9 +531,17 @@ class TripCheckService {
       await (db.update(db.tripDayTable)
             ..where((t) => t.tripId.equals(trip) & t.deletedAt.equals(at)))
           .write(TripDayTableCompanion(deletedAt: back, updatedAt: now));
-      await (db.update(db.bookingFileTable)
-            ..where((t) => t.deletedAt.equals(at)))
-          .write(BookingFileTableCompanion(deletedAt: back, updatedAt: now));
+      // Only restore files belonging to this trip's bookings.
+      final tripBookings = await (db.select(
+        db.bookingTable,
+      )..where((t) => t.tripId.equals(trip) & t.deletedAt.equals(at))).get();
+      final bookingIds = tripBookings.map((b) => b.id).toList();
+      if (bookingIds.isNotEmpty) {
+        await (db.update(db.bookingFileTable)..where(
+              (t) => t.bookingId.isIn(bookingIds) & t.deletedAt.equals(at),
+            ))
+            .write(BookingFileTableCompanion(deletedAt: back, updatedAt: now));
+      }
       await (db.update(db.bookingTable)
             ..where((t) => t.tripId.equals(trip) & t.deletedAt.equals(at)))
           .write(BookingTableCompanion(deletedAt: back, updatedAt: now));

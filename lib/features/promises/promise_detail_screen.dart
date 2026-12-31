@@ -104,8 +104,7 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
       context: context,
       title: point.text,
       actions: [
-        if (index > 0)
-          const AscentAction('up', 'Move up', AppIcons.expandLess),
+        if (index > 0) const AscentAction('up', 'Move up', AppIcons.expandLess),
         if (index < total - 1)
           const AscentAction('down', 'Move down', AppIcons.expandMore),
         if (others.isNotEmpty)
@@ -134,8 +133,7 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
           context: context,
           title: 'Combine with…',
           actions: [
-            for (final o in others)
-              AscentAction(o.id, o.text, AppIcons.add),
+            for (final o in others) AscentAction(o.id, o.text, AppIcons.add),
           ],
         );
         if (target != null && mounted) {
@@ -161,32 +159,16 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
       context: context,
       title: meta.hasCodeWord ? meta.codeWord!.trim() : view.title,
       actions: [
-        const AscentAction(
-          'edit',
-          'Edit & customize',
-          AppIcons.edit,
-        ),
+        const AscentAction('edit', 'Edit & customize', AppIcons.edit),
         const AscentAction(
           'style',
           'Display style',
           AppIcons.formatListBulleted,
         ),
-        const AscentAction(
-          'review',
-          'Review tonight',
-          AppIcons.nightsStay,
-        ),
+        const AscentAction('review', 'Review tonight', AppIcons.nightsStay),
         if (meta.isLocked)
-          const AscentAction(
-            'hide',
-            'Lock view again',
-            AppIcons.lock,
-          ),
-        const AscentAction(
-          'release',
-          'End early',
-          AppIcons.checkCircleOutline,
-        ),
+          const AscentAction('hide', 'Lock view again', AppIcons.lock),
+        const AscentAction('release', 'End early', AppIcons.checkCircleOutline),
         const AscentAction(
           'delete',
           'Delete promise',
@@ -357,16 +339,18 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
                           AppSpace.s32,
                         ),
                         children: [
-                          if (meta.hasExplicitHeading || meta.points.isEmpty) ...[
+                          if (meta.hasExplicitHeading ||
+                              meta.points.isEmpty) ...[
                             Text(
                               view.title,
-                              style: AscentTextStyles.thoughtBook(
-                                28,
-                                height: 1.22,
-                              ).copyWith(
-                                color: t.label,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style:
+                                  AscentTextStyles.thoughtBook(
+                                    28,
+                                    height: 1.22,
+                                  ).copyWith(
+                                    color: t.label,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                             ),
                             const SizedBox(height: 8),
                           ],
@@ -402,7 +386,8 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
                                 index: i,
                                 viewStyle: meta.viewStyle,
                                 today: today,
-                                onToggleToday: () => _togglePointToday(view, pt),
+                                onToggleToday: () =>
+                                    _togglePointToday(view, pt),
                                 onOpen: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (_) => PromisePointScreen(
@@ -411,14 +396,12 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
                                     ),
                                   ),
                                 ),
-                                onLongPress: () => _openPointMenu(
-                                  pt,
-                                  i,
-                                  meta.points.length,
-                                ),
+                                onLongPress: () =>
+                                    _openPointMenu(pt, i, meta.points.length),
                               ),
                               SizedBox(
-                                height: meta.viewStyle == PromiseViewStyle.compact
+                                height:
+                                    meta.viewStyle == PromiseViewStyle.compact
                                     ? 6
                                     : 10,
                               ),
@@ -436,11 +419,7 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
                                       AscentHaptics.selectionClick();
                                       ref
                                           .read(promiseServiceProvider)
-                                          .checkIn(
-                                            view.id,
-                                            'kept',
-                                            day: today,
-                                          );
+                                          .checkIn(view.id, 'kept', day: today);
                                     },
                                   ),
                                 ),
@@ -499,30 +478,32 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
                                         15,
                                         height: 1.4,
                                       ).copyWith(color: t.label),
-                                    decoration: borderlessInputDecoration(
-                                      hintText: 'Add a point to this promise…',
-                                      hintStyle: AscentTextStyles.meta.copyWith(
-                                        color: t.labelTertiary,
-                                        fontSize: 13.5,
+                                      decoration: borderlessInputDecoration(
+                                        hintText:
+                                            'Add a point to this promise…',
+                                        hintStyle: AscentTextStyles.meta
+                                            .copyWith(
+                                              color: t.labelTertiary,
+                                              fontSize: 13.5,
+                                            ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                FilledButton(
-                                  onPressed: _addPointInline,
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: t.actionFill,
-                                    foregroundColor: t.onAction,
-                                    minimumSize: const Size(0, 38),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
+                                  FilledButton(
+                                    onPressed: _addPointInline,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: t.actionFill,
+                                      foregroundColor: t.onAction,
+                                      minimumSize: const Size(0, 38),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(11),
+                                      ),
                                     ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(11),
-                                    ),
+                                    child: const Text('Add'),
                                   ),
-                                  child: const Text('Add'),
-                                ),
                                 ],
                               ),
                             )
@@ -610,6 +591,64 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
                                         editing: view,
                                       ),
                                     ),
+                                    const SizedBox(width: 8),
+                                    InkWell(
+                                      key: const ValueKey(
+                                        'promise_detail_delete',
+                                      ),
+                                      borderRadius: BorderRadius.circular(999),
+                                      onTap: () async {
+                                        final svc = ref.read(
+                                          promiseServiceProvider,
+                                        );
+                                        final metaStore = ref.read(
+                                          promiseMetaStoreProvider,
+                                        );
+                                        final savedMeta = metaStore.read(
+                                          view.id,
+                                        );
+                                        final at = await svc.delete(view.id);
+                                        await metaStore.delete(view.id);
+                                        if (context.mounted) {
+                                          Navigator.of(context).pop();
+                                          AscentSnackBar.undo(
+                                            context,
+                                            message: 'Promise deleted',
+                                            onUndo: () async {
+                                              await svc.restore(view.id, at);
+                                              await metaStore.save(
+                                                view.id,
+                                                savedMeta,
+                                              );
+                                            },
+                                          );
+                                        }
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 11,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          border: Border.all(
+                                            color: t.danger.withValues(
+                                              alpha: 0.45,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Delete',
+                                          style: AscentTextStyles.meta.copyWith(
+                                            color: t.danger,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12.6,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 const SizedBox(height: 12),
@@ -639,8 +678,7 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
                                   value: view.promise.nudgeMinute == null
                                       ? 'Off'
                                       : TimeOfDay(
-                                          hour:
-                                              view.promise.nudgeMinute! ~/ 60,
+                                          hour: view.promise.nudgeMinute! ~/ 60,
                                           minute:
                                               view.promise.nudgeMinute! % 60,
                                         ).format(context),
@@ -659,7 +697,8 @@ class _PromiseDetailScreenState extends ConsumerState<PromiseDetailScreen> {
                                 const SizedBox(height: 8),
                                 Row(
                                   children: [
-                                    for (final s in PromiseViewStyle.values) ...[
+                                    for (final s
+                                        in PromiseViewStyle.values) ...[
                                       if (s != PromiseViewStyle.cleanList)
                                         const SizedBox(width: 8),
                                       Expanded(
@@ -822,7 +861,10 @@ class _PointRow extends StatelessWidget {
               onTap: onToggleToday,
               child: Padding(
                 padding: const EdgeInsets.only(top: 1, right: 12),
-                child: viewStyle == PromiseViewStyle.cleanList && !isKept && !isMissed
+                child:
+                    viewStyle == PromiseViewStyle.cleanList &&
+                        !isKept &&
+                        !isMissed
                     ? Container(
                         width: 20,
                         height: 20,
@@ -866,15 +908,16 @@ class _PointRow extends StatelessWidget {
                 children: [
                   Text(
                     point.text,
-                    style: AscentTextStyles.thoughtBook(
-                      isCompact ? 14.5 : 15.6,
-                      height: 1.38,
-                    ).copyWith(
-                      color: isPausedOrDone ? t.labelSecondary : t.label,
-                      decoration: point.state == PromisePointState.done
-                          ? TextDecoration.lineThrough
-                          : null,
-                    ),
+                    style:
+                        AscentTextStyles.thoughtBook(
+                          isCompact ? 14.5 : 15.6,
+                          height: 1.38,
+                        ).copyWith(
+                          color: isPausedOrDone ? t.labelSecondary : t.label,
+                          decoration: point.state == PromisePointState.done
+                              ? TextDecoration.lineThrough
+                              : null,
+                        ),
                   ),
                   if (!isCompact && metaParts.isNotEmpty) ...[
                     const SizedBox(height: 4),
@@ -915,18 +958,15 @@ class _QuietQuoteBlock extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
       decoration: BoxDecoration(
         border: Border(
-          left: BorderSide(
-            color: t.commit.withValues(alpha: 0.4),
-            width: 1.8,
-          ),
+          left: BorderSide(color: t.commit.withValues(alpha: 0.4), width: 1.8),
         ),
       ),
       child: Text(
         text,
-        style: AscentTextStyles.thoughtBook(14.8, height: 1.54).copyWith(
-          color: t.labelSecondary,
-          fontStyle: FontStyle.italic,
-        ),
+        style: AscentTextStyles.thoughtBook(
+          14.8,
+          height: 1.54,
+        ).copyWith(color: t.labelSecondary, fontStyle: FontStyle.italic),
       ),
     );
   }
@@ -1050,9 +1090,10 @@ class _LockedView extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: AscentTextStyles.thoughtBook(24, height: 1.25).copyWith(
-              color: t.label,
-            ),
+            style: AscentTextStyles.thoughtBook(
+              24,
+              height: 1.25,
+            ).copyWith(color: t.label),
           ),
           const SizedBox(height: 8),
           Text(
@@ -1065,10 +1106,7 @@ class _LockedView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          AscentButton.primary(
-            label: 'Reveal privately',
-            onPressed: onUnlock,
-          ),
+          AscentButton.primary(label: 'Reveal privately', onPressed: onUnlock),
         ],
       ),
     );

@@ -113,30 +113,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  Future<void> pick(WidgetTester tester, String id) async {
-    await tester.tap(find.byKey(ValueKey('home_life_tab_$id')));
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('two labelled boxes, one card each, a toggle swaps it', (
+  testWidgets('unburied Daily Pulse bento + all suite cards visible on Home', (
     tester,
   ) async {
     await pump(tester);
-    expect(find.byKey(const ValueKey('home_day_card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_daily_pulse')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pulse_water')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pulse_focus')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pulse_money')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pulse_care')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_care_card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_nourish_card')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_work_card')), findsOneWidget);
-    expect(find.text('Life'), findsOneWidget);
-    expect(find.text('Work & wallet'), findsOneWidget);
-    // Nothing due: Water and Focus open first, the others a tap away.
-    expect(find.byKey(const ValueKey('home_life_water')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_life_focus')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_life_medicine')), findsNothing);
-    expect(find.byKey(const ValueKey('home_life_money')), findsNothing);
-    await pick(tester, 'medicine');
-    await pick(tester, 'money');
+    // Every pillar stays visible directly without hidden segmented tabs.
     expect(find.byKey(const ValueKey('home_life_medicine')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_life_water')), findsNothing);
+    expect(find.byKey(const ValueKey('home_life_water')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_life_nourish')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_life_focus')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_life_money')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_life_focus')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -151,7 +145,6 @@ void main() {
       find.byKey(const ValueKey('home_bento_focus_start')),
       findsOneWidget,
     );
-    await pick(tester, 'money');
     expect(find.byKey(const ValueKey('home_bento_money_add')), findsOneWidget);
   });
 
@@ -173,7 +166,6 @@ void main() {
     tester,
   ) async {
     await pump(tester, spentToday: 0);
-    await pick(tester, 'money');
     expect(find.text('Nothing spent today'), findsOneWidget);
     expect(find.byKey(const ValueKey('home_money_empty')), findsNothing);
     expect(find.byKey(const ValueKey('home_bento_money_add')), findsOneWidget);
@@ -183,11 +175,15 @@ void main() {
     tester,
   ) async {
     await pump(tester, spentToday: 0, spentMonth: 0);
-    await pick(tester, 'money');
     expect(find.byKey(const ValueKey('home_money_empty')), findsOneWidget);
     expect(find.text('Nothing spent this month'), findsOneWidget);
     final texts = tester
-        .widgetList<RichText>(find.byType(RichText))
+        .widgetList<RichText>(
+          find.descendant(
+            of: find.byKey(const ValueKey('home_life_money')),
+            matching: find.byType(RichText),
+          ),
+        )
         .map((r) => r.text.toPlainText());
     expect(texts.where((t) => t.startsWith('–')), isEmpty);
   });
@@ -213,7 +209,6 @@ void main() {
         ),
       ],
     );
-    await pick(tester, 'money');
     expect(find.byKey(const ValueKey('home_money_leaving')), findsOneWidget);
     expect(find.text('Leaving soon'), findsOneWidget);
     expect(find.textContaining('Netflix'), findsOneWidget);
@@ -223,7 +218,6 @@ void main() {
 
   testWidgets('money: nothing leaving, no line', (tester) async {
     await pump(tester);
-    await pick(tester, 'money');
     expect(find.byKey(const ValueKey('home_money_leaving')), findsNothing);
   });
 
@@ -240,9 +234,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pump(tester, scale: 2);
-    expect(tester.takeException(), isNull);
-    await pick(tester, 'medicine');
-    await pick(tester, 'money');
     expect(tester.takeException(), isNull);
   });
 
@@ -295,7 +286,13 @@ void main() {
       find.byKey(const ValueKey('home_medicine_take_00:00')),
       findsNothing,
     );
-    expect(find.text('1/2'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('home_life_medicine')),
+        matching: find.text('1/2'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

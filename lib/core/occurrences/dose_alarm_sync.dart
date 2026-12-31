@@ -15,16 +15,25 @@ import 'occurrence.dart';
 /// Doses that ring together: every open dose due within a few minutes of
 /// the first, so four doses at 8 pm make one notification, not four. It
 /// also carries the doses from earlier that day still open, so the one
-/// alert says what was missed.
+/// alert says what was missed, plus optional Care Plan titles (e.g. Heart,
+/// Blood Pressure, Cholesterol) so notifications stay clearly categorized.
 @immutable
 class DoseMoment {
-  const DoseMoment(this.doses, {this.missed = const [], this.nudge = 0});
+  const DoseMoment(
+    this.doses, {
+    this.missed = const [],
+    this.planNames = const {},
+    this.nudge = 0,
+  });
 
   /// Earliest first; never empty.
   final List<Occurrence> doses;
 
   /// Earlier the same day and still open.
   final List<Occurrence> missed;
+
+  /// Optional Care Plan title per dose `sourceId` (e.g. `{42: 'Heart'}`).
+  final Map<int, String> planNames;
 
   /// 0 for the alert itself; 1 for the one "still not taken" reminder 20
   /// minutes later (Arun's call, 15 Dec 2026: one follow-up, not two).
@@ -34,8 +43,20 @@ class DoseMoment {
   DateTime get at => first.alertAt.add(Duration(minutes: 20 * nudge));
 
   /// The same moment, [n] nudges on.
-  DoseMoment nudged(int n) => DoseMoment(doses, missed: missed, nudge: n);
+  DoseMoment nudged(int n) =>
+      DoseMoment(doses, missed: missed, planNames: planNames, nudge: n);
   List<int> get logIds => [for (final d in doses) d.sourceId];
+
+  /// Distinct non-empty Care Plan names in order of first appearance.
+  List<String> get distinctPlans {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final d in doses) {
+      final name = (planNames[d.sourceId] ?? '').trim();
+      if (name.isNotEmpty && seen.add(name)) out.add(name);
+    }
+    return out;
+  }
 }
 
 /// [due] doses grouped into moments: each starts at the earliest dose not
@@ -44,11 +65,20 @@ class DoseMoment {
 List<DoseMoment> doseMoments(
   List<Occurrence> due, {
   List<Occurrence> open = const [],
+  Map<int, String> planNames = const {},
   Duration window = notifyMoment,
 }) {
   return [
     for (final group in byMoment(due, (o) => o.alertAt, window: window))
-      DoseMoment(group, missed: _missedBefore(group, open)),
+      DoseMoment(
+        group,
+        missed: _missedBefore(group, open),
+        planNames: {
+          for (final o in group)
+            if (planNames[o.sourceId] != null)
+              o.sourceId: planNames[o.sourceId]!,
+        },
+      ),
   ];
 }
 
@@ -161,6 +191,18 @@ class DoseAlarmSync {
     final meds = {
       for (final m in await db.select(db.medicineTable).get()) m.id: m,
     };
+    final plans = {
+      for (final p in await db.select(db.carePlanTable).get())
+        if (!p.isArchived) p.id: p.title.trim(),
+    };
+    final planNames = <int, String>{};
+    for (final l in logs) {
+      final planId = meds[l.medicineId]?.carePlanId;
+      final title = planId == null ? null : plans[planId];
+      if (title != null && title.isNotEmpty) {
+        planNames[l.id] = title;
+      }
+    }
     final open = [
       for (final o in doseOccurrences(logs, meds))
         if (o.open && !o.skipped) o,
@@ -175,7 +217,7 @@ class DoseAlarmSync {
           o,
     ];
     final wanted = <int, DoseMoment>{};
-    for (final m in doseMoments(due, open: open)) {
+    for (final m in doseMoments(due, open: open, planNames: planNames)) {
       for (var n = 0; n <= (nudge ? 1 : 0); n++) {
         final at = m.nudged(n);
         if (at.at.isAfter(now)) wanted[momentId(at)] = at;
@@ -212,23 +254,81 @@ class DoseAlarmSync {
     await store.setString(_key, jsonEncode(next));
   }
 
-  // "v2": alerts set by older versions sit on channels that are gone.
+  // "v3": includes Care Plan category names (e.g. Heart, BP, Cholesterol).
   static String _signature(DoseMoment m) => [
-    'v2',
+    'v3',
     'n${m.nudge}',
     for (final o in m.doses)
-      [o.alertAt.millisecondsSinceEpoch, o.title, o.detail, o.note].join('|'),
+      [
+        o.alertAt.millisecondsSinceEpoch,
+        o.title,
+        o.detail,
+        o.note,
+        m.planNames[o.sourceId] ?? '',
+      ].join('|'),
     'missed:${[for (final o in m.missed) o.sourceId].join(',')}',
   ].join(';');
 }
 
-/// "Time for your 3 medicines" with a line per dose, and what is still open from
-/// earlier that day.
-NotificationCopy doseCopy(DoseMoment m) => notificationCopyFor(
-  m.nudge > 0 ? NotifyKind.doseAgain : NotifyKind.dose,
-  [
-    for (final d in m.doses)
-      NotifyItem(d.title, detail: d.detail, note: d.note, at: m.first.alertAt),
-  ],
-  alsoOpen: [for (final o in m.missed) NotifyItem(o.title, at: o.at)],
-);
+/// Condition-aware dose notification copy: tags Heart / BP / Cholesterol /
+/// custom Care Plan names directly in the title, line items, and summary when
+/// medicines belong to plans, while keeping ungrouped doses clean and concise.
+NotificationCopy doseCopy(DoseMoment m) {
+  final plans = m.distinctPlans;
+  final again = m.nudge > 0;
+  final base = notificationCopyFor(
+    again ? NotifyKind.doseAgain : NotifyKind.dose,
+    [
+      for (final d in m.doses)
+        NotifyItem(
+          m.planNames[d.sourceId] == null
+              ? d.title
+              : '[${m.planNames[d.sourceId]}] ${d.title}',
+          detail: d.detail,
+          note: d.note,
+          at: m.first.alertAt,
+        ),
+    ],
+    alsoOpen: [for (final o in m.missed) NotifyItem(o.title, at: o.at)],
+  );
+  if (plans.isEmpty) return base;
+
+  final at = notifyClock(m.first.alertAt);
+  final planTag = plans.length <= 2
+      ? plans.join(', ')
+      : '${plans.take(2).join(', ')} +${plans.length - 2}';
+  final summary = 'Care · $planTag · $at';
+
+  if (m.doses.length == 1) {
+    final d = m.doses.first;
+    final pName = plans.first;
+    final title = again
+        ? 'Did you take ${d.title}?'
+        : 'Time for ${d.title}${d.detail.isEmpty ? '' : ', ${d.detail}'}';
+    final lines = [
+      again
+          ? '$pName · Due at $at${d.note.isEmpty ? '' : ' · ${d.note}'}'
+          : '$pName · ${d.note.isEmpty ? 'due $at' : '${d.note} · due $at'}',
+      if (m.missed.isNotEmpty)
+        'Still open: ${m.missed.take(3).map((o) => '${o.title} ${notifyClock(o.at)}').join(', ')}',
+    ];
+    return NotificationCopy(
+      title.length <= notifyTitleMax
+          ? title
+          : '${title.substring(0, notifyTitleMax - 1).trimRight()}…',
+      lines,
+      summary,
+    );
+  }
+
+  final multiTitle = again
+      ? 'Did you take $planTag? (${m.doses.length})'
+      : '$planTag · ${m.doses.length} medicines';
+  return NotificationCopy(
+    multiTitle.length <= notifyTitleMax
+        ? multiTitle
+        : '${multiTitle.substring(0, notifyTitleMax - 1).trimRight()}…',
+    base.lines,
+    summary,
+  );
+}

@@ -279,7 +279,9 @@ class _CompactThoughtRow extends ConsumerWidget {
         ),
       ],
       child: Material(
-        color: t.recessed.withValues(alpha: 0.6),
+        color: Theme.of(context).brightness == Brightness.dark
+            ? Colors.transparent
+            : t.recessed.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -288,7 +290,11 @@ class _CompactThoughtRow extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(13, 11, 13, 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: t.separator),
+              border: Border.all(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.22)
+                    : t.separator,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

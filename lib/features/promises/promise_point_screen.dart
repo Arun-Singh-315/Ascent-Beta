@@ -11,6 +11,7 @@ import '../../core/promises/promise_providers.dart';
 import '../../core/promises/promise_service.dart';
 import '../../core/services/haptics.dart';
 import '../../shared/icons/app_icons.dart';
+import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/borderless_input.dart';
 
@@ -158,24 +159,13 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
   Future<void> _promoteToStandalone(PromisePoint point) async {
     await _persistText(silent: true);
     if (!mounted) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AscentDialog.confirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Make this its own promise?'),
-        content: const Text(
+      title: 'Make this its own promise?',
+      content:
           'This point moves out into a standalone promise with its own note and journal history.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Move out'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Move out',
+      cancelLabel: 'Cancel',
     );
     if (confirmed != true || !mounted) return;
 
@@ -190,9 +180,11 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
     if (point.customEndDay != null) {
       final end = DateTime.tryParse(point.customEndDay!);
       if (end != null) {
-        final diff = DateTime.utc(end.year, end.month, end.day)
-            .difference(DateTime.utc(start.year, start.month, start.day))
-            .inDays;
+        final diff = DateTime.utc(
+          end.year,
+          end.month,
+          end.day,
+        ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
         lengthDays = (diff + 1).clamp(1, 365);
       }
     }
@@ -274,10 +266,9 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
         ? '◈ ${meta.codeWord!.trim()}'
         : (meta.hasExplicitHeading ? widget.promiseView.title : 'Promise');
 
-    final historyEntries = point.dayLogs.entries
-        .where((e) => !e.value.isEmpty)
-        .toList()
-      ..sort((a, b) => b.key.compareTo(a.key));
+    final historyEntries =
+        point.dayLogs.entries.where((e) => !e.value.isEmpty).toList()
+          ..sort((a, b) => b.key.compareTo(a.key));
 
     return PopScope(
       canPop: true,
@@ -359,16 +350,15 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                         maxLines: 3,
                         textCapitalization: TextCapitalization.sentences,
                         onChanged: (_) => setState(() => _dirty = true),
-                        style: AscentTextStyles.thoughtBook(25, height: 1.28)
-                            .copyWith(
-                              color: t.label,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        style: AscentTextStyles.thoughtBook(
+                          25,
+                          height: 1.28,
+                        ).copyWith(color: t.label, fontWeight: FontWeight.w600),
                         decoration: borderlessInputDecoration(
                           hintText: 'Your commitment',
-                          hintStyle: AscentTextStyles.thoughtBook(25).copyWith(
-                            color: t.labelTertiary,
-                          ),
+                          hintStyle: AscentTextStyles.thoughtBook(
+                            25,
+                          ).copyWith(color: t.labelTertiary),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -428,7 +418,9 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                           color: t.surface,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: t.separator.withValues(alpha: dark ? 0.9 : 0.85),
+                            color: t.separator.withValues(
+                              alpha: dark ? 0.9 : 0.85,
+                            ),
                           ),
                         ),
                         child: TextField(
@@ -438,18 +430,21 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                           maxLines: 10,
                           textCapitalization: TextCapitalization.sentences,
                           onChanged: (_) => setState(() => _dirty = true),
-                          style: AscentTextStyles.thoughtBook(15.5, height: 1.58)
-                              .copyWith(color: t.label),
+                          style: AscentTextStyles.thoughtBook(
+                            15.5,
+                            height: 1.58,
+                          ).copyWith(color: t.label),
                           decoration: borderlessInputDecoration(
                             hintText:
                                 'Why does this matter to you? What usually trips you up, and what helps?',
-                            hintStyle: AscentTextStyles.thoughtBook(
-                              15,
-                              height: 1.55,
-                            ).copyWith(
-                              color: t.labelTertiary,
-                              fontStyle: FontStyle.italic,
-                            ),
+                            hintStyle:
+                                AscentTextStyles.thoughtBook(
+                                  15,
+                                  height: 1.55,
+                                ).copyWith(
+                                  color: t.labelTertiary,
+                                  fontStyle: FontStyle.italic,
+                                ),
                           ),
                         ),
                       ),
@@ -474,7 +469,9 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                           color: t.surface,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: t.separator.withValues(alpha: dark ? 0.9 : 0.85),
+                            color: t.separator.withValues(
+                              alpha: dark ? 0.9 : 0.85,
+                            ),
                           ),
                         ),
                         child: TextField(
@@ -484,8 +481,10 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                           maxLines: 4,
                           textCapitalization: TextCapitalization.sentences,
                           onChanged: (_) => setState(() => _dirty = true),
-                          style: AscentTextStyles.thoughtBook(14.8, height: 1.5)
-                              .copyWith(color: t.label),
+                          style: AscentTextStyles.thoughtBook(
+                            14.8,
+                            height: 1.5,
+                          ).copyWith(color: t.label),
                           decoration: borderlessInputDecoration(
                             hintText: 'How did this one feel today?',
                             hintStyle: AscentTextStyles.meta.copyWith(
@@ -567,7 +566,8 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                               const SizedBox(height: 8),
                               Row(
                                 children: [
-                                  for (final st in PromisePointState.values) ...[
+                                  for (final st
+                                      in PromisePointState.values) ...[
                                     if (st != PromisePointState.active)
                                       const SizedBox(width: 8),
                                     Expanded(
@@ -587,7 +587,8 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                               const SizedBox(height: 8),
                               Row(
                                 children: [
-                                  for (final c in PromisePointCadence.values) ...[
+                                  for (final c
+                                      in PromisePointCadence.values) ...[
                                     if (c != PromisePointCadence.daily)
                                       const SizedBox(width: 8),
                                     Expanded(
@@ -602,7 +603,8 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                                   ],
                                 ],
                               ),
-                              if (point.cadence == PromisePointCadence.weekly) ...[
+                              if (point.cadence ==
+                                  PromisePointCadence.weekly) ...[
                                 const SizedBox(height: 10),
                                 Row(
                                   children: [
@@ -662,8 +664,9 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                                         foregroundColor: t.label,
                                         side: BorderSide(color: t.separator),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                         ),
                                       ),
                                       child: Text(
@@ -687,8 +690,9 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                                         foregroundColor: t.label,
                                         side: BorderSide(color: t.separator),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                         ),
                                       ),
                                       child: Text(
@@ -802,7 +806,9 @@ class _PromisePointScreenState extends ConsumerState<PromisePointScreen> {
                                         ),
                                       if (e.value.note.trim().isNotEmpty)
                                         Padding(
-                                          padding: const EdgeInsets.only(top: 2),
+                                          padding: const EdgeInsets.only(
+                                            top: 2,
+                                          ),
                                           child: Text(
                                             e.value.note.trim(),
                                             style: AscentTextStyles.thoughtBook(
@@ -883,9 +889,7 @@ class _SoftStatusOption extends StatelessWidget {
             color: selected ? activeColor : t.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected
-                  ? activeColor
-                  : t.action.withValues(alpha: 0.24),
+              color: selected ? activeColor : t.action.withValues(alpha: 0.24),
               width: selected ? 1.4 : 1.1,
             ),
           ),

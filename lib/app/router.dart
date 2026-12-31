@@ -35,6 +35,7 @@ import '../features/thought_wall/board/board_routes.dart';
 import '../features/thought_wall/board/thought_board_screen.dart';
 import '../features/thought_wall/board/thought_space_screen.dart';
 import '../features/hydration/hydration_screen.dart';
+import '../features/nourish/nourish_screen.dart';
 import '../features/buddy/plan_page_screen.dart';
 import '../features/buddy/plan_pad_screen.dart';
 import '../features/buddy/your_plans_screen.dart';
@@ -48,33 +49,17 @@ import '../shared/widgets/feature_guide.dart';
 import '../core/notifications/reminder_button.dart';
 import '../features/promises/promises_screen.dart';
 import '../features/reminders/remind_later_screen.dart';
-import '../core/travel/booking_apps.dart' show BookFor;
-import '../core/travel/ticket_parser.dart' show BookingKind;
-import '../features/travel/booking/add_booking_screen.dart';
 import '../features/travel/booking/booking_screen.dart';
-import '../features/travel/booking/bookings_screen.dart';
-import '../features/travel/booking/nearby_screen.dart';
-import '../features/travel/journey/trip_done.dart';
-import '../features/travel/journey/trip_guide.dart';
-import '../features/travel/journey/trip_journey.dart' show TripStep;
-import '../features/travel/plan/cover_screen.dart';
-import '../features/travel/plan/days_screen.dart';
-import '../features/travel/plan/places_screen.dart';
-import '../features/travel/plan/plan_steps.dart';
-import '../features/travel/plan/search_screen.dart';
-import '../features/travel/plan/ticket_screen.dart';
-import '../features/travel/plan/trip_chat_screen.dart';
-import '../features/travel/live/live_screens.dart';
-import '../features/travel/money/settle_screens.dart';
-import '../features/travel/story/story_screens.dart';
-import '../features/travel/ready/go_screens.dart';
-import '../features/travel/ready/lists_screen.dart';
-import '../features/travel/ready/ready_screen.dart';
-import '../features/travel/travel_screen.dart';
-import '../features/travel/trip_screen.dart';
-import '../features/travel/v2/trip_basics_v2_screen.dart';
-import '../features/travel/v2/trip_bookings_v2_screen.dart';
-import '../features/travel/v2/trip_intl_prep_screen.dart';
+import '../features/travel/redesign/travel_hub_screen.dart';
+import '../features/travel/redesign/trip_bills_screen.dart';
+import '../features/travel/redesign/trip_bookings_screen.dart';
+import '../features/travel/redesign/trip_checklist_screen.dart';
+import '../features/travel/redesign/trip_cockpit_screen.dart';
+import '../features/travel/redesign/trip_docs_screen.dart';
+import '../features/travel/redesign/trip_local_plan_screen.dart';
+import '../features/travel/redesign/trip_recap_screen.dart';
+import '../features/travel/redesign/trip_scan_screen.dart';
+import '../features/travel/redesign/trip_setup_flow_screen.dart';
 
 // ── Route name constants ─────────────────────────────────────────────────────
 
@@ -90,6 +75,7 @@ class AscentRoutes {
   static const medicine = '/medicine';
   static const aiAssistant = AscentTabs.assistant;
   static const hydration = '/hydration';
+  static const nourish = '/nourish';
   static const thoughtWall = AscentTabs.mind;
 
   /// Legacy location of the old More tab; redirects to [you].
@@ -111,14 +97,16 @@ class AscentRoutes {
   /// The quick-commands chat (voice, history, reviews), opened from Buddy.
   static const quickCommands = '/quick-commands';
   static const widgets = '/widgets';
+  static const travelNew = '/travel/new';
   static const trip = '/travel/trip';
-  static const addBooking = '/travel/add-booking';
   static const bookings = '/travel/bookings';
   static const booking = '/travel/booking';
-  static const nearby = '/travel/nearby';
-
-  /// Planning: `/travel/plan`, then `/travel/plan/<step>?id=<trip>`.
-  static const planTrip = '/travel/plan';
+  static const travelDocs = '/travel/docs';
+  static const travelChecklist = '/travel/checklist';
+  static const travelPlan = '/travel/plan';
+  static const travelBills = '/travel/bills';
+  static const travelScan = '/travel/scan';
+  static const travelRecap = '/travel/recap';
   static const focus = '/focus';
   static const reminders = '/reminders';
   static const calendar = '/calendar';
@@ -310,6 +298,11 @@ final ascentRouter = GoRouter(
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.nourish,
+      builder: (context, state) => const NourishScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
       path: thoughtSpacePath,
       builder: (context, state) => ThoughtSpaceScreen(
         spaceKey: state.uri.queryParameters['key'] ?? wallCategoryKey,
@@ -434,94 +427,43 @@ final ascentRouter = GoRouter(
       path: AscentRoutes.promises,
       builder: (context, state) => const PromisesScreen(),
     ),
+    // ── Ascent Travel (11 clean, unique, zero-wrapper routes) ───────────────
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.travel,
-      builder: (context, state) => const TravelScreen(),
+      builder: (context, state) => const TravelHubScreen(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
-      path: AscentRoutes.planTrip,
-      builder: (context, state) => TripSearchScreen(
-        weekend: state.uri.queryParameters['weekend'] == '1',
-        near: state.uri.queryParameters['near'] == '1',
-        tripId: state.uri.queryParameters['trip'],
-        text: state.uri.queryParameters['q'],
-      ),
-    ),
-    GoRoute(
-      parentNavigatorKey: rootNavigatorKey,
-      path: '${AscentRoutes.planTrip}/:step',
+      path: AscentRoutes.travelNew,
       builder: (context, state) {
         final q = state.uri.queryParameters;
-        final id = q['id'] ?? '';
-        return switch (state.pathParameters['step']) {
-          'cover' => const TripCoverScreen(),
-          'chat' => TripChatScreen(id: id),
-          'guide' => TripGuideScreen(
-            id: id,
-            saved: TripStep.values.asNameMap()[q['saved']],
-            all: q['all'] == '1',
+        return TripSetupFlowScreen(
+          key: ValueKey(
+            '${q['id'] ?? ''}|${q['step'] ?? ''}|${q['city'] ?? ''}|${q['purpose'] ?? ''}',
           ),
-          'done' => TripDoneScreen(
-            id: id,
-            what: TripDone.values.asNameMap()[q['what']] ?? TripDone.planned,
-          ),
-          'way' => WayScreen(id: id, back: q['back'] == '1'),
-          'stay' => StayScreen(id: id),
-          'places' => PlacesScreen(id: id, back: q['back'] == '1'),
-          'place' => PlaceScreen(id: id, name: q['name'] ?? ''),
-          'ticket' => TicketScreen(id: id),
-          'share' => TripShareScreen(id: id),
-          'ready' => ReadyScreen(id: id),
-          'lists' => ListsScreen(id: id, tab: q['tab']),
-          'check' => LastCheckScreen(id: id),
-          'leave' => LeaveScreen(id: id),
-          'late' => LateScreen(
-            id: id,
-            booking: q['booking'] ?? '',
-            arrives: DateTime.fromMillisecondsSinceEpoch(
-              int.tryParse(q['at'] ?? '') ?? 0,
-            ),
-          ),
-          'papers' => PapersScreen(id: id),
-          'hub' => ShareHubScreen(id: id),
-          'settle' => SettleScreen(id: id),
-          'story' => StoryScreen(id: id),
-          'night' => NightScreen(id: id),
-          'passport' => const PassportScreen(),
-          'pay' => PayScreen(id: id, to: q['to'] ?? ''),
-          'bills' => BillsScreen(id: id, who: q['who']),
-          'booked' => BookedScreen(
-            id: id,
-            what: BookFor.values.asNameMap()[q['what']] ?? BookFor.train,
-            app: q['app'] ?? 'the app',
-          ),
-          _ => DaysScreen(id: id, day: int.tryParse(q['day'] ?? '')),
-        };
-      },
-    ),
-    GoRoute(
-      parentNavigatorKey: rootNavigatorKey,
-      path: AscentRoutes.addBooking,
-      builder: (context, state) {
-        final q = state.uri.queryParameters;
-        return AddBookingScreen(
-          // A new share while this is open starts fresh.
-          key: ValueKey(q['share'] ?? q['id'] ?? 'add'),
-          tripId: q['trip'],
-          next: q['next'] == '1',
-          bookingId: q['id'],
-          kind: q['kind'] == null ? null : BookingKind.from(q['kind']),
+          initialCity: q['city'],
+          initialPurpose: q['purpose'],
+          tripId: q['id'],
+          initialStep: q['step'],
+          returnToSummary: q['summary'] == '1',
         );
       },
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.trip,
+      builder: (context, state) =>
+          TripCockpitScreen(id: state.uri.queryParameters['id'] ?? ''),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
       path: AscentRoutes.bookings,
-      builder: (context, state) => BookingsScreen(
-        tripId: state.uri.queryParameters['trip'] ?? '',
-        built: state.uri.queryParameters['built'] == '1',
+      builder: (context, state) => TripBookingsScreen(
+        tripId:
+            state.uri.queryParameters['id'] ??
+            state.uri.queryParameters['trip'] ??
+            '',
       ),
     ),
     GoRoute(
@@ -532,9 +474,48 @@ final ascentRouter = GoRouter(
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
-      path: AscentRoutes.nearby,
+      path: AscentRoutes.travelDocs,
       builder: (context, state) =>
-          NearbyScreen(bookingId: state.uri.queryParameters['booking'] ?? ''),
+          TripDocsScreen(tripId: state.uri.queryParameters['id'] ?? ''),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.travelChecklist,
+      builder: (context, state) => TripChecklistScreen(
+        tripId: state.uri.queryParameters['id'] ?? '',
+        initialTab: state.uri.queryParameters['tab'],
+      ),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.travelPlan,
+      builder: (context, state) =>
+          TripLocalPlanScreen(tripId: state.uri.queryParameters['id'] ?? ''),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.travelBills,
+      builder: (context, state) =>
+          TripBillsScreen(tripId: state.uri.queryParameters['id'] ?? ''),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.travelScan,
+      builder: (context, state) {
+        final q = state.uri.queryParameters;
+        return TripScanScreen(
+          tripId: q['id'] ?? q['trip'] ?? '',
+          initialKind: q['kind'],
+          slotKey: q['slot'],
+          autoOpenIntake: q['share'] != null,
+        );
+      },
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.travelRecap,
+      builder: (context, state) =>
+          TripRecapScreen(tripId: state.uri.queryParameters['id'] ?? ''),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
@@ -592,48 +573,6 @@ final ascentRouter = GoRouter(
             child: child,
           ),
         ),
-      ),
-    ),
-    GoRoute(
-      parentNavigatorKey: rootNavigatorKey,
-      path: '/travel/v2/basics',
-      builder: (context, state) => TripBasicsV2Screen(
-        initialName: state.uri.queryParameters['name'],
-        editingTripId: state.uri.queryParameters['id'],
-        initialStage: int.tryParse(state.uri.queryParameters['stage'] ?? ''),
-      ),
-    ),
-    GoRoute(
-      parentNavigatorKey: rootNavigatorKey,
-      path: '/travel/v2/intl-prep',
-      builder: (context, state) => TripIntlPrepScreen(
-        tripId:
-            state.uri.queryParameters['id'] ??
-            state.uri.queryParameters['trip'] ??
-            '',
-        fromBookings: state.uri.queryParameters['from'] == 'bookings',
-      ),
-    ),
-    GoRoute(
-      parentNavigatorKey: rootNavigatorKey,
-      path: '/travel/v2/bookings',
-      builder: (context, state) => TripBookingsV2Screen(
-        tripId:
-            state.uri.queryParameters['id'] ??
-            state.uri.queryParameters['trip'] ??
-            '',
-        initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0,
-        focusSlot: state.uri.queryParameters['focus'],
-      ),
-    ),
-    GoRoute(
-      parentNavigatorKey: rootNavigatorKey,
-      path: AscentRoutes.trip,
-      builder: (context, state) => TripScreen(
-        id: state.uri.queryParameters['id'] ?? '',
-        tab: state.uri.queryParameters['tab'] == 'money'
-            ? TripTab.money
-            : TripTab.plan,
       ),
     ),
     GoRoute(

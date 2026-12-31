@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// Travel's own colours, used in Travel only (Arun's call, 16 Dec 2026).
-/// Four colours, each with one meaning, so no single one takes over:
-/// leaf = do it or done, honey = chosen or worth a look, clay = live or not
-/// settled, sky = the journey and water. Read with `context.travel`.
+/// Travel's palette, unified with Ascent's Calm Blue theme (26 Dec 2026).
+/// Token names (`leaf`, `honey`, `clay`, `sky`) stay stable for existing
+/// Travel widgets while mapping directly onto Calm Blue grouped surfaces.
+/// Read with `context.travel`.
 @immutable
 class TravelPalette {
   const TravelPalette._({
@@ -24,6 +24,12 @@ class TravelPalette {
     required this.skyTint,
     required this.skyInk,
     required this.river,
+    required this.heroTop,
+    required this.heroBottom,
+    required this.heroEdge,
+    required this.heroInk,
+    required this.heroMuted,
+    required this.heroPill,
   });
   final Color page, wash, card, line, ink, soft;
 
@@ -33,8 +39,11 @@ class TravelPalette {
   final Color clay, clayTint;
   final Color skyTint, skyInk, river;
 
+  /// Architectural navy boarding-pass hero tokens (used on Apple-white canvas).
+  final Color heroTop, heroBottom, heroEdge, heroInk, heroMuted, heroPill;
+
   static const onLeaf = Color(0xFFFFFFFF);
-  static const onHoney = Color(0xFF33280C);
+  static const onHoney = Color(0xFF1A2332);
 
   /// A code to scan is always black on white, in dark mode too.
   static const codeInk = Color(0xFF000000);
@@ -49,51 +58,65 @@ class TravelPalette {
   static const photoShadeNone = Color(0x000C1410);
 
   /// Drawn evening hills, for a trip with no photo of its own.
-  static const dusk = [Color(0xFF8FC3D1), Color(0xFFCFE3DA), Color(0xFFFCF1D2)];
+  static const dusk = [Color(0xFFCDE0F5), Color(0xFFE6EEF9), Color(0xFFF2F5F9)];
   static const hills = [
-    Color(0xFF7FAE9A),
-    Color(0xFF568873),
-    Color(0xFF3F6D5A),
-    Color(0xFF2B4D40),
+    Color(0xFF7FA2CF),
+    Color(0xFF567EB5),
+    Color(0xFF3A66B8),
+    Color(0xFF1E3254),
   ];
 
+  // Pure Apple white light background (#FFFFFF, Arun 28 Dec 2026) with crisp
+  // hairlines, Calm Blue action accent, and Harbor Navy hero boarding cards.
   static const light = TravelPalette._(
     page: Color(0xFFFFFFFF),
-    wash: Color(0xFFF4F7F5),
+    wash: Color(0xFFF6F8FC),
     card: Color(0xFFFFFFFF),
-    line: Color(0xFFE3E9E5),
-    ink: Color(0xFF22302A),
-    soft: Color(0xFF57655E),
-    leaf: Color(0xFF3F6D5A),
-    leafInk: Color(0xFF2F5848),
-    leafTint: Color(0xFFE6F1EA),
-    honey: Color(0xFFF4D27A),
-    honeyTint: Color(0xFFFCF1D2),
-    honeyInk: Color(0xFF6B4E0C),
-    clay: Color(0xFFB5533A),
-    clayTint: Color(0xFFFBE8E1),
-    skyTint: Color(0xFFE2F0F4),
-    skyInk: Color(0xFF235A68),
-    river: Color(0xFF8FC3D1),
+    line: Color(0xFFE3E8F0),
+    ink: Color(0xFF0F1D30),
+    soft: Color(0xFF56657C),
+    leaf: Color(0xFF13325C),
+    leafInk: Color(0xFF13325C),
+    leafTint: Color(0xFFEAF0F8),
+    honey: Color(0xFFF1F5FB),
+    honeyTint: Color(0xFFEAF0F8),
+    honeyInk: Color(0xFF13325C),
+    clay: Color(0xFFB23A32),
+    clayTint: Color(0xFFFBE8E6),
+    skyTint: Color(0xFFEAF0F8),
+    skyInk: Color(0xFF13325C),
+    river: Color(0xFF4F7CC0),
+    heroTop: Color(0xFF102440),
+    heroBottom: Color(0xFF1B3A63),
+    heroEdge: Color(0xFF284D7E),
+    heroInk: Color(0xFFFFFFFF),
+    heroMuted: Color(0xFFC8D7EA),
+    heroPill: Color(0x24FFFFFF),
   );
   static const dark = TravelPalette._(
-    page: Color(0xFF131615),
-    wash: Color(0xFF1A1F1D),
-    card: Color(0xFF1E2422),
-    line: Color(0xFF2E3633),
-    ink: Color(0xFFECF0EE),
-    soft: Color(0xFFA9B4AF),
-    leaf: Color(0xFF47765F),
-    leafInk: Color(0xFFA5D2BD),
-    leafTint: Color(0xFF24352E),
-    honey: Color(0xFFDCB860),
-    honeyTint: Color(0xFF3A311B),
-    honeyInk: Color(0xFFF0D391),
-    clay: Color(0xFFF2A489),
-    clayTint: Color(0xFF3C251E),
-    skyTint: Color(0xFF1D3238),
-    skyInk: Color(0xFFA3D3DE),
-    river: Color(0xFF3F6E7B),
+    page: Color(0xFF0A0F17),
+    wash: Color(0xFF151D28),
+    card: Color(0xFF131A24),
+    line: Color(0xFF232D3C),
+    ink: Color(0xFFE6ECF5),
+    soft: Color(0xFF8C9BB0),
+    leaf: Color(0xFF3A66B8),
+    leafInk: Color(0xFFA9C3E8),
+    leafTint: Color(0xFF18263C),
+    honey: Color(0xFF1A2230),
+    honeyTint: Color(0xFF18263C),
+    honeyInk: Color(0xFFA9C3E8),
+    clay: Color(0xFFF08A80),
+    clayTint: Color(0xFF3A1D1C),
+    skyTint: Color(0xFF18263C),
+    skyInk: Color(0xFFA9C3E8),
+    river: Color(0xFF6A94D6),
+    heroTop: Color(0xFF142136),
+    heroBottom: Color(0xFF1C2F4C),
+    heroEdge: Color(0xFF2B4163),
+    heroInk: Color(0xFFF3F6FB),
+    heroMuted: Color(0xFFB5C6DE),
+    heroPill: Color(0x1FFFFFFF),
   );
 }
 

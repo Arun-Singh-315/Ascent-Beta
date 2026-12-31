@@ -1,6 +1,9 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import '../../app/theme/ascent_tokens.dart';
 import '../../app/theme/glass_theme.dart';
+import '../../core/providers/appearance_provider.dart';
 import 'panel_origin.dart';
 
 /// Shows a create/edit/pick panel as a card in the middle of the screen
@@ -167,10 +170,41 @@ class AscentSheetSurface extends StatelessWidget {
   const AscentSheetSurface({super.key, required this.child});
   final Widget child;
   @override
-  Widget build(BuildContext context) => Material(
-    color: context.glass.elevated,
-    borderRadius: BorderRadius.circular(24),
-    clipBehavior: Clip.antiAlias,
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final intensity = GlassIntensityScope.of(context);
+    final useGlass =
+        g.isDark &&
+        intensity.sigma > 0 &&
+        !MediaQuery.highContrastOf(context);
+    final radius = BorderRadius.circular(24);
+    if (!useGlass) {
+      return Material(
+        color: g.elevated,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      );
+    }
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: intensity.sigma,
+          sigmaY: intensity.sigma,
+        ),
+        child: Material(
+          color: g.elevated.withValues(alpha: (intensity.darkAlpha + 0.14).clamp(0.68, 0.96)),
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(
+              color: Colors.white.withValues(alpha: intensity.rimAlpha),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+      ),
+    );
+  }
 }

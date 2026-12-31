@@ -14,6 +14,7 @@ import '../../core/medicine/medicine_catalog.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/services/haptics.dart';
 import '../../core/services/voice_input.dart';
+import '../../core/validation/input_validators.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/app_chip.dart';
 import '../../shared/widgets/app_text_field.dart';
@@ -293,8 +294,9 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
 
   /// What stops [e] from being saved, opening its chip.
   String? _problem(MedicineEntry e) {
-    final (field, says) = e.name.trim().isEmpty
-        ? ('name', 'Give the medicine a name.')
+    final nameErr = validateTitle(e.name, field: 'Medicine name', maxLen: 80);
+    final (field, says) = nameErr != null
+        ? ('name', nameErr)
         : e.dose.trim().isEmpty
         ? ('dose', 'Say how much to take.')
         : e.days < 1 || e.days > 366
@@ -306,12 +308,14 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
 
   Future<void> _save(MedicineEntry e, {bool another = false}) async {
     if (_saving) return;
+    final stockErr = validateWholeNumber(
+      _stock,
+      field: 'Stock',
+      min: 0,
+      max: 10000,
+    );
     final stock = _stock.trim().isEmpty ? null : int.tryParse(_stock.trim());
-    final wrong =
-        _problem(e) ??
-        (_stock.trim().isNotEmpty && stock == null
-            ? 'Stock must be a whole number.'
-            : null);
+    final wrong = _problem(e) ?? stockErr;
     if (wrong != null) {
       AscentSnackBar.error(context, message: wrong);
       return;

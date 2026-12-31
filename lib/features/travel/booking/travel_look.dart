@@ -14,6 +14,7 @@ IconData bookingIcon(BookingKind k) => switch (k) {
   BookingKind.train => AppIcons.train,
   BookingKind.flight => AppIcons.flight,
   BookingKind.bus => AppIcons.bus,
+  BookingKind.metro => AppIcons.train,
   BookingKind.cab => AppIcons.taxi,
   BookingKind.stay => AppIcons.hotel,
   BookingKind.other => AppIcons.ticket,
@@ -215,7 +216,7 @@ class TravelButton extends StatelessWidget {
     final (bg, fg) = switch (look) {
       TravelButtonLook.leaf => (p.leaf, TravelPalette.onLeaf),
       TravelButtonLook.honey => (p.honeyTint, p.honeyInk),
-      TravelButtonLook.plain => (Colors.transparent, p.ink),
+      TravelButtonLook.plain => (p.card, p.ink),
       TravelButtonLook.photo => (
         TravelPalette.onPhoto,
         TravelPalette.light.leafInk,
@@ -226,7 +227,14 @@ class TravelButton extends StatelessWidget {
       opacity: off ? .45 : 1,
       child: Material(
         color: bg,
-        borderRadius: BorderRadius.circular(28),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: look == TravelButtonLook.honey
+              ? BorderSide(color: p.leafInk.withValues(alpha: 0.24))
+              : look == TravelButtonLook.plain
+              ? BorderSide(color: p.line)
+              : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: busy || off
@@ -236,24 +244,24 @@ class TravelButton extends StatelessWidget {
                   onTap!();
                 },
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
+            constraints: const BoxConstraints(minHeight: 44),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (busy)
                     SizedBox.square(
-                      dimension: 20,
+                      dimension: 18,
                       child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
+                        strokeWidth: 2,
                         color: fg,
                       ),
                     )
                   else ...[
                     if (icon != null) ...[
-                      Icon(icon, size: 20, color: fg),
-                      const SizedBox(width: 8),
+                      Icon(icon, size: 17, color: fg),
+                      const SizedBox(width: 7),
                     ],
                     Flexible(
                       child: Text(
@@ -261,7 +269,8 @@ class TravelButton extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: AscentTextStyles.label.copyWith(
                           color: fg,
-                          fontSize: 16,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -345,10 +354,16 @@ class TravelNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.travel;
     final (bg, fg) = tone.of(context);
     final body = Material(
       color: bg,
-      borderRadius: BorderRadius.circular(22),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: dashed
+            ? BorderSide.none
+            : BorderSide(color: p.line.withValues(alpha: 0.85)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -362,10 +377,7 @@ class TravelNote extends StatelessWidget {
       ),
     );
     return dashed
-        ? CustomPaint(
-            foregroundPainter: DashedBorder(context.travel.honey, 22),
-            child: body,
-          )
+        ? CustomPaint(foregroundPainter: DashedBorder(p.honey, 18), child: body)
         : body;
   }
 }
@@ -421,32 +433,36 @@ class TravelChip extends StatelessWidget {
       button: true,
       selected: on,
       child: Material(
-        color: on ? p.honey : p.card,
-        shape: StadiumBorder(side: BorderSide(color: on ? p.honey : p.line)),
+        color: on ? p.leaf : p.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: on ? p.leaf : p.line),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
+            constraints: const BoxConstraints(minHeight: 34),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon != null) ...[
                     Icon(
                       icon,
-                      size: 18,
-                      color: on ? TravelPalette.onHoney : p.ink,
+                      size: 15,
+                      color: on ? TravelPalette.onLeaf : p.ink,
                     ),
-                    const SizedBox(width: 7),
+                    const SizedBox(width: 5),
                   ],
                   Flexible(
                     child: Text(
                       label,
                       style: AscentTextStyles.button.copyWith(
-                        color: on ? TravelPalette.onHoney : p.ink,
-                        fontSize: 14.5,
+                        color: on ? TravelPalette.onLeaf : p.ink,
+                        fontSize: 13,
+                        fontWeight: on ? FontWeight.w600 : FontWeight.w500,
                       ),
                     ),
                   ),
@@ -662,7 +678,7 @@ class TravelField extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.travel;
     OutlineInputBorder edge(Color c, [double w = 1]) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide(color: c, width: w),
     );
     return TextField(

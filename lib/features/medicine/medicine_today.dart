@@ -57,7 +57,8 @@ DoseStatus resolveDoseStatus(MedicineLog log, DateTime now) {
   if (log.skipReason != null) return DoseStatus.skipped;
   if (log.isTaken) return DoseStatus.taken;
   final scheduled = doseScheduledAt(log, fallbackDay: now);
-  final effective = log.snoozedUntil != null && log.snoozedUntil!.isAfter(scheduled)
+  final effective =
+      log.snoozedUntil != null && log.snoozedUntil!.isAfter(scheduled)
       ? log.snoozedUntil!
       : scheduled;
   if (now.isBefore(effective)) return DoseStatus.upcoming;
@@ -87,7 +88,8 @@ String doseIn(String slot, DateTime now) {
 String? doseWindowLeft(MedicineLog log, DateTime now) {
   if (resolveDoseStatus(log, now) != DoseStatus.due) return null;
   final scheduled = doseScheduledAt(log, fallbackDay: now);
-  final effective = log.snoozedUntil != null && log.snoozedUntil!.isAfter(scheduled)
+  final effective =
+      log.snoozedUntil != null && log.snoozedUntil!.isAfter(scheduled)
       ? log.snoozedUntil!
       : scheduled;
   final left = effective.add(doseRealTimeWindow).difference(now).inMinutes;
@@ -101,3 +103,101 @@ List<MedicineLog> dueDoses(List<MedicineLog> logs, DateTime now) => [
   for (final l in logs)
     if (resolveDoseStatus(l, now) == DoseStatus.due) l,
 ];
+
+/// Doses from today that have passed the 30-minute window without being taken
+/// or skipped. Always surfaced separately from [dueDoses].
+List<MedicineLog> missedDosesToday(List<MedicineLog> logs, DateTime now) => [
+  for (final l in logs)
+    if (resolveDoseStatus(l, now) == DoseStatus.missed) l,
+];
+
+/// Doses scheduled later today.
+List<MedicineLog> upcomingDosesToday(List<MedicineLog> logs, DateTime now) => [
+  for (final l in logs)
+    if (resolveDoseStatus(l, now) == DoseStatus.upcoming) l,
+];
+
+/// Clean top-level bucket for a time slot on Today's Medicine screen so missed
+/// doses never sit disguised inside "Due now" or active upcoming slots.
+enum DoseSlotCategory { due, missed, upcoming, done }
+
+/// Categorizes one time slot's logs into a single visual bucket.
+DoseSlotCategory categorizeSlot(List<MedicineLog> logs, DateTime now) {
+  final statuses = [for (final l in logs) resolveDoseStatus(l, now)];
+  if (statuses.any((s) => s == DoseStatus.due)) return DoseSlotCategory.due;
+  if (statuses.any((s) => s == DoseStatus.missed)) {
+    return DoseSlotCategory.missed;
+  }
+  if (statuses.any((s) => s == DoseStatus.upcoming)) {
+    return DoseSlotCategory.upcoming;
+  }
+  return DoseSlotCategory.done;
+}
+
+/// Title-cased first name for warm personal copy, or null when unset.
+String? firstNameOf(String? rawName) {
+  final trimmed = rawName?.trim() ?? '';
+  if (trimmed.isEmpty) return null;
+  final first = trimmed.split(RegExp(r'\s+')).first;
+  if (first.isEmpty) return null;
+  return '${first[0].toUpperCase()}${first.substring(1)}';
+}
+
+/// Warm, personal time-of-day heading for the Medicine Today hero card.
+String personalMedicineGreeting(
+  DateTime now, {
+  String? firstName,
+  required bool allDone,
+  required bool hasDue,
+  required bool hasMissed,
+}) {
+  final name = firstName == null ? '' : ', $firstName';
+  if (allDone) return 'All set for today$name';
+  if (hasDue) return 'Time for your care$name';
+  final h = now.hour;
+  if (h >= 5 && h < 12) return 'Good morning$name';
+  if (h >= 12 && h < 17) return 'Afternoon check-in$name';
+  if (h >= 17 && h < 21) return 'Evening care$name';
+  return 'Night wind-down$name';
+}
+
+/// Calm, human subline explaining today's rhythm without robotic counters.
+String personalMedicineSubline({
+  required bool allDone,
+  required int dueCount,
+  required int missedCount,
+  required int skippedCount,
+  required int totalCount,
+  String? nextTimeLabel,
+}) {
+  if (totalCount == 0) return 'Nothing scheduled for today.';
+  if (allDone) {
+    return skippedCount > 0
+        ? 'Today is wrapped up — take it easy.'
+        : 'Every dose taken. Nice work looking after yourself.';
+  }
+  if (dueCount > 0) {
+    return dueCount == 1
+        ? '1 dose is ready right now.'
+        : '$dueCount doses are ready right now.';
+  }
+  if (nextTimeLabel != null && missedCount > 0) {
+    return 'Next at $nextTimeLabel. Earlier ones can wait below.';
+  }
+  if (nextTimeLabel != null) {
+    return 'You’re on track. Next up at $nextTimeLabel.';
+  }
+  if (missedCount > 0) {
+    return 'No stress — check off anything you took earlier.';
+  }
+  return 'Take it one moment at a time.';
+}
+
+/// Human day-part name for an `"HH:mm"` slot.
+String dayPartOf(String slot) {
+  final h = int.tryParse(slot.split(':').first) ?? 0;
+  if (h >= 5 && h < 12) return 'Morning';
+  if (h >= 12 && h < 17) return 'Afternoon';
+  if (h >= 17 && h < 21) return 'Evening';
+  return 'Night';
+}

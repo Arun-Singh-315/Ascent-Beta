@@ -34,7 +34,7 @@ String captureDestination(CaptureKind kind) => switch (kind) {
   CaptureKind.thought => 'Mindspace',
   CaptureKind.routine => 'Plans',
   CaptureKind.expense || CaptureKind.income => 'Money',
-  CaptureKind.water => 'Hydration',
+  CaptureKind.water => 'Water',
 };
 
 /// Editable, local proposals. Text is never executed or sent to a remote model.

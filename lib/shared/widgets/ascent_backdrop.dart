@@ -179,6 +179,41 @@ class _BackdropPainter extends CustomPainter {
       );
       return;
     }
+    // Home in dark mode: deep nocturnal ambient light pools (cobalt, teal, dusk)
+    // so every frosted iOS liquid-glass card refracts real depth as you scroll.
+    if (dark && (tone == BackdropTone.homeWhite || tone == BackdropTone.home)) {
+      cloud(
+        CalmBluePalette.glassHeaderCobalt,
+        Offset(w * 0.90, h * 0.14),
+        w * 0.85,
+        0.34,
+      );
+      cloud(
+        CalmBluePalette.glassHeaderTeal,
+        Offset(w * 0.06, h * 0.34),
+        w * 0.78,
+        0.30,
+      );
+      cloud(
+        CalmBluePalette.glassHeaderDusk,
+        Offset(w * 0.88, h * 0.56),
+        w * 0.82,
+        0.26,
+      );
+      cloud(
+        CalmBluePalette.glassHeaderCobalt,
+        Offset(w * 0.12, h * 0.78),
+        w * 0.84,
+        0.28,
+      );
+      cloud(
+        CalmBluePalette.glassHeaderTeal,
+        Offset(w * 0.78, h * 0.95),
+        w * 0.72,
+        0.22,
+      );
+      return;
+    }
     // Home: a white-to-sky blend with two soft glows (sky and aqua), no
     // doodle, nothing loud behind the text.
     if (tone == BackdropTone.home) {

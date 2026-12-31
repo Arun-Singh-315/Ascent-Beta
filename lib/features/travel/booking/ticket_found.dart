@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../app/app_navigation.dart';
 import '../../../app/theme/surface_tokens.dart';
@@ -10,9 +11,10 @@ import '../../../core/travel/ticket_sms.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
-import '../plan/plan_look.dart' show planDay;
 import 'booking_words.dart';
 import 'travel_look.dart';
+
+final _planDay = DateFormat('EEE d MMM');
 
 /// Turns spotting tickets in messages on or off, and says what happened.
 Future<void> setTicketSms(
@@ -93,14 +95,14 @@ class _TicketFoundCardState extends ConsumerState<TicketFoundCard> {
           ? 'Add this to Travel?'
           : 'Add this to your ${trip.trip.name} trip?',
       sub:
-          '${f.headline}, ${planDay.format(d.start!)}${d.startTimed ? ' at ${bookingTime(d.start!, d.kind)}' : ''}. Found in your messages.',
+          '${f.headline}, ${_planDay.format(d.start!)}${d.startTimed ? ' at ${bookingTime(d.start!, d.kind)}' : ''}. Found in your messages.',
       yes: 'Yes, add it',
       yesKey: 'sms_add',
       onYes: () {
         AscentHaptics.lightImpact();
         ref.read(sharedTicketsProvider.notifier).put(text: f.body, sms: f.id);
         context.open(
-          '/travel/add-booking${trip == null ? '' : '?trip=${trip.id}'}',
+          '/travel/scan?share=1${trip == null ? '' : '&id=${trip.id}'}',
         );
       },
       no: 'No',

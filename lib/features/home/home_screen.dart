@@ -17,7 +17,6 @@ import 'package:flutter/rendering.dart'
         SliverMultiBoxAdaptorParentData;
 import 'package:flutter/material.dart';
 
-import 'widgets/home_continue_row.dart';
 import '../tour/feature_tour.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -38,8 +37,6 @@ import 'v7/home_life_v7.dart';
 import '../promises/promise_encouragement_overlay.dart';
 import 'v7/home_things_v7.dart';
 import 'v7/home_thoughts_v7.dart';
-import 'v7/home_buddy_v7.dart';
-import 'v7/home_wrap_up_v7.dart';
 import 'widgets/home_section_menu.dart';
 import 'widgets/home_pull_actions.dart';
 import 'widgets/home_scroll_motion.dart';
@@ -449,10 +446,10 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
                                   ),
                                 ),
 
-                                // Scroll bottom padding = bottom nav height (64) + safe-area inset + 16
+                                // Scroll bottom padding = floating capsule dock (80) + safe-area inset + 16
                                 SizedBox(
                                   height:
-                                      64 +
+                                      80 +
                                       MediaQuery.paddingOf(context).bottom +
                                       16,
                                 ),
@@ -522,16 +519,9 @@ class _HomeScreenState extends ConsumerState<_HomeContent>
     );
     final jumpKey = _sectionKeys[id];
     final Widget? card = switch (id) {
-      'buddy' => entrance(const HomeBuddySection()),
-      'wrapup' => entrance(const HomeWrapUpSection()),
       'things' => entrance(const HomeThingsSection()),
       'thoughts' => entrance(const HomeThoughtsSection()),
-      'life' => entrance(
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [HomeLifeSection(), HomeContinueRow()],
-        ),
-      ),
+      'life' => entrance(const HomeLifeSection()),
       // Promises now live quietly as a code word inside Home's first card +
       // their dedicated personal screen (/promises) with zero Home clutter.
       'promises' => null,

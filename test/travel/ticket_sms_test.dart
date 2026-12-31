@@ -147,9 +147,9 @@ void main() {
           ),
         ),
         GoRoute(
-          path: '/travel/add-booking',
+          path: '/travel/scan',
           builder: (_, s) =>
-              AddBookingScreen(tripId: s.uri.queryParameters['trip']),
+              AddBookingScreen(tripId: s.uri.queryParameters['id']),
         ),
       ],
     );
@@ -200,7 +200,7 @@ void main() {
     expect(saved.single.tripId, id);
     expect(saved.single.ref, '2453180967');
     expect(find.byKey(const ValueKey('sms_ticket')), findsNothing);
-    expect(find.text('Added to your trip'), findsOneWidget);
+    expect(find.textContaining('Saved'), findsOneWidget);
     await close(t);
   });
 

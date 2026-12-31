@@ -100,7 +100,7 @@ RiyaBrief buildRiyaBrief({
       RiyaPrompt(
         label: 'Finish ${upcomingTrip.trip.name} bookings',
         prompt: 'Help with ${upcomingTrip.trip.name} trip',
-        route: '/travel/v2/bookings?id=${upcomingTrip.id}',
+        route: '/travel/trip?id=${upcomingTrip.id}',
       ),
     );
   } else if (slippedCount >= 2) {

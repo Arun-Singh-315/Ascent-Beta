@@ -295,7 +295,7 @@ class RiyaHubIntents {
       cancel();
       return RiyaResolution(
         command: RiyaCommand('navigation.open', {
-          'route': '/travel/v2/bookings?id=$tripId',
+          'route': '/travel/trip?id=$tripId',
         }),
       );
     }
@@ -306,24 +306,21 @@ class RiyaHubIntents {
       cancel();
       return RiyaResolution(
         command: RiyaCommand('navigation.open', {
-          'route':
-              '/travel/v2/basics?name=${Uri.encodeComponent(_titleCase(place))}',
+          'route': '/travel/new?city=${Uri.encodeComponent(_titleCase(place))}',
         }),
       );
     }
     if (lower == 'plan a new trip') {
       cancel();
       return const RiyaResolution(
-        command: RiyaCommand('navigation.open', {'route': '/travel/v2/basics'}),
+        command: RiyaCommand('navigation.open', {'route': '/travel/new'}),
       );
     }
     if (lower == 'upload ticket pdf') {
       cancel();
       return RiyaResolution(
         command: RiyaCommand('navigation.open', {
-          'route': tripId != null
-              ? '/travel/add-booking?trip=$tripId'
-              : '/travel/add-booking',
+          'route': tripId != null ? '/travel/scan?id=$tripId' : '/travel/new',
         }),
       );
     }

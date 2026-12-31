@@ -7,6 +7,7 @@ import '../../core/database/app_database.dart';
 import '../../core/finance/fin_merchants.dart';
 import '../../core/finance/fin_providers.dart';
 import '../../core/finance/fin_types.dart';
+import '../../core/finance/scheduled_payment.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/radar/radar_parser.dart';
@@ -307,14 +308,16 @@ final leavingChoicesProvider =
       LeavingChoicesNotifier.new,
     );
 
-/// What leaves in the next 30 days, worked out from the past year's
-/// payments, the bank's messages and your choices. Home's Money panel
-/// shows the first of it.
+/// What leaves in the next 30 days, worked out from your scheduled SIPs /
+/// credit cards / pay-someone commitments, the past year's payments, the
+/// bank's messages and your choices. Home's Money panel shows the first of it.
 final leavingNowProvider = Provider.autoDispose<List<Leaving>>((ref) {
   final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final last = today.add(const Duration(days: 30));
   final since = now.subtract(const Duration(days: 400));
   final c = ref.watch(leavingChoicesProvider);
-  return leavingSoon(
+  final detected = leavingSoon(
     txns: [
       for (final x in ref.watch(allTxnsProvider).value ?? const [])
         if (x.date.isAfter(since)) x,
@@ -324,5 +327,44 @@ final leavingNowProvider = Provider.autoDispose<List<Leaving>>((ref) {
     done: c.done,
     stopped: c.stopped,
   );
+  final manual = ref.watch(scheduledPaymentsProvider);
+  final merged = <Leaving>[];
+  final seenKeys = <String>{};
+  for (final s in manual) {
+    if (s.settled) continue;
+    if (s.dueDay.isAfter(last)) continue;
+    final k = _keyOf(s.title);
+    seenKeys.add(k);
+    merged.add(
+      Leaving(
+        key: 'sched:${s.id}',
+        name: s.title,
+        on: s.dueDay,
+        kind: switch (s.kind) {
+          ScheduledPaymentKind.sip => LeaveKind.sip,
+          ScheduledPaymentKind.creditCard => LeaveKind.card,
+          ScheduledPaymentKind.emi => LeaveKind.emi,
+          ScheduledPaymentKind.bill ||
+          ScheduledPaymentKind.paySomeone => LeaveKind.bill,
+        },
+        amountMinor: s.amountMinor > 0 ? s.amountMinor : null,
+        everyDays: switch (s.repeat) {
+          ScheduledRepeat.monthly => 30,
+          ScheduledRepeat.quarterly => 90,
+          ScheduledRepeat.yearly => 365,
+          ScheduledRepeat.once => null,
+        },
+      ),
+    );
+  }
+  for (final d in detected) {
+    if (seenKeys.contains(_keyOf(d.name))) continue;
+    merged.add(d);
+  }
+  merged.sort((a, b) {
+    if (a.kind == LeaveKind.failed && b.kind != LeaveKind.failed) return -1;
+    if (b.kind == LeaveKind.failed && a.kind != LeaveKind.failed) return 1;
+    return a.on.compareTo(b.on);
+  });
+  return merged;
 });
-

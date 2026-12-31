@@ -8,6 +8,7 @@ import '../../../app/theme/glass_theme.dart';
 import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../shared/widgets/glass_surface.dart';
+import '../../home/v7/home_dark_glass.dart';
 import '../models/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 
@@ -59,82 +60,103 @@ class VaultHomePreview extends ConsumerWidget {
         const SizedBox(height: AppSpace.s12),
 
         // ── UNIFIED GLASS SURFACE ─────────────────────────────────────
-        GlassSurface(
-          key: const ValueKey('home_vault_card'),
-          borderRadius: BorderRadius.circular(18),
-          padding: const EdgeInsets.all(AppSpace.s16),
-          enableBlur: Theme.of(context).brightness == Brightness.light,
-          onTap: () {
-            AscentHaptics.selectionClick();
-            context.push('/vault');
-          },
-          child: isUnlocked
-              ? _buildUnlockedContent(context, g, count, items)
-              : _buildLockedContent(context, g, count),
-        ),
+        if (g.isDark)
+          HomeDarkGlassCard(
+            key: const ValueKey('home_vault_card'),
+            radius: 18,
+            padding: const EdgeInsets.all(AppSpace.s16),
+            onTap: () {
+              AscentHaptics.selectionClick();
+              context.push('/vault');
+            },
+            child: isUnlocked
+                ? _buildUnlockedContent(context, g, count, items)
+                : _buildLockedContent(context, g, count),
+          )
+        else
+          GlassSurface(
+            key: const ValueKey('home_vault_card'),
+            borderRadius: BorderRadius.circular(18),
+            padding: const EdgeInsets.all(AppSpace.s16),
+            enableBlur: true,
+            onTap: () {
+              AscentHaptics.selectionClick();
+              context.push('/vault');
+            },
+            child: isUnlocked
+                ? _buildUnlockedContent(context, g, count, items)
+                : _buildLockedContent(context, g, count),
+          ),
       ],
     );
   }
 
   Widget _buildLockedContent(BuildContext context, AscentGlass g, int count) {
-    return Row(
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: g.clay.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(14),
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: g.clay.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(AppIcons.shield, color: g.clay, size: 24),
           ),
-          child: Icon(AppIcons.shield, color: g.clay, size: 24),
-        ),
-        const SizedBox(width: AppSpace.s14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Encrypted & Locked',
-                style: AscentTextStyles.displaySmall.copyWith(
-                  color: g.ink,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+          const SizedBox(height: AppSpace.s12),
+          Text(
+            'Encrypted & Locked',
+            textAlign: TextAlign.center,
+            style: AscentTextStyles.displaySmall.copyWith(
+              color: g.ink,
+              fontSize: 15.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            count > 0
+                ? '$count secure item(s) protected'
+                : 'Cards, IDs, logins & docs',
+            textAlign: TextAlign.center,
+            style: AscentTextStyles.caption.copyWith(color: g.inkMuted),
+          ),
+          const SizedBox(height: AppSpace.s12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: g.isDark
+                  ? Colors.white.withValues(alpha: 0.09)
+                  : g.fill.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: g.isDark
+                    ? Colors.white.withValues(alpha: 0.24)
+                    : g.line,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(AppIcons.fingerprint, size: 16, color: g.clay),
+                const SizedBox(width: 5),
+                Text(
+                  'Unlock',
+                  style: TextStyle(
+                    color: g.clay,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                count > 0
-                    ? '$count secure item(s) protected'
-                    : 'Cards, IDs, logins & docs',
-                style: AscentTextStyles.caption.copyWith(color: g.inkMuted),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: g.fill.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: g.line),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(AppIcons.fingerprint, size: 16, color: g.clay),
-              const SizedBox(width: 4),
-              Text(
-                'Unlock',
-                style: TextStyle(
-                  color: g.clay,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -155,60 +177,56 @@ class VaultHomePreview extends ConsumerWidget {
         .length;
     final otherCount = count - (cardCount + idCount + loginCount);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: g.sage.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(AppIcons.lockOpen, color: g.sage, size: 22),
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: g.sage.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(13),
             ),
-            const SizedBox(width: AppSpace.s12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Vault Unlocked',
-                    style: AscentTextStyles.displaySmall.copyWith(
-                      color: g.ink,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$count items accessible in secure session',
-                    style: AscentTextStyles.caption.copyWith(color: g.inkMuted),
-                  ),
-                ],
-              ),
+            child: Icon(AppIcons.lockOpen, color: g.sage, size: 22),
+          ),
+          const SizedBox(height: AppSpace.s10),
+          Text(
+            'Vault Unlocked',
+            textAlign: TextAlign.center,
+            style: AscentTextStyles.displaySmall.copyWith(
+              color: g.ink,
+              fontSize: 15.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '$count items accessible in secure session',
+            textAlign: TextAlign.center,
+            style: AscentTextStyles.caption.copyWith(color: g.inkMuted),
+          ),
+          if (count > 0) ...[
+            const SizedBox(height: AppSpace.s12),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (cardCount > 0)
+                  _buildBadge(g, AppIcons.creditCard, '$cardCount Cards'),
+                if (idCount > 0) _buildBadge(g, AppIcons.badge, '$idCount IDs'),
+                if (loginCount > 0)
+                  _buildBadge(g, AppIcons.key, '$loginCount Logins'),
+                if (otherCount > 0)
+                  _buildBadge(g, AppIcons.folder, '$otherCount Files'),
+              ],
             ),
           ],
-        ),
-        if (count > 0) ...[
-          const SizedBox(height: AppSpace.s12),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              if (cardCount > 0)
-                _buildBadge(g, AppIcons.creditCard, '$cardCount Cards'),
-              if (idCount > 0) _buildBadge(g, AppIcons.badge, '$idCount IDs'),
-              if (loginCount > 0)
-                _buildBadge(g, AppIcons.key, '$loginCount Logins'),
-              if (otherCount > 0)
-                _buildBadge(g, AppIcons.folder, '$otherCount Files'),
-            ],
-          ),
         ],
-      ],
+      ),
     );
   }
 
@@ -216,9 +234,15 @@ class VaultHomePreview extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: g.fill.withValues(alpha: 0.25),
+        color: g.isDark
+            ? Colors.white.withValues(alpha: 0.09)
+            : g.fill.withValues(alpha: 0.25),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: g.line.withValues(alpha: 0.6)),
+        border: Border.all(
+          color: g.isDark
+              ? Colors.white.withValues(alpha: 0.22)
+              : g.line.withValues(alpha: 0.6),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

@@ -398,27 +398,32 @@ class BookingService {
     final now = clock();
     var added = 0;
     await db.transaction(() async {
-      final existing = await (db.selectOnly(db.bookingFileTable)
-            ..addColumns([db.bookingFileTable.hash])
-            ..where(
-              db.bookingFileTable.bookingId.equals(bookingId) &
-                  db.bookingFileTable.deletedAt.isNull(),
-            ))
-          .get();
-      final seen = {for (final r in existing) ?r.read(db.bookingFileTable.hash)};
+      final existing =
+          await (db.selectOnly(db.bookingFileTable)
+                ..addColumns([db.bookingFileTable.hash])
+                ..where(
+                  db.bookingFileTable.bookingId.equals(bookingId) &
+                      db.bookingFileTable.deletedAt.isNull(),
+                ))
+              .get();
+      final seen = {
+        for (final r in existing) ?r.read(db.bookingFileTable.hash),
+      };
       for (final f in files) {
         if (!seen.add(f.hash)) continue;
-        await db.into(db.bookingFileTable).insert(
-          BookingFileTableCompanion.insert(
-            id: newUuid(),
-            bookingId: bookingId,
-            name: f.name,
-            hash: f.hash,
-            bytes: f.bytes,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+        await db
+            .into(db.bookingFileTable)
+            .insert(
+              BookingFileTableCompanion.insert(
+                id: newUuid(),
+                bookingId: bookingId,
+                name: f.name,
+                hash: f.hash,
+                bytes: f.bytes,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
         added++;
       }
       await (db.update(db.bookingTable)..where((b) => b.id.equals(bookingId)))
@@ -439,53 +444,61 @@ class BookingService {
     final tag = 'ascent_doc:$docKey';
     final now = clock();
     return db.transaction(() async {
-      final existing = await (db.select(db.bookingTable)
-            ..where(
-              (b) =>
-                  b.tripId.equals(tripId) &
-                  b.note.equals(tag) &
-                  b.deletedAt.isNull(),
-            )
-            ..limit(1))
-          .getSingleOrNull();
+      final existing =
+          await (db.select(db.bookingTable)
+                ..where(
+                  (b) =>
+                      b.tripId.equals(tripId) &
+                      b.note.equals(tag) &
+                      b.deletedAt.isNull(),
+                )
+                ..limit(1))
+              .getSingleOrNull();
       final bookingId = existing?.id ?? newUuid();
       if (existing == null) {
-        await db.into(db.bookingTable).insert(
-          BookingTableCompanion.insert(
-            id: bookingId,
-            tripId: tripId,
-            kind: BookingKind.other.name,
-            title: title,
-            startAt: now,
-            startTimed: const Value(false),
-            endTimed: const Value(false),
-            note: Value(tag),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+        await db
+            .into(db.bookingTable)
+            .insert(
+              BookingTableCompanion.insert(
+                id: bookingId,
+                tripId: tripId,
+                kind: BookingKind.other.name,
+                title: title,
+                startAt: now,
+                startTimed: const Value(false),
+                endTimed: const Value(false),
+                note: Value(tag),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
       }
-      final seenRows = await (db.selectOnly(db.bookingFileTable)
-            ..addColumns([db.bookingFileTable.hash])
-            ..where(
-              db.bookingFileTable.bookingId.equals(bookingId) &
-                  db.bookingFileTable.deletedAt.isNull(),
-            ))
-          .get();
-      final seen = {for (final r in seenRows) ?r.read(db.bookingFileTable.hash)};
+      final seenRows =
+          await (db.selectOnly(db.bookingFileTable)
+                ..addColumns([db.bookingFileTable.hash])
+                ..where(
+                  db.bookingFileTable.bookingId.equals(bookingId) &
+                      db.bookingFileTable.deletedAt.isNull(),
+                ))
+              .get();
+      final seen = {
+        for (final r in seenRows) ?r.read(db.bookingFileTable.hash),
+      };
       for (final f in files) {
         if (!seen.add(f.hash)) continue;
-        await db.into(db.bookingFileTable).insert(
-          BookingFileTableCompanion.insert(
-            id: newUuid(),
-            bookingId: bookingId,
-            name: f.name,
-            hash: f.hash,
-            bytes: f.bytes,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+        await db
+            .into(db.bookingFileTable)
+            .insert(
+              BookingFileTableCompanion.insert(
+                id: newUuid(),
+                bookingId: bookingId,
+                name: f.name,
+                hash: f.hash,
+                bytes: f.bytes,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
       }
       await (db.update(db.bookingTable)..where((b) => b.id.equals(bookingId)))
           .write(BookingTableCompanion(updatedAt: Value(now)));
@@ -496,26 +509,62 @@ class BookingService {
   /// Soft-deletes an attached original ticket file.
   Future<void> removeFile(String fileId) async {
     final now = clock();
-    await (db.update(db.bookingFileTable)..where((f) => f.id.equals(fileId)))
-        .write(
-          BookingFileTableCompanion(
-            updatedAt: Value(now),
-            deletedAt: Value(now),
-          ),
-        );
+    await (db.update(
+      db.bookingFileTable,
+    )..where((f) => f.id.equals(fileId))).write(
+      BookingFileTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+    );
   }
 
   /// The saved booking [d] is a newer copy of: same kind and number.
-  Future<BookingView?> sameAs(TicketDraft d) async {
+  Future<BookingView?> sameAs(TicketDraft d, {String? tripId}) async {
     final ref = d.ref?.trim().toUpperCase();
     if (ref == null || ref.isEmpty) return null;
-    for (final b in await bookings()) {
+    String normNum(String? n) =>
+        (n ?? '').replaceAll(RegExp(r'\s+'), '').toUpperCase();
+    final numD = normNum(d.number);
+    for (final b in await bookings(tripId: tripId)) {
       if (b.kind != d.kind || b.row.ref?.toUpperCase() != ref) continue;
-      // One flight PNR can cover the way there and the way back.
-      if (d.number != null &&
-          b.row.number != null &&
-          d.number != b.row.number) {
+      // One flight/bus PNR can cover both the outbound and return legs.
+      final numB = normNum(b.row.number);
+      if (numD.isNotEmpty && numB.isNotEmpty && numD != numB) {
         continue;
+      }
+      if (d.kind == BookingKind.stay) {
+        final tA = _tidy(b.row.title)?.toLowerCase() ?? '';
+        final tB = _tidy(d.title)?.toLowerCase() ?? '';
+        final sameDay =
+            d.start == null ||
+            (b.row.startAt.year == d.start!.year &&
+                b.row.startAt.month == d.start!.month &&
+                b.row.startAt.day == d.start!.day);
+        if (!sameDay || (tA.isNotEmpty && tB.isNotEmpty && tA != tB)) {
+          continue;
+        }
+      }
+      if (d.kind.moves) {
+        final fromA = _bare(b.row.fromPlace ?? '').trim();
+        final toA = _bare(b.row.toPlace ?? '').trim();
+        final fromB = _bare(d.from ?? '').trim();
+        final toB = _bare(d.to ?? '').trim();
+        final hasBothRoutes =
+            fromA.isNotEmpty &&
+            toA.isNotEmpty &&
+            fromB.isNotEmpty &&
+            toB.isNotEmpty;
+        if (hasBothRoutes && (fromA != fromB || toA != toB)) {
+          continue;
+        }
+        if ((!hasBothRoutes || numD.isEmpty || numB.isEmpty) &&
+            d.start != null &&
+            b.row.startAt.difference(d.start!).inHours.abs() > 6) {
+          continue;
+        }
+        if (hasBothRoutes &&
+            d.start != null &&
+            b.row.startAt.difference(d.start!).inHours.abs() > 18) {
+          continue;
+        }
       }
       return b;
     }
@@ -574,9 +623,19 @@ class BookingService {
     var bestInside = false;
     for (final t in await travel.trips()) {
       if (t.ended) continue;
-      final s = t.trip.startDay;
-      if (s == null) continue;
-      final e = t.trip.endDay ?? s;
+      final rawS = t.trip.startDay;
+      if (rawS == null) continue;
+      var s = rawS;
+      var e = t.trip.endDay ?? rawS;
+      // Match against the union of the trip's explicit dates AND its saved
+      // bookings' dates — without ever silently stretching trip.startDay/endDay.
+      for (final b in await bookings(tripId: t.id)) {
+        if (b.cancelled) continue;
+        final bs = _d(b.row.startAt);
+        final be = _d(b.row.endAt ?? b.row.startAt);
+        if (bs.isBefore(s)) s = bs;
+        if (be.isAfter(e)) e = be;
+      }
       if (_days(s, end) >= -1 && _days(e, start) <= 1) {
         final inside = _days(s, end) >= 0 && _days(e, start) <= 0;
         if (best == null ||
@@ -690,6 +749,7 @@ class BookingService {
     String? editing,
     List<TicketFile> files = const [],
     bool addBill = false,
+    double? myShare,
     String? paidBy,
     bool remind = false,
     String? me,
@@ -703,7 +763,9 @@ class BookingService {
     }
     return db.transaction(() async {
       final now = clock();
-      final old = editing != null ? await booking(editing) : await sameAs(d);
+      final old = editing != null
+          ? await booking(editing)
+          : (newTrip ? null : await sameAs(d, tripId: tripId));
       var trip =
           tripId ??
           (newTrip ? null : old?.row.tripId ?? (await tripFor(d))?.id);
@@ -729,7 +791,7 @@ class BookingService {
           ],
         );
       } else {
-        await _stretch(trip, d);
+        await _stretch(trip, d, keepExplicitDates: true);
         if (old == null) await _rename(trip, d);
       }
       final people = (await travel.trip(trip))?.people ?? const [];
@@ -800,7 +862,17 @@ class BookingService {
             );
       }
       for (final f in files) {
-        if (await byFile(f.hash) != null) continue;
+        // Deduplicate per booking (not globally) so a shared round-trip PDF
+        // stays attached to both outbound and return legs.
+        final already =
+            await (db.select(db.bookingFileTable)..where(
+                  (x) =>
+                      x.bookingId.equals(id) &
+                      x.hash.equals(f.hash) &
+                      x.deletedAt.isNull(),
+                ))
+                .getSingleOrNull();
+        if (already != null) continue;
         await db
             .into(db.bookingFileTable)
             .insert(
@@ -815,14 +887,60 @@ class BookingService {
               ),
             );
       }
-      // The bill: once. An update changes nothing you may have edited.
-      if (addBill && (d.price ?? 0) > 0 && old?.row.expenseId == null) {
+      // Keep the linked bill in sync on create, update, cancel, or trip move.
+      final existingBillId = old?.row.expenseId;
+      if (existingBillId != null) {
+        if (d.status == BookingStatus.cancelled) {
+          await travel.deleteBill(existingBillId);
+          await (db.update(db.bookingTable)..where((b) => b.id.equals(id)))
+              .write(BookingTableCompanion(expenseId: const Value(null)));
+        } else {
+          final movedTrip = old!.row.tripId != trip;
+          final priceChanged = d.price != null && d.price != old.row.price;
+          final newTitle = billTitle(d);
+          final titleChanged =
+              old.row.title != _title(d) || old.row.toPlace != _tidy(d.to);
+          if (movedTrip || priceChanged || titleChanged) {
+            await (db.update(
+              db.tripExpenseTable,
+            )..where((e) => e.id.equals(existingBillId))).write(
+              TripExpenseTableCompanion(
+                tripId: movedTrip ? Value(trip) : const Value.absent(),
+                amount: priceChanged ? Value(d.price!) : const Value.absent(),
+                title: titleChanged ? Value(newTitle) : const Value.absent(),
+                updatedAt: Value(now),
+              ),
+            );
+            if (priceChanged) {
+              final shares =
+                  await (db.select(db.tripShareTable)..where(
+                        (s) =>
+                            s.expenseId.equals(existingBillId) &
+                            s.deletedAt.isNull(),
+                      ))
+                      .get();
+              if (shares.length == 1) {
+                await (db.update(
+                  db.tripShareTable,
+                )..where((s) => s.id.equals(shares.single.id))).write(
+                  TripShareTableCompanion(
+                    amount: Value(d.price!),
+                    updatedAt: Value(now),
+                  ),
+                );
+              }
+            }
+            await travel.moneyInStep(trip: trip);
+          }
+        }
+      } else if (addBill && (d.price ?? 0) > 0) {
         final bill = await travel.addBill(
           tripId: trip,
           title: billTitle(d),
           amount: d.price!,
           paidBy: paidBy,
           at: now,
+          myMoneyAmount: myShare,
           category: d.kind == BookingKind.stay
               ? BillCategory.stay
               : d.kind.moves
@@ -892,18 +1010,26 @@ class BookingService {
     return t == null || t.isEmpty ? null : t;
   }
 
-  /// A trip grows to hold its bookings; it never shrinks by itself.
-  Future<void> _stretch(String tripId, TicketDraft d) async {
+  /// Sets trip dates from a ticket only when the trip has no dates yet.
+  /// When the user already picked explicit start & end dates (e.g. 18–19 Jan),
+  /// overnight transit tickets (17 Jan train, 19–20 Jan flight) never silently
+  /// inflate a 2-day trip into 4 days.
+  Future<void> _stretch(
+    String tripId,
+    TicketDraft d, {
+    bool keepExplicitDates = false,
+  }) async {
     final t = await travel.trip(tripId);
     if (t == null) throw ArgumentError('This trip no longer exists.');
     final s = t.trip.startDay, e = t.trip.endDay;
+    if (keepExplicitDates && s != null && e != null) return;
     final first = _d(d.start!), last = _d(d.end ?? d.start!);
     await travel.editTrip(
       tripId,
       start: s == null || first.isBefore(s)
           ? Value(first)
           : const Value.absent(),
-      end: e != null && last.isAfter(e) ? Value(last) : const Value.absent(),
+      end: e == null || last.isAfter(e) ? Value(last) : const Value.absent(),
     );
   }
 
@@ -985,6 +1111,40 @@ class BookingService {
       if (b.row.reminderId != null) {
         await db.reminderDao.deleteReminder(b.row.reminderId!);
       }
+      // Remove any wake-up alarm tied to this booking so it can't fire after delete.
+      final wakeKey = 'wake:$id';
+      final wakeChecks =
+          await (db.select(db.tripCheckTable)..where(
+                (c) =>
+                    c.tripId.equals(b.row.tripId) &
+                    c.key.equals(wakeKey) &
+                    c.deletedAt.isNull(),
+              ))
+              .get();
+      for (final c in wakeChecks) {
+        if (c.reminderId != null) {
+          await db.reminderDao.deleteReminder(c.reminderId!);
+        }
+      }
+      if (wakeChecks.isNotEmpty) {
+        await (db.update(db.tripCheckTable)..where(
+              (c) =>
+                  c.tripId.equals(b.row.tripId) &
+                  c.key.equals(wakeKey) &
+                  c.deletedAt.isNull(),
+            ))
+            .write(
+              TripCheckTableCompanion(
+                updatedAt: Value(now),
+                deletedAt: Value(now),
+              ),
+            );
+      }
+      await (db.update(
+        db.bookingSeatTable,
+      )..where((s) => s.bookingId.equals(id) & s.deletedAt.isNull())).write(
+        BookingSeatTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
+      );
       await (db.update(db.bookingTable)..where((x) => x.id.equals(id))).write(
         BookingTableCompanion(updatedAt: Value(now), deletedAt: Value(now)),
       );

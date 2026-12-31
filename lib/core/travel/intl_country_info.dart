@@ -208,8 +208,8 @@ CountryTravelInfo? detectCountryInfo(List<String> places) {
 /// `BPL → DEL` or `DXB → HND` match structured city stops automatically.
 const _placeAliases = <String, List<String>>{
   // Major Indian stations & airports
-  'delhi': ['ndls', 'nzm', 'dli', 'dec', 'anvt', 'del', 'new delhi', 'hazrat nizamuddin', 'indira gandhi'],
-  'bhopal': ['bpl', 'rkmp', 'hbj', 'bho', 'rani kamalapati', 'habibganj'],
+  'delhi': ['ndls', 'nzm', 'dli', 'dec', 'dee', 'anvt', 'del', 'new delhi', 'hazrat nizamuddin', 'indira gandhi'],
+  'bhopal': ['bpl', 'rkmp', 'hbj', 'bho', 'rani kamalapati', 'rani kamlapati', 'habibganj'],
   'rishikesh': ['ynrk', 'rksh', 'yog nagari'],
   'haridwar': ['hw'],
   'dehradun': ['ddn', 'ded', 'jolly grant'],
@@ -229,7 +229,7 @@ const _placeAliases = <String, List<String>>{
   'varanasi': ['vns', 'bsb', 'bsbs', 'benaras', 'kashi'],
   'agra': ['agc', 'af', 'agr'],
   'gwalior': ['gwl'],
-  'jhansi': ['vglas', 'vglj', 'jhs'],
+  'jhansi': ['vglj', 'jhs'],
   'indore': ['idr', 'indb'],
   'nagpur': ['nag', 'ngp'],
   'patna': ['pat', 'pnbe', 'ppt'],
@@ -306,31 +306,42 @@ bool placeMatchesCity(String? place, String city) {
   }
   final p = place.trim().toLowerCase();
   final c = city.trim().toLowerCase();
-  if (p.contains(c) || c.contains(p)) return true;
+  if (p == c) return true;
 
-  // Tokenize place so 3–4 letter codes match cleanly without false substrings
-  // (e.g. `DEL` matches `DEL` / `DEL - IGI`, not `"model"`).
-  final tokens = p
+  // Tokenize place so 1–4 letter codes match cleanly without false substrings
+  // (e.g. `DEL` matches `DEL` / `DEL - IGI`, not `"model"`, and `R` never
+  // matches `"Paris"` or `"Agra"`).
+  final pTokens = p
       .split(RegExp(r'[^a-z0-9]+'))
       .where((t) => t.isNotEmpty)
       .toSet();
+  final cTokens = c
+      .split(RegExp(r'[^a-z0-9]+'))
+      .where((t) => t.isNotEmpty)
+      .toSet();
+
+  bool matchesBounded(String haystack, Set<String> hayTokens, String needle) {
+    if (needle.isEmpty) return false;
+    if (needle.length <= 4) return hayTokens.contains(needle);
+    return RegExp('\\b${RegExp.escape(needle)}\\b').hasMatch(haystack);
+  }
+
+  if (matchesBounded(p, pTokens, c) || matchesBounded(c, cTokens, p)) {
+    return true;
+  }
 
   for (final entry in _placeAliases.entries) {
     final canonical = entry.key;
     final aliases = entry.value;
     final cityMatchesEntry =
-        c.contains(canonical) ||
-        canonical.contains(c) ||
-        aliases.any((a) => a.length >= 4 && c.contains(a));
+        matchesBounded(c, cTokens, canonical) ||
+        matchesBounded(canonical, {canonical}, c) ||
+        aliases.any((a) => matchesBounded(c, cTokens, a));
     if (!cityMatchesEntry) continue;
 
-    if (p.contains(canonical) || tokens.contains(canonical)) return true;
+    if (matchesBounded(p, pTokens, canonical)) return true;
     for (final alias in aliases) {
-      if (alias.length <= 4) {
-        if (tokens.contains(alias)) return true;
-      } else if (p.contains(alias)) {
-        return true;
-      }
+      if (matchesBounded(p, pTokens, alias)) return true;
     }
   }
   return false;

@@ -729,7 +729,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
                         Text(
                           e.doses.length == 1
                               ? e.doses.single.title
-                              : 'Medicine · ${e.doses.length} doses',
+                              : 'Care Plan · ${e.doses.length} doses',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AscentTextStyles.body.copyWith(
@@ -740,7 +740,7 @@ class _ThingsHubScreenState extends ConsumerState<ThingsHubScreen> {
                         ),
                         Text(
                           e.doses.length == 1
-                              ? (e.taken == 1 ? 'Taken' : 'Medicine')
+                              ? (e.taken == 1 ? 'Taken' : 'Care Plan')
                               : '${e.taken}/${e.doses.length} taken · $names',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

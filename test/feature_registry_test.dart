@@ -27,11 +27,31 @@ void main() {
     test('routes map to the feature that owns them', () {
       expect(featureForRoute('/things'), AscentFeature.things);
       expect(featureForRoute('/reminders?id=3'), AscentFeature.things);
-      expect(featureForRoute('/hydration'), AscentFeature.care);
+      expect(featureForRoute('/hydration'), AscentFeature.nourish);
+      expect(featureForRoute('/nourish'), AscentFeature.nourish);
       expect(featureForRoute('/medicine/5'), AscentFeature.care);
+      expect(featureForRoute('/health'), AscentFeature.care);
       expect(featureForRoute('/vault'), AscentFeature.vault);
       expect(featureForRoute('/ai-assistant'), isNull);
       expect(featureForRoute('/you'), isNull);
+    });
+
+    test('users with care before nourish split keep nourish automatically', () async {
+      final c = await container({
+        unlockedFeaturesKey: ['things', 'care'],
+      });
+      expect(c.read(unlockedFeaturesProvider), {
+        AscentFeature.things,
+        AscentFeature.care,
+        AscentFeature.nourish,
+      });
+      await c
+          .read(unlockedFeaturesProvider.notifier)
+          .lock(AscentFeature.nourish);
+      expect(c.read(unlockedFeaturesProvider), {
+        AscentFeature.things,
+        AscentFeature.care,
+      });
     });
 
     test('existing users with no stored choice keep everything', () async {

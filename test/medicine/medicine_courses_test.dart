@@ -84,12 +84,15 @@ void main() {
     }
 
     await settle();
-    await t.tap(find.byKey(const ValueKey('medicine_view_medicines')));
+    await t.tap(find.byKey(const ValueKey('medicine_view_plans')));
+    await settle();
+    await t.tap(find.byKey(const ValueKey('care_plans_mode_all')));
     await settle();
 
-    expect(find.text('Diabetes · 2'), findsOneWidget);
-    expect(find.text('Your medicines · 1'), findsOneWidget);
-    expect(find.text('Ended · 1'), findsOneWidget);
+    expect(find.text('Diabetes'), findsOneWidget);
+    expect(find.text('2'), findsWidgets);
+    expect(find.text('Your medicines'), findsOneWidget);
+    expect(find.text('Ended'), findsOneWidget);
     expect(find.text('Metformin'), findsOneWidget);
     expect(find.text('Amoxicillin'), findsNothing, reason: 'ended is folded');
 

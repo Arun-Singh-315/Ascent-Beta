@@ -138,13 +138,14 @@ Total Amount: 6,000''', now: now);
     },
   );
 
-  test('the hotel joins the same trip and stretches its days', () async {
+  test('the hotel joins the same trip without stretching explicit dates', () async {
     final a = await s.save(train());
     final b = await s.save(hotel());
     expect(b.tripId, a.tripId);
     expect(b.newTrip, isFalse);
     final t = (await s.travel.trip(a.tripId))!;
-    expect(t.trip.endDay, DateTime(2026, 12, 22));
+    // Explicit/initial dates stay untouched; tripFor matches via booking span.
+    expect(t.trip.endDay, DateTime(2026, 12, 20));
     expect((await s.bookings(tripId: a.tripId)).length, 2);
   });
 

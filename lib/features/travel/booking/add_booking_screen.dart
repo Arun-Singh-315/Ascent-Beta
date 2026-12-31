@@ -8,6 +8,7 @@ import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
@@ -25,8 +26,6 @@ import '../../../shared/widgets/ascent_date_sheet.dart';
 import '../../../shared/widgets/ascent_sheet.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../travel_ui.dart' show rupees;
-import '../journey/trip_journey.dart';
-import '../journey/trip_overview.dart';
 import 'booking_words.dart';
 import 'ticket_found.dart';
 import 'travel_look.dart';
@@ -39,6 +38,7 @@ class _Item {
   final String? path;
   String? text;
   TicketFile? file;
+  List<TicketFile> extraFiles = [];
   TicketDraft draft = const TicketDraft();
   String? problem;
   TicketLocked? locked;
@@ -79,10 +79,14 @@ class AddBookingScreen extends ConsumerStatefulWidget {
     this.bookingId,
     this.kind,
     this.next = false,
+    this.startManual = false,
   });
 
   /// Part of planning a trip: saving goes on to the next question.
   final bool next;
+
+  /// Skip the upload/hand-over stage and open the manual form directly.
+  final bool startManual;
 
   /// The trip to add to; null finds or makes one.
   final String? tripId;
@@ -97,11 +101,16 @@ class AddBookingScreen extends ConsumerStatefulWidget {
 
 class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   _Stage _stage = _Stage.hand;
+  BookingKind? _pickedKind;
   var _items = <_Item>[];
   int _at = 0;
   TicketDraft _draft = const TicketDraft();
   bool _typedOnly = false, _saving = false;
+  bool _bookingMissing = false;
+  int _readToken = 0;
   bool _bill = false, _remind = true; // Never add trip money silently!
+  String _shareChoice = 'auto'; // 'auto' | 'full' | 'half' | 'custom' | 'none'
+  double? _customShare;
   String? _tripId, _paidBy, _lastTrip;
   bool _newTrip = false;
 
@@ -128,6 +137,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   void initState() {
     super.initState();
     _tripId = widget.tripId;
+    _pickedKind = widget.kind;
     WidgetsBinding.instance.addPostFrameCallback((_) => _open());
   }
 
@@ -137,7 +147,11 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       final b = await ref
           .read(bookingServiceProvider)
           .booking(widget.bookingId!);
-      if (!mounted || b == null) return;
+      if (!mounted) return;
+      if (b == null) {
+        setState(() => _bookingMissing = true);
+        return;
+      }
       setState(() {
         _base = _draft = b.toDraft();
         _tripId = b.row.tripId;
@@ -155,6 +169,19 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
         for (final f in shared.files) _Item(path: f),
         if (shared.text != null) _Item(text: shared.text),
       ]);
+    }
+    if (widget.startManual) {
+      final now = DateTime.now();
+      setState(() {
+        _typedOnly = true;
+        _draft = TicketDraft(
+          kind: widget.kind ?? BookingKind.train,
+          start: DateTime(now.year, now.month, now.day, 10),
+        );
+        _base = _draft;
+        _stage = _Stage.form;
+      });
+      return;
     }
     // Always keep _Stage.hand visible so Upload PDF / Screenshot / Paste SMS /
     // Manual entry are all reachable. widget.kind acts purely as a hint for
@@ -223,6 +250,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
   }
 
   Future<void> _take(List<_Item> items) async {
+    final token = ++_readToken;
     setState(() {
       _items = items.take(12).toList();
       _at = 0;
@@ -231,9 +259,10 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     });
     for (final i in _items) {
       await _read(i);
-      if (!mounted) return;
+      if (!mounted || token != _readToken || _stage != _Stage.reading) return;
       setState(() => i.done = true);
     }
+    if (!mounted || token != _readToken || _stage != _Stage.reading) return;
     _join();
     // They already said yes to this one: straight to its details.
     if (_sms != null && _good.length == 1) return _check(0);
@@ -255,7 +284,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       i.draft = const TicketParser().parse(
         i.text ?? '',
         now: DateTime.now(),
-        hint: widget.kind,
+        hint: _pickedKind ?? widget.kind,
         photo: i.path != null,
       );
       if (i.draft.isEmpty) i.problem = 'No booking details found in this one.';
@@ -292,6 +321,8 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
         out.add(i);
       } else {
         twin.draft = _over(twin.draft, i.draft, keep: true);
+        if (i.file != null) twin.extraFiles.add(i.file!);
+        twin.extraFiles.addAll(i.extraFiles);
       }
     }
     _items = out;
@@ -351,7 +382,7 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
         _typedOnly = true;
         _hand.clear();
         _base = _draft = TicketDraft(
-          kind: kind ?? widget.kind ?? BookingKind.train,
+          kind: kind ?? _pickedKind ?? widget.kind ?? BookingKind.train,
         );
         _line.clear();
         _bill = false; // Never silently log an expense on manual entry!
@@ -420,16 +451,35 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     if (_saving) return;
     final s = ref.read(bookingServiceProvider);
     final item = _typedOnly ? null : _good[_at];
-    final files = <TicketFile>[?item?.file, ..._keptFiles];
+    final files = <TicketFile>[
+      ?item?.file,
+      ...?item?.extraFiles,
+      ..._keptFiles,
+    ];
     setState(() => _saving = true);
     try {
+      final peopleCount = _draft.seats.length >= 2 ? _draft.seats.length : 1;
+      final effectiveMyShare = (_draft.price == null || _draft.price! <= 0)
+          ? null
+          : switch (_shareChoice) {
+              'full' => _draft.price!,
+              'half' => _draft.price! / 2,
+              'none' => 0.0,
+              'custom' => (_customShare ?? _draft.price!).clamp(
+                0.0,
+                _draft.price!,
+              ),
+              _ =>
+                peopleCount >= 2 ? _draft.price! / peopleCount : _draft.price!,
+            };
       final r = await s.save(
         _draft,
         editing: widget.bookingId,
         tripId: _newTrip ? null : _tripId,
         newTrip: _newTrip,
         files: files,
-        addBill: _bill && widget.bookingId == null,
+        addBill: _bill && widget.bookingId == null && _shareChoice != 'none',
+        myShare: _bill ? effectiveMyShare : null,
         paidBy: _paidBy,
         remind: _remind,
         me: _me,
@@ -468,7 +518,8 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
       if (!_typedOnly && _at + 1 < _good.length) {
         _saving = false;
         _newTrip = false;
-        _tripId = widget.tripId;
+        // Keep all tickets uploaded together in the same trip.
+        _tripId = widget.tripId ?? r.tripId;
         await _check(_at + 1);
         return;
       }
@@ -490,77 +541,272 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     }
   }
 
-  void _finish() {
+  Future<void> _finish() async {
     final trip = _lastTrip;
     if (trip == null) {
       Navigator.of(context).maybePop();
       return;
     }
-    final here = '/travel/v2/bookings?id=$trip';
+    final here = '/travel/bookings?id=$trip';
     if (widget.next && trip == widget.tripId) {
-      openGuide(
-        context,
-        trip,
-        _draft.kind == BookingKind.stay ? TripStep.stay : TripStep.way,
-      );
+      context.go('/travel/trip?id=$trip');
       return;
     }
-    // Always wait briefly for Drift to commit & confirm exact new count + next step!
-    final tripRow = ref.read(tripProvider(trip)).value;
+    // Wait for Drift to commit & confirm exact new count + next step.
     final it = ref.read(tripItineraryProvider(trip));
     final router = GoRouter.of(context);
     final nav = Navigator.of(context);
     final shouldPop = trip == widget.tripId && nav.canPop();
     ref.invalidate(bookingChangesProvider);
     ref.invalidate(tripBookingsProvider(trip));
-    ref.read(bookingServiceProvider).bookings(tripId: trip).then((latest) {
+    ref.invalidate(tripProvider(trip));
+    ref.invalidate(tripsProvider);
+    try {
+      final res = await Future.wait([
+        ref.read(travelServiceProvider).trip(trip),
+        ref.read(bookingServiceProvider).bookings(tripId: trip),
+      ]);
       if (!mounted) return;
+      final tripRow = res[0] as TripView?;
+      final latest = res[1] as List<BookingView>;
       final resume = tripRow == null
           ? null
-          : resolveTripResume(
-              trip: tripRow,
-              bookings: latest,
-              itinerary: it,
-            );
-      final nextMsg = resume == null
-          ? 'Booking saved offline.'
-          : resume.isComplete
-          ? 'Saved ✓ · All steps done!'
-          : 'Saved ✓ (${resume.doneCount}/${resume.totalCount}) · Next: ${resume.nextTitle}';
-      final nextRoute = resume?.route ?? here;
-      AscentSnackBar.show(
-        context,
-        message: nextMsg,
-        duration: const Duration(seconds: 5),
-        actionLabel: resume == null || resume.isComplete ? 'Open trip' : 'Next →',
-        onAction: () => router.push(nextRoute),
-      );
+          : resolveTripResume(trip: tripRow, bookings: latest, itinerary: it);
+      if (resume == null) {
+        if (shouldPop) {
+          nav.pop(true);
+        } else {
+          router.pushReplacement(here);
+        }
+        return;
+      }
+      final goNext = await _showCarrySheet(context, resume);
+      if (!mounted) return;
+      if (goNext == true) {
+        final target = switch (resume.step) {
+          TripResumeStep.outbound ||
+          TripResumeStep.returnLeg => '/travel/scan?id=$trip',
+          TripResumeStep.hotels => '/travel/bookings?id=$trip',
+          TripResumeStep.docs => '/travel/docs?id=$trip',
+          TripResumeStep.missingPdf =>
+            resume.firstMissingPdfId != null
+                ? '/travel/booking?id=${resume.firstMissingPdfId}'
+                : here,
+          TripResumeStep.intlPrep => '/travel/docs?id=$trip',
+          TripResumeStep.basics => '/travel/new?id=$trip&step=summary',
+          TripResumeStep.ready => '/travel/plan?id=$trip',
+        };
+        if (shouldPop) {
+          final willPush =
+              !(target.startsWith('/travel/bookings') &&
+                  resume.step != TripResumeStep.hotels &&
+                  resume.step != TripResumeStep.docs);
+          // Pop with `false` when pushing next so callers awaiting `true`
+          // don't accidentally pop the newly pushed route!
+          nav.pop(!willPush);
+          if (willPush) {
+            router.push(target);
+          }
+        } else {
+          router.pushReplacement(target);
+        }
+      } else {
+        if (shouldPop) {
+          nav.pop(true);
+        } else {
+          router.pushReplacement(resume.route);
+        }
+      }
+    } catch (_) {
+      if (!mounted) return;
       if (shouldPop) {
         nav.pop(true);
       } else {
-        router.pushReplacement(nextRoute);
+        router.pushReplacement(here);
       }
-    });
+    }
+  }
+
+  /// Sleek post-save Carry-Forward sheet that walks the user straight to the
+  /// next incomplete step (Return ticket → Hotel → Docs → Plan days).
+  Future<bool?> _showCarrySheet(BuildContext context, TripResumeState resume) {
+    final nextLabel = switch (resume.step) {
+      TripResumeStep.outbound => 'Add outbound ticket',
+      TripResumeStep.returnLeg => 'Add return ticket',
+      TripResumeStep.hotels => 'Continue to Hotels',
+      TripResumeStep.docs => 'Continue to Docs',
+      TripResumeStep.missingPdf => 'Attach missing PDF',
+      TripResumeStep.intlPrep => 'Finish intl prep',
+      TripResumeStep.basics => 'Finish trip basics',
+      TripResumeStep.ready => 'Plan your days',
+    };
+    final ticketsDone =
+        resume.outboundDone && (!resume.needsReturn || resume.returnDone);
+    final steps = [
+      ('Tickets', ticketsDone),
+      if (resume.needsStay) ('Hotels', resume.staysDone),
+      ('Docs', resume.docsDone),
+      ('Plan', resume.isComplete),
+    ];
+    return showAscentSheet<bool>(
+      context: context,
+      builder: (ctx) {
+        final p = ctx.travel;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: p.leafTint,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        AppIcons.checkCircle,
+                        size: 20,
+                        color: p.leafInk,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Saved offline',
+                            style: AscentTextStyles.cardTitle.copyWith(
+                              color: p.ink,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            resume.isComplete
+                                ? 'All essentials booked · ready to plan days'
+                                : '${resume.doneCount} of ${resume.totalCount} done · Next: ${resume.nextTitle}',
+                            style: AscentTextStyles.meta.copyWith(
+                              color: p.soft,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                // Crisp horizontal step progress strip
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.card,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: p.line),
+                  ),
+                  child: Row(
+                    children: [
+                      for (final (i, st) in steps.indexed) ...[
+                        if (i > 0)
+                          Expanded(
+                            child: Container(
+                              height: 1.5,
+                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                              color: st.$2 ? p.leaf : p.line,
+                            ),
+                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              st.$2
+                                  ? AppIcons.checkCircle
+                                  : AppIcons.radioButtonUnchecked,
+                              size: 14,
+                              color: st.$2 ? p.leafInk : p.soft,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              st.$1,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: st.$2 ? p.ink : p.soft,
+                                fontSize: 11.8,
+                                fontWeight: st.$2
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TravelButtons([
+                  TravelButton(
+                    'Done for now',
+                    key: const ValueKey('carry_stay'),
+                    look: TravelButtonLook.honey,
+                    onTap: () => Navigator.of(ctx).pop(false),
+                  ),
+                  TravelButton(
+                    nextLabel,
+                    key: const ValueKey('carry_next'),
+                    onTap: () => Navigator.of(ctx).pop(true),
+                  ),
+                ]),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _exit() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).maybePop();
+    } else {
+      context.go('/travel');
+    }
   }
 
   void _back() {
     switch (_stage) {
       case _Stage.hand:
-        Navigator.of(context).maybePop();
+        _exit();
       case _Stage.form when widget.bookingId != null:
-        Navigator.of(context).maybePop();
+        _exit();
       case _Stage.form when !_typedOnly:
         setState(() => _stage = _Stage.check);
       case _Stage.check when _at > 0:
         // Earlier tickets are already saved.
         _finish();
       default:
+        _readToken++;
         setState(() => _stage = _Stage.hand);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_bookingMissing) {
+      return TravelPage(
+        title: 'Booking not found',
+        lead: 'This booking may have been deleted.',
+        children: [TravelButton('Go to Travel', onTap: _exit)],
+      );
+    }
     final still = MediaQuery.disableAnimationsOf(context);
     return PopScope(
       canPop: _stage == _Stage.hand || widget.bookingId != null,
@@ -587,96 +833,268 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
 
   Widget _handOver(BuildContext context) {
     final p = context.travel;
-    final heading = widget.kind == BookingKind.stay
-        ? 'Add stay voucher'
-        : widget.kind == BookingKind.cab
-        ? 'Add cab booking'
-        : 'Import ticket';
+    final k = _pickedKind;
+    final heading = switch (k) {
+      BookingKind.train => 'Add train ticket',
+      BookingKind.flight => 'Add flight ticket',
+      BookingKind.bus => 'Add bus ticket',
+      BookingKind.metro => 'Add metro ticket',
+      BookingKind.cab => 'Add cab booking',
+      BookingKind.stay => 'Add hotel stay',
+      BookingKind.other => 'Add pass or ticket',
+      null => 'Add booking',
+    };
+    final subtitle = switch (k) {
+      BookingKind.train => 'IRCTC ERS PDF, screenshot, SMS or manual entry.',
+      BookingKind.flight => 'Boarding pass, airline PDF, SMS or manual entry.',
+      BookingKind.bus => 'RedBus, AbhiBus or operator ticket.',
+      BookingKind.metro =>
+        'DMRC, Namma Metro, Mumbai, Hyderabad QR PDF or screenshot.',
+      BookingKind.cab => 'Airport, station or city ride receipt.',
+      BookingKind.stay => 'Hotel voucher PDF, screenshot or just the name.',
+      BookingKind.other => 'Entry QR, event pass or travel document.',
+      null => 'Choose a category so your trip stays clearly organized.',
+    };
+    final uploadLabel = switch (k) {
+      BookingKind.train => 'Upload train ticket PDF',
+      BookingKind.flight => 'Upload flight ticket PDF',
+      BookingKind.bus => 'Upload bus ticket PDF',
+      BookingKind.metro => 'Upload metro QR / ticket',
+      BookingKind.cab => 'Upload cab receipt PDF',
+      BookingKind.stay => 'Upload hotel voucher PDF',
+      BookingKind.other => 'Upload pass PDF or image',
+      null => 'Upload PDF or screenshot',
+    };
+
+    Widget kindTile(BookingKind kind, IconData icon, String label) {
+      final on = k == kind;
+      return Expanded(
+        child: InkWell(
+          key: ValueKey('add_kind_${kind.name}'),
+          borderRadius: BorderRadius.circular(11),
+          onTap: () {
+            AscentHaptics.selectionClick();
+            setState(() => _pickedKind = kind);
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            decoration: BoxDecoration(
+              color: on ? p.leafTint : p.card,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(
+                color: on ? p.leaf : p.line,
+                width: on ? 1.4 : 1,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 19, color: on ? p.leafInk : p.soft),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: on ? p.leafInk : p.ink,
+                    fontSize: 12,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget altBtn(Key key, IconData icon, String label, VoidCallback onTap) =>
+        Expanded(
+          child: InkWell(
+            key: key,
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              AscentHaptics.lightImpact();
+              onTap();
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+              decoration: BoxDecoration(
+                color: p.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.line),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 18, color: p.leafInk),
+                  const SizedBox(height: 4),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: p.ink,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
     return TravelPage(
       onBack: _back,
       title: heading,
-      lead: 'Stays private on your phone — never sent to any server.',
+      lead: subtitle,
       children: [
-        // Primary upfront action — clean, categorized, zero old photo overlay
+        // Step 1: Clear category classification (Travel vs Stay & more)
+        Text(
+          'TRAVEL',
+          style: AscentTextStyles.eyebrow.copyWith(
+            color: p.soft,
+            fontSize: 10.5,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            kindTile(BookingKind.train, AppIcons.train, 'Train'),
+            const SizedBox(width: 8),
+            kindTile(BookingKind.flight, AppIcons.flight, 'Flight'),
+            const SizedBox(width: 8),
+            kindTile(BookingKind.bus, AppIcons.bus, 'Bus'),
+            const SizedBox(width: 8),
+            kindTile(BookingKind.cab, AppIcons.taxi, 'Cab'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'STAY & MORE',
+          style: AscentTextStyles.eyebrow.copyWith(
+            color: p.soft,
+            fontSize: 10.5,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            kindTile(BookingKind.stay, AppIcons.hotel, 'Hotel'),
+            const SizedBox(width: 8),
+            kindTile(BookingKind.other, AppIcons.ticket, 'Pass'),
+            const Spacer(flex: 2),
+          ],
+        ),
+        const SizedBox(height: 18),
+        // Step 2: ONE clear primary upload card
         InkWell(
           key: const ValueKey('ticket_pick'),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(14),
           onTap: _pick,
           child: Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
-              color: p.leaf.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: p.leaf, width: 1.25),
+              color: p.leaf,
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               children: [
-                const TravelIcon(AppIcons.filePdf, tone: TravelTone.leaf),
-                const SizedBox(width: 14),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: TravelPalette.onLeaf.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    AppIcons.filePdf,
+                    size: 20,
+                    color: TravelPalette.onLeaf,
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Upload PDF or screenshot',
-                        style: travelStrong(context).copyWith(
-                          color: p.ink,
-                          fontSize: 16,
+                        uploadLabel,
+                        style: AscentTextStyles.cardTitle.copyWith(
+                          color: TravelPalette.onLeaf,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 2),
                       Text(
-                        'PDF, JPG or PNG · max 12 MB · stays offline',
-                        style: AscentTextStyles.meta.copyWith(color: p.soft),
+                        'PDF, JPG or PNG · max 12 MB · offline only',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: TravelPalette.onLeaf.withValues(alpha: 0.82),
+                          fontSize: 11.8,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Icon(AppIcons.chevronRight, color: p.leafInk, size: 20),
+                const Icon(
+                  AppIcons.chevronRight,
+                  color: TravelPalette.onLeaf,
+                  size: 20,
+                ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 20),
-        Text(
-          'OTHER WAYS',
-          style: AscentTextStyles.eyebrow.copyWith(color: p.soft),
+        const SizedBox(height: 12),
+        // Step 3: Compact 3-way secondary strip (replaces 3 redundant big rows)
+        Row(
+          children: [
+            altBtn(
+              const ValueKey('ticket_camera'),
+              AppIcons.cameraAlt,
+              'Camera',
+              _photo,
+            ),
+            const SizedBox(width: 8),
+            altBtn(
+              const ValueKey('ticket_paste'),
+              AppIcons.chatText,
+              'Paste SMS',
+              _paste,
+            ),
+            const SizedBox(width: 8),
+            altBtn(
+              const ValueKey('ticket_type'),
+              AppIcons.edit,
+              'Enter manual',
+              () => _type(_pickedKind),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        TravelRow(
-          key: const ValueKey('ticket_paste'),
-          leading: const TravelIcon(AppIcons.chatText, tone: TravelTone.honey),
-          title: 'Paste SMS or PNR text',
-          sub: 'Copy a booking message and auto-fill details',
-          end: const TravelArrow(),
-          onTap: _paste,
-        ),
-        const SizedBox(height: 8),
-        TravelRow(
-          key: const ValueKey('ticket_camera'),
-          leading: const TravelIcon(AppIcons.cameraAlt, tone: TravelTone.sky),
-          title: 'Take a photo',
-          sub: 'Snap a printed ticket or boarding pass',
-          end: const TravelArrow(),
-          onTap: _photo,
-        ),
-        const SizedBox(height: 8),
-        TravelRow(
-          key: const ValueKey('ticket_type'),
-          leading: const TravelIcon(AppIcons.edit, tone: TravelTone.leaf),
-          title: 'Enter manually',
-          sub: 'Type route, dates, PNR or hotel details',
-          end: const TravelArrow(),
-          onTap: _type,
-        ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         Text(
           'AUTOMATION',
-          style: AscentTextStyles.eyebrow.copyWith(color: p.soft),
+          style: AscentTextStyles.eyebrow.copyWith(
+            color: p.soft,
+            fontSize: 10.5,
+            letterSpacing: 0.8,
+          ),
         ),
-        const SizedBox(height: 8),
-        const _SmsSwitch(),
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: p.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: p.line),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: const _SmsSwitch(),
+        ),
       ],
     );
   }
@@ -722,10 +1140,9 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
                     ? 'Keep file & fill'
                     : 'Type it',
                 key: const ValueKey('ticket_type_instead'),
-                onTap: () => _type(
-                  widget.kind,
-                  [for (final i in _items) ?i.file],
-                ),
+                onTap: () => _type(_pickedKind ?? widget.kind, [
+                  for (final i in _items) ?i.file,
+                ]),
               ),
             ]),
       children: [
@@ -999,21 +1416,159 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
           end: const TravelArrow(),
           onTap: () => _chooseTrip(trips),
         ),
-      if ((d.price ?? 0) > 0 && !billed)
-        TravelRow(
-          key: const ValueKey('ticket_bill'),
-          leading: const TravelIcon(
-            AppIcons.receiptLong,
-            tone: TravelTone.leaf,
-          ),
-          title: 'Add ${rupees(d.price)} to trip spending?',
-          sub: _bill
-              ? (many ? 'Will split between everyone' : 'Will log as paid by you')
-              : 'Off by default · wait until the trip starts or tap to add now',
-          end: TravelTick(_bill),
-          line: !(many && _bill),
-          onTap: () => setState(() => _bill = !_bill),
-        ),
+      if ((d.price ?? 0) > 0 && !billed) ...[
+        () {
+          final total = d.price!;
+          final passengers = d.seats.length >= 2 ? d.seats.length : 1;
+          final autoShare = passengers >= 2 ? total / passengers : total;
+          final chosenShare = switch (_shareChoice) {
+            'full' => total,
+            'half' => total / 2,
+            'none' => 0.0,
+            'custom' => (_customShare ?? autoShare).clamp(0.0, total),
+            _ => autoShare,
+          };
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TravelRow(
+                key: const ValueKey('ticket_bill'),
+                leading: const TravelIcon(
+                  AppIcons.receiptLong,
+                  tone: TravelTone.leaf,
+                ),
+                title: 'Add ${rupees(total)} to trip spending?',
+                sub: !_bill
+                    ? 'Off by default · tap to log your share in Money'
+                    : _shareChoice == 'none'
+                    ? 'Not added to your personal Money spending'
+                    : (chosenShare - total).abs() > 0.5
+                    ? 'Your share in Money: ${rupees(chosenShare)} (of ${rupees(total)})'
+                    : 'Your share in Money: ${rupees(total)} (full ticket)',
+                end: TravelTick(_bill),
+                line: !_bill,
+                onTap: () => setState(() => _bill = !_bill),
+              ),
+              if (_bill)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(54, 4, 4, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        passengers >= 2
+                            ? 'Found $passengers passengers — how much is yours?'
+                            : 'How much of ${rupees(total)} is your share?',
+                        style: travelSmall(context),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          TravelChip(
+                            'Full · ${rupees(total)}',
+                            on:
+                                _shareChoice == 'full' ||
+                                (_shareChoice == 'auto' && passengers < 2),
+                            onTap: () => setState(() => _shareChoice = 'full'),
+                          ),
+                          TravelChip(
+                            passengers > 2
+                                ? '1/$passengers · ${rupees(total / passengers)}'
+                                : 'Half · ${rupees(total / 2)}',
+                            on:
+                                _shareChoice == 'half' ||
+                                (_shareChoice == 'auto' && passengers >= 2),
+                            onTap: () => setState(() {
+                              _shareChoice = passengers > 2 ? 'auto' : 'half';
+                            }),
+                          ),
+                          TravelChip(
+                            _shareChoice == 'custom' && _customShare != null
+                                ? 'Custom · ${rupees(_customShare)}'
+                                : 'Custom',
+                            on: _shareChoice == 'custom',
+                            onTap: () async {
+                              final c = TextEditingController(
+                                text: chosenShare.toStringAsFixed(0),
+                              );
+                              final val = await showAscentSheet<double>(
+                                context: context,
+                                builder: (sheet) => Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    16,
+                                    20,
+                                    20,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        'Your share in Money',
+                                        style: travelTitle(sheet),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Total ticket fare is ${rupees(total)}. Enter only what you actually paid for yourself.',
+                                        style: travelSmall(sheet),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      TextField(
+                                        controller: c,
+                                        autofocus: true,
+                                        keyboardType:
+                                            const TextInputType.numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                        decoration: const InputDecoration(
+                                          prefixText: '₹ ',
+                                          hintText: 'e.g. 10000',
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      TravelButton(
+                                        'Use this amount',
+                                        onTap: () {
+                                          final parsed = double.tryParse(
+                                            c.text.replaceAll(
+                                              RegExp(r'[^\d.]'),
+                                              '',
+                                            ),
+                                          );
+                                          Navigator.of(sheet).pop(parsed);
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                              c.dispose();
+                              if (val != null && mounted) {
+                                setState(() {
+                                  _shareChoice = 'custom';
+                                  _customShare = val.clamp(0.0, total);
+                                });
+                              }
+                            },
+                          ),
+                          TravelChip(
+                            'Not mine · ₹0',
+                            on: _shareChoice == 'none',
+                            onTap: () => setState(() => _shareChoice = 'none'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        }(),
+      ],
       if ((d.price ?? 0) > 0 && many && _bill && !billed)
         Padding(
           padding: const EdgeInsets.only(left: 54, bottom: 10),
@@ -1223,12 +1778,31 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
             editing ? 'Save changes' : 'Save booking',
             key: const ValueKey('form_save'),
             busy: _saving,
-            onTap: d.missing.isEmpty ? _save : null,
+            onTap:
+                d.missing.isEmpty &&
+                    d.priceOr == null &&
+                    (editing || _who.isEmpty || _me != null)
+                ? _save
+                : null,
           ),
           if (d.missing.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
               'Still needed: ${d.missing.join(' and ')}',
+              textAlign: TextAlign.center,
+              style: travelSmall(context),
+            ),
+          ] else if (d.priceOr != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Tap Edit details above to confirm the total fare.',
+              textAlign: TextAlign.center,
+              style: travelSmall(context),
+            ),
+          ] else if (!editing && _who.isNotEmpty && _me == null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Go back to check view and pick which traveller is you.',
               textAlign: TextAlign.center,
               style: travelSmall(context),
             ),
@@ -1425,24 +1999,23 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
             (x, v) => x.copyWith(ref: () => v?.toUpperCase()),
           ),
         ),
-        if (!editing)
-          field(
+        field(
+          'price',
+          'Paid',
+          d.price == null ? null : rupees(d.price),
+          () => text(
             'price',
-            'Paid',
-            d.price == null ? null : rupees(d.price),
-            () => text(
-              'price',
-              'How much?',
-              d.price?.toStringAsFixed(0),
-              (x, v) => x.copyWith(
-                priceOr: () => null,
-                price: () => v == null
-                    ? null
-                    : double.tryParse(v.replaceAll(RegExp(r'[^\d.]'), '')),
-              ),
-              keys: const TextInputType.numberWithOptions(decimal: true),
+            'How much?',
+            d.price?.toStringAsFixed(0),
+            (x, v) => x.copyWith(
+              priceOr: () => null,
+              price: () => v == null
+                  ? null
+                  : double.tryParse(v.replaceAll(RegExp(r'[^\d.]'), '')),
             ),
+            keys: const TextInputType.numberWithOptions(decimal: true),
           ),
+        ),
         field(
           'status',
           'Status',
@@ -1638,23 +2211,32 @@ class TicketCard extends StatelessWidget {
             ? CrossAxisAlignment.end
             : CrossAxisAlignment.start,
         children: [
+          if (moves && place != null) ...[
+            Text(
+              place,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: right ? TextAlign.end : TextAlign.start,
+              style: travelHead(context, size: 19),
+            ),
+            const SizedBox(height: 3),
+          ],
           Text(
             at == null
                 ? '–'
                 : timed
                 ? bookingTime(at, d.kind)
-                : DateFormat('d MMM').format(at),
-            style: travelHead(context, size: 24),
+                : DateFormat('d MMM yyyy').format(at),
+            style: travelHead(context, size: moves && place != null ? 18 : 24),
           ),
           const SizedBox(height: 2),
           Text(
             [
-              if (moves && place != null) place,
               if (!moves) right ? 'Check out' : 'Check in',
               if (at != null && timed) bookingDay(at),
             ].join('\n'),
             textAlign: right ? TextAlign.end : TextAlign.start,
-            style: travelSmall(context),
+            style: travelSmall(context).copyWith(fontSize: 13),
           ),
         ],
       ),
@@ -1696,21 +2278,21 @@ class TicketCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: p.honey,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            color: p.leaf,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             child: Row(
               children: [
                 Icon(
                   bookingIcon(d.kind),
                   size: 21,
-                  color: TravelPalette.onHoney,
+                  color: TravelPalette.onLeaf,
                 ),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
                     head.isEmpty ? d.kind.label : head,
                     style: AscentTextStyles.label.copyWith(
-                      color: TravelPalette.onHoney,
+                      color: TravelPalette.onLeaf,
                       fontSize: 16,
                     ),
                   ),
@@ -1723,7 +2305,7 @@ class TicketCard extends StatelessWidget {
                     BookingStatus.cancelled => 'Cancelled',
                   },
                   style: AscentTextStyles.button.copyWith(
-                    color: TravelPalette.onHoney,
+                    color: TravelPalette.onLeaf,
                   ),
                 ),
               ],

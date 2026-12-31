@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
-import '../../../app/app_navigation.dart';
 import '../../../app/theme/travel_palette.dart';
 import '../../../core/actions/open_apps.dart';
 import '../../../core/providers/settings_provider.dart';
@@ -20,11 +19,11 @@ import '../../../core/travel/travel_story.dart';
 import '../../../core/travel/trip_money.dart';
 import '../../../core/travel/trip_share.dart';
 import '../../../core/utils/qr_code.dart';
+import '../../../core/validation/input_validators.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../booking/travel_look.dart';
-import '../journey/trip_done.dart';
 import '../travel_ui.dart';
 import '../trip_builder.dart';
 
@@ -75,7 +74,7 @@ class SettleScreen extends ConsumerWidget {
               TravelButton(
                 'Done',
                 key: const ValueKey('settle_done'),
-                onTap: () => openTripDone(context, t.id, TripDone.settled),
+                onTap: () => Navigator.of(context).maybePop(),
               ),
               const SizedBox(height: 8),
             ],
@@ -85,7 +84,9 @@ class SettleScreen extends ConsumerWidget {
               look: todo.isEmpty
                   ? TravelButtonLook.honey
                   : TravelButtonLook.leaf,
-              onTap: () => context.open('/travel/plan/bills?id=${t.id}'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => BillsScreen(id: t.id)),
+              ),
             ),
             if (todo.isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -157,8 +158,10 @@ class SettleScreen extends ConsumerWidget {
                           key: ValueKey('settle_pay_${s.to}'),
                           icon: AppIcons.payments,
                           on: true,
-                          onTap: () => context.open(
-                            '/travel/plan/pay?id=${t.id}&to=${s.to}',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => PayScreen(id: t.id, to: s.to),
+                            ),
                           ),
                         )
                       else
@@ -169,8 +172,11 @@ class SettleScreen extends ConsumerWidget {
                           key: ValueKey('settle_ask_${s.from}'),
                           icon: AppIcons.share,
                           on: true,
-                          onTap: () => context.open(
-                            '/travel/plan/bills?id=${t.id}&who=${s.from}',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  BillsScreen(id: t.id, who: s.from),
+                            ),
                           ),
                         ),
                       TravelChip(
@@ -285,7 +291,7 @@ class _PayScreenState extends ConsumerState<PayScreen> {
               final travel = ref.read(travelServiceProvider);
               final row = await travel.markPaid(t.id, s);
               if (!context.mounted) return;
-              Navigator.of(context).pop();
+              Navigator.of(context).maybePop();
               AscentSnackBar.undo(
                 context,
                 message: 'You paid $name ${inr(s.amount)}',
@@ -298,7 +304,7 @@ class _PayScreenState extends ConsumerState<PayScreen> {
             key: const ValueKey('pay_open'),
             look: _went ? TravelButtonLook.honey : TravelButtonLook.leaf,
             onTap: () async {
-              if (!await _keep()) return;
+              if (!await _keep() || !context.mounted) return;
               final ok = await ref
                   .read(openAppsProvider)
                   .view(
@@ -509,9 +515,10 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                       format: ui.ImageByteFormat.png,
                     );
                     im.dispose();
+                    if (d == null) return null;
                     return _save(
                       'bill-${who.id}-${DateTime.now().millisecondsSinceEpoch}.png',
-                      d!.buffer.asUint8List(),
+                      d.buffer.asUint8List(),
                     );
                   }),
                 ),
@@ -626,12 +633,12 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
 
   Future<void> _keepUpi() async {
     final v = _upi.text.trim();
-    if (v.isNotEmpty && !upiShape.hasMatch(v)) {
-      AscentSnackBar.error(
-        context,
-        message: 'A UPI ID looks like arun@okaxis.',
-      );
-      return;
+    if (v.isNotEmpty) {
+      final err = validateUpiId(v);
+      if (err != null) {
+        AscentSnackBar.error(context, message: err);
+        return;
+      }
     }
     await ref.read(sharedPreferencesProvider).setString(_myUpiKey, v);
     if (mounted) setState(() => _askUpi = false);

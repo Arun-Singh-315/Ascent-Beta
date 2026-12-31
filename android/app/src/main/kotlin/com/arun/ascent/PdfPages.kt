@@ -9,6 +9,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.annotation.RequiresApi
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -28,6 +32,36 @@ object PdfPages {
 
     private const val MAX_PAGES = 8
     private const val WIDTH = 1800
+
+    /// Extracts exact vector text from a digital PDF in visual row order
+    /// (`sortByPosition = true`), avoiding slow/error-prone OCR on e-tickets.
+    fun extractText(c: Context, path: String, password: String?): String {
+        PDFBoxResourceLoader.init(c.applicationContext)
+        val (fd, tempSrc) = openSeekable(c, path)
+        var doc: PDDocument? = null
+        try {
+            val file = tempSrc ?: File(path)
+            doc = try {
+                if (!password.isNullOrEmpty()) {
+                    PDDocument.load(file, password)
+                } else {
+                    PDDocument.load(file)
+                }
+            } catch (_: InvalidPasswordException) {
+                throw Locked(canAsk = true)
+            }
+            val stripper = PDFTextStripper().apply {
+                sortByPosition = true
+                startPage = 1
+                endPage = minOf(doc.numberOfPages, MAX_PAGES)
+            }
+            return stripper.getText(doc)?.trim() ?: ""
+        } finally {
+            try { doc?.close() } catch (_: Throwable) {}
+            try { fd.close() } catch (_: Throwable) {}
+            tempSrc?.delete()
+        }
+    }
 
     private fun openSeekable(c: Context, path: String): Pair<ParcelFileDescriptor, File?> {
         if (path.startsWith("content://") || path.startsWith("file://")) {

@@ -81,6 +81,9 @@ dependencies {
     // Health Connect (steps, sleep, water); used only when turned on.
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    // Exact native PDF text extraction for digital ticket PDFs (IRCTC, MMT, IndiGo, RedBus).
+    // Falls back to ML Kit OCR only when a PDF is a scanned image.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 }
 
 flutter {

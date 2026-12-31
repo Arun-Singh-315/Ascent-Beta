@@ -61,8 +61,12 @@ void main() {
       ),
     );
     await settle(t);
-    await t.tap(key('medicine_view_medicines'));
+    await t.tap(key('medicine_view_plans'));
     await settle(t);
+    if (key('care_plans_mode_all').evaluate().isNotEmpty) {
+      await t.tap(key('care_plans_mode_all'));
+      await settle(t);
+    }
     return db;
   }
 
@@ -118,8 +122,11 @@ void main() {
   });
 
   testWidgets('one sentence, one action, filters for a long list', (t) async {
+    final now = DateTime.now();
+    final dueSlot =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     final db = await open(t, (s) async {
-      await add(s, 'Iron', stock: 2);
+      await add(s, 'Iron', stock: 2, times: [dueSlot]);
       await add(s, 'Vitamin D3', every: 7, ago: 1);
       await add(s, 'Old one', days: 3, ago: 40);
       for (final n in ['Zinc', 'B12', 'Calcium']) {
@@ -225,7 +232,10 @@ void main() {
         width: 320,
       );
       expect(t.takeException(), isNull);
-      if (n > 0) expect(find.text('Your medicines · $n'), findsOneWidget);
+      if (n > 0) {
+        expect(find.text('Your medicines'), findsOneWidget);
+        expect(find.text('$n'), findsWidgets);
+      }
       final rows = find.byWidgetPredicate(
         (w) => '${w.key}'.contains('medicine_row_'),
       );

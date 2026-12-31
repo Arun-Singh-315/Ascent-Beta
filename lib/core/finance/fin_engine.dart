@@ -464,14 +464,17 @@ class FinEngine {
     if (kind.reducesSpending) related = matcher.originalFor(e, nearby);
 
     // A refund gives back to the category it came from.
+    final rule = await _merchantRule(key);
     final category = related != null
         ? (await (db.select(
                     db.financeTransactionTable,
                   )..where((r) => r.id.equals(related!))).getSingleOrNull())
                   ?.category ??
               FinCategory.refunds
-        : await _categoryFor(kind, p.merchantRaw, key);
-    final title = p.merchantRaw != null
+        : await _categoryFor(kind, p.merchantRaw, key, rule: rule);
+    final title = (rule != null && rule.userSet && rule.name.trim().isNotEmpty)
+        ? rule.name.trim()
+        : p.merchantRaw != null
         ? merchantName(p.merchantRaw!)
         : _titleFor(kind, p.bank);
     final now = _clock();
@@ -662,7 +665,28 @@ class FinEngine {
         ),
       );
 
-  Future<String> _categoryFor(FinKind kind, String? raw, String? key) async {
+  Future<FinMerchant?> _merchantRule(String? key) async {
+    if (key == null || key.isEmpty) return null;
+    return (db.select(
+      db.finMerchantTable,
+    )..where((m) => m.key.equals(key))).getSingleOrNull();
+  }
+
+  Future<String> _categoryFor(
+    FinKind kind,
+    String? raw,
+    String? key, {
+    FinMerchant? rule,
+  }) async {
+    final mine = rule ?? await _merchantRule(key);
+    // User-saved rules win even for income (e.g. Salary, Rent, Family).
+    if (mine != null && mine.userSet && mine.category.trim().isNotEmpty) {
+      if (kind == FinKind.purchase ||
+          kind == FinKind.failed ||
+          kind == FinKind.income) {
+        return mine.category;
+      }
+    }
     switch (kind) {
       case FinKind.income:
         return FinCategory.income;
@@ -677,12 +701,7 @@ class FinEngine {
       case FinKind.purchase || FinKind.failed:
         break;
     }
-    if (key != null) {
-      final mine = await (db.select(
-        db.finMerchantTable,
-      )..where((m) => m.key.equals(key))).getSingleOrNull();
-      if (mine != null) return mine.category;
-    }
+    if (mine != null) return mine.category;
     if (raw == null) return FinCategory.other;
     return merchantCategory(raw) ??
         (looksLikePerson(raw) ? FinCategory.people : FinCategory.other);
@@ -844,6 +863,126 @@ class FinEngine {
     }
     await _audit('transaction', txnId, 'category', category);
   });
+
+  /// Remembers a custom display **name** and/or **category** for a person or
+  /// shop (debits AND credits). When [applyPast] is true, updates all existing
+  /// payments sharing the same `merchantKey` immediately.
+  Future<void> rememberMerchant(
+    int txnId, {
+    String? name,
+    String? category,
+    bool applyPast = true,
+  }) => db.transaction(() async {
+    final t = db.financeTransactionTable;
+    final row = await (db.select(
+      t,
+    )..where((r) => r.id.equals(txnId))).getSingle();
+    final cleanName = (name?.trim().isNotEmpty == true)
+        ? name!.trim()
+        : row.title;
+    final cleanCat = (category?.trim().isNotEmpty == true)
+        ? category!.trim()
+        : row.category;
+    final key = row.merchantKey ?? merchantKey(row.title);
+    final now = _clock();
+
+    await (db.update(t)..where((r) => r.id.equals(txnId))).write(
+      FinanceTransactionTableCompanion(
+        title: Value(cleanName),
+        category: Value(cleanCat),
+        merchantKey: Value(key),
+        userEdited: const Value(true),
+        updatedAt: Value(now),
+      ),
+    );
+    if (applyPast && key.isNotEmpty) {
+      await (db.update(t)..where((r) => r.merchantKey.equals(key))).write(
+        FinanceTransactionTableCompanion(
+          title: Value(cleanName),
+          category: Value(cleanCat),
+          userEdited: const Value(true),
+          updatedAt: Value(now),
+        ),
+      );
+    }
+    if (key.isNotEmpty) {
+      await db
+          .into(db.finMerchantTable)
+          .insertOnConflictUpdate(
+            FinMerchantTableCompanion.insert(
+              key: key,
+              name: cleanName,
+              category: cleanCat,
+              userSet: const Value(true),
+              updatedAt: now,
+            ),
+          );
+    }
+    await _audit('merchant', txnId, 'remember', '$cleanName -> $cleanCat');
+  });
+
+  /// Watches all user-saved merchant/person memory rules.
+  Stream<List<FinMerchant>> watchUserMerchants() =>
+      (db.select(db.finMerchantTable)
+            ..where((m) => m.userSet.equals(true))
+            ..orderBy([(m) => OrderingTerm.asc(m.name)]))
+          .watch();
+
+  /// Updates a saved rule directly (and optionally past matching payments).
+  Future<void> saveMerchantRule({
+    required String key,
+    required String name,
+    required String category,
+    bool applyPast = true,
+  }) => db.transaction(() async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return;
+    final now = _clock();
+    await db
+        .into(db.finMerchantTable)
+        .insertOnConflictUpdate(
+          FinMerchantTableCompanion.insert(
+            key: key,
+            name: cleanName,
+            category: category,
+            userSet: const Value(true),
+            updatedAt: now,
+          ),
+        );
+    if (applyPast) {
+      await (db.update(
+        db.financeTransactionTable,
+      )..where((r) => r.merchantKey.equals(key))).write(
+        FinanceTransactionTableCompanion(
+          title: Value(cleanName),
+          category: Value(category),
+          updatedAt: Value(now),
+        ),
+      );
+    }
+  });
+
+  /// Deletes a saved rule (returns an Undo closure restoring it).
+  Future<Future<void> Function()> deleteMerchantRuleWithUndo(String key) async {
+    final prev = await _merchantRule(key);
+    await (db.delete(
+      db.finMerchantTable,
+    )..where((m) => m.key.equals(key))).go();
+    return () async {
+      if (prev == null) return;
+      await db
+          .into(db.finMerchantTable)
+          .insertOnConflictUpdate(
+            FinMerchantTableCompanion.insert(
+              key: prev.key,
+              name: prev.name,
+              category: prev.category,
+              userSet: Value(prev.userSet),
+              updatedAt: _clock(),
+            ),
+          );
+    };
+  }
 
   /// Takes a category given by [setCategory] back: these have none again, and
   /// their shop is forgotten.

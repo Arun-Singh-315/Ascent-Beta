@@ -592,7 +592,7 @@ String formatActivitySubtitleText(TodayActivityItem act) {
 
   if (act.sourceType == 'medicine' || act.categoryTag == 'Medicine') {
     final at = act.plannedDate;
-    return 'Medicine${at == null ? '' : ' · ${DateFormat.jm().format(at)}'}$createdStr';
+    return 'Care Plan${at == null ? '' : ' · ${DateFormat.jm().format(at)}'}$createdStr';
   }
   if (act.sourceType == 'study' || act.categoryTag == 'Study') {
     final at = act.plannedDate;

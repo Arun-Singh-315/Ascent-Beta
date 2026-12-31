@@ -68,7 +68,7 @@ List<String> composeBriefing({
           )
           .take(2)) {
     lines.add(switch (n.kind) {
-      NeedsYouKind.missedDose => 'Medicine: ${n.title} is due.',
+      NeedsYouKind.missedDose => 'Care Plan: ${n.title} is due.',
       NeedsYouKind.overdueReminder => 'Reminder: ${n.title}.',
       NeedsYouKind.promiseWaiting => 'Your promise, ${n.title}, is waiting.',
       _ => '${n.title}.',
@@ -89,7 +89,7 @@ List<String> composeBriefing({
   }
   if (v.dosesTotal > 0 && v.dosesTaken < v.dosesTotal) {
     lines.add(
-      'Medicine: ${v.dosesTaken} of ${plural(v.dosesTotal, 'dose')} taken.',
+      'Care Plan: ${v.dosesTaken} of ${plural(v.dosesTotal, 'dose')} taken.',
     );
   }
   if (v.focusMinutes > 0) {

@@ -1,7 +1,7 @@
 import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/travel_service.dart';
-import '../journey/trip_journey.dart' show tripsInPlay;
+import '../../../core/travel/trip_checklist_engine.dart' show tripsInPlayCore;
 import 'booking_words.dart';
 
 const _asks = {
@@ -49,7 +49,7 @@ TripView? tripAsked(String said, List<TripView> trips, DateTime now) {
   )) {
     return null;
   }
-  final words = _places(said), open = tripsInPlay(trips, now);
+  final words = _places(said), open = tripsInPlayCore(trips, now);
   return open.where((t) => _names(t.trip.name, words)).firstOrNull ??
       open.firstOrNull;
 }

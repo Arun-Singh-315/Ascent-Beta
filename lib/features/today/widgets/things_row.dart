@@ -49,7 +49,7 @@ class ThingsRow extends ConsumerWidget {
       if (done) 'Completed',
       if (running) 'Running',
       if (paused) 'Paused',
-      if (item.sourceType == 'medicine') 'Medicine',
+      if (item.sourceType == 'medicine') 'Care Plan',
       if (at != null && showTime) _time.format(at).toLowerCase(),
       if ((item.targetMinutes ?? 0) > 0) '${item.targetMinutes} min',
     ].join(' · ');

@@ -51,7 +51,9 @@ List<CheckIdea> checkIdeas(TripPlan p, {int medicines = 0}) {
       rides.any(
         (b) =>
             b.row.endAt != null &&
-            b.row.endAt!.day != b.row.startAt.day &&
+            (b.row.endAt!.year != b.row.startAt.year ||
+                b.row.endAt!.month != b.row.startAt.month ||
+                b.row.endAt!.day != b.row.startAt.day) &&
             b.kind != BookingKind.flight,
       ) ||
       rides.isEmpty && overnight(p.way, p.facts);
@@ -153,7 +155,7 @@ List<CheckIdea> checkIdeas(TripPlan p, {int medicines = 0}) {
       add(
         CheckPhase.leaving,
         'checkout',
-        end == null || end.hour == 0
+        end == null || !(stay?.row.endTimed ?? false)
             ? 'Pay and check out'
             : 'Pay and check out by ${_clock(end)}',
       );
@@ -198,7 +200,7 @@ List<({String key, String title, DateTime at})> remindIdeas(
       ),
     if (p.dayCount > 2)
       (key: 'milk', title: 'Stop milk and the paper', at: on(p.start, -1, 9)),
-    if (p.trip.people.length > 1)
+    if (p.trip.people.length > 1 && p.days.isNotEmpty)
       (
         key: 'even',
         title: 'Settle up with everyone',
@@ -272,12 +274,31 @@ BookingView? roomOf(List<BookingView> bookings) => bookings
   DateTime start,
   int days,
 ) {
-  final rides = bookings.where((b) => b.kind.moves && !b.cancelled);
-  final middle = start.add(Duration(hours: days * 12));
-  return (
-    there: rides.where((b) => b.row.startAt.isBefore(middle)).firstOrNull,
-    back: rides.where((b) => !b.row.startAt.isBefore(middle)).firstOrNull,
-  );
+  final rides = bookings.where((b) => b.kind.moves && !b.cancelled).toList()
+    ..sort((a, b) => a.row.startAt.compareTo(b.row.startAt));
+  if (rides.isEmpty) return (there: null, back: null);
+  final safeDays = days < 1 ? 1 : days;
+  final middle = DateTime.utc(
+    start.year,
+    start.month,
+    start.day,
+  ).add(Duration(hours: safeDays * 12));
+  bool isBeforeMid(BookingView b) => DateTime.utc(
+    b.row.startAt.year,
+    b.row.startAt.month,
+    b.row.startAt.day,
+    b.row.startAt.hour,
+    b.row.startAt.minute,
+  ).isBefore(middle);
+  if (rides.length >= 2) {
+    final there = rides.first;
+    final back = rides.last;
+    return (there: there, back: back);
+  }
+  final only = rides.single;
+  return isBeforeMid(only)
+      ? (there: only, back: null)
+      : (there: null, back: only);
 }
 
 typedef LeaveBy = ({

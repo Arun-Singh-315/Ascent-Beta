@@ -9,19 +9,23 @@ import '../../app/theme/glass_theme.dart';
 import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/features/feature_registry.dart';
+import '../../core/travel/booking_providers.dart';
+import '../../core/travel/booking_service.dart';
 import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
+import '../../core/travel/trip_checklist_engine.dart';
+import '../../core/travel/trip_itinerary.dart';
+import '../../core/travel/trip_resume.dart';
 import '../../core/utils/human_time.dart';
+import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_icon.dart';
 import '../../shared/widgets/ascent_small_button.dart';
+import '../home/v7/home_dark_glass.dart';
 import '../home/v7/home_region.dart';
 import 'bill_sheet.dart';
-import 'booking/bookings_screen.dart';
 import 'booking/ticket_found.dart';
-import 'journey/trip_at_hand.dart';
 import 'travel_ui.dart';
-import 'live/now_panel.dart';
 import 'visit_sheet.dart';
 
 /// Home's Travel section. On a trip it is the trip's own live view, the
@@ -40,10 +44,10 @@ class HomeTravelCard extends ConsumerWidget {
     if (!ref.watch(unlockedFeaturesProvider).contains(AscentFeature.travel)) {
       return const SizedBox.shrink();
     }
-    final t = context.tokens;
     final tint = travelTint(context);
     final live = ref.watch(liveTripProvider);
-    final ahead = live == null && ref.watch(tripAtHandProvider) != null;
+    final atHand = live == null ? ref.watch(tripAtHandProvider) : null;
+    final activeTrip = live ?? atHand;
     final prompts = ref.watch(visitPromptsProvider).value ?? const [];
     final now = DateTime.now();
     return HomeRegion(
@@ -59,34 +63,21 @@ class HomeTravelCard extends ConsumerWidget {
             tint: tint,
             trailing: AscentSmallButton.ghost(
               key: const ValueKey('home_travel_open'),
-              label: live == null ? 'All' : 'Trip',
-              semanticLabel: live == null ? 'Open Travel' : 'Open the trip',
-              onPressed: () => context.open(
-                live == null ? '/travel' : '/travel/trip?id=${live.id}',
-              ),
+              label: activeTrip == null ? 'All' : 'Open all',
+              semanticLabel: activeTrip == null
+                  ? 'Open Travel'
+                  : 'Open all trips',
+              onPressed: () => context.open('/travel'),
             ),
           ),
           const SizedBox(height: 12),
-          if (live != null) ...[
-            NowPanel(
-              key: const ValueKey('home_trip_now'),
-              trip: live,
-              offerFollow: false,
-            ),
-            const SizedBox(height: 14),
-            Divider(height: 1, thickness: 1, color: t.separator),
-            _Spend(
-              total: live.total,
-              people: live.people.length,
-              onAdd: () => showBillSheet(context, tripId: live.id),
-            ),
-          ] else if (ahead)
-            const TripAtHand()
+          if (live != null)
+            _ActiveTripHomeCard(trip: live, isLive: true)
+          else if (atHand != null)
+            _ActiveTripHomeCard(trip: atHand, isLive: false)
           else
             const _QuickTripStarter(),
           const TicketFoundCard(),
-          // On a trip the live view already shows the ticket.
-          if (live == null) const NextBookingCard(withinDays: 7),
           for (final p in prompts.take(2)) ...[
             const SizedBox(height: 12),
             _Prompt(key: ValueKey('prompt_${p.visit.id}'), prompt: p),
@@ -97,49 +88,423 @@ class HomeTravelCard extends ConsumerWidget {
   }
 }
 
-/// "₹1,450 spent on this trip · ₹725 each", with a quiet "Add a spend".
-class _Spend extends StatelessWidget {
-  const _Spend({
-    required this.total,
-    required this.people,
-    required this.onAdd,
+/// Big, active, real-time Travel card inside Home's body: shows exact dates &
+/// day count, honest 3-state badges (incl. `Hotel · Own stay` & `PDF missing`),
+/// live bill total + big `+ Add bill` action, and 1-tap `Tickets / Hotels /
+/// Docs / Plan next` navigation. Updates immediately whenever a ticket, hotel,
+/// doc, bill, or PDF is added or removed.
+class _ActiveTripHomeCard extends ConsumerWidget {
+  const _ActiveTripHomeCard({required this.trip, required this.isLive});
+  final TripView trip;
+  final bool isLive;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final bookings =
+        ref.watch(tripBookingsProvider(trip.id)).value ?? const <BookingView>[];
+    final itinerary = ref.watch(tripItineraryProvider(trip.id));
+    final pending = computeTripPendingSummary(
+      trip: trip,
+      it: itinerary,
+      bookings: bookings,
+      now: DateTime.now(),
+    );
+    final resume = resolveTripResume(
+      trip: trip,
+      bookings: bookings,
+      itinerary: itinerary,
+      isLive: isLive,
+    );
+    final dates = tripDates(trip.trip.startDay, trip.trip.endDay);
+    final days = trip.trip.startDay == null
+        ? 0
+        : (trip.trip.endDay == null
+              ? 1
+              : (calendarDays(trip.trip.startDay!, trip.trip.endDay!) + 1)
+                    .clamp(1, 366));
+    final people = trip.people.length;
+    final billCount = trip.expenses.where((e) => e.kind == 'expense').length;
+    final docCount = bookings
+        .where((b) => !b.cancelled && isDocBooking(b) && b.files.isNotEmpty)
+        .length;
+    final pdfCount = bookings
+        .where((b) => !b.cancelled && !isDocBooking(b) && b.files.isNotEmpty)
+        .length;
+    final hasMissingPdf = resume.missingPdfCount > 0;
+    final tintAlpha = dark ? 0.16 : 0.12;
+    final badgeColor = hasMissingPdf
+        ? t.danger
+        : resume.isComplete && !isLive
+        ? t.success
+        : t.action;
+    final badgeFill = hasMissingPdf
+        ? t.danger.withValues(alpha: tintAlpha)
+        : resume.isComplete && !isLive
+        ? t.success.withValues(alpha: tintAlpha)
+        : t.actionTint;
+    final badgeLabel = isLive
+        ? (hasMissingPdf ? 'PDF missing' : 'Live')
+        : hasMissingPdf
+        ? (resume.missingPdfCount == 1
+              ? '1 PDF missing'
+              : '${resume.missingPdfCount} PDFs missing')
+        : resume.isComplete
+        ? 'All set'
+        : 'Pending';
+
+    final bannerInk = hasMissingPdf
+        ? t.danger
+        : resume.isComplete
+        ? t.success
+        : t.action;
+    final bannerFill = hasMissingPdf
+        ? t.danger.withValues(alpha: tintAlpha)
+        : resume.isComplete
+        ? t.success.withValues(alpha: tintAlpha)
+        : t.actionTint;
+
+    return Column(
+      key: ValueKey(isLive ? 'home_trip_live_card' : 'trip_at_hand'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!isLive) ...[
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => context.open('/travel/trip?id=${trip.id}'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          trip.trip.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.cardTitle.copyWith(
+                            color: t.label,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          [
+                            if (dates != null && dates.isNotEmpty)
+                              days > 0
+                                  ? '$dates ($days ${days == 1 ? 'day' : 'days'})'
+                                  : dates
+                            else
+                              'Flexible dates',
+                            people <= 1 ? 'Just you' : '$people going',
+                            if (itinerary.isInternational) 'Intl',
+                          ].join(' · '),
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        if (itinerary.routeCities.length >= 2) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            itinerary.routeLine,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AscentTextStyles.meta.copyWith(
+                              color: t.label,
+                              fontSize: 12.4,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeFill,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      badgeLabel,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: badgeColor,
+                        fontSize: 11.4,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        // Honest 3-state badges (incl. `Hotel · Own stay` & `1 PDF missing`).
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final b in resume.badges)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: b.done
+                      ? t.success.withValues(alpha: tintAlpha)
+                      : b.label.contains('missing')
+                      ? t.danger.withValues(alpha: tintAlpha)
+                      : t.recessed.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: b.done
+                        ? t.success.withValues(alpha: 0.35)
+                        : b.label.contains('missing')
+                        ? t.danger.withValues(alpha: 0.40)
+                        : t.separator,
+                  ),
+                ),
+                child: Text(
+                  b.done
+                      ? '${b.label} ✓'
+                      : b.skipped
+                      ? '${b.label} · ${b.label == 'Hotel' ? 'Own stay' : 'Skipped'}'
+                      : b.label,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: b.done
+                        ? t.success
+                        : b.label.contains('missing')
+                        ? t.danger
+                        : t.labelSecondary,
+                    fontSize: 11.4,
+                    fontWeight: b.done || b.label.contains('missing')
+                        ? FontWeight.w600
+                        : FontWeight.w500,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        // Active "what happened / what's next" banner (reacts instantly to removed PDFs).
+        InkWell(
+          key: const ValueKey('home_travel_next_action'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => context.open(resume.route),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: bannerFill,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: bannerInk.withValues(alpha: 0.28)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  hasMissingPdf
+                      ? AppIcons.filePdf
+                      : resume.isComplete
+                      ? AppIcons.checkCircle
+                      : AppIcons.arrowForward,
+                  size: 18,
+                  color: bannerInk,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        hasMissingPdf
+                            ? resume.nextTitle
+                            : resume.isComplete
+                            ? 'Everything is saved & offline ready'
+                            : 'Next · ${resume.nextTitle}',
+                        style: AscentTextStyles.body.copyWith(
+                          color: bannerInk,
+                          fontSize: 13.4,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        hasMissingPdf
+                            ? 'Tap to re-attach so it opens offline'
+                            : resume.isComplete
+                            ? 'Tap to open summary or plan days'
+                            : '${resume.doneCount} of ${resume.totalCount} ready · tap to continue',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: bannerInk.withValues(alpha: 0.85),
+                          fontSize: 11.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  hasMissingPdf
+                      ? 'Attach ›'
+                      : resume.isComplete
+                      ? 'Open ›'
+                      : 'Go ›',
+                  style: AscentTextStyles.meta.copyWith(
+                    color: bannerInk,
+                    fontSize: 12.6,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Spend + Bills + PDFs row with Ascent's compact standard Add bill button.
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+          decoration: dark
+              ? homeDarkGlassWellDecoration(context, radius: 14)
+              : BoxDecoration(
+                  color: t.recessed.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: t.separator),
+                ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      trip.total > 0 ? rupees(trip.total) : 'No bills yet',
+                      key: const ValueKey('home_trip_spent'),
+                      style:
+                          AscentTextStyles.tabular(
+                            AscentTextStyles.cardTitle,
+                          ).copyWith(
+                            color: t.label,
+                            fontSize: 17.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      [
+                        '$billCount ${billCount == 1 ? 'bill' : 'bills'}',
+                        '$pdfCount ${pdfCount == 1 ? 'PDF' : 'PDFs'} offline',
+                        if (docCount > 0)
+                          '$docCount ${docCount == 1 ? 'doc' : 'docs'}',
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelSecondary,
+                        fontSize: 11.8,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              AscentSmallButton.filled(
+                key: const ValueKey('home_travel_bill'),
+                label: 'Add bill',
+                glyph: AscentGlyph.plus,
+                onPressed: () => showBillSheet(context, tripId: trip.id),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Consistent compact quick-nav bar matching Home's Calm Blue tokens.
+        Row(
+          children: [
+            _CardTileButton(
+              icon: AppIcons.ticket,
+              label: 'Bookings',
+              onTap: () => context.open('/travel/bookings?id=${trip.id}'),
+            ),
+            const SizedBox(width: 7),
+            _CardTileButton(
+              icon: AppIcons.description,
+              label: 'Docs',
+              onTap: () => context.open('/travel/docs?id=${trip.id}'),
+            ),
+            const SizedBox(width: 7),
+            _CardTileButton(
+              icon: AppIcons.checklist,
+              label: pending.beforeCount > 0
+                  ? 'List (${pending.beforeCount})'
+                  : 'Checklist',
+              onTap: () => context.open('/travel/checklist?id=${trip.id}'),
+            ),
+            const SizedBox(width: 7),
+            _CardTileButton(
+              icon: AppIcons.receiptLong,
+              label: 'Bills',
+              onTap: () => context.open('/travel/bills?id=${trip.id}'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _CardTileButton extends StatelessWidget {
+  const _CardTileButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
   });
-  final double total;
-  final int people;
-  final VoidCallback onAdd;
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final line = total <= 0
-        ? 'Nothing spent yet'
-        : [
-            '${rupees(total)} spent',
-            if (people > 1) '${rupees(total / people)} each',
-          ].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              line,
-              key: const ValueKey('home_trip_spent'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AscentTextStyles.meta.copyWith(
-                color: t.labelSecondary,
-                fontSize: 14,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: dark
+              ? homeDarkGlassWellDecoration(context, radius: 12)
+              : BoxDecoration(
+                  color: t.recessed.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: t.separator),
+                ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 17.5, color: t.action),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.meta.copyWith(
+                  color: t.label,
+                  fontSize: 11.6,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
+            ],
           ),
-          AscentSmallButton.ghost(
-            key: const ValueKey('home_travel_bill'),
-            label: 'Add a spend',
-            glyph: AscentGlyph.money,
-            onPressed: onAdd,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -159,10 +524,12 @@ class _Prompt extends ConsumerWidget {
         : 'Add photos from here?';
     return Container(
       padding: const EdgeInsets.all(AppSpace.s12),
-      decoration: BoxDecoration(
-        color: g.recessed,
-        borderRadius: BorderRadius.circular(18),
-      ),
+      decoration: g.isDark
+          ? homeDarkGlassWellDecoration(context, radius: 18)
+          : BoxDecoration(
+              color: g.recessed,
+              borderRadius: BorderRadius.circular(18),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -250,9 +617,7 @@ class _QuickTripStarterState extends State<_QuickTripStarter> {
     AscentHaptics.selectionClick();
     FocusScope.of(context).unfocus();
     context.open(
-      q.isEmpty
-          ? '/travel/v2/basics'
-          : '/travel/v2/basics?name=${Uri.encodeComponent(q)}',
+      q.isEmpty ? '/travel/new' : '/travel/new?city=${Uri.encodeComponent(q)}',
     );
   }
 

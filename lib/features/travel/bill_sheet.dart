@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/theme/surface_tokens.dart';
 import '../../app/theme/travel_palette.dart';
 import '../../core/database/app_database.dart';
 import '../../core/services/haptics.dart';
@@ -10,9 +11,11 @@ import '../../core/travel/ticket_reader.dart';
 import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
 import '../../core/travel/travel_split.dart';
+import '../../core/travel/trip_itinerary.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/share/share_out.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
+import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import 'booking/travel_look.dart';
 import 'travel_ui.dart';
@@ -333,6 +336,14 @@ class _BillSheetState extends ConsumerState<BillSheet> {
   }
 
   Future<void> _delete() async {
+    final ok = await AscentDialog.confirm(
+      context: context,
+      title: 'Remove this bill?',
+      content: 'You can undo right after removing it.',
+      confirmLabel: 'Remove',
+      isDestructive: true,
+    );
+    if (ok != true || !mounted) return;
     final travel = ref.read(travelServiceProvider);
     final id = widget.editing!.id;
     await travel.deleteBill(id);
@@ -526,6 +537,10 @@ class _BillSheetState extends ConsumerState<BillSheet> {
     final trip = widget.tripId == null
         ? null
         : ref.watch(tripProvider(widget.tripId!)).value;
+    final currencyCode = widget.tripId == null
+        ? 'INR'
+        : ref.watch(tripItineraryProvider(widget.tripId!)).currencyCode;
+    final currencySym = tripCurrencySymbol(currencyCode);
     final group = trip != null && trip.people.length > 1;
     final (parts, problem) = group ? _preview(trip) : (null, null);
     final now = DateTime.now();
@@ -564,10 +579,9 @@ class _BillSheetState extends ConsumerState<BillSheet> {
                 e,
                 key: const ValueKey('bill_error'),
                 textAlign: TextAlign.center,
-                style: travelSmall(context).copyWith(
-                  color: c.clay,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: travelSmall(
+                  context,
+                ).copyWith(color: c.clay, fontWeight: FontWeight.w600),
               ),
             )
           else if (group && parts != null && (_money(_amount.text) ?? 0) > 0)
@@ -603,7 +617,7 @@ class _BillSheetState extends ConsumerState<BillSheet> {
           cursorColor: c.leafInk,
           style: travelHead(context, size: 48),
           decoration: InputDecoration(
-            hintText: '₹0',
+            hintText: '${currencySym}0',
             hintStyle: travelHead(context, size: 48).copyWith(color: c.line),
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
@@ -844,7 +858,7 @@ class _BillSheetState extends ConsumerState<BillSheet> {
             key: const ValueKey('bill_custom_status'),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: Colors.transparent,
+              color: AppPalette.transparent,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: left < -0.5 ? c.clay : c.line),
             ),
@@ -1078,7 +1092,7 @@ class _DietQuickBar extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: Colors.transparent,
+                  color: AppPalette.transparent,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: value == id ? c.leafInk : c.line,

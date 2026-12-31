@@ -50,3 +50,32 @@ List<(double, int)> waterSteps(Iterable<(DateTime, int)> drinks) {
   var sum = 0;
   return [for (final (at, ml) in sorted) (at.hour + at.minute / 60, sum += ml)];
 }
+
+/// Steady expected completion fraction (0..1) across waking hours 8:00–22:00.
+double expectedWaterFraction(DateTime now) {
+  final minutes = (now.hour - 8) * 60 + now.minute;
+  if (minutes <= 0) return 0.0;
+  if (minutes >= 14 * 60) return 1.0;
+  return minutes / (14 * 60);
+}
+
+/// Remaining milliliters to reach [goalMl] today (never negative).
+int waterRemainingMl(int drankMl, int goalMl) =>
+    goalMl <= 0 ? 0 : (goalMl - drankMl).clamp(0, goalMl);
+
+/// Steady ml/hour needed from [now] until 22:00 to reach [goalMl], rounded to
+/// the nearest 50 ml. Returns null once the goal is met or after 21:30.
+int? waterMlPerHourNeeded({
+  required DateTime now,
+  required int drankMl,
+  required int goalMl,
+}) {
+  final remaining = waterRemainingMl(drankMl, goalMl);
+  if (remaining <= 0) return null;
+  final endMinutes = 22 * 60;
+  final nowMinutes = now.hour * 60 + now.minute;
+  final leftMinutes = endMinutes - nowMinutes;
+  if (leftMinutes < 30) return null;
+  final perHour = remaining / (leftMinutes / 60.0);
+  return ((perHour / 50).round() * 50).clamp(50, 2000);
+}

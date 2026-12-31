@@ -14,6 +14,7 @@ import '../../core/services/haptics.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/borderless_input.dart';
+import '../../shared/widgets/skeleton_shimmer.dart';
 import 'promise_composer_screen.dart';
 import 'promise_detail_screen.dart';
 import 'promise_format_widgets.dart';
@@ -117,10 +118,8 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => PromiseDetailScreen(
-          promiseId: p.id,
-          initiallyRevealed: revealed,
-        ),
+        builder: (_) =>
+            PromiseDetailScreen(promiseId: p.id, initiallyRevealed: revealed),
       ),
     );
   }
@@ -216,12 +215,13 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
 
               Expanded(
                 child: allAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const ListSkeleton(),
                   error: (_, _) => Center(
                     child: TextButton(
                       onPressed: () => ref.invalidate(promisesProvider),
-                      child: const Text('Couldn’t load promises. Tap to retry.'),
+                      child: const Text(
+                        'Couldn’t load promises. Tap to retry.',
+                      ),
                     ),
                   ),
                   data: (_) {
@@ -238,25 +238,27 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
                         children: [
                           Text(
                             'Some vows',
-                            style: AscentTextStyles.thoughtBook(
-                              38,
-                              height: 1.06,
-                            ).copyWith(
-                              color: t.label,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.7,
-                            ),
+                            style:
+                                AscentTextStyles.thoughtBook(
+                                  38,
+                                  height: 1.06,
+                                ).copyWith(
+                                  color: t.label,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.7,
+                                ),
                           ),
                           const SizedBox(height: 6),
                           Text(
                             'are meant only for you.',
-                            style: AscentTextStyles.thoughtBook(
-                              25,
-                              height: 1.18,
-                            ).copyWith(
-                              color: t.action,
-                              fontStyle: FontStyle.italic,
-                            ),
+                            style:
+                                AscentTextStyles.thoughtBook(
+                                  25,
+                                  height: 1.18,
+                                ).copyWith(
+                                  color: t.action,
+                                  fontStyle: FontStyle.italic,
+                                ),
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -311,13 +313,14 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
                                   ).copyWith(color: t.label),
                                   decoration: borderlessInputDecoration(
                                     hintText: 'Write your promise here…',
-                                    hintStyle: AscentTextStyles.thoughtBook(
-                                      16.5,
-                                      height: 1.5,
-                                    ).copyWith(
-                                      color: t.labelTertiary,
-                                      fontStyle: FontStyle.italic,
-                                    ),
+                                    hintStyle:
+                                        AscentTextStyles.thoughtBook(
+                                          16.5,
+                                          height: 1.5,
+                                        ).copyWith(
+                                          color: t.labelTertiary,
+                                          fontStyle: FontStyle.italic,
+                                        ),
                                   ),
                                 ),
                                 const SizedBox(height: 12),
@@ -332,8 +335,7 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
                                 const SizedBox(height: 14),
                                 FilledButton.icon(
                                   key: const ValueKey('promise_empty_continue'),
-                                  onPressed:
-                                      _composerCtrl.text.trim().isEmpty
+                                  onPressed: _composerCtrl.text.trim().isEmpty
                                       ? null
                                       : _continueToSetup,
                                   style: FilledButton.styleFrom(
@@ -663,10 +665,7 @@ class _PromisesScreenState extends ConsumerState<PromisesScreen> {
 }
 
 class _NightReviewBanner extends StatelessWidget {
-  const _NightReviewBanner({
-    required this.openTonight,
-    required this.onTap,
-  });
+  const _NightReviewBanner({required this.openTonight, required this.onTap});
 
   final int openTonight;
   final VoidCallback onTap;
@@ -721,9 +720,7 @@ class _NightReviewBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    openTonight == 0
-                        ? 'Night review complete'
-                        : 'Night review',
+                    openTonight == 0 ? 'Night review complete' : 'Night review',
                     style: AscentTextStyles.cardTitle.copyWith(
                       color: dark ? t.label : t.onAction,
                       fontWeight: FontWeight.w700,
@@ -866,16 +863,15 @@ class _PromiseCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (hidden || meta.hasExplicitHeading || visiblePoints.isEmpty)
+                  if (hidden ||
+                      meta.hasExplicitHeading ||
+                      visiblePoints.isEmpty)
                     Text(
                       displayTitle,
                       style: AscentTextStyles.thoughtBook(
                         18.5,
                         height: 1.28,
-                      ).copyWith(
-                        color: t.label,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      ).copyWith(color: t.label, fontWeight: FontWeight.w700),
                     ),
                   if (visiblePoints.isNotEmpty) ...[
                     if (meta.hasExplicitHeading) const SizedBox(height: 10),
@@ -903,18 +899,19 @@ class _PromiseCard extends StatelessWidget {
                                 pt.text,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AscentTextStyles.thoughtBook(
-                                  14.6,
-                                  height: 1.32,
-                                ).copyWith(
-                                  color: pt.state == PromisePointState.done
-                                      ? t.labelTertiary
-                                      : t.label,
-                                  decoration:
-                                      pt.state == PromisePointState.done
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                                ),
+                                style:
+                                    AscentTextStyles.thoughtBook(
+                                      14.6,
+                                      height: 1.32,
+                                    ).copyWith(
+                                      color: pt.state == PromisePointState.done
+                                          ? t.labelTertiary
+                                          : t.label,
+                                      decoration:
+                                          pt.state == PromisePointState.done
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                    ),
                               ),
                             ),
                           ],

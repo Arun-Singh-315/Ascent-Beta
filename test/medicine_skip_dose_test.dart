@@ -139,6 +139,13 @@ void main() {
         final moment = find.byWidgetPredicate(
           (w) => '${w.key}'.startsWith("[<'medicine_slot_"),
         );
+        await tester.drag(
+          find.byKey(const ValueKey('medicine_today_list')),
+          const Offset(0, -350),
+        );
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
         await tester.ensureVisible(moment.first);
         await tester.tap(moment.first);
         for (var i = 0; i < 5; i++) {
@@ -155,7 +162,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 100));
         }
         expect(find.text('Skip this dose'), findsOneWidget);
-        expect(find.text('Snooze 30 minutes'), findsOneWidget);
+        expect(find.text('I took it earlier'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.tapAt(const Offset(4, 4));
         for (var i = 0; i < 5; i++) {

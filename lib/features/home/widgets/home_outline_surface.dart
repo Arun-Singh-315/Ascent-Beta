@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/home_design.dart';
+import '../v7/home_dark_glass.dart';
 
 /// Quiet content surface. Depth is reserved for navigation and overlays.
 class HomeOutlineSurface extends StatelessWidget {
@@ -27,21 +28,31 @@ class HomeOutlineSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return frameless
-        ? Padding(key: surfaceKey, padding: padding, child: child)
-        : Container(
-            key: surfaceKey,
-            padding: padding,
-            decoration:
-                decoration ??
-                (framed
-                    ? HomeSurfaceStyle.frame(context, radius: radius)
-                    : HomeSurfaceStyle.decoration(
-                        context,
-                        outlined: showOutline,
-                      )),
-            child: child,
-          );
+    if (frameless) {
+      return Padding(key: surfaceKey, padding: padding, child: child);
+    }
+    if (decoration == null &&
+        Theme.of(context).brightness == Brightness.dark) {
+      return HomeDarkGlassCard(
+        key: surfaceKey,
+        radius: radius,
+        padding: padding,
+        child: child,
+      );
+    }
+    return Container(
+      key: surfaceKey,
+      padding: padding,
+      decoration:
+          decoration ??
+          (framed
+              ? HomeSurfaceStyle.frame(context, radius: radius)
+              : HomeSurfaceStyle.decoration(
+                  context,
+                  outlined: showOutline,
+                )),
+      child: child,
+    );
   }
 }
 
