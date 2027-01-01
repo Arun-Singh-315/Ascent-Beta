@@ -156,27 +156,8 @@ class _BackdropPainter extends CustomPainter {
     }
     final w = size.width, h = size.height;
     final a = dark ? .10 : .26;
-    // Buddy: a soft sky room. Sky light from the top, a breath of mint on
-    // the left and warm peach low down; quiet enough to read over.
+    // Buddy: pure calm personal chat canvas (zero color clouds).
     if (tone == BackdropTone.buddy) {
-      cloud(
-        dark ? BuddyPalette.darkGlowSky : BuddyPalette.glowSky,
-        Offset(w * .92, h * .04),
-        w * .95,
-        dark ? .16 : .30,
-      );
-      cloud(
-        dark ? BuddyPalette.darkGlowMint : BuddyPalette.glowMint,
-        Offset(-w * .05, h * .4),
-        w * .8,
-        dark ? .12 : .22,
-      );
-      cloud(
-        dark ? BuddyPalette.darkGlowPeach : BuddyPalette.glowPeach,
-        Offset(w * .85, h * .9),
-        w * .85,
-        dark ? .10 : .24,
-      );
       return;
     }
     // Home in dark mode: deep nocturnal ambient light pools (cobalt, teal, dusk)
@@ -275,6 +256,10 @@ class _BackdropPainter extends CustomPainter {
         w * .8,
         dark ? .04 : .35,
       );
+      return;
+    }
+    // Buddy: pure calm personal chat canvas (zero color clouds).
+    if (tone == BackdropTone.buddy) {
       return;
     }
     final (cloudA, cloudB) = switch (tone) {

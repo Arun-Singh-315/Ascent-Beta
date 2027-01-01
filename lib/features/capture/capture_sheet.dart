@@ -22,6 +22,7 @@ import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/schedule_picker.dart';
+import '../../shared/widgets/voice_mic_button.dart';
 
 /// Opens the one global capture sheet (docs/PRODUCT.md §1.5).
 ///
@@ -90,7 +91,8 @@ class CaptureSheet extends ConsumerStatefulWidget {
   ConsumerState<CaptureSheet> createState() => _CaptureSheetState();
 }
 
-class _CaptureSheetState extends ConsumerState<CaptureSheet> {
+class _CaptureSheetState extends ConsumerState<CaptureSheet>
+    with ComposerVoiceMixin {
   late final TextEditingController _input;
   final _focus = FocusNode();
   List<CaptureDraft> _drafts = const [];
@@ -311,6 +313,9 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
             minLines: 2,
             maxLines: 6,
             busy: _saving,
+            listening: isVoiceListening,
+            onMic: () =>
+                toggleComposerVoice(_input, onTextUpdated: (_) => _reparse()),
             onChanged: (_) => _reparse(),
             onSend: (_) => _save(),
           ),

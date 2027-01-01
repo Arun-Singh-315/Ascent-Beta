@@ -20,6 +20,7 @@ import '../../core/database/app_database.dart';
 import '../../core/providers/database_provider.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_dialog.dart';
+import '../../shared/widgets/voice_mic_button.dart';
 
 /// Interactive modal for dropping or editing a thought, idea, or me-to-me self reflection.
 ///
@@ -334,6 +335,11 @@ class _DropThoughtSheetState extends ConsumerState<DropThoughtSheet> {
                         ),
                       ],
                     ),
+                  ),
+                  VoiceMicButton(
+                    key: const ValueKey('drop_thought_mic'),
+                    controller: _contentController,
+                    tooltip: 'Dictate thought',
                   ),
                   IconButton(
                     icon: Icon(

@@ -23,6 +23,7 @@ import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_sheet.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/voice_mic_button.dart';
 
 const _donePrefix = 'morning_checkin_done_v1:';
 const _moodPrefix = 'morning_checkin_mood_v1:';
@@ -552,6 +553,11 @@ class _MorningCheckInBodyState extends ConsumerState<_MorningCheckInBody> {
               labelText: 'What for?',
               hintText: 'e.g. Tea, cab, groceries',
               textInputAction: TextInputAction.done,
+              suffixIcon: VoiceMicButton(
+                key: const ValueKey('morning_spend_mic'),
+                controller: _spendTitleCtrl,
+                tooltip: 'Dictate expense',
+              ),
               onSubmitted: (_) => _saveSpend(steps),
             ),
             const SizedBox(height: 16),
@@ -593,6 +599,11 @@ class _MorningCheckInBodyState extends ConsumerState<_MorningCheckInBody> {
               labelText: 'Plan or thought',
               hintText: 'e.g. Morning walk at 7 am',
               textInputAction: TextInputAction.done,
+              suffixIcon: VoiceMicButton(
+                key: const ValueKey('morning_intention_mic'),
+                controller: _intentionCtrl,
+                tooltip: 'Dictate plan or thought',
+              ),
               onSubmitted: (_) => _saveIntention(steps, unlocked),
             ),
             const SizedBox(height: 16),
