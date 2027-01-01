@@ -14,7 +14,6 @@ import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../core/services/haptics.dart';
 import '../../shared/icons/app_icons.dart';
-import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_tick.dart';
@@ -127,79 +126,81 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen> {
             ),
           );
 
-    return AscentBackdrop(
-      tone: BackdropTone.things,
-      child: AscentScaffold(
-        title: 'Plans',
-        backgroundColor: Colors.transparent,
-        showFeatureHelp: false,
-        actions: [
-          AscentButton.icon(
-            key: const ValueKey('plans_new'),
-            icon: AppIcons.add,
-            tooltip: 'Make a plan',
-            onPressed: _plan,
-          ),
-        ],
-        body: plans == null
-            ? const Padding(padding: EdgeInsets.all(16), child: ListSkeleton())
-            : plans.isEmpty && draftRow != null
-            ? ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                children: [draftRow],
-              )
-            : plans.isEmpty
-            ? EmptyState(
-                icon: AppIcons.eventNote,
-                title: 'Your plans will live here',
-                subtitle:
-                    'Plan a morning, an evening or a whole day. See it, '
-                    'change it and look back on it any time.',
-                actionLabel: 'Write a plan',
-                onAction: _plan,
-              )
-            : ListView(
-                key: const ValueKey('your_plans'),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                children: [
-                  ?draftRow,
-                  if (shelves[PlanShelf.now] case final running?) ...[
-                    for (final c in planClashes(running, now).take(2))
-                      _Clash(clash: c, now: now),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                      child: Text(
-                        running.length == 1
-                            ? 'Running'
-                            : 'Running · ${running.length}',
-                        style: AscentTextStyles.section.copyWith(
-                          color: t.label,
-                        ),
-                      ),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return AscentScaffold(
+      title: 'Plans',
+      backgroundColor: dark ? t.canvas : t.surface,
+      showFeatureHelp: false,
+      actions: [
+        AscentButton.icon(
+          key: const ValueKey('plans_templates'),
+          icon: AppIcons.eventRepeat,
+          tooltip: 'Templates & repeating tracks',
+          onPressed: () => context.push('/plans'),
+        ),
+        AscentButton.icon(
+          key: const ValueKey('plans_new'),
+          icon: AppIcons.add,
+          tooltip: 'Make a plan',
+          onPressed: _plan,
+        ),
+      ],
+      body: plans == null
+          ? const Padding(padding: EdgeInsets.all(16), child: ListSkeleton())
+          : plans.isEmpty && draftRow != null
+          ? ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              children: [draftRow],
+            )
+          : plans.isEmpty
+          ? EmptyState(
+              icon: AppIcons.eventNote,
+              title: 'Your plans will live here',
+              subtitle:
+                  'Plan a morning, an evening or a whole day. See it, '
+                  'change it and look back on it any time.',
+              actionLabel: 'Write a plan',
+              onAction: _plan,
+            )
+          : ListView(
+              key: const ValueKey('your_plans'),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              children: [
+                ?draftRow,
+                if (shelves[PlanShelf.now] case final running?) ...[
+                  for (final c in planClashes(running, now).take(2))
+                    _Clash(clash: c, now: now),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                    child: Text(
+                      running.length == 1
+                          ? 'Running'
+                          : 'Running · ${running.length}',
+                      style: AscentTextStyles.section.copyWith(color: t.label),
                     ),
-                    GroupedList(
-                      rows: [
-                        for (final p in running.reversed)
-                          _PlanTile(plan: p, now: now),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-                  if (ahead.isNotEmpty) shelf('Coming up', ahead),
-                  if (shelves[PlanShelf.past] case final past?)
-                    shelf('Past', past),
-                  if (plans.length >= _limit)
-                    Center(
-                      child: AscentButton.ghost(
-                        key: const ValueKey('plans_earlier'),
-                        compact: true,
-                        label: 'Show earlier plans',
-                        onPressed: () => setState(() => _limit += _page),
-                      ),
-                    ),
+                  ),
+                  GroupedList(
+                    rows: [
+                      for (final p in running.reversed)
+                        _PlanTile(plan: p, now: now),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
                 ],
-              ),
-      ),
+                if (ahead.isNotEmpty) shelf('Coming up', ahead),
+                if (shelves[PlanShelf.past] case final past?)
+                  shelf('Past', past),
+                if (plans.length >= _limit)
+                  Center(
+                    child: AscentButton.ghost(
+                      key: const ValueKey('plans_earlier'),
+                      compact: true,
+                      label: 'Show earlier plans',
+                      onPressed: () => setState(() => _limit += _page),
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 }

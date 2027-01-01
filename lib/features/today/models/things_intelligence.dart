@@ -6,18 +6,14 @@ import '../../../core/providers/database_provider.dart';
 /// Instead of rigid database kinds, human days are organized by cognitive load.
 enum ThingsSmartLens {
   all(id: 'all', label: 'All', icon: AppIcons.autoAwesomeMosaic),
-  quickWins(id: 'quick_wins', label: '⚡ Quick Wins', icon: AppIcons.bolt),
+  quickWins(id: 'quick_wins', label: 'Quick wins', icon: AppIcons.bolt),
   deepFocus(
     id: 'deep_focus',
-    label: '🎯 Deep Focus',
+    label: 'Deep focus',
     icon: AppIcons.centerFocusStrong,
   ),
-  lifeErrands(
-    id: 'life_errands',
-    label: '🏃 Life & Errands',
-    icon: AppIcons.localMall,
-  ),
-  windDown(id: 'wind_down', label: '🌙 Wind-down', icon: AppIcons.nightsStay);
+  lifeErrands(id: 'life_errands', label: 'Errands', icon: AppIcons.localMall),
+  windDown(id: 'wind_down', label: 'Wind-down', icon: AppIcons.nightsStay);
 
   final String id;
   final String label;

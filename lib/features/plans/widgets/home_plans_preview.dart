@@ -216,7 +216,7 @@ class _HomePlansPreviewState extends ConsumerState<HomePlansPreview> {
 
     return AscentCard(
       key: const ValueKey('home_plans_big_card'),
-      onTap: () => context.push('/plans'),
+      onTap: () => context.push('/your-plans'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
