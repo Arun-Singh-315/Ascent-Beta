@@ -43,10 +43,13 @@ class PlanPage {
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// Where a plan sits in the list.
-enum PlanShelf { now, upcoming, past }
+enum PlanShelf { now, upcoming, paused, past }
 
-/// Pure: today's plans until they're over, later days, then the past.
+/// Pure: paused plans sit on their own shelf, stopped plans go to history,
+/// and active plans split into today / coming up / past.
 PlanShelf planShelf(LivePlan plan, DateTime now) {
+  if (plan.isPaused) return PlanShelf.paused;
+  if (plan.isStopped) return PlanShelf.past;
   // A plan of many days runs from its first day to its last.
   if (PlanRecipe.fromJson(plan.plan['recipe']) case final r?) {
     if (_day(r.from).isAfter(_day(now))) return PlanShelf.upcoming;
@@ -167,6 +170,31 @@ extension PlanBook on BuddyPlans {
     final receipt = Map<String, dynamic>.from(jsonDecode(row.receipt) as Map);
     receipt['lead'] = minutes ?? -1;
     await _setReceipt(id, receipt);
+  }
+
+  /// Sets a Buddy plan's lifecycle status (`'active'`, `'paused'`, or
+  /// `'stopped'`). Returns an Undo that restores the previous receipt.
+  Future<PlanUndo?> setStatus(String id, String status) async {
+    if (!const {'active', 'paused', 'stopped'}.contains(status)) {
+      throw ArgumentError('Invalid plan status: $status');
+    }
+    final row = await _row(id);
+    if (row == null) return null;
+    final before = Map<String, dynamic>.from(jsonDecode(row.receipt) as Map);
+    final current = switch (before['status']) {
+      'paused' => 'paused',
+      'stopped' => 'stopped',
+      _ => 'active',
+    };
+    if (current == status) return null;
+    final next = Map<String, dynamic>.from(before)..['status'] = status;
+    if (status == 'paused') {
+      next['pausedAt'] = clock().toIso8601String();
+    } else if (status == 'active') {
+      next.remove('pausedAt');
+    }
+    await _setReceipt(id, next);
+    return () => _setReceipt(id, before);
   }
 
   Map<String, dynamic> _quieted(

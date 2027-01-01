@@ -306,15 +306,34 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
     _said(await _store.rename(p.id, name), 'Renamed to “${name.trim()}”');
   }
 
+  Future<void> _setStatus(PlanPage p, String status) async {
+    final undo = await _store.setStatus(p.id, status);
+    final msg = switch (status) {
+      'paused' => '“${p.title}” paused · alerts quiet',
+      'stopped' => '“${p.title}” stopped',
+      _ => '“${p.title}” resumed',
+    };
+    _said(undo, msg);
+  }
+
   Future<void> _menu(PlanPage p) async {
     final open =
         p.live.steps.any((s) => !s.done) || p.moved.any((s) => !s.done);
+    final isActive = p.live.isActive;
     final pick = await showAscentActionMenu<String>(
       context: context,
       title: p.title,
       actions: [
         const AscentAction('rename', 'Rename', AppIcons.edit, quick: true),
-        if (open)
+        AscentAction(
+          isActive ? 'pause' : 'resume',
+          isActive ? 'Pause' : 'Resume',
+          isActive ? AppIcons.pauseCircleOutline : AppIcons.playCircleOutline,
+          quick: true,
+        ),
+        if (!p.live.isStopped)
+          const AscentAction('stop', 'Stop plan', AppIcons.removeCircleOutline),
+        if (open && isActive)
           const AscentAction(
             'move',
             'Move day',
@@ -340,6 +359,12 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
     switch (pick) {
       case 'rename':
         await _rename(p);
+      case 'pause':
+        await _setStatus(p, 'paused');
+      case 'resume':
+        await _setStatus(p, 'active');
+      case 'stop':
+        await _setStatus(p, 'stopped');
       case 'move':
         await _move(p);
       case 'again':
@@ -416,6 +441,40 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Summary(page: p, now: _now),
+          if (!p.live.isActive) ...[
+            const SizedBox(height: 12),
+            AscentCard.solid(
+              key: ValueKey('plan_status_banner_${p.live.status}'),
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  Icon(
+                    p.live.isPaused
+                        ? AppIcons.pauseCircleOutline
+                        : AppIcons.removeCircleOutline,
+                    size: 20,
+                    color: p.live.isPaused ? t.warning : t.labelSecondary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      p.live.isPaused
+                          ? 'Paused · alerts stay quiet until you resume'
+                          : 'Stopped · kept safely in your history',
+                      style: AscentTextStyles.meta.copyWith(color: t.label),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  AscentButton.tonal(
+                    key: const ValueKey('plan_resume_btn'),
+                    compact: true,
+                    label: 'Resume',
+                    onPressed: () => _setStatus(p, 'active'),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (over) ...[
             const SizedBox(height: 12),
             Wrap(

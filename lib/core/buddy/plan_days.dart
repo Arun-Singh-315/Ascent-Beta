@@ -711,8 +711,9 @@ List<PlanClash> planClashes(List<LivePlan> plans, DateTime now) {
   final today = _d(now);
   final steps = [
     for (final p in plans)
-      for (final s in p.steps)
-        if (!s.done && _timed(s.at) && _d(s.at!) == today) (p, s),
+      if (p.isActive)
+        for (final s in p.steps)
+          if (!s.done && _timed(s.at) && _d(s.at!) == today) (p, s),
   ]..sort((x, y) => x.$2.at!.compareTo(y.$2.at!));
   final out = <PlanClash>[];
   final seen = <String>{};

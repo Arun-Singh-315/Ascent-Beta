@@ -10,7 +10,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/ascent_button.dart';
 import '../planning_providers.dart';
-import 'plan_detail_screen.dart';
+import '../widgets/plan_collection_detail.dart' show PlanCollectionDetailPage;
 
 /// A single scheduled placement for a task within the plan creator.
 class _TaskPlacement {
@@ -207,7 +207,6 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
       final service = ref.read(planCollectionServiceProvider);
       final now = DateTime.now();
       final baseDate = DateTime(now.year, now.month, now.day);
-      final spanDays = _getSpanDays();
 
       final List<PlanItemDraft> drafts = [];
 
@@ -266,14 +265,10 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
 
       if (!mounted) return;
 
-      // Navigate to dedicated Plan Detail screen
+      // Navigate to the full Plan Collection manager
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) => PlanDetailScreen(
-            collectionId: collectionId,
-            planTitle: planTitle,
-            spanDays: spanDays,
-          ),
+          builder: (_) => PlanCollectionDetailPage(collectionId: collectionId),
         ),
       );
     } catch (e) {

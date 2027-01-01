@@ -499,9 +499,7 @@ class _PlanCard extends StatelessWidget {
       return AppIcons.school;
     }
     if (text.contains('meal')) return AppIcons.restaurant;
-    return plan.routines > 0
-        ? AppIcons.eventRepeat
-        : AppIcons.checklist;
+    return plan.routines > 0 ? AppIcons.eventRepeat : AppIcons.checklist;
   }
 
   String _status(BuildContext context) {
@@ -563,7 +561,17 @@ class _PlanCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Icon(AppIcons.chevronRight, color: g.inkMuted),
+                  IconButton(
+                    key: ValueKey('plan_card_menu_${plan.id}'),
+                    tooltip: 'Pause, resume, edit or delete ${plan.title}',
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    padding: EdgeInsets.zero,
+                    icon: Icon(AppIcons.moreHoriz, color: g.inkMuted),
+                    onPressed: () => showPlanActionMenu(context, plan),
+                  ),
                 ],
               ),
               const SizedBox(height: AppSpace.s12),
