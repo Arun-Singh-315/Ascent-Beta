@@ -18,6 +18,7 @@ import '../../../shared/widgets/ascent_scaffold.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../planning_providers.dart';
 import 'plan_collection_editor.dart';
+import 'plan_schedule_sheet.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 import 'package:ascent/shared/widgets/ascent_sheet.dart';
@@ -511,6 +512,10 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
 
   Future<void> _planAction(PlanCollectionView plan, String action) async {
     final service = ref.read(planCollectionServiceProvider);
+    if (action == 'schedule') {
+      await showPlanScheduleSheet(context, plan);
+      return;
+    }
     if (action == 'edit') {
       await _rename(plan);
       return;
@@ -534,19 +539,39 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
       });
       return;
     }
-    if (action == 'delete' &&
-        await _confirm(
-          'Delete plan?',
-          'All items and their alerts will be removed. The original note stays saved.',
-        ) &&
-        mounted) {
-      var deleted = false;
-      await _run(() async {
-        await service.deleteCollection(plan.id);
-        deleted = true;
-      });
-      if (deleted && mounted) {
-        Navigator.pop(context);
+    if (action == 'delete') {
+      // Lossless delete with Undo for active/paused plans: archive immediately
+      // so alerts stop and nothing vanishes permanently without a second chance.
+      if (plan.status != 'archived') {
+        final prev = plan.status;
+        var archived = false;
+        await _run(() async {
+          await service.setStatus(plan.id, 'archived');
+          archived = true;
+        });
+        if (archived && mounted) {
+          AscentSnackBar.undo(
+            context,
+            message: '“${plan.title}” moved to Archived',
+            onUndo: () => service.setStatus(plan.id, prev),
+          );
+          Navigator.pop(context);
+        }
+        return;
+      }
+      if (await _confirm(
+            'Delete permanently?',
+            'All items and their alerts will be removed permanently. Completed focus history stays saved.',
+          ) &&
+          mounted) {
+        var deleted = false;
+        await _run(() async {
+          await service.deleteCollection(plan.id);
+          deleted = true;
+        });
+        if (deleted && mounted) {
+          Navigator.pop(context);
+        }
       }
     }
   }
@@ -707,6 +732,11 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
                       value: 'edit',
                       child: Text('Edit plan'),
                     ),
+                    if (plan.status == 'active')
+                      const PopupMenuItem(
+                        value: 'schedule',
+                        child: Text('Adjust schedule'),
+                      ),
                     PopupMenuItem(
                       value: 'status',
                       child: Text(plan.status == 'active' ? 'Pause' : 'Resume'),
@@ -1416,6 +1446,13 @@ Future<void> showPlanActionMenu(
     actions: [
       const AscentAction('view', 'View plan', AppIcons.openInNew, quick: true),
       const AscentAction('edit', 'Edit plan', AppIcons.edit, quick: true),
+      if (isActive)
+        const AscentAction(
+          'schedule',
+          'Adjust schedule',
+          AppIcons.schedule,
+          quick: true,
+        ),
       AscentAction(
         'status',
         isActive ? 'Pause plan' : 'Resume plan',
@@ -1450,6 +1487,23 @@ Future<void> showPlanActionMenu(
     AscentSnackBar.undo(
       context,
       message: label,
+      onUndo: () => service.setStatus(plan.id, prev),
+    );
+    return;
+  }
+  if (action == 'schedule') {
+    await showPlanScheduleSheet(context, plan);
+    return;
+  }
+  if (action == 'delete' && !isArchived) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final service = container.read(planCollectionServiceProvider);
+    final prev = plan.status;
+    await service.setStatus(plan.id, 'archived');
+    if (!context.mounted) return;
+    AscentSnackBar.undo(
+      context,
+      message: '“${plan.title}” moved to Archived',
       onUndo: () => service.setStatus(plan.id, prev),
     );
     return;
