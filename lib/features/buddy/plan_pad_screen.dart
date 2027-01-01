@@ -20,6 +20,7 @@ import '../../core/providers/settings_provider.dart';
 import '../../core/services/haptics.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_date_sheet.dart';
@@ -421,7 +422,6 @@ class _PlanPadScreenState extends ConsumerState<PlanPadScreen> {
         : _day == today.add(const Duration(days: 1))
         ? 'Tomorrow'
         : DateFormat('EEE d MMM').format(_day);
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final analysis = ref.watch(dayScheduleProvider(_day)).value;
     final padMinutes = _lines.fold<int>(
       0,
@@ -436,106 +436,109 @@ class _PlanPadScreenState extends ConsumerState<PlanPadScreen> {
       onPopInvokedWithResult: (popped, _) {
         if (!popped) unawaited(_back());
       },
-      child: AscentScaffold(
-        title: _isNew ? 'New plan' : 'Change plan',
-        backgroundColor: dark ? t.canvas : t.surface,
-        onBack: _back,
-        showFeatureHelp: false,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: AscentButton.primary(
-              key: const ValueKey('pad_done'),
-              compact: true,
-              label: _isNew ? 'Add' : 'Done',
-              loading: _saving,
-              onPressed: _lines.isEmpty && _next.text.trim().isEmpty
-                  ? null
-                  : _done,
-            ),
-          ),
-        ],
-        body: _loading
-            ? const SizedBox.shrink()
-            : ListView(
-                key: const ValueKey('plan_pad'),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                children: [
-                  TextField(
-                    key: const ValueKey('pad_name'),
-                    controller: _name,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: AscentTextStyles.nowTitle.copyWith(color: t.label),
-                    decoration: InputDecoration(
-                      hintText: 'Name it (optional)',
-                      hintStyle: AscentTextStyles.nowTitle.copyWith(
-                        color: t.labelTertiary,
-                      ),
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      filled: false,
-                      isDense: true,
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: AscentButton.ghost(
-                      key: const ValueKey('pad_day'),
-                      compact: true,
-                      icon: AppIcons.calendarToday,
-                      label: dayLabel,
-                      onPressed: _pickDay,
-                    ),
-                  ),
-                  if (analysis != null) ...[
-                    const SizedBox(height: 8),
-                    _DayLoadBar(
-                      analysis: analysis,
-                      padMinutes: padMinutes,
-                      isNew: _isNew,
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  AscentCard.solid(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        ReorderableListView.builder(
-                          key: const ValueKey('pad_lines'),
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          buildDefaultDragHandles: false,
-                          itemCount: _lines.length,
-                          onReorderItem: (from, to) =>
-                              _set(() => _lines = padMove(_lines, from, to)),
-                          itemBuilder: (_, i) => _line(
-                            i,
-                            times[i],
-                            analysis: analysis,
-                            existingTaskIds: existingTaskIds,
-                          ),
-                        ),
-                        _newLine(t),
-                      ],
-                    ),
-                  ),
-                  if (_lines.isEmpty) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      'Type or tap the mic — one line per item, like '
-                      '“Gym 45m” or “Call mom at 7 pm”. Tap any line to adjust.',
-                      style: AscentTextStyles.meta.copyWith(
-                        color: t.labelSecondary,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ],
+      child: AscentBackdrop(
+        tone: BackdropTone.things,
+        child: AscentScaffold(
+          title: _isNew ? 'New plan' : 'Change plan',
+          backgroundColor: Colors.transparent,
+          onBack: _back,
+          showFeatureHelp: false,
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: AscentButton.primary(
+                key: const ValueKey('pad_done'),
+                compact: true,
+                label: _isNew ? 'Add' : 'Done',
+                loading: _saving,
+                onPressed: _lines.isEmpty && _next.text.trim().isEmpty
+                    ? null
+                    : _done,
               ),
+            ),
+          ],
+          body: _loading
+              ? const SizedBox.shrink()
+              : ListView(
+                  key: const ValueKey('plan_pad'),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    TextField(
+                      key: const ValueKey('pad_name'),
+                      controller: _name,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: AscentTextStyles.nowTitle.copyWith(color: t.label),
+                      decoration: InputDecoration(
+                        hintText: 'Name it (optional)',
+                        hintStyle: AscentTextStyles.nowTitle.copyWith(
+                          color: t.labelTertiary,
+                        ),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AscentButton.ghost(
+                        key: const ValueKey('pad_day'),
+                        compact: true,
+                        icon: AppIcons.calendarToday,
+                        label: dayLabel,
+                        onPressed: _pickDay,
+                      ),
+                    ),
+                    if (analysis != null) ...[
+                      const SizedBox(height: 8),
+                      _DayLoadBar(
+                        analysis: analysis,
+                        padMinutes: padMinutes,
+                        isNew: _isNew,
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    AscentCard.solid(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          ReorderableListView.builder(
+                            key: const ValueKey('pad_lines'),
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            buildDefaultDragHandles: false,
+                            itemCount: _lines.length,
+                            onReorderItem: (from, to) =>
+                                _set(() => _lines = padMove(_lines, from, to)),
+                            itemBuilder: (_, i) => _line(
+                              i,
+                              times[i],
+                              analysis: analysis,
+                              existingTaskIds: existingTaskIds,
+                            ),
+                          ),
+                          _newLine(t),
+                        ],
+                      ),
+                    ),
+                    if (_lines.isEmpty) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        'Type or tap the mic — one line per item, like '
+                        '“Gym 45m” or “Call mom at 7 pm”. Tap any line to adjust.',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.labelSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
       ),
     );
   }

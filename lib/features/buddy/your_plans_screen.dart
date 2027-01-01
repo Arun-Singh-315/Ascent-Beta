@@ -14,6 +14,7 @@ import '../../core/services/plan_collection_service.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
@@ -197,128 +198,130 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen> {
             ),
           );
 
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final loading = rawPlans == null && collectionsAsync.isLoading;
 
-    return AscentScaffold(
-      title: 'Plans',
-      backgroundColor: dark ? t.canvas : t.surface,
-      showFeatureHelp: false,
-      actions: [
-        AscentButton.icon(
-          key: const ValueKey('plans_templates'),
-          icon: AppIcons.eventRepeat,
-          tooltip: 'Templates & repeating tracks',
-          onPressed: () => context.push('/plans'),
-        ),
-        AscentButton.icon(
-          key: const ValueKey('plans_new'),
-          icon: AppIcons.add,
-          tooltip: 'Make a plan',
-          onPressed: _plan,
-        ),
-      ],
-      body: loading
-          ? const Padding(padding: EdgeInsets.all(16), child: ListSkeleton())
-          : totalUnfiltered == 0 && draftRow != null
-          ? ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-              children: [draftRow],
-            )
-          : totalUnfiltered == 0
-          ? EmptyState(
-              icon: AppIcons.eventNote,
-              title: 'Your plans will live here',
-              subtitle:
-                  'Plan a morning, an evening, a multi-day goal, or a repeating track. '
-                  'Pause, adjust and look back on it any time.',
-              actionLabel: 'Write a plan',
-              onAction: _plan,
-            )
-          : ListView(
-              key: const ValueKey('your_plans'),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-              children: [
-                ?draftRow,
-                if (totalUnfiltered >= 4) ...[
-                  AppTextField(
-                    key: const ValueKey('plans_search'),
-                    controller: _search,
-                    hintText: 'Search plans…',
-                    prefixIcon: Icon(
-                      AppIcons.search,
-                      size: 18,
-                      color: t.labelTertiary,
-                    ),
-                    suffixIcon: _query.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear search',
-                            icon: Icon(
-                              AppIcons.close,
-                              size: 18,
-                              color: t.labelSecondary,
+    return AscentBackdrop(
+      tone: BackdropTone.things,
+      child: AscentScaffold(
+        title: 'Plans',
+        backgroundColor: Colors.transparent,
+        showFeatureHelp: false,
+        actions: [
+          AscentButton.icon(
+            key: const ValueKey('plans_templates'),
+            icon: AppIcons.eventRepeat,
+            tooltip: 'Templates & repeating tracks',
+            onPressed: () => context.push('/plans'),
+          ),
+          AscentButton.icon(
+            key: const ValueKey('plans_new'),
+            icon: AppIcons.add,
+            tooltip: 'Make a plan',
+            onPressed: _plan,
+          ),
+        ],
+        body: loading
+            ? const Padding(padding: EdgeInsets.all(16), child: ListSkeleton())
+            : totalUnfiltered == 0 && draftRow != null
+            ? ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                children: [draftRow],
+              )
+            : totalUnfiltered == 0
+            ? EmptyState(
+                icon: AppIcons.eventNote,
+                title: 'Your plans will live here',
+                subtitle:
+                    'Plan a morning, an evening, a multi-day goal, or a repeating track. '
+                    'Pause, adjust and look back on it any time.',
+                actionLabel: 'Write a plan',
+                onAction: _plan,
+              )
+            : ListView(
+                key: const ValueKey('your_plans'),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                children: [
+                  ?draftRow,
+                  if (totalUnfiltered >= 4) ...[
+                    AppTextField(
+                      key: const ValueKey('plans_search'),
+                      controller: _search,
+                      hintText: 'Search plans…',
+                      prefixIcon: Icon(
+                        AppIcons.search,
+                        size: 18,
+                        color: t.labelTertiary,
+                      ),
+                      suffixIcon: _query.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              icon: Icon(
+                                AppIcons.close,
+                                size: 18,
+                                color: t.labelSecondary,
+                              ),
+                              onPressed: () {
+                                _search.clear();
+                                setState(() => _query = '');
+                              },
                             ),
-                            onPressed: () {
-                              _search.clear();
-                              setState(() => _query = '');
-                            },
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (!hasAnyFiltered && _query.trim().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 32),
+                      child: Center(
+                        child: Text(
+                          'No plans match “${_query.trim()}”.',
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelSecondary,
                           ),
-                    onChanged: (v) => setState(() => _query = v),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                if (!hasAnyFiltered && _query.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 32),
-                    child: Center(
-                      child: Text(
-                        'No plans match “${_query.trim()}”.',
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.labelSecondary,
                         ),
                       ),
                     ),
-                  ),
-                if (runningRows.isNotEmpty) ...[
-                  for (final c in planClashes(
-                    shelves[PlanShelf.now] ?? const <LivePlan>[],
-                    now,
-                  ).take(2))
-                    _Clash(clash: c, now: now),
-                  shelf(
-                    runningRows.length == 1
-                        ? 'Running'
-                        : 'Running · ${runningRows.length}',
-                    runningRows,
-                  ),
-                ],
-                if (upcomingRows.isNotEmpty) shelf('Coming up', upcomingRows),
-                if (pausedRows.isNotEmpty)
-                  shelf(
-                    pausedRows.length == 1
-                        ? 'Paused'
-                        : 'Paused · ${pausedRows.length}',
-                    pausedRows,
-                  ),
-                if (pastRows.isNotEmpty)
-                  shelf(
-                    pastRows.length == 1
-                        ? 'Past & Archived'
-                        : 'Past & Archived · ${pastRows.length}',
-                    pastRows,
-                  ),
-                if ((rawPlans?.length ?? 0) >= _limit)
-                  Center(
-                    child: AscentButton.ghost(
-                      key: const ValueKey('plans_earlier'),
-                      compact: true,
-                      label: 'Show earlier plans',
-                      onPressed: () => setState(() => _limit += _page),
+                  if (runningRows.isNotEmpty) ...[
+                    for (final c in planClashes(
+                      shelves[PlanShelf.now] ?? const <LivePlan>[],
+                      now,
+                    ).take(2))
+                      _Clash(clash: c, now: now),
+                    shelf(
+                      runningRows.length == 1
+                          ? 'Running'
+                          : 'Running · ${runningRows.length}',
+                      runningRows,
                     ),
-                  ),
-              ],
-            ),
+                  ],
+                  if (upcomingRows.isNotEmpty) shelf('Coming up', upcomingRows),
+                  if (pausedRows.isNotEmpty)
+                    shelf(
+                      pausedRows.length == 1
+                          ? 'Paused'
+                          : 'Paused · ${pausedRows.length}',
+                      pausedRows,
+                    ),
+                  if (pastRows.isNotEmpty)
+                    shelf(
+                      pastRows.length == 1
+                          ? 'Past & Archived'
+                          : 'Past & Archived · ${pastRows.length}',
+                      pastRows,
+                    ),
+                  if ((rawPlans?.length ?? 0) >= _limit)
+                    Center(
+                      child: AscentButton.ghost(
+                        key: const ValueKey('plans_earlier'),
+                        compact: true,
+                        label: 'Show earlier plans',
+                        onPressed: () => setState(() => _limit += _page),
+                      ),
+                    ),
+                ],
+              ),
+      ),
     );
   }
 }

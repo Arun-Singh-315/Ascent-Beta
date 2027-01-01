@@ -244,15 +244,7 @@ Future<void> _scheduleNotes(
       copy: n.copy,
       channel: NotifyChannel.brief,
       payload: n.payload,
-      actions: n.payload == '/morning-checkin'
-          ? const [
-              AndroidNotificationAction(
-                'morning_checkin_open',
-                'Quick check-in',
-                showsUserInterface: true,
-              ),
-            ]
-          : n.payload != '/things'
+      actions: n.payload != '/things'
           ? null
           : const [
               AndroidNotificationAction(

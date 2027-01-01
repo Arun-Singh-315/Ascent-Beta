@@ -8,7 +8,7 @@ void main() {
     expect(o!.theme, OccasionTheme.newYear);
     expect(o.title, 'Happy New Year, Alex');
     expect(o.eyebrow, 'NEW YEAR · 2027');
-    expect(o.actionRoute, '/morning-checkin');
+    expect(o.actionRoute, '/your-plans');
   });
 
   test('User birthday takes priority over New Year', () {

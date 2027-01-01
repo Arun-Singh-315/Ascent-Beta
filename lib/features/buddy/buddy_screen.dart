@@ -6,6 +6,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/buddy_palette.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/ai/riya_hub_intents.dart';
 import '../../core/buddy/buddy_agent.dart';
@@ -403,6 +404,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen>
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                     child: AscentComposer(
                       controller: _input,
+                      edge: BuddyPalette.mark,
                       hint: 'Plan my day, or call mom at 6…',
                       listening: isVoiceListening,
                       onMic: () => toggleComposerVoice(_input),
@@ -431,6 +433,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen>
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                     child: AscentComposer(
                       controller: _input,
+                      edge: BuddyPalette.mark,
                       hint: 'Ask $name or say what to plan…',
                       busy: _busy,
                       listening: isVoiceListening,
@@ -1104,7 +1107,7 @@ class _UserBubble extends StatelessWidget {
         margin: const EdgeInsets.only(top: 10, left: 52),
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
         decoration: BoxDecoration(
-          color: t.actionTint,
+          color: t.actionFill,
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(18),
             topRight: Radius.circular(18),
@@ -1114,7 +1117,7 @@ class _UserBubble extends StatelessWidget {
         ),
         child: Text(
           text,
-          style: AscentTextStyles.row.copyWith(color: t.label, height: 1.38),
+          style: AscentTextStyles.row.copyWith(color: t.onAction, height: 1.38),
         ),
       ),
     );

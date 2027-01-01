@@ -29,8 +29,6 @@ import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_sheet.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../buddy/buddy_pulse_card.dart';
-import '../../buddy/morning_checkin_sheet.dart';
-import '../../capture/capture_sheet.dart';
 import '../../money/money_act_today_screen.dart';
 import '../../money/money_leaving.dart';
 import '../../money/money_more_screens.dart'
@@ -50,7 +48,6 @@ import 'home_header_stats.dart';
 import 'home_header_trip.dart';
 import 'home_header_v7.dart';
 import 'home_occasion_banner.dart';
-import 'home_quick_entry_strip.dart';
 
 /// Home Header v11 — Compact Parallel Live Updates & Attention Glass Header.
 ///
@@ -750,14 +747,6 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                       onDismiss: () => _dismissIds(['occasion:${occasion.id}']),
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  HomeQuickEntryStrip(
-                    rimColor: rimColor,
-                    onQuickCapture: () => showCaptureSheet(context),
-                    onVoiceCapture: () =>
-                        showCaptureSheet(context, startVoice: true),
-                    onCheckIn: () => showMorningCheckIn(context),
-                  ),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 240),
                     curve: Curves.easeOutCubic,
