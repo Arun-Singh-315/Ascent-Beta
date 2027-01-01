@@ -564,36 +564,47 @@ HomeHeaderFeed buildHomeHeaderFeed({
       }
     }
 
-    // Auto-detected SMS / Gmail / notification items waiting for confirmation
-    if (moneyReviews.isNotEmpty) {
-      final first = moneyReviews.first;
-      final id = 'money_review:${moneyReviews.length}:${first.review.id}';
-      if (keep(id)) {
-        moneyHasAction = true;
-        final merchant = first.found.merchantRaw?.trim();
-        final amt = money(first.found.amountMinor, first.found.currency);
-        final item = HeaderFeedItem(
-          id: id,
-          category: HeaderFeedCategory.money,
-          featureTag: 'Money',
-          title: moneyReviews.length == 1
-              ? 'Confirm ${merchant?.isNotEmpty == true ? merchant! : 'payment'}'
-              : '${moneyReviews.length} detected payments',
-          subtitle: moneyReviews.length == 1
-              ? '$amt · ${formatHeaderTime(first.found.occurredAt, now)}'
-              : 'From alerts/messages · confirm',
-          tone: HeaderItemTone.pending,
-          actionKind: HeaderActionKind.openMoneyReview,
-          actionLabel: 'Review',
-          isUrgent: true,
-        );
-        urgent.add(item);
-      }
+    // Auto-detected SMS / Gmail / notification items waiting for confirmation.
+    // Filter individually by review ID so count changes never resurrect a
+    // dismissed prompt.
+    final pendingReviews = [
+      for (final r in moneyReviews)
+        if (keep('money_review:${r.review.id}') && r.found.amountMinor > 0) r,
+    ];
+    if (pendingReviews.isNotEmpty) {
+      final first = pendingReviews.first;
+      final id = 'money_review:${first.review.id}';
+      moneyHasAction = true;
+      final merchant = first.found.merchantRaw?.trim();
+      final amt = money(first.found.amountMinor, first.found.currency);
+      final sourceLabel = switch (first.found.source) {
+        'sms' => 'SMS',
+        'notification' => 'App alert',
+        'receipt' => 'Receipt',
+        _ => 'Import',
+      };
+      final item = HeaderFeedItem(
+        id: id,
+        category: HeaderFeedCategory.money,
+        featureTag: 'Money',
+        title: pendingReviews.length == 1
+            ? 'Confirm ${merchant?.isNotEmpty == true ? merchant! : 'payment'}'
+            : '${pendingReviews.length} detected payments',
+        subtitle: pendingReviews.length == 1
+            ? '$amt · $sourceLabel · ${formatHeaderTime(first.found.occurredAt, now)}'
+            : 'From $sourceLabel · check before counting',
+        tone: HeaderItemTone.pending,
+        actionKind: HeaderActionKind.openMoneyReview,
+        actionLabel: 'Review',
+        isUrgent: true,
+      );
+      urgent.add(item);
     }
 
     // Upcoming bills / autopay due soon (non-failed, within 7 days)
     for (final bill in moneyLeaving) {
       if (bill.kind == LeaveKind.failed) continue;
+      if (bill.amountMinor != null && bill.amountMinor! <= 0) continue;
       final dayDiff = DateTime(
         bill.on.year,
         bill.on.month,
@@ -621,16 +632,19 @@ HomeHeaderFeed buildHomeHeaderFeed({
           subtitle: [
             when,
             if (bill.amountMinor != null) money(bill.amountMinor!),
+            if (bill.fromSms) 'SMS',
             if (priceJump) 'Price up',
           ].join(' · '),
           tone: dayDiff <= 1 ? HeaderItemTone.pending : HeaderItemTone.neutral,
           actionKind: HeaderActionKind.openMoneyBills,
-          actionLabel: 'Bills',
+          actionLabel: 'Manage',
         ),
       );
     }
 
-    // Uncategorized recent spending needing sort
+    // Uncategorized recent spending needing sort.
+    // Keyed by the newest item's ID so sorting another payment does not
+    // resurrect a dismissed prompt.
     final toSort = unsorted(validTxns)
         .where(
           (x) =>
@@ -639,7 +653,7 @@ HomeHeaderFeed buildHomeHeaderFeed({
         )
         .toList();
     if (toSort.isNotEmpty) {
-      final id = 'money_sort:${toSort.length}';
+      final id = 'money_sort:${toSort.first.id}';
       if (keep(id)) {
         moneyHasAction = true;
         moneyActionsAll.add(
@@ -660,11 +674,15 @@ HomeHeaderFeed buildHomeHeaderFeed({
     }
 
     // Recent transactions (the actual occurrences — newest first!).
-    // Take top 5 first, then skip dismissed IDs so clearing truly empties the card.
-    for (final tx in validTxns.take(5)) {
+    // Only surface genuinely recent entries (last 48 hours) with a positive
+    // amount so stale old payments never reappear as "live notifications".
+    final cutoff48 = now.subtract(const Duration(hours: 48));
+    for (final tx
+        in validTxns.where((x) => !x.date.isBefore(cutoff48)).take(5)) {
       final id = 'tx:${tx.id}';
       if (!keep(id)) continue;
       final line = FinEngine.lineOf(tx);
+      if (line.amountMinor <= 0) continue;
       final kind = line.kind;
       final inflow = kind == FinKind.income || kind.reducesSpending;
       final moved = !inflow && !kind.isSpending;
@@ -687,7 +705,7 @@ HomeHeaderFeed buildHomeHeaderFeed({
           subtitle: [
             what,
             formatHeaderTime(tx.date, now),
-            if (tx.origin == 'auto') 'auto',
+            if (tx.origin == 'auto') 'Auto',
           ].join(' · '),
           trailingText: amountText,
           txCategory: line.category,

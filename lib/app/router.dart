@@ -1,6 +1,7 @@
 import '../features/library/library_screen.dart';
 import '../features/briefing/briefing_screen.dart';
 import '../features/buddy/buddy_screen.dart';
+import '../features/buddy/morning_checkin_sheet.dart';
 import '../shared/widgets/panel_origin.dart';
 import '../features/home_widgets/home_widgets_screen.dart';
 import '../features/calendar/your_days.dart';
@@ -92,6 +93,7 @@ class AscentRoutes {
   static const library = '/library';
   static const briefing = '/briefing';
   static const buddy = '/buddy';
+  static const morningCheckIn = '/morning-checkin';
   static const yourPlans = yourPlansRoute;
 
   /// The quick-commands chat (voice, history, reviews), opened from Buddy.
@@ -250,6 +252,11 @@ final ascentRouter = GoRouter(
           state.uri.queryParameters['reminder'] ?? '',
         ),
       ),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AscentRoutes.morningCheckIn,
+      builder: (context, state) => const MorningCheckInScreen(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

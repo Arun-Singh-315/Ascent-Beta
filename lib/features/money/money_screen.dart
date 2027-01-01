@@ -1278,13 +1278,13 @@ class _HeroStat extends StatelessWidget {
   );
 }
 
-class _LedgerRow extends StatelessWidget {
+class _LedgerRow extends ConsumerWidget {
   const _LedgerRow({required this.tx, required this.onTap});
   final FinanceTransaction tx;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final line = FinEngine.lineOf(tx);
     final vState = txVerifyStateOf(tx);
@@ -1293,6 +1293,7 @@ class _LedgerRow extends StatelessWidget {
     final isRefunded = vState == TxVerifyState.refunded;
     final sign = isIncome ? '+' : (isDisputed || isRefunded ? '' : '−');
     final date = DateFormat('d MMM').format(tx.date);
+    final autoSuffix = tx.origin == 'auto' ? ' · Auto' : '';
     final statusSuffix = isDisputed
         ? ' · Disputed'
         : isRefunded
@@ -1303,72 +1304,84 @@ class _LedgerRow extends StatelessWidget {
         ? '₹'
         : tx.title.trim()[0].toUpperCase();
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isDisputed
-                    ? (Theme.of(context).brightness == Brightness.dark
-                          ? CalmBluePalette.darkDangerTint
-                          : CalmBluePalette.dangerTint)
-                    : t.recessed,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
+    return Dismissible(
+      key: ValueKey('money_ledger_swipe_${tx.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        color: t.danger.withValues(alpha: 0.14),
+        child: Icon(AppIcons.deleteOutline, size: 19, color: t.danger),
+      ),
+      onDismissed: (_) => deleteTxn(context, ref, tx),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
                   color: isDisputed
-                      ? t.danger.withValues(alpha: 0.45)
-                      : t.separator,
-                ),
-              ),
-              child: Text(
-                initial,
-                style: AscentTextStyles.label.copyWith(
-                  color: isDisputed ? t.danger : t.labelSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tx.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.row.copyWith(color: t.label),
+                      ? (Theme.of(context).brightness == Brightness.dark
+                            ? CalmBluePalette.darkDangerTint
+                            : CalmBluePalette.dangerTint)
+                      : t.recessed,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isDisputed
+                        ? t.danger.withValues(alpha: 0.45)
+                        : t.separator,
                   ),
-                  Text(
-                    '$cat · $date$statusSuffix',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.meta.copyWith(
-                      color: isDisputed ? t.danger : t.labelSecondary,
+                ),
+                child: Text(
+                  initial,
+                  style: AscentTextStyles.label.copyWith(
+                    color: isDisputed ? t.danger : t.labelSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tx.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.row.copyWith(color: t.label),
                     ),
-                  ),
-                ],
+                    Text(
+                      '$cat · $date$autoSuffix$statusSuffix',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: isDisputed ? t.danger : t.labelSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$sign${money(line.amountMinor)}',
-              style: AscentTextStyles.tabular(AscentTextStyles.label).copyWith(
-                color: isDisputed
-                    ? t.danger
-                    : isIncome
-                    ? t.success
-                    : t.label,
+              const SizedBox(width: 8),
+              Text(
+                '$sign${money(line.amountMinor)}',
+                style: AscentTextStyles.tabular(AscentTextStyles.label)
+                    .copyWith(
+                      color: isDisputed
+                          ? t.danger
+                          : isIncome
+                          ? t.success
+                          : t.label,
+                    ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

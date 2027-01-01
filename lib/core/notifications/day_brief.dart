@@ -85,7 +85,7 @@ DayNote? morningBrief(
       else
         for (final l in lines) NotifyItem(l),
     ]),
-    '/home',
+    '/morning-checkin',
   );
 }
 

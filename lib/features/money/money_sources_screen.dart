@@ -21,6 +21,8 @@ import '../../core/finance/fin_types.dart';
 import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/empty_state.dart';
+import 'money_leaving.dart';
+import 'money_more_screens.dart' show MoneySubscriptionsScreen, pushMoney;
 import 'money_review.dart';
 import 'money_rules_screen.dart';
 
@@ -36,6 +38,10 @@ class MoneySourcesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reviews = ref.watch(finReviewItemsProvider).value ?? const [];
+    final autoBills = ref
+        .watch(leavingNowProvider)
+        .where((l) => !l.key.startsWith('sched:'))
+        .length;
     return MoneyScaffold(
       title: 'Automatic money',
       body: ListView(
@@ -54,6 +60,42 @@ class MoneySourcesScreen extends ConsumerWidget {
           ],
           const _PhotosCard(),
           const SizedBox(height: 16),
+          AscentCard.solid(
+            padding: const EdgeInsets.all(14),
+            child: InkWell(
+              key: const ValueKey('money_sources_auto_bills'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => pushMoney(context, const MoneySubscriptionsScreen()),
+              child: Row(
+                children: [
+                  const Icon(AppIcons.receiptLong, size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          autoBills > 0
+                              ? 'Auto-detected bills ($autoBills)'
+                              : 'Auto-detected bills',
+                          style: AscentTextStyles.cardTitle.copyWith(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          'Inspect, edit or remove SMS-detected & repeating bills',
+                          style: AscentTextStyles.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(AppIcons.chevronRight, size: 20),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           AscentCard.solid(
             padding: const EdgeInsets.all(14),
             child: InkWell(

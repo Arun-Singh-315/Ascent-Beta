@@ -242,8 +242,15 @@ RadarSignal? parseRadar({
   final text = body.replaceAll(RegExp(r'\s+'), ' ').trim();
   final lower = text.toLowerCase();
   if (text.isEmpty) return null;
+  // Block OTPs, promos, cashback, discounts, rewards, vouchers, telecom
+  // recharge ads, fraud alerts and generic marketing noise.
   if (RegExp(
-    r'\botp\b|one[- ]time password|verification code|\boffer\b|apply now|pre-?approved|\bwin\b',
+    r'\botp\b|one[- ]time password|verification code|\boffer\b|apply now|pre-?approved|\bwin\b'
+    r'|cashback|discount|voucher|coupon|reward points?|\bcoins?\b|\bbonus\b|referral'
+    r'|survey|feedback|credit score|loan of up to|cyber ?fraud|scam alert|phishing'
+    r'|\bflat\s+(?:₹|rs|inr|\d+%)|\bupto\s+(?:₹|rs|inr)|\bup to\s+(?:₹|rs|inr)'
+    r'|\boff\s+on\b|\bfree\s+(?:data|talktime|sms|trial)|\bget\s+(?:₹|rs\.?|inr)'
+    r'|\bsave\s+(?:₹|rs\.?|inr)|\bearn\s+(?:₹|rs\.?|inr)',
   ).hasMatch(lower)) {
     return null;
   }
@@ -254,9 +261,10 @@ RadarSignal? parseRadar({
   if (RegExp(
     r'could not be (?:completed|processed)|\bdeclined\b|\bfailed\b|\bunsuccessful\b',
   ).hasMatch(lower)) {
-    final reason = RegExp(
-      r'international (?:online )?usage (?:is )?disabled',
-    ).hasMatch(lower)
+    final reason =
+        RegExp(
+          r'international (?:online )?usage (?:is )?disabled',
+        ).hasMatch(lower)
         ? 'International online use is off on the card'
         : RegExp(r'insufficient (?:funds|balance)').hasMatch(lower)
         ? 'Not enough balance'
@@ -310,7 +318,9 @@ RadarSignal? parseRadar({
   }
 
   // A debit announced ahead of time.
-  if (RegExp(r'will be (?:debited|deducted|charged)|to be debited|is scheduled').hasMatch(lower)) {
+  if (RegExp(
+    r'will be (?:debited|deducted|charged)|to be debited|is scheduled',
+  ).hasMatch(lower)) {
     return RadarSignal(
       kind: RadarKind.preDebit,
       merchant:
@@ -330,7 +340,9 @@ RadarSignal? parseRadar({
   ).hasMatch(lower);
 
   // A credit card statement.
-  if (RegExp(r'total amount due|minimum amount due|statement').hasMatch(lower) &&
+  if (RegExp(
+        r'total amount due|minimum amount due|statement',
+      ).hasMatch(lower) &&
       RegExp(r'card').hasMatch(lower)) {
     return RadarSignal(
       kind: RadarKind.cardStatement,
@@ -350,7 +362,8 @@ RadarSignal? parseRadar({
   }
 
   // A loan EMI.
-  if (RegExp(r'\bemi\b').hasMatch(lower) && (dueWords || RegExp(r'\bon\b').hasMatch(lower))) {
+  if (RegExp(r'\bemi\b').hasMatch(lower) &&
+      (dueWords || RegExp(r'\bon\b').hasMatch(lower))) {
     return RadarSignal(
       kind: RadarKind.emi,
       merchant:
@@ -365,44 +378,66 @@ RadarSignal? parseRadar({
     );
   }
 
-  // A renewal, premium or plan ending.
+  // A renewal, premium or plan ending (skip generic prepaid recharge spam).
   if (RegExp(
-    r'renew|premium (?:is )?due|plan (?:expires|will expire|ends)|subscription (?:expires|ends|renews)|validity (?:expires|ends)',
-  ).hasMatch(lower)) {
-    return RadarSignal(
-      kind: RadarKind.renewal,
-      merchant:
-          _firstGroup(text, [
-            r'your ([A-Za-z0-9 .&-]{2,40}?) (?:plan|subscription|policy|membership)',
-            r'(?:plan|subscription|policy|membership) (?:for|of|with) ([A-Za-z0-9 .&-]{2,40}?)(?: will| is| expires| renews| ends|\.|,|$)',
-          ]) ??
-          'Renewal',
-      amountMinor: _amount(text),
-      dueDate: firstDate(text, receivedAt),
-      cycle: _cycle(lower),
-    );
+        r'renew|premium (?:is )?due|plan (?:expires|will expire|ends)|subscription (?:expires|ends|renews)|validity (?:expires|ends)',
+      ).hasMatch(lower) &&
+      !RegExp(
+        r'\b(recharge\s+(?:now|with|pack|offer)|data\s+pack|talktime|unlimited\s+calls?|gb/day|mb/day)\b',
+      ).hasMatch(lower)) {
+    final name = _firstGroup(text, [
+      r'your ([A-Za-z0-9 .&-]{2,40}?) (?:plan|subscription|policy|membership)',
+      r'(?:plan|subscription|policy|membership) (?:for|of|with) ([A-Za-z0-9 .&-]{2,40}?)(?: will| is| expires| renews| ends|\.|,|$)',
+    ]);
+    final amt = _amount(text);
+    final due = firstDate(text, receivedAt);
+    if (name != null &&
+        !_junkMerchant.hasMatch(name.toLowerCase()) &&
+        (amt == null || amt > 0) &&
+        due != null) {
+      return RadarSignal(
+        kind: RadarKind.renewal,
+        merchant: name,
+        amountMinor: amt,
+        dueDate: due,
+        cycle: _cycle(lower),
+      );
+    }
   }
 
-  // A bill.
+  // A bill (must name a real biller, positive amount if present, and a due date).
   if (RegExp(r'\bbill\b').hasMatch(lower) && dueWords) {
-    return RadarSignal(
-      kind: RadarKind.bill,
-      merchant:
-          _firstGroup(text, [
-            r'your ([A-Za-z0-9 .&-]{2,30}?) bill',
-            r'([A-Za-z0-9.&-]{2,30}) bill',
-          ]) ??
-          'Bill',
-      amountMinor:
-          _amount(text, label: 'amount') ?? _amount(text),
-      dueDate:
-          _dateAfter(text, 'due date', receivedAt) ??
-          _dateAfter(text, 'due by', receivedAt) ??
-          _dateAfter(text, 'due on', receivedAt) ??
-          _dateAfter(text, 'pay by', receivedAt) ??
-          firstDate(text, receivedAt),
-      cycle: RadarCycle.monthly,
-    );
+    final name = _firstGroup(text, [
+      r'your ([A-Za-z0-9 .&-]{2,30}?) bill',
+      r'([A-Za-z0-9.&-]{2,30}) bill',
+    ]);
+    final amt = _amount(text, label: 'amount') ?? _amount(text);
+    final due =
+        _dateAfter(text, 'due date', receivedAt) ??
+        _dateAfter(text, 'due by', receivedAt) ??
+        _dateAfter(text, 'due on', receivedAt) ??
+        _dateAfter(text, 'pay by', receivedAt) ??
+        firstDate(text, receivedAt);
+    // Reject noisy SMS fragments without a meaningful biller name or due date.
+    if (name != null &&
+        !_junkMerchant.hasMatch(name.toLowerCase()) &&
+        due != null &&
+        (amt == null || amt > 0) &&
+        !RegExp(
+          r'generated\s+successfully|paid\s+successfully|thank\s+you\s+for\s+paying|no\s+amount\s+due',
+        ).hasMatch(lower)) {
+      return RadarSignal(
+        kind: RadarKind.bill,
+        merchant: name,
+        amountMinor: amt,
+        dueDate: due,
+        cycle: RadarCycle.monthly,
+      );
+    }
   }
   return null;
 }
+
+final _junkMerchant = RegExp(
+  r'^(?:a|an|the|my|your|our|pay|get|free|save|no|new|this|that|total|min|minimum|final|next|last|due|bill|current|online|monthly|amount|to|on|of|for|with|and|from|recharge|pack|plan|data|offer|order)$',
+);

@@ -28,6 +28,7 @@ import '../../shared/widgets/grouped_list.dart';
 import '../../shared/widgets/undo_snackbar.dart';
 import 'money_activity.dart';
 import 'money_data.dart';
+import 'money_leaving.dart';
 import 'people_ledger_sheet.dart';
 import 'scheduled_payments_sheet.dart';
 
@@ -474,10 +475,37 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
           AppIcons.notificationsNone,
         ),
         AscentAction('payments', 'See its payments', AppIcons.receiptLong),
+        AscentAction(
+          'stop',
+          'Not a bill · Remove',
+          AppIcons.deleteOutline,
+          destructive: true,
+        ),
       ],
     );
     if (!context.mounted || pick == null) return;
     if (pick == 'remind') return _remind(context, ref, r);
+    if (pick == 'stop') {
+      final choices = ref.read(leavingChoicesProvider.notifier);
+      final prev = ref.read(leavingChoicesProvider);
+      final key = (r.latest.merchantKey ?? r.title).trim().toLowerCase();
+      final synthetic = Leaving(
+        key: key,
+        name: r.title,
+        on: r.next,
+        kind: LeaveKind.bill,
+        amountMinor: r.amountMinor,
+        everyDays: r.everyDays,
+      );
+      await choices.stop(synthetic);
+      if (!context.mounted) return;
+      showUndoSnackbar(
+        context,
+        message: 'Removed ${r.title} from bills',
+        onUndo: () => choices.restore(prev),
+      );
+      return;
+    }
     await pushMoney(context, MoneyTransactionsScreen(search: r.title));
   }
 
@@ -522,10 +550,19 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
 
     final all = ref.watch(allTxnsProvider).value ?? const [];
     final from = now.subtract(const Duration(days: 400));
-    final found = detectRecurring([
-      for (final x in all)
-        if (x.date.isAfter(from)) x,
-    ], now);
+    final choices = ref.watch(leavingChoicesProvider);
+    final autoDetectedBills = ref
+        .watch(leavingNowProvider)
+        .where((l) => !l.key.startsWith('sched:'))
+        .toList();
+    final found =
+        detectRecurring([
+          for (final x in all)
+            if (x.date.isAfter(from)) x,
+        ], now).where((r) {
+          final k = (r.latest.merchantKey ?? r.title).trim().toLowerCase();
+          return !choices.stopped.containsKey(k);
+        }).toList();
     final monthly = found.fold<int>(0, (a, r) => a + r.monthlyMinor);
 
     return MoneyScaffold(
@@ -647,6 +684,25 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           _PeopleLedgerSection(now: now),
 
+          if (autoDetectedBills.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Text(
+              'AUTO-DETECTED & SMS (${autoDetectedBills.length})',
+              style: AscentTextStyles.eyebrow.copyWith(color: t.labelSecondary),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Found from bank messages or past payments. Remove any wrong entry anytime.',
+              style: AscentTextStyles.meta.copyWith(color: t.labelTertiary),
+            ),
+            const SizedBox(height: 8),
+            for (final bill in autoDetectedBills)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _AutoDetectedBillRow(bill: bill, now: now),
+              ),
+          ],
+
           const SizedBox(height: 20),
           Text(
             'DETECTED FROM HISTORY',
@@ -683,6 +739,175 @@ class MoneySubscriptionsScreen extends ConsumerWidget {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AutoDetectedBillRow extends ConsumerWidget {
+  const _AutoDetectedBillRow({required this.bill, required this.now});
+  final Leaving bill;
+  final DateTime now;
+
+  Future<void> _remove(BuildContext context, WidgetRef ref) async {
+    AscentHaptics.mediumImpact();
+    final notifier = ref.read(leavingChoicesProvider.notifier);
+    final prev = ref.read(leavingChoicesProvider);
+    await notifier.stop(bill);
+    if (!context.mounted) return;
+    showUndoSnackbar(
+      context,
+      message: 'Removed ${bill.name}',
+      onUndo: () => notifier.restore(prev),
+    );
+  }
+
+  Future<void> _markPaid(BuildContext context, WidgetRef ref) async {
+    AscentHaptics.lightImpact();
+    final notifier = ref.read(leavingChoicesProvider.notifier);
+    final prev = ref.read(leavingChoicesProvider);
+    await notifier.markDone(bill);
+    if (!context.mounted) return;
+    showUndoSnackbar(
+      context,
+      message: 'Marked ${bill.name} done',
+      onUndo: () => notifier.restore(prev),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final failed = bill.kind == LeaveKind.failed;
+    final tint = failed ? t.danger : (bill.fromSms ? t.warning : t.action);
+    final source = bill.fromSms ? 'From SMS' : 'Auto-detected';
+    final when = leavingWhen(bill, now);
+    final what = leavingWhat(bill);
+    return AscentTonalCard(
+      key: ValueKey('auto_bill_${bill.id}'),
+      radius: 18,
+      padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+      onTap: () async {
+        final pick = await showAscentActionMenu<String>(
+          context: context,
+          title:
+              '${bill.name}${bill.amountMinor != null ? ' · ${money(bill.amountMinor!)}' : ''}',
+          actions: [
+            const AscentAction('paid', 'Mark paid / Skip once', AppIcons.check),
+            const AscentAction(
+              'payments',
+              'See matching payments',
+              AppIcons.receiptLong,
+            ),
+            const AscentAction(
+              'remove',
+              'Wrong entry · Remove',
+              AppIcons.deleteOutline,
+              destructive: true,
+            ),
+          ],
+        );
+        if (!context.mounted || pick == null) return;
+        if (pick == 'paid') return _markPaid(context, ref);
+        if (pick == 'remove') return _remove(context, ref);
+        await pushMoney(context, MoneyTransactionsScreen(search: bill.name));
+      },
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              failed ? AppIcons.warningAmber : AppIcons.receiptLong,
+              size: 18,
+              color: tint,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  bill.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.label.copyWith(
+                    color: t.label,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  '$source · $what · $when',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: failed ? t.danger : t.labelSecondary,
+                    fontSize: 11.8,
+                  ),
+                ),
+                if (bill.amountMinor != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    money(bill.amountMinor!),
+                    style: AscentTextStyles.tabular(AscentTextStyles.label)
+                        .copyWith(
+                          color: failed ? t.danger : t.label,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                key: ValueKey('auto_bill_paid_${bill.id}'),
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => _markPaid(context, ref),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 40),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.success.withValues(alpha: 0.13),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Paid',
+                        style: AscentTextStyles.meta.copyWith(
+                          color: t.success,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
+              IconButton(
+                key: ValueKey('auto_bill_delete_${bill.id}'),
+                tooltip: 'Remove wrong bill',
+                icon: Icon(AppIcons.deleteOutline, size: 19, color: t.danger),
+                onPressed: () => _remove(context, ref),
+              ),
+            ],
+          ),
         ],
       ),
     );
