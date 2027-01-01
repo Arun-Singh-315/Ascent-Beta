@@ -672,6 +672,101 @@ class PlanCollectionService {
         .write(PlanCollectionItemTableCompanion(id: Value(original.id)));
   });
 
+  /// Updates time, repeat rule, alert mode, or duration across all open items
+  /// in an active collection in one transaction while preserving recurring
+  /// session history. Returns the number of items updated.
+  Future<int> adjustSchedule(
+    String collectionId, {
+    int? shiftMinutes,
+    int? setHour,
+    int? setMinute,
+    String? recurrence,
+    String? alert,
+    int? minutes,
+  }) => db.transaction(() async {
+    final parent = await (db.select(
+      db.planCollectionTable,
+    )..where((c) => c.id.equals(collectionId))).getSingleOrNull();
+    if (parent == null || parent.status != 'active') {
+      throw StateError('Resume this plan before adjusting its schedule.');
+    }
+    final items = await watchItems(collectionId).first;
+    final now = clock();
+    var updated = 0;
+
+    DateTime ensureFuture(DateTime dt) {
+      var next = dt;
+      while (!next.isAfter(now)) {
+        next = next.add(const Duration(days: 1));
+      }
+      return next;
+    }
+
+    for (final item in items) {
+      if (item.done && !item.recurring) continue;
+      DateTime? nextAt = item.at;
+      var dateOnly = item.dateOnly;
+
+      if (setHour != null && setMinute != null) {
+        final base = item.at ?? now;
+        nextAt = ensureFuture(
+          DateTime(base.year, base.month, base.day, setHour, setMinute),
+        );
+        dateOnly = false;
+      } else if (shiftMinutes != null && item.at != null && !item.dateOnly) {
+        nextAt = ensureFuture(item.at!.add(Duration(minutes: shiftMinutes)));
+      }
+
+      final nextRecurrence = recurrence ?? item.recurrence;
+      var nextEndDate = item.endDate;
+      if (nextRecurrence != 'once') {
+        dateOnly = false;
+        nextAt ??= ensureFuture(DateTime(now.year, now.month, now.day, 9, 0));
+        if (nextEndDate == null || nextEndDate.isBefore(nextAt)) {
+          nextEndDate = DateTime(
+            nextAt.year,
+            nextAt.month,
+            nextAt.day,
+          ).add(const Duration(days: 29));
+        }
+      } else {
+        nextEndDate = null;
+      }
+      if (nextAt != null && !dateOnly && !nextAt.isAfter(now)) {
+        nextAt = ensureFuture(nextAt);
+      }
+
+      final nextAlert = alert ?? item.alert;
+      final nextMinutes = minutes ?? item.minutes;
+
+      final unchanged =
+          nextAt == item.at &&
+          dateOnly == item.dateOnly &&
+          nextRecurrence == item.recurrence &&
+          nextEndDate == item.endDate &&
+          nextAlert == item.alert &&
+          nextMinutes == item.minutes;
+      if (unchanged) continue;
+
+      await updateItem(
+        item,
+        PlanItemDraft(
+          title: item.title,
+          notes: item.notes,
+          at: nextAt,
+          alert: nextAlert,
+          minutes: nextMinutes,
+          recurrence: nextRecurrence,
+          endDate: nextEndDate,
+          checkIn: item.checkIn,
+          dateOnly: dateOnly,
+        ),
+      );
+      updated++;
+    }
+    return updated;
+  });
+
   Future<void> updateItems(
     List<PlanItemView> items,
     List<PlanItemDraft> drafts,
