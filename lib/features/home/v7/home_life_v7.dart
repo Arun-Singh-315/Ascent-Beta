@@ -7,7 +7,7 @@ import '../../money/money_more_screens.dart' show MoneySubscriptionsScreen;
 import '../../money/money_motion.dart';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide DayPeriod;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 
@@ -18,6 +18,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/features/feature_registry.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/streak/study_streak_provider.dart';
+import '../../../shared/icons/app_icons.dart';
 import '../../../shared/motion/ascent_motion.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_small_button.dart';
@@ -30,9 +31,69 @@ import '../../../shared/widgets/ascent_tick.dart';
 import '../../medicine/medicine_today.dart' show DoseState, doseState, dueDoses;
 import '../../nourish/nourish_models.dart';
 import '../../nourish/nourish_providers.dart';
+import '../model/home_day.dart' show DayPeriod, dayPeriodAt;
 import '../model/life_rows.dart';
 import 'home_airy.dart';
 import 'home_region.dart';
+
+/// Current day period for [HomeLifeSection] ordering and eyebrow hint.
+/// Kept independent of DB streams so Home life cards stay fast and isolated.
+final homeLifePeriodProvider = Provider<DayPeriod>(
+  (ref) => dayPeriodAt(DateTime.now()),
+);
+
+enum HomeLifePanelKind { care, water, money, focus, nourish }
+
+/// Quiet period caption displayed beside the `DAILY PULSE` eyebrow.
+String homeLifePeriodHint(DayPeriod period) => switch (period) {
+  DayPeriod.morning => 'Morning focus',
+  DayPeriod.afternoon => 'Midday rhythm',
+  DayPeriod.evening => 'Evening wrap',
+  DayPeriod.night => 'Wind down',
+};
+
+/// Adaptive panel order based on [period], keeping active due Care doses first.
+List<HomeLifePanelKind> homeLifePanelOrder(
+  DayPeriod period, {
+  bool careDue = false,
+}) {
+  final base = switch (period) {
+    DayPeriod.morning => const [
+      HomeLifePanelKind.care,
+      HomeLifePanelKind.water,
+      HomeLifePanelKind.nourish,
+      HomeLifePanelKind.focus,
+      HomeLifePanelKind.money,
+    ],
+    DayPeriod.afternoon => const [
+      HomeLifePanelKind.focus,
+      HomeLifePanelKind.water,
+      HomeLifePanelKind.money,
+      HomeLifePanelKind.care,
+      HomeLifePanelKind.nourish,
+    ],
+    DayPeriod.evening => const [
+      HomeLifePanelKind.care,
+      HomeLifePanelKind.money,
+      HomeLifePanelKind.water,
+      HomeLifePanelKind.nourish,
+      HomeLifePanelKind.focus,
+    ],
+    DayPeriod.night => const [
+      HomeLifePanelKind.care,
+      HomeLifePanelKind.water,
+      HomeLifePanelKind.money,
+      HomeLifePanelKind.nourish,
+      HomeLifePanelKind.focus,
+    ],
+  };
+  if (!careDue || base.first == HomeLifePanelKind.care) return base;
+  return [
+    HomeLifePanelKind.care,
+    for (final k in base)
+      if (k != HomeLifePanelKind.care) k,
+  ];
+}
 
 final homeLifeSessionsProvider = StreamProvider.autoDispose<List<TimeSession>>((
   ref,
@@ -69,51 +130,108 @@ class HomeLifeSection extends ConsumerWidget {
     final money = on.contains(AscentFeature.money);
     if (!care && !nourish && !focus && !money) return const SizedBox.shrink();
 
+    final period = ref.watch(homeLifePeriodProvider);
+    final now = DateTime.now();
+    final careDue =
+        care &&
+        dueDoses(
+          ref.watch(todayMedicineLogsStreamProvider).value ?? const [],
+          now,
+        ).isNotEmpty;
+    final order = homeLifePanelOrder(period, careDue: careDue);
+
+    Widget? panelFor(HomeLifePanelKind kind) => switch (kind) {
+      HomeLifePanelKind.care when care => const KeyedSubtree(
+        key: ValueKey('home_care_card'),
+        child: _MedicinePanel(),
+      ),
+      HomeLifePanelKind.water when nourish => const KeyedSubtree(
+        key: ValueKey('home_nourish_card'),
+        child: _WaterPanel(),
+      ),
+      HomeLifePanelKind.money when money => const KeyedSubtree(
+        key: ValueKey('home_work_card'),
+        child: _MoneyPanel(),
+      ),
+      HomeLifePanelKind.focus when focus => const _FocusPanel(),
+      HomeLifePanelKind.nourish when nourish => const _NourishPanel(),
+      _ => null,
+    };
+
+    final orderedPanels = [for (final k in order) ?panelFor(k)];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _DailyPulseBento(
+          period: period,
           showCare: care,
           showNourish: nourish,
           showFocus: focus,
           showMoney: money,
         ),
-        if (care)
-          const KeyedSubtree(
-            key: ValueKey('home_care_card'),
-            child: _MedicinePanel(),
-          ),
-        if (nourish)
-          const KeyedSubtree(
-            key: ValueKey('home_nourish_card'),
-            child: _WaterPanel(),
-          ),
-        if (money)
-          const KeyedSubtree(
-            key: ValueKey('home_work_card'),
-            child: _MoneyPanel(),
-          ),
-        if (focus) const _FocusPanel(),
-        if (nourish) const _NourishPanel(),
+        for (final (i, panel) in orderedPanels.indexed)
+          AscentEntrance(index: i + 2, child: panel),
       ],
     );
   }
 }
 
-/// Executive 2×2 **Daily Pulse** snapshot showing live visual data for every
-/// active pillar right on Home — never buried behind segmented tabs.
+/// Executive 2×2 **Daily Pulse** snapshot showing live visual data and direct
+/// 1-tap actions for every active pillar right on Home — never buried behind
+/// segmented tabs.
 class _DailyPulseBento extends ConsumerWidget {
   const _DailyPulseBento({
+    required this.period,
     required this.showCare,
     required this.showNourish,
     required this.showFocus,
     required this.showMoney,
   });
 
+  final DayPeriod period;
   final bool showCare;
   final bool showNourish;
   final bool showFocus;
   final bool showMoney;
+
+  Future<void> _quickWater(BuildContext context, WidgetRef ref) async {
+    AscentHaptics.lightImpact();
+    final dao = ref.read(waterDaoProvider);
+    try {
+      final id = await dao.addWater(250);
+      if (!context.mounted) return;
+      AscentSnackBar.show(
+        context,
+        message: '250 ml water logged',
+        actionLabel: 'Undo',
+        onAction: () => dao.deleteWater(id),
+      );
+    } catch (_) {
+      if (context.mounted) {
+        AscentSnackBar.error(context, message: 'Could not log water.');
+      }
+    }
+  }
+
+  Future<void> _quickTakeDue(
+    BuildContext context,
+    WidgetRef ref,
+    List<MedicineLog> due,
+  ) async {
+    if (due.isEmpty) return;
+    AscentHaptics.lightImpact();
+    final service = ref.read(medicineServiceProvider);
+    final ids = [for (final d in due) d.id];
+    await service.setDoses(ids, true);
+    if (!context.mounted) return;
+    AscentSnackBar.show(
+      context,
+      message: ids.length == 1 ? 'Dose taken' : '${ids.length} doses taken',
+      actionLabel: 'Undo',
+      onAction: () => service.setDoses(ids, false),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -136,6 +254,11 @@ class _DailyPulseBento extends ConsumerWidget {
               : '${(frac * 100).round()}% of ${litres(goal)} L',
           accent: met ? t.success : t.water,
           onTap: () => context.open('/hydration'),
+          actionKey: const ValueKey('pulse_water_action'),
+          actionLabel: '+250 ml',
+          actionSemanticLabel: 'Log 250 ml of water',
+          actionIcon: AppIcons.add,
+          onAction: () => _quickWater(context, ref),
           visual: LiquidVessel(
             fill: frac,
             width: 26,
@@ -162,6 +285,11 @@ class _DailyPulseBento extends ConsumerWidget {
           subtitle: met ? 'Goal hit' : 'of $goal min',
           accent: met ? t.success : tint,
           onTap: () => context.open('/focus'),
+          actionKey: const ValueKey('pulse_focus_action'),
+          actionLabel: 'Start',
+          actionSemanticLabel: 'Start focus session',
+          actionIcon: AppIcons.playArrow,
+          onAction: () => context.open('/focus'),
           visual: SizedBox(
             width: 34,
             height: 34,
@@ -202,6 +330,11 @@ class _DailyPulseBento extends ConsumerWidget {
               : 'This month',
           accent: over ? t.danger : t.money,
           onTap: () => context.open('/money'),
+          actionKey: const ValueKey('pulse_money_action'),
+          actionLabel: 'Add spend',
+          actionSemanticLabel: 'Add expense',
+          actionIcon: AppIcons.add,
+          onAction: () => AddTransactionSheet.show(context),
           visual: Container(
             width: 32,
             height: 32,
@@ -222,6 +355,7 @@ class _DailyPulseBento extends ConsumerWidget {
     if (showCare) {
       final doses =
           ref.watch(todayMedicineLogsStreamProvider).value ?? const [];
+      final due = dueDoses(doses, now);
       final moments = <String, List<MedicineLog>>{};
       for (final d in doses) {
         (moments[d.timeSlot] ??= []).add(d);
@@ -241,9 +375,24 @@ class _DailyPulseBento extends ConsumerWidget {
               ? 'No doses'
               : allDone
               ? 'All taken'
+              : due.isNotEmpty
+              ? '${due.length} due now'
               : '${total - done} left',
           accent: allDone ? t.success : t.care,
           onTap: () => context.open('/medicine'),
+          actionKey: due.isNotEmpty
+              ? const ValueKey('pulse_care_action')
+              : null,
+          actionLabel: due.isNotEmpty
+              ? (due.length == 1 ? 'Take' : 'Take (${due.length})')
+              : null,
+          actionSemanticLabel: due.isNotEmpty
+              ? 'Take ${due.length} due ${due.length == 1 ? 'dose' : 'doses'}'
+              : null,
+          actionIcon: due.isNotEmpty ? AppIcons.check : null,
+          onAction: due.isNotEmpty
+              ? () => _quickTakeDue(context, ref, due)
+              : null,
           visual: SizedBox(
             width: 34,
             height: 34,
@@ -280,6 +429,11 @@ class _DailyPulseBento extends ConsumerWidget {
           subtitle: total == 0 ? 'Logged' : 'Habits',
           accent: t.success,
           onTap: () => context.open('/nourish'),
+          actionKey: const ValueKey('pulse_nourish_action'),
+          actionLabel: 'Log',
+          actionSemanticLabel: 'Open Nourish to log',
+          actionIcon: AppIcons.add,
+          onAction: () => context.open('/nourish'),
           visual: SizedBox(
             width: 34,
             height: 34,
@@ -303,15 +457,18 @@ class _DailyPulseBento extends ConsumerWidget {
       rows.add(
         AscentEntrance(
           index: i ~/ 2,
-          child: Row(
-            children: [
-              Expanded(child: tiles[i]),
-              const SizedBox(width: 10),
-              if (i + 1 < tiles.length)
-                Expanded(child: tiles[i + 1])
-              else
-                const Spacer(),
-            ],
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: tiles[i]),
+                const SizedBox(width: 10),
+                if (i + 1 < tiles.length)
+                  Expanded(child: tiles[i + 1])
+                else
+                  const Spacer(),
+              ],
+            ),
           ),
         ),
       );
@@ -324,13 +481,36 @@ class _DailyPulseBento extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 2, bottom: 8),
-            child: Text(
-              'DAILY PULSE',
-              style: AscentTextStyles.eyebrow.copyWith(
-                color: t.labelSecondary,
-                letterSpacing: 1.0,
-              ),
+            padding: const EdgeInsets.only(left: 2, right: 2, bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'DAILY PULSE',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.eyebrow.copyWith(
+                      color: t.labelSecondary,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    homeLifePeriodHint(period),
+                    key: const ValueKey('home_period_hint'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.labelTertiary,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           ...rows,
@@ -349,6 +529,11 @@ class _PulseTile extends StatelessWidget {
     required this.accent,
     required this.visual,
     required this.onTap,
+    this.actionKey,
+    this.actionLabel,
+    this.actionSemanticLabel,
+    this.actionIcon,
+    this.onAction,
   });
 
   final String label;
@@ -357,61 +542,130 @@ class _PulseTile extends StatelessWidget {
   final Color accent;
   final Widget visual;
   final VoidCallback onTap;
+  final Key? actionKey;
+  final String? actionLabel;
+  final String? actionSemanticLabel;
+  final IconData? actionIcon;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final hasAction = actionLabel != null && onAction != null;
     return AscentTonalCard(
       radius: 18,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      onTap: () {
-        AscentHaptics.selectionClick();
-        onTap();
-      },
-      child: Row(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          visual,
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.labelSecondary,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
+          InkWell(
+            borderRadius: hasAction
+                ? const BorderRadius.vertical(top: Radius.circular(18))
+                : BorderRadius.circular(18),
+            onTap: () {
+              AscentHaptics.selectionClick();
+              onTap();
+            },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
+              child: Row(
+                children: [
+                  visual,
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: t.labelSecondary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              AscentTextStyles.tabular(
+                                AscentTextStyles.value,
+                              ).copyWith(
+                                color: value == '–' ? t.labelTertiary : t.label,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                height: 1.12,
+                              ),
+                        ),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: accent,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AscentTextStyles.tabular(AscentTextStyles.value)
-                      .copyWith(
-                        color: value == '–' ? t.labelTertiary : t.label,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        height: 1.12,
-                      ),
-                ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: accent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
+          if (hasAction)
+            Semantics(
+              button: true,
+              label: actionSemanticLabel ?? actionLabel,
+              excludeSemantics: true,
+              child: InkWell(
+                key: actionKey,
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(18),
+                ),
+                onTap: () {
+                  AscentHaptics.selectionClick();
+                  onAction!();
+                },
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.08),
+                    border: Border(
+                      top: BorderSide(color: t.lineFaint, width: 1),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (actionIcon != null) ...[
+                        Icon(actionIcon, size: 14, color: accent),
+                        const SizedBox(width: 4),
+                      ],
+                      Flexible(
+                        child: Text(
+                          actionLabel!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: accent,
+                            fontSize: 11.8,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

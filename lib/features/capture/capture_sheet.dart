@@ -30,11 +30,15 @@ import '../../shared/widgets/voice_mic_button.dart';
 /// ("spent 250 on lunch" → Money, "idea: …" → Mind, "call mom at 6" → a to-do
 /// at 6 pm) and shown as a live preview the user can adjust before saving.
 /// Saving shows "N saved" with Undo, which removes exactly what was created.
-Future<void> showCaptureSheet(BuildContext context, {String initial = ''}) {
+Future<void> showCaptureSheet(
+  BuildContext context, {
+  String initial = '',
+  bool startVoice = false,
+}) {
   AscentHaptics.selectionClick();
   return showAscentSheet<void>(
     context: context,
-    builder: (_) => CaptureSheet(initial: initial),
+    builder: (_) => CaptureSheet(initial: initial, startVoice: startVoice),
   );
 }
 
@@ -84,8 +88,11 @@ String _prefixFor(CaptureKind kind) => switch (kind) {
 };
 
 class CaptureSheet extends ConsumerStatefulWidget {
-  const CaptureSheet({super.key, this.initial = ''});
+  const CaptureSheet({super.key, this.initial = '', this.startVoice = false});
   final String initial;
+
+  /// When true, starts on-device voice dictation immediately after opening.
+  final bool startVoice;
 
   @override
   ConsumerState<CaptureSheet> createState() => _CaptureSheetState();
@@ -111,7 +118,12 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet>
     _input = TextEditingController(text: widget.initial);
     _reparse();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
+      if (!mounted) return;
+      if (widget.startVoice) {
+        toggleComposerVoice(_input, onTextUpdated: (_) => _reparse());
+      } else {
+        _focus.requestFocus();
+      }
     });
   }
 
