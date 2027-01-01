@@ -1,30 +1,46 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/buddy/buddy_plan.dart';
 import '../../core/buddy/buddy_plans.dart';
 import '../../core/buddy/plan_book.dart';
 import '../../core/buddy/plan_days.dart';
+import '../../core/database/app_database.dart';
+import '../../core/planning/auto_scheduler.dart';
+import '../../core/planning/day_balance.dart';
+import '../../core/planning/day_planner_provider.dart';
+import '../../core/planning/meal_plan_engine.dart';
+import '../../core/planning/planner_models.dart';
+import '../../core/providers/database_provider.dart';
 import '../../core/services/haptics.dart';
 import '../../core/services/plan_collection_service.dart';
+import '../../core/services/quick_add_parser.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
 import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
-import '../../shared/widgets/ascent_scaffold.dart';
+import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/ascent_tick.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/grouped_list.dart';
 import '../../shared/widgets/skeleton_shimmer.dart';
+import '../../shared/widgets/voice_mic_button.dart';
 import '../plans/planning_providers.dart';
 import '../plans/widgets/plan_collection_detail.dart';
+import '../planning/sheets/shape_day_sheet.dart';
+import '../planning/widgets/charts/planner_hero_header.dart';
+import '../planning/widgets/day_lens_view.dart';
+import '../planning/widgets/meals_lens_view.dart';
 import 'plan_pad_screen.dart';
 
 /// Where every plan made in Ascent lives (both day/multi-day Buddy plans and
@@ -54,9 +70,15 @@ String planDayLabel(DateTime day, DateTime now) {
   };
 }
 
-/// Unified Plans Hub: shows every active, upcoming, paused, and past/archived
-/// plan — both Buddy plans and repeating tracks — with 1-tap Pause / Resume,
-/// Stop / Archive, Edit, Search, and Delete (Undo).
+enum _PlannerLens { day, meals, tracks }
+
+/// Unified flagship Planning Hub:
+/// - Edge-to-edge Harbor Navy Hero with live Day Horizon Bar & 7-day Sparkline
+/// - Three cohesive lenses: **Day** (timeline + ring + energy curve + fuel bar),
+///   **Meals** (synced straight to **Ascent Nourish** + grocery list), and
+///   **Tracks** (all Buddy plans + repeating tracks with Pause / Resume / Stop / Undo)
+/// - Thumb-zone Floating Pill Quick-Add dock with Voice dictation
+/// - `Shape your day` (`⚙`) customization & `Running late` smart shift recovery.
 class YourPlansScreen extends ConsumerStatefulWidget {
   const YourPlansScreen({super.key, this.clock});
 
@@ -67,11 +89,22 @@ class YourPlansScreen extends ConsumerStatefulWidget {
   ConsumerState<YourPlansScreen> createState() => _YourPlansScreenState();
 }
 
-class _YourPlansScreenState extends ConsumerState<YourPlansScreen> {
+class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
+    with ComposerVoiceMixin {
   static const _page = 40;
   int _limit = _page;
   final _search = TextEditingController();
+  final _dockCtrl = TextEditingController();
+  final _dockFocus = FocusNode();
   String _query = '';
+  bool _showSearch = false;
+  bool _showWeek = false;
+  _PlannerLens _lens = _PlannerLens.day;
+  int? _pendingSlotMinute;
+
+  late DateTime _selectedDay = normalizePlannerDay(
+    widget.clock ?? DateTime.now(),
+  );
 
   /// Kept while a longer list loads, so the page never blinks.
   List<LivePlan>? _last;
@@ -79,10 +112,11 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen> {
   @override
   void dispose() {
     _search.dispose();
+    _dockCtrl.dispose();
+    _dockFocus.dispose();
     super.dispose();
   }
 
-  /// A new plan is written on the plan pad.
   void _plan() => context.push(planPadRoute);
 
   bool _matches(String title, String extra) {
@@ -91,10 +125,243 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen> {
     return title.toLowerCase().contains(q) || extra.toLowerCase().contains(q);
   }
 
+  Future<void> _openMoreMenu(DayPlannerSnapshot? snap) async {
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Planning actions',
+      actions: [
+        const AscentAction(
+          'today',
+          'Jump to today',
+          AppIcons.today,
+          quick: true,
+        ),
+        const AscentAction(
+          'pad',
+          'Write multi-step plan',
+          AppIcons.editNote,
+          quick: true,
+        ),
+        const AscentAction(
+          'templates',
+          'Templates & repeating tracks',
+          AppIcons.eventRepeat,
+        ),
+        if (snap != null &&
+            snap.schedule.busyBlocks.any((b) => b.taskId != null)) ...[
+          const AscentAction(
+            'shift15',
+            'Running late · shift +15 min',
+            AppIcons.schedule,
+          ),
+          const AscentAction(
+            'shift30',
+            'Running late · shift +30 min',
+            AppIcons.schedule,
+          ),
+          const AscentAction(
+            'shift60',
+            'Running late · shift +1 hour',
+            AppIcons.schedule,
+          ),
+        ],
+      ],
+    );
+    if (pick == null || !mounted) return;
+    switch (pick) {
+      case 'today':
+        setState(
+          () => _selectedDay = normalizePlannerDay(
+            widget.clock ?? DateTime.now(),
+          ),
+        );
+      case 'pad':
+        _plan();
+      case 'templates':
+        context.push('/plans');
+      case 'shift15':
+        await _shiftDay(snap!, 15);
+      case 'shift30':
+        await _shiftDay(snap!, 30);
+      case 'shift60':
+        await _shiftDay(snap!, 60);
+    }
+  }
+
+  Future<void> _shiftDay(DayPlannerSnapshot snap, int minutes) async {
+    final now = widget.clock ?? DateTime.now();
+    final isToday =
+        snap.day.year == now.year &&
+        snap.day.month == now.month &&
+        snap.day.day == now.day;
+    final from = isToday ? now : snap.day;
+    final moves = computeSmartShift(
+      blocks: snap.schedule.busyBlocks,
+      shiftMinutes: minutes,
+      fromTime: from,
+      bufferMinutes: snap.prefs.bufferMinutes,
+    );
+    if (moves.isEmpty) {
+      AscentSnackBar.show(
+        context,
+        message: 'No movable open blocks left to shift.',
+        icon: AppIcons.infoOutline,
+      );
+      return;
+    }
+    final db = ref.read(databaseProvider);
+    final prev = <int, DateTime?>{};
+    for (final entry in moves.entries) {
+      final row = await (db.select(
+        db.taskTable,
+      )..where((t) => t.id.equals(entry.key))).getSingleOrNull();
+      if (row == null) continue;
+      prev[entry.key] = row.plannedDate;
+      await (db.update(db.taskTable)..where((t) => t.id.equals(entry.key)))
+          .write(TaskTableCompanion(plannedDate: Value(entry.value)));
+    }
+    AscentHaptics.lightImpact();
+    if (!mounted) return;
+    AscentSnackBar.undo(
+      context,
+      message:
+          'Shifted ${prev.length} block${prev.length == 1 ? '' : 's'} by +${minutes}m',
+      onUndo: () async {
+        for (final entry in prev.entries) {
+          await (db.update(db.taskTable)..where((t) => t.id.equals(entry.key)))
+              .write(TaskTableCompanion(plannedDate: Value(entry.value)));
+        }
+      },
+    );
+  }
+
+  Future<void> _submitDock(DayPlannerSnapshot? snap) async {
+    final raw = _dockCtrl.text.trim();
+    if (raw.isEmpty) {
+      if (_lens == _PlannerLens.tracks) _plan();
+      return;
+    }
+    final now = widget.clock ?? DateTime.now();
+
+    if (_lens == _PlannerLens.meals) {
+      final dateKey = plannerDateKey(_selectedDay);
+      final parsed = parseQuickAdd(raw, now, ignore: const {QuickAddField.day});
+      final cleanTitle = parsed.title.trim().isEmpty
+          ? raw
+          : parsed.title.trim();
+      final title = cleanTitle[0].toUpperCase() + cleanTitle.substring(1);
+      final min = parsed.hour != null
+          ? parsed.hour! * 60 + (parsed.minute ?? 0)
+          : _pendingSlotMinute;
+      final kind = min == null
+          ? MealSlotKind.lunch
+          : min < 11 * 60
+          ? MealSlotKind.breakfast
+          : min < 15 * 60 + 30
+          ? MealSlotKind.lunch
+          : min < 18 * 60 + 30
+          ? MealSlotKind.snack
+          : MealSlotKind.dinner;
+      final existing = ref
+          .read(mealPlanDayProvider(dateKey))
+          .firstWhere((m) => m.kind == kind);
+      await ref
+          .read(mealPlanDayProvider(dateKey).notifier)
+          .updateSlot(
+            existing.copyWith(
+              title: title,
+              category: guessNourishCategory(title),
+              minuteOfDay: min ?? existing.effectiveMinute,
+              enabled: true,
+            ),
+          );
+      _dockCtrl.clear();
+      setState(() => _pendingSlotMinute = null);
+      AscentHaptics.lightImpact();
+      if (mounted) {
+        AscentSnackBar.show(
+          context,
+          message: 'Planned $title for ${kind.label}',
+          icon: AppIcons.checkCircle,
+        );
+      }
+      return;
+    }
+
+    final parsed = parseQuickAdd(raw, now, ignore: const {QuickAddField.day});
+    final cleanTitle = parsed.title.trim().isEmpty ? raw : parsed.title.trim();
+    final title = cleanTitle[0].toUpperCase() + cleanTitle.substring(1);
+    final dur = parsed.durationMinutes ?? 30;
+    int startMin;
+    if (parsed.hour != null) {
+      startMin = parsed.hour! * 60 + (parsed.minute ?? 0);
+    } else if (_pendingSlotMinute != null) {
+      startMin = _pendingSlotMinute!;
+    } else if (snap != null) {
+      final isToday =
+          _selectedDay.year == now.year &&
+          _selectedDay.month == now.month &&
+          _selectedDay.day == now.day;
+      final slot = suggestBestSlot(
+        durationMinutes: dur,
+        busyBlocks: snap.schedule.busyBlocks,
+        meals: snap.meals,
+        prefs: snap.prefs,
+        earliestMinute: isToday ? (now.hour * 60 + now.minute + 10) : 0,
+        preferHighEnergy: dur >= 40,
+      );
+      startMin = slot?.startMinute ?? snap.prefs.wakeMinute + 60;
+    } else {
+      startMin = 9 * 60;
+    }
+    final at = DateTime(
+      _selectedDay.year,
+      _selectedDay.month,
+      _selectedDay.day,
+      startMin ~/ 60,
+      startMin % 60,
+    );
+    final db = ref.read(databaseProvider);
+    final id = await db
+        .into(db.taskTable)
+        .insert(
+          TaskTableCompanion.insert(
+            title: title,
+            plannedDate: Value(at),
+            estimatedMinutes: Value(dur),
+          ),
+        );
+    _dockCtrl.clear();
+    setState(() => _pendingSlotMinute = null);
+    AscentHaptics.lightImpact();
+    if (!mounted) return;
+    AscentSnackBar.undo(
+      context,
+      message: 'Slotted $title at ${formatMinuteOfDay(startMin)}',
+      onUndo: () async {
+        await (db.delete(db.taskTable)..where((t) => t.id.equals(id))).go();
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final now = widget.clock ?? DateTime.now();
+    final snapAsync = ref.watch(dayPlannerSnapshotProvider(_selectedDay));
+    final snap = snapAsync.value;
+    final weekBars =
+        ref.watch(weekLoadProvider(_selectedDay)).value ?? const [];
+    final prefs = ref.watch(plannerPrefsProvider);
+
+    final fallbackBalance = DayBalanceSummary.compute(
+      day: _selectedDay,
+      blocks: const [],
+      meals: const [],
+      prefs: prefs,
+    );
+
     final rawPlans = _last = ref.watch(planListProvider(_limit)).value ?? _last;
     final collectionsAsync = ref.watch(planCollectionsProvider);
     final rawCollections =
@@ -113,7 +380,6 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen> {
     for (final p in buddyPlans) {
       shelves.putIfAbsent(planShelf(p, now), () => []).add(p);
     }
-    // Soonest first for what's ahead; the past stays newest first.
     final ahead = [...?shelves[PlanShelf.upcoming]].reversed.toList();
 
     final activeCols = [
@@ -156,7 +422,7 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen> {
         pastRows.isNotEmpty;
 
     Widget shelf(String title, List<Widget> rows) => Padding(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -164,7 +430,10 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen> {
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
             child: Text(
               title,
-              style: AscentTextStyles.section.copyWith(color: t.label),
+              style: AscentTextStyles.eyebrow.copyWith(
+                color: t.labelTertiary,
+                letterSpacing: 0.8,
+              ),
             ),
           ),
           GroupedList(rows: rows),
@@ -175,7 +444,7 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen> {
     final Widget? draftRow = ref.watch(planDraftProvider) == null
         ? null
         : Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(bottom: 14),
             child: GroupedList(
               rows: [
                 GroupedRow(
@@ -198,129 +467,357 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen> {
             ),
           );
 
-    final loading = rawPlans == null && collectionsAsync.isLoading;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
 
-    return AscentBackdrop(
-      tone: BackdropTone.things,
-      child: AscentScaffold(
-        title: 'Plans',
-        backgroundColor: Colors.transparent,
-        showFeatureHelp: false,
-        actions: [
-          AscentButton.icon(
-            key: const ValueKey('plans_templates'),
-            icon: AppIcons.eventRepeat,
-            tooltip: 'Templates & repeating tracks',
-            onPressed: () => context.push('/plans'),
-          ),
-          AscentButton.icon(
-            key: const ValueKey('plans_new'),
-            icon: AppIcons.add,
-            tooltip: 'Make a plan',
-            onPressed: _plan,
-          ),
-        ],
-        body: loading
-            ? const Padding(padding: EdgeInsets.all(16), child: ListSkeleton())
-            : totalUnfiltered == 0 && draftRow != null
-            ? ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                children: [draftRow],
-              )
-            : totalUnfiltered == 0
-            ? EmptyState(
-                icon: AppIcons.eventNote,
-                title: 'Your plans will live here',
-                subtitle:
-                    'Plan a morning, an evening, a multi-day goal, or a repeating track. '
-                    'Pause, adjust and look back on it any time.',
-                actionLabel: 'Write a plan',
-                onAction: _plan,
-              )
-            : ListView(
-                key: const ValueKey('your_plans'),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: AscentBackdrop(
+        tone: BackdropTone.things,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Stack(
+            children: [
+              Column(
                 children: [
-                  ?draftRow,
-                  if (totalUnfiltered >= 4) ...[
-                    AppTextField(
-                      key: const ValueKey('plans_search'),
-                      controller: _search,
-                      hintText: 'Search plans…',
-                      prefixIcon: Icon(
-                        AppIcons.search,
-                        size: 18,
-                        color: t.labelTertiary,
+                  PlannerHeroHeader(
+                    selectedDay: _selectedDay,
+                    prefs: snap?.prefs ?? prefs,
+                    balance: snap?.balance ?? fallbackBalance,
+                    weekBars: weekBars,
+                    showWeek: _showWeek,
+                    onToggleWeek: (v) => setState(() => _showWeek = v),
+                    onPrevDay: () => setState(
+                      () => _selectedDay = _selectedDay.subtract(
+                        const Duration(days: 1),
                       ),
-                      suffixIcon: _query.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Clear search',
-                              icon: Icon(
-                                AppIcons.close,
-                                size: 18,
-                                color: t.labelSecondary,
-                              ),
-                              onPressed: () {
-                                _search.clear();
-                                setState(() => _query = '');
-                              },
+                    ),
+                    onNextDay: () => setState(
+                      () => _selectedDay = _selectedDay.add(
+                        const Duration(days: 1),
+                      ),
+                    ),
+                    onSelectDay: (d) =>
+                        setState(() => _selectedDay = normalizePlannerDay(d)),
+                    onOpenShapeDay: () => showShapeDaySheet(context),
+                    onToggleSearch: () => setState(() {
+                      _showSearch = !_showSearch;
+                      if (!_showSearch) {
+                        _search.clear();
+                        _query = '';
+                      }
+                    }),
+                    onOpenMore: () => _openMoreMenu(snap),
+                    onBack: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go('/home');
+                      }
+                    },
+                  ),
+                  Expanded(
+                    child: ListView(
+                      key: const ValueKey('your_plans'),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        12,
+                        16,
+                        116 + safeBottom,
+                      ),
+                      children: [
+                        if (_showSearch) ...[
+                          AppTextField(
+                            key: const ValueKey('plans_search'),
+                            controller: _search,
+                            hintText: 'Search plans & tracks…',
+                            prefixIcon: Icon(
+                              AppIcons.search,
+                              size: 18,
+                              color: t.labelTertiary,
                             ),
-                      onChanged: (v) => setState(() => _query = v),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (!hasAnyFiltered && _query.trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 32),
-                      child: Center(
-                        child: Text(
-                          'No plans match “${_query.trim()}”.',
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.labelSecondary,
+                            suffixIcon: _query.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Clear search',
+                                    icon: Icon(
+                                      AppIcons.close,
+                                      size: 18,
+                                      color: t.labelSecondary,
+                                    ),
+                                    onPressed: () {
+                                      _search.clear();
+                                      setState(() => _query = '');
+                                    },
+                                  ),
+                            onChanged: (v) => setState(() => _query = v),
                           ),
+                          const SizedBox(height: 10),
+                        ],
+
+                        AscentSegmentedControl<_PlannerLens>(
+                          key: const ValueKey('planner_lens_switcher'),
+                          selected: _lens,
+                          segments: const [
+                            AscentSegment(
+                              value: _PlannerLens.day,
+                              label: 'Day',
+                            ),
+                            AscentSegment(
+                              value: _PlannerLens.meals,
+                              label: 'Meals',
+                            ),
+                            AscentSegment(
+                              value: _PlannerLens.tracks,
+                              label: 'Tracks',
+                            ),
+                          ],
+                          onChanged: (v) {
+                            AscentHaptics.selectionClick();
+                            setState(() {
+                              _lens = v;
+                              _pendingSlotMinute = null;
+                            });
+                          },
                         ),
-                      ),
+                        const SizedBox(height: 14),
+
+                        if (_lens == _PlannerLens.day)
+                          if (snap == null)
+                            const ListSkeleton()
+                          else
+                            DayLensView(
+                              snapshot: snap,
+                              onJumpMeals: () =>
+                                  setState(() => _lens = _PlannerLens.meals),
+                              onSlotAtMinute: (m) {
+                                setState(() => _pendingSlotMinute = m);
+                                _dockFocus.requestFocus();
+                              },
+                            )
+                        else if (_lens == _PlannerLens.meals)
+                          if (snap == null)
+                            const ListSkeleton()
+                          else
+                            MealsLensView(snapshot: snap)
+                        else ...[
+                          ?draftRow,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: AscentButton.tonal(
+                                  key: const ValueKey('plans_new'),
+                                  icon: AppIcons.add,
+                                  label: 'Multi-step',
+                                  onPressed: _plan,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: AscentButton.ghost(
+                                  key: const ValueKey('plans_templates'),
+                                  icon: AppIcons.eventRepeat,
+                                  label: 'Templates',
+                                  onPressed: () => context.push('/plans'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          if (totalUnfiltered == 0 && rawPlans == null)
+                            const ListSkeleton()
+                          else if (totalUnfiltered == 0)
+                            EmptyState(
+                              icon: AppIcons.eventNote,
+                              title: 'Your plans will live here',
+                              subtitle:
+                                  'Create a focused day, a multi-day sprint, or a repeating track. '
+                                  'Pause, adjust and look back anytime.',
+                              actionLabel: 'Write a plan',
+                              onAction: _plan,
+                            )
+                          else if (!hasAnyFiltered)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 28),
+                              child: Center(
+                                child: Text(
+                                  'No plans match “${_query.trim()}”.',
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: t.labelSecondary,
+                                  ),
+                                ),
+                              ),
+                            )
+                          else ...[
+                            if (runningRows.isNotEmpty) ...[
+                              for (final c in planClashes(
+                                (shelves[PlanShelf.now] ?? const <LivePlan>[])
+                                    .where((p) => p.isActive)
+                                    .toList(),
+                                now,
+                              ))
+                                _Clash(clash: c, now: now),
+                              shelf('RUNNING', runningRows),
+                            ],
+                            if (upcomingRows.isNotEmpty)
+                              shelf('COMING UP', upcomingRows),
+                            if (pausedRows.isNotEmpty)
+                              shelf(
+                                pausedRows.length == 1
+                                    ? 'PAUSED'
+                                    : 'PAUSED · ${pausedRows.length}',
+                                pausedRows,
+                              ),
+                            if (pastRows.isNotEmpty)
+                              shelf(
+                                pastRows.length == 1
+                                    ? 'PAST & ARCHIVED'
+                                    : 'PAST & ARCHIVED · ${pastRows.length}',
+                                pastRows,
+                              ),
+                            if ((rawPlans?.length ?? 0) >= _limit)
+                              Center(
+                                child: AscentButton.ghost(
+                                  key: const ValueKey('plans_earlier'),
+                                  compact: true,
+                                  label: 'Show earlier plans',
+                                  onPressed: () =>
+                                      setState(() => _limit += _page),
+                                ),
+                              ),
+                          ],
+                        ],
+                      ],
                     ),
-                  if (runningRows.isNotEmpty) ...[
-                    for (final c in planClashes(
-                      shelves[PlanShelf.now] ?? const <LivePlan>[],
-                      now,
-                    ).take(2))
-                      _Clash(clash: c, now: now),
-                    shelf(
-                      runningRows.length == 1
-                          ? 'Running'
-                          : 'Running · ${runningRows.length}',
-                      runningRows,
-                    ),
-                  ],
-                  if (upcomingRows.isNotEmpty) shelf('Coming up', upcomingRows),
-                  if (pausedRows.isNotEmpty)
-                    shelf(
-                      pausedRows.length == 1
-                          ? 'Paused'
-                          : 'Paused · ${pausedRows.length}',
-                      pausedRows,
-                    ),
-                  if (pastRows.isNotEmpty)
-                    shelf(
-                      pastRows.length == 1
-                          ? 'Past & Archived'
-                          : 'Past & Archived · ${pastRows.length}',
-                      pastRows,
-                    ),
-                  if ((rawPlans?.length ?? 0) >= _limit)
-                    Center(
-                      child: AscentButton.ghost(
-                        key: const ValueKey('plans_earlier'),
-                        compact: true,
-                        label: 'Show earlier plans',
-                        onPressed: () => setState(() => _limit += _page),
-                      ),
-                    ),
+                  ),
                 ],
               ),
+
+              // Floating Glass Pill Quick-Add Dock with clean fade apron so
+              // scrolled cards never peek underneath the bottom edge.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        (dark ? t.canvas : CalmBluePalette.thingsLight.last)
+                            .withValues(alpha: 0.0),
+                        (dark ? t.canvas : CalmBluePalette.thingsLight.last)
+                            .withValues(alpha: 0.94),
+                        (dark ? t.canvas : CalmBluePalette.thingsLight.last),
+                      ],
+                      stops: const [0.0, 0.35, 1.0],
+                    ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      14,
+                      12,
+                      14,
+                      10 + (bottomInset > 0 ? 0 : safeBottom),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+                      decoration: BoxDecoration(
+                        color: dark ? t.raised : t.surface,
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: _pendingSlotMinute != null
+                              ? t.action
+                              : dark
+                              ? t.separator
+                              : CalmBluePalette.homeCardEdge,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: CalmBluePalette.summaryShadow.withValues(
+                              alpha: dark ? 0.45 : 0.14,
+                            ),
+                            blurRadius: 18,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              key: const ValueKey('planner_dock_input'),
+                              controller: _dockCtrl,
+                              focusNode: _dockFocus,
+                              textCapitalization: TextCapitalization.sentences,
+                              textInputAction: TextInputAction.send,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: t.label,
+                                fontSize: 14.5,
+                              ),
+                              decoration: InputDecoration(
+                                filled: false,
+                                fillColor: Colors.transparent,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                hintText: _pendingSlotMinute != null
+                                    ? 'Add at ${formatMinuteOfDay(_pendingSlotMinute!)}…'
+                                    : _lens == _PlannerLens.meals
+                                    ? 'Add meal (e.g. Oats at 8 am)…'
+                                    : _lens == _PlannerLens.tracks
+                                    ? 'Quick task or tap + above…'
+                                    : 'Add block (e.g. Walk 30m at 6 pm)…',
+                                hintStyle: AscentTextStyles.meta.copyWith(
+                                  color: t.labelTertiary,
+                                ),
+                                isDense: true,
+                              ),
+                              onSubmitted: (_) => _submitDock(snap),
+                            ),
+                          ),
+                          VoiceMicButton(
+                            key: const ValueKey('planner_dock_mic'),
+                            controller: _dockCtrl,
+                            tooltip: 'Speak to add',
+                          ),
+                          const SizedBox(width: 2),
+                          Semantics(
+                            button: true,
+                            label: 'Add to plan',
+                            child: InkWell(
+                              key: const ValueKey('planner_dock_send'),
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () => _submitDock(snap),
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: t.actionFill,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  AppIcons.arrowUpward,
+                                  size: 19,
+                                  color: t.onAction,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

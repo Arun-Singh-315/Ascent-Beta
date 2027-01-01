@@ -23,6 +23,11 @@ Future<T?> showAscentSheet<T>({
   bool fullScreen = false,
   bool closeButton = false,
 
+  /// Inner padding around [child] when [framed] is true. New sheets should
+  /// pass `EdgeInsets.fromLTRB(20, 16, 20, 20)` so content never clips
+  /// against the rounded 24 px card corners.
+  EdgeInsetsGeometry? contentPadding,
+
   /// The tapped card ([panelOriginOf]); the panel grows out of it.
   Rect? origin,
 }) {
@@ -48,6 +53,7 @@ Future<T?> showAscentSheet<T>({
     transitionDuration: Duration(milliseconds: reduce ? 0 : 260),
     pageBuilder: (ctx, _, _) => AscentCenteredPanel(
       framed: framed,
+      contentPadding: contentPadding,
       child: Builder(builder: builder),
     ),
     transitionBuilder: (ctx, animation, _, child) => panelEntrance(
@@ -70,11 +76,17 @@ class AscentCenteredPanel extends StatelessWidget {
     super.key,
     required this.child,
     this.framed = true,
+    this.contentPadding,
   });
   final Widget child;
 
   /// Draw the opaque surface; off when the content brings its own.
   final bool framed;
+
+  /// Optional inner padding inside the framed surface (defaults to vertical
+  /// `8 px` to preserve spacing for legacy callers that supply their own
+  /// horizontal padding).
+  final EdgeInsetsGeometry? contentPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +106,9 @@ class AscentCenteredPanel extends StatelessWidget {
                 child: framed
                     ? AscentSheetSurface(
                         child: Padding(
-                          padding: const EdgeInsets.only(top: 8, bottom: 8),
+                          padding:
+                              contentPadding ??
+                              const EdgeInsets.only(top: 8, bottom: 8),
                           child: Scrollbar(child: child),
                         ),
                       )
@@ -174,9 +188,7 @@ class AscentSheetSurface extends StatelessWidget {
     final g = context.glass;
     final intensity = GlassIntensityScope.of(context);
     final useGlass =
-        g.isDark &&
-        intensity.sigma > 0 &&
-        !MediaQuery.highContrastOf(context);
+        g.isDark && intensity.sigma > 0 && !MediaQuery.highContrastOf(context);
     final radius = BorderRadius.circular(24);
     if (!useGlass) {
       return Material(
@@ -194,7 +206,9 @@ class AscentSheetSurface extends StatelessWidget {
           sigmaY: intensity.sigma,
         ),
         child: Material(
-          color: g.elevated.withValues(alpha: (intensity.darkAlpha + 0.14).clamp(0.68, 0.96)),
+          color: g.elevated.withValues(
+            alpha: (intensity.darkAlpha + 0.14).clamp(0.68, 0.96),
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: radius,
             side: BorderSide(
