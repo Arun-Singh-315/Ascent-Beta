@@ -6,6 +6,10 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## January 2027
 
+- **1 Jan 2027 (Pass 4) — Android Out-of-App Quick Entry: Quick Settings Tile & Dynamic Launcher Shortcuts.**
+  - Added [`QuickCaptureTileService.kt`](android/app/src/main/kotlin/com/arun/ascent/QuickCaptureTileService.kt) (`Ascent Log` Quick Settings tile, Android 14+ `PendingIntent` safe, zero overlay permissions) opening `/morning-checkin` from anywhere on the phone.
+  - Added [`QuickShortcuts.kt`](android/app/src/main/kotlin/com/arun/ascent/QuickShortcuts.kt) installing 4 dynamic app-icon long-press shortcuts (`Check-in`, `Quick log`, `Plan item`, `Thought`) safely on both production and QA package IDs; added `/add-activity` to `notification_service.dart` route allowlist.
+
 - **1 Jan 2027 (Pass 3) — Complete Planning System Upgrade (All 4 Phases): Smart Scheduler, Unified Pure-White Hub, Conflict Detection, Repeat & Reminder Sync.**
   - **Phase 1 — Unified hub & clean templates ([`your_plans_screen.dart`](lib/features/buddy/your_plans_screen.dart), [`plan_page_screen.dart`](lib/features/buddy/plan_page_screen.dart), [`plan_creator_screen.dart`](lib/features/plans/screens/plan_creator_screen.dart), [`home_plans_preview.dart`](lib/features/plans/widgets/home_plans_preview.dart)):** Removed dotted doodle wallpapers from `YourPlansScreen`, `PlanPageScreen`, and `PlanPadScreen` (unified pure Apple-white canvas in light mode, charcoal in dark). Routed Home's Plans preview straight to `/your-plans` while preserving `/plans` under a `Templates & repeating tracks` button. Scrubbed hardcoded study defaults (`Spring Security`) from `PlanCreatorScreen` (Guardrail #6).
   - **Phase 2 — Pure Smart Scheduler ([`day_scheduler.dart`](lib/core/planning/day_scheduler.dart), [`day_scheduler_provider.dart`](lib/core/planning/day_scheduler_provider.dart)):** Offline analyzer merging real open timed Tasks, Care Plan doses (`dateStr`/`timeSlot`), and standalone Reminders into `BusyBlock`s with overlap-merged `plannedMinutes`, `freeMinutes`, `overloadedMinutes`, `conflictsWith`, `freeGaps`, and `nextFreeSlot`.
