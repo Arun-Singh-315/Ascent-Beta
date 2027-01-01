@@ -7,8 +7,10 @@ import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/planning/day_scheduler_provider.dart';
 import '../../../core/providers/database_provider.dart'
     show ActivityKind, databaseProvider;
+import '../../../core/reminders/reminder_repeat.dart';
 import '../../../core/services/activity_entry_service.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/services/quick_capture_service.dart';
@@ -65,6 +67,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   ActivityKind _kind = ActivityKind.todo;
   int _targetMinutes = 30;
   int? _reminderLeadMinutes; // null = none, 0 = at time, 10/30/60 = before
+  int? _existingReminderId;
+  RepeatKind? _repeatKind; // null = once
   bool _isImportant = false;
   bool _isSaving = false;
   bool _userTouchedFields = false;
@@ -99,6 +103,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
         _kind = ActivityKind.todo;
       }
       _isImportant = task.priority.toLowerCase() == 'high';
+      _loadExistingReminder(task);
     } else {
       _kind =
           widget.initialKind ??
@@ -110,6 +115,31 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       }
     }
     _reparse();
+  }
+
+  Future<void> _loadExistingReminder(Task task) async {
+    try {
+      final db = ref.read(databaseProvider);
+      final list = await (db.select(
+        db.reminderTable,
+      )..where((r) => r.linkedTaskId.equals(task.id))).get();
+      final rem = list.where((r) => r.isActive).firstOrNull ?? list.firstOrNull;
+      if (rem == null || !mounted) return;
+      final base = task.plannedDate;
+      int? lead;
+      if (base != null && (base.hour != 0 || base.minute != 0)) {
+        final diff = base.difference(rem.scheduledAt).inMinutes;
+        lead = diff < 0 ? 0 : diff;
+      } else {
+        lead = 0;
+      }
+      final parsedRepeat = parseRepeat(rem.repeatRule);
+      setState(() {
+        _existingReminderId = rem.id;
+        _reminderLeadMinutes = rem.isActive ? lead : null;
+        _repeatKind = parsedRepeat?.kind;
+      });
+    } catch (_) {}
   }
 
   @override
@@ -219,6 +249,63 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     60 => '1 hour before',
     final m => '$m min before',
   };
+
+  String _repeatLabel() => switch (_repeatKind) {
+    null => 'Once',
+    RepeatKind.daily => 'Every day',
+    RepeatKind.weekdays => 'Weekdays',
+    RepeatKind.weekly => 'Weekly',
+    RepeatKind.monthly => 'Monthly',
+    RepeatKind.everyDays => 'Every 2 days',
+  };
+
+  Future<void> _pickRepeat() async {
+    final pick = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Repeat',
+      actions: [
+        AscentAction(
+          'once',
+          'Once (does not repeat)',
+          _repeatKind == null ? AppIcons.check : AppIcons.close,
+        ),
+        AscentAction(
+          'daily',
+          'Every day',
+          _repeatKind == RepeatKind.daily ? AppIcons.check : AppIcons.repeat,
+        ),
+        AscentAction(
+          'weekdays',
+          'Weekdays (Mon–Fri)',
+          _repeatKind == RepeatKind.weekdays ? AppIcons.check : AppIcons.repeat,
+        ),
+        AscentAction(
+          'weekly',
+          'Every week',
+          _repeatKind == RepeatKind.weekly ? AppIcons.check : AppIcons.repeat,
+        ),
+        AscentAction(
+          'monthly',
+          'Every month',
+          _repeatKind == RepeatKind.monthly ? AppIcons.check : AppIcons.repeat,
+        ),
+      ],
+    );
+    if (pick == null || !mounted) return;
+    AscentHaptics.selectionClick();
+    setState(() {
+      _userTouchedFields = true;
+      _repeatKind = switch (pick) {
+        'daily' => RepeatKind.daily,
+        'weekdays' => RepeatKind.weekdays,
+        'weekly' => RepeatKind.weekly,
+        'monthly' => RepeatKind.monthly,
+        _ => null,
+      };
+      // Repeating items keep an active reminder so future occurrences fire.
+      if (_repeatKind != null) _reminderLeadMinutes ??= 0;
+    });
+  }
 
   Future<void> _pickType() async {
     final pick = await showAscentActionMenu<ActivityKind>(
@@ -402,20 +489,41 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
         applicationId: widget.prefilledApplicationId,
       );
 
-      // Schedule a linked reminder if the user asked for one.
-      if (_reminderLeadMinutes != null) {
+      // Keep the linked reminder in full sync (create, update, or remove).
+      final wantsReminder = _reminderLeadMinutes != null || _repeatKind != null;
+      if (!wantsReminder && _existingReminderId != null) {
+        await (db.delete(
+          db.reminderTable,
+        )..where((r) => r.id.equals(_existingReminderId!))).go();
+      } else if (wantsReminder) {
         final baseTime = _selectedTime != null
             ? when
             : DateTime(when.year, when.month, when.day, 9, 0);
         final fireAt = baseTime.subtract(
-          Duration(minutes: _reminderLeadMinutes!),
+          Duration(minutes: _reminderLeadMinutes ?? 0),
         );
-        if (fireAt.isAfter(DateTime.now())) {
+        final rule = _repeatKind == null
+            ? null
+            : ruleFor(_repeatKind!, baseTime);
+        if (_existingReminderId != null) {
+          await (db.update(
+            db.reminderTable,
+          )..where((r) => r.id.equals(_existingReminderId!))).write(
+            ReminderTableCompanion(
+              title: Value(title),
+              scheduledAt: Value(fireAt),
+              repeatRule: Value(rule),
+              isActive: const Value(true),
+              alertSyncPending: const Value(true),
+            ),
+          );
+        } else if (fireAt.isAfter(DateTime.now()) || rule != null) {
           await db.reminderDao.insertReminder(
             ReminderTableCompanion.insert(
               title: title,
               scheduledAt: fireAt,
               linkedTaskId: Value(savedId.taskId),
+              repeatRule: Value(rule),
               isActive: const Value(true),
               alertSyncPending: const Value(true),
             ),
@@ -456,6 +564,25 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     final t = context.tokens;
     final isEditing = widget.existingTask != null;
     final d = _understood;
+    final analysis = ref.watch(dayScheduleProvider(_selectedDate)).value;
+    final start = _selectedTime == null ? null : _combinedDateTime();
+    final mins = _kind == ActivityKind.duration ? _targetMinutes : 30;
+    final conflict = (start != null && analysis != null)
+        ? analysis
+              .conflictsWith(
+                start,
+                start.add(Duration(minutes: mins)),
+                excludeTaskId: widget.existingTask?.id,
+              )
+              .firstOrNull
+        : null;
+    final suggestedSlot = (conflict != null && analysis != null)
+        ? analysis.nextFreeSlot(
+            mins,
+            after: conflict.end,
+            excludeTaskId: widget.existingTask?.id,
+          )
+        : null;
 
     return Scaffold(
       backgroundColor: t.surface,
@@ -575,6 +702,65 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                     ),
                   ],
 
+                  if (conflict != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      key: const ValueKey('add_activity_conflict'),
+                      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                      decoration: BoxDecoration(
+                        color: t.warning.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: t.warning.withValues(alpha: 0.38),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                AppIcons.warningAmber,
+                                size: 16,
+                                color: t.warning,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Overlaps ${conflict.title}',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: t.label,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (suggestedSlot != null) ...[
+                            const SizedBox(height: 8),
+                            AscentButton.tonal(
+                              compact: true,
+                              label:
+                                  'Use ${DateFormat('h:mm a').format(suggestedSlot).toLowerCase()}',
+                              onPressed: () {
+                                AscentHaptics.selectionClick();
+                                setState(() {
+                                  _userTouchedFields = true;
+                                  _selectedTime = TimeOfDay(
+                                    hour: suggestedSlot.hour,
+                                    minute: suggestedSlot.minute,
+                                  );
+                                });
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+
                   const SizedBox(height: 20),
 
                   // Structured single-line options (zero upfront chip walls!)
@@ -626,6 +812,14 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                           label: 'Reminder',
                           value: _reminderLabel(),
                           onTap: _pickReminder,
+                        ),
+                        Divider(height: 1, indent: 48, color: t.separator),
+                        _OptionRow(
+                          key: const ValueKey('add_activity_repeat_row'),
+                          icon: AppIcons.repeat,
+                          label: 'Repeat',
+                          value: _repeatLabel(),
+                          onTap: _pickRepeat,
                         ),
                         Divider(height: 1, indent: 48, color: t.separator),
                         Padding(

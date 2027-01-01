@@ -13,6 +13,8 @@ import '../../core/buddy/buddy_plans.dart';
 import '../../core/buddy/plan_book.dart';
 import '../../core/buddy/plan_days.dart';
 import '../../core/buddy/plan_pad.dart';
+import '../../core/planning/day_scheduler.dart';
+import '../../core/planning/day_scheduler_provider.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/services/haptics.dart';
@@ -419,6 +421,16 @@ class _PlanPadScreenState extends ConsumerState<PlanPadScreen> {
         : _day == today.add(const Duration(days: 1))
         ? 'Tomorrow'
         : DateFormat('EEE d MMM').format(_day);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final analysis = ref.watch(dayScheduleProvider(_day)).value;
+    final padMinutes = _lines.fold<int>(
+      0,
+      (sum, l) => sum + ((l.minutes ?? 0) > 0 ? l.minutes! : 30),
+    );
+    final existingTaskIds = {
+      for (final l in _lines)
+        if (l.taskId != null) l.taskId!,
+    };
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {
@@ -426,6 +438,7 @@ class _PlanPadScreenState extends ConsumerState<PlanPadScreen> {
       },
       child: AscentScaffold(
         title: _isNew ? 'New plan' : 'Change plan',
+        backgroundColor: dark ? t.canvas : t.surface,
         onBack: _back,
         showFeatureHelp: false,
         actions: [
@@ -478,7 +491,15 @@ class _PlanPadScreenState extends ConsumerState<PlanPadScreen> {
                       onPressed: _pickDay,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  if (analysis != null) ...[
+                    const SizedBox(height: 8),
+                    _DayLoadBar(
+                      analysis: analysis,
+                      padMinutes: padMinutes,
+                      isNew: _isNew,
+                    ),
+                  ],
+                  const SizedBox(height: 10),
                   AscentCard.solid(
                     padding: EdgeInsets.zero,
                     child: Column(
@@ -491,7 +512,12 @@ class _PlanPadScreenState extends ConsumerState<PlanPadScreen> {
                           itemCount: _lines.length,
                           onReorderItem: (from, to) =>
                               _set(() => _lines = padMove(_lines, from, to)),
-                          itemBuilder: (_, i) => _line(i, times[i]),
+                          itemBuilder: (_, i) => _line(
+                            i,
+                            times[i],
+                            analysis: analysis,
+                            existingTaskIds: existingTaskIds,
+                          ),
                         ),
                         _newLine(t),
                       ],
@@ -514,11 +540,29 @@ class _PlanPadScreenState extends ConsumerState<PlanPadScreen> {
     );
   }
 
-  Widget _line(int i, DateTime at) {
+  Widget _line(
+    int i,
+    DateTime at, {
+    DayScheduleAnalysis? analysis,
+    Set<int> existingTaskIds = const {},
+  }) {
     final t = context.tokens;
     final l = _lines[i];
     final own = l.time != null;
+    final mins = (l.minutes ?? 0) > 0 ? l.minutes! : 30;
     final time = DateFormat('h:mm a').format(at).toLowerCase();
+    final conflicts = analysis == null
+        ? const <BusyBlock>[]
+        : analysis
+              .conflictsWith(at, at.add(Duration(minutes: mins)))
+              .where(
+                (b) => b.taskId == null || !existingTaskIds.contains(b.taskId),
+              )
+              .toList();
+    final hit = conflicts.isEmpty ? null : conflicts.first;
+    final nextSlot = (hit != null && analysis != null)
+        ? analysis.nextFreeSlot(mins, after: hit.end)
+        : null;
     final len = l.minutes == null
         ? '–'
         : l.minutes! < 60
@@ -541,91 +585,174 @@ class _PlanPadScreenState extends ConsumerState<PlanPadScreen> {
         child: Container(
           constraints: const BoxConstraints(minHeight: 52),
           decoration: BoxDecoration(
+            color: hit != null ? t.warning.withValues(alpha: 0.06) : null,
             border: Border(bottom: BorderSide(color: t.separator)),
           ),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Semantics(
-                button: true,
-                label: 'Time $time. Change it',
-                excludeSemantics: true,
-                child: InkWell(
-                  key: ValueKey('pad_time_$i'),
-                  onTap: () => _pickTime(i, at),
-                  child: Container(
-                    width: 84,
-                    constraints: const BoxConstraints(minHeight: 52),
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.only(left: 14),
-                    child: Text(
-                      time,
-                      style: AscentTextStyles.tabular(AscentTextStyles.meta)
-                          .copyWith(
-                            color: own ? t.label : t.labelTertiary,
-                            fontWeight: own ? FontWeight.w600 : null,
-                          ),
+              Row(
+                children: [
+                  Semantics(
+                    button: true,
+                    label: 'Time $time. Change it',
+                    excludeSemantics: true,
+                    child: InkWell(
+                      key: ValueKey('pad_time_$i'),
+                      onTap: () => _pickTime(i, at),
+                      child: Container(
+                        width: 92,
+                        constraints: const BoxConstraints(minHeight: 52),
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: hit != null
+                                    ? t.warning
+                                    : own
+                                    ? t.action
+                                    : t.separator,
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            Flexible(
+                              child: Text(
+                                time,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    AscentTextStyles.tabular(
+                                      AscentTextStyles.meta,
+                                    ).copyWith(
+                                      color: hit != null
+                                          ? t.warning
+                                          : own
+                                          ? t.label
+                                          : t.labelTertiary,
+                                      fontWeight: own || hit != null
+                                          ? FontWeight.w600
+                                          : null,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              Expanded(
-                child: _editing == i
-                    ? TextField(
-                        key: ValueKey('pad_edit_$i'),
-                        controller: _edit,
-                        autofocus: true,
-                        textCapitalization: TextCapitalization.sentences,
-                        style: AscentTextStyles.row.copyWith(color: t.label),
-                        decoration: const InputDecoration(
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          filled: false,
-                          isDense: true,
-                        ),
-                        onSubmitted: (_) => _finishEditing(),
-                        onTapOutside: (_) => _finishEditing(),
-                      )
-                    : InkWell(
-                        key: ValueKey('pad_title_$i'),
-                        onTap: () => _startEditing(i),
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 52),
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            l.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                  Expanded(
+                    child: _editing == i
+                        ? TextField(
+                            key: ValueKey('pad_edit_$i'),
+                            controller: _edit,
+                            autofocus: true,
+                            textCapitalization: TextCapitalization.sentences,
                             style: AscentTextStyles.row.copyWith(
                               color: t.label,
                             ),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              filled: false,
+                              isDense: true,
+                            ),
+                            onSubmitted: (_) => _finishEditing(),
+                            onTapOutside: (_) => _finishEditing(),
+                          )
+                        : InkWell(
+                            key: ValueKey('pad_title_$i'),
+                            onTap: () => _startEditing(i),
+                            child: Container(
+                              constraints: const BoxConstraints(minHeight: 52),
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                l.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.row.copyWith(
+                                  color: t.label,
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                  Semantics(
+                    button: true,
+                    label: 'Length $len. Change it',
+                    excludeSemantics: true,
+                    child: InkWell(
+                      key: ValueKey('pad_len_$i'),
+                      onTap: () => _pickLength(i),
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minHeight: 52,
+                          minWidth: 64,
+                        ),
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 14, left: 8),
+                        child: Text(
+                          len,
+                          style: AscentTextStyles.tabular(
+                            AscentTextStyles.meta,
+                          ).copyWith(color: t.labelSecondary),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (hit != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Row(
+                    children: [
+                      Icon(AppIcons.warningAmber, size: 13, color: t.warning),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Overlaps ${hit.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.caption.copyWith(
+                            color: t.warning,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-              ),
-              Semantics(
-                button: true,
-                label: 'Length $len. Change it',
-                excludeSemantics: true,
-                child: InkWell(
-                  key: ValueKey('pad_len_$i'),
-                  onTap: () => _pickLength(i),
-                  child: Container(
-                    constraints: const BoxConstraints(
-                      minHeight: 52,
-                      minWidth: 64,
-                    ),
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 14, left: 8),
-                    child: Text(
-                      len,
-                      style: AscentTextStyles.tabular(
-                        AscentTextStyles.meta,
-                      ).copyWith(color: t.labelSecondary),
-                    ),
+                      if (nextSlot != null)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () => _set(() {
+                            _lines = [..._lines];
+                            _lines[i] = _lines[i].copyWith(
+                              time:
+                                  '${nextSlot.hour.toString().padLeft(2, '0')}:${nextSlot.minute.toString().padLeft(2, '0')}',
+                            );
+                          }),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            child: Text(
+                              'Move to ${DateFormat('h:mm a').format(nextSlot).toLowerCase()}',
+                              style: AscentTextStyles.caption.copyWith(
+                                color: t.action,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -669,4 +796,73 @@ class _PlanPadScreenState extends ConsumerState<PlanPadScreen> {
       ),
     ],
   );
+}
+
+/// Calm day-load & free-time bar at the top of PlanPadScreen.
+class _DayLoadBar extends StatelessWidget {
+  const _DayLoadBar({
+    required this.analysis,
+    required this.padMinutes,
+    required this.isNew,
+  });
+
+  final DayScheduleAnalysis analysis;
+  final int padMinutes;
+  final bool isNew;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final total = analysis.plannedMinutes + (isNew ? padMinutes : 0);
+    final avail = analysis.availableMinutes;
+    final free = (avail - total).clamp(0, avail);
+    final over = total > avail;
+    final frac = avail <= 0 ? 0.0 : (total / avail).clamp(0.0, 1.0);
+    final accent = over ? t.warning : t.action;
+
+    return Container(
+      key: const ValueKey('pad_load_bar'),
+      padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+      decoration: BoxDecoration(
+        color: t.recessed,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: over ? t.warning.withValues(alpha: 0.45) : t.separator,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  over
+                      ? '${formatMinutesShort(total - avail)} over today’s window'
+                      : '${formatMinutesShort(total)} planned · ${formatMinutesShort(free)} free',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.meta.copyWith(
+                    color: over ? t.warning : t.labelSecondary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: frac,
+              minHeight: 4,
+              backgroundColor: t.separator.withValues(alpha: 0.6),
+              valueColor: AlwaysStoppedAnimation(accent),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

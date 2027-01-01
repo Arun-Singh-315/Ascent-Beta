@@ -57,23 +57,21 @@ class _PlanCreatorScreenState extends ConsumerState<PlanCreatorScreen> {
   bool _isCreating = false;
 
   final List<String> _suggestionChips = [
-    'Study',
-    'Meditate',
+    'Deep work',
+    'Morning walk',
     'Review notes',
-    'Lecture 12 · Spring Security',
-    'Gym',
     'Read 20 pages',
-    'Walk 20 min',
+    'Workout',
+    'Call family',
     'Plan the weekend',
+    'Tidy desk',
   ];
 
   @override
   void initState() {
     super.initState();
     _selectedSpan = widget.initialSpan;
-    _tasks = widget.initialTasks != null
-        ? List.from(widget.initialTasks!)
-        : ['Revise Spring Security', 'Gym', 'Read 20 pages', 'Walk 20 min'];
+    _tasks = widget.initialTasks != null ? List.from(widget.initialTasks!) : [];
 
     _initializePlacements();
   }
