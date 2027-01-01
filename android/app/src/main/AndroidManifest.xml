@@ -220,6 +220,17 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".QuickCaptureTileService"
+            android:label="@string/qs_tile_checkin_label"
+            android:icon="@drawable/ic_notification_ascent"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- Flutter tool meta-data -->
         <meta-data
             android:name="flutterEmbedding"

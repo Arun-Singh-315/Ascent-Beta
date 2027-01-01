@@ -55,6 +55,7 @@ class MainActivity : FlutterFragmentActivity() {
             setIntent(if (again) SharedFiles.plain(this) else SharedFiles.safe(this, it))
         }
         routeHealthRationale(intent)
+        QuickShortcuts.install(this)
         super.onCreate(savedInstanceState)
     }
 

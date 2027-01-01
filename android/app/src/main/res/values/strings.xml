@@ -8,4 +8,6 @@
     <string name="widget_water_desc">Water today, with +250 ml in one tap</string>
     <string name="widget_capture_name">Capture</string>
     <string name="widget_capture_desc">Add anything in one tap</string>
+    <string name="qs_tile_checkin_label">Ascent Log</string>
+    <string name="qs_tile_checkin_subtitle">Quick check-in</string>
 </resources>
