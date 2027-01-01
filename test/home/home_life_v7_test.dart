@@ -7,9 +7,10 @@ import 'package:ascent/core/promises/promise_service.dart';
 import 'package:ascent/core/providers/database_provider.dart';
 import 'package:ascent/core/providers/settings_provider.dart';
 import 'package:ascent/core/streak/study_streak_provider.dart';
+import 'package:ascent/features/home/model/home_day.dart' show DayPeriod;
 import 'package:ascent/features/home/v7/home_life_v7.dart';
 import 'package:ascent/features/medicine/care_forms.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide DayPeriod;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -118,10 +119,15 @@ void main() {
   ) async {
     await pump(tester);
     expect(find.byKey(const ValueKey('home_daily_pulse')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_period_hint')), findsOneWidget);
     expect(find.byKey(const ValueKey('pulse_water')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pulse_water_action')), findsOneWidget);
     expect(find.byKey(const ValueKey('pulse_focus')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pulse_focus_action')), findsOneWidget);
     expect(find.byKey(const ValueKey('pulse_money')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pulse_money_action')), findsOneWidget);
     expect(find.byKey(const ValueKey('pulse_care')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pulse_care_action')), findsNothing);
     expect(find.byKey(const ValueKey('home_care_card')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_nourish_card')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_work_card')), findsOneWidget);
@@ -293,6 +299,27 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.byKey(const ValueKey('pulse_care_action')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('adaptive panel ordering responds to period and due doses', () {
+    expect(homeLifePanelOrder(DayPeriod.morning).first, HomeLifePanelKind.care);
+    expect(
+      homeLifePanelOrder(DayPeriod.afternoon).first,
+      HomeLifePanelKind.focus,
+    );
+    expect(
+      homeLifePanelOrder(DayPeriod.afternoon, careDue: true).first,
+      HomeLifePanelKind.care,
+    );
+    expect(homeLifePanelOrder(DayPeriod.evening).take(2).toList(), [
+      HomeLifePanelKind.care,
+      HomeLifePanelKind.money,
+    ]);
+    expect(homeLifePeriodHint(DayPeriod.morning), 'Morning focus');
+    expect(homeLifePeriodHint(DayPeriod.afternoon), 'Midday rhythm');
+    expect(homeLifePeriodHint(DayPeriod.evening), 'Evening wrap');
+    expect(homeLifePeriodHint(DayPeriod.night), 'Wind down');
   });
 }
