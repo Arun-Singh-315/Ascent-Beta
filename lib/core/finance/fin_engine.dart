@@ -1105,6 +1105,18 @@ class FinEngine {
     }
   }
 
+  /// The original message text for an auto-imported transaction, if still kept.
+  Future<String?> originalTextForTransaction(int transactionId) async {
+    final ext =
+        await (db.select(db.finExtractionTable)
+              ..where((e) => e.transactionId.equals(transactionId))
+              ..orderBy([(e) => OrderingTerm.desc(e.createdAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    if (ext == null) return null;
+    return originalText(ext.id);
+  }
+
   /// Open review items, newest first.
   Future<List<FinReview>> openReviews() =>
       (db.select(db.finReviewTable)

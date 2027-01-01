@@ -10,10 +10,12 @@ import '../../core/actions/quick_apps.dart';
 import '../../core/database/app_database.dart';
 import '../../core/finance/fin_dispute.dart';
 import '../../core/finance/fin_engine.dart';
+import '../../core/finance/fin_providers.dart';
 import '../../core/finance/fin_types.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
+import '../../shared/widgets/ascent_dialog.dart';
 import '../../shared/widgets/calm_groups.dart';
 import '../../shared/widgets/skeleton_shimmer.dart';
 import 'add_transaction_sheet.dart';
@@ -224,6 +226,28 @@ class _MoneyPaymentScreenState extends ConsumerState<MoneyPaymentScreen> {
                                 : MoneyVerifyScreen(txId: tx.id),
                           ),
                         ),
+                        if (tx.origin == 'auto')
+                          AscentButton.secondary(
+                            key: const ValueKey('money_payment_source'),
+                            label: 'See message',
+                            icon: AppIcons.visibility,
+                            onPressed: () async {
+                              final engine = await ref.read(
+                                finEngineProvider.future,
+                              );
+                              final text = await engine
+                                  .originalTextForTransaction(tx.id);
+                              if (!context.mounted) return;
+                              await AscentDialog.alert(
+                                context: context,
+                                title: 'Imported message',
+                                content:
+                                    text ??
+                                    'The original message text was cleared (Ascent keeps it for 90 days).',
+                                buttonLabel: 'Close',
+                              );
+                            },
+                          ),
                         AscentButton.destructive(
                           key: const ValueKey('money_payment_delete'),
                           label: 'Delete',

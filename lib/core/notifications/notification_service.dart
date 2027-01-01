@@ -267,6 +267,7 @@ class NotificationService {
       '/review',
       '/health',
       '/buddy',
+      '/morning-checkin',
     };
 
     if (baseDestinations.contains(path)) {

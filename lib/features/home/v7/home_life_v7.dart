@@ -3,6 +3,7 @@ import 'home_empty.dart';
 import '../../money/add_transaction_sheet.dart';
 import '../../money/money_activity.dart' show money;
 import '../../money/money_leaving.dart';
+import '../../money/money_more_screens.dart' show MoneySubscriptionsScreen;
 import '../../money/money_motion.dart';
 import 'dart:math' as math;
 
@@ -1395,7 +1396,9 @@ class _LeavingLine extends StatelessWidget {
       child: InkWell(
         key: const ValueKey('home_money_leaving'),
         borderRadius: BorderRadius.circular(10),
-        onTap: () => context.open('/money'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const MoneySubscriptionsScreen()),
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Row(

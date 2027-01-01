@@ -167,13 +167,13 @@ String money(int minor, [String currency = 'INR']) => currency == 'INR'
 /// where the eye looks for it. Spending reads plain, money in (income,
 /// refunds) green with a plus, money that only moved (transfers, card
 /// bills, investments) quiet.
-class MoneyTxnRow extends StatelessWidget {
+class MoneyTxnRow extends ConsumerWidget {
   const MoneyTxnRow({super.key, required this.tx, this.showDate = false});
   final FinanceTransaction tx;
   final bool showDate;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final line = FinEngine.lineOf(tx);
     final kind = line.kind;
@@ -192,7 +192,7 @@ class MoneyTxnRow extends StatelessWidget {
         : DateFormat('h:mm a').format(tx.date);
     final amount =
         '${inflow ? '+' : ''}${money(line.amountMinor, line.currency)}';
-    return GroupedRow(
+    final row = GroupedRow(
       key: ValueKey('money_txn_${tx.id}'),
       leading: CategoryTile(line.category, size: 38),
       title: tx.title,
@@ -205,6 +205,18 @@ class MoneyTxnRow extends StatelessWidget {
         caption: tx.origin == 'auto' ? 'auto' : null,
         color: inflow ? t.success : (moved ? t.labelTertiary : null),
       ),
+    );
+    return Dismissible(
+      key: ValueKey('money_txn_swipe_${tx.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        color: t.danger.withValues(alpha: 0.14),
+        child: Icon(AppIcons.deleteOutline, size: 20, color: t.danger),
+      ),
+      onDismissed: (_) => deleteTxn(context, ref, tx),
+      child: row,
     );
   }
 }

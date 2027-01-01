@@ -35,7 +35,12 @@ void main() {
     await t.pump(const Duration(seconds: 2));
   }
 
-  FinanceTransaction sampleTx(int id, String title, double amount, int minsAgo) {
+  FinanceTransaction sampleTx(
+    int id,
+    String title,
+    double amount,
+    int minsAgo,
+  ) {
     final at = fixedNow.subtract(Duration(minutes: minsAgo));
     return FinanceTransaction(
       id: id,
@@ -73,6 +78,7 @@ void main() {
         () => _FixedFeatures({
           AscentFeature.things,
           AscentFeature.care,
+          AscentFeature.nourish,
           AscentFeature.money,
           AscentFeature.mind,
         }),
@@ -86,11 +92,15 @@ void main() {
         (ref) => Stream.value(const []),
       ),
       allMedicinesStreamProvider.overrideWith((ref) => Stream.value(const [])),
-      recentTransactionsStreamProvider.overrideWith((ref) => Stream.value(txns)),
+      recentTransactionsStreamProvider.overrideWith(
+        (ref) => Stream.value(txns),
+      ),
       finReviewItemsProvider.overrideWith((ref) => Stream.value(const [])),
       leavingNowProvider.overrideWithValue(const []),
       homeVisibleRemindersProvider.overrideWithValue(reminders),
-      recentThoughtsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      recentThoughtsStreamProvider.overrideWith(
+        (ref) => Stream.value(const []),
+      ),
     ],
     child: MaterialApp(
       theme: dark ? ThemeData.dark() : ThemeData.light(),
@@ -167,12 +177,17 @@ void main() {
     );
     await t.pumpAndSettle();
     await t.tap(
-      find.byKey(const ValueKey('home_header_clear_home_header_section_care')),
+      find.byKey(
+        const ValueKey('home_header_clear_home_header_section_nourish'),
+      ),
     );
     await t.pumpAndSettle();
 
     // Compact fallback Stats window appears with Today spend & Show updates!
-    expect(find.byKey(const ValueKey('home_header_empty_state')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home_header_empty_state')),
+      findsOneWidget,
+    );
     expect(find.text('ALL CAUGHT UP'), findsOneWidget);
     expect(find.text('₹600'), findsOneWidget);
     expect(find.byKey(const ValueKey('home_header_restore')), findsOneWidget);
@@ -180,7 +195,10 @@ void main() {
     // Restore brings updates right back.
     await t.tap(find.byKey(const ValueKey('home_header_restore')));
     await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home_header_section_money')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home_header_section_money')),
+      findsOneWidget,
+    );
 
     await flushAndClose(t);
   });

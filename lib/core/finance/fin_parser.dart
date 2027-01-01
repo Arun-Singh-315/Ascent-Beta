@@ -73,6 +73,8 @@ class FinParser {
     r'|\bpending\b|\bprocessing\b|\breminder\b|\bget (?:₹|rs|inr)|\bexpires?\b'
     r'|will be debited|will be deducted|to be debited|mandate|autopay (?:set|registered|request)|e-?mandate'
     r'|pre-?approved|\boffer\b|\bloan of up to\b|\bcashback of up to\b|\bwin\b|\bapply now\b|\bkyc\b'
+    r'|discount of|voucher|coupon|reward points?|\bearn (?:₹|rs|inr)|\bsave (?:₹|rs|inr)'
+    r'|bill generated|statement generated|e-?statement|referral|bonus points?'
     r'|cyber ?fraud|report cyber|cyber ?crime|helpline 1930|scam alert|fraud awareness|beware of|phishing'
     r'|available balance is|avl bal(?:ance)? (?:in|for|of) (?:your )?a/?c',
   );
@@ -87,7 +89,9 @@ class FinParser {
       r'\botp\b|one[- ]time password|verification code|has requested|requested (?:rs|inr|₹)'
       r'|collect request|approve the request|will be debited|will be deducted|to be debited'
       r'|is due\b|due (?:on|by|date)|minimum amount due|total amount due|mandate|pre-?approved'
-      r'|\boffer\b|apply now|\bwin\b|\bpending\b|\bprocessing\b|\breminder\b|\bget (?:₹|rs|inr)',
+      r'|\boffer\b|apply now|\bwin\b|\bpending\b|\bprocessing\b|\breminder\b|\bget (?:₹|rs|inr)'
+      r'|voucher|coupon|reward points?|bill generated|statement generated|e-?statement'
+      r'|\bsave (?:₹|rs|inr)|\bearn (?:₹|rs|inr)|cashback of up to|discount of',
     ).hasMatch(lower);
     return hardNoise || !moved;
   }
@@ -134,7 +138,11 @@ class FinParser {
       final before = text
           .substring((m.start - 22).clamp(0, m.start), m.start)
           .toLowerCase();
-      if (RegExp(r'bal|limit|balance|avl|available').hasMatch(before)) continue;
+      if (RegExp(
+        r'bal|limit|balance|avl|available|cashback|discount|saving|\bsave\b|reward|bonus|upto|up to|worth|flat|\boff\b|\bwin\b|\bget\b|min\.?\s*(?:txn|spend|order)',
+      ).hasMatch(before)) {
+        continue;
+      }
       final minor = toMinor(m.group(2)!);
       if (minor == null || minor == 0) continue;
       final cur = _currencies[m.group(1)!.toLowerCase()] ?? 'INR';

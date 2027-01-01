@@ -9,6 +9,7 @@ import '../../../app/app_navigation.dart';
 import '../../../app/theme/calm_blue_palette.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../core/actions/open_apps.dart';
+import '../../../core/calendar/special_occasion.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/features/feature_registry.dart';
 import '../../../core/finance/fin_providers.dart';
@@ -36,6 +37,8 @@ import '../../../shared/widgets/ascent_logo.dart';
 import '../../../shared/widgets/ascent_sheet.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../buddy/buddy_pulse_card.dart';
+import '../../buddy/morning_checkin_sheet.dart';
+import '../../capture/capture_sheet.dart';
 import '../../calendar/your_days.dart';
 import '../../money/money_act_today_screen.dart';
 import '../../money/money_activity.dart' show categoryIcon;
@@ -51,8 +54,10 @@ import '../../../core/travel/trip_checklist_engine.dart';
 import '../../travel/travel_ui.dart' show rupees, tripDates;
 import '../model/home_day_provider.dart';
 import '../widgets/home_weather.dart';
+import 'home_header_dismissed.dart';
 import 'home_header_feed.dart';
 import 'home_header_v7.dart';
+import 'home_occasion_banner.dart';
 
 /// Home Header v11 — Compact Parallel Live Updates & Attention Glass Header.
 ///
@@ -77,76 +82,17 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
     vsync: this,
     duration: const Duration(seconds: 12),
   );
-  final Set<String> _dismissed = <String>{};
-  String _dismissedDayKey = '';
   HeaderFeedCategory _selected = HeaderFeedCategory.all;
 
-  String _todayPrefsKey() =>
-      'home_header_dismissed_v1:${DateFormat('yyyy-MM-dd').format(DateTime.now())}';
+  void _dismissIds(Iterable<String> ids) =>
+      ref.read(headerFeedDismissedProvider.notifier).dismissAll(ids);
 
-  @override
-  void initState() {
-    super.initState();
-    _loadDismissed();
-  }
-
-  void _loadDismissed() {
-    final key = _todayPrefsKey();
-    _dismissedDayKey = key;
-    try {
-      final prefs = ref.read(sharedPreferencesProvider);
-      final saved = prefs.getStringList(key);
-      if (saved != null) {
-        _dismissed
-          ..clear()
-          ..addAll(saved);
-      }
-    } catch (_) {}
-  }
-
-  void _syncDayKey() {
-    final key = _todayPrefsKey();
-    if (key != _dismissedDayKey) {
-      _dismissedDayKey = key;
-      _dismissed.clear();
-    }
-  }
-
-  void _persistDismissed() {
-    try {
-      ref
-          .read(sharedPreferencesProvider)
-          .setStringList(_dismissedDayKey, _dismissed.toList());
-    } catch (_) {}
-  }
-
-  void _dismissIds(Iterable<String> ids) {
-    final list = ids.where((id) => id.isNotEmpty).toList();
-    if (list.isEmpty) return;
-    setState(() {
-      _syncDayKey();
-      _dismissed.addAll(list);
-    });
-    _persistDismissed();
-  }
-
-  void _undismissIds(Iterable<String> ids) {
-    final list = ids.where((id) => id.isNotEmpty).toList();
-    if (list.isEmpty) return;
-    setState(() {
-      _syncDayKey();
-      _dismissed.removeAll(list);
-    });
-    _persistDismissed();
-  }
+  void _undismissIds(Iterable<String> ids) =>
+      ref.read(headerFeedDismissedProvider.notifier).undismissAll(ids);
 
   void _restoreDismissed() {
     AscentHaptics.selectionClick();
-    setState(() {
-      _syncDayKey();
-      _dismissed.clear();
-    });
-    _persistDismissed();
+    ref.read(headerFeedDismissedProvider.notifier).restoreAll();
   }
 
   @override
@@ -290,7 +236,7 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
 
   @override
   Widget build(BuildContext context) {
-    _syncDayKey();
+    final dismissed = ref.watch(headerFeedDismissedProvider);
     final appDark = Theme.of(context).brightness == Brightness.dark;
     final topPad = widget.fullBleed
         ? MediaQuery.paddingOf(context).top + 10
@@ -387,7 +333,7 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
       hasMoney: hasMoney,
       hasMind: hasMind,
       hasFocus: hasFocus,
-      dismissedIds: _dismissed,
+      dismissedIds: dismissed,
       activities: activities,
       reminders: reminders,
       activeSession: liveSession.session,
@@ -429,7 +375,15 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
     final tripVisible =
         activeTrip != null &&
         tripPending != null &&
-        !_dismissed.contains('trip:${activeTrip.id}:$tripSummaryLine');
+        !dismissed.contains('trip:${activeTrip.id}:$tripSummaryLine');
+
+    final occasion = specialOccasionFor(
+      now,
+      dateOfBirth: profile?.dateOfBirth,
+      firstName: first,
+    );
+    final occasionVisible =
+        occasion != null && !dismissed.contains('occasion:${occasion.id}');
 
     final recentMedia = ref.watch(recentMediaProvider).value ?? const [];
     final libraryDocs =
@@ -795,6 +749,20 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                       ),
                     ),
                   ),
+                  if (occasionVisible) ...[
+                    const SizedBox(height: 10),
+                    HomeOccasionBanner(
+                      occasion: occasion,
+                      onAction: () => context.open(occasion.actionRoute),
+                      onDismiss: () => _dismissIds(['occasion:${occasion.id}']),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  _QuickEntryStrip(
+                    rimColor: rimColor,
+                    onQuickCapture: () => showCaptureSheet(context),
+                    onCheckIn: () => showMorningCheckIn(context),
+                  ),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 240),
                     curve: Curves.easeOutCubic,
@@ -829,7 +797,7 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                             focusMinutes: focusMinutes,
                             hasMoney: hasMoney,
                             spentToday: spentToday,
-                            canRestore: _dismissed.isNotEmpty,
+                            canRestore: dismissed.isNotEmpty,
                             onRestore: _restoreDismissed,
                           ),
                         ] else if (activeTab == HeaderFeedCategory.all) ...[
@@ -2825,4 +2793,128 @@ class _ChromaticGlassPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ChromaticGlassPainter old) =>
       old.t != t || old.dark != dark;
+}
+
+/// Crisp, 1-tap quick data entry strip sitting directly inside the Home header:
+/// opens the shared global Capture sheet or the interactive Buddy check-in.
+class _QuickEntryStrip extends StatelessWidget {
+  const _QuickEntryStrip({
+    required this.rimColor,
+    required this.onQuickCapture,
+    required this.onCheckIn,
+  });
+
+  final Color rimColor;
+  final VoidCallback onQuickCapture;
+  final VoidCallback onCheckIn;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            button: true,
+            label: 'Quick log anything',
+            excludeSemantics: true,
+            child: InkWell(
+              key: const ValueKey('home_quick_capture_bar'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                AscentHaptics.selectionClick();
+                onQuickCapture();
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: CalmBluePalette.glassHeaderPanelFill,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: rimColor),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        AppIcons.addCircleOutline,
+                        size: 17,
+                        color: CalmBluePalette.glassStatusLive,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Log spend, task or note…',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AscentTextStyles.meta.copyWith(
+                            color: CalmBluePalette.glassHeaderInkSoft,
+                            fontSize: 12.6,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Semantics(
+          button: true,
+          label: 'Open morning check-in',
+          excludeSemantics: true,
+          child: InkWell(
+            key: const ValueKey('home_quick_checkin_btn'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              AscentHaptics.selectionClick();
+              onCheckIn();
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44, maxWidth: 152),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: CalmBluePalette.glassHeaderTileActive,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: rimColor),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      AppIcons.sparkleFill,
+                      size: 15,
+                      color: CalmBluePalette.glassStatusPending,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        'Check-in',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.meta.copyWith(
+                          color: CalmBluePalette.glassHeaderInk,
+                          fontSize: 12.2,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

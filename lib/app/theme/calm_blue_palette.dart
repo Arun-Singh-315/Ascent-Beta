@@ -406,4 +406,14 @@ abstract final class CalmBluePalette {
   static const tourScrim = Color(0xB3000000);
   static const tourRim = Color(0xCCFFFFFF);
   static const tourShadow = Color(0x33000000);
+
+  // Calendar-based festive accents for the dark glass Home header (subtle,
+  // warm, never neon).
+  static const occasionGold = Color(0xFFF5D080);
+  static const occasionGoldSoft = Color(0x28F5D080);
+  static const occasionSaffron = Color(0xFFF4A261);
+  static const occasionMint = Color(0xFF7CD9A3);
+  static const occasionRose = Color(0xFFF4A6B8);
+  static const occasionSky = Color(0xFF8CC5F8);
+  static const occasionCrimson = Color(0xFFE88D8D);
 }
