@@ -52,6 +52,7 @@ List<PlanAlert> planAlerts(
 }) {
   final out = <PlanAlert>[];
   for (final p in plans) {
+    if (!p.isActive) continue;
     final before = p.lead;
     if (before == null) continue;
     final quiet = p.quiet;

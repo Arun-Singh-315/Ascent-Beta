@@ -112,6 +112,20 @@ class LivePlan {
     for (final id in (receipt['quiet'] as List? ?? const [])) id as int,
   };
 
+  /// Plan lifecycle stored inside [receipt]: `'active'`, `'paused'`, or
+  /// `'stopped'`. Zero schema migration required.
+  String get status => switch (receipt['status']) {
+    'paused' => 'paused',
+    'stopped' => 'stopped',
+    _ => 'active',
+  };
+
+  bool get isActive => status == 'active';
+  bool get isPaused => status == 'paused';
+  bool get isStopped => status == 'stopped';
+
+  DateTime? get pausedAt => DateTime.tryParse('${receipt['pausedAt'] ?? ''}');
+
   Map<String, dynamic> get plan =>
       Map<String, dynamic>.from(jsonDecode(row.plan) as Map);
   Map<String, dynamic> get receipt =>

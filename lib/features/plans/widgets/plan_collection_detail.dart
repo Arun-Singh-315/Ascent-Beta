@@ -10,28 +10,59 @@ import 'package:ascent/shared/widgets/ascent_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/glass_theme.dart';
 import '../../../app/theme/surface_tokens.dart';
 import '../../../core/services/plan_collection_service.dart';
+import '../../../shared/widgets/ascent_scaffold.dart';
+import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../planning_providers.dart';
 import 'plan_collection_editor.dart';
-import '../screens/plan_detail_screen.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:ascent/shared/widgets/skeleton_shimmer.dart';
 import 'package:ascent/shared/widgets/ascent_sheet.dart';
 
+/// Opens the full repeating-plan manager ([PlanCollectionDetail]) with Pause,
+/// Resume, Archive, Edit, Move, Reorder, History, and Delete.
 Future<void> showPlanCollectionDetail(
   BuildContext context,
   String id, {
   String? initialAction,
-}) => Navigator.of(context, rootNavigator: true).push<void>(
-  MaterialPageRoute(builder: (_) => PlanDetailScreen(collectionId: id)),
+}) => showAscentSheet<void>(
+  context: context,
+  framed: false,
+  builder: (_) => PlanCollectionDetail(id: id, initialAction: initialAction),
 );
 
+/// Full-page wrapper around [PlanCollectionDetail] for direct routes such as
+/// `/plan-detail/:id` and post-creation navigation.
+class PlanCollectionDetailPage extends StatelessWidget {
+  const PlanCollectionDetailPage({super.key, required this.collectionId});
+  final String collectionId;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return AscentScaffold(
+      title: 'Plan details',
+      backgroundColor: dark ? t.canvas : t.surface,
+      showFeatureHelp: false,
+      body: PlanCollectionDetail(id: collectionId, embedded: true),
+    );
+  }
+}
+
 class PlanCollectionDetail extends ConsumerStatefulWidget {
-  const PlanCollectionDetail({super.key, required this.id, this.initialAction});
+  const PlanCollectionDetail({
+    super.key,
+    required this.id,
+    this.initialAction,
+    this.embedded = false,
+  });
   final String? initialAction;
   final String id;
+  final bool embedded;
   @override
   ConsumerState<PlanCollectionDetail> createState() => _DetailState();
 }
@@ -607,793 +638,767 @@ class _DetailState extends ConsumerState<PlanCollectionDetail> {
     final items = ref.watch(planItemsProvider(widget.id));
     final g = context.glass;
 
-    return Material(
-      color: Colors.transparent,
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .9,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Top drag handle
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(
-                  top: AppSpace.s12,
-                  bottom: AppSpace.s4,
-                ),
-                decoration: BoxDecoration(
-                  color: g.inkMuted.withValues(alpha: 0.3),
-                  borderRadius: AppGeometry.roundedr4,
-                ),
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!widget.embedded)
+          // Top drag handle
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(
+                top: AppSpace.s12,
+                bottom: AppSpace.s4,
+              ),
+              decoration: BoxDecoration(
+                color: g.inkMuted.withValues(alpha: 0.3),
+                borderRadius: AppGeometry.roundedr4,
               ),
             ),
-            // Header bar
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s16,
-                vertical: AppSpace.s8,
-              ),
-              child: Row(
-                children: [
-                  if (plan != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s10,
-                        vertical: AppSpace.s4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: plan.status == 'active'
-                            ? g.clay.withValues(alpha: 0.15)
-                            : g.inkMuted.withValues(alpha: 0.15),
-                        borderRadius: AppGeometry.roundedr8,
-                        border: Border.all(
-                          color: plan.status == 'active'
-                              ? g.clay.withValues(alpha: 0.3)
-                              : g.edge,
-                        ),
-                      ),
-                      child: Text(
-                        plan.status.toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.8,
-                          color: plan.status == 'active' ? g.clay : g.inkMuted,
-                        ),
-                      ),
-                    ),
-                  const Spacer(),
-                  if (plan != null)
-                    PopupMenuButton<String>(
-                      tooltip: 'Plan actions',
-                      icon: Icon(AppIcons.moreHoriz, color: g.ink),
-                      enabled: !_busy,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: AppGeometry.roundedr16,
-                      ),
-                      onSelected: (a) => _planAction(plan, a),
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(
-                          value: 'edit',
-                          child: Text('Edit plan'),
-                        ),
-                        PopupMenuItem(
-                          value: 'status',
-                          child: Text(
-                            plan.status == 'active' ? 'Pause' : 'Resume',
-                          ),
-                        ),
-                        if (plan.status != 'archived')
-                          const PopupMenuItem(
-                            value: 'archive',
-                            child: Text('Archive'),
-                          ),
-                        const PopupMenuItem(
-                          value: 'retry',
-                          child: Text('Permissions & retry alerts'),
-                        ),
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Delete plan'),
-                        ),
-                      ],
-                    ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.pop(context),
-                    icon: Icon(AppIcons.close, color: g.ink),
+          ),
+        // Header bar
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s16,
+            vertical: AppSpace.s8,
+          ),
+          child: Row(
+            children: [
+              if (plan != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.s10,
+                    vertical: AppSpace.s4,
                   ),
-                ],
-              ),
-            ),
-            if (plan == null)
-              Expanded(
-                child: Center(
-                  child: plans.isLoading
-                      ? const CupertinoActivityIndicator()
-                      : const Text('This plan is no longer available.'),
+                  decoration: BoxDecoration(
+                    color: plan.status == 'active'
+                        ? g.clay.withValues(alpha: 0.15)
+                        : g.inkMuted.withValues(alpha: 0.15),
+                    borderRadius: AppGeometry.roundedr8,
+                    border: Border.all(
+                      color: plan.status == 'active'
+                          ? g.clay.withValues(alpha: 0.3)
+                          : g.edge,
+                    ),
+                  ),
+                  child: Text(
+                    plan.status.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.8,
+                      color: plan.status == 'active' ? g.clay : g.inkMuted,
+                    ),
+                  ),
                 ),
-              )
-            else ...[
-              Expanded(
-                child: CustomScrollView(
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpace.s16,
+              const Spacer(),
+              if (plan != null)
+                PopupMenuButton<String>(
+                  tooltip: 'Plan actions',
+                  icon: Icon(AppIcons.moreHoriz, color: g.ink),
+                  enabled: !_busy,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppGeometry.roundedr16,
+                  ),
+                  onSelected: (a) => _planAction(plan, a),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Text('Edit plan'),
+                    ),
+                    PopupMenuItem(
+                      value: 'status',
+                      child: Text(plan.status == 'active' ? 'Pause' : 'Resume'),
+                    ),
+                    if (plan.status != 'archived')
+                      const PopupMenuItem(
+                        value: 'archive',
+                        child: Text('Archive'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'retry',
+                      child: Text('Permissions & retry alerts'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Delete plan'),
+                    ),
+                  ],
+                ),
+              if (!widget.embedded)
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(context),
+                  icon: Icon(AppIcons.close, color: g.ink),
+                ),
+            ],
+          ),
+        ),
+        if (plan == null)
+          Expanded(
+            child: Center(
+              child: plans.isLoading
+                  ? const CupertinoActivityIndicator()
+                  : const Text('This plan is no longer available.'),
+            ),
+          )
+        else ...[
+          Expanded(
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.s16,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Plan Title
+                        Text(
+                          plan.title,
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: g.ink,
+                              ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Plan Title
-                            Text(
-                              plan.title,
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: g.ink,
+                        const SizedBox(height: AppSpace.s12),
+                        // Stats and Progress Card
+                        Container(
+                          padding: const EdgeInsets.all(AppSpace.s12),
+                          decoration: BoxDecoration(
+                            color: g.fill,
+                            borderRadius: AppGeometry.roundedr16,
+                            border: Border.all(color: g.edge),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Progress',
+                                    style: TextStyle(
+                                      color: g.inkMuted,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.5,
+                                    ),
                                   ),
-                            ),
-                            const SizedBox(height: AppSpace.s12),
-                            // Stats and Progress Card
-                            Container(
-                              padding: const EdgeInsets.all(AppSpace.s12),
+                                  Text(
+                                    '${plan.total == 0 ? 0 : ((plan.done / plan.total) * 100).round()}%',
+                                    style: TextStyle(
+                                      color: g.clay,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: AppSpace.s6),
+                              ClipRRect(
+                                borderRadius: AppGeometry.roundedr8,
+                                child: LinearProgressIndicator(
+                                  value: plan.total == 0
+                                      ? 0
+                                      : plan.done / plan.total,
+                                  backgroundColor: g.line.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                  color: g.clay,
+                                  minHeight: 6,
+                                ),
+                              ),
+                              // Done / remaining counts live in the filter tabs below,
+                              // so only problems are called out here.
+                              if (plan.overdue > 0 || plan.skipped > 0) ...[
+                                const SizedBox(height: AppSpace.s10),
+                                Wrap(
+                                  spacing: AppSpace.s6,
+                                  runSpacing: AppSpace.s6,
+                                  children: [
+                                    if (plan.overdue > 0)
+                                      _buildMetricBadge(
+                                        icon: AppIcons.warningAmber,
+                                        label: '${plan.overdue} overdue',
+                                        color: context.stateDanger,
+                                        background: context.stateDanger
+                                            .withValues(alpha: 0.12),
+                                      ),
+                                    if (plan.skipped > 0)
+                                      _buildMetricBadge(
+                                        icon: AppIcons.skipNext,
+                                        label: '${plan.skipped} skipped',
+                                        color: g.inkMuted,
+                                        background: g.fill,
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        // Expandable Notes
+                        if (plan.description.isNotEmpty) ...[
+                          const SizedBox(height: AppSpace.s10),
+                          AppTapArea(
+                            onTap: () {
+                              AscentHaptics.lightImpact();
+                              setState(() => _notesExpanded = !_notesExpanded);
+                            },
+                            borderRadius: AppGeometry.roundedr12,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.s12,
+                                vertical: AppSpace.s10,
+                              ),
                               decoration: BoxDecoration(
                                 color: g.fill,
-                                borderRadius: AppGeometry.roundedr16,
+                                borderRadius: AppGeometry.roundedr12,
                                 border: Border.all(color: g.edge),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text(
-                                        'Progress',
-                                        style: TextStyle(
-                                          color: g.inkMuted,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: 0.5,
+                                      Icon(
+                                        AppIcons.notes,
+                                        size: 16,
+                                        color: g.clay,
+                                      ),
+                                      const SizedBox(width: AppSpace.s8),
+                                      Expanded(
+                                        child: Text(
+                                          'Plan notes',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleSmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                                color: g.ink,
+                                              ),
                                         ),
                                       ),
-                                      Text(
-                                        '${plan.total == 0 ? 0 : ((plan.done / plan.total) * 100).round()}%',
-                                        style: TextStyle(
-                                          color: g.clay,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                      Icon(
+                                        _notesExpanded
+                                            ? Icons.keyboard_arrow_up_rounded
+                                            : Icons.keyboard_arrow_down_rounded,
+                                        size: 20,
+                                        color: g.inkMuted,
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: AppSpace.s6),
-                                  ClipRRect(
-                                    borderRadius: AppGeometry.roundedr8,
-                                    child: LinearProgressIndicator(
-                                      value: plan.total == 0
-                                          ? 0
-                                          : plan.done / plan.total,
-                                      backgroundColor: g.line.withValues(
-                                        alpha: 0.3,
+                                  if (_notesExpanded) ...[
+                                    const SizedBox(height: AppSpace.s8),
+                                    SelectableText(
+                                      plan.description,
+                                      style: TextStyle(
+                                        color: g.inkSecondary,
+                                        height: 1.4,
                                       ),
-                                      color: g.clay,
-                                      minHeight: 6,
-                                    ),
-                                  ),
-                                  // Done / remaining counts live in the filter tabs below,
-                                  // so only problems are called out here.
-                                  if (plan.overdue > 0 || plan.skipped > 0) ...[
-                                    const SizedBox(height: AppSpace.s10),
-                                    Wrap(
-                                      spacing: AppSpace.s6,
-                                      runSpacing: AppSpace.s6,
-                                      children: [
-                                        if (plan.overdue > 0)
-                                          _buildMetricBadge(
-                                            icon: AppIcons.warningAmber,
-                                            label: '${plan.overdue} overdue',
-                                            color: context.stateDanger,
-                                            background: context.stateDanger
-                                                .withValues(alpha: 0.12),
-                                          ),
-                                        if (plan.skipped > 0)
-                                          _buildMetricBadge(
-                                            icon: AppIcons.skipNext,
-                                            label: '${plan.skipped} skipped',
-                                            color: g.inkMuted,
-                                            background: g.fill,
-                                          ),
-                                      ],
                                     ),
                                   ],
                                 ],
                               ),
                             ),
-                            // Expandable Notes
-                            if (plan.description.isNotEmpty) ...[
-                              const SizedBox(height: AppSpace.s10),
-                              AppTapArea(
-                                onTap: () {
-                                  AscentHaptics.lightImpact();
-                                  setState(
-                                    () => _notesExpanded = !_notesExpanded,
-                                  );
-                                },
-                                borderRadius: AppGeometry.roundedr12,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpace.s12,
-                                    vertical: AppSpace.s10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: g.fill,
-                                    borderRadius: AppGeometry.roundedr12,
-                                    border: Border.all(color: g.edge),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Icon(
-                                            AppIcons.notes,
-                                            size: 16,
-                                            color: g.clay,
+                          ),
+                        ],
+                        const SizedBox(height: AppSpace.s12),
+                        // Segmented Filter Tabs
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: g.fill,
+                            borderRadius: AppGeometry.roundedr12,
+                            border: Border.all(color: g.edge),
+                          ),
+                          child: Row(
+                            children: [
+                              for (final f in ['All', 'Remaining', 'Done'])
+                                Expanded(
+                                  child: AppTapArea(
+                                    onTap: () {
+                                      AscentHaptics.selectionClick();
+                                      setState(() => _filter = f);
+                                    },
+                                    borderRadius: AppGeometry.roundedr8,
+                                    child: AnimatedContainer(
+                                      duration: const Duration(
+                                        milliseconds: 180,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: AppSpace.s8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _filter == f
+                                            ? g.clay
+                                            : Colors.transparent,
+                                        borderRadius: AppGeometry.roundedr8,
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          // A count appears only when above zero.
+                                          f == 'All'
+                                              ? (plan.total > 0
+                                                    ? 'All (${plan.total})'
+                                                    : 'All')
+                                              : f == 'Remaining'
+                                              ? (plan.remaining > 0
+                                                    ? 'Remaining (${plan.remaining})'
+                                                    : 'Remaining')
+                                              : (plan.done > 0
+                                                    ? 'Done (${plan.done})'
+                                                    : 'Done'),
+                                          style: TextStyle(
+                                            color: _filter == f
+                                                ? Colors.white
+                                                : g.inkSecondary,
+                                            fontWeight: _filter == f
+                                                ? FontWeight.w600
+                                                : FontWeight.w500,
+                                            fontSize: 13,
                                           ),
-                                          const SizedBox(width: AppSpace.s8),
-                                          Expanded(
-                                            child: Text(
-                                              'Plan notes',
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        // Contextual Action Buttons
+                        if ((items.value?.any((i) => !i.done && i.at == null) ??
+                                false) ||
+                            plan.pendingAlerts > 0) ...[
+                          const SizedBox(height: AppSpace.s10),
+                          Wrap(
+                            spacing: AppSpace.s8,
+                            runSpacing: AppSpace.s8,
+                            children: [
+                              if (items.value?.any(
+                                    (i) => !i.done && i.at == null,
+                                  ) ??
+                                  false)
+                                OutlinedButton.icon(
+                                  onPressed: _busy || plan.status != 'active'
+                                      ? null
+                                      : () => showPlanCollectionEditor(
+                                          context,
+                                          collectionId: plan.id,
+                                          scheduling: items.value!
+                                              .where(
+                                                (i) => !i.done && i.at == null,
+                                              )
+                                              .toList(),
+                                        ),
+                                  icon: const Icon(AppIcons.schedule, size: 16),
+                                  label: const Text('Schedule remaining'),
+                                  style: OutlinedButton.styleFrom(
+                                    side: BorderSide(
+                                      color: g.clay.withValues(alpha: 0.5),
+                                    ),
+                                    foregroundColor: g.clay,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpace.s12,
+                                      vertical: AppSpace.s8,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: AppGeometry.roundedr12,
+                                    ),
+                                  ),
+                                ),
+                              if (plan.pendingAlerts > 0)
+                                OutlinedButton.icon(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _planAction(plan, 'retry'),
+                                  icon: const Icon(
+                                    AppIcons.syncProblem,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Retry alerts'),
+                                  style: OutlinedButton.styleFrom(
+                                    side: BorderSide(
+                                      color: context.stateWarning.withValues(
+                                        alpha: 0.5,
+                                      ),
+                                    ),
+                                    foregroundColor: context.stateWarning,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpace.s12,
+                                      vertical: AppSpace.s8,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: AppGeometry.roundedr12,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                        if (plan.status != 'active') ...[
+                          const SizedBox(height: AppSpace.s8),
+                          Container(
+                            padding: const EdgeInsets.all(AppSpace.s8),
+                            decoration: BoxDecoration(
+                              color: context.stateWarning.withValues(
+                                alpha: 0.12,
+                              ),
+                              borderRadius: AppGeometry.roundedr8,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  AppIcons.pauseCircleOutline,
+                                  size: 16,
+                                  color: context.stateWarning,
+                                ),
+                                const SizedBox(width: AppSpace.s8),
+                                Expanded(
+                                  child: Text(
+                                    'This plan is ${plan.status}. Future alerts are stopped.',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: context.stateWarning,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        if (_error != null) ...[
+                          const SizedBox(height: AppSpace.s8),
+                          Text(
+                            _error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s12)),
+                items.when(
+                  loading: () =>
+                      const SliverToBoxAdapter(child: ListSkeleton()),
+                  error: (e, _) => SliverToBoxAdapter(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpace.s24),
+                        child: Text('Could not load items: $e'),
+                      ),
+                    ),
+                  ),
+                  data: (all) {
+                    final shown = all
+                        .where(
+                          (i) =>
+                              _filter == 'All' ||
+                              (_filter == 'Done'
+                                  ? i.done
+                                  : !i.done && !i.skipped),
+                        )
+                        .toList();
+                    if (shown.isEmpty) {
+                      return SliverToBoxAdapter(
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpace.s32),
+                            child: Text(
+                              'No items in this view.',
+                              style: TextStyle(color: g.inkMuted),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    return SliverList.builder(
+                      itemCount: shown.length,
+                      itemBuilder: (context, n) {
+                        final item = shown[n];
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.s16,
+                            vertical: AppSpace.s4,
+                          ),
+                          child: Card(
+                            elevation: 0,
+                            color: g.fill,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: AppGeometry.roundedr16,
+                              side: BorderSide(color: g.edge),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.s8,
+                                vertical: AppSpace.s6,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    width: 44,
+                                    height: 44,
+                                    child: Checkbox(
+                                      value: item.done,
+                                      activeColor: g.clay,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      onChanged:
+                                          _busy ||
+                                              item.done ||
+                                              plan.status != 'active'
+                                          ? null
+                                          : (v) => _run(
+                                              () => ref
+                                                  .read(
+                                                    planCollectionServiceProvider,
+                                                  )
+                                                  .complete(item, true),
+                                            ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpace.s4),
+                                  Expanded(
+                                    child: InkWell(
+                                      borderRadius: AppGeometry.roundedr12,
+                                      onTap:
+                                          (item.done && !item.recurring) ||
+                                              _busy
+                                          ? null
+                                          : () => _action(item, 'edit', all),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: AppSpace.s8,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.title,
                                               style: Theme.of(context)
                                                   .textTheme
                                                   .titleSmall
                                                   ?.copyWith(
                                                     fontWeight: FontWeight.w600,
-                                                    color: g.ink,
+                                                    color: item.done
+                                                        ? g.inkMuted
+                                                        : g.ink,
+                                                    decoration: item.done
+                                                        ? TextDecoration
+                                                              .lineThrough
+                                                        : null,
                                                   ),
                                             ),
-                                          ),
-                                          Icon(
-                                            _notesExpanded
-                                                ? Icons
-                                                      .keyboard_arrow_up_rounded
-                                                : Icons
-                                                      .keyboard_arrow_down_rounded,
-                                            size: 20,
-                                            color: g.inkMuted,
-                                          ),
-                                        ],
-                                      ),
-                                      if (_notesExpanded) ...[
-                                        const SizedBox(height: AppSpace.s8),
-                                        SelectableText(
-                                          plan.description,
-                                          style: TextStyle(
-                                            color: g.inkSecondary,
-                                            height: 1.4,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: AppSpace.s12),
-                            // Segmented Filter Tabs
-                            Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: BoxDecoration(
-                                color: g.fill,
-                                borderRadius: AppGeometry.roundedr12,
-                                border: Border.all(color: g.edge),
-                              ),
-                              child: Row(
-                                children: [
-                                  for (final f in ['All', 'Remaining', 'Done'])
-                                    Expanded(
-                                      child: AppTapArea(
-                                        onTap: () {
-                                          AscentHaptics.selectionClick();
-                                          setState(() => _filter = f);
-                                        },
-                                        borderRadius: AppGeometry.roundedr8,
-                                        child: AnimatedContainer(
-                                          duration: const Duration(
-                                            milliseconds: 180,
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: AppSpace.s8,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: _filter == f
-                                                ? g.clay
-                                                : Colors.transparent,
-                                            borderRadius: AppGeometry.roundedr8,
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              // A count appears only when above zero.
-                                              f == 'All'
-                                                  ? (plan.total > 0
-                                                        ? 'All (${plan.total})'
-                                                        : 'All')
-                                                  : f == 'Remaining'
-                                                  ? (plan.remaining > 0
-                                                        ? 'Remaining (${plan.remaining})'
-                                                        : 'Remaining')
-                                                  : (plan.done > 0
-                                                        ? 'Done (${plan.done})'
-                                                        : 'Done'),
-                                              style: TextStyle(
-                                                color: _filter == f
-                                                    ? Colors.white
-                                                    : g.inkSecondary,
-                                                fontWeight: _filter == f
-                                                    ? FontWeight.w600
-                                                    : FontWeight.w500,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            // Contextual Action Buttons
-                            if ((items.value?.any(
-                                      (i) => !i.done && i.at == null,
-                                    ) ??
-                                    false) ||
-                                plan.pendingAlerts > 0) ...[
-                              const SizedBox(height: AppSpace.s10),
-                              Wrap(
-                                spacing: AppSpace.s8,
-                                runSpacing: AppSpace.s8,
-                                children: [
-                                  if (items.value?.any(
-                                        (i) => !i.done && i.at == null,
-                                      ) ??
-                                      false)
-                                    OutlinedButton.icon(
-                                      onPressed:
-                                          _busy || plan.status != 'active'
-                                          ? null
-                                          : () => showPlanCollectionEditor(
-                                              context,
-                                              collectionId: plan.id,
-                                              scheduling: items.value!
-                                                  .where(
-                                                    (i) =>
-                                                        !i.done && i.at == null,
-                                                  )
-                                                  .toList(),
-                                            ),
-                                      icon: const Icon(
-                                        AppIcons.schedule,
-                                        size: 16,
-                                      ),
-                                      label: const Text('Schedule remaining'),
-                                      style: OutlinedButton.styleFrom(
-                                        side: BorderSide(
-                                          color: g.clay.withValues(alpha: 0.5),
-                                        ),
-                                        foregroundColor: g.clay,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpace.s12,
-                                          vertical: AppSpace.s8,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: AppGeometry.roundedr12,
-                                        ),
-                                      ),
-                                    ),
-                                  if (plan.pendingAlerts > 0)
-                                    OutlinedButton.icon(
-                                      onPressed: _busy
-                                          ? null
-                                          : () => _planAction(plan, 'retry'),
-                                      icon: const Icon(
-                                        AppIcons.syncProblem,
-                                        size: 16,
-                                      ),
-                                      label: const Text('Retry alerts'),
-                                      style: OutlinedButton.styleFrom(
-                                        side: BorderSide(
-                                          color: context.stateWarning
-                                              .withValues(alpha: 0.5),
-                                        ),
-                                        foregroundColor: context.stateWarning,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpace.s12,
-                                          vertical: AppSpace.s8,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: AppGeometry.roundedr12,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                            if (plan.status != 'active') ...[
-                              const SizedBox(height: AppSpace.s8),
-                              Container(
-                                padding: const EdgeInsets.all(AppSpace.s8),
-                                decoration: BoxDecoration(
-                                  color: context.stateWarning.withValues(
-                                    alpha: 0.12,
-                                  ),
-                                  borderRadius: AppGeometry.roundedr8,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      AppIcons.pauseCircleOutline,
-                                      size: 16,
-                                      color: context.stateWarning,
-                                    ),
-                                    const SizedBox(width: AppSpace.s8),
-                                    Expanded(
-                                      child: Text(
-                                        'This plan is ${plan.status}. Future alerts are stopped.',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: context.stateWarning,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                            if (_error != null) ...[
-                              const SizedBox(height: AppSpace.s8),
-                              Text(
-                                _error!,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: AppSpace.s12),
-                    ),
-                    items.when(
-                      loading: () =>
-                          const SliverToBoxAdapter(child: ListSkeleton()),
-                      error: (e, _) => SliverToBoxAdapter(
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpace.s24),
-                            child: Text('Could not load items: $e'),
-                          ),
-                        ),
-                      ),
-                      data: (all) {
-                        final shown = all
-                            .where(
-                              (i) =>
-                                  _filter == 'All' ||
-                                  (_filter == 'Done'
-                                      ? i.done
-                                      : !i.done && !i.skipped),
-                            )
-                            .toList();
-                        if (shown.isEmpty) {
-                          return SliverToBoxAdapter(
-                            child: Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(AppSpace.s32),
-                                child: Text(
-                                  'No items in this view.',
-                                  style: TextStyle(color: g.inkMuted),
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                        return SliverList.builder(
-                          itemCount: shown.length,
-                          itemBuilder: (context, n) {
-                            final item = shown[n];
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpace.s16,
-                                vertical: AppSpace.s4,
-                              ),
-                              child: Card(
-                                elevation: 0,
-                                color: g.fill,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: AppGeometry.roundedr16,
-                                  side: BorderSide(color: g.edge),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpace.s8,
-                                    vertical: AppSpace.s6,
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      SizedBox(
-                                        width: 44,
-                                        height: 44,
-                                        child: Checkbox(
-                                          value: item.done,
-                                          activeColor: g.clay,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                          ),
-                                          onChanged:
-                                              _busy ||
-                                                  item.done ||
-                                                  plan.status != 'active'
-                                              ? null
-                                              : (v) => _run(
-                                                  () => ref
-                                                      .read(
-                                                        planCollectionServiceProvider,
-                                                      )
-                                                      .complete(item, true),
-                                                ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: AppSpace.s4),
-                                      Expanded(
-                                        child: InkWell(
-                                          borderRadius: AppGeometry.roundedr12,
-                                          onTap:
-                                              (item.done && !item.recurring) ||
-                                                  _busy
-                                              ? null
-                                              : () =>
-                                                    _action(item, 'edit', all),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: AppSpace.s8,
-                                            ),
-                                            child: Column(
+                                            const SizedBox(height: AppSpace.s4),
+                                            Wrap(
+                                              spacing: AppSpace.s6,
+                                              runSpacing: AppSpace.s4,
                                               crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
+                                                  WrapCrossAlignment.center,
                                               children: [
-                                                Text(
-                                                  item.title,
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .titleSmall
-                                                      ?.copyWith(
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color: item.done
-                                                            ? g.inkMuted
-                                                            : g.ink,
-                                                        decoration: item.done
-                                                            ? TextDecoration
-                                                                  .lineThrough
-                                                            : null,
-                                                      ),
-                                                ),
-                                                const SizedBox(
-                                                  height: AppSpace.s4,
-                                                ),
-                                                Wrap(
-                                                  spacing: AppSpace.s6,
-                                                  runSpacing: AppSpace.s4,
-                                                  crossAxisAlignment:
-                                                      WrapCrossAlignment.center,
-                                                  children: [
-                                                    if (item.done)
-                                                      _buildItemTag(
-                                                        icon: Icons
-                                                            .check_circle_outline_rounded,
-                                                        label: 'Completed',
-                                                        color: g.clay,
-                                                      )
-                                                    else if (item.skipped)
-                                                      _buildItemTag(
-                                                        icon: Icons
-                                                            .skip_next_rounded,
-                                                        label: 'Skipped',
-                                                        color: g.inkMuted,
-                                                      )
-                                                    else if (item.at == null)
-                                                      _buildItemTag(
-                                                        icon: Icons
-                                                            .hourglass_empty_rounded,
-                                                        label: 'Not scheduled',
-                                                        color: g.inkMuted,
-                                                      )
-                                                    else
-                                                      _buildItemTag(
-                                                        icon: Icons
-                                                            .access_time_rounded,
-                                                        label: DateFormat(
-                                                          'EEE, d MMM · h:mm a',
-                                                        ).format(item.at!),
-                                                        color: g.inkSecondary,
-                                                      ),
-                                                    if (item.at != null &&
-                                                        !item.done) ...[
-                                                      if (item.alert != 'none')
-                                                        _buildItemTag(
-                                                          icon:
-                                                              item.alert ==
-                                                                  'alarm'
-                                                              ? Icons
-                                                                    .alarm_rounded
-                                                              : Icons
-                                                                    .notifications_active_rounded,
-                                                          label: item.alert,
-                                                          color: g.clay,
-                                                        ),
-                                                      if (item.recurring)
-                                                        _buildItemTag(
-                                                          icon: Icons
-                                                              .repeat_rounded,
-                                                          label:
-                                                              item.recurrence,
-                                                          color: g.inkSecondary,
-                                                        ),
-                                                      if (item.alertPending)
-                                                        _buildItemTag(
-                                                          icon: Icons
-                                                              .warning_amber_rounded,
-                                                          label:
-                                                              'Alert pending',
-                                                          color: context
-                                                              .stateWarning,
-                                                        ),
-                                                    ],
-                                                    if (item.minutes != null)
-                                                      _buildItemTag(
-                                                        icon: Icons
-                                                            .timer_outlined,
-                                                        label:
-                                                            '${item.minutes}m focus',
-                                                        color: g.clay,
-                                                      ),
-                                                  ],
-                                                ),
-                                                if (item.notes.isNotEmpty) ...[
-                                                  const SizedBox(
-                                                    height: AppSpace.s6,
+                                                if (item.done)
+                                                  _buildItemTag(
+                                                    icon: Icons
+                                                        .check_circle_outline_rounded,
+                                                    label: 'Completed',
+                                                    color: g.clay,
+                                                  )
+                                                else if (item.skipped)
+                                                  _buildItemTag(
+                                                    icon:
+                                                        Icons.skip_next_rounded,
+                                                    label: 'Skipped',
+                                                    color: g.inkMuted,
+                                                  )
+                                                else if (item.at == null)
+                                                  _buildItemTag(
+                                                    icon: Icons
+                                                        .hourglass_empty_rounded,
+                                                    label: 'Not scheduled',
+                                                    color: g.inkMuted,
+                                                  )
+                                                else
+                                                  _buildItemTag(
+                                                    icon: Icons
+                                                        .access_time_rounded,
+                                                    label: DateFormat(
+                                                      'EEE, d MMM · h:mm a',
+                                                    ).format(item.at!),
+                                                    color: g.inkSecondary,
                                                   ),
-                                                  Text(
-                                                    item.notes,
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      color: g.inkMuted,
-                                                      height: 1.3,
+                                                if (item.at != null &&
+                                                    !item.done) ...[
+                                                  if (item.alert != 'none')
+                                                    _buildItemTag(
+                                                      icon:
+                                                          item.alert == 'alarm'
+                                                          ? Icons.alarm_rounded
+                                                          : Icons
+                                                                .notifications_active_rounded,
+                                                      label: item.alert,
+                                                      color: g.clay,
                                                     ),
-                                                  ),
+                                                  if (item.recurring)
+                                                    _buildItemTag(
+                                                      icon:
+                                                          Icons.repeat_rounded,
+                                                      label: item.recurrence,
+                                                      color: g.inkSecondary,
+                                                    ),
+                                                  if (item.alertPending)
+                                                    _buildItemTag(
+                                                      icon: Icons
+                                                          .warning_amber_rounded,
+                                                      label: 'Alert pending',
+                                                      color:
+                                                          context.stateWarning,
+                                                    ),
                                                 ],
+                                                if (item.minutes != null)
+                                                  _buildItemTag(
+                                                    icon: Icons.timer_outlined,
+                                                    label:
+                                                        '${item.minutes}m focus',
+                                                    color: g.clay,
+                                                  ),
                                               ],
                                             ),
-                                          ),
+                                            if (item.notes.isNotEmpty) ...[
+                                              const SizedBox(
+                                                height: AppSpace.s6,
+                                              ),
+                                              Text(
+                                                item.notes,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: g.inkMuted,
+                                                  height: 1.3,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
                                         ),
                                       ),
-                                      PopupMenuButton<String>(
-                                        icon: Icon(
-                                          AppIcons.moreVert,
-                                          color: g.inkMuted,
-                                          size: 20,
+                                    ),
+                                  ),
+                                  PopupMenuButton<String>(
+                                    icon: Icon(
+                                      AppIcons.moreVert,
+                                      color: g.inkMuted,
+                                      size: 20,
+                                    ),
+                                    tooltip: 'Item options',
+                                    enabled: !_busy,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: AppGeometry.roundedr16,
+                                    ),
+                                    onSelected: (a) => _action(item, a, all),
+                                    itemBuilder: (_) => [
+                                      if (item.definitionId != null)
+                                        const PopupMenuItem(
+                                          value: 'history',
+                                          child: Text('Session history'),
                                         ),
-                                        tooltip: 'Item options',
-                                        enabled: !_busy,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: AppGeometry.roundedr16,
+                                      if (item.minutes != null &&
+                                          !item.done &&
+                                          plan.status == 'active')
+                                        const PopupMenuItem(
+                                          value: 'focus',
+                                          child: Text('Start / resume focus'),
                                         ),
-                                        onSelected: (a) =>
-                                            _action(item, a, all),
-                                        itemBuilder: (_) => [
-                                          if (item.definitionId != null)
-                                            const PopupMenuItem(
-                                              value: 'history',
-                                              child: Text('Session history'),
-                                            ),
-                                          if (item.minutes != null &&
-                                              !item.done &&
-                                              plan.status == 'active')
-                                            const PopupMenuItem(
-                                              value: 'focus',
-                                              child: Text(
-                                                'Start / resume focus',
-                                              ),
-                                            ),
-                                          if (item.occurrenceId != null &&
-                                              !item.done &&
-                                              plan.status == 'active')
-                                            const PopupMenuItem(
-                                              value: 'skip',
-                                              child: Text('Skip this session'),
-                                            ),
-                                          if (!item.done || item.recurring)
-                                            const PopupMenuItem(
-                                              value: 'edit',
-                                              child: Text('Edit details'),
-                                            ),
-                                          const PopupMenuItem(
-                                            value: 'duplicate',
-                                            child: Text(
-                                              'Duplicate without schedule',
-                                            ),
-                                          ),
-                                          const PopupMenuItem(
-                                            value: 'move',
-                                            child: Text('Move to another plan'),
-                                          ),
-                                          const PopupMenuItem(
-                                            value: 'up',
-                                            child: Text('Move up'),
-                                          ),
-                                          const PopupMenuItem(
-                                            value: 'delete',
-                                            child: Text('Delete item'),
-                                          ),
-                                        ],
+                                      if (item.occurrenceId != null &&
+                                          !item.done &&
+                                          plan.status == 'active')
+                                        const PopupMenuItem(
+                                          value: 'skip',
+                                          child: Text('Skip this session'),
+                                        ),
+                                      if (!item.done || item.recurring)
+                                        const PopupMenuItem(
+                                          value: 'edit',
+                                          child: Text('Edit details'),
+                                        ),
+                                      const PopupMenuItem(
+                                        value: 'duplicate',
+                                        child: Text(
+                                          'Duplicate without schedule',
+                                        ),
+                                      ),
+                                      const PopupMenuItem(
+                                        value: 'move',
+                                        child: Text('Move to another plan'),
+                                      ),
+                                      const PopupMenuItem(
+                                        value: 'up',
+                                        child: Text('Move up'),
+                                      ),
+                                      const PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text('Delete item'),
                                       ),
                                     ],
                                   ),
-                                ),
+                                ],
                               ),
-                            );
-                          },
+                            ),
+                          ),
                         );
                       },
-                    ),
-                  ],
+                    );
+                  },
                 ),
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s16,
+                vertical: AppSpace.s12,
               ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.s16,
-                    vertical: AppSpace.s12,
-                  ),
-                  child: AscentButton.primary(
-                    label: 'Add items',
-                    icon: AppIcons.add,
-                    expanded: true,
-                    onPressed: _busy || plan.status != 'active'
-                        ? null
-                        : () {
-                            AscentHaptics.lightImpact();
-                            showPlanCollectionEditor(
-                              context,
-                              collectionId: plan.id,
-                            );
-                          },
-                  ),
-                ),
+              child: AscentButton.primary(
+                label: 'Add items',
+                icon: AppIcons.add,
+                expanded: true,
+                onPressed: _busy || plan.status != 'active'
+                    ? null
+                    : () {
+                        AscentHaptics.lightImpact();
+                        showPlanCollectionEditor(
+                          context,
+                          collectionId: plan.id,
+                        );
+                      },
               ),
-            ],
-          ],
-        ),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    if (widget.embedded) return content;
+    return Material(
+      color: Colors.transparent,
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * .9,
+        child: content,
       ),
     );
   }
@@ -1403,13 +1408,23 @@ Future<void> showPlanActionMenu(
   BuildContext context,
   PlanCollectionView plan,
 ) async {
+  final isActive = plan.status == 'active';
+  final isArchived = plan.status == 'archived';
   final action = await showAscentActionMenu<String>(
     context: context,
     title: plan.title,
-    actions: const [
-      AscentAction('view', 'View plan', AppIcons.openInNew),
-      AscentAction('edit', 'Edit plan', AppIcons.edit),
+    actions: [
+      const AscentAction('view', 'View plan', AppIcons.openInNew, quick: true),
+      const AscentAction('edit', 'Edit plan', AppIcons.edit, quick: true),
       AscentAction(
+        'status',
+        isActive ? 'Pause plan' : 'Resume plan',
+        isActive ? AppIcons.pauseCircleOutline : AppIcons.playCircleOutline,
+        quick: true,
+      ),
+      if (!isArchived)
+        const AscentAction('archive', 'Archive plan', AppIcons.archive),
+      const AscentAction(
         'delete',
         'Delete plan',
         AppIcons.deleteOutline,
@@ -1417,7 +1432,27 @@ Future<void> showPlanActionMenu(
       ),
     ],
   );
-  if (action != null && context.mounted) {
-    await showPlanCollectionDetail(context, plan.id, initialAction: action);
+  if (action == null || !context.mounted) return;
+  if (action == 'status' || action == 'archive') {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final service = container.read(planCollectionServiceProvider);
+    final prev = plan.status;
+    final next = action == 'archive'
+        ? 'archived'
+        : (isActive ? 'paused' : 'active');
+    await service.setStatus(plan.id, next);
+    if (!context.mounted) return;
+    final label = switch (next) {
+      'paused' => '“${plan.title}” paused',
+      'archived' => '“${plan.title}” archived',
+      _ => '“${plan.title}” resumed',
+    };
+    AscentSnackBar.undo(
+      context,
+      message: label,
+      onUndo: () => service.setStatus(plan.id, prev),
+    );
+    return;
   }
+  await showPlanCollectionDetail(context, plan.id, initialAction: action);
 }

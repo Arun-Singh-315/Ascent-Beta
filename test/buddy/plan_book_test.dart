@@ -329,7 +329,7 @@ void main() {
       double y(String s) => t.getTopLeft(find.text(s)).dy;
       expect(y('Running') < y('Your evening'), isTrue);
       expect(y('Your evening') < y('Friday'), isTrue);
-      expect(y('Past') < y('Old one'), isTrue);
+      expect(y('Past & Archived') < y('Old one'), isTrue);
       await t.tap(find.text('Old one'));
       await settle(t);
       await t.pump(const Duration(milliseconds: 400));
@@ -389,7 +389,16 @@ void main() {
       });
       await pump(t, '/your-plans');
       final more = find.byKey(const ValueKey('plans_earlier'));
-      await t.scrollUntilVisible(more, 600);
+      await t.scrollUntilVisible(
+        more,
+        600,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('your_plans')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(find.text('Plan 40'), findsNothing);
       await t.tap(more);
       await settle(t);
@@ -486,6 +495,38 @@ void main() {
       // The tick is kept, and the step grows to fit its parts.
       expect(find.text('1 of 2 parts'), findsOneWidget);
       expect(find.textContaining('40 min'), findsWidgets);
+      await close(t);
+    });
+
+    testWidgets('pause, resume, stop lifecycle with Undo and shelves', (
+      t,
+    ) async {
+      late String id;
+      late PlanUndo undoPause;
+      await t.runAsync(() async {
+        id = await add();
+        undoPause = (await store.setStatus(id, 'paused'))!;
+        final paused = (await store.all()).single;
+        expect(paused.isPaused, isTrue);
+        expect(planShelf(paused, now), PlanShelf.paused);
+
+        await undoPause();
+        final active = (await store.all()).single;
+        expect(active.isActive, isTrue);
+        expect(planShelf(active, now), PlanShelf.now);
+
+        await store.setStatus(id, 'stopped');
+        final stopped = (await store.all()).single;
+        expect(stopped.isStopped, isTrue);
+        expect(planShelf(stopped, now), PlanShelf.past);
+      });
+
+      await pump(t, planRoute(id));
+      expect(
+        find.byKey(const ValueKey('plan_status_banner_stopped')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('plan_resume_btn')), findsOneWidget);
       await close(t);
     });
 

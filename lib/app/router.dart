@@ -42,7 +42,8 @@ import '../features/buddy/plan_pad_screen.dart';
 import '../features/buddy/your_plans_screen.dart';
 import '../features/plans/plans_screen.dart';
 import '../features/plans/screens/plan_creator_screen.dart';
-import '../features/plans/screens/plan_detail_screen.dart';
+import '../features/plans/widgets/plan_collection_detail.dart'
+    show PlanCollectionDetailPage;
 import '../features/today/screens/add_activity_screen.dart';
 import '../features/vault/vault_screen.dart';
 import '../shared/widgets/main_scaffold.dart';
@@ -339,7 +340,7 @@ final ascentRouter = GoRouter(
       path: AscentRoutes.planDetail,
       builder: (context, state) {
         final id = state.pathParameters['id'] ?? '';
-        return PlanDetailScreen(collectionId: id);
+        return PlanCollectionDetailPage(collectionId: id);
       },
     ),
 
