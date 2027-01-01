@@ -139,6 +139,8 @@ void main() {
     await t.tap(find.text('Keep as draft'));
     await settle(t);
     expect(prefs.getString(planDraftKey), contains('Read'));
+    await t.tap(find.text('Tracks'));
+    await settle(t);
     expect(find.byKey(const ValueKey('plans_draft')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('plans_draft')));
     await settle(t);

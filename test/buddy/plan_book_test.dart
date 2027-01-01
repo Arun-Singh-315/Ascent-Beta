@@ -312,6 +312,8 @@ void main() {
       t,
     ) async {
       await pump(t, '/your-plans');
+      await t.tap(find.text('Tracks'));
+      await settle(t);
       expect(find.text('Your plans will live here'), findsOneWidget);
       expect(find.text('Write a plan'), findsOneWidget);
       await close(t);
@@ -326,10 +328,12 @@ void main() {
         await add(_plan(date: '2026-12-02', title: 'Old one'));
       });
       await pump(t, '/your-plans');
+      await t.tap(find.text('Tracks'));
+      await settle(t);
       double y(String s) => t.getTopLeft(find.text(s)).dy;
-      expect(y('Running') < y('Your evening'), isTrue);
+      expect(y('RUNNING') < y('Your evening'), isTrue);
       expect(y('Your evening') < y('Friday'), isTrue);
-      expect(y('Past & Archived') < y('Old one'), isTrue);
+      expect(y('PAST & ARCHIVED') < y('Old one'), isTrue);
       await t.tap(find.text('Old one'));
       await settle(t);
       await t.pump(const Duration(milliseconds: 400));
@@ -361,9 +365,11 @@ void main() {
         });
       });
       await pump(t, '/your-plans');
+      await t.tap(find.text('Tracks'));
+      await settle(t);
       expect(find.byKey(ValueKey('plan_tile_$evening')), findsOneWidget);
       expect(find.textContaining('Day 1 of 5'), findsOneWidget);
-      expect(find.text('Running · 2'), findsOneWidget);
+      expect(find.text('RUNNING'), findsOneWidget);
       final fix = find.byKey(ValueKey('plans_clash_fix_$swim'));
       expect(fix, findsOneWidget);
       await t.tap(fix);
@@ -388,6 +394,8 @@ void main() {
         }
       });
       await pump(t, '/your-plans');
+      await t.tap(find.text('Tracks'));
+      await settle(t);
       final more = find.byKey(const ValueKey('plans_earlier'));
       await t.scrollUntilVisible(
         more,
@@ -400,6 +408,11 @@ void main() {
             .first,
       );
       expect(find.text('Plan 40'), findsNothing);
+      await t.drag(
+        find.byKey(const ValueKey('your_plans')),
+        const Offset(0, -180),
+      );
+      await settle(t);
       await t.tap(more);
       await settle(t);
       expect(find.text('Plan 40'), findsOneWidget);

@@ -17,6 +17,7 @@ import '../../../core/services/quick_capture_service.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
+import '../../../shared/widgets/ascent_backdrop.dart';
 import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_card.dart';
 import '../../../shared/widgets/ascent_date_sheet.dart';
@@ -584,320 +585,327 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           )
         : null;
 
-    return Scaffold(
-      backgroundColor: t.surface,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Calm pure-white header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Close',
-                    icon: Icon(AppIcons.close, color: t.label),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  Expanded(
-                    child: Text(
-                      isEditing ? 'Edit plan item' : 'Plan something',
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AscentTextStyles.cardTitle.copyWith(
-                        color: t.label,
-                      ),
-                    ),
-                  ),
-                  if (isEditing)
+    return AscentBackdrop(
+      tone: BackdropTone.things,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: Column(
+            children: [
+              // Calm pure-white header
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                child: Row(
+                  children: [
                     IconButton(
-                      key: const ValueKey('add_activity_delete'),
-                      tooltip: 'Delete',
-                      icon: Icon(AppIcons.deleteOutline, color: t.danger),
-                      onPressed: _handleDelete,
-                    )
-                  else
-                    const SizedBox(width: 48),
-                ],
+                      tooltip: 'Close',
+                      icon: Icon(AppIcons.close, color: t.label),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    Expanded(
+                      child: Text(
+                        isEditing ? 'Edit plan item' : 'Plan something',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AscentTextStyles.cardTitle.copyWith(
+                          color: t.label,
+                        ),
+                      ),
+                    ),
+                    if (isEditing)
+                      IconButton(
+                        key: const ValueKey('add_activity_delete'),
+                        tooltip: 'Delete',
+                        icon: Icon(AppIcons.deleteOutline, color: t.danger),
+                        onPressed: _handleDelete,
+                      )
+                    else
+                      const SizedBox(width: 48),
+                  ],
+                ),
               ),
-            ),
 
-            // Body
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                children: [
-                  AppTextField(
-                    key: const ValueKey('add_activity_title'),
-                    controller: _titleController,
-                    focusNode: _titleFocus,
-                    autofocus: !isEditing,
-                    hintText: 'e.g. Call mom at 6 pm or Study 45m',
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.done,
-                    onChanged: (_) => _reparse(),
-                    onSubmitted: (_) => _handleSave(),
-                    prefixIcon: Icon(
-                      _kind == ActivityKind.duration
-                          ? AppIcons.timer
-                          : AppIcons.checkCircleOutline,
-                      color: t.action,
-                      size: 21,
-                    ),
-                    suffixIcon: VoiceMicButton(
-                      key: const ValueKey('add_activity_title_mic'),
+              // Body
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    AppTextField(
+                      key: const ValueKey('add_activity_title'),
                       controller: _titleController,
-                      tooltip: 'Speak your plan',
+                      focusNode: _titleFocus,
+                      autofocus: !isEditing,
+                      hintText: 'e.g. Call mom at 6 pm or Study 45m',
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.done,
                       onChanged: (_) => _reparse(),
-                    ),
-                  ),
-
-                  if (_errorMessage != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      _errorMessage!,
-                      style: AscentTextStyles.meta.copyWith(color: t.danger),
-                    ),
-                  ],
-
-                  // Live "What Ascent understood" preview card
-                  if (d != null) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      key: const ValueKey('add_activity_understood'),
-                      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-                      decoration: BoxDecoration(
-                        color: t.actionTint,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: t.action.withValues(alpha: 0.25),
-                        ),
+                      onSubmitted: (_) => _handleSave(),
+                      prefixIcon: Icon(
+                        _kind == ActivityKind.duration
+                            ? AppIcons.timer
+                            : AppIcons.checkCircleOutline,
+                        color: t.action,
+                        size: 21,
                       ),
-                      child: Row(
-                        children: [
-                          Icon(AppIcons.autoAwesome, size: 16, color: t.action),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _understoodLine(d),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AscentTextStyles.meta.copyWith(
-                                color: t.label,
-                                fontWeight: FontWeight.w500,
-                              ),
+                      suffixIcon: VoiceMicButton(
+                        key: const ValueKey('add_activity_title_mic'),
+                        controller: _titleController,
+                        tooltip: 'Speak your plan',
+                        onChanged: (_) => _reparse(),
+                      ),
+                    ),
+
+                    if (_errorMessage != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        _errorMessage!,
+                        style: AscentTextStyles.meta.copyWith(color: t.danger),
+                      ),
+                    ],
+
+                    // Live "What Ascent understood" preview card
+                    if (d != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        key: const ValueKey('add_activity_understood'),
+                        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                        decoration: BoxDecoration(
+                          color: t.actionTint,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: t.action.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              AppIcons.autoAwesome,
+                              size: 16,
+                              color: t.action,
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          AscentButton.tonal(
-                            compact: true,
-                            label: 'Apply',
-                            onPressed: () => _applyUnderstood(d),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-
-                  if (conflict != null) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      key: const ValueKey('add_activity_conflict'),
-                      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-                      decoration: BoxDecoration(
-                        color: t.warning.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: t.warning.withValues(alpha: 0.38),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                AppIcons.warningAmber,
-                                size: 16,
-                                color: t.warning,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Overlaps ${conflict.title}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AscentTextStyles.meta.copyWith(
-                                    color: t.label,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _understoodLine(d),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: t.label,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
-                            ],
-                          ),
-                          if (suggestedSlot != null) ...[
-                            const SizedBox(height: 8),
+                            ),
+                            const SizedBox(width: 6),
                             AscentButton.tonal(
                               compact: true,
-                              label:
-                                  'Use ${DateFormat('h:mm a').format(suggestedSlot).toLowerCase()}',
-                              onPressed: () {
-                                AscentHaptics.selectionClick();
-                                setState(() {
-                                  _userTouchedFields = true;
-                                  _selectedTime = TimeOfDay(
-                                    hour: suggestedSlot.hour,
-                                    minute: suggestedSlot.minute,
-                                  );
-                                });
-                              },
+                              label: 'Apply',
+                              onPressed: () => _applyUnderstood(d),
                             ),
                           ],
+                        ),
+                      ),
+                    ],
+
+                    if (conflict != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        key: const ValueKey('add_activity_conflict'),
+                        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                        decoration: BoxDecoration(
+                          color: t.warning.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: t.warning.withValues(alpha: 0.38),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  AppIcons.warningAmber,
+                                  size: 16,
+                                  color: t.warning,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Overlaps ${conflict.title}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AscentTextStyles.meta.copyWith(
+                                      color: t.label,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (suggestedSlot != null) ...[
+                              const SizedBox(height: 8),
+                              AscentButton.tonal(
+                                compact: true,
+                                label:
+                                    'Use ${DateFormat('h:mm a').format(suggestedSlot).toLowerCase()}',
+                                onPressed: () {
+                                  AscentHaptics.selectionClick();
+                                  setState(() {
+                                    _userTouchedFields = true;
+                                    _selectedTime = TimeOfDay(
+                                      hour: suggestedSlot.hour,
+                                      minute: suggestedSlot.minute,
+                                    );
+                                  });
+                                },
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 20),
+
+                    // Structured single-line options (zero upfront chip walls!)
+                    AscentCard.solid(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          _OptionRow(
+                            key: const ValueKey('add_activity_type_row'),
+                            icon: _kind == ActivityKind.duration
+                                ? AppIcons.timer
+                                : AppIcons.checkCircleOutline,
+                            label: 'Type',
+                            value: _kind == ActivityKind.duration
+                                ? 'Timed activity'
+                                : 'To-do',
+                            onTap: _pickType,
+                          ),
+                          Divider(height: 1, indent: 48, color: t.separator),
+                          _OptionRow(
+                            key: const ValueKey('add_activity_date_row'),
+                            icon: AppIcons.calendarToday,
+                            label: 'Date',
+                            value: _dateLabel(),
+                            onTap: _pickDate,
+                          ),
+                          Divider(height: 1, indent: 48, color: t.separator),
+                          _OptionRow(
+                            key: const ValueKey('add_activity_time_row'),
+                            icon: AppIcons.schedule,
+                            label: 'Time',
+                            value: _timeLabel(),
+                            onTap: _pickTime,
+                          ),
+                          if (_kind == ActivityKind.duration) ...[
+                            Divider(height: 1, indent: 48, color: t.separator),
+                            _OptionRow(
+                              key: const ValueKey('add_activity_duration_row'),
+                              icon: AppIcons.timer,
+                              label: 'Timer length',
+                              value: _durationLabel(_targetMinutes),
+                              onTap: _pickDuration,
+                            ),
+                          ],
+                          Divider(height: 1, indent: 48, color: t.separator),
+                          _OptionRow(
+                            key: const ValueKey('add_activity_reminder_row'),
+                            icon: AppIcons.notificationsNone,
+                            label: 'Reminder',
+                            value: _reminderLabel(),
+                            onTap: _pickReminder,
+                          ),
+                          Divider(height: 1, indent: 48, color: t.separator),
+                          _OptionRow(
+                            key: const ValueKey('add_activity_repeat_row'),
+                            icon: AppIcons.repeat,
+                            label: 'Repeat',
+                            value: _repeatLabel(),
+                            onTap: _pickRepeat,
+                          ),
+                          Divider(height: 1, indent: 48, color: t.separator),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 4,
+                            ),
+                            child: AscentSwitchRow(
+                              title: 'Mark important',
+                              value: _isImportant,
+                              onChanged: (v) {
+                                AscentHaptics.selectionClick();
+                                setState(() => _isImportant = v);
+                              },
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                  ],
 
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-                  // Structured single-line options (zero upfront chip walls!)
-                  AscentCard.solid(
-                    padding: EdgeInsets.zero,
-                    child: Column(
+                    // Notes with Voice Input
+                    Row(
                       children: [
-                        _OptionRow(
-                          key: const ValueKey('add_activity_type_row'),
-                          icon: _kind == ActivityKind.duration
-                              ? AppIcons.timer
-                              : AppIcons.checkCircleOutline,
-                          label: 'Type',
-                          value: _kind == ActivityKind.duration
-                              ? 'Timed activity'
-                              : 'To-do',
-                          onTap: _pickType,
-                        ),
-                        Divider(height: 1, indent: 48, color: t.separator),
-                        _OptionRow(
-                          key: const ValueKey('add_activity_date_row'),
-                          icon: AppIcons.calendarToday,
-                          label: 'Date',
-                          value: _dateLabel(),
-                          onTap: _pickDate,
-                        ),
-                        Divider(height: 1, indent: 48, color: t.separator),
-                        _OptionRow(
-                          key: const ValueKey('add_activity_time_row'),
-                          icon: AppIcons.schedule,
-                          label: 'Time',
-                          value: _timeLabel(),
-                          onTap: _pickTime,
-                        ),
-                        if (_kind == ActivityKind.duration) ...[
-                          Divider(height: 1, indent: 48, color: t.separator),
-                          _OptionRow(
-                            key: const ValueKey('add_activity_duration_row'),
-                            icon: AppIcons.timer,
-                            label: 'Timer length',
-                            value: _durationLabel(_targetMinutes),
-                            onTap: _pickDuration,
+                        Expanded(
+                          child: Text(
+                            'NOTES',
+                            style: AscentTextStyles.eyebrow.copyWith(
+                              color: t.labelSecondary,
+                            ),
                           ),
-                        ],
-                        Divider(height: 1, indent: 48, color: t.separator),
-                        _OptionRow(
-                          key: const ValueKey('add_activity_reminder_row'),
-                          icon: AppIcons.notificationsNone,
-                          label: 'Reminder',
-                          value: _reminderLabel(),
-                          onTap: _pickReminder,
                         ),
-                        Divider(height: 1, indent: 48, color: t.separator),
-                        _OptionRow(
-                          key: const ValueKey('add_activity_repeat_row'),
-                          icon: AppIcons.repeat,
-                          label: 'Repeat',
-                          value: _repeatLabel(),
-                          onTap: _pickRepeat,
-                        ),
-                        Divider(height: 1, indent: 48, color: t.separator),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 4,
-                          ),
-                          child: AscentSwitchRow(
-                            title: 'Mark important',
-                            value: _isImportant,
-                            onChanged: (v) {
-                              AscentHaptics.selectionClick();
-                              setState(() => _isImportant = v);
-                            },
-                          ),
+                        VoiceMicButton(
+                          key: const ValueKey('add_activity_notes_mic'),
+                          controller: _notesController,
+                          tooltip: 'Dictate notes',
+                          size: 36,
+                          iconSize: 18,
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 6),
+                    AppTextField(
+                      key: const ValueKey('add_activity_notes'),
+                      controller: _notesController,
+                      hintText: 'Links, steps, or anything to remember…',
+                      maxLines: 5,
+                      minLines: 2,
+                      textCapitalization: TextCapitalization.sentences,
+                    ),
 
-                  const SizedBox(height: 20),
-
-                  // Notes with Voice Input
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'NOTES',
-                          style: AscentTextStyles.eyebrow.copyWith(
-                            color: t.labelSecondary,
-                          ),
-                        ),
-                      ),
-                      VoiceMicButton(
-                        key: const ValueKey('add_activity_notes_mic'),
-                        controller: _notesController,
-                        tooltip: 'Dictate notes',
-                        size: 36,
-                        iconSize: 18,
+                    if (isEditing) ...[
+                      const SizedBox(height: 20),
+                      AscentButton.destructive(
+                        label: 'Delete item',
+                        icon: AppIcons.deleteOutline,
+                        expanded: true,
+                        onPressed: _handleDelete,
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 6),
-                  AppTextField(
-                    key: const ValueKey('add_activity_notes'),
-                    controller: _notesController,
-                    hintText: 'Links, steps, or anything to remember…',
-                    maxLines: 5,
-                    minLines: 2,
-                    textCapitalization: TextCapitalization.sentences,
-                  ),
-
-                  if (isEditing) ...[
-                    const SizedBox(height: 20),
-                    AscentButton.destructive(
-                      label: 'Delete item',
-                      icon: AppIcons.deleteOutline,
-                      expanded: true,
-                      onPressed: _handleDelete,
-                    ),
                   ],
-                ],
-              ),
-            ),
-
-            AscentPinnedFooter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
-                child: AscentButton.primary(
-                  key: const ValueKey('add_activity_save'),
-                  label: isEditing ? 'Save changes' : 'Add to plan',
-                  expanded: true,
-                  loading: _isSaving,
-                  onPressed: _isSaving ? null : _handleSave,
                 ),
               ),
-            ),
-          ],
+
+              AscentPinnedFooter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+                  child: AscentButton.primary(
+                    key: const ValueKey('add_activity_save'),
+                    label: isEditing ? 'Save changes' : 'Add to plan',
+                    expanded: true,
+                    loading: _isSaving,
+                    onPressed: _isSaving ? null : _handleSave,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
