@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:ascent/features/today/screens/add_activity_screen.dart';
-import 'package:ascent/core/providers/database_provider.dart';
+import 'package:ascent/app/theme/app_theme.dart';
 import 'package:ascent/core/database/app_database.dart';
+import 'package:ascent/core/providers/database_provider.dart';
+import 'package:ascent/features/today/screens/add_activity_screen.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   late AppDatabase db;
@@ -24,14 +25,12 @@ void main() {
     return ProviderScope(
       overrides: [databaseProvider.overrideWithValue(db)],
       child: MaterialApp(
-        theme: ThemeData(
-          brightness: Brightness.light,
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFBF5A36)),
-        ),
+        theme: AscentTheme.light(),
         home: MediaQuery(
           data: MediaQueryData(
             size: size,
             textScaler: TextScaler.linear(textScale),
+            disableAnimations: true,
           ),
           child: const AddActivityScreen(),
         ),
@@ -39,35 +38,36 @@ void main() {
     );
   }
 
-  testWidgets('AddActivityScreen creates a task and saves to database', (
+  testWidgets('AddActivityScreen creates a timed activity via structured row', (
     tester,
   ) async {
     await tester.pumpWidget(buildSubject());
     await tester.pumpAndSettle();
 
-    expect(find.text('New activity'), findsOneWidget);
-    expect(find.text('What needs to be done?'), findsOneWidget);
+    expect(find.text('Plan something'), findsOneWidget);
 
-    // Enter text
     await tester.enterText(
-      find.byType(TextField).first,
+      find.byKey(const ValueKey('add_activity_title')),
       'Read Clean Code Chapter 4',
     );
     await tester.pumpAndSettle();
 
-    // Tap "30m Focus"
-    await tester.tap(find.text('30m Focus'));
+    // Open structured Type menu (no upfront chip wall!) and select Timed activity.
+    await tester.tap(find.byKey(const ValueKey('add_activity_type_row')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Timed activity · with focus timer'));
     await tester.pumpAndSettle();
 
-    // Tap the save button
     await tester.tap(find.byKey(const ValueKey('add_activity_save')));
     await tester.pumpAndSettle();
 
-    // Verify task was inserted in database
     final tasks = await db.select(db.taskTable).get();
     expect(tasks.length, 1);
     expect(tasks.first.title, 'Read Clean Code Chapter 4');
     expect(tasks.first.estimatedMinutes, 30);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets('AddActivityScreen 320px width & 2.0x text scale immunity', (
@@ -82,6 +82,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('New activity'), findsOneWidget);
+    expect(find.text('Plan something'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
   });
 }

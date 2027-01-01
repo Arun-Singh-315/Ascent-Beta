@@ -6,7 +6,6 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/ascent_tokens.dart';
-import '../../app/theme/buddy_palette.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/ai/riya_hub_intents.dart';
 import '../../core/buddy/buddy_agent.dart';
@@ -34,7 +33,10 @@ import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/ascent_pinned_footer.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
+import 'package:intl/intl.dart';
+
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/voice_mic_button.dart';
 import 'buddy_look.dart';
 import 'buddy_plan_views.dart';
 import 'plan_pad_screen.dart';
@@ -55,7 +57,8 @@ class BuddyScreen extends ConsumerStatefulWidget {
   ConsumerState<BuddyScreen> createState() => _BuddyScreenState();
 }
 
-class _BuddyScreenState extends ConsumerState<BuddyScreen> {
+class _BuddyScreenState extends ConsumerState<BuddyScreen>
+    with ComposerVoiceMixin {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   bool _busy = false;
@@ -257,10 +260,12 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
         'Add **“$said”** to your Things / Reminders? I haven’t saved anything yet.',
       ),
     );
-    _session.setOptions(
-      const ['Yes, add it', 'Open Travel', 'Open Promises', 'Cancel'],
-      quickAddText: said,
-    );
+    _session.setOptions(const [
+      'Yes, add it',
+      'Open Travel',
+      'Open Promises',
+      'Cancel',
+    ], quickAddText: said);
     _toEnd();
   }
 
@@ -398,8 +403,9 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                     child: AscentComposer(
                       controller: _input,
-                      edge: BuddyPalette.mark,
                       hint: 'Plan my day, or call mom at 6…',
+                      listening: isVoiceListening,
+                      onMic: () => toggleComposerVoice(_input),
                       onSend: _phoneSay,
                     ),
                   ),
@@ -425,9 +431,10 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                     child: AscentComposer(
                       controller: _input,
-                      edge: BuddyPalette.mark,
                       hint: 'Ask $name or say what to plan…',
                       busy: _busy,
+                      listening: isVoiceListening,
+                      onMic: () => toggleComposerVoice(_input),
                       onSend: (text) => _send(c, text),
                     ),
                   ),
@@ -744,6 +751,12 @@ class _PhoneWelcome extends StatelessWidget {
               ),
             ),
           ),
+          if (turns.isNotEmpty) ...[
+            _ChatDateDivider(
+              label: DateFormat('d MMM, h:mm a').format(DateTime.now()),
+            ),
+            const SizedBox(height: 4),
+          ],
           for (final turn in turns)
             turn.role == 'user'
                 ? _UserBubble(text: turn.text)
@@ -1088,23 +1101,58 @@ class _UserBubble extends StatelessWidget {
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
-        margin: const EdgeInsets.only(top: 12, left: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        margin: const EdgeInsets.only(top: 10, left: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
         decoration: BoxDecoration(
-          color: t.actionFill,
-          borderRadius: BorderRadius.circular(20),
+          color: t.actionTint,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(18),
+            topRight: Radius.circular(18),
+            bottomLeft: Radius.circular(18),
+            bottomRight: Radius.circular(6),
+          ),
         ),
         child: Text(
           text,
-          style: AscentTextStyles.row.copyWith(color: t.onAction),
+          style: AscentTextStyles.row.copyWith(color: t.label, height: 1.38),
         ),
       ),
     );
   }
 }
 
-/// Buddy's answer: a see-through card with a clear border and a small
-/// name label, so it never floats loose on the sky.
+/// Subtle hairline timestamp divider matching the calm reference chat layout.
+class _ChatDateDivider extends StatelessWidget {
+  const _ChatDateDivider({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(child: Divider(height: 1, color: t.separator)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              label,
+              style: AscentTextStyles.caption.copyWith(
+                color: t.labelTertiary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(child: Divider(height: 1, color: t.separator)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Buddy's answer: a crisp hairline-bordered white card on the calm chat
+/// canvas (matching the clean peer-to-peer reference look).
 class _Reply extends ConsumerWidget {
   const _Reply({required this.text});
   final String text;
@@ -1114,14 +1162,19 @@ class _Reply extends ConsumerWidget {
     final t = context.tokens;
     final base = AscentTextStyles.row.copyWith(color: t.label, height: 1.45);
     return Padding(
-      padding: const EdgeInsets.only(top: 12, right: 32),
+      padding: const EdgeInsets.only(top: 10, right: 36),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
           decoration: BoxDecoration(
             color: t.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(18),
+              topRight: Radius.circular(18),
+              bottomRight: Radius.circular(18),
+              bottomLeft: Radius.circular(6),
+            ),
             border: Border.all(color: t.separator),
           ),
           child: Column(

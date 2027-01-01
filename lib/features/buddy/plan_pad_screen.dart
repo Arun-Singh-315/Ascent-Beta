@@ -23,6 +23,7 @@ import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_date_sheet.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
+import '../../shared/widgets/voice_mic_button.dart';
 import 'your_plans_screen.dart';
 
 /// Where a new plan is written.
@@ -497,35 +498,14 @@ class _PlanPadScreenState extends ConsumerState<PlanPadScreen> {
                     ),
                   ),
                   if (_lines.isEmpty) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     Text(
-                      'Write it like a list: one thing per line. '
-                      '“gym 45m”, “call mom at 7”. Tap anything to change it.',
+                      'Type or tap the mic — one line per item, like '
+                      '“Gym 45m” or “Call mom at 7 pm”. Tap any line to adjust.',
                       style: AscentTextStyles.meta.copyWith(
                         color: t.labelSecondary,
+                        height: 1.4,
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final s in const [
-                          'Gym 45m',
-                          'Study 1h',
-                          'Call mom at 7pm',
-                          'Walk 30m',
-                        ])
-                          AscentButton.tonal(
-                            key: ValueKey('pad_starter_$s'),
-                            compact: true,
-                            label: s,
-                            onPressed: () {
-                              _next.text = s;
-                              _addTyped();
-                            },
-                          ),
-                      ],
                     ),
                   ],
                 ],
@@ -680,6 +660,12 @@ class _PlanPadScreenState extends ConsumerState<PlanPadScreen> {
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _addTyped(),
         ),
+      ),
+      VoiceMicButton(
+        key: const ValueKey('pad_next_mic'),
+        controller: _next,
+        tooltip: 'Dictate plan item',
+        onChanged: (_) => setState(() {}),
       ),
     ],
   );

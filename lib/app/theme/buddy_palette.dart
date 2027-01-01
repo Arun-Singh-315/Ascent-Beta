@@ -4,70 +4,66 @@ import 'ascent_tokens.dart';
 import 'glass_theme.dart';
 import 'monochrome_surfaces.dart';
 
-/// Buddy's own look: a soft sky room. A gentle sky-to-mint-to-peach
-/// gradient behind see-through cards, every card, chip and field outlined
-/// with a clear 1 px border so nothing floats loose, and a friendly blue for
-/// what you can tap. The one approved exception to the single Calm Blue
-/// palette (docs/DESIGN_SYSTEM.md §3.1), used only inside Buddy so it feels like its own
-/// place, a friend's room, not another list. No purple anywhere.
+/// Buddy's calm, personal chat palette: pure Apple-white canvas (inspired by
+/// clean peer-to-peer payment chats), crisp hairline-bordered white reply &
+/// plan cards, and soft calm blue-tinted outgoing user bubbles. Zero loud
+/// gradients or rainbow edges.
 ///
 /// Meaning colours (done, due soon, overdue) stay the app's own.
 abstract final class BuddyPalette {
-  // ── Light ──────────────────────────────────────────────────────────────────
-  static const canvas = Color(0xFFEEF4FB);
-
-  /// Cards are see-through so the sky shows; the border holds their shape.
-  static const surface = Color(0xC7FFFFFF);
+  // ── Light (pure Apple-white personal chat) ─────────────────────────────────
+  static const canvas = Color(0xFFFFFFFF);
+  static const surface = Color(0xFFFFFFFF);
   static const raised = Color(0xFFFFFFFF);
-  static const recessed = Color(0xFFE3ECF6);
-  static const separator = Color(0xFFC6D5E8);
-  static const ink = Color(0xFF16233A);
-  static const inkSecondary = Color(0xFF46566E);
-  static const inkMuted = Color(0xFF56667E);
-  static const action = Color(0xFF2F68C8);
+  static const recessed = Color(0xFFF3F6FA);
+  static const separator = Color(0xFFE1E7EF);
+  static const ink = Color(0xFF1A2332);
+  static const inkSecondary = Color(0xFF4A5668);
+  static const inkMuted = Color(0xFF6B7788);
+  static const action = Color(0xFF1A62D6);
   static const onAction = Color(0xFFFFFFFF);
-  static const tint = Color(0xFFE1EBFA);
-  static const outline = Color(0xFF6F8DBA);
+  static const tint = Color(0xFFEBF2FC);
+  static const outline = Color(0xFFC8D3E1);
 
-  /// Top to bottom: morning sky, a breath of mint, warm peach.
+  /// Clean pure white — zero funky wash behind chat messages.
   static const backdropLight = [
-    Color(0xFFE6EDF5),
-    Color(0xFFEEF3F2),
-    Color(0xFFF5F0EB),
+    Color(0xFFFFFFFF),
+    Color(0xFFFFFFFF),
+    Color(0xFFFFFFFF),
   ];
-  static const glowSky = Color(0xFFB4CBE2);
-  static const glowMint = Color(0xFFB2D0CB);
-  static const glowPeach = Color(0xFFE6CDBD);
+  static const glowSky = Color(0x00FFFFFF);
+  static const glowMint = Color(0x00FFFFFF);
+  static const glowPeach = Color(0x00FFFFFF);
 
-  /// Buddy's field edge: dusty sky, sage and clay. Coloured but matte.
-  static const mark = [Color(0xFF6C8DB8), Color(0xFF6F9D96), Color(0xFFC39A84)];
+  /// Calm single hairline edge (kept as list for compatibility with AscentComposer).
+  static const mark = [Color(0xFFD5DEE9), Color(0xFFD5DEE9)];
 
-  /// Buddy's round mark: one flat, dusty blue. No gradient, no shine.
-  static const markFill = Color(0xFF5878A3);
+  /// Buddy's round mark: clean calm slate blue.
+  static const markFill = Color(0xFF2F68C8);
 
   // ── Dark ───────────────────────────────────────────────────────────────────
-  static const darkCanvas = Color(0xFF0F1624);
-  static const darkSurface = Color(0xCC1A2334);
-  static const darkRaised = Color(0xFF1E2838);
-  static const darkRecessed = Color(0xFF222D40);
-  static const darkSeparator = Color(0xFF33425A);
+  static const darkCanvas = Color(0xFF0E1116);
+  static const darkSurface = Color(0xFF161B23);
+  static const darkRaised = Color(0xFF1C222D);
+  static const darkRecessed = Color(0xFF1F2632);
+  static const darkSeparator = Color(0xFF2A3240);
   static const darkInk = Color(0xFFE8EDF5);
   static const darkInkSecondary = Color(0xFFAEB9CA);
   static const darkInkMuted = Color(0xFF8C99AD);
   static const darkAction = Color(0xFF8EB1EC);
   static const darkActionFill = Color(0xFF3A66B8);
   static const darkOnAction = Color(0xFFFFFFFF);
-  static const darkTint = Color(0xFF1B2A42);
-  static const darkOutline = Color(0xFF6E86AA);
+  static const darkTint = Color(0xFF1B2B45);
+  static const darkOutline = Color(0xFF46556B);
 
   static const backdropDark = [
-    Color(0xFF14213A),
-    Color(0xFF0F1A26),
-    Color(0xFF1A1620),
+    Color(0xFF0E1116),
+    Color(0xFF0E1116),
+    Color(0xFF0E1116),
   ];
-  static const darkGlowSky = Color(0xFF2C4E80);
-  static const darkGlowMint = Color(0xFF1F5C57);
-  static const darkGlowPeach = Color(0xFF5A3A2E);
+  static const darkGlowSky = Color(0x00000000);
+  static const darkGlowMint = Color(0x00000000);
+  static const darkGlowPeach = Color(0x00000000);
 }
 
 /// Buddy's surfaces for the shared controls (composer, buttons, menus).
