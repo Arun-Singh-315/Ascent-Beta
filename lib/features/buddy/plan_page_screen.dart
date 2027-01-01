@@ -21,6 +21,7 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/share/share_out.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
 import '../../shared/widgets/ascent_date_sheet.dart';
@@ -390,39 +391,40 @@ class _PlanPageScreenState extends ConsumerState<PlanPageScreen> {
   Widget build(BuildContext context) {
     final page = ref.watch(planPageProvider(widget.id));
     final p = page.value;
-    final t = context.tokens;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return AscentScaffold(
-      title: 'Your plan',
-      backgroundColor: dark ? t.canvas : t.surface,
-      showFeatureHelp: false,
-      actions: [
-        if (p != null)
-          AscentButton.ghost(
-            key: const ValueKey('plan_edit'),
-            compact: true,
-            label: 'Edit',
-            onPressed: () => context.push(planPadEditRoute(p.id)),
-          ),
-        if (p != null)
-          AscentButton.icon(
-            key: const ValueKey('plan_menu'),
-            icon: AppIcons.moreHoriz,
-            tooltip: 'Rename, move, use again, share, delete',
-            onPressed: () => _menu(p),
-          ),
-      ],
-      body: p != null
-          ? _body(p)
-          : page.isLoading
-          ? const Padding(padding: EdgeInsets.all(16), child: ListSkeleton())
-          : EmptyState(
-              icon: AppIcons.eventNote,
-              title: 'This plan is gone',
-              subtitle: 'It was removed. Your other plans are safe.',
-              actionLabel: 'See your plans',
-              onAction: () => context.pushReplacement(yourPlansRoute),
+    return AscentBackdrop(
+      tone: BackdropTone.things,
+      child: AscentScaffold(
+        title: 'Your plan',
+        backgroundColor: Colors.transparent,
+        showFeatureHelp: false,
+        actions: [
+          if (p != null)
+            AscentButton.ghost(
+              key: const ValueKey('plan_edit'),
+              compact: true,
+              label: 'Edit',
+              onPressed: () => context.push(planPadEditRoute(p.id)),
             ),
+          if (p != null)
+            AscentButton.icon(
+              key: const ValueKey('plan_menu'),
+              icon: AppIcons.moreHoriz,
+              tooltip: 'Rename, move, use again, share, delete',
+              onPressed: () => _menu(p),
+            ),
+        ],
+        body: p != null
+            ? _body(p)
+            : page.isLoading
+            ? const Padding(padding: EdgeInsets.all(16), child: ListSkeleton())
+            : EmptyState(
+                icon: AppIcons.eventNote,
+                title: 'This plan is gone',
+                subtitle: 'It was removed. Your other plans are safe.',
+                actionLabel: 'See your plans',
+                onAction: () => context.pushReplacement(yourPlansRoute),
+              ),
+      ),
     );
   }
 

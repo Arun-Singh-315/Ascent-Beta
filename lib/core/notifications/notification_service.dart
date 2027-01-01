@@ -267,7 +267,6 @@ class NotificationService {
       '/review',
       '/health',
       '/buddy',
-      '/morning-checkin',
       '/add-activity',
     };
 

@@ -359,8 +359,8 @@ SpecialOccasion? specialOccasionFor(
           ? 'Happy New Year ${date.year}'
           : 'Happy New Year, $cleanName',
       subtitle: 'A fresh chapter starts today. Set one gentle intention.',
-      actionLabel: 'Set intention',
-      actionRoute: '/morning-checkin',
+      actionLabel: 'Plan today',
+      actionRoute: '/your-plans',
       theme: OccasionTheme.newYear,
     );
   }
@@ -455,8 +455,8 @@ SpecialOccasion? specialOccasionFor(
       eyebrow: 'FIRST OF ${month.toUpperCase()}',
       title: 'Welcome to $month',
       subtitle: 'A clean slate for your habits, plans and money.',
-      actionLabel: 'Quick check-in',
-      actionRoute: '/morning-checkin',
+      actionLabel: 'Plan month',
+      actionRoute: '/your-plans',
       theme: OccasionTheme.freshMonth,
     );
   }
