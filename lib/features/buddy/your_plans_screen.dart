@@ -213,6 +213,11 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
             'Running late · shift +1 hour',
             AppIcons.schedule,
           ),
+          const AscentAction(
+            'recovery',
+            'Light / Recovery day · move open to tomorrow',
+            AppIcons.nightlight,
+          ),
         ],
       ],
     );
@@ -242,7 +247,55 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
         await _shiftDay(snap!, 30);
       case 'shift60':
         await _shiftDay(snap!, 60);
+      case 'recovery':
+        await _recoveryDay(snap!);
     }
+  }
+
+  /// Calm 1-tap sick / emergency recovery mode: pushes non-essential open
+  /// tasks on this day to tomorrow while keeping Care doses & Meals untouched.
+  Future<void> _recoveryDay(DayPlannerSnapshot snap) async {
+    final openTasks = snap.schedule.busyBlocks
+        .where((b) => b.kind == BusyKind.task && b.taskId != null)
+        .toList();
+    if (openTasks.isEmpty) {
+      AscentSnackBar.show(context, message: 'No open tasks left to move.');
+      return;
+    }
+    final db = ref.read(databaseProvider);
+    final prev = <int, DateTime?>{};
+    for (final b in openTasks) {
+      final id = b.taskId!;
+      final row = await (db.select(
+        db.taskTable,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (row == null) continue;
+      prev[id] = row.plannedDate;
+      final pd = row.plannedDate ?? b.start;
+      final nextAt = DateTime(
+        pd.year,
+        pd.month,
+        pd.day + 1,
+        pd.hour,
+        pd.minute,
+      );
+      await (db.update(db.taskTable)..where((t) => t.id.equals(id))).write(
+        TaskTableCompanion(plannedDate: Value(nextAt)),
+      );
+    }
+    AscentHaptics.lightImpact();
+    if (!mounted || prev.isEmpty) return;
+    AscentSnackBar.undo(
+      context,
+      message:
+          'Recovery mode · moved ${prev.length} task${prev.length == 1 ? '' : 's'} to tomorrow',
+      onUndo: () async {
+        for (final entry in prev.entries) {
+          await (db.update(db.taskTable)..where((t) => t.id.equals(entry.key)))
+              .write(TaskTableCompanion(plannedDate: Value(entry.value)));
+        }
+      },
+    );
   }
 
   Future<void> _shiftDay(DayPlannerSnapshot snap, int minutes) async {

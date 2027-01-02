@@ -74,8 +74,27 @@ class _WeeklyGridSheetBody extends ConsumerWidget {
       );
       return;
     }
+    final nextStart = dayEnd;
+    final nextEnd = nextStart.add(const Duration(days: 1));
+    final existingTomorrow =
+        await (db.select(db.taskTable)..where(
+              (t) =>
+                  t.isArchived.equals(false) &
+                  t.actualCompletedDate.isNull() &
+                  t.plannedDate.isBiggerOrEqualValue(nextStart) &
+                  t.plannedDate.isSmallerThanValue(nextEnd),
+            ))
+            .get();
+    final tomorrowTitles = {
+      for (final r in existingTomorrow) r.title.trim().toLowerCase(),
+    };
     final createdIds = <int>[];
+    var skipped = 0;
     for (final row in rows) {
+      if (tomorrowTitles.contains(row.title.trim().toLowerCase())) {
+        skipped++;
+        continue;
+      }
       final pd = row.plannedDate ?? dayStart.add(const Duration(hours: 9));
       final nextAt = DateTime(
         pd.year,
@@ -98,10 +117,18 @@ class _WeeklyGridSheetBody extends ConsumerWidget {
     AscentHaptics.lightImpact();
     if (!context.mounted) return;
     Navigator.of(context).pop();
+    if (createdIds.isEmpty) {
+      AscentSnackBar.show(
+        context,
+        message: 'All $skipped tasks already exist on tomorrow.',
+      );
+      return;
+    }
     AscentSnackBar.undo(
       context,
-      message:
-          'Copied ${createdIds.length} task${createdIds.length == 1 ? '' : 's'} to tomorrow',
+      message: skipped > 0
+          ? 'Copied ${createdIds.length} new · $skipped already there'
+          : 'Copied ${createdIds.length} task${createdIds.length == 1 ? '' : 's'} to tomorrow',
       onUndo: () async {
         await (db.delete(
           db.taskTable,

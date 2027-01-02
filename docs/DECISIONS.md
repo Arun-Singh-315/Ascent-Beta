@@ -6,6 +6,11 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## January 2027
 
+- **2 Jan 2027 (Real-World Stress Audit Fixes — PR A, B, C) — Zero Data Loss, Travel Chaos Controls & Unified Plan ↔ Travel Brain.**
+  - **PR A (#243):** Dirty `PopScope` guards on `AddBookingScreen` (edit mode included), `BlockInspectorSheet`, `MealEditorSheet`, and `ShapeDaySheet`; local `SharedPreferences` autosave & restore on `TripSetupFlowScreen`; per-lens dock draft persistence + `Undo` on meal overwrites; persistent Evening Shutdown dismissal per `dateKey`; editable meal duration (`15m–90m`) & explicit `Count fluid toward Water` switch with surfaced Nourish errors.
+  - **PR B (#244):** Quick Live Adjust bar on `BookingScreen` (`+30m delay`, `Cancel leg / Restore` with Undo, `IDs`); honest `PASS SUMMARY QR` label + prominent `Open Ticket PDF` CTA; trip-overlap warnings & quick `Switch trip` menu; 1-tap `IDs` quick button; smart T-6h `Leave by HH:mm` guidance; `Resume setup` badge on draft trips.
+  - **PR C (#245):** Live moving **Travel** legs appear directly on `DayLensView` as locked blocks; `Balance` / `Fix overlaps` untangles both carry-over and same-day colliding tasks; 1-tap `Light / Recovery day` in `YourPlansScreen` `⋯` menu; deduplicated `Copy day to tomorrow` in `WeeklyGridSheet`.
+
 - **2 Jan 2027 (Plan v4) — 1-Tap Auto-Balance, Evening Shutdown Ritual & Interactive Weekly Grid.**
   - Added pure [`computeAutoBalancePlan`](lib/core/planning/auto_scheduler.dart) packing carry-over/open tasks into energy-matched, conflict-free slots around locked Care doses and meals; wired to the `Balance` Glance Bar pill in [`DayLensView`](lib/features/planning/widgets/day_lens_view.dart) with single-receipt Undo.
   - Added [`EveningShutdownStrip`](lib/features/planning/widgets/evening_shutdown_strip.dart) shown calmly only on today after 7 pm when open tasks remain, displaying actual completed wins today + 1-tap `Move open to tomorrow` with Undo.

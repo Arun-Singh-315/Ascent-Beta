@@ -16,6 +16,9 @@ import '../../../core/planning/planner_models.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/haptics.dart';
+import '../../../core/travel/booking_providers.dart';
+import '../../../core/travel/booking_service.dart';
+import '../../../core/travel/travel_providers.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
@@ -76,6 +79,17 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
     if (mounted) setState(() {});
   }
 
+  List<BusyBlock> _overlappingTasksToday() {
+    final busy = widget.snapshot.schedule.busyBlocks;
+    return [
+      for (final b in busy)
+        if (b.kind == BusyKind.task &&
+            b.taskId != null &&
+            busy.any((o) => o.id != b.id && o.overlaps(b.start, b.end)))
+          b,
+    ];
+  }
+
   Future<void> _autoBalanceDay() async {
     final snap = widget.snapshot;
     final now = widget.now;
@@ -83,7 +97,15 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
         snap.day.year == now.year &&
         snap.day.month == now.month &&
         snap.day.day == now.day;
+    final overlapping = _overlappingTasksToday();
+    final overlapIds = {for (final b in overlapping) b.id};
+    final fixedBlocks = [
+      for (final b in snap.schedule.busyBlocks)
+        if (!overlapIds.contains(b.id)) b,
+    ];
     final pending = [
+      for (final b in overlapping)
+        (id: b.taskId!, title: b.title, minutes: b.minutes),
       for (final task in snap.carryOver)
         (
           id: task.id,
@@ -102,7 +124,7 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
     }
     final plan = computeAutoBalancePlan(
       day: snap.day,
-      existingBlocks: snap.schedule.busyBlocks,
+      existingBlocks: fixedBlocks,
       pendingTasks: pending,
       meals: snap.meals,
       prefs: snap.prefs,
@@ -378,6 +400,39 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
       );
     }
 
+    // Plan <-> Travel awareness: show real active flight/train/bus legs on
+    // this day as locked Travel blocks so work sessions never collide.
+    final trips = ref.watch(tripsProvider).value ?? const [];
+    final dayStart = DateTime(snap.day.year, snap.day.month, snap.day.day);
+    final dayEnd = dayStart.add(const Duration(days: 1));
+    for (final tv in trips) {
+      if (tv.ended) continue;
+      final bks = ref.watch(tripBookingsProvider(tv.id)).value ?? const [];
+      for (final bk in bks) {
+        if (bk.cancelled || !bk.kind.moves || isDocBooking(bk)) continue;
+        final st = bk.row.startAt;
+        if (st.isBefore(dayStart) || !st.isBefore(dayEnd)) continue;
+        final startMin = st.hour * 60 + st.minute;
+        final dur = bk.row.endAt != null && bk.row.endAt!.isAfter(st)
+            ? bk.row.endAt!.difference(st).inMinutes.clamp(15, 720)
+            : 60;
+        entries.add(
+          _TimelineEntry(
+            sortMinute: startMin,
+            widget: TimelineBlockCard(
+              timeLabel: formatMinuteOfDay(startMin),
+              title: bk.headline,
+              kind: TimelineRailKind.care,
+              subtitle: 'Travel · locked',
+              durationMinutes: dur,
+              isLocked: true,
+              onTap: () => context.push('/travel/booking?id=${bk.id}'),
+            ),
+          ),
+        );
+      }
+    }
+
     for (final m in snap.meals) {
       if (!m.enabled || !m.isPlanned) continue;
       entries.add(
@@ -536,15 +591,22 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
                 tint: t.water,
                 onTap: () => context.push('/hydration'),
               ),
-              if (snap.carryOver.isNotEmpty) ...[
+              if (snap.carryOver.isNotEmpty ||
+                  _overlappingTasksToday().isNotEmpty) ...[
                 const SizedBox(width: 8),
                 _GlancePill(
                   key: const ValueKey('planner_auto_balance_btn'),
                   icon: AppIcons.autoAwesome,
-                  label: 'Balance',
-                  tint: t.action,
+                  label: _overlappingTasksToday().isNotEmpty
+                      ? 'Fix overlaps'
+                      : 'Balance',
+                  tint: _overlappingTasksToday().isNotEmpty
+                      ? t.warning
+                      : t.action,
                   onTap: _autoBalanceDay,
                 ),
+              ],
+              if (snap.carryOver.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 _GlancePill(
                   icon: AppIcons.history,
