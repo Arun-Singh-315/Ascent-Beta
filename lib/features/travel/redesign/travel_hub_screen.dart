@@ -25,6 +25,7 @@ import '../../../shared/widgets/ascent_segmented_control.dart';
 import '../../../shared/widgets/skeleton_shimmer.dart';
 import '../booking/add_booking_screen.dart';
 import 'travel_chrome.dart';
+import 'travel_v4_widgets.dart';
 
 /// Groups repeat visits with the same name & area (kept for test compatibility).
 @visibleForTesting
@@ -882,6 +883,13 @@ class _FeaturedTripPass extends ConsumerWidget {
     final countdown = live
         ? 'Live now'
         : (tripWhenShort(trip, now) ?? 'Planned');
+    final split = splitTripBookings(bookings);
+    final journey = computeLiveJourneyStatus(
+      trip: trip,
+      it: it,
+      bookings: bookings,
+      now: now,
+    );
 
     return TravelHeroCard(
       onTap: () => context.open('/travel/trip?id=${trip.id}'),
@@ -903,30 +911,57 @@ class _FeaturedTripPass extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppSpace.s14),
-          Text(
-            trip.trip.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.greeting.copyWith(color: tr.heroInk),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            [
-              dates.primary,
-              if (dates.transitNote != null) dates.transitNote!,
-            ].join(' · '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.meta.copyWith(color: tr.heroMuted),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      trip.trip.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.greeting.copyWith(
+                        color: tr.heroInk,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        dates.primary,
+                        if (dates.transitNote != null) dates.transitNote!,
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: tr.heroMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpace.s12),
+              TripReadinessRing(ratio: progress, size: 48, strokeWidth: 4.5),
+            ],
           ),
           const SizedBox(height: AppSpace.s14),
           TravelRouteArc(
             fromLabel: fromLabel,
-            fromCode: TravelRouteArc.deriveCode(fromLabel),
+            fromCode: (split.arrive?.row.fromPlace?.trim().length == 3)
+                ? split.arrive!.row.fromPlace!.trim().toUpperCase()
+                : TravelRouteArc.deriveCode(fromLabel),
             toLabel: it.onwardCity.trim().isNotEmpty ? it.onwardCity : dest,
-            progress: live ? 0.56 : 0.34,
-            live: live,
+            toCode: (split.arrive?.row.toPlace?.trim().length == 3)
+                ? split.arrive!.row.toPlace!.trim().toUpperCase()
+                : null,
+            progress: journey?.progress ?? (live ? 0.56 : 0.34),
+            live: journey?.isLive ?? live,
           ),
+          if (journey != null) ...[
+            const SizedBox(height: AppSpace.s12),
+            LiveJourneyStrip(status: journey),
+          ],
           const SizedBox(height: AppSpace.s12),
           const TravelTicketDivider(),
           const SizedBox(height: AppSpace.s6),

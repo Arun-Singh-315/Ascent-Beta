@@ -6,6 +6,12 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## January 2027
 
+- **2 Jan 2027 (Travel v4) — 3D Flip Wallet Boarding Pass, Live Journey Strip, Readiness Ring, Connected Route Timeline & Cool Mist Canvas.**
+  - Upgraded [`TravelPalette.light`](lib/app/theme/travel_palette.dart) canvas from pure `#FFFFFF` to calm cool mist (`#F4F7FB`) behind elevated crisp white cards and Harbor Navy heroes (replaces clinical white-on-white flatness from 28 Dec 2026).
+  - Added [`travel_v4_widgets.dart`](lib/features/travel/redesign/travel_v4_widgets.dart): [`TripReadinessRing`](lib/features/travel/redesign/travel_v4_widgets.dart) (bookings + docs + packed Care doses), Flighty-inspired [`LiveJourneyStrip`](lib/features/travel/redesign/travel_v4_widgets.dart) (en-route %, countdown, live day progress, real 3-letter booking codes), and Apple Wallet-style 3D Y-axis [`WalletFlipPass`](lib/features/travel/redesign/travel_v4_widgets.dart) + [`WalletPassQrBack`](lib/features/travel/redesign/travel_v4_widgets.dart) reusing existing pure-Dart `QrView` (strictly black-on-white in light & dark mode, Copy PNR, Share safe).
+  - Wired into [`TravelHubScreen`](lib/features/travel/redesign/travel_hub_screen.dart), [`TripCockpitScreen`](lib/features/travel/redesign/trip_cockpit_screen.dart), and [`BookingScreen`](lib/features/travel/booking/booking_screen.dart).
+  - Upgraded [`TripLocalPlanScreen`](lib/features/travel/redesign/trip_local_plan_screen.dart) with Polarsteps-style connected vertical route rails, stop count pills, and a day quick-jump selector (`All days · Day 1 · Day 2…`).
+
 - **2 Jan 2027 (Home v12) — Concentric Tri-Metric Momentum Ring, Dynamic Context Capsule & Time-of-Day Atmospheric Orbs.**
   - Added [`HomeMomentumHero`](lib/features/home/v7/home_momentum_hero.dart) inside [`HomeGlassHeader`](lib/features/home/v7/home_glass_header.dart) showing a live Apple Fitness-style concentric **Plan · Water · Care** ring (`ringThings` / `ringWater` / `glassStatusReady`) paired with a single dynamic Context Capsule (`LIVE FOCUS`, `DUE NOW · CARE`, `NEXT UP · PLAN`, or `TODAY`) with zero extra DB streams.
   - Upgraded [`ChromaticGlassPainter`](lib/features/home/v7/home_header_chrome.dart) with subtle `DayPeriod` atmospheric orb tinting (morning sky-cobalt, afternoon slate, evening warm dusk, night obsidian — battery-free, zero neon).
