@@ -24,6 +24,7 @@ import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_segmented_control.dart';
 import '../../../shared/widgets/skeleton_shimmer.dart';
 import '../booking/add_booking_screen.dart';
+import 'quick_outing_sheet.dart';
 import 'travel_chrome.dart';
 import 'travel_v4_widgets.dart';
 
@@ -178,7 +179,25 @@ class _TravelHubScreenState extends ConsumerState<TravelHubScreen> {
       ].join(' ').toLowerCase().contains(q);
     }
 
-    final shownUpcoming = upcoming.where(matches).toList();
+    final shownUpcoming = upcoming.where(matches).toList()
+      ..sort((a, b) {
+        final aLive = isTripExplicitlyLive(
+          a,
+          ref.read(tripItineraryProvider(a.id)),
+        );
+        final bLive = isTripExplicitlyLive(
+          b,
+          ref.read(tripItineraryProvider(b.id)),
+        );
+        if (aLive != bLive) return aLive ? -1 : 1;
+        return 0;
+      });
+    final liveCount = upcoming
+        .where(
+          (tv) =>
+              isTripExplicitlyLive(tv, ref.read(tripItineraryProvider(tv.id))),
+        )
+        .length;
     final shownPast = past.where(matches).toList();
 
     final nextCountdown = upcoming.isEmpty
@@ -194,6 +213,13 @@ class _TravelHubScreenState extends ConsumerState<TravelHubScreen> {
       onBack: () =>
           Navigator.of(context).canPop() ? context.pop() : context.go('/home'),
       trailing: [
+        IconButton(
+          key: const ValueKey('travel_quick_outing_btn'),
+          tooltip: 'Quick outing',
+          onPressed: () => showQuickOutingSheet(context),
+          icon: Icon(AppIcons.myLocation, color: t.action),
+          style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+        ),
         IconButton(
           tooltip: 'Saved places',
           onPressed: () => Navigator.of(context).push(
@@ -249,15 +275,15 @@ class _TravelHubScreenState extends ConsumerState<TravelHubScreen> {
                       children: [
                         Expanded(
                           child: _HubStatNumeric(
-                            value: upcoming.length,
-                            label: 'Upcoming',
+                            value: liveCount > 0 ? liveCount : upcoming.length,
+                            label: liveCount > 0 ? 'Live now' : 'Upcoming',
                           ),
                         ),
                         _StatDivider(),
                         Expanded(
                           child: _HubStat(
-                            value: nextCountdown,
-                            label: 'Next trip',
+                            value: liveCount > 0 ? 'Active' : nextCountdown,
+                            label: liveCount > 0 ? 'Status' : 'Next trip',
                           ),
                         ),
                         _StatDivider(),
@@ -1013,6 +1039,10 @@ class _TripRowCard extends ConsumerWidget {
     );
     final live = isTripExplicitlyLive(trip, it);
     final route = tripRouteSummary(it);
+    final isQuickOuting =
+        it.skippedSteps.contains('arrive') &&
+        it.skippedSteps.contains('stay') &&
+        it.skippedSteps.contains('depart');
 
     final trips = ref.watch(tripsProvider).value ?? const [];
     final overlapName = isPast
@@ -1050,6 +1080,7 @@ class _TripRowCard extends ConsumerWidget {
 
     return TravelWhiteCard(
       padding: const EdgeInsets.all(AppSpace.s14),
+      borderColor: live ? t.success.withValues(alpha: 0.55) : null,
       onTap: () => context.open(
         it.isDraft
             ? '/travel/new?id=${trip.id}&step=summary'
@@ -1063,16 +1094,22 @@ class _TripRowCard extends ConsumerWidget {
           Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: t.actionTint,
+                  color: live
+                      ? t.success.withValues(alpha: 0.14)
+                      : t.actionTint,
                   borderRadius: AppGeometry.roundedr10,
                 ),
                 child: Icon(
-                  tripPurposeIcon(it.purpose),
+                  live
+                      ? AppIcons.myLocation
+                      : isQuickOuting
+                      ? AppIcons.taxi
+                      : tripPurposeIcon(it.purpose),
                   size: 18,
-                  color: t.action,
+                  color: live ? t.success : t.action,
                 ),
               ),
               const SizedBox(width: AppSpace.s10),

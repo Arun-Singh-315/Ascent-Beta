@@ -412,6 +412,10 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
     final firstPending = summary.items.firstOrNull;
 
     final stayDone = split.stays.isNotEmpty || it.skippedStays.contains('own');
+    final isQuickOuting =
+        it.skippedSteps.contains('arrive') &&
+        it.skippedSteps.contains('stay') &&
+        it.skippedSteps.contains('depart');
     final readiness = computeTripReadiness(
       summary: summary,
       doses: doses,
@@ -425,7 +429,9 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
     );
 
     return TravelPageShell(
-      eyebrow: 'Trip overview',
+      eyebrow: isQuickOuting
+          ? (live ? 'Local outing · Live' : 'Local outing')
+          : 'Trip overview',
       title: trip.trip.name,
       scrollable: true,
       onBack: () => Navigator.of(context).canPop()
@@ -877,6 +883,66 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
             ),
           ),
 
+          const SizedBox(height: AppSpace.s12),
+
+          // ── 1-Tap Urgency Quick Bar (Ticket · Spend · Bookings · IDs) ────
+          Builder(
+            builder: (_) {
+              final nextBooking = bookings
+                  .where((b) => !b.cancelled && b.kind.moves)
+                  .firstOrNull;
+              final spentText = spent > 0
+                  ? '₹${spent.round()}'
+                  : (budget != null && budget > 0
+                        ? '₹0/${budget.round()}'
+                        : '₹0');
+              return Row(
+                children: [
+                  Expanded(
+                    child: _UrgencyTile(
+                      key: const ValueKey('cockpit_urgent_ticket'),
+                      icon: AppIcons.ticket,
+                      label: 'Ticket',
+                      meta: nextBooking != null ? 'Open' : 'Add',
+                      onTap: () => nextBooking != null
+                          ? context.open('/travel/booking?id=${nextBooking.id}')
+                          : context.open('/travel/bookings?id=${trip.id}'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.s8),
+                  Expanded(
+                    child: _UrgencyTile(
+                      key: const ValueKey('cockpit_urgent_spend'),
+                      icon: AppIcons.receiptLong,
+                      label: 'Spend',
+                      meta: spentText,
+                      onTap: () => context.open('/travel/bills?id=${trip.id}'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.s8),
+                  Expanded(
+                    child: _UrgencyTile(
+                      key: const ValueKey('cockpit_urgent_plan'),
+                      icon: AppIcons.mapPin,
+                      label: isQuickOuting ? 'Stops' : 'Plan',
+                      meta: '${it.events.length}',
+                      onTap: () => context.open('/travel/plan?id=${trip.id}'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.s8),
+                  Expanded(
+                    child: _UrgencyTile(
+                      key: const ValueKey('cockpit_urgent_ids'),
+                      icon: AppIcons.badge,
+                      label: 'IDs',
+                      meta: '${summary.docsReady}/${summary.docsTotal}',
+                      onTap: () => context.open('/travel/docs?id=${trip.id}'),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
           const SizedBox(height: AppSpace.s12),
 
           // ── Smart "Next up" interactive action banner (zero dead gap!) ──
@@ -1359,6 +1425,56 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
           ],
 
           const SizedBox(height: AppSpace.s24),
+        ],
+      ),
+    );
+  }
+}
+
+class _UrgencyTile extends StatelessWidget {
+  const _UrgencyTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.meta,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String meta;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return TravelWhiteCard(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      radius: 16,
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: t.action),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AscentTextStyles.meta.copyWith(
+              color: t.label,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
+          ),
+          Text(
+            meta,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AscentTextStyles.tabular(
+              AscentTextStyles.caption,
+            ).copyWith(color: t.labelSecondary, fontSize: 11),
+          ),
         ],
       ),
     );
