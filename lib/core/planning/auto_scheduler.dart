@@ -150,3 +150,50 @@ Map<int, DateTime> computeSmartShift({
   }
   return out;
 }
+
+/// Pure **Auto-Balance** planner: packs unscheduled / carry-over tasks (and any
+/// colliding task blocks) into conflict-free, energy-matched slots around
+/// locked Care doses and meals. Returns `taskId -> newStart`.
+Map<int, DateTime> computeAutoBalancePlan({
+  required DateTime day,
+  required List<BusyBlock> existingBlocks,
+  required List<({int id, String title, int minutes})> pendingTasks,
+  required List<MealSlotPlan> meals,
+  required PlannerPrefs prefs,
+  int earliestMinute = 0,
+}) {
+  final dayStart = DateTime(day.year, day.month, day.day);
+  final placed = <BusyBlock>[...existingBlocks];
+  final out = <int, DateTime>{};
+
+  // Sort longer deep-work blocks first so they claim peak energy windows.
+  final ordered = [...pendingTasks]
+    ..sort((a, b) => b.minutes.compareTo(a.minutes));
+
+  for (final task in ordered) {
+    final dur = task.minutes < 10 ? 30 : task.minutes;
+    final slot = suggestBestSlot(
+      durationMinutes: dur,
+      busyBlocks: placed,
+      meals: meals,
+      prefs: prefs,
+      earliestMinute: earliestMinute,
+      preferHighEnergy: dur >= 40,
+    );
+    if (slot == null) continue;
+    final start = dayStart.add(Duration(minutes: slot.startMinute));
+    final end = start.add(Duration(minutes: dur));
+    out[task.id] = start;
+    placed.add(
+      BusyBlock(
+        id: 'balanced_${task.id}',
+        title: task.title,
+        start: start,
+        end: end,
+        kind: BusyKind.task,
+        taskId: task.id,
+      ),
+    );
+  }
+  return out;
+}

@@ -6,6 +6,11 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## January 2027
 
+- **2 Jan 2027 (Plan v4) — 1-Tap Auto-Balance, Evening Shutdown Ritual & Interactive Weekly Grid.**
+  - Added pure [`computeAutoBalancePlan`](lib/core/planning/auto_scheduler.dart) packing carry-over/open tasks into energy-matched, conflict-free slots around locked Care doses and meals; wired to the `Balance` Glance Bar pill in [`DayLensView`](lib/features/planning/widgets/day_lens_view.dart) with single-receipt Undo.
+  - Added [`EveningShutdownStrip`](lib/features/planning/widgets/evening_shutdown_strip.dart) shown calmly only on today after 7 pm when open tasks remain, displaying actual completed wins today + 1-tap `Move open to tomorrow` with Undo.
+  - Added padded [`showWeeklyGridSheet`](lib/features/planning/sheets/weekly_grid_sheet.dart) triggered via `Expand week` in [`PlannerHeroHeader`](lib/features/planning/widgets/charts/planner_hero_header.dart) showing color-coded 7-day load bars, tap-to-jump, and 1-tap `Copy day to tomorrow` with Undo.
+
 - **2 Jan 2027 (Plan v3) — Proportional Block Heights, Drag-to-Reschedule, Buddy Inline Co-Planner & Hero Parity.**
   - Added proportional minimum heights (`56 px → 108 px` scaling by duration) and amber conflict drag-target glow in [`TimelineBlockCard`](lib/features/planning/widgets/timeline_block_card.dart), plus `LongPressDraggable` / `DragTarget` rescheduling with live tight-fit warnings and Undo in [`DayLensView`](lib/features/planning/widgets/day_lens_view.dart).
   - Replaced Buddy's forced redirect to a blank `PlanPadScreen` on `"plan my day"` with [`BuddyInlinePlanCard`](lib/features/planning/widgets/buddy_inline_plan_card.dart) inside [`BuddyScreen`](lib/features/buddy/buddy_screen.dart) — renders a translucent Harbor Navy draft with live `DayHorizonBar`, proposed focus block at best energy slot, `Apply` (with Undo), and `Customize` (`/your-plans`).

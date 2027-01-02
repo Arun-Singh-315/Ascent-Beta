@@ -8,6 +8,7 @@ import '../../../../core/planning/day_planner_provider.dart';
 import '../../../../core/planning/planner_models.dart';
 import '../../../../core/services/haptics.dart';
 import '../../../../shared/icons/app_icons.dart';
+import '../../sheets/weekly_grid_sheet.dart';
 import 'day_horizon_bar.dart';
 import 'week_load_strip.dart';
 
@@ -386,7 +387,47 @@ class PlannerHeroHeader extends StatelessWidget {
                       selectedDay: selectedDay,
                       onSelectDay: onSelectDay,
                     ),
-                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: InkWell(
+                        key: const ValueKey('planner_expand_week_btn'),
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () {
+                          AscentHaptics.selectionClick();
+                          showWeeklyGridSheet(
+                            context,
+                            bars: weekBars,
+                            selectedDay: selectedDay,
+                            onSelectDay: onSelectDay,
+                          );
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Expand week',
+                                style: AscentTextStyles.caption.copyWith(
+                                  color: CalmBluePalette.summaryMuted,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              const Icon(
+                                AppIcons.chevronRight,
+                                size: 14,
+                                color: CalmBluePalette.summaryMuted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                   ],
                   DayHorizonBar(
                     balance: balance,
