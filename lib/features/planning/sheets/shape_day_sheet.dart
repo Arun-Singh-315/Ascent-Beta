@@ -9,6 +9,7 @@ import '../../../../core/services/haptics.dart';
 import '../../../../shared/icons/app_icons.dart';
 import '../../../../shared/widgets/ascent_action_menu.dart';
 import '../../../../shared/widgets/ascent_button.dart';
+import '../../../../shared/widgets/ascent_dialog.dart';
 import '../../../../shared/widgets/ascent_segmented_control.dart';
 import '../../../../shared/widgets/ascent_sheet.dart';
 import '../../../../shared/widgets/ascent_switch_row.dart';
@@ -34,7 +35,26 @@ class ShapeDaySheet extends ConsumerStatefulWidget {
 }
 
 class _ShapeDaySheetState extends ConsumerState<ShapeDaySheet> {
-  late PlannerPrefs _draft = ref.read(plannerPrefsProvider);
+  late final PlannerPrefs _initial = ref.read(plannerPrefsProvider);
+  late PlannerPrefs _draft = _initial;
+
+  bool get _isDirty => _draft.encode() != _initial.encode();
+
+  Future<void> _confirmClose() async {
+    if (!_isDirty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final discard = await AscentDialog.confirm(
+      context: context,
+      title: 'Discard rhythm changes?',
+      content: 'Your unsaved schedule preferences will be lost.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      isDestructive: true,
+    );
+    if (discard == true && mounted) Navigator.of(context).pop();
+  }
 
   Future<void> _pickDayStyle() async {
     final picked = await showAscentActionMenu<DayStyle>(
@@ -137,206 +157,222 @@ class _ShapeDaySheetState extends ConsumerState<ShapeDaySheet> {
       final m => '${m}m before',
     };
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Shape your day',
-                            style: AscentTextStyles.section.copyWith(
-                              color: t.label,
-                              fontSize: 20,
-                            ),
-                          ),
-                          Text(
-                            'Updates charts, free gaps & meal anchors live.',
-                            style: AscentTextStyles.caption.copyWith(
-                              color: t.labelSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close',
-                      icon: Icon(AppIcons.close, color: t.labelSecondary),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Live energy curve preview reacting immediately to changes!
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: t.recessed,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: t.separator),
-                  ),
-                  child: EnergyCurveRibbon(
-                    peak: _draft.energyPeak,
-                    wakeMinute: _draft.wakeMinute,
-                    sleepMinute: _draft.sleepMinute,
-                    height: 46,
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                Text(
-                  'ENERGY PEAK',
-                  style: AscentTextStyles.eyebrow.copyWith(
-                    color: t.labelTertiary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                AscentSegmentedControl<EnergyPeak>(
-                  selected: _draft.energyPeak,
-                  segments: const [
-                    AscentSegment(value: EnergyPeak.morning, label: 'Morning'),
-                    AscentSegment(value: EnergyPeak.steady, label: 'Steady'),
-                    AscentSegment(value: EnergyPeak.evening, label: 'Evening'),
-                  ],
-                  onChanged: (v) {
-                    AscentHaptics.selectionClick();
-                    setState(() => _draft = _draft.copyWith(energyPeak: v));
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // Clean grouped single-line selector rows (zero upfront chip walls).
-                Container(
-                  decoration: BoxDecoration(
-                    color: t.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: t.separator),
-                  ),
-                  child: Column(
+    return PopScope(
+      canPop: !_isDirty,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _confirmClose();
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     children: [
-                      _SelectRow(
-                        key: const ValueKey('shape_day_style'),
-                        icon: AppIcons.calendarToday,
-                        label: 'Day style',
-                        value: _draft.dayStyle.label,
-                        onTap: _pickDayStyle,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Shape your day',
+                              style: AscentTextStyles.section.copyWith(
+                                color: t.label,
+                                fontSize: 20,
+                              ),
+                            ),
+                            Text(
+                              'Updates charts, free gaps & meal anchors live.',
+                              style: AscentTextStyles.caption.copyWith(
+                                color: t.labelSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      Divider(height: 1, color: t.separator),
-                      _SelectRow(
-                        key: const ValueKey('shape_wake_time'),
-                        icon: AppIcons.wbSunny,
-                        label: 'Day starts',
-                        value: formatMinuteOfDay(_draft.wakeMinute),
-                        onTap: () => _pickClock(isWake: true),
-                      ),
-                      Divider(height: 1, color: t.separator),
-                      _SelectRow(
-                        key: const ValueKey('shape_sleep_time'),
-                        icon: AppIcons.bedtime,
-                        label: 'Day ends',
-                        value: formatMinuteOfDay(_draft.sleepMinute),
-                        onTap: () => _pickClock(isWake: false),
-                      ),
-                      Divider(height: 1, color: t.separator),
-                      _SelectRow(
-                        key: const ValueKey('shape_buffer'),
-                        icon: AppIcons.schedule,
-                        label: 'Block buffer',
-                        value: _draft.bufferMinutes == 0
-                            ? 'None'
-                            : '${_draft.bufferMinutes} min',
-                        onTap: _pickBuffer,
-                      ),
-                      Divider(height: 1, color: t.separator),
-                      _SelectRow(
-                        key: const ValueKey('shape_reminder'),
-                        icon: AppIcons.notificationsNone,
-                        label: 'Reminders',
-                        value: reminderText,
-                        onTap: _pickReminder,
+                      IconButton(
+                        tooltip: 'Close',
+                        icon: Icon(AppIcons.close, color: t.labelSecondary),
+                        onPressed: _confirmClose,
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 14),
+                  const SizedBox(height: 14),
 
-                Text(
-                  'MEAL ANCHORS (SYNC WITH NOURISH)',
-                  style: AscentTextStyles.eyebrow.copyWith(
-                    color: t.labelTertiary,
+                  // Live energy curve preview reacting immediately to changes!
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: t.recessed,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: t.separator),
+                    ),
+                    child: EnergyCurveRibbon(
+                      peak: _draft.energyPeak,
+                      wakeMinute: _draft.wakeMinute,
+                      sleepMinute: _draft.sleepMinute,
+                      height: 46,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  decoration: BoxDecoration(
-                    color: t.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: t.separator),
+                  const SizedBox(height: 14),
+
+                  Text(
+                    'ENERGY PEAK',
+                    style: AscentTextStyles.eyebrow.copyWith(
+                      color: t.labelTertiary,
+                    ),
                   ),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < MealSlotKind.values.length; i++) ...[
-                        if (i > 0) Divider(height: 1, color: t.separator),
-                        Builder(
-                          builder: (_) {
-                            final kind = MealSlotKind.values[i];
-                            final on = _draft.enabledMeals.contains(kind);
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 2,
-                              ),
-                              child: AscentSwitchRow(
-                                title: kind.label,
-                                helper: formatMinuteOfDay(
-                                  _draft.mealMinuteFor(kind),
-                                ),
-                                value: on,
-                                onChanged: (val) {
-                                  AscentHaptics.selectionClick();
-                                  final next = {..._draft.enabledMeals};
-                                  if (val) {
-                                    next.add(kind);
-                                  } else {
-                                    next.remove(kind);
-                                  }
-                                  setState(
-                                    () => _draft = _draft.copyWith(
-                                      enabledMeals: next,
-                                    ),
-                                  );
-                                },
-                              ),
-                            );
-                          },
+                  const SizedBox(height: 6),
+                  AscentSegmentedControl<EnergyPeak>(
+                    selected: _draft.energyPeak,
+                    segments: const [
+                      AscentSegment(
+                        value: EnergyPeak.morning,
+                        label: 'Morning',
+                      ),
+                      AscentSegment(value: EnergyPeak.steady, label: 'Steady'),
+                      AscentSegment(
+                        value: EnergyPeak.evening,
+                        label: 'Evening',
+                      ),
+                    ],
+                    onChanged: (v) {
+                      AscentHaptics.selectionClick();
+                      setState(() => _draft = _draft.copyWith(energyPeak: v));
+                    },
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Clean grouped single-line selector rows (zero upfront chip walls).
+                  Container(
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: t.separator),
+                    ),
+                    child: Column(
+                      children: [
+                        _SelectRow(
+                          key: const ValueKey('shape_day_style'),
+                          icon: AppIcons.calendarToday,
+                          label: 'Day style',
+                          value: _draft.dayStyle.label,
+                          onTap: _pickDayStyle,
+                        ),
+                        Divider(height: 1, color: t.separator),
+                        _SelectRow(
+                          key: const ValueKey('shape_wake_time'),
+                          icon: AppIcons.wbSunny,
+                          label: 'Day starts',
+                          value: formatMinuteOfDay(_draft.wakeMinute),
+                          onTap: () => _pickClock(isWake: true),
+                        ),
+                        Divider(height: 1, color: t.separator),
+                        _SelectRow(
+                          key: const ValueKey('shape_sleep_time'),
+                          icon: AppIcons.bedtime,
+                          label: 'Day ends',
+                          value: formatMinuteOfDay(_draft.sleepMinute),
+                          onTap: () => _pickClock(isWake: false),
+                        ),
+                        Divider(height: 1, color: t.separator),
+                        _SelectRow(
+                          key: const ValueKey('shape_buffer'),
+                          icon: AppIcons.schedule,
+                          label: 'Block buffer',
+                          value: _draft.bufferMinutes == 0
+                              ? 'None'
+                              : '${_draft.bufferMinutes} min',
+                          onTap: _pickBuffer,
+                        ),
+                        Divider(height: 1, color: t.separator),
+                        _SelectRow(
+                          key: const ValueKey('shape_reminder'),
+                          icon: AppIcons.notificationsNone,
+                          label: 'Reminders',
+                          value: reminderText,
+                          onTap: _pickReminder,
                         ),
                       ],
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 14),
+
+                  Text(
+                    'MEAL ANCHORS (SYNC WITH NOURISH)',
+                    style: AscentTextStyles.eyebrow.copyWith(
+                      color: t.labelTertiary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: t.separator),
+                    ),
+                    child: Column(
+                      children: [
+                        for (
+                          var i = 0;
+                          i < MealSlotKind.values.length;
+                          i++
+                        ) ...[
+                          if (i > 0) Divider(height: 1, color: t.separator),
+                          Builder(
+                            builder: (_) {
+                              final kind = MealSlotKind.values[i];
+                              final on = _draft.enabledMeals.contains(kind);
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 2,
+                                ),
+                                child: AscentSwitchRow(
+                                  title: kind.label,
+                                  helper: formatMinuteOfDay(
+                                    _draft.mealMinuteFor(kind),
+                                  ),
+                                  value: on,
+                                  onChanged: (val) {
+                                    AscentHaptics.selectionClick();
+                                    final next = {..._draft.enabledMeals};
+                                    if (val) {
+                                      next.add(kind);
+                                    } else {
+                                      next.remove(kind);
+                                    }
+                                    setState(
+                                      () => _draft = _draft.copyWith(
+                                        enabledMeals: next,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 14),
-        AscentButton.primary(
-          key: const ValueKey('shape_day_apply'),
-          label: 'Apply & update planner',
-          expanded: true,
-          onPressed: _apply,
-        ),
-      ],
+          const SizedBox(height: 14),
+          AscentButton.primary(
+            key: const ValueKey('shape_day_apply'),
+            label: 'Apply & update planner',
+            expanded: true,
+            onPressed: _apply,
+          ),
+        ],
+      ),
     );
   }
 }

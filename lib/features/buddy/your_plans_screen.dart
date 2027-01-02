@@ -20,6 +20,7 @@ import '../../core/planning/day_scheduler.dart';
 import '../../core/planning/meal_plan_engine.dart';
 import '../../core/planning/planner_models.dart';
 import '../../core/providers/database_provider.dart';
+import '../../core/providers/settings_provider.dart';
 import '../../core/services/haptics.dart';
 import '../../core/services/plan_collection_service.dart';
 import '../../core/services/quick_add_parser.dart';
@@ -109,8 +110,50 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
   /// Kept while a longer list loads, so the page never blinks.
   List<LivePlan>? _last;
 
+  String _dayDockDraft = '';
+  String _mealDockDraft = '';
+
+  static const _dockDayDraftKey = 'ascent_planner_dock_day_v1';
+  static const _dockMealDraftKey = 'ascent_planner_dock_meal_v1';
+
+  @override
+  void initState() {
+    super.initState();
+    final prefs = ref.read(sharedPreferencesProvider);
+    _dayDockDraft = prefs.getString(_dockDayDraftKey) ?? '';
+    _mealDockDraft = prefs.getString(_dockMealDraftKey) ?? '';
+    if (_dayDockDraft.isNotEmpty) _dockCtrl.text = _dayDockDraft;
+    _dockCtrl.addListener(_syncDockDraft);
+  }
+
+  void _syncDockDraft() {
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (_lens == _PlannerLens.meals) {
+      _mealDockDraft = _dockCtrl.text;
+      prefs.setString(_dockMealDraftKey, _mealDockDraft).ignore();
+    } else if (_lens == _PlannerLens.day) {
+      _dayDockDraft = _dockCtrl.text;
+      prefs.setString(_dockDayDraftKey, _dayDockDraft).ignore();
+    }
+  }
+
+  void _switchLens(_PlannerLens next) {
+    if (next == _lens) return;
+    _lens = next;
+    final restored = next == _PlannerLens.meals
+        ? _mealDockDraft
+        : next == _PlannerLens.day
+        ? _dayDockDraft
+        : '';
+    _dockCtrl.value = TextEditingValue(
+      text: restored,
+      selection: TextSelection.collapsed(offset: restored.length),
+    );
+  }
+
   @override
   void dispose() {
+    _dockCtrl.removeListener(_syncDockDraft);
     _search.dispose();
     _dockCtrl.dispose();
     _dockFocus.dispose();
@@ -279,24 +322,27 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
       final existing = ref
           .read(mealPlanDayProvider(dateKey))
           .firstWhere((m) => m.kind == kind);
-      await ref
-          .read(mealPlanDayProvider(dateKey).notifier)
-          .updateSlot(
-            existing.copyWith(
-              title: title,
-              category: guessNourishCategory(title),
-              minuteOfDay: min ?? existing.effectiveMinute,
-              enabled: true,
-            ),
-          );
+      final mealNotifier = ref.read(mealPlanDayProvider(dateKey).notifier);
+      await mealNotifier.updateSlot(
+        existing.copyWith(
+          title: title,
+          category: guessNourishCategory(title),
+          minuteOfDay: min ?? existing.effectiveMinute,
+          enabled: true,
+        ),
+      );
       _dockCtrl.clear();
+      _mealDockDraft = '';
+      ref.read(sharedPreferencesProvider).remove(_dockMealDraftKey).ignore();
       setState(() => _pendingSlotMinute = null);
       AscentHaptics.lightImpact();
       if (mounted) {
-        AscentSnackBar.show(
+        AscentSnackBar.undo(
           context,
-          message: 'Planned $title for ${kind.label}',
-          icon: AppIcons.checkCircle,
+          message: existing.isPlanned
+              ? 'Replaced ${kind.label} with $title'
+              : 'Planned $title for ${kind.label}',
+          onUndo: () => mealNotifier.updateSlot(existing),
         );
       }
       return;
@@ -635,7 +681,7 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
                           onChanged: (v) {
                             AscentHaptics.selectionClick();
                             setState(() {
-                              _lens = v;
+                              _switchLens(v);
                               _pendingSlotMinute = null;
                             });
                           },
@@ -649,8 +695,9 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
                             DayLensView(
                               snapshot: snap,
                               now: now,
-                              onJumpMeals: () =>
-                                  setState(() => _lens = _PlannerLens.meals),
+                              onJumpMeals: () => setState(
+                                () => _switchLens(_PlannerLens.meals),
+                              ),
                               onSlotAtMinute: (m) {
                                 setState(() => _pendingSlotMinute = m);
                                 _dockFocus.requestFocus();

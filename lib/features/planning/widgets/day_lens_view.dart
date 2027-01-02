@@ -14,6 +14,7 @@ import '../../../core/planning/day_scheduler.dart';
 import '../../../core/planning/energy_curve.dart';
 import '../../../core/planning/planner_models.dart';
 import '../../../core/providers/database_provider.dart';
+import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/haptics.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_button.dart';
@@ -60,7 +61,20 @@ class DayLensView extends ConsumerStatefulWidget {
 class _DayLensViewState extends ConsumerState<DayLensView> {
   bool _insightsOpen = false;
   bool _carryOpen = false;
-  bool _shutdownDismissed = false;
+
+  String _shutdownPrefKey(DateTime day) =>
+      'ascent_shutdown_dismissed_v1:${plannerDateKey(day)}';
+
+  bool _isShutdownDismissed(DateTime day) =>
+      ref.read(sharedPreferencesProvider).getBool(_shutdownPrefKey(day)) ??
+      false;
+
+  Future<void> _dismissShutdown(DateTime day) async {
+    await ref
+        .read(sharedPreferencesProvider)
+        .setBool(_shutdownPrefKey(day), true);
+    if (mounted) setState(() {});
+  }
 
   Future<void> _autoBalanceDay() async {
     final snap = widget.snapshot;
@@ -150,7 +164,7 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
         TaskTableCompanion(plannedDate: Value(nextAt)),
       );
     }
-    setState(() => _shutdownDismissed = true);
+    await _dismissShutdown(widget.snapshot.day);
     if (!mounted || prevDates.isEmpty) return;
     AscentSnackBar.undo(
       context,
@@ -558,7 +572,7 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
                 .where((b) => b.kind == BusyKind.task && b.taskId != null)
                 .toList();
             if (!isToday ||
-                _shutdownDismissed ||
+                _isShutdownDismissed(snap.day) ||
                 widget.now.hour < 19 ||
                 openToday.isEmpty) {
               return const SizedBox.shrink();
@@ -588,7 +602,7 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
                 completedToday: snapDone.data ?? 0,
                 openCount: openToday.length,
                 onMoveToTomorrow: () => _moveOpenToTomorrow(openToday),
-                onDismiss: () => setState(() => _shutdownDismissed = true),
+                onDismiss: () => _dismissShutdown(snap.day),
               ),
             );
           },

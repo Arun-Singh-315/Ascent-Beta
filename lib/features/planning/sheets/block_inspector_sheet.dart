@@ -12,6 +12,7 @@ import '../../../../core/services/haptics.dart';
 import '../../../../shared/icons/app_icons.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/ascent_button.dart';
+import '../../../../shared/widgets/ascent_dialog.dart';
 import '../../../../shared/widgets/ascent_sheet.dart';
 import '../../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../../shared/widgets/voice_mic_button.dart';
@@ -77,6 +78,27 @@ class _BlockInspectorSheetState extends ConsumerState<BlockInspectorSheet> {
 
   int get _startMin => _start.hour * 60 + _start.minute;
   int get _durMin => ((_minutes / 5).round() * 5).clamp(15, 180);
+
+  bool get _isDirty =>
+      _titleCtrl.text.trim() != widget.initialTitle.trim() ||
+      _start != widget.initialStart ||
+      _durMin != widget.initialMinutes.clamp(15, 180);
+
+  Future<void> _confirmClose() async {
+    if (!_isDirty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final discard = await AscentDialog.confirm(
+      context: context,
+      title: 'Discard block edits?',
+      content: 'Your unsaved changes to this block will be lost.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      isDestructive: true,
+    );
+    if (discard == true && mounted) Navigator.of(context).pop();
+  }
 
   void _nudge(int deltaMinutes) {
     AscentHaptics.selectionClick();
@@ -190,207 +212,217 @@ class _BlockInspectorSheetState extends ConsumerState<BlockInspectorSheet> {
     final t = context.tokens;
     final endMin = (_startMin + _durMin).clamp(0, 24 * 60 - 1);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Edit block',
-                style: AscentTextStyles.section.copyWith(
-                  color: t.label,
-                  fontSize: 20,
+    return PopScope(
+      canPop: !_isDirty,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _confirmClose();
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Edit block',
+                  style: AscentTextStyles.section.copyWith(
+                    color: t.label,
+                    fontSize: 20,
+                  ),
                 ),
               ),
-            ),
-            IconButton(
-              key: const ValueKey('block_inspector_delete'),
-              tooltip: 'Delete block',
-              icon: Icon(AppIcons.deleteOutline, color: t.danger),
-              onPressed: _delete,
-            ),
-            IconButton(
-              tooltip: 'Close',
-              icon: Icon(AppIcons.close, color: t.labelSecondary),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppTextField(
-                  key: const ValueKey('block_inspector_title'),
-                  controller: _titleCtrl,
-                  labelText: 'Title',
-                  suffixIcon: VoiceMicButton(
+              IconButton(
+                key: const ValueKey('block_inspector_delete'),
+                tooltip: 'Delete block',
+                icon: Icon(AppIcons.deleteOutline, color: t.danger),
+                onPressed: _delete,
+              ),
+              IconButton(
+                tooltip: 'Close',
+                icon: Icon(AppIcons.close, color: t.labelSecondary),
+                onPressed: _confirmClose,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppTextField(
+                    key: const ValueKey('block_inspector_title'),
                     controller: _titleCtrl,
-                    tooltip: 'Speak title',
+                    labelText: 'Title',
+                    suffixIcon: VoiceMicButton(
+                      controller: _titleCtrl,
+                      tooltip: 'Speak title',
+                    ),
+                    onChanged: (_) => setState(() => _error = null),
                   ),
-                  onChanged: (_) => setState(() => _error = null),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    _error!,
-                    style: AscentTextStyles.caption.copyWith(color: t.danger),
-                  ),
-                ],
-                const SizedBox(height: 14),
+                  if (_error != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      _error!,
+                      style: AscentTextStyles.caption.copyWith(color: t.danger),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
 
-                // Live time window card + quick nudge controls
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: t.recessed,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: t.separator),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: _pickClock,
-                        child: Row(
+                  // Live time window card + quick nudge controls
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: t.recessed,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: t.separator),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: _pickClock,
+                          child: Row(
+                            children: [
+                              Icon(
+                                AppIcons.schedule,
+                                size: 18,
+                                color: t.action,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '${formatMinuteOfDay(_startMin)} → ${formatMinuteOfDay(endMin)}',
+                                  style:
+                                      AscentTextStyles.tabular(
+                                        AscentTextStyles.label,
+                                      ).copyWith(
+                                        color: t.label,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                              ),
+                              Text(
+                                'Change',
+                                style: AscentTextStyles.caption.copyWith(
+                                  color: t.action,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
                           children: [
-                            Icon(AppIcons.schedule, size: 18, color: t.action),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '${formatMinuteOfDay(_startMin)} → ${formatMinuteOfDay(endMin)}',
-                                style:
-                                    AscentTextStyles.tabular(
-                                      AscentTextStyles.label,
-                                    ).copyWith(
-                                      color: t.label,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                            Text(
+                              'Duration',
+                              style: AscentTextStyles.caption.copyWith(
+                                color: t.labelSecondary,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
+                            const Spacer(),
                             Text(
-                              'Change',
-                              style: AscentTextStyles.caption.copyWith(
-                                color: t.action,
-                                fontWeight: FontWeight.w700,
+                              formatDurationCompact(_durMin),
+                              style:
+                                  AscentTextStyles.tabular(
+                                    AscentTextStyles.caption,
+                                  ).copyWith(
+                                    color: t.action,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ],
+                        ),
+                        SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            activeTrackColor: t.action,
+                            thumbColor: t.action,
+                            inactiveTrackColor: t.separator,
+                          ),
+                          child: Slider(
+                            value: _minutes,
+                            min: 15,
+                            max: 180,
+                            divisions: 33,
+                            onChanged: (v) => setState(() => _minutes = v),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AscentButton.ghost(
+                                compact: true,
+                                label: '-15m',
+                                onPressed: () => _nudge(-15),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: AscentButton.ghost(
+                                compact: true,
+                                label: '+15m',
+                                onPressed: () => _nudge(15),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: AscentButton.ghost(
+                                compact: true,
+                                label: '+30m',
+                                onPressed: () => _nudge(30),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Text(
-                            'Duration',
-                            style: AscentTextStyles.caption.copyWith(
-                              color: t.labelSecondary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            formatDurationCompact(_durMin),
-                            style:
-                                AscentTextStyles.tabular(
-                                  AscentTextStyles.caption,
-                                ).copyWith(
-                                  color: t.action,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ],
-                      ),
-                      SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          activeTrackColor: t.action,
-                          thumbColor: t.action,
-                          inactiveTrackColor: t.separator,
-                        ),
-                        child: Slider(
-                          value: _minutes,
-                          min: 15,
-                          max: 180,
-                          divisions: 33,
-                          onChanged: (v) => setState(() => _minutes = v),
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AscentButton.ghost(
-                              compact: true,
-                              label: '-15m',
-                              onPressed: () => _nudge(-15),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: AscentButton.ghost(
-                              compact: true,
-                              label: '+15m',
-                              onPressed: () => _nudge(15),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: AscentButton.ghost(
-                              compact: true,
-                              label: '+30m',
-                              onPressed: () => _nudge(30),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AscentButton.tonal(
-                        compact: true,
-                        icon: AppIcons.event,
-                        label: 'Tomorrow',
-                        onPressed: _deferTomorrow,
-                      ),
+                      ],
                     ),
-                    if (widget.isFocusBlock) ...[
-                      const SizedBox(width: 8),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
                       Expanded(
                         child: AscentButton.tonal(
                           compact: true,
-                          icon: AppIcons.playArrow,
-                          label: 'Start focus',
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            context.push('/focus?taskId=${widget.taskId}');
-                          },
+                          icon: AppIcons.event,
+                          label: 'Tomorrow',
+                          onPressed: _deferTomorrow,
                         ),
                       ),
+                      if (widget.isFocusBlock) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: AscentButton.tonal(
+                            compact: true,
+                            icon: AppIcons.playArrow,
+                            label: 'Start focus',
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              context.push('/focus?taskId=${widget.taskId}');
+                            },
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 14),
-        AscentButton.primary(
-          key: const ValueKey('block_inspector_save'),
-          label: 'Save changes',
-          expanded: true,
-          loading: _busy,
-          onPressed: _busy ? null : _save,
-        ),
-      ],
+          const SizedBox(height: 14),
+          AscentButton.primary(
+            key: const ValueKey('block_inspector_save'),
+            label: 'Save changes',
+            expanded: true,
+            loading: _busy,
+            onPressed: _busy ? null : _save,
+          ),
+        ],
+      ),
     );
   }
 }

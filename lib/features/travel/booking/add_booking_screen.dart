@@ -23,6 +23,7 @@ import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_date_sheet.dart';
+import '../../../shared/widgets/ascent_dialog.dart';
 import '../../../shared/widgets/ascent_sheet.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../travel_ui.dart' show rupees;
@@ -809,9 +810,26 @@ class _AddBookingScreenState extends ConsumerState<AddBookingScreen> {
     }
     final still = MediaQuery.disableAnimationsOf(context);
     return PopScope(
-      canPop: _stage == _Stage.hand || widget.bookingId != null,
-      onPopInvokedWithResult: (did, _) {
-        if (!did) _back();
+      canPop: _stage == _Stage.hand && widget.bookingId == null,
+      onPopInvokedWithResult: (did, _) async {
+        if (did) return;
+        if (widget.bookingId != null) {
+          if (_draft != _base) {
+            final discard = await AscentDialog.confirm(
+              context: context,
+              title: 'Discard booking changes?',
+              content:
+                  'Your unsaved edits to this booking will be lost if you go back.',
+              confirmLabel: 'Discard',
+              cancelLabel: 'Keep editing',
+              isDestructive: true,
+            );
+            if (discard != true || !mounted) return;
+          }
+          if (mounted) Navigator.of(this.context).pop();
+          return;
+        }
+        _back();
       },
       child: AnimatedSwitcher(
         duration: Duration(milliseconds: still ? 0 : 280),
