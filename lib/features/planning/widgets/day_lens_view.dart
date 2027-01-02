@@ -194,51 +194,68 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
       }
 
       final isFocus = b.kind == BusyKind.task && dur >= 40;
+      final blockWidget = TimelineBlockCard(
+        timeLabel: formatMinuteOfDay(startMin),
+        title: b.title,
+        kind: switch (b.kind) {
+          BusyKind.care => TimelineRailKind.care,
+          BusyKind.reminder => TimelineRailKind.warning,
+          BusyKind.task =>
+            isFocus ? TimelineRailKind.focus : TimelineRailKind.task,
+          BusyKind.quiet => TimelineRailKind.task,
+        },
+        subtitle: switch (b.kind) {
+          BusyKind.care => 'Care plan · locked',
+          BusyKind.reminder => 'Reminder',
+          BusyKind.task => isFocus ? 'Focus block' : 'To-do',
+          BusyKind.quiet => null,
+        },
+        durationMinutes: b.kind == BusyKind.care ? null : dur,
+        isLocked: b.kind == BusyKind.care,
+        isTimed: isFocus,
+        warningText: warn,
+        warningActionLabel: warnLabel,
+        onWarningAction: warnAction,
+        onTap: b.taskId != null
+            ? () => showBlockInspectorSheet(
+                context,
+                taskId: b.taskId!,
+                initialTitle: b.title,
+                initialStart: b.start,
+                initialMinutes: dur,
+                isFocusBlock: isFocus,
+              )
+            : b.kind == BusyKind.care
+            ? () => context.push('/medicine')
+            : () => context.push('/reminders'),
+        onPrimaryAction: b.taskId != null
+            ? () => isFocus
+                  ? context.push('/focus?taskId=${b.taskId}')
+                  : _completeTask(b.taskId!)
+            : null,
+        primaryActionTooltip: isFocus ? 'Start focus timer' : 'Mark done',
+      );
+
+      final draggableWidget = b.kind == BusyKind.task && b.taskId != null
+          ? LongPressDraggable<(int taskId, int duration)>(
+              data: (b.taskId!, dur),
+              onDragStarted: () => AscentHaptics.selectionClick(),
+              feedback: Material(
+                color: Colors.transparent,
+                elevation: 8,
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  width: 280,
+                  child: Opacity(opacity: 0.92, child: blockWidget),
+                ),
+              ),
+              childWhenDragging: Opacity(opacity: 0.35, child: blockWidget),
+              child: blockWidget,
+            )
+          : blockWidget;
+
       entries.add(
-        _TimelineEntry(
-          sortMinute: startMin,
-          widget: TimelineBlockCard(
-            timeLabel: formatMinuteOfDay(startMin),
-            title: b.title,
-            kind: switch (b.kind) {
-              BusyKind.care => TimelineRailKind.care,
-              BusyKind.reminder => TimelineRailKind.warning,
-              BusyKind.task =>
-                isFocus ? TimelineRailKind.focus : TimelineRailKind.task,
-              BusyKind.quiet => TimelineRailKind.task,
-            },
-            subtitle: switch (b.kind) {
-              BusyKind.care => 'Care plan · locked',
-              BusyKind.reminder => 'Reminder',
-              BusyKind.task => isFocus ? 'Focus block' : 'To-do',
-              BusyKind.quiet => null,
-            },
-            durationMinutes: b.kind == BusyKind.care ? null : dur,
-            isLocked: b.kind == BusyKind.care,
-            isTimed: isFocus,
-            warningText: warn,
-            warningActionLabel: warnLabel,
-            onWarningAction: warnAction,
-            onTap: b.taskId != null
-                ? () => showBlockInspectorSheet(
-                    context,
-                    taskId: b.taskId!,
-                    initialTitle: b.title,
-                    initialStart: b.start,
-                    initialMinutes: dur,
-                    isFocusBlock: isFocus,
-                  )
-                : b.kind == BusyKind.care
-                ? () => context.push('/medicine')
-                : () => context.push('/reminders'),
-            onPrimaryAction: b.taskId != null
-                ? () => isFocus
-                      ? context.push('/focus?taskId=${b.taskId}')
-                      : _completeTask(b.taskId!)
-                : null,
-            primaryActionTooltip: isFocus ? 'Start focus timer' : 'Mark done',
-          ),
-        ),
+        _TimelineEntry(sortMinute: startMin, widget: draggableWidget),
       );
     }
 
@@ -262,15 +279,57 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
     }
 
     // Show free gaps `>= 45m` so the timeline stays scannable and calm.
+    // Acts as a live drag-to-reschedule drop zone with amber conflict feedback!
     for (final sl in snap.balance.horizonSlices) {
       if (sl.category == HorizonCategory.free && sl.minutes >= 45) {
         entries.add(
           _TimelineEntry(
             sortMinute: sl.startMinute,
-            widget: FreeGapSlot(
-              startMinute: sl.startMinute,
-              durationMinutes: sl.minutes,
-              onTap: () => widget.onSlotAtMinute(sl.startMinute),
+            widget: DragTarget<(int taskId, int duration)>(
+              onAcceptWithDetails: (details) =>
+                  _moveTaskToMinute(details.data.$1, sl.startMinute),
+              builder: (_, candidateData, _) {
+                final hovering = candidateData.isNotEmpty;
+                final tightFit =
+                    hovering && candidateData.first!.$2 > sl.minutes;
+                final slotWidget = FreeGapSlot(
+                  startMinute: sl.startMinute,
+                  durationMinutes: sl.minutes,
+                  onTap: () => widget.onSlotAtMinute(sl.startMinute),
+                );
+                if (!hovering) return slotWidget;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: tightFit ? t.warning : t.action,
+                      width: 1.8,
+                    ),
+                    color: (tightFit ? t.warning : t.action).withValues(
+                      alpha: 0.1,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      slotWidget,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                        child: Text(
+                          tightFit
+                              ? 'Tight fit · may overlap next item'
+                              : 'Drop to move to ${formatMinuteOfDay(sl.startMinute)}',
+                          style: AscentTextStyles.caption.copyWith(
+                            color: tightFit ? t.warning : t.action,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           ),
         );

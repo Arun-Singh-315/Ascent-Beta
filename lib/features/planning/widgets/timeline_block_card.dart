@@ -29,6 +29,7 @@ class TimelineBlockCard extends StatelessWidget {
     this.onTap,
     this.onPrimaryAction,
     this.primaryActionTooltip,
+    this.dragTargetActive = false,
   });
 
   final String timeLabel;
@@ -45,6 +46,20 @@ class TimelineBlockCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onPrimaryAction;
   final String? primaryActionTooltip;
+  final bool dragTargetActive;
+
+  /// *Structured*-inspired proportional height so longer deep-work sessions
+  /// carry unmistakable visual weight on the timeline.
+  double _minHeight() {
+    final m = durationMinutes;
+    if (m == null || isLocked) return 56;
+    if (m <= 20) return 56;
+    if (m <= 35) return 64;
+    if (m <= 50) return 72;
+    if (m <= 75) return 84;
+    if (m <= 105) return 96;
+    return 108;
+  }
 
   Color _accent(AscentTokens t) => switch (kind) {
     TimelineRailKind.focus => t.action,
@@ -78,17 +93,20 @@ class TimelineBlockCard extends StatelessWidget {
                   onTap!();
                 },
           child: Container(
-            constraints: const BoxConstraints(minHeight: 56),
+            constraints: BoxConstraints(minHeight: _minHeight()),
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: warningText != null
-                    ? t.warning.withValues(alpha: 0.45)
+                color: dragTargetActive || warningText != null
+                    ? t.warning.withValues(
+                        alpha: dragTargetActive ? 0.85 : 0.45,
+                      )
                     : dark
                     ? t.separator
                     : CalmBluePalette.homeCardEdge,
+                width: dragTargetActive ? 1.8 : 1.0,
               ),
               boxShadow: dark
                   ? null
@@ -112,6 +130,7 @@ class TimelineBlockCard extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Row(

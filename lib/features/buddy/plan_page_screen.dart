@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/app_navigation.dart';
 import '../../app/theme/ascent_tokens.dart';
+import '../../app/theme/calm_blue_palette.dart';
 import '../../app/theme/text_styles.dart';
 import '../../core/buddy/buddy_plan.dart';
 import '../../core/buddy/buddy_plans.dart';
@@ -857,7 +858,15 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final top = dark
+        ? CalmBluePalette.darkSummaryTop
+        : CalmBluePalette.summaryTop;
+    final bot = dark
+        ? CalmBluePalette.darkSummaryBottom
+        : CalmBluePalette.summaryBottom;
+    const ink = CalmBluePalette.summaryInk;
+    const muted = CalmBluePalette.summaryMuted;
     final live = page.live;
     final timed = [
       for (final s in live.steps)
@@ -879,6 +888,9 @@ class _Summary extends StatelessWidget {
         ? null
         : rows.map((r) => r.$3).reduce((a, b) => a.isAfter(b) ? a : b);
     final left = live.total - live.done;
+    final ratio = live.total <= 0
+        ? 0.0
+        : (live.done / live.total).clamp(0.0, 1.0);
     final line = live.total == 0
         ? 'No steps left here'
         : live.finished
@@ -886,15 +898,33 @@ class _Summary extends StatelessWidget {
         : isRecap(live, now)
         ? '$left still open'
         : planNowLine(live, now);
-    return AscentCard.solid(
+    return Container(
       padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [top, bot],
+        ),
+        border: Border.all(color: ink.withValues(alpha: 0.14)),
+        boxShadow: dark
+            ? null
+            : [
+                BoxShadow(
+                  color: top.withValues(alpha: 0.2),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             page.title,
             key: const ValueKey('plan_title'),
-            style: AscentTextStyles.nowTitle.copyWith(color: t.label),
+            style: AscentTextStyles.nowTitle.copyWith(color: ink),
           ),
           const SizedBox(height: 2),
           Text(
@@ -905,11 +935,21 @@ class _Summary extends StatelessWidget {
                 planDayLabel(page.day, now),
               if (end != null) '${_clock(rows.first.$2)} – ${_clock(end)}',
             ].join(' · '),
-            style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
+            style: AscentTextStyles.meta.copyWith(color: muted),
           ),
 
           if (live.total > 0) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 5,
+                backgroundColor: ink.withValues(alpha: 0.18),
+                color: live.finished ? CalmBluePalette.glassStatusReady : ink,
+              ),
+            ),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -918,23 +958,17 @@ class _Summary extends StatelessWidget {
                   '${live.done} of ${live.total} done',
                   key: const ValueKey('plan_progress'),
                   style: AscentTextStyles.label.copyWith(
-                    color: live.finished ? t.success : t.label,
+                    color: live.finished
+                        ? CalmBluePalette.glassStatusReady
+                        : ink,
                   ),
                 ),
-                Text(
-                  line,
-                  style: AscentTextStyles.meta.copyWith(
-                    color: t.labelSecondary,
-                  ),
-                ),
+                Text(line, style: AscentTextStyles.meta.copyWith(color: muted)),
               ],
             ),
           ] else ...[
             const SizedBox(height: 12),
-            Text(
-              line,
-              style: AscentTextStyles.meta.copyWith(color: t.labelSecondary),
-            ),
+            Text(line, style: AscentTextStyles.meta.copyWith(color: muted)),
           ],
         ],
       ),
