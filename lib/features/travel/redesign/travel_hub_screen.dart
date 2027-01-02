@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../app/app_navigation.dart';
 import '../../../app/theme/ascent_tokens.dart';
@@ -26,7 +27,6 @@ import '../../../shared/widgets/skeleton_shimmer.dart';
 import '../booking/add_booking_screen.dart';
 import 'quick_outing_sheet.dart';
 import 'travel_chrome.dart';
-import 'travel_v4_widgets.dart';
 
 /// Groups repeat visits with the same name & area (kept for test compatibility).
 @visibleForTesting
@@ -353,13 +353,10 @@ class _TravelHubScreenState extends ConsumerState<TravelHubScreen> {
                                     const SizedBox(height: AppSpace.s10),
                                 itemBuilder: (context, index) => AscentEntrance(
                                   index: index + 1,
-                                  child: index == 0 && _query.isEmpty
-                                      ? _FeaturedTripPass(
-                                          trip: shownUpcoming[index],
-                                        )
-                                      : _TripRowCard(
-                                          trip: shownUpcoming[index],
-                                        ),
+                                  child: _TripRowCard(
+                                    trip: shownUpcoming[index],
+                                    featured: index == 0 && _query.isEmpty,
+                                  ),
                                 ),
                               )
                       : shownPast.isEmpty
@@ -880,156 +877,24 @@ class _PillarTile extends StatelessWidget {
   }
 }
 
-/// Featured Harbor Navy boarding-pass card for the next upcoming trip.
-class _FeaturedTripPass extends ConsumerWidget {
-  const _FeaturedTripPass({required this.trip});
-  final TripView trip;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tr = context.travel;
-    final it = ref.watch(tripItineraryProvider(trip.id));
-    final bookings = ref.watch(tripBookingsProvider(trip.id)).value ?? const [];
-    final now = DateTime.now();
-    final dates = tripDisplayDates(trip, bookings);
-    final summary = computeTripPendingSummary(
-      trip: trip,
-      it: it,
-      bookings: bookings,
-      now: now,
-    );
-    final live = isTripExplicitlyLive(trip, it);
-    final dest = it.stops.isNotEmpty ? it.stops.first : trip.trip.name;
-    final fromLabel = it.startCity.trim().isEmpty
-        ? 'Home'
-        : it.startCity.trim();
-    final totalSlots = summary.bookingsTotal + summary.docsTotal;
-    final doneSlots = summary.bookingsDone + summary.docsReady;
-    final progress = totalSlots == 0 ? 1.0 : doneSlots / totalSlots;
-    final countdown = live
-        ? 'Live now'
-        : (tripWhenShort(trip, now) ?? 'Planned');
-    final split = splitTripBookings(bookings);
-    final journey = computeLiveJourneyStatus(
-      trip: trip,
-      it: it,
-      bookings: bookings,
-      now: now,
-    );
-
-    return TravelHeroCard(
-      onTap: () => context.open('/travel/trip?id=${trip.id}'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              TravelHeroPill(
-                label: it.purpose.label,
-                icon: tripPurposeIcon(it.purpose),
-              ),
-              const SizedBox(width: AppSpace.s6),
-              Flexible(
-                child: TravelHeroPill(label: countdown, live: live),
-              ),
-              const Spacer(),
-              Icon(AppIcons.chevronRight, color: tr.heroMuted, size: 20),
-            ],
-          ),
-          const SizedBox(height: AppSpace.s14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      trip.trip.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AscentTextStyles.greeting.copyWith(
-                        color: tr.heroInk,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        dates.primary,
-                        if (dates.transitNote != null) dates.transitNote!,
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AscentTextStyles.meta.copyWith(
-                        color: tr.heroMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpace.s12),
-              TripReadinessRing(ratio: progress, size: 48, strokeWidth: 4.5),
-            ],
-          ),
-          const SizedBox(height: AppSpace.s14),
-          TravelRouteArc(
-            fromLabel: fromLabel,
-            fromCode: (split.arrive?.row.fromPlace?.trim().length == 3)
-                ? split.arrive!.row.fromPlace!.trim().toUpperCase()
-                : TravelRouteArc.deriveCode(fromLabel),
-            toLabel: it.onwardCity.trim().isNotEmpty ? it.onwardCity : dest,
-            toCode: (split.arrive?.row.toPlace?.trim().length == 3)
-                ? split.arrive!.row.toPlace!.trim().toUpperCase()
-                : null,
-            progress: journey?.progress ?? (live ? 0.56 : 0.34),
-            live: journey?.isLive ?? live,
-          ),
-          if (journey != null) ...[
-            const SizedBox(height: AppSpace.s12),
-            LiveJourneyStrip(status: journey),
-          ],
-          const SizedBox(height: AppSpace.s12),
-          const TravelTicketDivider(),
-          const SizedBox(height: AppSpace.s6),
-          Row(
-            children: [
-              Expanded(
-                child: TravelMiniProgress(
-                  value: progress,
-                  color: tr.heroInk,
-                  trackColor: tr.heroInk.withValues(alpha: 0.2),
-                  height: 5,
-                ),
-              ),
-              const SizedBox(width: AppSpace.s10),
-              Text(
-                summary.allClear
-                    ? 'Ready'
-                    : '${summary.bookingsDone}/${summary.bookingsTotal} booked',
-                style: AscentTextStyles.meta.copyWith(
-                  color: tr.heroInk,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _TripRowCard extends ConsumerWidget {
-  const _TripRowCard({required this.trip, this.isPast = false});
+  const _TripRowCard({
+    required this.trip,
+    this.isPast = false,
+    this.featured = false,
+  });
 
   final TripView trip;
   final bool isPast;
+  final bool featured;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
+    final tr = context.travel;
     final it = ref.watch(tripItineraryProvider(trip.id));
     final bookings = ref.watch(tripBookingsProvider(trip.id)).value ?? const [];
+    final split = splitTripBookings(bookings);
     final dates = tripDisplayDates(trip, bookings);
     final summary = computeTripPendingSummary(
       trip: trip,
@@ -1043,6 +908,17 @@ class _TripRowCard extends ConsumerWidget {
         it.skippedSteps.contains('arrive') &&
         it.skippedSteps.contains('stay') &&
         it.skippedSteps.contains('depart');
+    final nextLeg = bookings
+        .where((b) => !b.cancelled && b.kind.moves)
+        .firstOrNull;
+    final stayDone =
+        split.stays.isNotEmpty ||
+        it.skippedStays.contains('own') ||
+        it.skippedSteps.contains('stay');
+    final spent = trip.expenses
+        .where((e) => e.kind != 'settlement')
+        .fold<double>(0, (s, e) => s + e.amount);
+    final fmtTime = DateFormat('d MMM, h:mm a');
 
     final trips = ref.watch(tripsProvider).value ?? const [];
     final overlapName = isPast
@@ -1162,15 +1038,133 @@ class _TripRowCard extends ConsumerWidget {
             ),
           ],
           if (!isPast) ...[
-            const SizedBox(height: AppSpace.s10),
-            TravelMiniProgress(
-              value: summary.bookingsTotal == 0
-                  ? 1
-                  : summary.bookingsDone / summary.bookingsTotal,
-              color: summary.allClear ? t.success : t.action,
+            const SizedBox(height: AppSpace.s8),
+            // Compact real-info strip: actual next ticket / stay / spent — zero guesswork!
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: tr.wash,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    nextLeg != null ? AppIcons.ticket : AppIcons.hotel,
+                    size: 13.5,
+                    color: t.labelSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      nextLeg != null
+                          ? '${nextLeg.headline} · ${fmtTime.format(nextLeg.row.startAt)}${(nextLeg.row.ref ?? '').isNotEmpty ? ' · ${nextLeg.row.ref}' : ''}'
+                          : isQuickOuting
+                          ? 'Local outing · log stops & bills'
+                          : stayDone
+                          ? (split.stays.isNotEmpty
+                                ? 'Stay: ${split.stays.first.row.title} ✓'
+                                : 'Stay: Own stay ✓')
+                          : 'No tickets added yet',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.label,
+                        fontSize: 11.8,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (spent > 0) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      '₹${spent.round()}',
+                      style: AscentTextStyles.tabular(AscentTextStyles.meta)
+                          .copyWith(
+                            color: t.action,
+                            fontSize: 11.8,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.s8),
+            // Direct 1-tap mini action links right on the card!
+            Row(
+              spacing: 6,
+              children: [
+                Expanded(
+                  child: _CardMiniLink(
+                    label: nextLeg != null ? 'Ticket' : 'Bookings',
+                    onTap: () => nextLeg != null
+                        ? context.open('/travel/booking?id=${nextLeg.id}')
+                        : context.open('/travel/bookings?id=${trip.id}'),
+                  ),
+                ),
+                Expanded(
+                  child: _CardMiniLink(
+                    label: 'Spend',
+                    onTap: () => context.open('/travel/bills?id=${trip.id}'),
+                  ),
+                ),
+                Expanded(
+                  child: _CardMiniLink(
+                    label: isQuickOuting ? 'Stops' : 'Plan',
+                    onTap: () => context.open('/travel/plan?id=${trip.id}'),
+                  ),
+                ),
+                Expanded(
+                  child: _CardMiniLink(
+                    label: 'IDs',
+                    onTap: () => context.open('/travel/docs?id=${trip.id}'),
+                  ),
+                ),
+              ],
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _CardMiniLink extends StatelessWidget {
+  const _CardMiniLink({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final tr = context.travel;
+    return Material(
+      color: tr.card,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: () {
+          AscentHaptics.selectionClick();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: tr.line),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AscentTextStyles.meta.copyWith(
+              color: t.action,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
       ),
     );
   }

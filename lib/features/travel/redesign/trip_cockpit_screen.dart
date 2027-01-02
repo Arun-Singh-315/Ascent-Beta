@@ -411,7 +411,10 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
     final pendingPrompt = it.pendingTransitPrompts.firstOrNull;
     final firstPending = summary.items.firstOrNull;
 
-    final stayDone = split.stays.isNotEmpty || it.skippedStays.contains('own');
+    final stayDone =
+        split.stays.isNotEmpty ||
+        it.skippedStays.contains('own') ||
+        it.skippedSteps.contains('stay');
     final isQuickOuting =
         it.skippedSteps.contains('arrive') &&
         it.skippedSteps.contains('stay') &&
@@ -945,6 +948,74 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
           ),
           const SizedBox(height: AppSpace.s12),
 
+          // ── Structured Journey Ledger (actual tickets, PNR, stay/host ✓) ──
+          if (!isQuickOuting) ...[
+            TravelWhiteCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
+              child: Column(
+                children: [
+                  _LedgerRow(
+                    label: 'ARRIVE',
+                    icon: AppIcons.train,
+                    title: split.arrive?.row.title ?? 'Add arrival ticket',
+                    subtitle: split.arrive != null
+                        ? [
+                            if ((split.arrive!.row.ref ?? '').isNotEmpty)
+                              'PNR ${split.arrive!.row.ref}',
+                            if (split.arrive!.files.isNotEmpty) 'PDF ✓',
+                          ].join(' · ')
+                        : 'Train, flight, or bus',
+                    done: split.arrive != null,
+                    onTap: () => split.arrive != null
+                        ? context.open('/travel/booking?id=${split.arrive!.id}')
+                        : context.open('/travel/new?id=${trip.id}&step=arrive'),
+                  ),
+                  Divider(height: 1, color: tr.line),
+                  _LedgerRow(
+                    label: 'STAY',
+                    icon: AppIcons.hotel,
+                    title: split.stays.isNotEmpty
+                        ? split.stays.first.row.title
+                        : stayDone
+                        ? 'Staying with host / own stay'
+                        : 'Where are you staying?',
+                    subtitle: split.stays.isNotEmpty
+                        ? (split.stays.first.files.isNotEmpty
+                              ? 'Hotel saved · PDF ✓'
+                              : 'Hotel saved')
+                        : stayDone
+                        ? 'No hotel PDF needed'
+                        : 'Hotel or mark self-host',
+                    done: stayDone,
+                    onTap: () => split.stays.isNotEmpty
+                        ? context.open(
+                            '/travel/booking?id=${split.stays.first.id}',
+                          )
+                        : context.open('/travel/new?id=${trip.id}&step=stay'),
+                  ),
+                  Divider(height: 1, color: tr.line),
+                  _LedgerRow(
+                    label: 'RETURN',
+                    icon: AppIcons.flightTakeoff,
+                    title: split.depart?.row.title ?? 'Add return / onward',
+                    subtitle: split.depart != null
+                        ? [
+                            if ((split.depart!.row.ref ?? '').isNotEmpty)
+                              'PNR ${split.depart!.row.ref}',
+                            if (split.depart!.files.isNotEmpty) 'PDF ✓',
+                          ].join(' · ')
+                        : 'Optional return leg',
+                    done: split.depart != null,
+                    onTap: () => split.depart != null
+                        ? context.open('/travel/booking?id=${split.depart!.id}')
+                        : context.open('/travel/new?id=${trip.id}&step=depart'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.s12),
+          ],
+
           // ── Smart "Next up" interactive action banner (zero dead gap!) ──
           if (!trip.ended && firstPending != null) ...[
             TravelWhiteCard(
@@ -1426,6 +1497,95 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
 
           const SizedBox(height: AppSpace.s24),
         ],
+      ),
+    );
+  }
+}
+
+class _LedgerRow extends StatelessWidget {
+  const _LedgerRow({
+    required this.label,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.done,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool done;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return InkWell(
+      onTap: () {
+        AscentHaptics.selectionClick();
+        onTap();
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.s12,
+          vertical: AppSpace.s10,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: done ? t.success.withValues(alpha: 0.14) : t.actionTint,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(
+                done ? AppIcons.check : icon,
+                size: 16,
+                color: done ? t.success : t.action,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: AscentTextStyles.eyebrow.copyWith(
+                      color: done ? t.success : t.labelTertiary,
+                      fontSize: 9.8,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.label.copyWith(
+                      color: t.label,
+                      fontSize: 13.8,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelSecondary,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Icon(AppIcons.chevronRight, size: 17, color: t.labelTertiary),
+          ],
+        ),
       ),
     );
   }

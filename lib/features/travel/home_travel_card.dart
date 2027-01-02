@@ -275,7 +275,9 @@ class _ActiveTripHomeCard extends ConsumerWidget {
                   ),
                 ),
                 child: Text(
-                  b.done
+                  b.done && b.skipped
+                      ? '${b.label} · ${b.label == 'Hotel' ? 'Own stay' : 'Done'} ✓'
+                      : b.done
                       ? '${b.label} ✓'
                       : b.skipped
                       ? '${b.label} · ${b.label == 'Hotel' ? 'Own stay' : 'Skipped'}'
