@@ -16,6 +16,7 @@ import '../../core/database/app_database.dart';
 import '../../core/planning/auto_scheduler.dart';
 import '../../core/planning/day_balance.dart';
 import '../../core/planning/day_planner_provider.dart';
+import '../../core/planning/day_scheduler.dart';
 import '../../core/planning/meal_plan_engine.dart';
 import '../../core/planning/planner_models.dart';
 import '../../core/providers/database_provider.dart';
@@ -25,10 +26,8 @@ import '../../core/services/quick_add_parser.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/ascent_action_menu.dart';
-import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_card.dart';
-import '../../shared/widgets/ascent_segmented_control.dart';
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/ascent_tick.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -37,6 +36,7 @@ import '../../shared/widgets/skeleton_shimmer.dart';
 import '../../shared/widgets/voice_mic_button.dart';
 import '../plans/planning_providers.dart';
 import '../plans/widgets/plan_collection_detail.dart';
+import '../planning/sheets/block_inspector_sheet.dart';
 import '../planning/sheets/shape_day_sheet.dart';
 import '../planning/widgets/charts/planner_hero_header.dart';
 import '../planning/widgets/day_lens_view.dart';
@@ -137,6 +137,12 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
           quick: true,
         ),
         const AscentAction(
+          'search',
+          'Search plans & tracks',
+          AppIcons.search,
+          quick: true,
+        ),
+        const AscentAction(
           'pad',
           'Write multi-step plan',
           AppIcons.editNote,
@@ -175,6 +181,14 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
             widget.clock ?? DateTime.now(),
           ),
         );
+      case 'search':
+        setState(() {
+          _showSearch = !_showSearch;
+          if (!_showSearch) {
+            _search.clear();
+            _query = '';
+          }
+        });
       case 'pad':
         _plan();
       case 'templates':
@@ -467,13 +481,78 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
             ),
           );
 
+    HeroSpotlight? spotlight;
+    if (snap != null) {
+      final taskBlocks =
+          snap.schedule.busyBlocks
+              .where((b) => b.kind == BusyKind.task && b.taskId != null)
+              .toList()
+            ..sort((a, b) => a.start.compareTo(b.start));
+      final activeBlock = taskBlocks.where(
+        (b) => !b.start.isAfter(now) && b.end.isAfter(now),
+      );
+      final nextBlock = taskBlocks.where((b) => b.start.isAfter(now));
+      final pick = activeBlock.isNotEmpty
+          ? (activeBlock.first, true)
+          : nextBlock.isNotEmpty
+          ? (nextBlock.first, false)
+          : taskBlocks.isNotEmpty
+          ? (taskBlocks.first, false)
+          : null;
+      if (pick != null) {
+        final (b, isNow) = pick;
+        final dur = b.minutes;
+        final isTimed = dur >= 40;
+        final startMin = b.start.hour * 60 + b.start.minute;
+        final endMin = b.end.hour * 60 + b.end.minute;
+        spotlight = HeroSpotlight(
+          eyebrow: isNow ? 'NOW' : 'NEXT UP',
+          title: b.title,
+          subtitle:
+              '${formatMinuteOfDay(startMin)} – ${formatMinuteOfDay(endMin)} · ${isTimed ? 'Focus block' : 'To-do'}',
+          actionLabel: isTimed ? formatDurationCompact(dur) : 'Done',
+          isTimed: isTimed,
+          onTap: () => showBlockInspectorSheet(
+            context,
+            taskId: b.taskId!,
+            initialTitle: b.title,
+            initialStart: b.start,
+            initialMinutes: dur,
+            isFocusBlock: isTimed,
+          ),
+          onAction: () async {
+            if (isTimed) {
+              context.push('/focus?taskId=${b.taskId}');
+            } else {
+              final dao = ref.read(taskDaoProvider);
+              final undo = await dao.completeWithUndo(b.taskId!);
+              if (!context.mounted || undo == null) return;
+              AscentSnackBar.undo(
+                context,
+                message: 'Completed ${b.title}',
+                onUndo: () => dao.undoCompletion(undo),
+              );
+            }
+          },
+        );
+      }
+    }
+
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: AscentBackdrop(
-        tone: BackdropTone.things,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: dark
+                ? CalmBluePalette.thingsDark
+                : CalmBluePalette.thingsLight,
+          ),
+        ),
         child: Scaffold(
           backgroundColor: Colors.transparent,
           body: Stack(
@@ -482,10 +561,12 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
                 children: [
                   PlannerHeroHeader(
                     selectedDay: _selectedDay,
+                    now: now,
                     prefs: snap?.prefs ?? prefs,
                     balance: snap?.balance ?? fallbackBalance,
                     weekBars: weekBars,
                     showWeek: _showWeek,
+                    spotlight: spotlight,
                     onToggleWeek: (v) => setState(() => _showWeek = v),
                     onPrevDay: () => setState(
                       () => _selectedDay = _selectedDay.subtract(
@@ -500,13 +581,6 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
                     onSelectDay: (d) =>
                         setState(() => _selectedDay = normalizePlannerDay(d)),
                     onOpenShapeDay: () => showShapeDaySheet(context),
-                    onToggleSearch: () => setState(() {
-                      _showSearch = !_showSearch;
-                      if (!_showSearch) {
-                        _search.clear();
-                        _query = '';
-                      }
-                    }),
                     onOpenMore: () => _openMoreMenu(snap),
                     onBack: () {
                       if (context.canPop()) {
@@ -555,23 +629,9 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
                           const SizedBox(height: 10),
                         ],
 
-                        AscentSegmentedControl<_PlannerLens>(
+                        _CrispLensSwitcher(
                           key: const ValueKey('planner_lens_switcher'),
                           selected: _lens,
-                          segments: const [
-                            AscentSegment(
-                              value: _PlannerLens.day,
-                              label: 'Day',
-                            ),
-                            AscentSegment(
-                              value: _PlannerLens.meals,
-                              label: 'Meals',
-                            ),
-                            AscentSegment(
-                              value: _PlannerLens.tracks,
-                              label: 'Tracks',
-                            ),
-                          ],
                           onChanged: (v) {
                             AscentHaptics.selectionClick();
                             setState(() {
@@ -580,7 +640,7 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
                             });
                           },
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
 
                         if (_lens == _PlannerLens.day)
                           if (snap == null)
@@ -588,6 +648,7 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
                           else
                             DayLensView(
                               snapshot: snap,
+                              now: now,
                               onJumpMeals: () =>
                                   setState(() => _lens = _PlannerLens.meals),
                               onSlotAtMinute: (m) {
@@ -818,6 +879,95 @@ class _YourPlansScreenState extends ConsumerState<YourPlansScreen>
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Crisp high-contrast lens switcher (`Day | Meals | Tracks`) designed to stay
+/// razor sharp in both light and dark mode (zero muddy grey active pill).
+class _CrispLensSwitcher extends StatelessWidget {
+  const _CrispLensSwitcher({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final _PlannerLens selected;
+  final ValueChanged<_PlannerLens> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final trackBg = dark ? t.recessed : t.recessed.withValues(alpha: 0.85);
+
+    Widget pill(_PlannerLens lens, String label) {
+      final active = lens == selected;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(11),
+          onTap: () => onChanged(lens),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            constraints: const BoxConstraints(minHeight: 36),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active
+                  ? (dark ? t.actionFill : t.surface)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(11),
+              border: active && !dark
+                  ? Border.all(
+                      color: CalmBluePalette.homeCardEdge.withValues(
+                        alpha: 0.8,
+                      ),
+                    )
+                  : null,
+              boxShadow: active && !dark
+                  ? [
+                      BoxShadow(
+                        color: CalmBluePalette.cardShadow.withValues(
+                          alpha: 0.08,
+                        ),
+                        blurRadius: 6,
+                        offset: const Offset(0, 1.5),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AscentTextStyles.meta.copyWith(
+                color: active
+                    ? (dark ? t.onAction : t.label)
+                    : t.labelSecondary,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: trackBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: t.separator.withValues(alpha: dark ? 0.9 : 0.6),
+        ),
+      ),
+      child: Row(
+        children: [
+          pill(_PlannerLens.day, 'Day'),
+          pill(_PlannerLens.meals, 'Meals'),
+          pill(_PlannerLens.tracks, 'Tracks'),
+        ],
       ),
     );
   }

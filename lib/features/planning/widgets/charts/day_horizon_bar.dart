@@ -16,6 +16,7 @@ class DayHorizonBar extends StatelessWidget {
     required this.now,
     required this.isToday,
     this.onDarkHero = true,
+    this.compact = false,
     this.onTapSlice,
   });
 
@@ -23,6 +24,10 @@ class DayHorizonBar extends StatelessWidget {
   final DateTime now;
   final bool isToday;
   final bool onDarkHero;
+
+  /// When true, omits the duplicate top caption & legend row so the Hero stays
+  /// slim and leaves the real timeline visible above the fold.
+  final bool compact;
   final ValueChanged<HorizonSlice>? onTapSlice;
 
   Color _colorFor(HorizonCategory cat, AscentTokens t) => switch (cat) {
@@ -69,42 +74,46 @@ class DayHorizonBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '${formatDurationCompact(balance.bookedMinutes)} planned · ${formatDurationCompact(balance.freeMinutes)} free',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AscentTextStyles.tabular(
-                  AscentTextStyles.meta,
-                ).copyWith(color: primaryInk, fontWeight: FontWeight.w600),
+        if (!compact) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${formatDurationCompact(balance.bookedMinutes)} planned · ${formatDurationCompact(balance.freeMinutes)} free',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AscentTextStyles.tabular(
+                    AscentTextStyles.meta,
+                  ).copyWith(color: primaryInk, fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: onDarkHero ? 0.20 : 0.14),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
                   color: statusColor.withValues(
-                    alpha: onDarkHero ? 0.45 : 0.35,
+                    alpha: onDarkHero ? 0.20 : 0.14,
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: statusColor.withValues(
+                      alpha: onDarkHero ? 0.45 : 0.35,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  balance.loadState.label,
+                  style: AscentTextStyles.caption.copyWith(
+                    color: statusColor,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.1,
                   ),
                 ),
               ),
-              child: Text(
-                balance.loadState.label,
-                style: AscentTextStyles.caption.copyWith(
-                  color: statusColor,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.1,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
         LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
@@ -200,19 +209,15 @@ class DayHorizonBar extends StatelessWidget {
         const SizedBox(height: 5),
         Row(
           children: [
-            Flexible(
-              child: Text(
-                formatMinuteOfDay(balance.wakeMinute),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AscentTextStyles.tabular(
-                  AscentTextStyles.caption,
-                ).copyWith(color: labelColor),
-              ),
+            Text(
+              formatMinuteOfDay(balance.wakeMinute),
+              maxLines: 1,
+              style: AscentTextStyles.tabular(
+                AscentTextStyles.caption,
+              ).copyWith(color: labelColor),
             ),
-            const Spacer(),
             if (showNow)
-              Flexible(
+              Expanded(
                 child: Text(
                   'Now ${formatMinuteOfDay(nowMinute)}',
                   maxLines: 1,
@@ -222,49 +227,49 @@ class DayHorizonBar extends StatelessWidget {
                     AscentTextStyles.caption,
                   ).copyWith(color: primaryInk, fontWeight: FontWeight.w600),
                 ),
-              ),
-            const Spacer(),
-            Flexible(
-              child: Text(
-                formatMinuteOfDay(balance.sleepMinute),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.right,
-                style: AscentTextStyles.tabular(
-                  AscentTextStyles.caption,
-                ).copyWith(color: labelColor),
-              ),
+              )
+            else
+              const Spacer(),
+            Text(
+              formatMinuteOfDay(balance.sleepMinute),
+              maxLines: 1,
+              textAlign: TextAlign.right,
+              style: AscentTextStyles.tabular(
+                AscentTextStyles.caption,
+              ).copyWith(color: labelColor),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 12,
-          runSpacing: 4,
-          children: [
-            _LegendDot(
-              color: _colorFor(HorizonCategory.focus, t),
-              label: 'Focus ${formatDurationCompact(balance.focusMinutes)}',
-              ink: labelColor,
-            ),
-            _LegendDot(
-              color: _colorFor(HorizonCategory.meals, t),
-              label: 'Meals ${formatDurationCompact(balance.mealMinutes)}',
-              ink: labelColor,
-            ),
-            if (balance.careMinutes > 0)
+        if (!compact) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            children: [
               _LegendDot(
-                color: _colorFor(HorizonCategory.care, t),
-                label: 'Care ${formatDurationCompact(balance.careMinutes)}',
+                color: _colorFor(HorizonCategory.focus, t),
+                label: 'Focus ${formatDurationCompact(balance.focusMinutes)}',
                 ink: labelColor,
               ),
-            _LegendDot(
-              color: _colorFor(HorizonCategory.errands, t),
-              label: 'Tasks ${formatDurationCompact(balance.errandMinutes)}',
-              ink: labelColor,
-            ),
-          ],
-        ),
+              _LegendDot(
+                color: _colorFor(HorizonCategory.meals, t),
+                label: 'Meals ${formatDurationCompact(balance.mealMinutes)}',
+                ink: labelColor,
+              ),
+              if (balance.careMinutes > 0)
+                _LegendDot(
+                  color: _colorFor(HorizonCategory.care, t),
+                  label: 'Care ${formatDurationCompact(balance.careMinutes)}',
+                  ink: labelColor,
+                ),
+              _LegendDot(
+                color: _colorFor(HorizonCategory.errands, t),
+                label: 'Tasks ${formatDurationCompact(balance.errandMinutes)}',
+                ink: labelColor,
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
