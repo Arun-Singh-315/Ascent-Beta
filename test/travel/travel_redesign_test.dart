@@ -391,11 +391,11 @@ void main() {
       expect(find.text('Basics'), findsOneWidget);
 
       await pumpTiny(tester, TripCockpitScreen(id: tripId));
-      expect(find.text('Bookings & PDFs'), findsOneWidget);
-      expect(find.text('Documents'), findsOneWidget);
+      expect(find.text('JOURNEY & BOOKINGS'), findsOneWidget);
+      expect(find.text('Spend & Bills'), findsOneWidget);
+      expect(find.text('IDs & Vault'), findsOneWidget);
       expect(find.text('Checklists'), findsOneWidget);
-      expect(find.text('Plan & Local'), findsOneWidget);
-      expect(find.text('Add or book'), findsOneWidget);
+      expect(find.text('Plan & Stops'), findsOneWidget);
 
       await pumpTiny(tester, TripBookingsScreen(tripId: tripId));
       expect(find.text('ARRIVE'), findsOneWidget);

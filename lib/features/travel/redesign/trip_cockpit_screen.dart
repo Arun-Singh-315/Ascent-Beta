@@ -12,8 +12,10 @@ import '../../../core/notifications/travel_checklist_alerts.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_providers.dart';
+import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
+import '../../../core/travel/travel_slot_truth.dart';
 import '../../../core/travel/trip_checklist_engine.dart';
 import '../../../core/travel/trip_checks.dart';
 import '../../../core/travel/trip_follow.dart';
@@ -30,6 +32,7 @@ import '../../../shared/widgets/ascent_dialog.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../../../shared/widgets/ascent_switch.dart';
 import '../../../shared/widgets/skeleton_shimmer.dart';
+import '../booking/add_booking_screen.dart';
 import 'itinerary_sheets.dart';
 import 'travel_chrome.dart';
 import 'travel_v4_widgets.dart';
@@ -266,6 +269,8 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
       context: context,
       title: trip.trip.name,
       actions: [
+        const AscentAction('edit', 'Edit trip', AppIcons.edit),
+        const AscentAction('docs', 'IDs & Documents', AppIcons.badge),
         if (following)
           const AscentAction('stop', 'Stop live watch', AppIcons.stop),
         if (!trip.ended && it.startedAt != null)
@@ -282,6 +287,10 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
     if (!mounted || action == null) return;
     final db = ref.read(databaseProvider);
     switch (action) {
+      case 'edit':
+        context.open('/travel/new?id=${trip.id}&step=summary');
+      case 'docs':
+        context.open('/travel/docs?id=${trip.id}');
       case 'stop':
         await ref.read(tripFollowProvider.notifier).stop();
         await ref
@@ -411,14 +420,17 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
     final pendingPrompt = it.pendingTransitPrompts.firstOrNull;
     final firstPending = summary.items.firstOrNull;
 
-    final stayDone =
-        split.stays.isNotEmpty ||
-        it.skippedStays.contains('own') ||
-        it.skippedSteps.contains('stay');
-    final isQuickOuting =
-        it.skippedSteps.contains('arrive') &&
-        it.skippedSteps.contains('stay') &&
-        it.skippedSteps.contains('depart');
+    final isOneDay = isSameCalendarDayTrip(
+      trip.trip.startDay,
+      trip.trip.endDay,
+    );
+    final stayDone = isStaySorted(
+      it: it,
+      stays: split.stays,
+      isOneDay: isOneDay,
+    );
+    final isQuickOuting = it.isQuickOuting;
+    final nextLeg = nextUpcomingLeg(bookings, now);
     final readiness = computeTripReadiness(
       summary: summary,
       doses: doses,
@@ -430,6 +442,25 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
       bookings: bookings,
       now: now,
     );
+
+    Future<void> openAddDirect({BookingKind? kind, bool manual = false}) async {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => AddBookingScreen(
+            tripId: trip.id,
+            kind: kind,
+            startManual: manual,
+          ),
+        ),
+      );
+      if (mounted) ref.invalidate(tripBookingsProvider(trip.id));
+    }
+
+    void copyRef(String refCode) {
+      Clipboard.setData(ClipboardData(text: refCode));
+      AscentHaptics.lightImpact();
+      AscentSnackBar.show(context, message: 'PNR copied: $refCode');
+    }
 
     return TravelPageShell(
       eyebrow: isQuickOuting
@@ -474,25 +505,6 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
               style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
             );
           },
-        ),
-        IconButton(
-          key: const ValueKey('cockpit_quick_ids_btn'),
-          tooltip: 'IDs & Docs',
-          onPressed: () {
-            AscentHaptics.selectionClick();
-            context.open('/travel/docs?id=${trip.id}');
-          },
-          icon: Icon(AppIcons.badge, color: t.label),
-          style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
-        ),
-        IconButton(
-          tooltip: 'Edit trip',
-          onPressed: () {
-            AscentHaptics.selectionClick();
-            context.open('/travel/new?id=${trip.id}&step=summary');
-          },
-          icon: Icon(AppIcons.edit, color: t.label),
-          style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
         ),
         IconButton(
           tooltip: 'More',
@@ -886,390 +898,189 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
             ),
           ),
 
-          const SizedBox(height: AppSpace.s12),
+          const SizedBox(height: AppSpace.s14),
 
-          // ── 1-Tap Urgency Quick Bar (Ticket · Spend · Bookings · IDs) ────
-          Builder(
-            builder: (_) {
-              final nextBooking = bookings
-                  .where((b) => !b.cancelled && b.kind.moves)
-                  .firstOrNull;
-              final spentText = spent > 0
-                  ? '₹${spent.round()}'
-                  : (budget != null && budget > 0
-                        ? '₹0/${budget.round()}'
-                        : '₹0');
-              return Row(
-                children: [
-                  Expanded(
-                    child: _UrgencyTile(
-                      key: const ValueKey('cockpit_urgent_ticket'),
-                      icon: AppIcons.ticket,
-                      label: 'Ticket',
-                      meta: nextBooking != null ? 'Open' : 'Add',
-                      onTap: () => nextBooking != null
-                          ? context.open('/travel/booking?id=${nextBooking.id}')
-                          : context.open('/travel/bookings?id=${trip.id}'),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.s8),
-                  Expanded(
-                    child: _UrgencyTile(
-                      key: const ValueKey('cockpit_urgent_spend'),
-                      icon: AppIcons.receiptLong,
-                      label: 'Spend',
-                      meta: spentText,
-                      onTap: () => context.open('/travel/bills?id=${trip.id}'),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.s8),
-                  Expanded(
-                    child: _UrgencyTile(
-                      key: const ValueKey('cockpit_urgent_plan'),
-                      icon: AppIcons.mapPin,
-                      label: isQuickOuting ? 'Stops' : 'Plan',
-                      meta: '${it.events.length}',
-                      onTap: () => context.open('/travel/plan?id=${trip.id}'),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.s8),
-                  Expanded(
-                    child: _UrgencyTile(
-                      key: const ValueKey('cockpit_urgent_ids'),
-                      icon: AppIcons.badge,
-                      label: 'IDs',
-                      meta: '${summary.docsReady}/${summary.docsTotal}',
-                      onTap: () => context.open('/travel/docs?id=${trip.id}'),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: AppSpace.s12),
-
-          // ── Structured Journey Ledger (actual tickets, PNR, stay/host ✓) ──
+          // ── 2. UNIFIED JOURNEY & BOOKINGS CARD (single source of truth!) ──
           if (!isQuickOuting) ...[
-            TravelWhiteCard(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
-              child: Column(
+            TravelSectionLabel(
+              label: 'Journey & bookings',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _LedgerRow(
-                    label: 'ARRIVE',
-                    icon: AppIcons.train,
-                    title: split.arrive?.row.title ?? 'Add arrival ticket',
-                    subtitle: split.arrive != null
-                        ? [
-                            if ((split.arrive!.row.ref ?? '').isNotEmpty)
-                              'PNR ${split.arrive!.row.ref}',
-                            if (split.arrive!.files.isNotEmpty) 'PDF ✓',
-                          ].join(' · ')
-                        : 'Train, flight, or bus',
-                    done: split.arrive != null,
-                    onTap: () => split.arrive != null
-                        ? context.open('/travel/booking?id=${split.arrive!.id}')
-                        : context.open('/travel/new?id=${trip.id}&step=arrive'),
+                  TextButton(
+                    key: const ValueKey('cockpit_add_booking_btn'),
+                    onPressed: () => openAddDirect(),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(44, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      '+ Add',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.action,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                  Divider(height: 1, color: tr.line),
-                  _LedgerRow(
-                    label: 'STAY',
-                    icon: AppIcons.hotel,
-                    title: split.stays.isNotEmpty
-                        ? split.stays.first.row.title
-                        : stayDone
-                        ? 'Staying with host / own stay'
-                        : 'Where are you staying?',
-                    subtitle: split.stays.isNotEmpty
-                        ? (split.stays.first.files.isNotEmpty
-                              ? 'Hotel saved · PDF ✓'
-                              : 'Hotel saved')
-                        : stayDone
-                        ? 'No hotel PDF needed'
-                        : 'Hotel or mark self-host',
-                    done: stayDone,
-                    onTap: () => split.stays.isNotEmpty
-                        ? context.open(
-                            '/travel/booking?id=${split.stays.first.id}',
-                          )
-                        : context.open('/travel/new?id=${trip.id}&step=stay'),
-                  ),
-                  Divider(height: 1, color: tr.line),
-                  _LedgerRow(
-                    label: 'RETURN',
-                    icon: AppIcons.flightTakeoff,
-                    title: split.depart?.row.title ?? 'Add return / onward',
-                    subtitle: split.depart != null
-                        ? [
-                            if ((split.depart!.row.ref ?? '').isNotEmpty)
-                              'PNR ${split.depart!.row.ref}',
-                            if (split.depart!.files.isNotEmpty) 'PDF ✓',
-                          ].join(' · ')
-                        : 'Optional return leg',
-                    done: split.depart != null,
-                    onTap: () => split.depart != null
-                        ? context.open('/travel/booking?id=${split.depart!.id}')
-                        : context.open('/travel/new?id=${trip.id}&step=depart'),
+                  TextButton(
+                    onPressed: () =>
+                        context.open('/travel/bookings?id=${trip.id}'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: const Size(44, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      'All',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.labelSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: AppSpace.s12),
-          ],
-
-          // ── Smart "Next up" interactive action banner (zero dead gap!) ──
-          if (!trip.ended && firstPending != null) ...[
+            const SizedBox(height: AppSpace.s6),
+            AscentEntrance(
+              index: 1,
+              child: TravelWhiteCard(
+                key: const ValueKey('cockpit_journey_card'),
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
+                child: Column(
+                  children: [
+                    _LedgerRow(
+                      label: 'OUT',
+                      icon: AppIcons.train,
+                      title: split.arrive?.row.title ?? 'Add arrival ticket',
+                      subtitle: split.arrive != null
+                          ? [
+                              if ((split.arrive!.row.ref ?? '')
+                                  .trim()
+                                  .isNotEmpty)
+                                'PNR ${split.arrive!.row.ref!.trim()}',
+                              if (split.arrive!.files.isNotEmpty)
+                                'PDF ✓'
+                              else if (bookingNeedsPdf(split.arrive!))
+                                'No PDF yet',
+                            ].join(' · ')
+                          : 'Train, flight, or bus',
+                      done: split.arrive != null,
+                      pnrToCopy: (split.arrive?.row.ref ?? '').trim().isEmpty
+                          ? null
+                          : split.arrive!.row.ref!.trim(),
+                      onCopyPnr: copyRef,
+                      onTap: () => split.arrive != null
+                          ? context.open(
+                              '/travel/booking?id=${split.arrive!.id}',
+                            )
+                          : openAddDirect(),
+                    ),
+                    Divider(height: 1, color: tr.line),
+                    _LedgerRow(
+                      label: 'STAY',
+                      icon: AppIcons.hotel,
+                      title: split.stays.isNotEmpty
+                          ? split.stays.first.row.title
+                          : stayDone
+                          ? stayNotNeededTitle(it: it, isOneDay: isOneDay)
+                          : 'Where are you staying?',
+                      subtitle: split.stays.isNotEmpty
+                          ? (split.stays.first.files.isNotEmpty
+                                ? 'Hotel saved · PDF ✓'
+                                : bookingNeedsPdf(split.stays.first)
+                                ? 'Hotel saved · No PDF yet'
+                                : split.stays.length > 1
+                                ? '${split.stays.length} stays saved'
+                                : 'Stay saved')
+                          : stayDone
+                          ? 'No hotel PDF needed'
+                          : 'Hotel or mark self-host',
+                      done: stayDone,
+                      onTap: () => split.stays.isNotEmpty
+                          ? context.open(
+                              '/travel/booking?id=${split.stays.first.id}',
+                            )
+                          : openAddDirect(kind: BookingKind.stay, manual: true),
+                    ),
+                    Divider(height: 1, color: tr.line),
+                    _LedgerRow(
+                      label: it.onwardCity.trim().isNotEmpty
+                          ? 'ONWARD'
+                          : 'BACK',
+                      icon: AppIcons.flightTakeoff,
+                      title: split.depart?.row.title ?? 'Add return / onward',
+                      subtitle: split.depart != null
+                          ? [
+                              if ((split.depart!.row.ref ?? '')
+                                  .trim()
+                                  .isNotEmpty)
+                                'PNR ${split.depart!.row.ref!.trim()}',
+                              if (split.depart!.files.isNotEmpty)
+                                'PDF ✓'
+                              else if (bookingNeedsPdf(split.depart!))
+                                'No PDF yet',
+                            ].join(' · ')
+                          : 'Optional return leg',
+                      done: split.depart != null,
+                      pnrToCopy: (split.depart?.row.ref ?? '').trim().isEmpty
+                          ? null
+                          : split.depart!.row.ref!.trim(),
+                      onCopyPnr: copyRef,
+                      onTap: () => split.depart != null
+                          ? context.open(
+                              '/travel/booking?id=${split.depart!.id}',
+                            )
+                          : openAddDirect(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.s14),
+          ] else if (nextLeg != null) ...[
             TravelWhiteCard(
               tinted: true,
-              borderColor: t.warning.withValues(alpha: 0.45),
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s14,
-                vertical: AppSpace.s12,
+                horizontal: AppSpace.s12,
+                vertical: AppSpace.s10,
               ),
-              onTap: () => context.open(firstPending.route),
+              onTap: () => context.open('/travel/booking?id=${nextLeg.id}'),
               child: Row(
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: t.warning.withValues(alpha: 0.16),
-                      borderRadius: AppGeometry.roundedr10,
-                    ),
-                    child: Icon(AppIcons.bolt, size: 18, color: t.warning),
-                  ),
-                  const SizedBox(width: AppSpace.s10),
+                  Icon(AppIcons.ticket, size: 17, color: t.action),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'NEXT UP · ${summary.totalPending} LEFT',
-                          style: AscentTextStyles.eyebrow.copyWith(
-                            color: t.warning,
-                            letterSpacing: 0.9,
-                          ),
-                        ),
-                        Text(
-                          firstPending.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.label.copyWith(
-                            color: t.label,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      nextLeg.headline,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.label,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  TravelTag(label: 'Fix', tone: TravelTagTone.warning),
+                  Icon(AppIcons.chevronRight, size: 17, color: t.labelTertiary),
                 ],
               ),
             ),
             const SizedBox(height: AppSpace.s14),
           ],
 
-          // ── Asymmetric Editorial Bento Workspace ─────────────────────────
-          const TravelSectionLabel(label: 'Workspace'),
+          // ── 3. TRIP TOOLS (2×2 live module grid — ZERO duplicates!) ──────
+          const TravelSectionLabel(label: 'Trip tools'),
           const SizedBox(height: AppSpace.s8),
-          // Featured full-width Bookings & Journey rail card.
-          AscentEntrance(
-            index: 1,
-            child: TravelWhiteCard(
-              padding: const EdgeInsets.all(AppSpace.s14),
-              onTap: () => context.open('/travel/bookings?id=${trip.id}'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: t.actionTint,
-                          borderRadius: AppGeometry.roundedr12,
-                        ),
-                        child: Icon(AppIcons.ticket, size: 19, color: t.action),
-                      ),
-                      const SizedBox(width: AppSpace.s12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Bookings & PDFs',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AscentTextStyles.label.copyWith(
-                                color: t.label,
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              '${summary.bookingsDone}/${summary.bookingsTotal} sorted · tap to manage',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AscentTextStyles.meta.copyWith(
-                                color: t.labelSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        AppIcons.chevronRight,
-                        size: 18,
-                        color: t.labelTertiary,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.s12),
-                  TravelMiniProgress(
-                    value: summary.bookingsTotal == 0
-                        ? 1
-                        : summary.bookingsDone / summary.bookingsTotal,
-                    color:
-                        summary.bookingsTotal > 0 &&
-                            summary.bookingsDone >= summary.bookingsTotal
-                        ? t.success
-                        : t.action,
-                    height: 5,
-                  ),
-                  const SizedBox(height: AppSpace.s10),
-                  // Interactive Arrive → Stay → Depart inline pills.
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.s6,
-                      vertical: AppSpace.s4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tr.wash,
-                      borderRadius: AppGeometry.roundedr12,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _JourneyNode(
-                            label: 'Arrive',
-                            done: split.arrive != null,
-                            onTap: () => split.arrive != null
-                                ? context.open(
-                                    '/travel/booking?id=${split.arrive!.id}',
-                                  )
-                                : context.open(
-                                    '/travel/new?id=${trip.id}&step=arrive',
-                                  ),
-                          ),
-                        ),
-                        Icon(
-                          AppIcons.chevronRight,
-                          size: 14,
-                          color: t.labelTertiary,
-                        ),
-                        Expanded(
-                          child: _JourneyNode(
-                            label: 'Stay',
-                            done: stayDone,
-                            onTap: () => split.stays.isNotEmpty
-                                ? context.open(
-                                    '/travel/booking?id=${split.stays.first.id}',
-                                  )
-                                : context.open(
-                                    '/travel/new?id=${trip.id}&step=stay',
-                                  ),
-                          ),
-                        ),
-                        Icon(
-                          AppIcons.chevronRight,
-                          size: 14,
-                          color: t.labelTertiary,
-                        ),
-                        Expanded(
-                          child: _JourneyNode(
-                            label: it.onwardCity.trim().isNotEmpty
-                                ? 'Onward'
-                                : 'Depart',
-                            done: split.depart != null,
-                            onTap: () => split.depart != null
-                                ? context.open(
-                                    '/travel/booking?id=${split.depart!.id}',
-                                  )
-                                : context.open(
-                                    '/travel/new?id=${trip.id}&step=depart',
-                                  ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpace.s10),
           AscentEntrance(
             index: 2,
             child: Row(
               children: [
                 Expanded(
                   child: _CockpitTile(
-                    icon: AppIcons.shield,
-                    title: 'Documents',
-                    meta: '${summary.docsReady}/${summary.docsTotal} safe',
-                    progress: summary.docsTotal == 0
-                        ? 1
-                        : summary.docsReady / summary.docsTotal,
-                    locked: true,
-                    onTap: () => context.open('/travel/docs?id=${trip.id}'),
-                  ),
-                ),
-                const SizedBox(width: AppSpace.s10),
-                Expanded(
-                  child: _CockpitTile(
-                    icon: AppIcons.checklist,
-                    title: 'Checklists',
-                    meta: () {
-                      final openCount =
-                          it.prepItems.where((p) => !p.done).length +
-                          summary.items
-                              .where((x) => !x.isPrep && !x.isPack)
-                              .length;
-                      final lists = it.customLists.length + 2;
-                      return openCount > 0
-                          ? '$openCount missing · $lists lists'
-                          : 'All clear · $lists lists';
-                    }(),
-                    highlight: summary.beforeCount > 0,
-                    onTap: () =>
-                        context.open('/travel/checklist?id=${trip.id}'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpace.s10),
-          AscentEntrance(
-            index: 3,
-            child: Row(
-              children: [
-                Expanded(
-                  child: _CockpitTile(
-                    icon: tripPurposeIcon(it.purpose),
-                    title: 'Plan & Local',
-                    meta: it.events.isEmpty
-                        ? 'Rides & stops'
-                        : live
-                        ? '${it.events.where((e) => e.isGpsLog).length} visited · ${it.events.where((e) => !e.isGpsLog).length} plan'
-                        : '${it.events.length} scheduled',
-                    accentColor: t.think,
-                    onTap: () => context.open('/travel/plan?id=${trip.id}'),
-                  ),
-                ),
-                const SizedBox(width: AppSpace.s10),
-                Expanded(
-                  child: _CockpitTile(
+                    key: const ValueKey('cockpit_tool_bills'),
                     icon: AppIcons.receiptLong,
-                    title: 'Bills & split',
+                    title: 'Spend & Bills',
                     meta: () {
                       final settlements = trip.settlements;
                       final spentStr = formatTripMoney(
@@ -1277,7 +1088,7 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
                         currencyCode: it.currencyCode,
                       );
                       if (settlements.isNotEmpty) {
-                        return '$spentStr · ${settlements.length} to settle';
+                        return '$spentStr · ${settlements.length} owed';
                       }
                       if (spent > 0) {
                         return budget != null && budget > 0
@@ -1295,149 +1106,90 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
                     onTap: () => context.open('/travel/bills?id=${trip.id}'),
                   ),
                 ),
+                const SizedBox(width: AppSpace.s10),
+                Expanded(
+                  child: _CockpitTile(
+                    key: const ValueKey('cockpit_tool_docs'),
+                    icon: AppIcons.shield,
+                    title: 'IDs & Vault',
+                    meta: '${summary.docsReady}/${summary.docsTotal} safe',
+                    progress: summary.docsTotal == 0
+                        ? 1
+                        : summary.docsReady / summary.docsTotal,
+                    locked: true,
+                    onTap: () => context.open('/travel/docs?id=${trip.id}'),
+                  ),
+                ),
               ],
             ),
           ),
           const SizedBox(height: AppSpace.s10),
-          // Sleek full-width Add or book command strip.
           AscentEntrance(
-            index: 4,
-            child: TravelWhiteCard(
-              tinted: true,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s14,
-                vertical: AppSpace.s12,
-              ),
-              onTap: () => context.open('/travel/scan?id=${trip.id}'),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: t.action,
-                      borderRadius: AppGeometry.roundedr10,
-                    ),
-                    child: Icon(AppIcons.add, size: 20, color: t.onAction),
+            index: 3,
+            child: Row(
+              children: [
+                Expanded(
+                  child: _CockpitTile(
+                    key: const ValueKey('cockpit_tool_checklists'),
+                    icon: AppIcons.checklist,
+                    title: 'Checklists',
+                    meta: () {
+                      final openCount =
+                          it.prepItems.where((p) => !p.done).length +
+                          summary.items
+                              .where((x) => !x.isPrep && !x.isPack)
+                              .length;
+                      final medsPart = !trip.ended && doses.$2 > 0
+                          ? ' · ${doses.$2} meds'
+                          : '';
+                      return openCount > 0
+                          ? '$openCount open$medsPart'
+                          : 'All clear$medsPart';
+                    }(),
+                    highlight: summary.beforeCount > 0,
+                    onTap: () =>
+                        context.open('/travel/checklist?id=${trip.id}'),
                   ),
-                  const SizedBox(width: AppSpace.s12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Add or book',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.label.copyWith(
-                            color: t.label,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          'Upload PDF, SMS, QR · or open booking apps',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.labelSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                ),
+                const SizedBox(width: AppSpace.s10),
+                Expanded(
+                  child: _CockpitTile(
+                    key: const ValueKey('cockpit_tool_plan'),
+                    icon: isQuickOuting
+                        ? AppIcons.mapPin
+                        : tripPurposeIcon(it.purpose),
+                    title: isQuickOuting ? 'Stops & Log' : 'Plan & Stops',
+                    meta: it.events.isEmpty
+                        ? (isQuickOuting ? 'Log places' : 'Rides & stops')
+                        : live
+                        ? '${it.events.where((e) => e.isGpsLog).length} visited · ${it.events.where((e) => !e.isGpsLog).length} plan'
+                        : '${it.events.length} scheduled',
+                    accentColor: t.think,
+                    onTap: () => context.open('/travel/plan?id=${trip.id}'),
                   ),
-                  Icon(AppIcons.chevronRight, size: 18, color: t.labelTertiary),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
 
-          // ── 1-Tap Travel-Day Ticket Shortcut & PNR Copy ──────────────────
-          if (split.arrive != null || split.depart != null) ...[
-            const SizedBox(height: AppSpace.s12),
-            Builder(
-              builder: (_) {
-                final ticket = split.arrive ?? split.depart!;
-                final pnr = (ticket.row.ref ?? '').trim();
-                return TravelWhiteCard(
-                  tinted: true,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.s12,
-                    vertical: AppSpace.s10,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(AppIcons.ticket, size: 17, color: t.action),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          ticket.row.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.label,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      if (pnr.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        TravelQuickChip(
-                          label: 'Copy PNR',
-                          onTap: () {
-                            Clipboard.setData(ClipboardData(text: pnr));
-                            AscentSnackBar.show(
-                              context,
-                              message: 'PNR copied: $pnr',
-                            );
-                          },
-                        ),
-                      ],
-                      const SizedBox(width: 6),
-                      TravelQuickChip(
-                        label: 'Show',
-                        selected: true,
-                        onTap: () =>
-                            context.open('/travel/booking?id=${ticket.id}'),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
-
-          // ── Care Medicines Bridge (scheduled Ascent Care doses) ─────────
-          if (!trip.ended && doses.$2 > 0) ...[
+          // ── 4. CONTEXTUAL ONLY: Next issue / Intl essentials ─────────────
+          if (!trip.ended && firstPending != null) ...[
             const SizedBox(height: AppSpace.s12),
             TravelWhiteCard(
               tinted: true,
+              borderColor: t.warning.withValues(alpha: 0.45),
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s12,
+                horizontal: AppSpace.s14,
                 vertical: AppSpace.s10,
               ),
-              onTap: () =>
-                  context.open('/travel/checklist?id=${trip.id}&tab=pack'),
+              onTap: () => context.open(firstPending.route),
               child: Row(
                 children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: t.success.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      AppIcons.medication,
-                      size: 16,
-                      color: t.success,
-                    ),
-                  ),
+                  Icon(AppIcons.bolt, size: 17, color: t.warning),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      live
-                          ? 'Care meds: ${doses.$1}/${doses.$2} doses logged'
-                          : '${doses.$2} Care doses during trip — pack medicines',
+                      '${firstPending.title} (${summary.totalPending} left)',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AscentTextStyles.meta.copyWith(
@@ -1446,8 +1198,7 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Icon(AppIcons.chevronRight, size: 16, color: t.labelTertiary),
+                  TravelTag(label: 'Fix', tone: TravelTagTone.warning),
                 ],
               ),
             ),
@@ -1510,6 +1261,8 @@ class _LedgerRow extends StatelessWidget {
     required this.subtitle,
     required this.done,
     required this.onTap,
+    this.pnrToCopy,
+    this.onCopyPnr,
   });
 
   final String label;
@@ -1518,6 +1271,8 @@ class _LedgerRow extends StatelessWidget {
   final String subtitle;
   final bool done;
   final VoidCallback onTap;
+  final String? pnrToCopy;
+  final ValueChanged<String>? onCopyPnr;
 
   @override
   Widget build(BuildContext context) {
@@ -1583,59 +1338,18 @@ class _LedgerRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (pnrToCopy != null && onCopyPnr != null) ...[
+              IconButton(
+                tooltip: 'Copy PNR',
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                padding: const EdgeInsets.all(6),
+                icon: Icon(AppIcons.copy, size: 15, color: t.action),
+                onPressed: () => onCopyPnr!(pnrToCopy!),
+              ),
+            ],
             Icon(AppIcons.chevronRight, size: 17, color: t.labelTertiary),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _UrgencyTile extends StatelessWidget {
-  const _UrgencyTile({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.meta,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String meta;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return TravelWhiteCard(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-      radius: 16,
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: t.action),
-          const SizedBox(height: 5),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.meta.copyWith(
-              color: t.label,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
-            ),
-          ),
-          Text(
-            meta,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AscentTextStyles.tabular(
-              AscentTextStyles.caption,
-            ).copyWith(color: t.labelSecondary, fontSize: 11),
-          ),
-        ],
       ),
     );
   }
@@ -1695,6 +1409,7 @@ class _HeroActionButton extends StatelessWidget {
 
 class _CockpitTile extends StatelessWidget {
   const _CockpitTile({
+    super.key,
     required this.icon,
     required this.title,
     required this.meta,
@@ -1771,55 +1486,6 @@ class _CockpitTile extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _JourneyNode extends StatelessWidget {
-  const _JourneyNode({
-    required this.label,
-    required this.done,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool done;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return InkWell(
-      onTap: () {
-        AscentHaptics.selectionClick();
-        onTap();
-      },
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              done ? AppIcons.checkCircle : AppIcons.radioButtonUnchecked,
-              size: 16,
-              color: done ? t.success : t.labelTertiary,
-            ),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AscentTextStyles.meta.copyWith(
-                  color: done ? t.label : t.labelSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
