@@ -951,6 +951,11 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
               title: 'Share booking',
             ),
             onFlipBack: () => setState(() => _showQrBack = false),
+            onOpenPdf: () =>
+                b.files.isNotEmpty ? _original(b.files.first) : _attachFile(b),
+            pdfButtonLabel: b.files.isNotEmpty
+                ? 'Open Ticket PDF'
+                : 'Attach Ticket PDF',
             metaChips: [
               if (coaches.length == 1) ('Coach', coaches.single),
               if (seats.isNotEmpty)
@@ -972,6 +977,89 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
           ),
         ),
         const SizedBox(height: 14),
+        // Real-life Quick Live Adjust bar: delay / cancel-restore / IDs in 1 tap.
+        Row(
+          spacing: 8,
+          children: [
+            if (b.kind.moves && !b.cancelled)
+              Expanded(
+                child: TravelButton(
+                  '+30m delay',
+                  key: const ValueKey('booking_delay_30m'),
+                  icon: AppIcons.schedule,
+                  look: TravelButtonLook.plain,
+                  onTap: () async {
+                    final svc = ref.read(bookingServiceProvider);
+                    final prev = await svc.shiftBookingTime(b.id, 30);
+                    if (prev == null || !context.mounted) return;
+                    ref.invalidate(bookingProvider(b.id));
+                    ref.invalidate(tripBookingsProvider(b.row.tripId));
+                    AscentHaptics.lightImpact();
+                    AscentSnackBar.undo(
+                      context,
+                      message: 'Shifted departure by +30 min',
+                      onUndo: () async {
+                        await svc.setBookingTimes(
+                          b.id,
+                          startAt: prev.startAt,
+                          endAt: prev.endAt,
+                        );
+                        ref.invalidate(bookingProvider(b.id));
+                        ref.invalidate(tripBookingsProvider(b.row.tripId));
+                      },
+                    );
+                  },
+                ),
+              ),
+            Expanded(
+              child: TravelButton(
+                b.cancelled ? 'Restore' : 'Cancel leg',
+                key: const ValueKey('booking_toggle_cancelled'),
+                icon: b.cancelled ? AppIcons.check : AppIcons.close,
+                look: TravelButtonLook.plain,
+                onTap: () async {
+                  final svc = ref.read(bookingServiceProvider);
+                  final nextStatus = b.cancelled
+                      ? BookingStatus.confirmed
+                      : BookingStatus.cancelled;
+                  final prevStatus = await svc.setBookingStatus(
+                    b.id,
+                    nextStatus,
+                  );
+                  if (prevStatus == null || !context.mounted) return;
+                  ref.invalidate(bookingProvider(b.id));
+                  ref.invalidate(tripBookingsProvider(b.row.tripId));
+                  AscentHaptics.mediumImpact();
+                  AscentSnackBar.undo(
+                    context,
+                    message: nextStatus == BookingStatus.cancelled
+                        ? 'Marked cancelled'
+                        : 'Restored booking',
+                    onUndo: () async {
+                      final back = BookingStatus.values.firstWhere(
+                        (s) => s.name == prevStatus,
+                        orElse: () => BookingStatus.confirmed,
+                      );
+                      await svc.setBookingStatus(b.id, back);
+                      ref.invalidate(bookingProvider(b.id));
+                      ref.invalidate(tripBookingsProvider(b.row.tripId));
+                    },
+                  );
+                },
+              ),
+            ),
+            Expanded(
+              child: TravelButton(
+                'IDs',
+                key: const ValueKey('booking_open_ids'),
+                icon: AppIcons.badge,
+                look: TravelButtonLook.plain,
+                onTap: () => context.open('/travel/docs?id=${b.row.tripId}'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         // Upfront Edit & Delete controls (never buried inside ⋯).
         Row(
           spacing: 10,

@@ -432,6 +432,50 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
           ? context.pop()
           : context.go('/travel'),
       trailing: [
+        Builder(
+          builder: (ctx) {
+            final upcoming = tripsInPlayCore(
+              ref.watch(tripsProvider).value ?? const [],
+              now,
+            );
+            if (upcoming.length < 2) return const SizedBox.shrink();
+            return IconButton(
+              key: const ValueKey('cockpit_switch_trip_btn'),
+              tooltip: 'Switch trip',
+              onPressed: () async {
+                final picked = await showAscentActionMenu<String>(
+                  context: ctx,
+                  title: 'Switch trip',
+                  actions: [
+                    for (final tv in upcoming)
+                      AscentAction(
+                        tv.id,
+                        tv.trip.name,
+                        tv.id == trip.id
+                            ? AppIcons.check
+                            : AppIcons.flightTakeoff,
+                      ),
+                  ],
+                );
+                if (picked != null && picked != trip.id && ctx.mounted) {
+                  ctx.open('/travel/trip?id=$picked');
+                }
+              },
+              icon: Icon(AppIcons.swapHoriz, color: t.label),
+              style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+            );
+          },
+        ),
+        IconButton(
+          key: const ValueKey('cockpit_quick_ids_btn'),
+          tooltip: 'IDs & Docs',
+          onPressed: () {
+            AscentHaptics.selectionClick();
+            context.open('/travel/docs?id=${trip.id}');
+          },
+          icon: Icon(AppIcons.badge, color: t.label),
+          style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+        ),
         IconButton(
           tooltip: 'Edit trip',
           onPressed: () {

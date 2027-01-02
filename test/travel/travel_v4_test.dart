@@ -115,7 +115,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
     expect(tester.takeException(), isNull);
-    expect(find.text('BOARDING & PASS QR'), findsOneWidget);
+    expect(find.text('PASS SUMMARY QR'), findsOneWidget);
     expect(find.text('Copy PNR'), findsOneWidget);
     expect(find.byKey(const ValueKey('wallet_flip_back_btn')), findsOneWidget);
   });

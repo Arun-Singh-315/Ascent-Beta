@@ -1290,6 +1290,57 @@ class BookingService {
           updatedAt: Value(clock()),
         ),
       );
+
+  /// Quickly shifts a booking's departure/arrival time by [minutes] (e.g.
+  /// `+30` for a flight/train delay or `-30` to undo).
+  Future<({DateTime startAt, DateTime? endAt})?> shiftBookingTime(
+    String id,
+    int minutes,
+  ) async {
+    final row = await (db.select(
+      db.bookingTable,
+    )..where((b) => b.id.equals(id))).getSingleOrNull();
+    if (row == null) return null;
+    final prev = (startAt: row.startAt, endAt: row.endAt);
+    final delta = Duration(minutes: minutes);
+    await (db.update(db.bookingTable)..where((b) => b.id.equals(id))).write(
+      BookingTableCompanion(
+        startAt: Value(row.startAt.add(delta)),
+        endAt: Value(row.endAt?.add(delta)),
+        updatedAt: Value(clock()),
+      ),
+    );
+    return prev;
+  }
+
+  /// Restores exact saved departure/arrival timestamps after an Undo tap.
+  Future<void> setBookingTimes(
+    String id, {
+    required DateTime startAt,
+    DateTime? endAt,
+  }) => (db.update(db.bookingTable)..where((b) => b.id.equals(id))).write(
+    BookingTableCompanion(
+      startAt: Value(startAt),
+      endAt: Value(endAt),
+      updatedAt: Value(clock()),
+    ),
+  );
+
+  /// Quickly updates booking status (e.g. cancelled vs confirmed) with Undo.
+  Future<String?> setBookingStatus(String id, BookingStatus status) async {
+    final row = await (db.select(
+      db.bookingTable,
+    )..where((b) => b.id.equals(id))).getSingleOrNull();
+    if (row == null) return null;
+    final prev = row.status;
+    await (db.update(db.bookingTable)..where((b) => b.id.equals(id))).write(
+      BookingTableCompanion(
+        status: Value(status.name),
+        updatedAt: Value(clock()),
+      ),
+    );
+    return prev;
+  }
 }
 
 /// A place worth seeing near a booking.
