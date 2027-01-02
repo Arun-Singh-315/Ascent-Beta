@@ -40,7 +40,14 @@ class MealsLensView extends ConsumerWidget {
       if (logId != null) {
         try {
           await nourishDao.deleteLogWithUndo(logId);
-        } catch (_) {}
+        } catch (_) {
+          if (context.mounted) {
+            AscentSnackBar.error(
+              context,
+              message: 'Could not remove linked Nourish log.',
+            );
+          }
+        }
       }
       AscentHaptics.selectionClick();
       return;
@@ -53,12 +60,13 @@ class MealsLensView extends ConsumerWidget {
 
     try {
       final cat = NourishCategory.from(slot.category);
+      final fluid = slot.fluidMl ?? 0;
       final logId = await nourishDao.logEntry(
         title: slot.title,
         category: cat.name,
         note: slot.note,
-        fluidMl: slot.fluidMl ?? cat.defaultFluidMl,
-        logToWater: true,
+        fluidMl: fluid,
+        logToWater: fluid > 0,
         at: DateTime(
           snapshot.day.year,
           snapshot.day.month,
@@ -81,7 +89,14 @@ class MealsLensView extends ConsumerWidget {
           );
           try {
             await nourishDao.deleteLogWithUndo(logId);
-          } catch (_) {}
+          } catch (_) {
+            if (context.mounted) {
+              AscentSnackBar.error(
+                context,
+                message: 'Could not undo linked Nourish log.',
+              );
+            }
+          }
         },
       );
     } catch (_) {

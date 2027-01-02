@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,7 @@ import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
 import '../../../core/notifications/travel_checklist_alerts.dart';
 import '../../../core/providers/database_provider.dart';
+import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
@@ -118,6 +121,67 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
   TripPrepTiming _prepTiming = TripPrepTiming.now;
   bool _carryIdReminder = true;
 
+  static const _draftKey = 'ascent_trip_setup_draft_v1';
+
+  bool get _hasAnyDraftInput =>
+      _cityCtrl.text.trim().isNotEmpty ||
+      _reasonCtrl.text.trim().isNotEmpty ||
+      _budgetCtrl.text.trim().isNotEmpty ||
+      _onwardCtrl.text.trim().isNotEmpty ||
+      _startDay != null ||
+      _endDay != null;
+
+  void _saveSetupDraft() {
+    if (_tripId != null || !_hasAnyDraftInput) return;
+    final payload = jsonEncode({
+      'city': _cityCtrl.text.trim(),
+      'reason': _reasonCtrl.text.trim(),
+      'budget': _budgetCtrl.text.trim(),
+      'onward': _onwardCtrl.text.trim(),
+      'purpose': _purpose.name,
+      if (_startDay != null) 'start': _startDay!.toIso8601String(),
+      if (_endDay != null) 'end': _endDay!.toIso8601String(),
+    });
+    ref.read(sharedPreferencesProvider).setString(_draftKey, payload).ignore();
+  }
+
+  void _clearSetupDraft() {
+    ref.read(sharedPreferencesProvider).remove(_draftKey).ignore();
+  }
+
+  void _restoreSetupDraftIfFresh() {
+    if (_tripId != null || _cityCtrl.text.trim().isNotEmpty) return;
+    final raw = ref.read(sharedPreferencesProvider).getString(_draftKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      final city = (m['city'] as String?) ?? '';
+      final reason = (m['reason'] as String?) ?? '';
+      final budget = (m['budget'] as String?) ?? '';
+      final onward = (m['onward'] as String?) ?? '';
+      if (city.isNotEmpty) {
+        _city = city;
+        _cityCtrl.text = city;
+        final inferred = inferScopeFromPlace(city);
+        if (inferred != null) _scope = inferred;
+      }
+      if (reason.isNotEmpty) _reasonCtrl.text = reason;
+      if (budget.isNotEmpty) _budgetCtrl.text = budget;
+      if (onward.isNotEmpty) _onwardCtrl.text = onward;
+      final pName = m['purpose'] as String?;
+      if (pName != null) {
+        final match = TripPurpose.values.where((p) => p.name == pName);
+        if (match.isNotEmpty) _purpose = match.first;
+      }
+      final s = m['start'] as String?;
+      final e = m['end'] as String?;
+      if (s != null) _startDay = DateTime.tryParse(s);
+      if (e != null) _endDay = DateTime.tryParse(e);
+    } catch (_) {
+      _clearSetupDraft();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -139,6 +203,8 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
       _returningToReview =
           widget.returnToSummary ||
           (widget.initialStep != null && widget.initialStep != 'summary');
+    } else {
+      _restoreSetupDraftIfFresh();
     }
     _cityCtrl.addListener(_onCityChanged);
     _budgetCtrl.addListener(_refreshPreview);
@@ -153,10 +219,12 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
     if (inferred != null && inferred != _scope) {
       _scope = inferred;
     }
+    _saveSetupDraft();
     if (mounted) setState(() {});
   }
 
   void _refreshPreview() {
+    _saveSetupDraft();
     if (mounted) setState(() {});
   }
 
@@ -246,16 +314,17 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
       _SetupChapter.done => null,
     };
     if (prev == null) {
-      if (_cityCtrl.text.trim().isNotEmpty &&
-          _chapter == _SetupChapter.basics) {
+      if (_hasAnyDraftInput && _chapter == _SetupChapter.basics) {
         final leave = await AscentDialog.confirm(
           context: context,
           title: 'Leave trip setup?',
-          content: 'Your current draft has not been finalized yet.',
-          confirmLabel: 'Leave',
-          isDestructive: true,
+          content:
+              'Your draft is kept safely on this phone so you can resume anytime.',
+          confirmLabel: 'Keep draft & leave',
+          cancelLabel: 'Stay',
         );
         if (leave != true || !mounted) return;
+        _saveSetupDraft();
       }
       if (!mounted) return;
       if (Navigator.of(context).canPop()) {
@@ -308,6 +377,7 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
         people: _solo ? const [] : _friends,
       );
       _tripId = id;
+      _clearSetupDraft();
     }
 
     final itStore = ref.read(tripItineraryStoreProvider);
