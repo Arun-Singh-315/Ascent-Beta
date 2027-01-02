@@ -105,7 +105,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('"Bring all" moves earlier thoughts at once and Undo restores', (
+  testWidgets('Today stays fresh without showing earlier thoughts', (
     tester,
   ) async {
     final twoDaysAgo = DateTime.now().subtract(const Duration(days: 2));
@@ -113,15 +113,15 @@ void main() {
     await add('Plan the reunion', createdAt: twoDaysAgo);
     await pump(tester);
 
-    await tester.tap(find.byKey(const ValueKey('earlier_bring_all')));
-    await settle(tester);
-    expect(find.byType(AlertDialog), findsNothing, reason: 'Undo-first');
-    expect(find.text('2 thoughts brought to Today'), findsOneWidget);
-    expect((await db.thoughtDao.getThoughtById(a))!.carriedOn, isNotNull);
-
-    await tester.tap(find.text('Undo'));
-    await settle(tester);
-    expect((await db.thoughtDao.getThoughtById(a))!.carriedOn, isNull);
+    expect(find.text('Nothing for today yet'), findsOneWidget);
+    expect(find.byKey(const ValueKey('earlier_row_toggle')), findsNothing);
+    expect(find.byKey(const ValueKey('earlier_bring_all')), findsNothing);
+    expect(find.textContaining('from earlier'), findsNothing);
+    expect(
+      await db.thoughtDao.getThoughtById(a),
+      isNotNull,
+      reason: 'earlier thoughts stay safe in storage & History',
+    );
     await unmount(tester);
   });
 

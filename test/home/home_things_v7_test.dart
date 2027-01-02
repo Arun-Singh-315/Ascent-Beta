@@ -97,7 +97,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('today first; earlier days fold into one line', (tester) async {
+  testWidgets('today stays fresh without earlier-days clutter', (tester) async {
     await pump(tester, [
       ..._items,
       _item('Read', hour: 20),
@@ -113,19 +113,16 @@ void main() {
           !(w.key! as ValueKey<String>).value.startsWith('home_thing_play'),
     );
     expect(rows, findsNWidgets(4));
-    // Today's things lead; the old one waits in the fold.
+    // Only today's items show on Home; earlier items stay in Things.
     expect(find.byKey(const ValueKey('home_thing_Gym')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_thing_Invoice')), findsNothing);
     expect(find.byKey(const ValueKey('home_thing_Standup')), findsNothing);
     expect(find.byKey(const ValueKey('home_thing_Vitamin')), findsNothing);
     expect(find.text('1 more'), findsOneWidget);
-    expect(find.text('1 from earlier days'), findsOneWidget);
-    expect(find.text('Move to today'), findsOneWidget);
+    expect(find.text('1 from earlier days'), findsNothing);
+    expect(find.byKey(const ValueKey('home_things_overdue')), findsNothing);
+    expect(find.text('Move to today'), findsNothing);
     expect(find.byKey(const ValueKey('home_things_see_all')), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('home_things_overdue')));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byKey(const ValueKey('home_thing_Invoice')), findsOneWidget);
 
     // No tabs or day groups on Home any more.
     expect(find.text('Upcoming'), findsNothing);

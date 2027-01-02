@@ -6,6 +6,16 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## January 2027
 
+- **2 Jan 2027 (PR #248) — Clean Fresh Today (Home + Mindspace) & Compact Real-Life Market List.**
+  - Removed `"from earlier"` / `"from earlier days"` clutter from `Today` views in [`ThoughtBoardScreen`](lib/features/thought_wall/board/thought_board_screen.dart), [`HomeThingsSection`](lib/features/home/v7/home_things_v7.dart), and [`HomeNowCard`](lib/features/home/widgets/home_now_card.dart) — earlier records stay safely intact in History, Things, and Reminders.
+  - Added pure zero-migration [`MarketPriceHelper`](lib/features/thought_wall/utils/market_price_helper.dart) (inline `₹` price parsing, stripping, Indian formatting, summing, smart multi-line/comma-to-checklist conversion) and fast sheets ([`market_item_sheets.dart`](lib/features/thought_wall/board/market_item_sheets.dart)) for creating a market list, entering `₹` prices with `+₹10/+₹20/+₹50/+₹100` nudges & 1-tap `Cross off`, and adding forgotten items.
+  - Upgraded [`PalaceCard`](lib/features/thought_wall/board/palace_card.dart) checklists with crisp compact `13.5 px` rows (up to 10 open items visible before `+N more items`), inline `₹` price pills, live total badge, `+ Item` trigger, and a slim collapsible **`Bought N · ₹total ▾`** strip inside the same card where bought items stay struck through (`lineThrough`) without eating screen space.
+
+- **2 Jan 2027 (PR #247, Travel v6) — Self-Host Hotel Tick & No Re-Ask, Compact Info-Dense Hub & Cockpit Journey Ledger.**
+  - Fixed [`trip_resume.dart`](lib/core/travel/trip_resume.dart) so skipping/choosing self-host stay (`skippedStays.contains('own')` / `skippedSteps.contains('stay')`) marks Stay **done** permanently (never re-asking after subsequent bookings!), renders green `Hotel · Own stay ✓` on [`home_travel_card.dart`](lib/features/travel/home_travel_card.dart), and only flags missing hotel PDF when a stay has both a non-empty booking ref and `price > 0`.
+  - Replaced oversized featured pass card in [`TravelHubScreen`](lib/features/travel/redesign/travel_hub_screen.dart) with compact info-dense Boarding-Strip rows (icon badge, route, real next ticket/PNR or `Stay: Own stay ✓`, live `₹ spent`, 4 mini 1-tap pills).
+  - Added structured **`Journey Ledger`** (`ARRIVE · STAY · RETURN`) directly up top in [`TripCockpitScreen`](lib/features/travel/redesign/trip_cockpit_screen.dart).
+
 - **2 Jan 2027 (Travel v5) — Live-First Hub, Urgency Quick Bar & 1-Tap Quick Outing / Local Roaming.**
   - Added [`showQuickOutingSheet`](lib/features/travel/redesign/quick_outing_sheet.dart) for local city roaming / few-hour outings (no flight/hotel wizard; starts **Live** immediately for stops, fares & bills).
   - Upgraded [`TravelHubScreen`](lib/features/travel/redesign/travel_hub_screen.dart) to sort `LIVE NOW` trips strictly first, show live status KPI & distinct icon badges (`myLocation` live / `taxi` quick outing), and add a 1-tap `Quick outing` top button.
