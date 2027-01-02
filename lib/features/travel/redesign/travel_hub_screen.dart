@@ -1014,8 +1014,25 @@ class _TripRowCard extends ConsumerWidget {
     final live = isTripExplicitlyLive(trip, it);
     final route = tripRouteSummary(it);
 
+    final trips = ref.watch(tripsProvider).value ?? const [];
+    final overlapName = isPast
+        ? null
+        : () {
+            final s1 = trip.trip.startDay;
+            final e1 = trip.trip.endDay ?? s1;
+            if (s1 == null || e1 == null) return null;
+            for (final other in trips) {
+              if (other.id == trip.id || other.ended) continue;
+              final s2 = other.trip.startDay;
+              final e2 = other.trip.endDay ?? s2;
+              if (s2 == null || e2 == null) continue;
+              if (!s1.isAfter(e2) && !e1.isBefore(s2)) return other.trip.name;
+            }
+            return null;
+          }();
+
     final statusLabel = it.isDraft
-        ? 'Draft'
+        ? 'Resume setup'
         : isPast
         ? 'Past'
         : live
@@ -1034,7 +1051,11 @@ class _TripRowCard extends ConsumerWidget {
     return TravelWhiteCard(
       padding: const EdgeInsets.all(AppSpace.s14),
       onTap: () => context.open(
-        isPast ? '/travel/recap?id=${trip.id}' : '/travel/trip?id=${trip.id}',
+        it.isDraft
+            ? '/travel/new?id=${trip.id}&step=summary'
+            : isPast
+            ? '/travel/recap?id=${trip.id}'
+            : '/travel/trip?id=${trip.id}',
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1082,6 +1103,27 @@ class _TripRowCard extends ConsumerWidget {
               TravelTag(label: statusLabel, tone: statusTone),
             ],
           ),
+          if (overlapName != null) ...[
+            const SizedBox(height: AppSpace.s8),
+            Row(
+              children: [
+                Icon(AppIcons.warningAmber, size: 14, color: t.warning),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    'Dates overlap "$overlapName"',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AscentTextStyles.meta.copyWith(
+                      color: t.warning,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (!isPast) ...[
             const SizedBox(height: AppSpace.s10),
             TravelMiniProgress(

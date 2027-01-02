@@ -151,9 +151,25 @@ LiveJourneyStatus? computeLiveJourneyStatus({
           : nextLeg.kind == BookingKind.train
           ? AppIcons.train
           : AppIcons.taxi;
+      // Smart "Leave by" buffer inside T-6h so travellers never miss boarding.
+      String detail =
+          '${nextLeg.headline} · ${fmtTime.format(nextLeg.row.startAt)}';
+      if (until.inHours <= 6) {
+        final bufferMins = switch (nextLeg.kind) {
+          BookingKind.flight => it.isInternational ? 90 : 60,
+          BookingKind.train => 30,
+          _ => 20,
+        };
+        final leaveBy = nextLeg.row.startAt.subtract(
+          Duration(minutes: bufferMins),
+        );
+        if (leaveBy.isAfter(now)) {
+          detail = 'Leave by ${fmtTime.format(leaveBy)} · ${nextLeg.headline}';
+        }
+      }
       return LiveJourneyStatus(
         label: 'Departs in ${_formatCompactDuration(until)}',
-        detail: '${nextLeg.headline} · ${fmtTime.format(nextLeg.row.startAt)}',
+        detail: detail,
         progress: lead,
         isLive: until.inHours <= 6,
         icon: modeIcon,
@@ -530,6 +546,8 @@ class WalletPassQrBack extends StatelessWidget {
     required this.onShareSafe,
     required this.onFlipBack,
     this.metaChips = const [],
+    this.onOpenPdf,
+    this.pdfButtonLabel = 'Open original PDF',
   });
 
   final String title;
@@ -541,6 +559,8 @@ class WalletPassQrBack extends StatelessWidget {
   final VoidCallback onShareSafe;
   final VoidCallback onFlipBack;
   final List<(String label, String value)> metaChips;
+  final VoidCallback? onOpenPdf;
+  final String pdfButtonLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -580,7 +600,7 @@ class WalletPassQrBack extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'BOARDING & PASS QR',
+                        'PASS SUMMARY QR',
                         style: AscentTextStyles.eyebrow.copyWith(
                           color: p.heroMuted,
                           fontSize: 10.5,
@@ -664,7 +684,7 @@ class WalletPassQrBack extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Offline pass code · high contrast for scanners',
+                  'Summary code for quick lookup · scan original PDF at gates',
                   textAlign: TextAlign.center,
                   style: AscentTextStyles.meta.copyWith(
                     color: TravelPalette.codeInk.withValues(alpha: 0.62),
@@ -722,6 +742,26 @@ class WalletPassQrBack extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
+                ],
+                if (onOpenPdf != null) ...[
+                  FilledButton.icon(
+                    key: const ValueKey('wallet_open_pdf_btn'),
+                    onPressed: () {
+                      AscentHaptics.lightImpact();
+                      onOpenPdf!();
+                    },
+                    icon: const Icon(AppIcons.filePdf, size: 17),
+                    label: Text(pdfButtonLabel),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: p.leaf,
+                      foregroundColor: TravelPalette.onLeaf,
+                      minimumSize: const Size(44, 46),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                 ],
                 Row(
                   children: [
