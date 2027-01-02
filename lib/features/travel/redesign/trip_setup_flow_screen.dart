@@ -20,6 +20,7 @@ import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/doc_validation.dart';
 import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/travel_slot_truth.dart';
 import '../../../core/travel/travel_vault_bridge.dart';
 import '../../../core/travel/trip_checklist_engine.dart';
 import '../../../core/travel/trip_itinerary.dart';
@@ -32,6 +33,7 @@ import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_dialog.dart';
 import '../../../shared/widgets/ascent_segmented_control.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../booking/add_booking_screen.dart';
 import 'travel_chrome.dart';
 
 enum _SetupChapter { basics, bookings, prepDocs, review, done }
@@ -120,6 +122,9 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
   bool _remindOnArrival = false;
   TripPrepTiming _prepTiming = TripPrepTiming.now;
   bool _carryIdReminder = true;
+  BookingKind _arriveKind = BookingKind.train;
+  BookingKind _departKind = BookingKind.flight;
+  bool _editingStay = false;
 
   static const _draftKey = 'ascent_trip_setup_draft_v1';
 
@@ -385,14 +390,9 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
     final mainCity = _city.trim();
     final onward = _departHome ? '' : _onwardCtrl.text.trim();
     final stops = mainCity.isEmpty ? current.stops : [mainCity];
-    final isOneDay =
-        _startDay != null &&
-        (_endDay == null ||
-            (_startDay!.year == _endDay!.year &&
-                _startDay!.month == _endDay!.month &&
-                _startDay!.day == _endDay!.day));
-    // Auto-seed clean City Chapters when none exist yet so 1-day no-hotel trips
-    // and multi-city Active → Done/Locked flows work immediately!
+    final isOneDay = isSameCalendarDayTrip(_startDay, _endDay);
+    // Auto-seed clean City Chapters when none exist yet, and keep the first
+    // city's needsStay aligned when dates switch to/from a 1-day trip.
     var chapters = current.cityChapters;
     if (chapters.isEmpty && mainCity.isNotEmpty) {
       chapters = [
@@ -412,6 +412,19 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
             status: TripCityStatus.upcoming,
           ),
       ];
+    } else if (chapters.isNotEmpty && !chapters.first.isReadOnly) {
+      final hasStay = (ref.read(tripBookingsProvider(id)).value ?? const [])
+          .any((b) => !b.cancelled && b.kind == BookingKind.stay);
+      if (!hasStay && chapters.first.needsStay != !isOneDay) {
+        chapters = [
+          chapters.first.copyWith(
+            startDay: () => _startDay,
+            endDay: () => _endDay,
+            needsStay: !isOneDay,
+          ),
+          ...chapters.skip(1),
+        ];
+      }
     }
     await itStore.save(
       current.copyWith(
@@ -442,16 +455,25 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
         .setStepSkipped(key, skipped: skipped);
   }
 
-  Future<void> _openScanner(String kind, String slotKey) async {
+  Future<void> _openScanner(BookingKind kind, String slotKey) async {
     final id = await _ensureTripSaved();
     if (!mounted) return;
-    final added = await context.push<bool>(
-      '/travel/scan?id=$id&kind=$kind&slot=$slotKey',
+    final beforeCount = (ref.read(tripBookingsProvider(id)).value ?? const [])
+        .where((b) => !b.cancelled)
+        .length;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AddBookingScreen(tripId: id, kind: kind),
+      ),
     );
     if (!mounted) return;
     ref.invalidate(tripBookingsProvider(id));
-    if (added == true) {
+    final after = await ref.read(bookingServiceProvider).bookings(tripId: id);
+    if (!mounted) return;
+    final afterCount = after.where((b) => !b.cancelled).length;
+    if (afterCount > beforeCount) {
       await _setSkipped(slotKey, false);
+      if (slotKey == 'stay') _editingStay = false;
       AscentHaptics.lightImpact();
       if (mounted) {
         AscentSnackBar.show(context, message: 'Booking saved offline.');
@@ -480,6 +502,7 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
     ref.invalidate(tripBookingsProvider(id));
     if (!mounted) return;
     _stayNameCtrl.clear();
+    _editingStay = false;
     AscentHaptics.lightImpact();
     AscentSnackBar.show(context, message: 'Stay added.');
     setState(() {});
@@ -488,10 +511,14 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
   Future<void> _toggleStayWithFamily() async {
     final id = await _ensureTripSaved();
     await ref.read(tripItineraryProvider(id).notifier).toggleStaySkip('own');
-    await _setSkipped('stay', false);
+    final nowOwn = ref
+        .read(tripItineraryProvider(id))
+        .skippedStays
+        .contains('own');
+    await _setSkipped('stay', nowOwn);
     if (!mounted) return;
     AscentHaptics.selectionClick();
-    setState(() {});
+    setState(() => _editingStay = false);
   }
 
   Future<void> _addPrepItem([String? preset]) async {
@@ -1090,13 +1117,41 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
         ? const <BookingView>[]
         : ref.watch(tripBookingsProvider(id)).value ?? const [];
     final split = splitTripBookings(bookings);
-    final stayWithFamily = it.skippedStays.contains('own');
-    final stayDone = split.stays.isNotEmpty || stayWithFamily;
+    final isOneDay = isSameCalendarDayTrip(_startDay, _endDay);
+    final stayWithFamily =
+        it.skippedStays.contains('own') || it.skippedSteps.contains('stay');
+    final stayDone = isStaySorted(
+      it: it,
+      stays: split.stays,
+      isOneDay: isOneDay,
+    );
     final doneCount =
         (split.arrive != null ? 1 : 0) +
         (stayDone ? 1 : 0) +
         (split.depart != null ? 1 : 0);
     final dest = _city.isEmpty ? 'destination' : _city;
+
+    Widget modeChips(BookingKind selected, ValueChanged<BookingKind> onPick) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.s8),
+          child: Wrap(
+            spacing: AppSpace.s6,
+            runSpacing: AppSpace.s6,
+            children: [
+              for (final (kind, label, icon) in const [
+                (BookingKind.train, 'Train', AppIcons.train),
+                (BookingKind.flight, 'Flight', AppIcons.flight),
+                (BookingKind.bus, 'Bus', AppIcons.bus),
+              ])
+                TravelQuickChip(
+                  label: label,
+                  icon: icon,
+                  selected: selected == kind,
+                  onTap: () => onPick(kind),
+                ),
+            ],
+          ),
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1123,96 +1178,130 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
           isLast: false,
           child: split.arrive != null
               ? null
-              : Row(
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: AscentButton.primary(
-                        label: 'Scan / Upload PDF',
-                        onPressed: () => _openScanner('train', 'arrive'),
-                      ),
+                    modeChips(
+                      _arriveKind,
+                      (k) => setState(() => _arriveKind = k),
                     ),
-                    const SizedBox(width: AppSpace.s8),
-                    AscentButton.tonal(
-                      label: 'Later',
-                      onPressed: () async {
-                        await _ensureTripSaved();
-                        await _setSkipped('arrive', true);
-                        if (mounted) {
-                          AscentSnackBar.show(
-                            context,
-                            message: 'Added Arrival ticket to Checklist.',
-                          );
-                          setState(() {});
-                        }
-                      },
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AscentButton.primary(
+                            label: 'Add ${_arriveKind.label}',
+                            onPressed: () =>
+                                _openScanner(_arriveKind, 'arrive'),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.s8),
+                        AscentButton.tonal(
+                          label: 'Later',
+                          onPressed: () async {
+                            await _ensureTripSaved();
+                            await _setSkipped('arrive', true);
+                            if (mounted) {
+                              AscentSnackBar.show(
+                                context,
+                                message: 'Added Arrival ticket to Checklist.',
+                              );
+                              setState(() {});
+                            }
+                          },
+                        ),
+                      ],
                     ),
                   ],
                 ),
         ),
 
-        // 2. Stay
+        // 2. Stay (collapses cleanly once sorted — never keeps re-asking!)
         _TimelineBookingSlot(
           step: '2',
           eyebrow: 'STAY',
           title: split.stays.isNotEmpty
               ? split.stays.first.row.title
-              : stayWithFamily
-              ? 'Staying with family / host'
+              : stayDone
+              ? stayNotNeededTitle(it: it, isOneDay: isOneDay)
               : 'Where are you staying in $dest?',
           subtitle: split.stays.isNotEmpty
-              ? 'Hotel booking saved'
-              : stayWithFamily
+              ? (split.stays.length > 1
+                    ? '${split.stays.length} stays saved'
+                    : 'Stay saved')
+              : stayDone
               ? 'No hotel voucher needed'
               : 'Upload voucher, type name, or mark with host',
           icon: AppIcons.hotel,
           done: stayDone,
           isLast: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: AppTextField(
-                      controller: _stayNameCtrl,
-                      textCapitalization: TextCapitalization.words,
-                      hintText: 'Hotel or venue name',
-                      onSubmitted: (_) => _saveStayByName(),
+          child: stayDone && !_editingStay
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    key: const ValueKey('setup_stay_change_btn'),
+                    onPressed: () => setState(() => _editingStay = true),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(44, 34),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      split.stays.isNotEmpty
+                          ? 'Add / change stay'
+                          : 'Change stay choice',
+                      style: AscentTextStyles.meta.copyWith(
+                        color: t.action,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: AppSpace.s8),
-                  IconButton.filled(
-                    tooltip: 'Save stay name',
-                    onPressed: _saveStayByName,
-                    icon: const Icon(AppIcons.check),
-                    style: IconButton.styleFrom(
-                      backgroundColor: t.action,
-                      foregroundColor: t.onAction,
-                      minimumSize: const Size(44, 44),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppTextField(
+                            controller: _stayNameCtrl,
+                            textCapitalization: TextCapitalization.words,
+                            hintText: 'Hotel or venue name',
+                            onSubmitted: (_) => _saveStayByName(),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.s8),
+                        IconButton.filled(
+                          tooltip: 'Save stay name',
+                          onPressed: _saveStayByName,
+                          icon: const Icon(AppIcons.check),
+                          style: IconButton.styleFrom(
+                            backgroundColor: t.action,
+                            foregroundColor: t.onAction,
+                            minimumSize: const Size(44, 44),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpace.s8),
-              Wrap(
-                spacing: AppSpace.s6,
-                runSpacing: AppSpace.s6,
-                children: [
-                  TravelQuickChip(
-                    label: 'Upload voucher',
-                    icon: AppIcons.filePdf,
-                    onTap: () => _openScanner('stay', 'stay'),
-                  ),
-                  TravelQuickChip(
-                    label: 'Family / host',
-                    icon: AppIcons.home,
-                    selected: stayWithFamily,
-                    onTap: _toggleStayWithFamily,
-                  ),
-                ],
-              ),
-            ],
-          ),
+                    const SizedBox(height: AppSpace.s8),
+                    Wrap(
+                      spacing: AppSpace.s6,
+                      runSpacing: AppSpace.s6,
+                      children: [
+                        TravelQuickChip(
+                          label: 'Upload voucher',
+                          icon: AppIcons.filePdf,
+                          onTap: () => _openScanner(BookingKind.stay, 'stay'),
+                        ),
+                        TravelQuickChip(
+                          label: 'Family / host',
+                          icon: AppIcons.home,
+                          selected: stayWithFamily,
+                          onTap: _toggleStayWithFamily,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
         ),
 
         // 3. Depart / Onward
@@ -1254,12 +1343,13 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
               ],
               if (split.depart == null) ...[
                 const SizedBox(height: AppSpace.s8),
+                modeChips(_departKind, (k) => setState(() => _departKind = k)),
                 Row(
                   children: [
                     Expanded(
                       child: AscentButton.primary(
-                        label: 'Scan / Upload PDF',
-                        onPressed: () => _openScanner('flight', 'depart'),
+                        label: 'Add ${_departKind.label}',
+                        onPressed: () => _openScanner(_departKind, 'depart'),
                       ),
                     ),
                     const SizedBox(width: AppSpace.s8),
@@ -1519,11 +1609,18 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
         ? const <BookingView>[]
         : ref.watch(tripBookingsProvider(id)).value ?? const [];
     final split = splitTripBookings(bookings);
-    final stayDone = split.stays.isNotEmpty || it.skippedStays.contains('own');
+    final stayDone = isStaySorted(
+      it: it,
+      stays: split.stays,
+      isOneDay: isSameCalendarDayTrip(_startDay, _endDay),
+    );
     final bookingDone =
         (split.arrive != null ? 1 : 0) +
         (stayDone ? 1 : 0) +
         (split.depart != null ? 1 : 0);
+    final parsedBudget = double.tryParse(
+      _budgetCtrl.text.replaceAll(',', '').trim(),
+    );
 
     final tripTitle = defaultTripTitle(
       city: _city.isEmpty ? 'Trip' : _city,
@@ -1549,9 +1646,9 @@ class _TripSetupFlowScreenState extends ConsumerState<TripSetupFlowScreen> {
           scope: _scope,
           dateSummary: _dateSummary,
           crewLabel: _solo ? 'Solo' : '${_friends.length + 1} going',
-          budgetText: _budgetCtrl.text.trim().isEmpty
+          budgetText: parsedBudget == null || parsedBudget <= 0
               ? null
-              : '₹${_budgetCtrl.text.trim()}',
+              : formatTripMoney(parsedBudget, currencyCode: it.currencyCode),
           expanded: true,
         ),
         const SizedBox(height: AppSpace.s16),

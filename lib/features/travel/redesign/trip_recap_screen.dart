@@ -114,7 +114,9 @@ class _TripRecapScreenState extends ConsumerState<TripRecapScreen> {
                 ),
                 const SizedBox(height: AppSpace.s12),
                 TravelRouteArc(
-                  fromLabel: 'Home',
+                  fromLabel: it.startCity.trim().isEmpty
+                      ? 'Home'
+                      : it.startCity.trim(),
                   toLabel: it.onwardCity.trim().isNotEmpty
                       ? it.onwardCity.trim()
                       : dest,

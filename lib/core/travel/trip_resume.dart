@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'booking_service.dart';
 import 'ticket_parser.dart';
 import 'travel_service.dart';
+import 'travel_slot_truth.dart';
 import 'trip_itinerary.dart';
 
 /// Ordered step in planning a trip before it becomes ready / live.
@@ -238,14 +239,7 @@ TripResumeState resolveTripResume({
   // an offline PDF. Self-host stays / simple names never nag for a PDF.
   final missingPdf = [
     for (final b in active)
-      if (b.files.isEmpty &&
-          (b.kind == BookingKind.train ||
-              b.kind == BookingKind.flight ||
-              b.kind == BookingKind.bus ||
-              (b.kind == BookingKind.stay &&
-                  (b.row.ref ?? '').trim().isNotEmpty &&
-                  (b.row.price ?? 0) > 0)))
-        b,
+      if (bookingNeedsPdf(b)) b,
   ];
   final firstMissing = missingPdf.firstOrNull;
   final firstMissingLabel = firstMissing == null
