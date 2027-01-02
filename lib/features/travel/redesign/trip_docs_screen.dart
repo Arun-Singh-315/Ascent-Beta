@@ -21,6 +21,7 @@ import '../../../core/validation/input_validators.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../features/vault/services/vault_pattern_extractor.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_dialog.dart';
 import '../../../shared/widgets/ascent_segmented_control.dart';
@@ -464,58 +465,96 @@ class _TripDocsScreenState extends ConsumerState<TripDocsScreen> {
                                     ],
                                   ),
                                 ),
-                                IconButton(
-                                  tooltip: 'Link from Ascent Vault',
-                                  constraints: const BoxConstraints(
-                                    minWidth: 34,
-                                    minHeight: 34,
-                                  ),
-                                  padding: const EdgeInsets.all(4),
-                                  icon: Icon(
-                                    AppIcons.shield,
-                                    size: 16,
-                                    color: inVault
-                                        ? t.success
-                                        : t.labelSecondary,
-                                  ),
-                                  onPressed: () => pickAndLinkFromVault(
-                                    context: context,
-                                    ref: ref,
-                                    tripId: widget.tripId,
-                                    doc: TripDocItem(
-                                      key: slot.key,
-                                      title: slot.title,
-                                      subtitle: '',
-                                    ),
-                                  ),
+                                TravelTag(
+                                  label: warning != null
+                                      ? 'Alert'
+                                      : ready
+                                      ? 'Ready'
+                                      : locked && !revealed
+                                      ? 'Locked'
+                                      : 'Add',
+                                  tone: warning != null
+                                      ? TravelTagTone.danger
+                                      : ready
+                                      ? TravelTagTone.success
+                                      : TravelTagTone.neutral,
                                 ),
                                 IconButton(
-                                  tooltip: 'Edit details & expiry',
+                                  tooltip: 'More options',
                                   constraints: const BoxConstraints(
-                                    minWidth: 34,
-                                    minHeight: 34,
+                                    minWidth: 36,
+                                    minHeight: 36,
                                   ),
                                   padding: const EdgeInsets.all(4),
                                   icon: Icon(
-                                    AppIcons.edit,
-                                    size: 18,
+                                    AppIcons.moreHoriz,
+                                    size: 19,
                                     color: t.labelSecondary,
                                   ),
-                                  onPressed: () => _editMeta(slot, it),
-                                ),
-                                IconButton(
-                                  tooltip: locked ? 'Unlock slot' : 'Lock slot',
-                                  icon: Icon(
-                                    locked ? AppIcons.lock : AppIcons.lockOpen,
-                                    size: 18,
-                                    color: locked ? t.action : t.labelTertiary,
-                                  ),
                                   onPressed: () async {
-                                    if (locked &&
-                                        !await _authenticate(slot.key)) {
+                                    final choice =
+                                        await showAscentActionMenu<String>(
+                                          context: context,
+                                          title: slot.title,
+                                          actions: [
+                                            AscentAction(
+                                              'attach',
+                                              hasFile
+                                                  ? 'Replace / add file'
+                                                  : 'Attach PDF or photo',
+                                              AppIcons.filePdf,
+                                            ),
+                                            AscentAction(
+                                              'vault',
+                                              inVault
+                                                  ? 'Re-link from Vault'
+                                                  : 'Link from Ascent Vault',
+                                              AppIcons.shield,
+                                            ),
+                                            const AscentAction(
+                                              'edit',
+                                              'Edit details & expiry',
+                                              AppIcons.edit,
+                                            ),
+                                            AscentAction(
+                                              'lock',
+                                              locked
+                                                  ? 'Unlock slot'
+                                                  : 'Lock slot',
+                                              locked
+                                                  ? AppIcons.lockOpen
+                                                  : AppIcons.lock,
+                                            ),
+                                          ],
+                                        );
+                                    if (!context.mounted || choice == null) {
                                       return;
                                     }
-                                    await notifier.toggleDocKeyLock(slot.key);
+                                    switch (choice) {
+                                      case 'attach':
+                                        await _attachValidated(slot, it);
+                                      case 'vault':
+                                        await pickAndLinkFromVault(
+                                          context: context,
+                                          ref: ref,
+                                          tripId: widget.tripId,
+                                          doc: TripDocItem(
+                                            key: slot.key,
+                                            title: slot.title,
+                                            subtitle: '',
+                                          ),
+                                        );
+                                      case 'edit':
+                                        await _editMeta(slot, it);
+                                      case 'lock':
+                                        if (locked &&
+                                            !await _authenticate(slot.key)) {
+                                          return;
+                                        }
+                                        await notifier.toggleDocKeyLock(
+                                          slot.key,
+                                        );
+                                    }
                                   },
                                 ),
                               ],

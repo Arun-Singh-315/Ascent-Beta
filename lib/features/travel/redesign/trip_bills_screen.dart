@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../app/app_navigation.dart';
-
 import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
@@ -18,6 +16,7 @@ import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_dialog.dart';
 import '../bill_sheet.dart';
 import '../money/settle_screens.dart';
+import '../v3/metro_ticket_scan_screen.dart';
 import 'travel_chrome.dart';
 
 /// Scalable multi-bill ledger (`/travel/bills?id=`) designed for 2–60+ bills:
@@ -146,8 +145,27 @@ class _TripBillsScreenState extends ConsumerState<TripBillsScreen> {
         children: [
           Expanded(
             child: AscentButton.tonal(
-              label: 'Add or book',
-              onPressed: () => context.open('/travel/scan?id=${trip.id}'),
+              label: hasCrew && settlements.isNotEmpty
+                  ? 'Settle'
+                  : 'Scan receipt',
+              onPressed: () {
+                if (hasCrew && settlements.isNotEmpty) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SettleScreen(id: trip.id),
+                    ),
+                  );
+                } else {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => MetroTicketScanScreen(
+                        tripId: trip.id,
+                        initialKind: TripTransitKind.cab,
+                      ),
+                    ),
+                  );
+                }
+              },
             ),
           ),
           const SizedBox(width: AppSpace.s8),
@@ -280,10 +298,10 @@ class _TripBillsScreenState extends ConsumerState<TripBillsScreen> {
                   final label = c == 'all'
                       ? 'All'
                       : c[0].toUpperCase() + c.substring(1);
-                  return ChoiceChip(
-                    label: Text(label),
+                  return TravelQuickChip(
+                    label: label,
                     selected: selected,
-                    onSelected: (_) {
+                    onTap: () {
                       AscentHaptics.selectionClick();
                       setState(() => _category = c);
                     },
