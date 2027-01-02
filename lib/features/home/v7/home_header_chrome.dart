@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide DayPeriod;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -14,6 +14,7 @@ import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_icon.dart';
 import '../../../shared/widgets/ascent_logo.dart';
 import '../../calendar/your_days.dart';
+import '../model/home_day.dart' show DayPeriod, dayPeriodAt;
 import '../widgets/home_weather.dart';
 import 'home_header_v7.dart';
 
@@ -169,16 +170,47 @@ class GlassTopBar extends ConsumerWidget {
   }
 }
 
-/// Subtle, living chromatic liquid glass aurora drift inside the Home header.
+/// Subtle, living chromatic liquid glass aurora drift inside the Home header,
+/// shifting calmly with the time of day (zero neon, zero idle drain when hidden).
 class ChromaticGlassPainter extends CustomPainter {
-  const ChromaticGlassPainter({required this.t, required this.dark});
+  const ChromaticGlassPainter({
+    required this.t,
+    required this.dark,
+    this.period,
+  });
   final double t;
   final bool dark;
+  final DayPeriod? period;
 
   @override
   void paint(Canvas canvas, Size size) {
     final shift = (t - 0.5) * 0.14;
-    final alphaScale = dark ? 0.52 : 0.78;
+    final alphaScale = dark ? 0.50 : 0.78;
+    final activePeriod = period ?? dayPeriodAt(DateTime.now());
+
+    // Gentle time-of-day atmospheric color harmony (strictly palette tokens).
+    final (orbA, orbB, orbC) = switch (activePeriod) {
+      DayPeriod.morning => (
+        CalmBluePalette.glassHeaderCobalt,
+        CalmBluePalette.glassHeaderTeal,
+        CalmBluePalette.occasionSky,
+      ),
+      DayPeriod.afternoon => (
+        CalmBluePalette.glassHeaderCobalt,
+        CalmBluePalette.glassHeaderTeal,
+        CalmBluePalette.glassHeaderDusk,
+      ),
+      DayPeriod.evening => (
+        CalmBluePalette.glassHeaderDusk,
+        CalmBluePalette.glassHeaderCobalt,
+        CalmBluePalette.occasionSaffron,
+      ),
+      DayPeriod.night => (
+        CalmBluePalette.glassHeaderBaseLight,
+        CalmBluePalette.glassHeaderCobalt,
+        CalmBluePalette.glassHeaderTeal,
+      ),
+    };
 
     void orb(Offset center, double radius, Color color, double alpha) {
       final paint = Paint()
@@ -194,7 +226,7 @@ class ChromaticGlassPainter extends CustomPainter {
     orb(
       Offset(size.width * (0.18 + shift), size.height * 0.12),
       size.width * 0.72,
-      CalmBluePalette.glassHeaderCobalt,
+      orbA,
       0.72,
     );
     orb(
@@ -203,18 +235,18 @@ class ChromaticGlassPainter extends CustomPainter {
         size.height * (0.34 + math.sin(t * math.pi) * 0.08),
       ),
       size.width * 0.56,
-      CalmBluePalette.glassHeaderTeal,
+      orbB,
       0.56,
     );
     orb(
       Offset(size.width * (0.62 + shift * 0.5), size.height * 0.92),
       size.width * 0.58,
-      CalmBluePalette.glassHeaderDusk,
-      0.42,
+      orbC,
+      activePeriod == DayPeriod.evening ? 0.24 : 0.36,
     );
   }
 
   @override
   bool shouldRepaint(covariant ChromaticGlassPainter old) =>
-      old.t != t || old.dark != dark;
+      old.t != t || old.dark != dark || old.period != period;
 }
