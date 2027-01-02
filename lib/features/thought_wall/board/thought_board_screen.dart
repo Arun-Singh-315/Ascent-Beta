@@ -53,12 +53,14 @@ import '../thought_wall_appearance_sheet.dart';
 import '../thought_wall_preferences.dart';
 import '../thought_quick_add.dart';
 import '../thought_share.dart' show formatMultipleThoughtsForShare;
+import '../utils/market_price_helper.dart';
 import '../utils/thought_checklist_helper.dart';
 import 'board_actions.dart';
 import 'board_background.dart';
 import 'board_cards.dart' show spaceAccentFor;
 import 'board_logic.dart';
 import 'board_routes.dart';
+import 'market_item_sheets.dart';
 import 'palace_card.dart';
 import 'palace_providers.dart';
 import 'thought_lifecycle.dart';
@@ -103,10 +105,6 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
   bool _filtersOpen = false;
   _ReadFilter _readFilter = _ReadFilter.today;
   DateTime? _readDate;
-
-  /// Earlier thoughts shown under today's; null means collapsed so Today stays
-  /// focused on active thoughts that matter right now.
-  bool? _earlierOpen;
   bool _listening = false;
 
   /// The clipboard has text the user could save as a thought. Only whether
@@ -360,13 +358,14 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       _selecting = false;
       _readMode = false;
       _tab = switch (place) {
-        ThoughtPlace.today ||
-        ThoughtPlace.archivedToday ||
-        ThoughtPlace.earlier => PalaceTab.today,
+        ThoughtPlace.today || ThoughtPlace.archivedToday => PalaceTab.today,
+        ThoughtPlace.earlier => PalaceTab.history,
         ThoughtPlace.done => PalaceTab.done,
         ThoughtPlace.archive => PalaceTab.archive,
       };
-      _earlierOpen = place == ThoughtPlace.earlier;
+      if (place == ThoughtPlace.earlier) {
+        _historyDay = dayOf(thought.carriedOn ?? thought.createdAt);
+      }
     });
   }
 
@@ -531,6 +530,83 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     }
   }
 
+  Future<void> _setItemPrice(
+    Thought t,
+    int itemIndex,
+    String itemLabel,
+    double? currentPrice,
+    bool isDone,
+  ) async {
+    final result = await showMarketPriceDialog(
+      context,
+      itemLabel: itemLabel,
+      initialPrice: currentPrice,
+      isDone: isDone,
+    );
+    if (result == null || !mounted) return;
+    final dao = ref.read(thoughtDaoProvider);
+    try {
+      final hadHigh = t.content.startsWith('[HIGH] ');
+      final body = displayContent(t.content);
+      final updated = result.setDone != null
+          ? MarketPriceHelper.setItemDoneAndPrice(
+              body,
+              itemIndex,
+              done: result.setDone!,
+              price: result.price,
+            )
+          : MarketPriceHelper.setItemPrice(body, itemIndex, result.price);
+      final text = hadHigh ? '[HIGH] $updated' : updated;
+      await dao.setContent(t.id, text);
+      if (t.isCompleted && !allItemsDone(displayContent(text))) {
+        await dao.setCompleted(t.id, false);
+      }
+    } catch (_) {
+      if (mounted) {
+        AscentSnackBar.error(context, message: 'Could not save price.');
+      }
+    }
+  }
+
+  Future<void> _quickAddMarketItem(Thought t) async {
+    final item = await showQuickAddMarketItemSheet(context);
+    if (item == null || item.trim().isEmpty || !mounted) return;
+    final dao = ref.read(thoughtDaoProvider);
+    try {
+      final hadHigh = t.content.startsWith('[HIGH] ');
+      final body = displayContent(t.content);
+      final updated = MarketPriceHelper.appendChecklistItem(body, item);
+      final text = hadHigh ? '[HIGH] $updated' : updated;
+      await dao.setContent(t.id, text);
+      if (t.isCompleted) {
+        await dao.setCompleted(t.id, false);
+      }
+    } catch (_) {
+      if (mounted) {
+        AscentSnackBar.error(context, message: 'Could not add item.');
+      }
+    }
+  }
+
+  Future<void> _openMarketListSheet() async {
+    AscentHaptics.selectionClick();
+    final content = await showQuickShoppingListSheet(context);
+    if (content == null || content.trim().isEmpty || !mounted) return;
+    _input.text = content;
+    await _send();
+  }
+
+  void _convertInputToChecklist() {
+    final converted = MarketPriceHelper.convertToChecklist(_input.text);
+    if (converted.isEmpty) return;
+    AscentHaptics.selectionClick();
+    setState(() {
+      _input.text = converted;
+      _input.selection = TextSelection.collapsed(offset: converted.length);
+    });
+    _focus.requestFocus();
+  }
+
   Future<void> _bring(List<Thought> thoughts) async {
     AscentHaptics.selectionClick();
     final dao = ref.read(thoughtDaoProvider);
@@ -597,29 +673,6 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
     _input.text = '$prompt: ';
     _input.selection = TextSelection.collapsed(offset: _input.text.length);
     _focus.requestFocus();
-  }
-
-  /// Undo-first (docs/PRODUCT.md §1.8): bring everything over, offer Undo.
-  Future<void> _bringAll() async {
-    AscentHaptics.lightImpact();
-    final dao = ref.read(thoughtDaoProvider);
-    try {
-      final previous = await dao.carryAllEarlierToToday();
-      if (!mounted) return;
-      setState(() => _earlierOpen = false);
-      final moved = previous.length;
-      showUndoSnackbar(
-        context,
-        message: moved == 1
-            ? '1 thought brought to Today'
-            : '$moved thoughts brought to Today',
-        onUndo: () => dao.restoreCarriedOn(previous),
-      );
-    } catch (_) {
-      if (mounted) {
-        AscentSnackBar.error(context, message: 'Could not update. Try again.');
-      }
-    }
   }
 
   Future<void> _bulkDone(List<Thought> picked) async {
@@ -1016,14 +1069,42 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
                   padding: const EdgeInsets.only(bottom: AppSpace.s8),
                   child: NextStepChips(steps: _nextSteps),
                 ),
-              if (!_listening && _canPaste && _inputEmpty && _nextSteps.isEmpty)
+              if (!_listening &&
+                  !_inputEmpty &&
+                  MarketPriceHelper.looksConvertibleToList(_input.text))
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.s8),
                   child: AppChip(
-                    key: const ValueKey('palace_paste'),
-                    label: 'Paste as a thought',
-                    icon: AppIcons.contentPaste,
-                    onTap: _pasteAsThought,
+                    key: const ValueKey('palace_convert_checklist'),
+                    label: 'As shopping list',
+                    icon: AppIcons.checklist,
+                    onTap: _convertInputToChecklist,
+                  ),
+                ),
+              if (!_listening && _inputEmpty && _nextSteps.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        AppChip(
+                          key: const ValueKey('palace_market_list'),
+                          label: 'Market list',
+                          icon: AppIcons.shoppingBag,
+                          onTap: _openMarketListSheet,
+                        ),
+                        if (_canPaste) ...[
+                          const SizedBox(width: AppSpace.s8),
+                          AppChip(
+                            key: const ValueKey('palace_paste'),
+                            label: 'Paste as a thought',
+                            icon: AppIcons.contentPaste,
+                            onTap: _pasteAsThought,
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               MessageComposer(
@@ -1121,6 +1202,9 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         onDoubleTap: () => toggleThoughtDone(context, ref, t),
         onUnlock: () => unlockPrivateThought(ref, t),
         onToggleItem: (i) => _toggleItem(t, i),
+        onPriceTap: (i, label, price, isDone) =>
+            _setItemPrice(t, i, label, price, isDone),
+        onQuickAddItem: () => _quickAddMarketItem(t),
         onDone: () => toggleThoughtDone(context, ref, t),
         onEdit: () => DropThoughtSheet.show(context, existingThought: t),
         onArchive: () => archiveThoughtsWithUndo(context, ref, [t]),
@@ -1490,70 +1574,6 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
         label: 'Show more',
         compact: true,
         onPressed: onTap,
-      ),
-    );
-  });
-
-  _Entry _earlierRow(
-    int count,
-    List<Thought> earlier,
-    ThoughtWallAppearance appearance, {
-    required bool open,
-  }) => _Entry('earlier_row', (context) {
-    final g = context.glass;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.s10),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: g.edge),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: GestureDetector(
-                key: const ValueKey('earlier_row_toggle'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _earlierOpen = !open),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.s16,
-                    vertical: AppSpace.s8,
-                  ),
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    children: [
-                      Icon(
-                        open
-                            ? AppIcons.keyboardArrowUp
-                            : AppIcons.keyboardArrowDown,
-                        size: 20,
-                        color: g.inkSecondary,
-                      ),
-                      const SizedBox(width: AppSpace.s8),
-                      Flexible(
-                        child: Text(
-                          '$count from earlier',
-                          style: AscentTextStyles.bodyMedium.copyWith(
-                            color: g.ink,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            AscentButton.ghost(
-              key: const ValueKey('earlier_bring_all'),
-              label: 'Bring all',
-              compact: true,
-              onPressed: _bringAll,
-            ),
-          ],
-        ),
       ),
     );
   });
@@ -2026,16 +2046,11 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
       switch (_tab) {
         case PalaceTab.today:
           final todayAsync = ref.watch(palaceTodayProvider);
-          final earlierAsync = ref.watch(palaceEarlierProvider);
-          loading =
-              (todayAsync.isLoading && !todayAsync.hasValue) ||
-              (earlierAsync.isLoading && !earlierAsync.hasValue);
+          loading = todayAsync.isLoading && !todayAsync.hasValue;
           error = todayAsync.hasError && !todayAsync.hasValue
               ? todayAsync.error
-              : (earlierAsync.hasError && !earlierAsync.hasValue
-                    ? earlierAsync.error
-                    : null);
-          final all = [...?todayAsync.value, ...?earlierAsync.value];
+              : null;
+          final all = [...?todayAsync.value];
           final content = buildTodayContent(all, now);
           void section(String id, String label, List<Thought> list) {
             if (list.isEmpty) return;
@@ -2047,52 +2062,9 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
 
           section('pinned', 'Pinned', content.pinned);
           section('today', 'Today', content.open);
-          // Done and archived thoughts leave Today immediately into their own
-          // tabs. Earlier open thoughts stay collapsed behind the slim bar so
-          // Today holds only active thoughts that matter right now.
-          final earlierOpen = _earlierOpen ?? false;
-          if (content.earlier.isNotEmpty && !_selecting) {
-            entries.add(
-              _earlierRow(
-                content.earlier.length,
-                content.earlier,
-                appearance,
-                open: earlierOpen,
-              ),
-            );
-            if (earlierOpen) {
-              for (final group in groupByDay(
-                content.earlier,
-                now,
-                (t) => t.carriedOn ?? t.createdAt,
-              )) {
-                entries.add(
-                  _header(
-                    'earlier_${group.day.millisecondsSinceEpoch}',
-                    group.label,
-                    group.thoughts.length,
-                  ),
-                );
-                for (final t in group.thoughts) {
-                  entries.add(
-                    _card(
-                      '${t.id}',
-                      t,
-                      now,
-                      appearance,
-                      categories,
-                      earlier: true,
-                    ),
-                  );
-                }
-              }
-            }
-          }
-          visible = [
-            ...content.pinned,
-            ...content.open,
-            if (earlierOpen) ...content.earlier,
-          ];
+          // Today stays strictly fresh: done, archived, and earlier-day
+          // thoughts live in Done, Archive, and History tabs.
+          visible = [...content.pinned, ...content.open];
           if (filter.isActive && entries.isEmpty) {
             empty = const EmptyState(
               icon: AppIcons.searchOff,
@@ -2108,6 +2080,11 @@ class _ThoughtBoardScreenState extends ConsumerState<ThoughtBoardScreen>
               actionLabel: 'Write a thought',
               onAction: _focus.requestFocus,
               starters: [
+                EmptyStarter(
+                  label: 'Market list',
+                  icon: AppIcons.shoppingBag,
+                  onTap: _openMarketListSheet,
+                ),
                 for (final prompt in _starterPrompts)
                   EmptyStarter(
                     label: prompt,

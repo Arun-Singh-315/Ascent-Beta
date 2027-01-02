@@ -191,24 +191,12 @@ class _HomeNowCardState extends ConsumerState<HomeNowCard> {
           : const SizedBox(width: double.infinity),
     );
     const plan = HomePlanStrip();
-    // What is left from earlier days waits in one line; today keeps the card.
-    final earlier = focus.earlier == 0 || focus.kind == NowFocusKind.session
-        ? null
-        : _EarlierLine(
-            count: focus.earlier,
-            onTap: () => context.push(
-              activities.any(
-                    (a) => a.isOverdue && a.status != TodayActivityStatus.done,
-                  )
-                  ? '/things'
-                  : '/reminders',
-            ),
-          );
+    // Keep Today fresh: earlier items stay in Things & Reminders without
+    // cluttering the Now card.
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         body,
-        ?earlier,
         under,
         plan,
         const SizedBox(height: 10),
@@ -1083,57 +1071,3 @@ String planStripLine(LivePlan plan, DateTime now) {
 String planStripLabel(LivePlan plan, DateTime now) =>
     '${plan.title}, ${plan.done} of ${plan.total} done. '
     '${planStripLine(plan, now)} Open the plan.';
-
-/// Marks Now content that sits on the navy summary card.
-/// "3 from earlier days · See them": everything left over from before today,
-/// folded into one quiet line under the Now card.
-class _EarlierLine extends StatelessWidget {
-  const _EarlierLine({required this.count, required this.onTap});
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final quiet = t.labelTertiary;
-    final ink = t.label;
-    return Semantics(
-      button: true,
-      label: '$count from earlier days. See them',
-      excludeSemantics: true,
-      child: InkWell(
-        key: const ValueKey('home_now_earlier'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Row(
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: quiet),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '$count from earlier days',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AscentTextStyles.meta.copyWith(color: quiet),
-                ),
-              ),
-              Text(
-                'See them',
-                style: AscentTextStyles.meta.copyWith(
-                  color: ink,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
