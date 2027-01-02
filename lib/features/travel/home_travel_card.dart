@@ -1,7 +1,9 @@
 import '../../core/services/haptics.dart';
 import '../../shared/widgets/row_chevron.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../app/app_navigation.dart';
 import '../../app/theme/ascent_tokens.dart';
@@ -13,6 +15,7 @@ import '../../core/travel/booking_providers.dart';
 import '../../core/travel/booking_service.dart';
 import '../../core/travel/travel_providers.dart';
 import '../../core/travel/travel_service.dart';
+import '../../core/travel/travel_slot_truth.dart';
 import '../../core/travel/trip_checklist_engine.dart';
 import '../../core/travel/trip_itinerary.dart';
 import '../../core/travel/trip_resume.dart';
@@ -21,6 +24,7 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_icon.dart';
 import '../../shared/widgets/ascent_small_button.dart';
+import '../../shared/widgets/ascent_snack_bar.dart';
 import '../home/v7/home_dark_glass.dart';
 import '../home/v7/home_region.dart';
 import 'bill_sheet.dart';
@@ -132,7 +136,11 @@ class _ActiveTripHomeCard extends ConsumerWidget {
     final pdfCount = bookings
         .where((b) => !b.cancelled && !isDocBooking(b) && b.files.isNotEmpty)
         .length;
+    final nextLeg = nextUpcomingLeg(bookings, DateTime.now());
+    final isQuickOuting = itinerary.isQuickOuting;
     final hasMissingPdf = resume.missingPdfCount > 0;
+    final nextPnr = (nextLeg?.row.ref ?? '').trim();
+    final timeFmt = DateFormat('d MMM, h:mm a');
     final tintAlpha = dark ? 0.16 : 0.12;
     final badgeColor = hasMissingPdf
         ? t.danger
@@ -298,11 +306,15 @@ class _ActiveTripHomeCard extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 10),
-        // Active "what happened / what's next" banner (reacts instantly to removed PDFs).
+        // Next ticket / urgent action banner (shows true upcoming leg + Copy PNR).
         InkWell(
           key: const ValueKey('home_travel_next_action'),
           borderRadius: BorderRadius.circular(14),
-          onTap: () => context.open(resume.route),
+          onTap: () => hasMissingPdf
+              ? context.open(resume.route)
+              : nextLeg != null && !isQuickOuting
+              ? context.open('/travel/booking?id=${nextLeg.id}')
+              : context.open(resume.route),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
@@ -315,6 +327,8 @@ class _ActiveTripHomeCard extends ConsumerWidget {
                 Icon(
                   hasMissingPdf
                       ? AppIcons.filePdf
+                      : nextLeg != null && !isQuickOuting
+                      ? AppIcons.ticket
                       : resume.isComplete
                       ? AppIcons.checkCircle
                       : AppIcons.arrowForward,
@@ -329,9 +343,15 @@ class _ActiveTripHomeCard extends ConsumerWidget {
                       Text(
                         hasMissingPdf
                             ? resume.nextTitle
+                            : nextLeg != null && !isQuickOuting
+                            ? nextLeg.headline
                             : resume.isComplete
-                            ? 'Everything is saved & offline ready'
+                            ? (isQuickOuting
+                                  ? 'Local outing active'
+                                  : 'Everything is saved & offline ready')
                             : 'Next · ${resume.nextTitle}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AscentTextStyles.body.copyWith(
                           color: bannerInk,
                           fontSize: 13.4,
@@ -341,9 +361,18 @@ class _ActiveTripHomeCard extends ConsumerWidget {
                       Text(
                         hasMissingPdf
                             ? 'Tap to re-attach so it opens offline'
+                            : nextLeg != null && !isQuickOuting
+                            ? [
+                                timeFmt.format(nextLeg.row.startAt),
+                                if (nextPnr.isNotEmpty) 'PNR $nextPnr',
+                              ].join(' · ')
                             : resume.isComplete
-                            ? 'Tap to open summary or plan days'
+                            ? (isQuickOuting
+                                  ? 'Log stops, rides & bills as you go'
+                                  : 'Tap to open trip or plan days')
                             : '${resume.doneCount} of ${resume.totalCount} ready · tap to continue',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AscentTextStyles.meta.copyWith(
                           color: bannerInk.withValues(alpha: 0.85),
                           fontSize: 11.8,
@@ -352,18 +381,39 @@ class _ActiveTripHomeCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                Text(
-                  hasMissingPdf
-                      ? 'Attach ›'
-                      : resume.isComplete
-                      ? 'Open ›'
-                      : 'Go ›',
-                  style: AscentTextStyles.meta.copyWith(
-                    color: bannerInk,
-                    fontSize: 12.6,
-                    fontWeight: FontWeight.w600,
+                if (!hasMissingPdf && nextPnr.isNotEmpty && !isQuickOuting) ...[
+                  const SizedBox(width: 6),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: nextPnr));
+                      AscentHaptics.lightImpact();
+                      AscentSnackBar.show(
+                        context,
+                        message: 'PNR copied: $nextPnr',
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      child: Icon(AppIcons.copy, size: 15, color: bannerInk),
+                    ),
                   ),
-                ),
+                ] else
+                  Text(
+                    hasMissingPdf
+                        ? 'Attach ›'
+                        : resume.isComplete
+                        ? 'Open ›'
+                        : 'Go ›',
+                    style: AscentTextStyles.meta.copyWith(
+                      color: bannerInk,
+                      fontSize: 12.6,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -386,7 +436,12 @@ class _ActiveTripHomeCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      trip.total > 0 ? rupees(trip.total) : 'No bills yet',
+                      trip.total > 0
+                          ? formatTripMoney(
+                              trip.total,
+                              currencyCode: itinerary.currencyCode,
+                            )
+                          : 'No bills yet',
                       key: const ValueKey('home_trip_spent'),
                       style:
                           AscentTextStyles.tabular(
@@ -426,35 +481,67 @@ class _ActiveTripHomeCard extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 10),
-        // Consistent compact quick-nav bar matching Home's Calm Blue tokens.
+        // Context-aware quick-nav bar (includes Plan / Stops directly on Home!).
         Row(
-          children: [
-            _CardTileButton(
-              icon: AppIcons.ticket,
-              label: 'Bookings',
-              onTap: () => context.open('/travel/bookings?id=${trip.id}'),
-            ),
-            const SizedBox(width: 7),
-            _CardTileButton(
-              icon: AppIcons.description,
-              label: 'Docs',
-              onTap: () => context.open('/travel/docs?id=${trip.id}'),
-            ),
-            const SizedBox(width: 7),
-            _CardTileButton(
-              icon: AppIcons.checklist,
-              label: pending.beforeCount > 0
-                  ? 'List (${pending.beforeCount})'
-                  : 'Checklist',
-              onTap: () => context.open('/travel/checklist?id=${trip.id}'),
-            ),
-            const SizedBox(width: 7),
-            _CardTileButton(
-              icon: AppIcons.receiptLong,
-              label: 'Bills',
-              onTap: () => context.open('/travel/bills?id=${trip.id}'),
-            ),
-          ],
+          children: isQuickOuting
+              ? [
+                  _CardTileButton(
+                    icon: AppIcons.mapPin,
+                    label: 'Stops',
+                    onTap: () => context.open('/travel/plan?id=${trip.id}'),
+                  ),
+                  const SizedBox(width: 7),
+                  _CardTileButton(
+                    icon: AppIcons.receiptLong,
+                    label: 'Spend',
+                    onTap: () => context.open('/travel/bills?id=${trip.id}'),
+                  ),
+                  const SizedBox(width: 7),
+                  _CardTileButton(
+                    icon: AppIcons.checklist,
+                    label: pending.beforeCount > 0
+                        ? 'List (${pending.beforeCount})'
+                        : 'List',
+                    onTap: () =>
+                        context.open('/travel/checklist?id=${trip.id}'),
+                  ),
+                  const SizedBox(width: 7),
+                  _CardTileButton(
+                    icon: AppIcons.arrowForward,
+                    label: 'Open',
+                    onTap: () => context.open('/travel/trip?id=${trip.id}'),
+                  ),
+                ]
+              : [
+                  _CardTileButton(
+                    icon: AppIcons.ticket,
+                    label: nextLeg != null ? 'Ticket' : 'Bookings',
+                    onTap: () => nextLeg != null
+                        ? context.open('/travel/booking?id=${nextLeg.id}')
+                        : context.open('/travel/bookings?id=${trip.id}'),
+                  ),
+                  const SizedBox(width: 7),
+                  _CardTileButton(
+                    icon: AppIcons.mapPin,
+                    label: 'Plan',
+                    onTap: () => context.open('/travel/plan?id=${trip.id}'),
+                  ),
+                  const SizedBox(width: 7),
+                  _CardTileButton(
+                    icon: AppIcons.badge,
+                    label: 'IDs',
+                    onTap: () => context.open('/travel/docs?id=${trip.id}'),
+                  ),
+                  const SizedBox(width: 7),
+                  _CardTileButton(
+                    icon: AppIcons.checklist,
+                    label: pending.beforeCount > 0
+                        ? 'List (${pending.beforeCount})'
+                        : 'List',
+                    onTap: () =>
+                        context.open('/travel/checklist?id=${trip.id}'),
+                  ),
+                ],
         ),
       ],
     );

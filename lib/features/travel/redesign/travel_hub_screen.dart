@@ -14,6 +14,7 @@ import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/travel_service.dart';
+import '../../../core/travel/travel_slot_truth.dart';
 import '../../../core/travel/trip_checklist_engine.dart';
 import '../../../core/travel/trip_itinerary.dart';
 import '../../../core/travel/trip_scope_infer.dart';
@@ -192,20 +193,7 @@ class _TravelHubScreenState extends ConsumerState<TravelHubScreen> {
         if (aLive != bLive) return aLive ? -1 : 1;
         return 0;
       });
-    final liveCount = upcoming
-        .where(
-          (tv) =>
-              isTripExplicitlyLive(tv, ref.read(tripItineraryProvider(tv.id))),
-        )
-        .length;
     final shownPast = past.where(matches).toList();
-
-    final nextCountdown = upcoming.isEmpty
-        ? '–'
-        : (tripWhenShort(upcoming.first, now) ?? 'Flexible').replaceFirst(
-            'In ',
-            '',
-          );
 
     return TravelPageShell(
       eyebrow: 'Ascent Travel',
@@ -263,41 +251,6 @@ class _TravelHubScreenState extends ConsumerState<TravelHubScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: AppSpace.s6),
-                // Clean editorial KPI strip with rolling tabular counters.
-                AscentEntrance(
-                  index: 0,
-                  child: TravelWhiteCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.s12,
-                      vertical: AppSpace.s12,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _HubStatNumeric(
-                            value: liveCount > 0 ? liveCount : upcoming.length,
-                            label: liveCount > 0 ? 'Live now' : 'Upcoming',
-                          ),
-                        ),
-                        _StatDivider(),
-                        Expanded(
-                          child: _HubStat(
-                            value: liveCount > 0 ? 'Active' : nextCountdown,
-                            label: liveCount > 0 ? 'Status' : 'Next trip',
-                          ),
-                        ),
-                        _StatDivider(),
-                        Expanded(
-                          child: _HubStatNumeric(
-                            value: past.length,
-                            label: 'Completed',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpace.s12),
                 AscentSegmentedControl<_HubTab>(
                   selected: _tab,
                   onChanged: (next) {
@@ -404,83 +357,6 @@ class _TravelHubScreenState extends ConsumerState<TravelHubScreen> {
               ],
             ),
     );
-  }
-}
-
-class _HubStatNumeric extends StatelessWidget {
-  const _HubStatNumeric({required this.value, required this.label});
-  final int value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AscentRollingNumber(
-          value: value,
-          style: AscentTextStyles.value.copyWith(
-            color: t.label,
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 1),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AscentTextStyles.meta.copyWith(
-            color: t.labelSecondary,
-            fontSize: 12,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _HubStat extends StatelessWidget {
-  const _HubStat({required this.value, required this.label});
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AscentTextStyles.tabular(AscentTextStyles.value).copyWith(
-            color: t.action,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AscentTextStyles.meta.copyWith(
-            color: t.labelSecondary,
-            fontSize: 12,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(width: 1, height: 28, color: context.travel.line);
   }
 }
 
@@ -800,79 +676,11 @@ class _InteractiveStartStudio extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpace.s20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _PillarTile(
-                        icon: AppIcons.filePdf,
-                        title: 'Offline PDFs',
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.s8),
-                    Expanded(
-                      child: _PillarTile(
-                        icon: AppIcons.lock,
-                        title: 'Locked IDs',
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.s8),
-                    Expanded(
-                      child: _PillarTile(
-                        icon: AppIcons.checklist,
-                        title: 'Smart alerts',
-                      ),
-                    ),
-                  ],
-                ),
               ],
             ),
           ),
         ],
       ],
-    );
-  }
-}
-
-class _PillarTile extends StatelessWidget {
-  const _PillarTile({required this.icon, required this.title});
-  final IconData icon;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.s4,
-        vertical: AppSpace.s8,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: t.actionTint,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 16, color: t.action),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: AscentTextStyles.meta.copyWith(
-              color: t.labelSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -904,17 +712,14 @@ class _TripRowCard extends ConsumerWidget {
     );
     final live = isTripExplicitlyLive(trip, it);
     final route = tripRouteSummary(it);
-    final isQuickOuting =
-        it.skippedSteps.contains('arrive') &&
-        it.skippedSteps.contains('stay') &&
-        it.skippedSteps.contains('depart');
-    final nextLeg = bookings
-        .where((b) => !b.cancelled && b.kind.moves)
-        .firstOrNull;
-    final stayDone =
-        split.stays.isNotEmpty ||
-        it.skippedStays.contains('own') ||
-        it.skippedSteps.contains('stay');
+    final isQuickOuting = it.isQuickOuting;
+    final now = DateTime.now();
+    final nextLeg = nextUpcomingLeg(bookings, now);
+    final stayDone = isStaySorted(
+      it: it,
+      stays: split.stays,
+      isOneDay: isSameCalendarDayTrip(trip.trip.startDay, trip.trip.endDay),
+    );
     final spent = trip.expenses
         .where((e) => e.kind != 'settlement')
         .fold<double>(0, (s, e) => s + e.amount);
@@ -1077,7 +882,7 @@ class _TripRowCard extends ConsumerWidget {
                   if (spent > 0) ...[
                     const SizedBox(width: 6),
                     Text(
-                      '₹${spent.round()}',
+                      formatTripMoney(spent, currencyCode: it.currencyCode),
                       style: AscentTextStyles.tabular(AscentTextStyles.meta)
                           .copyWith(
                             color: t.action,
@@ -1090,38 +895,63 @@ class _TripRowCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpace.s8),
-            // Direct 1-tap mini action links right on the card!
-            Row(
-              spacing: 6,
-              children: [
-                Expanded(
-                  child: _CardMiniLink(
-                    label: nextLeg != null ? 'Ticket' : 'Bookings',
-                    onTap: () => nextLeg != null
-                        ? context.open('/travel/booking?id=${nextLeg.id}')
-                        : context.open('/travel/bookings?id=${trip.id}'),
+            // Context-aware 1-tap mini action links right on the card.
+            if (isQuickOuting)
+              Row(
+                spacing: 6,
+                children: [
+                  Expanded(
+                    child: _CardMiniLink(
+                      label: 'Stops',
+                      onTap: () => context.open('/travel/plan?id=${trip.id}'),
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: _CardMiniLink(
-                    label: 'Spend',
-                    onTap: () => context.open('/travel/bills?id=${trip.id}'),
+                  Expanded(
+                    child: _CardMiniLink(
+                      label: 'Spend',
+                      onTap: () => context.open('/travel/bills?id=${trip.id}'),
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: _CardMiniLink(
-                    label: isQuickOuting ? 'Stops' : 'Plan',
-                    onTap: () => context.open('/travel/plan?id=${trip.id}'),
+                  Expanded(
+                    child: _CardMiniLink(
+                      label: 'Open',
+                      onTap: () => context.open('/travel/trip?id=${trip.id}'),
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: _CardMiniLink(
-                    label: 'IDs',
-                    onTap: () => context.open('/travel/docs?id=${trip.id}'),
+                ],
+              )
+            else
+              Row(
+                spacing: 6,
+                children: [
+                  Expanded(
+                    child: _CardMiniLink(
+                      label: nextLeg != null ? 'Ticket' : 'Bookings',
+                      onTap: () => nextLeg != null
+                          ? context.open('/travel/booking?id=${nextLeg.id}')
+                          : context.open('/travel/bookings?id=${trip.id}'),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                  Expanded(
+                    child: _CardMiniLink(
+                      label: 'Spend',
+                      onTap: () => context.open('/travel/bills?id=${trip.id}'),
+                    ),
+                  ),
+                  Expanded(
+                    child: _CardMiniLink(
+                      label: 'Plan',
+                      onTap: () => context.open('/travel/plan?id=${trip.id}'),
+                    ),
+                  ),
+                  Expanded(
+                    child: _CardMiniLink(
+                      label: 'IDs',
+                      onTap: () => context.open('/travel/docs?id=${trip.id}'),
+                    ),
+                  ),
+                ],
+              ),
           ],
         ],
       ),
