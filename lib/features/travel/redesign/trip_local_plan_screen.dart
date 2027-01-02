@@ -485,7 +485,7 @@ class _TripLocalPlanScreenState extends ConsumerState<TripLocalPlanScreen> {
           ],
 
           if (activeTab == _ItineraryTab.plan) ...[
-            if (!isCityLocked) ...[
+            if (!isCityLocked && !it.isQuickOuting) ...[
               const TravelSectionLabel(label: 'Local arrival rides'),
               const SizedBox(height: AppSpace.s8),
               TravelWhiteCard(
