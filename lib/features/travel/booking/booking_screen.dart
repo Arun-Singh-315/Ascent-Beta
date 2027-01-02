@@ -10,7 +10,6 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../../../app/app_navigation.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
 import '../../../core/actions/open_apps.dart';
@@ -22,6 +21,7 @@ import '../../../core/travel/booking_service.dart';
 import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/ticket_reader.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/travel_slot_truth.dart';
 import '../../../core/travel/trip_itinerary.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/share/share_out.dart';
@@ -818,17 +818,11 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
                     ),
                   ),
                 ],
-                // Offline PDF section directly at the bottom of the card
+                // ONE unified ticket / voucher files home right inside the card.
+                // Uses shared bookingNeedsPdf(b) so informal/host/address-only
+                // stays never falsely show a red PDF missing error!
                 Divider(height: 1, color: p.line),
-                if (b.files.isEmpty &&
-                    !b.cancelled &&
-                    (b.kind == BookingKind.train ||
-                        b.kind == BookingKind.flight ||
-                        b.kind == BookingKind.bus ||
-                        (b.kind == BookingKind.stay &&
-                            ((b.row.ref ?? '').isNotEmpty ||
-                                (b.row.price ?? 0) > 0 ||
-                                (b.row.address ?? '').isNotEmpty))))
+                if (bookingNeedsPdf(b))
                   InkWell(
                     key: const ValueKey('booking_pdf_missing_alert'),
                     onTap: () => _attachFile(b),
@@ -844,7 +838,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'PDF missing · tap to attach offline copy',
+                              'No offline PDF yet · tap to attach',
                               style: AscentTextStyles.meta.copyWith(
                                 color: p.clay,
                                 fontWeight: FontWeight.w600,
@@ -857,7 +851,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
                       ),
                     ),
                   )
-                else
+                else ...[
                   for (final (i, f) in b.files.indexed) ...[
                     if (i > 0) Divider(height: 1, color: p.line),
                     InkWell(
@@ -915,6 +909,37 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
                       ),
                     ),
                   ],
+                  if (b.files.isNotEmpty) Divider(height: 1, color: p.line),
+                  InkWell(
+                    key: const ValueKey('booking_attach_pdf'),
+                    onTap: () => _attachFile(b),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 11,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(AppIcons.add, size: 18, color: p.leafInk),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              b.files.isEmpty
+                                  ? 'Attach PDF or photo (optional)'
+                                  : 'Attach another PDF or photo',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: p.leafInk,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          Icon(AppIcons.chevronRight, size: 18, color: p.soft),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1050,191 +1075,165 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
             ),
             Expanded(
               child: TravelButton(
-                'IDs',
-                key: const ValueKey('booking_open_ids'),
-                icon: AppIcons.badge,
-                look: TravelButtonLook.plain,
-                onTap: () => context.open('/travel/docs?id=${b.row.tripId}'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        // Upfront Edit & Delete controls (never buried inside ⋯).
-        Row(
-          spacing: 10,
-          children: [
-            Expanded(
-              child: TravelButton(
-                'Edit booking',
+                'Edit',
                 key: const ValueKey('booking_edit'),
                 icon: AppIcons.edit,
                 look: TravelButtonLook.plain,
                 onTap: () => _editBooking(b),
               ),
             ),
-            Expanded(
-              child: TravelButton(
-                'Delete',
-                key: const ValueKey('booking_delete'),
-                icon: AppIcons.deleteOutline,
-                look: TravelButtonLook.plain,
-                onTap: () => _confirmAndDeleteBooking(b),
-              ),
-            ),
           ],
         ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              'Book a ride',
-              style: AscentTextStyles.caption.copyWith(color: p.soft),
-            ),
-            for (final app in rideQuickApps)
-              TravelChip(
-                app.name,
-                on: false,
-                onTap: () =>
-                    openQuickApp(context, ref.read(openAppsProvider), app),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        // ONE restrained grouped utility card (only useful actions, no clutter).
-        Container(
-          decoration: BoxDecoration(
-            color: p.card,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: p.line),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
+        if (b.kind.moves && !b.cancelled && b.until.isAfter(now)) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _CardActionRow(
-                key: const ValueKey('booking_attach_pdf'),
-                icon: AppIcons.add,
-                label: b.files.isEmpty
-                    ? 'Attach PDF or photo'
-                    : 'Attach another file',
-                onTap: () => _attachFile(b),
+              Text(
+                'Book a ride',
+                style: AscentTextStyles.caption.copyWith(color: p.soft),
               ),
-              if (b.kind == BookingKind.train &&
-                  r.ref != null &&
-                  b.until.isAfter(now) &&
-                  !b.cancelled) ...[
-                Divider(height: 1, indent: 46, color: p.line),
-                _CardActionRow(
-                  key: const ValueKey('booking_pnr_status'),
-                  icon: AppIcons.sync,
-                  label: b.status == BookingStatus.waiting
-                      ? 'Check waitlist status'
-                      : 'Check live PNR status',
-                  sub: 'Copies PNR & opens Indian Railways',
-                  onTap: () async {
-                    await _copy(r.ref!, 'PNR');
-                    await ref
-                        .read(openAppsProvider)
-                        .view(
-                          Uri.parse(
-                            'https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.html?locale=en',
-                          ),
-                        );
-                  },
+              for (final app in rideQuickApps)
+                TravelChip(
+                  app.name,
+                  on: false,
+                  onTap: () =>
+                      openQuickApp(context, ref.read(openAppsProvider), app),
                 ),
-              ],
-              if (stay) ...[
-                Divider(height: 1, indent: 46, color: p.line),
-                _CardActionRow(
-                  key: const ValueKey('booking_nearby'),
-                  icon: AppIcons.place,
-                  label: 'Nearby places & essentials',
-                  onTap: () => context.open('/travel/plan?id=${b.row.tripId}'),
-                ),
-              ],
-              if ((BookingService.remindAt(r, now) != null ||
-                      r.reminderId != null) &&
-                  !b.cancelled) ...[
-                Divider(height: 1, indent: 46, color: p.line),
-                InkWell(
-                  key: const ValueKey('booking_remind'),
-                  onTap: () async {
-                    final turnOn = r.reminderId == null || silent;
-                    if (r.reminderId == null || !silent) {
-                      await ref
-                          .read(bookingServiceProvider)
-                          .setReminder(b.id, on: turnOn);
-                    }
-                    if (!turnOn || !context.mounted) return;
-                    final ok = await ref.read(travelAskAlertsProvider)();
-                    if (!context.mounted) return;
-                    ref.invalidate(travelAlertsOnProvider);
-                    if (!ok && context.mounted) {
-                      AscentSnackBar.show(
-                        context,
-                        message:
-                            'Allow notifications for Ascent in your phone’s '
-                            'settings, then it can ring.',
-                      );
-                    }
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(AppIcons.schedule, size: 19, color: p.leafInk),
-                        const SizedBox(width: 13),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Reminder alert',
-                                style: AscentTextStyles.body.copyWith(
-                                  color: p.ink,
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              Text(
-                                silent
-                                    ? 'Notifications off · tap to enable'
-                                    : switch (BookingService.remindAt(r, now)) {
-                                        final at? =>
-                                          '${bookingDay(at)}, ${bookingTime(at, BookingKind.stay)}',
-                                        _ => 'Already sent',
-                                      },
-                                style: AscentTextStyles.meta.copyWith(
-                                  color: p.soft,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          r.reminderId != null && !silent
-                              ? AppIcons.notificationsActive
-                              : AppIcons.notificationsOff,
-                          size: 18,
-                          color: r.reminderId != null && !silent
-                              ? p.leafInk
-                              : p.soft,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
-        ),
+        ],
+        if ((b.kind == BookingKind.train &&
+                r.ref != null &&
+                b.until.isAfter(now) &&
+                !b.cancelled) ||
+            ((BookingService.remindAt(r, now) != null ||
+                    r.reminderId != null) &&
+                !b.cancelled)) ...[
+          const SizedBox(height: 12),
+          // Contextual utility card (shown ONLY when an actionable item exists).
+          Container(
+            decoration: BoxDecoration(
+              color: p.card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: p.line),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                if (b.kind == BookingKind.train &&
+                    r.ref != null &&
+                    b.until.isAfter(now) &&
+                    !b.cancelled)
+                  _CardActionRow(
+                    key: const ValueKey('booking_pnr_status'),
+                    icon: AppIcons.sync,
+                    label: b.status == BookingStatus.waiting
+                        ? 'Check waitlist status'
+                        : 'Check live PNR status',
+                    sub: 'Copies PNR & opens Indian Railways',
+                    onTap: () async {
+                      await _copy(r.ref!, 'PNR');
+                      await ref
+                          .read(openAppsProvider)
+                          .view(
+                            Uri.parse(
+                              'https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.html?locale=en',
+                            ),
+                          );
+                    },
+                  ),
+                if (b.kind == BookingKind.train &&
+                    r.ref != null &&
+                    b.until.isAfter(now) &&
+                    !b.cancelled &&
+                    (BookingService.remindAt(r, now) != null ||
+                        r.reminderId != null))
+                  Divider(height: 1, indent: 46, color: p.line),
+                if ((BookingService.remindAt(r, now) != null ||
+                        r.reminderId != null) &&
+                    !b.cancelled)
+                  InkWell(
+                    key: const ValueKey('booking_remind'),
+                    onTap: () async {
+                      final turnOn = r.reminderId == null || silent;
+                      if (r.reminderId == null || !silent) {
+                        await ref
+                            .read(bookingServiceProvider)
+                            .setReminder(b.id, on: turnOn);
+                      }
+                      if (!turnOn || !context.mounted) return;
+                      final ok = await ref.read(travelAskAlertsProvider)();
+                      if (!context.mounted) return;
+                      ref.invalidate(travelAlertsOnProvider);
+                      if (!ok && context.mounted) {
+                        AscentSnackBar.show(
+                          context,
+                          message:
+                              'Allow notifications for Ascent in your phone’s '
+                              'settings, then it can ring.',
+                        );
+                      }
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(AppIcons.schedule, size: 19, color: p.leafInk),
+                          const SizedBox(width: 13),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Reminder alert',
+                                  style: AscentTextStyles.body.copyWith(
+                                    color: p.ink,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                Text(
+                                  silent
+                                      ? 'Notifications off · tap to enable'
+                                      : switch (BookingService.remindAt(
+                                          r,
+                                          now,
+                                        )) {
+                                          final at? =>
+                                            '${bookingDay(at)}, ${bookingTime(at, BookingKind.stay)}',
+                                          _ => 'Already sent',
+                                        },
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: p.soft,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            r.reminderId != null && !silent
+                                ? AppIcons.notificationsActive
+                                : AppIcons.notificationsOff,
+                            size: 18,
+                            color: r.reminderId != null && !silent
+                                ? p.leafInk
+                                : p.soft,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

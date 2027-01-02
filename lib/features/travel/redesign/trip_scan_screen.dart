@@ -10,12 +10,9 @@ import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_apps.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/ticket_parser.dart';
-import '../../../core/travel/ticket_sms.dart';
 import '../../../core/travel/travel_providers.dart';
 import '../../../core/travel/trip_itinerary.dart';
 import '../../../shared/icons/app_icons.dart';
-import '../../../shared/widgets/ascent_button.dart';
-import '../../../shared/widgets/ascent_dialog.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
 import '../booking/add_booking_screen.dart';
 import '../v3/metro_ticket_scan_screen.dart';
@@ -42,11 +39,10 @@ Future<bool> openBookingApp(
   return ok;
 }
 
-/// Crystal-clear 2-path Booking & Ticket screen (`/travel/scan?id=&kind=&slot=`):
-/// - **Path A — Already booked?** Add offline via PDF/photo, Manual entry,
-///   Booking SMS paste, or Metro QR / Cab bill scanner.
-/// - **Path B — Need to book?** Open trusted apps pre-filled with trip dates
-///   and destination via [bookingApps].
+/// Clean 2-path Booking & Ticket screen (`/travel/scan?id=&kind=&slot=`):
+/// - **Already booked?** Save offline via PDF/photo/SMS, manual form, Metro QR,
+///   or Cab receipt (no fake camera viewfinder, no duplicate SMS toggle).
+/// - **Need to book?** Open trusted apps pre-filled with trip dates & city.
 class TripScanScreen extends ConsumerStatefulWidget {
   const TripScanScreen({
     super.key,
@@ -92,10 +88,15 @@ class _TripScanScreenState extends ConsumerState<TripScanScreen> {
     BookingKind? kind, {
     bool startManual = false,
   }) async {
-    final beforeCount =
-        (ref.read(tripBookingsProvider(widget.tripId)).value ?? const [])
-            .where((b) => !b.cancelled)
-            .length;
+    final before = await ref
+        .read(bookingServiceProvider)
+        .bookings(tripId: widget.tripId);
+    final beforeSig = [
+      for (final b in before)
+        if (!b.cancelled)
+          '${b.id}:${b.files.length}:${b.row.updatedAt.millisecondsSinceEpoch}',
+    ].join('|');
+    if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AddBookingScreen(
@@ -107,12 +108,16 @@ class _TripScanScreenState extends ConsumerState<TripScanScreen> {
     );
     if (!mounted) return;
     ref.invalidate(tripBookingsProvider(widget.tripId));
-    final afterCount =
-        (await ref.read(bookingServiceProvider).bookings(tripId: widget.tripId))
-            .where((b) => !b.cancelled)
-            .length;
+    final after = await ref
+        .read(bookingServiceProvider)
+        .bookings(tripId: widget.tripId);
+    final afterSig = [
+      for (final b in after)
+        if (!b.cancelled)
+          '${b.id}:${b.files.length}:${b.row.updatedAt.millisecondsSinceEpoch}',
+    ].join('|');
     if (!mounted) return;
-    if (afterCount > beforeCount) {
+    if (afterSig != beforeSig) {
       Navigator.of(context).pop(true);
     }
   }
@@ -126,21 +131,6 @@ class _TripScanScreenState extends ConsumerState<TripScanScreen> {
     );
     if (!mounted) return;
     ref.invalidate(tripBookingsProvider(widget.tripId));
-  }
-
-  Future<void> _launchBookingApp(BookingApp app) async {
-    final ok = await AscentDialog.confirm(
-      context: context,
-      title: 'Open ${app.name}?',
-      content:
-          app.note ?? 'Leaves Ascent to search availability on ${app.name}.',
-      confirmLabel: 'Open app',
-    );
-    if (ok != true || !mounted) return;
-    final opened = await openBookingApp(context, ref, app);
-    if (!opened && mounted) {
-      AscentSnackBar.error(context, message: 'Could not open ${app.name}.');
-    }
   }
 
   @override
@@ -186,7 +176,7 @@ class _TripScanScreenState extends ConsumerState<TripScanScreen> {
 
           // ── PATH 1: ALREADY BOOKED? ─────────────────────────────────────────
           const TravelSectionLabel(
-            label: 'Already booked? Add offline',
+            label: 'Already booked? Save offline',
             trailing: TravelTag(
               label: 'Private',
               icon: AppIcons.shield,
@@ -195,100 +185,23 @@ class _TripScanScreenState extends ConsumerState<TripScanScreen> {
           ),
           const SizedBox(height: AppSpace.s8),
 
-          Container(
-            decoration: BoxDecoration(
-              color: tr.wash,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: t.action.withValues(alpha: 0.25),
-                width: 1.2,
-              ),
-            ),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: CustomPaint(
-                      painter: _ViewfinderPainter(
-                        color: t.action.withValues(alpha: 0.38),
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(AppSpace.s16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: t.action,
-                              borderRadius: AppGeometry.roundedr12,
-                            ),
-                            child: Icon(
-                              AppIcons.cameraAlt,
-                              color: t.onAction,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpace.s12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Upload $label',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AscentTextStyles.label.copyWith(
-                                    color: t.label,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  'PDF, screenshot or SMS · read offline on device',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AscentTextStyles.meta.copyWith(
-                                    color: t.labelSecondary,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpace.s12),
-                      AscentButton.primary(
-                        label: 'Upload PDF / Photo / SMS',
-                        onPressed: () {
-                          AscentHaptics.lightImpact();
-                          _openBookingExtractor(parsedKind);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: AppSpace.s10),
-
-          // Explicit alternative ways right underneath (crystal clear!).
           TravelWhiteCard(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Column(
               children: [
                 TravelCompactRow(
+                  icon: AppIcons.filePdf,
+                  title: 'Upload $label',
+                  subtitle: 'PDF, screenshot or SMS · read on-device',
+                  trailingText: 'Upload',
+                  trailingColor: t.action,
+                  onTap: () => _openBookingExtractor(parsedKind),
+                ),
+                Divider(height: 1, color: tr.line),
+                TravelCompactRow(
                   icon: AppIcons.edit,
                   title: 'Enter manually',
-                  subtitle: 'No PDF? Jump straight to the form',
+                  subtitle: 'No PDF? Add details straight into the form',
                   trailingText: 'Form',
                   onTap: () =>
                       _openBookingExtractor(parsedKind, startManual: true),
@@ -309,40 +222,6 @@ class _TripScanScreenState extends ConsumerState<TripScanScreen> {
                   trailingText: 'Scan',
                   onTap: () => _openMetroOrCab(TripTransitKind.cab),
                 ),
-                Divider(height: 1, color: tr.line),
-                Builder(
-                  builder: (_) {
-                    final sms = ref.watch(ticketSmsProvider);
-                    final isOn = sms.isOn;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s14,
-                        vertical: AppSpace.s4,
-                      ),
-                      child: TravelSwitchRow(
-                        title: 'Auto-read booking SMS',
-                        subtitle:
-                            'Spots train, flight & metro confirmations offline',
-                        value: isOn,
-                        onChanged: (v) async {
-                          if (v) {
-                            final ok = await sms.turnOn();
-                            if (!ok && context.mounted) {
-                              AscentSnackBar.show(
-                                context,
-                                message: 'SMS permission not granted.',
-                              );
-                            }
-                          } else {
-                            await sms.turnOff();
-                          }
-                          ref.invalidate(ticketSmsProvider);
-                          if (mounted) setState(() {});
-                        },
-                      ),
-                    );
-                  },
-                ),
               ],
             ),
           ),
@@ -358,7 +237,7 @@ class _TripScanScreenState extends ConsumerState<TripScanScreen> {
             physics: const BouncingScrollPhysics(),
             child: Row(
               children: [
-                for (final (kind, label, icon) in const [
+                for (final (kind, chipLabel, icon) in const [
                   (BookFor.train, 'Train', AppIcons.train),
                   (BookFor.fly, 'Flight', AppIcons.flight),
                   (BookFor.bus, 'Bus', AppIcons.bus),
@@ -367,7 +246,7 @@ class _TripScanScreenState extends ConsumerState<TripScanScreen> {
                 ]) ...[
                   if (kind != BookFor.train) const SizedBox(width: 6),
                   TravelQuickChip(
-                    label: label,
+                    label: chipLabel,
                     icon: icon,
                     selected: _bookTab == kind,
                     onTap: () => setState(() => _bookTab = kind),
@@ -394,7 +273,7 @@ class _TripScanScreenState extends ConsumerState<TripScanScreen> {
                             : 'Opens booking search'),
                     trailingText: 'Open',
                     trailingColor: t.action,
-                    onTap: () => _launchBookingApp(app),
+                    onTap: () => openBookingApp(context, ref, app),
                   ),
                 ],
               ],
@@ -426,57 +305,4 @@ class _TripScanScreenState extends ConsumerState<TripScanScreen> {
       ),
     );
   }
-}
-
-class _ViewfinderPainter extends CustomPainter {
-  const _ViewfinderPainter({required this.color});
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const pad = 8.0;
-    const len = 14.0;
-    final p = Paint()
-      ..color = color
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    canvas.drawLine(const Offset(pad, pad + len), const Offset(pad, pad), p);
-    canvas.drawLine(const Offset(pad, pad), const Offset(pad + len, pad), p);
-    canvas.drawLine(
-      Offset(size.width - pad - len, pad),
-      Offset(size.width - pad, pad),
-      p,
-    );
-    canvas.drawLine(
-      Offset(size.width - pad, pad),
-      Offset(size.width - pad, pad + len),
-      p,
-    );
-    canvas.drawLine(
-      Offset(pad, size.height - pad - len),
-      Offset(pad, size.height - pad),
-      p,
-    );
-    canvas.drawLine(
-      Offset(pad, size.height - pad),
-      Offset(pad + len, size.height - pad),
-      p,
-    );
-    canvas.drawLine(
-      Offset(size.width - pad - len, size.height - pad),
-      Offset(size.width - pad, size.height - pad),
-      p,
-    );
-    canvas.drawLine(
-      Offset(size.width - pad, size.height - pad - len),
-      Offset(size.width - pad, size.height - pad),
-      p,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ViewfinderPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
