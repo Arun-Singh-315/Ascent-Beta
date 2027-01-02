@@ -158,7 +158,8 @@ TripResumeState resolveTripResume({
       final anyRemainingBooked = remainingLegs.any(
         (l) => matchedLegs.containsKey(l.key),
       );
-      final allRemainingSkipped = remainingLegs.isNotEmpty &&
+      final allRemainingSkipped =
+          remainingLegs.isNotEmpty &&
           remainingLegs.every((l) => itinerary.skippedLegs.contains(l.key));
       returnDone = r.legsDone >= r.legsTotal;
       returnSkipped = returnDone && !anyRemainingBooked && allRemainingSkipped;
@@ -174,6 +175,12 @@ TripResumeState resolveTripResume({
     );
     if (!needsStay) {
       staysDone = true;
+    } else if (itinerary.skippedStays.contains('own') ||
+        itinerary.skippedSteps.contains('stay')) {
+      // Self-host / staying with family or friends counts as SORTED across
+      // every leg — never re-prompt for a hotel after subsequent bookings!
+      staysDone = true;
+      staysSkipped = stays.isEmpty;
     } else if (r.staysTotal == 0) {
       staysDone = stays.isNotEmpty;
     } else {
@@ -183,9 +190,10 @@ TripResumeState resolveTripResume({
       final allStaysSkipped = staySlots.every(
         (s) =>
             !matchedStays.containsKey(s.key) &&
-            itinerary.skippedStays.contains(s.key),
+            (itinerary.skippedStays.contains(s.key) ||
+                itinerary.skippedStays.contains('own')),
       );
-      staysDone = r.staysDone >= r.staysTotal;
+      staysDone = r.staysDone >= r.staysTotal || allStaysSkipped;
       staysSkipped = staysDone && !anyStayBooked && allStaysSkipped;
     }
     final activeDocs = itinerary.docs;
@@ -226,8 +234,8 @@ TripResumeState resolveTripResume({
     docsDone = true;
   }
 
-  // Track booked tickets / paid stays missing an offline PDF so removing a PDF
-  // IMMEDIATELY updates Home, Bookings, Travel Hub & Trip Summary.
+  // Track booked transit tickets (and paid stays with a booking ref) missing
+  // an offline PDF. Self-host stays / simple names never nag for a PDF.
   final missingPdf = [
     for (final b in active)
       if (b.files.isEmpty &&
@@ -235,9 +243,8 @@ TripResumeState resolveTripResume({
               b.kind == BookingKind.flight ||
               b.kind == BookingKind.bus ||
               (b.kind == BookingKind.stay &&
-                  ((b.row.ref ?? '').isNotEmpty ||
-                      (b.row.price ?? 0) > 0 ||
-                      (b.row.address ?? '').isNotEmpty))))
+                  (b.row.ref ?? '').trim().isNotEmpty &&
+                  (b.row.price ?? 0) > 0)))
         b,
   ];
   final firstMissing = missingPdf.firstOrNull;
@@ -260,8 +267,7 @@ TripResumeState resolveTripResume({
         done: returnDone && !returnSkipped,
         skipped: returnSkipped,
       ),
-    if (needsStay)
-      (label: 'Hotel', done: staysDone && !staysSkipped, skipped: staysSkipped),
+    if (needsStay) (label: 'Hotel', done: staysDone, skipped: staysSkipped),
     if (itinerary != null && (isIntl || itinerary.isMultiCity))
       (label: 'Docs', done: docsDone && !docsSkipped, skipped: docsSkipped),
     if (missingPdf.isNotEmpty)
