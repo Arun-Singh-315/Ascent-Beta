@@ -6,6 +6,11 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## January 2027
 
+- **2 Jan 2027 (Plan v3) — Proportional Block Heights, Drag-to-Reschedule, Buddy Inline Co-Planner & Hero Parity.**
+  - Added proportional minimum heights (`56 px → 108 px` scaling by duration) and amber conflict drag-target glow in [`TimelineBlockCard`](lib/features/planning/widgets/timeline_block_card.dart), plus `LongPressDraggable` / `DragTarget` rescheduling with live tight-fit warnings and Undo in [`DayLensView`](lib/features/planning/widgets/day_lens_view.dart).
+  - Replaced Buddy's forced redirect to a blank `PlanPadScreen` on `"plan my day"` with [`BuddyInlinePlanCard`](lib/features/planning/widgets/buddy_inline_plan_card.dart) inside [`BuddyScreen`](lib/features/buddy/buddy_screen.dart) — renders a translucent Harbor Navy draft with live `DayHorizonBar`, proposed focus block at best energy slot, `Apply` (with Undo), and `Customize` (`/your-plans`).
+  - Brought Harbor Navy hero & cool slate backdrop parity to [`PlanPageScreen`](lib/features/buddy/plan_page_screen.dart) and [`PlansScreen`](lib/features/plans/plans_screen.dart).
+
 - **2 Jan 2027 (Travel v4) — 3D Flip Wallet Boarding Pass, Live Journey Strip, Readiness Ring, Connected Route Timeline & Cool Mist Canvas.**
   - Upgraded [`TravelPalette.light`](lib/app/theme/travel_palette.dart) canvas from pure `#FFFFFF` to calm cool mist (`#F4F7FB`) behind elevated crisp white cards and Harbor Navy heroes (replaces clinical white-on-white flatness from 28 Dec 2026).
   - Added [`travel_v4_widgets.dart`](lib/features/travel/redesign/travel_v4_widgets.dart): [`TripReadinessRing`](lib/features/travel/redesign/travel_v4_widgets.dart) (bookings + docs + packed Care doses), Flighty-inspired [`LiveJourneyStrip`](lib/features/travel/redesign/travel_v4_widgets.dart) (en-route %, countdown, live day progress, real 3-letter booking codes), and Apple Wallet-style 3D Y-axis [`WalletFlipPass`](lib/features/travel/redesign/travel_v4_widgets.dart) + [`WalletPassQrBack`](lib/features/travel/redesign/travel_v4_widgets.dart) reusing existing pure-Dart `QrView` (strictly black-on-white in light & dark mode, Copy PNR, Share safe).

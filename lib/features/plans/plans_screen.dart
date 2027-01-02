@@ -13,6 +13,7 @@ import '../../core/database/app_database.dart';
 import '../../core/providers/database_provider.dart';
 import '../../core/services/plan_collection_service.dart';
 import '../../shared/widgets/app_surfaces.dart';
+import '../../shared/widgets/ascent_backdrop.dart';
 import '../../shared/widgets/ascent_composer.dart';
 import '../../shared/widgets/ascent_button.dart';
 import '../../shared/widgets/ascent_scaffold.dart';
@@ -168,25 +169,29 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
       ..._list(collections),
     ];
 
-    return AscentScaffold(
-      title: 'Plans',
-      actions: const [HistoryAction(module: 'routines')],
-      body: CustomScrollView(
-        key: const ValueKey('plans_scroll'),
-        physics: const BouncingScrollPhysics(),
-        // Your plans come first once you have any; starting a new one
-        // follows. With none yet, the ways to start lead.
-        slivers: [
-          if (hasPlans) ...[
-            ...mine,
-            SliverToBoxAdapter(child: _heading(g, 'Start another plan')),
-            ...create,
-          ] else ...[
-            ...create,
-            ...mine,
+    return AscentBackdrop(
+      tone: BackdropTone.things,
+      child: AscentScaffold(
+        title: 'Plans',
+        backgroundColor: Colors.transparent,
+        actions: const [HistoryAction(module: 'routines')],
+        body: CustomScrollView(
+          key: const ValueKey('plans_scroll'),
+          physics: const BouncingScrollPhysics(),
+          // Your plans come first once you have any; starting a new one
+          // follows. With none yet, the ways to start lead.
+          slivers: [
+            if (hasPlans) ...[
+              ...mine,
+              SliverToBoxAdapter(child: _heading(g, 'Start another plan')),
+              ...create,
+            ] else ...[
+              ...create,
+              ...mine,
+            ],
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s40)),
           ],
-          const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s40)),
-        ],
+        ),
       ),
     );
   }

@@ -38,6 +38,7 @@ import 'package:intl/intl.dart';
 
 import '../../shared/widgets/ascent_snack_bar.dart';
 import '../../shared/widgets/voice_mic_button.dart';
+import '../planning/widgets/buddy_inline_plan_card.dart';
 import 'buddy_look.dart';
 import 'buddy_plan_views.dart';
 import 'plan_pad_screen.dart';
@@ -76,6 +77,7 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen>
 
   /// No key: show the key form instead of on-phone planning.
   bool _showConnect = false;
+  String? _inlinePlanRequest;
 
   void _changed() {
     if (mounted) setState(() {});
@@ -136,8 +138,17 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen>
     _toEnd();
   }
 
-  /// A plan request opens the plan pad (for tomorrow when it says so).
-  void _startLocal(String request) => openPlanPad(context, request);
+  /// Shows an inline co-planner preview card right inside Buddy's sky room
+  /// instead of kicking the user out to a blank plan pad.
+  void _startLocal(String request) {
+    AscentHaptics.selectionClick();
+    setState(
+      () => _inlinePlanRequest = request.trim().isEmpty
+          ? 'Plan my day'
+          : request.trim(),
+    );
+    _toEnd();
+  }
 
   /// On the phone: **always asks confirmation first** and connects directly
   /// to Travel (real saved trips!), Promises, Medicine, Money, Vault, and
@@ -398,6 +409,15 @@ class _BuddyScreenState extends ConsumerState<BuddyScreen>
                     onConnect: () => setState(() => _showConnect = true),
                   ),
                 ),
+                if (_inlinePlanRequest != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                    child: BuddyInlinePlanCard(
+                      request: _inlinePlanRequest!,
+                      onDismiss: () =>
+                          setState(() => _inlinePlanRequest = null),
+                    ),
+                  ),
                 SafeArea(
                   top: false,
                   child: Padding(
