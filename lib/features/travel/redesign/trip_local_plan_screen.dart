@@ -55,6 +55,7 @@ class _TripLocalPlanScreenState extends ConsumerState<TripLocalPlanScreen> {
   bool _seededLocal = false;
   _ItineraryTab _tab = _ItineraryTab.plan;
   String? _viewingCityId;
+  int? _selectedDayIndex;
 
   @override
   void dispose() {
@@ -655,111 +656,218 @@ class _TripLocalPlanScreenState extends ConsumerState<TripLocalPlanScreen> {
                     ],
                   ),
                 ),
-            ] else
-              for (final (gIdx, group) in dayGroups.indexed) ...[
-                if (gIdx > 0) const SizedBox(height: AppSpace.s12),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
+            ] else ...[
+              if (dayGroups.length >= 2) ...[
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
                   child: Row(
                     children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: isCityLocked ? t.success : t.action,
-                          shape: BoxShape.circle,
-                        ),
+                      TravelQuickChip(
+                        label: 'All days',
+                        selected: _selectedDayIndex == null,
+                        onTap: () => setState(() => _selectedDayIndex = null),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          group.$1.toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.eyebrow.copyWith(
-                            color: isCityLocked ? t.success : t.action,
-                            letterSpacing: 0.9,
-                          ),
+                      const SizedBox(width: 6),
+                      for (final (idx, group) in dayGroups.indexed) ...[
+                        TravelQuickChip(
+                          label: group.$1.split(' · ').first,
+                          selected: _selectedDayIndex == idx,
+                          onTap: () => setState(() => _selectedDayIndex = idx),
                         ),
-                      ),
-                      Text(
-                        '${group.$2.length}',
-                        style: AscentTextStyles.meta.copyWith(
-                          color: t.labelTertiary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                TravelWhiteCard(
-                  tinted: isCityLocked,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
-                  child: Column(
-                    children: [
-                      for (final (i, ev) in group.$2.indexed) ...[
-                        if (i > 0) Divider(height: 1, color: tr.line),
-                        _EventRow(
-                          event: ev,
-                          timeLabel: ev.timed && ev.at != null
-                              ? fmtClock.format(ev.at!)
-                              : null,
-                          subtitle: [
-                            if (isAllCities && ev.cityId != null)
-                              it.cityChapters
-                                      .where((c) => c.id == ev.cityId)
-                                      .firstOrNull
-                                      ?.city ??
-                                  '',
-                            if ((ev.venue ?? '').trim().isNotEmpty)
-                              ev.venue!.trim(),
-                            if ((ev.note ?? '').trim().isNotEmpty)
-                              ev.note!.trim(),
-                            if (ev.isImported) 'Imported',
-                          ].where((s) => s.isNotEmpty).join(' · '),
-                          isGps: false,
-                          readOnly: isCityLocked,
-                          onToggle: isCityLocked
-                              ? null
-                              : () {
-                                  AscentHaptics.lightImpact();
-                                  notifier.toggleEventDone(ev.id);
-                                },
-                          onEdit: isCityLocked ? null : () => _editEvent(ev),
-                          onMaps: (ev.venue ?? ev.title).trim().isEmpty
-                              ? null
-                              : () => openMaps(
-                                  context,
-                                  ref,
-                                  search: ev.venue ?? ev.title,
-                                ),
-                          onDelete: isCityLocked
-                              ? null
-                              : () async {
-                                  final ok = await AscentDialog.confirm(
-                                    context: context,
-                                    title: 'Delete stop?',
-                                    content:
-                                        'Remove "${ev.title}" from your plan?',
-                                    confirmLabel: 'Delete',
-                                    isDestructive: true,
-                                  );
-                                  if (ok != true || !context.mounted) return;
-                                  final backup = ev;
-                                  await notifier.removeEvent(ev.id);
-                                  if (!context.mounted) return;
-                                  AscentSnackBar.undo(
-                                    context,
-                                    message: 'Removed "${backup.title}".',
-                                    onUndo: () => notifier.restoreEvent(backup),
-                                  );
-                                },
-                        ),
+                        const SizedBox(width: 6),
                       ],
                     ],
                   ),
                 ),
+                const SizedBox(height: AppSpace.s12),
               ],
+              for (final (gIdx, group) in dayGroups.indexed)
+                if (_selectedDayIndex == null || _selectedDayIndex == gIdx) ...[
+                  if (gIdx > 0 && _selectedDayIndex == null)
+                    const SizedBox(height: AppSpace.s14),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: isCityLocked ? t.success : t.action,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: (isCityLocked ? t.success : t.action)
+                                    .withValues(alpha: 0.28),
+                                blurRadius: 6,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            group.$1.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AscentTextStyles.eyebrow.copyWith(
+                              color: isCityLocked ? t.success : t.action,
+                              letterSpacing: 0.9,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tr.wash,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${group.$2.length} ${group.$2.length == 1 ? 'stop' : 'stops'}',
+                            style: AscentTextStyles.meta.copyWith(
+                              color: t.labelSecondary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Polarsteps-style connected vertical route rail beside cards.
+                  for (final (i, ev) in group.$2.indexed)
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            width: 24,
+                            child: Column(
+                              children: [
+                                Container(
+                                  width: 2,
+                                  height: 18,
+                                  color: i == 0
+                                      ? t.action.withValues(alpha: 0)
+                                      : (isCityLocked ? t.success : t.action)
+                                            .withValues(alpha: 0.28),
+                                ),
+                                Container(
+                                  width: 11,
+                                  height: 11,
+                                  decoration: BoxDecoration(
+                                    color: ev.done || isCityLocked
+                                        ? t.success
+                                        : tr.card,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: ev.done || isCityLocked
+                                          ? t.success
+                                          : t.action,
+                                      width: 2.2,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Container(
+                                    width: 2,
+                                    color: i == group.$2.length - 1
+                                        ? t.action.withValues(alpha: 0)
+                                        : (isCityLocked ? t.success : t.action)
+                                              .withValues(alpha: 0.28),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                bottom: i == group.$2.length - 1
+                                    ? 0
+                                    : AppSpace.s8,
+                              ),
+                              child: TravelWhiteCard(
+                                tinted: isCityLocked,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpace.s2,
+                                ),
+                                child: _EventRow(
+                                  event: ev,
+                                  timeLabel: ev.timed && ev.at != null
+                                      ? fmtClock.format(ev.at!)
+                                      : null,
+                                  subtitle: [
+                                    if (isAllCities && ev.cityId != null)
+                                      it.cityChapters
+                                              .where((c) => c.id == ev.cityId)
+                                              .firstOrNull
+                                              ?.city ??
+                                          '',
+                                    if ((ev.venue ?? '').trim().isNotEmpty)
+                                      ev.venue!.trim(),
+                                    if ((ev.note ?? '').trim().isNotEmpty)
+                                      ev.note!.trim(),
+                                    if (ev.isImported) 'Imported',
+                                  ].where((s) => s.isNotEmpty).join(' · '),
+                                  isGps: false,
+                                  readOnly: isCityLocked,
+                                  onToggle: isCityLocked
+                                      ? null
+                                      : () {
+                                          AscentHaptics.lightImpact();
+                                          notifier.toggleEventDone(ev.id);
+                                        },
+                                  onEdit: isCityLocked
+                                      ? null
+                                      : () => _editEvent(ev),
+                                  onMaps: (ev.venue ?? ev.title).trim().isEmpty
+                                      ? null
+                                      : () => openMaps(
+                                          context,
+                                          ref,
+                                          search: ev.venue ?? ev.title,
+                                        ),
+                                  onDelete: isCityLocked
+                                      ? null
+                                      : () async {
+                                          final ok = await AscentDialog.confirm(
+                                            context: context,
+                                            title: 'Delete stop?',
+                                            content:
+                                                'Remove "${ev.title}" from your plan?',
+                                            confirmLabel: 'Delete',
+                                            isDestructive: true,
+                                          );
+                                          if (ok != true || !context.mounted) {
+                                            return;
+                                          }
+                                          final backup = ev;
+                                          await notifier.removeEvent(ev.id);
+                                          if (!context.mounted) return;
+                                          AscentSnackBar.undo(
+                                            context,
+                                            message:
+                                                'Removed "${backup.title}".',
+                                            onUndo: () =>
+                                                notifier.restoreEvent(backup),
+                                          );
+                                        },
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+            ],
           ] else ...[
             if (visited.isEmpty)
               TravelWhiteCard(

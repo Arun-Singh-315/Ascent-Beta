@@ -32,6 +32,7 @@ import '../../../shared/widgets/ascent_switch.dart';
 import '../../../shared/widgets/skeleton_shimmer.dart';
 import 'itinerary_sheets.dart';
 import 'travel_chrome.dart';
+import 'travel_v4_widgets.dart';
 
 /// Pure Apple-white Trip Cockpit (`/travel/trip?id=`):
 /// - Harbor Navy boarding-pass hero with live route arc & explicit `Start trip` gate.
@@ -411,6 +412,17 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
     final firstPending = summary.items.firstOrNull;
 
     final stayDone = split.stays.isNotEmpty || it.skippedStays.contains('own');
+    final readiness = computeTripReadiness(
+      summary: summary,
+      doses: doses,
+      hasCareDoses: doses.$2 > 0,
+    );
+    final journey = computeLiveJourneyStatus(
+      trip: trip,
+      it: it,
+      bookings: bookings,
+      now: now,
+    );
 
     return TravelPageShell(
       eyebrow: 'Trip overview',
@@ -587,36 +599,68 @@ class _TripCockpitScreenState extends ConsumerState<TripCockpitScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpace.s14),
-                  Text(
-                    trip.trip.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.greeting.copyWith(
-                      color: tr.heroInk,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    [
-                      dates.primary,
-                      if (dates.transitNote != null) dates.transitNote!,
-                    ].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AscentTextStyles.meta.copyWith(color: tr.heroMuted),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              trip.trip.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.greeting.copyWith(
+                                color: tr.heroInk,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              [
+                                dates.primary,
+                                if (dates.transitNote != null)
+                                  dates.transitNote!,
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: tr.heroMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.s12),
+                      TripReadinessRing(
+                        ratio: readiness.ratio,
+                        size: 52,
+                        strokeWidth: 4.5,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSpace.s16),
                   TravelRouteArc(
                     fromLabel: fromLabel,
-                    fromCode: TravelRouteArc.deriveCode(fromLabel),
+                    fromCode: (split.arrive?.row.fromPlace?.trim().length == 3)
+                        ? split.arrive!.row.fromPlace!.trim().toUpperCase()
+                        : TravelRouteArc.deriveCode(fromLabel),
                     toLabel: toLabel,
-                    progress: live
-                        ? 0.56
-                        : trip.ended
-                        ? 1.0
-                        : 0.34,
-                    live: live,
+                    toCode: (split.arrive?.row.toPlace?.trim().length == 3)
+                        ? split.arrive!.row.toPlace!.trim().toUpperCase()
+                        : null,
+                    progress:
+                        journey?.progress ??
+                        (live
+                            ? 0.56
+                            : trip.ended
+                            ? 1.0
+                            : 0.34),
+                    live: journey?.isLive ?? live,
                   ),
+                  if (journey != null) ...[
+                    const SizedBox(height: AppSpace.s12),
+                    LiveJourneyStrip(status: journey),
+                  ],
                   const SizedBox(height: AppSpace.s14),
                   const TravelTicketDivider(),
                   const SizedBox(height: AppSpace.s8),

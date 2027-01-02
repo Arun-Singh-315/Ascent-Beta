@@ -66,13 +66,13 @@ class TravelPalette {
     Color(0xFF1E3254),
   ];
 
-  // Pure Apple white light background (#FFFFFF, Arun 28 Dec 2026) with crisp
-  // hairlines, Calm Blue action accent, and Harbor Navy hero boarding cards.
+  // Calm cool-mist canvas (#F4F7FB light / #0A0F17 dark, Travel v4) behind
+  // crisp white elevated cards, hairlines, and Harbor Navy boarding-pass heroes.
   static const light = TravelPalette._(
-    page: Color(0xFFFFFFFF),
-    wash: Color(0xFFF6F8FC),
+    page: Color(0xFFF4F7FB),
+    wash: Color(0xFFEAF0F7),
     card: Color(0xFFFFFFFF),
-    line: Color(0xFFE3E8F0),
+    line: Color(0xFFE1E7F0),
     ink: Color(0xFF0F1D30),
     soft: Color(0xFF56657C),
     leaf: Color(0xFF13325C),

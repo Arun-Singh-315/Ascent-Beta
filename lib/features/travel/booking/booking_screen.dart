@@ -31,6 +31,7 @@ import '../../../shared/widgets/ascent_snack_bar.dart';
 import 'add_booking_screen.dart';
 import 'booking_words.dart';
 import '../../../core/travel/travel_links.dart';
+import '../redesign/travel_v4_widgets.dart';
 import 'travel_look.dart';
 
 /// Opens a booking's stored original PDF/photo directly (used by `PDF ›` chips).
@@ -63,6 +64,7 @@ class BookingScreen extends ConsumerStatefulWidget {
 class _BookingScreenState extends ConsumerState<BookingScreen>
     with WidgetsBindingObserver {
   Timer? _tick;
+  bool _showQrBack = false;
 
   @override
   void initState() {
@@ -470,397 +472,502 @@ class _BookingScreenState extends ConsumerState<BookingScreen>
             )
           : null,
       children: [
-        // ONE unified, executive Boarding-Pass / Voucher card with every detail.
-        Container(
-          decoration: BoxDecoration(
-            color: p.card,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: p.line),
-            boxShadow: Theme.of(context).brightness == Brightness.dark
-                ? null
-                : [
-                    BoxShadow(
-                      color: p.ink.withValues(alpha: 0.045),
-                      blurRadius: 12,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Signature Harbor Navy boarding-pass header
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [p.heroTop, p.heroBottom],
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: p.heroPill,
-                        borderRadius: BorderRadius.circular(12),
+        // ONE unified, executive Apple Wallet 3D flip Boarding-Pass / Voucher card.
+        WalletFlipPass(
+          flipped: _showQrBack,
+          front: Container(
+            decoration: BoxDecoration(
+              color: p.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: p.line),
+              boxShadow: Theme.of(context).brightness == Brightness.dark
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: p.ink.withValues(alpha: 0.045),
+                        blurRadius: 12,
+                        offset: const Offset(0, 2),
                       ),
-                      child: Icon(
-                        bookingIcon(b.kind),
-                        size: 20,
-                        color: p.heroInk,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            b.kind.label.toUpperCase(),
-                            style: AscentTextStyles.eyebrow.copyWith(
-                              color: p.heroMuted,
-                              fontSize: 10.5,
-                              letterSpacing: 0.9,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              stay || !b.kind.moves
-                                  ? r.title
-                                  : [
-                                          if (r.number != null) r.number!,
-                                          if (r.title != b.kind.label &&
-                                              !(r.number != null &&
-                                                  r.title.contains(r.number!)))
-                                            r.title,
-                                        ]
-                                        .join(' · ')
-                                        .replaceFirst(
-                                          RegExp(r'^$'),
-                                          b.kind.label,
-                                        ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AscentTextStyles.cardTitle.copyWith(
-                                color: p.heroInk,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                                height: 1.2,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: p.heroPill,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: p.heroInk.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Text(
-                        b.status == BookingStatus.waiting
-                            ? '$count · WL'
-                            : count,
-                        style: AscentTextStyles.meta.copyWith(
-                          color: p.heroInk,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Divider(height: 1, color: p.line),
-              // Route / Check-in–out row
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                child: _Times(b),
-              ),
-              // Signature Apple Wallet-style dashed perforation divider with side notches
-              if (r.ref != null ||
-                  (b.kind == BookingKind.train && coaches.length == 1) ||
-                  (r.note != null &&
-                      !r.note!.startsWith(ascentDocNotePrefix)) ||
-                  (r.price != null && r.price! > 0) ||
-                  (stay && r.phone != null)) ...[
-                _TicketPerforation(notchColor: p.page, lineColor: p.line),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  child: Wrap(
-                    spacing: 20,
-                    runSpacing: 12,
-                    children: [
-                      if (r.ref != null)
-                        _DetailField(
-                          key: const ValueKey('booking_ref'),
-                          label: rail ? 'PNR' : 'BOOKING REF',
-                          value: rail && r.ref!.length == 10
-                              ? '${r.ref!.substring(0, 3)} ${r.ref!.substring(3, 6)} ${r.ref!.substring(6)}'
-                              : r.ref!,
-                          trailing: Icon(
-                            AppIcons.copy,
-                            size: 14,
-                            color: p.leafInk,
-                          ),
-                          onTap: () =>
-                              _copy(r.ref!, rail ? 'PNR' : 'Booking number'),
-                        ),
-                      if (b.kind == BookingKind.train && coaches.length == 1)
-                        _DetailField(
-                          label: 'COACH',
-                          value: coaches.single,
-                          valueKey: const ValueKey('booking_coach'),
-                        ),
-                      if (r.note != null &&
-                          !r.note!.startsWith(ascentDocNotePrefix))
-                        _DetailField(
-                          label: stay ? 'ROOMS' : 'CLASS',
-                          value: r.note!,
-                        ),
-                      if (r.price != null && r.price! > 0)
-                        _DetailField(
-                          label: 'FARE',
-                          value:
-                              '₹${r.price!.toStringAsFixed(r.price! % 1 == 0 ? 0 : 2)}',
-                          trailing: Icon(
-                            AppIcons.edit,
-                            size: 13.5,
-                            color: p.leafInk,
-                          ),
-                          onTap: () => _editBooking(b),
-                        ),
-                      if (stay && r.phone != null)
-                        _DetailField(
-                          label: 'PHONE',
-                          value: r.phone!,
-                          trailing: Icon(
-                            AppIcons.copy,
-                            size: 14,
-                            color: p.leafInk,
-                          ),
-                          onTap: () => _copy(r.phone!, 'Phone'),
-                        ),
                     ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Signature Harbor Navy boarding-pass header
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [p.heroTop, p.heroBottom],
+                    ),
                   ),
-                ),
-              ],
-              // Compact passenger & seat rows inside the same card
-              if (b.kind.moves && seats.isNotEmpty) ...[
-                Divider(height: 1, color: p.line),
-                Padding(
-                  key: const ValueKey('booking_seats'),
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'PASSENGERS',
-                        style: AscentTextStyles.eyebrow.copyWith(
-                          color: p.soft,
-                          fontSize: 10.5,
-                          letterSpacing: 0.8,
+                      Container(
+                        width: 38,
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: p.heroPill,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          bookingIcon(b.kind),
+                          size: 20,
+                          color: p.heroInk,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      for (final (i, s) in seats.indexed) ...[
-                        if (i > 0) const SizedBox(height: 8),
-                        Row(
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text(
-                                name(s),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AscentTextStyles.body.copyWith(
-                                  color: p.ink,
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                            Text(
+                              b.kind.label.toUpperCase(),
+                              style: AscentTextStyles.eyebrow.copyWith(
+                                color: p.heroMuted,
+                                fontSize: 10.5,
+                                letterSpacing: 0.9,
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: s.status == 'confirmed'
-                                    ? p.skyTint
-                                    : p.clayTint,
-                                borderRadius: BorderRadius.circular(7),
-                              ),
+                            const SizedBox(height: 2),
+                            Semantics(
+                              header: true,
                               child: Text(
-                                BookingView.seatOf(s).label!,
-                                style: AscentTextStyles.meta.copyWith(
-                                  color: s.status == 'confirmed'
-                                      ? p.skyInk
-                                      : p.clay,
+                                stay || !b.kind.moves
+                                    ? r.title
+                                    : [
+                                            if (r.number != null) r.number!,
+                                            if (r.title != b.kind.label &&
+                                                !(r.number != null &&
+                                                    r.title.contains(
+                                                      r.number!,
+                                                    )))
+                                              r.title,
+                                          ]
+                                          .join(' · ')
+                                          .replaceFirst(
+                                            RegExp(r'^$'),
+                                            b.kind.label,
+                                          ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.cardTitle.copyWith(
+                                  color: p.heroInk,
+                                  fontSize: 17,
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 12.5,
+                                  height: 1.2,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      ],
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.heroPill,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: p.heroInk.withValues(alpha: 0.2),
+                              ),
+                            ),
+                            child: Text(
+                              b.status == BookingStatus.waiting
+                                  ? '$count · WL'
+                                  : count,
+                              style: AscentTextStyles.meta.copyWith(
+                                color: p.heroInk,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Material(
+                            color: p.heroPill,
+                            borderRadius: BorderRadius.circular(16),
+                            child: InkWell(
+                              key: const ValueKey('wallet_flip_front_btn'),
+                              onTap: () {
+                                AscentHaptics.selectionClick();
+                                setState(() => _showQrBack = true);
+                              },
+                              borderRadius: BorderRadius.circular(16),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 5,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      AppIcons.swapHoriz,
+                                      size: 13,
+                                      color: p.heroInk,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Pass QR',
+                                      style: AscentTextStyles.meta.copyWith(
+                                        color: p.heroInk,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-              ],
-              // Boarding point / hotel address inside the same card
-              if (r.address != null) ...[
                 Divider(height: 1, color: p.line),
-                InkWell(
-                  onTap: () => _copy(r.address!, 'Address'),
-                  child: Padding(
+                // Route / Check-in–out row
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                  child: _Times(b),
+                ),
+                // Signature Apple Wallet-style dashed perforation divider with side notches
+                if (r.ref != null ||
+                    (b.kind == BookingKind.train && coaches.length == 1) ||
+                    (r.note != null &&
+                        !r.note!.startsWith(ascentDocNotePrefix)) ||
+                    (r.price != null && r.price! > 0) ||
+                    (stay && r.phone != null)) ...[
+                  _TicketPerforation(notchColor: p.page, lineColor: p.line),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Wrap(
+                      spacing: 20,
+                      runSpacing: 12,
+                      children: [
+                        if (r.ref != null)
+                          _DetailField(
+                            key: const ValueKey('booking_ref'),
+                            label: rail ? 'PNR' : 'BOOKING REF',
+                            value: rail && r.ref!.length == 10
+                                ? '${r.ref!.substring(0, 3)} ${r.ref!.substring(3, 6)} ${r.ref!.substring(6)}'
+                                : r.ref!,
+                            trailing: Icon(
+                              AppIcons.copy,
+                              size: 14,
+                              color: p.leafInk,
+                            ),
+                            onTap: () =>
+                                _copy(r.ref!, rail ? 'PNR' : 'Booking number'),
+                          ),
+                        if (b.kind == BookingKind.train && coaches.length == 1)
+                          _DetailField(
+                            label: 'COACH',
+                            value: coaches.single,
+                            valueKey: const ValueKey('booking_coach'),
+                          ),
+                        if (r.note != null &&
+                            !r.note!.startsWith(ascentDocNotePrefix))
+                          _DetailField(
+                            label: stay ? 'ROOMS' : 'CLASS',
+                            value: r.note!,
+                          ),
+                        if (r.price != null && r.price! > 0)
+                          _DetailField(
+                            label: 'FARE',
+                            value:
+                                '₹${r.price!.toStringAsFixed(r.price! % 1 == 0 ? 0 : 2)}',
+                            trailing: Icon(
+                              AppIcons.edit,
+                              size: 13.5,
+                              color: p.leafInk,
+                            ),
+                            onTap: () => _editBooking(b),
+                          ),
+                        if (stay && r.phone != null)
+                          _DetailField(
+                            label: 'PHONE',
+                            value: r.phone!,
+                            trailing: Icon(
+                              AppIcons.copy,
+                              size: 14,
+                              color: p.leafInk,
+                            ),
+                            onTap: () => _copy(r.phone!, 'Phone'),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+                // Compact passenger & seat rows inside the same card
+                if (b.kind.moves && seats.isNotEmpty) ...[
+                  Divider(height: 1, color: p.line),
+                  Padding(
+                    key: const ValueKey('booking_seats'),
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    child: Row(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(AppIcons.place, size: 16, color: p.soft),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        Text(
+                          'PASSENGERS',
+                          style: AscentTextStyles.eyebrow.copyWith(
+                            color: p.soft,
+                            fontSize: 10.5,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        for (final (i, s) in seats.indexed) ...[
+                          if (i > 0) const SizedBox(height: 8),
+                          Row(
                             children: [
-                              Text(
-                                stay ? 'ADDRESS' : 'BOARDING AT',
-                                style: AscentTextStyles.eyebrow.copyWith(
-                                  color: p.soft,
-                                  fontSize: 10.5,
-                                  letterSpacing: 0.8,
+                              Expanded(
+                                child: Text(
+                                  name(s),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AscentTextStyles.body.copyWith(
+                                    color: p.ink,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                r.address!,
-                                style: AscentTextStyles.body.copyWith(
-                                  color: p.ink,
-                                  fontSize: 14,
-                                  height: 1.35,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: s.status == 'confirmed'
+                                      ? p.skyTint
+                                      : p.clayTint,
+                                  borderRadius: BorderRadius.circular(7),
+                                ),
+                                child: Text(
+                                  BookingView.seatOf(s).label!,
+                                  style: AscentTextStyles.meta.copyWith(
+                                    color: s.status == 'confirmed'
+                                        ? p.skyInk
+                                        : p.clay,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(AppIcons.copy, size: 15, color: p.leafInk),
+                        ],
                       ],
                     ),
                   ),
-                ),
-              ],
-              // Offline PDF section directly at the bottom of the card
-              Divider(height: 1, color: p.line),
-              if (b.files.isEmpty &&
-                  !b.cancelled &&
-                  (b.kind == BookingKind.train ||
-                      b.kind == BookingKind.flight ||
-                      b.kind == BookingKind.bus ||
-                      (b.kind == BookingKind.stay &&
-                          ((b.row.ref ?? '').isNotEmpty ||
-                              (b.row.price ?? 0) > 0 ||
-                              (b.row.address ?? '').isNotEmpty))))
-                InkWell(
-                  key: const ValueKey('booking_pdf_missing_alert'),
-                  onTap: () => _attachFile(b),
-                  child: Container(
-                    color: p.clayTint,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(AppIcons.filePdf, size: 18, color: p.clay),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'PDF missing · tap to attach offline copy',
-                            style: AscentTextStyles.meta.copyWith(
-                              color: p.clay,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                        Icon(AppIcons.chevronRight, size: 18, color: p.clay),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                for (final (i, f) in b.files.indexed) ...[
-                  if (i > 0) Divider(height: 1, color: p.line),
+                ],
+                // Boarding point / hotel address inside the same card
+                if (r.address != null) ...[
+                  Divider(height: 1, color: p.line),
                   InkWell(
-                    key: ValueKey('original_${f.id}'),
-                    onTap: () => _original(f),
+                    onTap: () => _copy(r.address!, 'Address'),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 11,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(AppIcons.filePdf, size: 18, color: p.leafInk),
-                          const SizedBox(width: 10),
+                          Icon(AppIcons.place, size: 16, color: p.soft),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  f.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AscentTextStyles.body.copyWith(
-                                    color: p.ink,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
+                                  stay ? 'ADDRESS' : 'BOARDING AT',
+                                  style: AscentTextStyles.eyebrow.copyWith(
+                                    color: p.soft,
+                                    fontSize: 10.5,
+                                    letterSpacing: 0.8,
                                   ),
                                 ),
+                                const SizedBox(height: 2),
                                 Text(
-                                  'Saved offline · tap to open',
-                                  style: AscentTextStyles.meta.copyWith(
-                                    color: p.soft,
-                                    fontSize: 11.5,
+                                  r.address!,
+                                  style: AscentTextStyles.body.copyWith(
+                                    color: p.ink,
+                                    fontSize: 14,
+                                    height: 1.35,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          IconButton(
-                            icon: Icon(
-                              AppIcons.deleteOutline,
-                              size: 17,
-                              color: p.soft,
-                            ),
-                            tooltip: 'Remove file',
-                            onPressed: () => _removeFile(b, f),
-                          ),
-                          Icon(AppIcons.chevronRight, size: 18, color: p.soft),
+                          const SizedBox(width: 8),
+                          Icon(AppIcons.copy, size: 15, color: p.leafInk),
                         ],
                       ),
                     ),
                   ),
                 ],
+                // Offline PDF section directly at the bottom of the card
+                Divider(height: 1, color: p.line),
+                if (b.files.isEmpty &&
+                    !b.cancelled &&
+                    (b.kind == BookingKind.train ||
+                        b.kind == BookingKind.flight ||
+                        b.kind == BookingKind.bus ||
+                        (b.kind == BookingKind.stay &&
+                            ((b.row.ref ?? '').isNotEmpty ||
+                                (b.row.price ?? 0) > 0 ||
+                                (b.row.address ?? '').isNotEmpty))))
+                  InkWell(
+                    key: const ValueKey('booking_pdf_missing_alert'),
+                    onTap: () => _attachFile(b),
+                    child: Container(
+                      color: p.clayTint,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(AppIcons.filePdf, size: 18, color: p.clay),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'PDF missing · tap to attach offline copy',
+                              style: AscentTextStyles.meta.copyWith(
+                                color: p.clay,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          Icon(AppIcons.chevronRight, size: 18, color: p.clay),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  for (final (i, f) in b.files.indexed) ...[
+                    if (i > 0) Divider(height: 1, color: p.line),
+                    InkWell(
+                      key: ValueKey('original_${f.id}'),
+                      onTap: () => _original(f),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 11,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(AppIcons.filePdf, size: 18, color: p.leafInk),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    f.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AscentTextStyles.body.copyWith(
+                                      color: p.ink,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Saved offline · tap to open',
+                                    style: AscentTextStyles.meta.copyWith(
+                                      color: p.soft,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: Icon(
+                                AppIcons.deleteOutline,
+                                size: 17,
+                                color: p.soft,
+                              ),
+                              tooltip: 'Remove file',
+                              onPressed: () => _removeFile(b, f),
+                            ),
+                            Icon(
+                              AppIcons.chevronRight,
+                              size: 18,
+                              color: p.soft,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+              ],
+            ),
+          ),
+          back: WalletPassQrBack(
+            title: r.number != null ? '${r.number!} · ${r.title}' : r.title,
+            subtitle: [
+              if ((r.fromPlace ?? '').isNotEmpty &&
+                  (r.toPlace ?? '').isNotEmpty)
+                '${r.fromPlace} → ${r.toPlace}'
+              else
+                b.kind.label,
+              count,
+            ].join(' · '),
+            qrPayload: [
+              b.kind.label.toUpperCase(),
+              if (r.number != null) r.number!,
+              r.title,
+              if ((r.fromPlace ?? '').isNotEmpty &&
+                  (r.toPlace ?? '').isNotEmpty)
+                '${r.fromPlace}->${r.toPlace}',
+              if (r.ref != null) 'REF:${r.ref}',
+              if (coaches.length == 1) 'COACH:${coaches.single}',
+              if (seats.isNotEmpty)
+                'SEAT:${seats.map((s) => BookingView.seatOf(s).label ?? '').where((s) => s.isNotEmpty).join(",")}',
+            ].join(' | '),
+            refLabel: rail ? 'PNR' : 'Ref',
+            refValue: r.ref,
+            onCopyRef: r.ref == null
+                ? null
+                : () => _copy(r.ref!, rail ? 'PNR' : 'Booking number'),
+            onShareSafe: () => showShareMenu(
+              context,
+              bookingShareText(b, (id) => trip?.nameOf(id) ?? 'Someone'),
+              title: 'Share booking',
+            ),
+            onFlipBack: () => setState(() => _showQrBack = false),
+            metaChips: [
+              if (coaches.length == 1) ('Coach', coaches.single),
+              if (seats.isNotEmpty)
+                (
+                  'Seats',
+                  seats
+                      .map((s) => BookingView.seatOf(s).label ?? '')
+                      .where((s) => s.isNotEmpty)
+                      .join(', '),
+                ),
+              if (r.ref != null)
+                (
+                  rail ? 'PNR' : 'Ref',
+                  rail && r.ref!.length == 10
+                      ? '${r.ref!.substring(0, 3)} ${r.ref!.substring(3, 6)} ${r.ref!.substring(6)}'
+                      : r.ref!,
+                ),
             ],
           ),
         ),
