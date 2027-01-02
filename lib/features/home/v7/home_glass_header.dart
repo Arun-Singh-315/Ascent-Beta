@@ -38,6 +38,7 @@ import '../../money/money_review.dart' show MoneyReviewScreen;
 import '../../money/money_sort_screen.dart' show MoneySortScreen;
 import '../../money/money_verify_screen.dart';
 import '../../../core/travel/trip_checklist_engine.dart';
+import '../../medicine/medicine_today.dart' show dueDoses;
 import '../model/home_day_provider.dart';
 import 'home_header_chrome.dart';
 import 'home_header_continue.dart';
@@ -47,6 +48,7 @@ import 'home_header_sections.dart';
 import 'home_header_stats.dart';
 import 'home_header_trip.dart';
 import 'home_header_v7.dart';
+import 'home_momentum_hero.dart';
 import 'home_occasion_banner.dart';
 
 /// Home Header v11 — Compact Parallel Live Updates & Attention Glass Header.
@@ -667,6 +669,60 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
         ? (ref.watch(todaySpendingStreamProvider).value ?? 0.0)
         : 0.0;
 
+    // Home v12: Live Tri-Metric Momentum Ring + Dynamic Context Capsule.
+    final careMoments = <String, List<MedicineLog>>{};
+    for (final l in activeLogs) {
+      (careMoments[l.timeSlot] ??= []).add(l);
+    }
+    final careDone = careMoments.values
+        .where((g) => g.every((d) => d.isTaken))
+        .length;
+    final careTotal = careMoments.length;
+    final dueNowCount = hasCare ? dueDoses(activeLogs, now).length : 0;
+    final openTasks = nonDose
+        .where((a) => a.status != TodayActivityStatus.done)
+        .toList();
+
+    final (
+      String ctxEyebrow,
+      String ctxTitle,
+      String ctxSubtitle,
+      Color ctxAccent,
+      VoidCallback ctxOnTap,
+    ) = liveSession.session != null && liveSession.running
+        ? (
+            'LIVE FOCUS',
+            'Focus session running',
+            'Tap to return to timer',
+            CalmBluePalette.glassStatusLive,
+            () => context.open('/focus'),
+          )
+        : dueNowCount > 0
+        ? (
+            'DUE NOW · CARE',
+            dueNowCount == 1 ? '1 medicine due' : '$dueNowCount medicines due',
+            'Tap to review & log',
+            CalmBluePalette.glassStatusUrgent,
+            () => context.open('/medicine'),
+          )
+        : openTasks.isNotEmpty
+        ? (
+            'NEXT UP · PLAN',
+            openTasks.first.title,
+            openTasks.length == 1
+                ? '1 task left today'
+                : '${openTasks.length} tasks left today',
+            CalmBluePalette.glassStatusReady,
+            () => context.open('/your-plans'),
+          )
+        : (
+            'TODAY',
+            'Clear runway ahead',
+            'Tap to plan your day & meals',
+            CalmBluePalette.glassStatusPending,
+            () => context.open('/your-plans'),
+          );
+
     return Container(
       key: const ValueKey('home_now_panel'),
       decoration: BoxDecoration(
@@ -687,6 +743,7 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                     painter: ChromaticGlassPainter(
                       t: _aurora.value,
                       dark: appDark,
+                      period: dayPeriodAt(now),
                     ),
                   ),
                 ),
@@ -738,6 +795,22 @@ class _HomeGlassHeaderState extends ConsumerState<HomeGlassHeader>
                         height: 1.12,
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  HomeMomentumHero(
+                    planDone: thingsDone,
+                    planTotal: nonDose.length,
+                    waterMl: waterMl,
+                    waterGoalMl: waterGoal,
+                    careDone: careDone,
+                    careTotal: careTotal,
+                    showCare: hasCare,
+                    contextEyebrow: ctxEyebrow,
+                    contextTitle: ctxTitle,
+                    contextSubtitle: ctxSubtitle,
+                    contextAccent: ctxAccent,
+                    onTapContext: ctxOnTap,
+                    onTapRing: () => context.open('/your-plans'),
                   ),
                   if (occasionVisible) ...[
                     const SizedBox(height: 10),
