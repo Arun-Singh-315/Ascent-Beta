@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +23,7 @@ import '../sheets/meal_editor_sheet.dart';
 import 'charts/energy_curve_ribbon.dart';
 import 'charts/fuel_anchor_strip.dart';
 import 'charts/time_mix_ring.dart';
+import 'evening_shutdown_strip.dart';
 import 'timeline_block_card.dart';
 
 class _TimelineEntry {
@@ -59,6 +60,110 @@ class DayLensView extends ConsumerStatefulWidget {
 class _DayLensViewState extends ConsumerState<DayLensView> {
   bool _insightsOpen = false;
   bool _carryOpen = false;
+  bool _shutdownDismissed = false;
+
+  Future<void> _autoBalanceDay() async {
+    final snap = widget.snapshot;
+    final now = widget.now;
+    final isToday =
+        snap.day.year == now.year &&
+        snap.day.month == now.month &&
+        snap.day.day == now.day;
+    final pending = [
+      for (final task in snap.carryOver)
+        (
+          id: task.id,
+          title: task.title,
+          minutes: (task.estimatedMinutes ?? 0) > 0
+              ? task.estimatedMinutes!
+              : 30,
+        ),
+    ];
+    if (pending.isEmpty) {
+      AscentSnackBar.show(
+        context,
+        message: 'Everything on this day is already placed.',
+      );
+      return;
+    }
+    final plan = computeAutoBalancePlan(
+      day: snap.day,
+      existingBlocks: snap.schedule.busyBlocks,
+      pendingTasks: pending,
+      meals: snap.meals,
+      prefs: snap.prefs,
+      earliestMinute: isToday ? (now.hour * 60 + now.minute + 10) : 0,
+    );
+    if (plan.isEmpty) {
+      AscentSnackBar.show(
+        context,
+        message: 'No open slot left today — try tomorrow.',
+      );
+      return;
+    }
+    final db = ref.read(databaseProvider);
+    final prevDates = <int, DateTime?>{};
+    for (final entry in plan.entries) {
+      final row = await (db.select(
+        db.taskTable,
+      )..where((t) => t.id.equals(entry.key))).getSingleOrNull();
+      if (row == null) continue;
+      prevDates[entry.key] = row.plannedDate;
+      await (db.update(db.taskTable)..where((t) => t.id.equals(entry.key)))
+          .write(TaskTableCompanion(plannedDate: Value(entry.value)));
+    }
+    AscentHaptics.lightImpact();
+    if (!mounted) return;
+    AscentSnackBar.undo(
+      context,
+      message:
+          'Balanced ${prevDates.length} block${prevDates.length == 1 ? '' : 's'} into free slots',
+      onUndo: () async {
+        for (final entry in prevDates.entries) {
+          await (db.update(db.taskTable)..where((t) => t.id.equals(entry.key)))
+              .write(TaskTableCompanion(plannedDate: Value(entry.value)));
+        }
+      },
+    );
+  }
+
+  Future<void> _moveOpenToTomorrow(List<BusyBlock> openBlocks) async {
+    final db = ref.read(databaseProvider);
+    final prevDates = <int, DateTime?>{};
+    for (final b in openBlocks) {
+      final id = b.taskId;
+      if (id == null) continue;
+      final row = await (db.select(
+        db.taskTable,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (row == null) continue;
+      prevDates[id] = row.plannedDate;
+      final pd = row.plannedDate ?? b.start;
+      final nextAt = DateTime(
+        pd.year,
+        pd.month,
+        pd.day + 1,
+        pd.hour,
+        pd.minute,
+      );
+      await (db.update(db.taskTable)..where((t) => t.id.equals(id))).write(
+        TaskTableCompanion(plannedDate: Value(nextAt)),
+      );
+    }
+    setState(() => _shutdownDismissed = true);
+    if (!mounted || prevDates.isEmpty) return;
+    AscentSnackBar.undo(
+      context,
+      message:
+          'Moved ${prevDates.length} item${prevDates.length == 1 ? '' : 's'} to tomorrow',
+      onUndo: () async {
+        for (final entry in prevDates.entries) {
+          await (db.update(db.taskTable)..where((t) => t.id.equals(entry.key)))
+              .write(TaskTableCompanion(plannedDate: Value(entry.value)));
+        }
+      },
+    );
+  }
 
   Future<void> _completeTask(int taskId) async {
     final dao = ref.read(taskDaoProvider);
@@ -420,6 +525,14 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
               if (snap.carryOver.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 _GlancePill(
+                  key: const ValueKey('planner_auto_balance_btn'),
+                  icon: AppIcons.autoAwesome,
+                  label: 'Balance',
+                  tint: t.action,
+                  onTap: _autoBalanceDay,
+                ),
+                const SizedBox(width: 8),
+                _GlancePill(
                   icon: AppIcons.history,
                   label: '${snap.carryOver.length} open',
                   tint: t.warning,
@@ -432,6 +545,53 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
               ],
             ],
           ),
+        ),
+
+        // Serene Evening Shutdown Ritual strip (after 7 pm, today only, if open items remain).
+        Builder(
+          builder: (_) {
+            final isToday =
+                snap.day.year == widget.now.year &&
+                snap.day.month == widget.now.month &&
+                snap.day.day == widget.now.day;
+            final openToday = snap.schedule.busyBlocks
+                .where((b) => b.kind == BusyKind.task && b.taskId != null)
+                .toList();
+            if (!isToday ||
+                _shutdownDismissed ||
+                widget.now.hour < 19 ||
+                openToday.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            return FutureBuilder<int>(
+              future: () async {
+                final db = ref.read(databaseProvider);
+                final dayStart = DateTime(
+                  snap.day.year,
+                  snap.day.month,
+                  snap.day.day,
+                );
+                final dayEnd = dayStart.add(const Duration(days: 1));
+                final doneRows =
+                    await (db.select(db.taskTable)..where(
+                          (tb) =>
+                              tb.isArchived.equals(false) &
+                              tb.actualCompletedDate.isBiggerOrEqualValue(
+                                dayStart,
+                              ) &
+                              tb.actualCompletedDate.isSmallerThanValue(dayEnd),
+                        ))
+                        .get();
+                return doneRows.length;
+              }(),
+              builder: (_, snapDone) => EveningShutdownStrip(
+                completedToday: snapDone.data ?? 0,
+                openCount: openToday.length,
+                onMoveToTomorrow: () => _moveOpenToTomorrow(openToday),
+                onDismiss: () => setState(() => _shutdownDismissed = true),
+              ),
+            );
+          },
         ),
 
         // On-demand rich Analytics drawer (Ring + Energy Curve w/ Now dot + Fuel strip)
