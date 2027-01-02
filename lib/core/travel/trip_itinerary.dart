@@ -327,6 +327,13 @@ class TripItinerary {
   /// and multi-city Active → Done/Locked snapshots).
   final List<TripCityChapter> cityChapters;
 
+  /// True when launched as a local roaming / quick outing (no arrive, stay,
+  /// or depart tickets expected).
+  bool get isQuickOuting =>
+      skippedSteps.contains('arrive') &&
+      skippedSteps.contains('stay') &&
+      skippedSteps.contains('depart');
+
   /// Trip spending display currency (e.g. `INR`, `USD`, `AED`, `THB`, `EUR`).
   final String currencyCode;
 

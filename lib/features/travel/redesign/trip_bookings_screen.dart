@@ -7,21 +7,91 @@ import '../../../app/theme/ascent_tokens.dart';
 import '../../../app/theme/surface_tokens.dart';
 import '../../../app/theme/text_styles.dart';
 import '../../../app/theme/travel_palette.dart';
+import '../../../core/services/haptics.dart';
 import '../../../core/travel/booking_providers.dart';
 import '../../../core/travel/booking_service.dart';
+import '../../../core/travel/ticket_parser.dart';
 import '../../../core/travel/travel_providers.dart';
+import '../../../core/travel/travel_slot_truth.dart';
 import '../../../core/travel/trip_checklist_engine.dart';
 import '../../../core/travel/trip_itinerary.dart';
 import '../../../shared/icons/app_icons.dart';
+import '../../../shared/widgets/ascent_action_menu.dart';
 import '../../../shared/widgets/ascent_button.dart';
-import '../../../shared/widgets/ascent_dialog.dart';
+import '../booking/add_booking_screen.dart';
+import '../v3/metro_ticket_scan_screen.dart';
 import 'travel_chrome.dart';
 
-/// Pure Apple-white Bookings & PDFs screen (`/travel/bookings?id=`):
-/// Connected vertical route timeline (`Arrive → Stay → Depart`) + readiness bar.
+/// Streamlined Bookings & PDFs screen (`/travel/bookings?id=`):
+/// - Uses shared [isStaySorted] & [bookingNeedsPdf] truth so it always agrees
+///   with Home, Cockpit, and Checklists.
+/// - Tapping an empty slot opens [AddBookingScreen] directly (never bounces
+///   back through the 4-chapter setup wizard).
+/// - One clean `+ Add booking` sheet replaces redundant duplicate cards.
 class TripBookingsScreen extends ConsumerWidget {
   const TripBookingsScreen({super.key, required this.tripId});
   final String tripId;
+
+  Future<void> _openAddDirect(
+    BuildContext context,
+    WidgetRef ref, {
+    BookingKind? kind,
+    bool startManual = false,
+  }) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AddBookingScreen(
+          tripId: tripId,
+          kind: kind,
+          startManual: startManual,
+        ),
+      ),
+    );
+    ref.invalidate(tripBookingsProvider(tripId));
+  }
+
+  Future<void> _openAddMenu(BuildContext context, WidgetRef ref) async {
+    final choice = await showAscentActionMenu<String>(
+      context: context,
+      title: 'Add booking',
+      actions: const [
+        AscentAction('pdf', 'Upload PDF, photo or SMS', AppIcons.filePdf),
+        AscentAction('manual', 'Enter manually', AppIcons.edit),
+        AscentAction('metro', 'Scan metro QR', AppIcons.directionsSubway),
+        AscentAction('cab', 'Scan cab receipt', AppIcons.taxi),
+        AscentAction('apps', 'Open booking app', AppIcons.arrowOutward),
+      ],
+    );
+    if (!context.mounted || choice == null) return;
+    switch (choice) {
+      case 'pdf':
+        await _openAddDirect(context, ref);
+      case 'manual':
+        await _openAddDirect(context, ref, startManual: true);
+      case 'metro':
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => MetroTicketScanScreen(
+              tripId: tripId,
+              initialKind: TripTransitKind.metro,
+            ),
+          ),
+        );
+        ref.invalidate(tripBookingsProvider(tripId));
+      case 'cab':
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => MetroTicketScanScreen(
+              tripId: tripId,
+              initialKind: TripTransitKind.cab,
+            ),
+          ),
+        );
+        ref.invalidate(tripBookingsProvider(tripId));
+      case 'apps':
+        context.open('/travel/scan?id=$tripId');
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,18 +105,16 @@ class TripBookingsScreen extends ConsumerWidget {
         ? it.stops.first
         : (trip?.trip.name ?? 'trip');
     final fmt = DateFormat('d MMM · h:mm a');
-    final isOneDay =
-        trip?.trip.startDay != null &&
-        trip?.trip.endDay != null &&
-        trip!.trip.startDay!.year == trip.trip.endDay!.year &&
-        trip.trip.startDay!.month == trip.trip.endDay!.month &&
-        trip.trip.startDay!.day == trip.trip.endDay!.day;
-    final activeChapter = it.activeCityChapter;
-    final stayNotNeeded =
-        it.skippedStays.contains('own') ||
-        (activeChapter != null && !activeChapter.needsStay) ||
-        (isOneDay && split.stays.isEmpty);
-    final stayDone = split.stays.isNotEmpty || stayNotNeeded;
+    final isOneDay = isSameCalendarDayTrip(
+      trip?.trip.startDay,
+      trip?.trip.endDay,
+    );
+    final stayDone = isStaySorted(
+      it: it,
+      stays: split.stays,
+      isOneDay: isOneDay,
+    );
+    final stayNotNeeded = split.stays.isEmpty && stayDone;
     final sorted =
         (split.arrive != null ? 1 : 0) +
         (stayDone ? 1 : 0) +
@@ -54,9 +122,11 @@ class TripBookingsScreen extends ConsumerWidget {
 
     String legMeta(BookingView b) {
       final hasPdf = b.files.isNotEmpty;
+      final needsPdf = bookingNeedsPdf(b);
       return [
         fmt.format(b.row.startAt),
-        if (hasPdf) 'PDF saved offline' else 'No PDF attached',
+        if ((b.row.ref ?? '').trim().isNotEmpty) 'Ref ${b.row.ref!.trim()}',
+        if (hasPdf) 'PDF ✓' else if (needsPdf) 'No PDF yet' else 'Saved',
       ].join(' · ');
     }
 
@@ -65,15 +135,16 @@ class TripBookingsScreen extends ConsumerWidget {
       title: 'Bookings & PDFs',
       scrollable: true,
       footer: AscentButton.primary(
-        label: '+ Scan or add booking',
-        onPressed: () => context.open('/travel/scan?id=$tripId'),
+        key: const ValueKey('bookings_add_btn'),
+        label: '+ Add booking',
+        onPressed: () => _openAddMenu(context, ref),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: AppSpace.s6),
 
-          // Journey progress hero strip.
+          // Compact journey progress strip.
           TravelWhiteCard(
             tinted: true,
             padding: const EdgeInsets.all(AppSpace.s14),
@@ -84,7 +155,7 @@ class TripBookingsScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '$sorted of 3 journey slots ready',
+                        '$sorted of 3 journey slots sorted',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AscentTextStyles.label.copyWith(
@@ -112,80 +183,8 @@ class TripBookingsScreen extends ConsumerWidget {
             ),
           ),
 
-          const SizedBox(height: AppSpace.s12),
-
-          // Crystal-clear 2-path action strip (`Already booked` vs `Need to book`).
-          Row(
-            children: [
-              Expanded(
-                child: TravelWhiteCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.s10,
-                    vertical: AppSpace.s10,
-                  ),
-                  onTap: () => context.open('/travel/scan?id=$tripId'),
-                  child: Row(
-                    children: [
-                      Icon(AppIcons.filePdf, size: 17, color: t.action),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Upload / manual',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.label,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpace.s8),
-              Expanded(
-                child: TravelWhiteCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.s10,
-                    vertical: AppSpace.s10,
-                  ),
-                  onTap: () async {
-                    final ok = await AscentDialog.confirm(
-                      context: context,
-                      title: 'Browse booking apps?',
-                      content:
-                          'See trusted apps pre-filled with your trip dates and destination.',
-                      confirmLabel: 'Show apps',
-                    );
-                    if (ok == true && context.mounted) {
-                      context.open('/travel/scan?id=$tripId');
-                    }
-                  },
-                  child: Row(
-                    children: [
-                      Icon(AppIcons.arrowOutward, size: 17, color: t.action),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Need to book?',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AscentTextStyles.meta.copyWith(
-                            color: t.label,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-
           const SizedBox(height: AppSpace.s16),
-          const TravelSectionLabel(label: 'Route timeline'),
+          const TravelSectionLabel(label: 'Journey timeline'),
           const SizedBox(height: AppSpace.s10),
 
           _SlotRailCard(
@@ -194,32 +193,52 @@ class TripBookingsScreen extends ConsumerWidget {
             title: split.arrive?.row.title ?? 'Getting to $city',
             subtitle: split.arrive != null
                 ? legMeta(split.arrive!)
-                : 'Not added yet — tap to upload or scan',
+                : 'Not added yet — tap to add ticket',
             done: split.arrive != null,
             hasPdf: split.arrive?.files.isNotEmpty ?? false,
+            needsPdf: split.arrive != null && bookingNeedsPdf(split.arrive!),
             isLast: false,
             onTap: () => split.arrive != null
                 ? context.open('/travel/booking?id=${split.arrive!.id}')
-                : context.open('/travel/new?id=$tripId&step=arrive'),
+                : _openAddDirect(context, ref),
           ),
           if (split.stays.isEmpty)
             _SlotRailCard(
               label: 'STAY',
               icon: AppIcons.hotel,
               title: stayNotNeeded
-                  ? (isOneDay
-                        ? 'Day trip · No stay needed'
-                        : 'Staying with family / host')
+                  ? stayNotNeededTitle(it: it, isOneDay: isOneDay)
                   : 'Stay in $city',
               subtitle: stayNotNeeded
-                  ? 'No hotel booking required'
-                  : 'Not added yet — tap to add one or more stays',
+                  ? 'No hotel PDF needed'
+                  : 'Tap to add hotel, or mark own stay',
               done: stayDone,
               hasPdf: false,
+              needsPdf: false,
               isLast: false,
-              onTap: () => context.open('/travel/new?id=$tripId&step=stay'),
+              onTap: () => _openAddDirect(
+                context,
+                ref,
+                kind: BookingKind.stay,
+                startManual: true,
+              ),
+              inlineAction: stayNotNeeded
+                  ? null
+                  : TravelQuickChip(
+                      key: const ValueKey('bookings_own_stay_chip'),
+                      label: 'Family / host',
+                      icon: AppIcons.home,
+                      onTap: () async {
+                        final notifier = ref.read(
+                          tripItineraryProvider(tripId).notifier,
+                        );
+                        await notifier.toggleStaySkip('own');
+                        await notifier.setStepSkipped('stay', skipped: true);
+                        AscentHaptics.selectionClick();
+                      },
+                    ),
             )
-          else
+          else ...[
             for (final (idx, stay) in split.stays.indexed)
               _SlotRailCard(
                 label: split.stays.length > 1 ? 'STAY ${idx + 1}' : 'STAY',
@@ -228,9 +247,27 @@ class TripBookingsScreen extends ConsumerWidget {
                 subtitle: legMeta(stay),
                 done: true,
                 hasPdf: stay.files.isNotEmpty,
+                needsPdf: bookingNeedsPdf(stay),
                 isLast: false,
                 onTap: () => context.open('/travel/booking?id=${stay.id}'),
               ),
+            Padding(
+              padding: const EdgeInsets.only(left: 34, bottom: AppSpace.s10),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TravelQuickChip(
+                  label: '+ Add another stay',
+                  icon: AppIcons.hotel,
+                  onTap: () => _openAddDirect(
+                    context,
+                    ref,
+                    kind: BookingKind.stay,
+                    startManual: true,
+                  ),
+                ),
+              ),
+            ),
+          ],
           _SlotRailCard(
             label: it.onwardCity.trim().isNotEmpty ? 'ONWARD' : 'DEPART',
             icon: AppIcons.flight,
@@ -241,13 +278,14 @@ class TripBookingsScreen extends ConsumerWidget {
                     : 'Leaving $city'),
             subtitle: split.depart != null
                 ? legMeta(split.depart!)
-                : 'Not added yet — tap to upload or scan',
+                : 'Not added yet — tap to add return',
             done: split.depart != null,
             hasPdf: split.depart?.files.isNotEmpty ?? false,
+            needsPdf: split.depart != null && bookingNeedsPdf(split.depart!),
             isLast: true,
             onTap: () => split.depart != null
                 ? context.open('/travel/booking?id=${split.depart!.id}')
-                : context.open('/travel/new?id=$tripId&step=depart'),
+                : _openAddDirect(context, ref),
           ),
 
           if (split.extras.isNotEmpty) ...[
@@ -287,8 +325,10 @@ class _SlotRailCard extends StatelessWidget {
     required this.subtitle,
     required this.done,
     required this.hasPdf,
+    required this.needsPdf,
     required this.isLast,
     required this.onTap,
+    this.inlineAction,
   });
 
   final String label;
@@ -297,8 +337,10 @@ class _SlotRailCard extends StatelessWidget {
   final String subtitle;
   final bool done;
   final bool hasPdf;
+  final bool needsPdf;
   final bool isLast;
   final VoidCallback onTap;
+  final Widget? inlineAction;
 
   @override
   Widget build(BuildContext context) {
@@ -343,70 +385,89 @@ class _SlotRailCard extends StatelessWidget {
               padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpace.s10),
               child: TravelWhiteCard(
                 padding: const EdgeInsets.all(AppSpace.s14),
-                borderColor: done ? t.success.withValues(alpha: 0.4) : null,
+                borderColor: done
+                    ? (needsPdf
+                          ? t.warning.withValues(alpha: 0.45)
+                          : t.success.withValues(alpha: 0.4))
+                    : null,
                 onTap: onTap,
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: done
-                            ? t.success.withValues(alpha: 0.12)
-                            : t.actionTint,
-                        borderRadius: AppGeometry.roundedr12,
-                      ),
-                      child: Icon(
-                        done ? AppIcons.checkCircle : icon,
-                        color: done ? t.success : t.action,
-                        size: 20,
-                      ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: done
+                                ? t.success.withValues(alpha: 0.12)
+                                : t.actionTint,
+                            borderRadius: AppGeometry.roundedr12,
+                          ),
+                          child: Icon(
+                            done ? AppIcons.checkCircle : icon,
+                            color: done ? t.success : t.action,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.s12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                label,
+                                style: AscentTextStyles.eyebrow.copyWith(
+                                  color: done ? t.success : t.action,
+                                  letterSpacing: 0.9,
+                                ),
+                              ),
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.label.copyWith(
+                                  color: t.label,
+                                ),
+                              ),
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AscentTextStyles.meta.copyWith(
+                                  color: t.labelSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (done) ...[
+                          const SizedBox(width: AppSpace.s6),
+                          TravelTag(
+                            label: hasPdf
+                                ? 'PDF'
+                                : needsPdf
+                                ? 'No PDF'
+                                : 'Saved',
+                            tone: hasPdf
+                                ? TravelTagTone.success
+                                : needsPdf
+                                ? TravelTagTone.warning
+                                : TravelTagTone.neutral,
+                          ),
+                        ] else
+                          Icon(
+                            AppIcons.chevronRight,
+                            color: t.labelTertiary,
+                            size: 20,
+                          ),
+                      ],
                     ),
-                    const SizedBox(width: AppSpace.s12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            label,
-                            style: AscentTextStyles.eyebrow.copyWith(
-                              color: done ? t.success : t.action,
-                              letterSpacing: 0.9,
-                            ),
-                          ),
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AscentTextStyles.label.copyWith(
-                              color: t.label,
-                            ),
-                          ),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AscentTextStyles.meta.copyWith(
-                              color: t.labelSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (done) ...[
-                      const SizedBox(width: AppSpace.s6),
-                      TravelTag(
-                        label: hasPdf ? 'PDF' : 'Saved',
-                        tone: hasPdf
-                            ? TravelTagTone.success
-                            : TravelTagTone.neutral,
-                      ),
-                    ] else
-                      Icon(
-                        AppIcons.chevronRight,
-                        color: t.labelTertiary,
-                        size: 20,
-                      ),
+                    if (inlineAction != null) ...[
+                      const SizedBox(height: AppSpace.s8),
+                      inlineAction!,
+                    ],
                   ],
                 ),
               ),
