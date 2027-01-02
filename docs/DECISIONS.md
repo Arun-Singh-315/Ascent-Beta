@@ -6,6 +6,11 @@ Details of each call live in [`PRODUCT.md`](PRODUCT.md) or [`DESIGN_SYSTEM.md`](
 
 ## January 2027
 
+- **2 Jan 2027 (Travel v5) — Live-First Hub, Urgency Quick Bar & 1-Tap Quick Outing / Local Roaming.**
+  - Added [`showQuickOutingSheet`](lib/features/travel/redesign/quick_outing_sheet.dart) for local city roaming / few-hour outings (no flight/hotel wizard; starts **Live** immediately for stops, fares & bills).
+  - Upgraded [`TravelHubScreen`](lib/features/travel/redesign/travel_hub_screen.dart) to sort `LIVE NOW` trips strictly first, show live status KPI & distinct icon badges (`myLocation` live / `taxi` quick outing), and add a 1-tap `Quick outing` top button.
+  - Added a 4-tile **Urgency Quick Bar** (`Ticket · Spend · Plan/Stops · IDs`) directly below the Harbor Navy hero in [`TripCockpitScreen`](lib/features/travel/redesign/trip_cockpit_screen.dart) and auto-labels roaming trips as `Local outing · Live`.
+
 - **2 Jan 2027 (Real-World Stress Audit Fixes — PR A, B, C) — Zero Data Loss, Travel Chaos Controls & Unified Plan ↔ Travel Brain.**
   - **PR A (#243):** Dirty `PopScope` guards on `AddBookingScreen` (edit mode included), `BlockInspectorSheet`, `MealEditorSheet`, and `ShapeDaySheet`; local `SharedPreferences` autosave & restore on `TripSetupFlowScreen`; per-lens dock draft persistence + `Undo` on meal overwrites; persistent Evening Shutdown dismissal per `dateKey`; editable meal duration (`15m–90m`) & explicit `Count fluid toward Water` switch with surfaced Nourish errors.
   - **PR B (#244):** Quick Live Adjust bar on `BookingScreen` (`+30m delay`, `Cancel leg / Restore` with Undo, `IDs`); honest `PASS SUMMARY QR` label + prominent `Open Ticket PDF` CTA; trip-overlap warnings & quick `Switch trip` menu; 1-tap `IDs` quick button; smart T-6h `Leave by HH:mm` guidance; `Resume setup` badge on draft trips.
