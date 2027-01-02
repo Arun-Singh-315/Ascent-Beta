@@ -18,6 +18,7 @@ import '../../../core/services/haptics.dart';
 import '../../../shared/icons/app_icons.dart';
 import '../../../shared/widgets/ascent_button.dart';
 import '../../../shared/widgets/ascent_snack_bar.dart';
+import '../sheets/block_inspector_sheet.dart';
 import '../sheets/meal_editor_sheet.dart';
 import 'charts/energy_curve_ribbon.dart';
 import 'charts/fuel_anchor_strip.dart';
@@ -30,21 +31,24 @@ class _TimelineEntry {
   final Widget widget;
 }
 
-/// Complete **Day** lens inside the Unified Planning Hub:
-/// - Collapsible Time-Mix Donut Ring + Circadian Energy Curve
-/// - Fuel & Hydration anchor strip (synced with Nourish & Water)
-/// - Yesterday's Carry-Over tray (1-tap energy-smart slotting)
-/// - Proportional timeline grouped by Morning / Afternoon / Evening
-///   with locked Care doses, energy/overlap warnings, free-gap slots, and live Now line!
+/// Execution-first **Day** lens:
+/// - Compact 1-row Glance Bar (`Insights ▾` · `💧 Water` · `↻ Carry-over`) so
+///   **your real day timeline starts immediately above the fold!**
+/// - Tap `Insights` to expand `TimeMixRing`, `EnergyCurveRibbon` (with live
+///   `Now` dot & axis labels), and `FuelAnchorStrip`.
+/// - Tap **any** task block to open the full `BlockInspectorSheet` (edit title,
+///   duration slider, `-15/+15/+30m`, Tomorrow, Start Focus, Delete w/ Undo!).
 class DayLensView extends ConsumerStatefulWidget {
   const DayLensView({
     super.key,
     required this.snapshot,
+    required this.now,
     required this.onJumpMeals,
     required this.onSlotAtMinute,
   });
 
   final DayPlannerSnapshot snapshot;
+  final DateTime now;
   final VoidCallback onJumpMeals;
   final ValueChanged<int> onSlotAtMinute;
 
@@ -53,7 +57,8 @@ class DayLensView extends ConsumerStatefulWidget {
 }
 
 class _DayLensViewState extends ConsumerState<DayLensView> {
-  bool _balanceExpanded = true;
+  bool _insightsOpen = false;
+  bool _carryOpen = false;
 
   Future<void> _completeTask(int taskId) async {
     final dao = ref.read(taskDaoProvider);
@@ -109,7 +114,7 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
   Future<void> _bringCarryOver(Task task) async {
     final snap = widget.snapshot;
     final dur = (task.estimatedMinutes ?? 0) > 0 ? task.estimatedMinutes! : 30;
-    final now = DateTime.now();
+    final now = widget.now;
     final isToday =
         snap.day.year == now.year &&
         snap.day.month == now.month &&
@@ -129,7 +134,7 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
   List<Widget> _buildTimelineWidgets() {
     final snap = widget.snapshot;
     final t = context.tokens;
-    final now = DateTime.now();
+    final now = widget.now;
     final isToday =
         snap.day.year == now.year &&
         snap.day.month == now.month &&
@@ -140,7 +145,6 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
     final entries = <_TimelineEntry>[];
     final busyBlocks = snap.schedule.busyBlocks;
 
-    // 1. Tasks, Care doses, and Reminders from live schedule.
     for (final b in busyBlocks) {
       final startMin = b.start.hour * 60 + b.start.minute;
       final dur = b.minutes;
@@ -216,7 +220,14 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
             warningActionLabel: warnLabel,
             onWarningAction: warnAction,
             onTap: b.taskId != null
-                ? () => context.push('/things?focus=${b.taskId}')
+                ? () => showBlockInspectorSheet(
+                    context,
+                    taskId: b.taskId!,
+                    initialTitle: b.title,
+                    initialStart: b.start,
+                    initialMinutes: dur,
+                    isFocusBlock: isFocus,
+                  )
                 : b.kind == BusyKind.care
                 ? () => context.push('/medicine')
                 : () => context.push('/reminders'),
@@ -231,7 +242,6 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
       );
     }
 
-    // 2. Planned Meal anchors inline on the timeline!
     for (final m in snap.meals) {
       if (!m.enabled || !m.isPlanned) continue;
       entries.add(
@@ -251,10 +261,9 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
       );
     }
 
-    // 3. Free breathing-room slots (`>= 30m`) from the DayHorizon slices!
+    // Show free gaps `>= 45m` so the timeline stays scannable and calm.
     for (final sl in snap.balance.horizonSlices) {
-      if (sl.category == HorizonCategory.free && sl.minutes >= 30) {
-        // Keep compact: show at most the key free gaps inside waking hours.
+      if (sl.category == HorizonCategory.free && sl.minutes >= 45) {
         entries.add(
           _TimelineEntry(
             sortMinute: sl.startMinute,
@@ -268,7 +277,6 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
       }
     }
 
-    // 4. Live Now line.
     if (isToday &&
         nowMin >= snap.prefs.wakeMinute &&
         nowMin <= snap.prefs.sleepMinute) {
@@ -282,7 +290,6 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
 
     entries.sort((a, b) => a.sortMinute.compareTo(b.sortMinute));
 
-    // Group cleanly under Morning / Afternoon / Evening headings.
     final widgets = <Widget>[];
     String? lastPeriod;
     String periodOf(int m) => m < 12 * 60
@@ -297,7 +304,7 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
         lastPeriod = p;
         widgets.add(
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
             child: Text(
               p,
               style: AscentTextStyles.eyebrow.copyWith(
@@ -319,139 +326,122 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final snap = widget.snapshot;
     final dateKey = plannerDateKey(snap.day);
+    final nowMin = widget.now.hour * 60 + widget.now.minute;
+    final waterL = (snap.waterMl / 1000).toStringAsFixed(1);
+    final goalL = (snap.waterGoalMl / 1000).toStringAsFixed(1);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Collapsible Day Balance Card: TimeMixRing + EnergyCurveRibbon!
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: t.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: dark ? t.separator : CalmBluePalette.homeCardEdge,
-            ),
-            boxShadow: dark
-                ? null
-                : [
-                    BoxShadow(
-                      color: CalmBluePalette.cardShadow.withValues(alpha: 0.08),
-                      blurRadius: 12,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        // Compact 1-row Glance Bar so the real timeline starts ABOVE the fold!
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
             children: [
-              InkWell(
-                borderRadius: BorderRadius.circular(10),
+              _GlancePill(
+                key: const ValueKey('planner_toggle_insights'),
+                icon: AppIcons.pieChartOutline,
+                label: 'Insights',
+                active: _insightsOpen,
+                trailingIcon: _insightsOpen
+                    ? AppIcons.keyboardArrowUp
+                    : AppIcons.keyboardArrowDown,
                 onTap: () {
                   AscentHaptics.selectionClick();
-                  setState(() => _balanceExpanded = !_balanceExpanded);
+                  setState(() => _insightsOpen = !_insightsOpen);
                 },
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'TIME BALANCE & ENERGY',
-                        style: AscentTextStyles.eyebrow.copyWith(
-                          color: t.labelTertiary,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      _balanceExpanded
-                          ? AppIcons.keyboardArrowUp
-                          : AppIcons.keyboardArrowDown,
-                      size: 18,
-                      color: t.labelSecondary,
-                    ),
-                  ],
-                ),
               ),
-              const SizedBox(height: 10),
-              TimeMixRing(
-                balance: snap.balance,
-                size: _balanceExpanded ? 92 : 68,
-                expanded: _balanceExpanded,
+              const SizedBox(width: 8),
+              _GlancePill(
+                icon: AppIcons.waterDrop,
+                label: '$waterL/$goalL L',
+                tint: t.water,
+                onTap: () => context.push('/hydration'),
               ),
-              if (_balanceExpanded) ...[
-                const SizedBox(height: 14),
-                Divider(height: 1, color: t.separator),
-                const SizedBox(height: 12),
-                EnergyCurveRibbon(
-                  peak: snap.prefs.energyPeak,
-                  wakeMinute: snap.prefs.wakeMinute,
-                  sleepMinute: snap.prefs.sleepMinute,
+              if (snap.carryOver.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                _GlancePill(
+                  icon: AppIcons.history,
+                  label: '${snap.carryOver.length} open',
+                  tint: t.warning,
+                  active: _carryOpen,
+                  onTap: () {
+                    AscentHaptics.selectionClick();
+                    setState(() => _carryOpen = !_carryOpen);
+                  },
                 ),
               ],
             ],
           ),
         ),
-        const SizedBox(height: 12),
 
-        // Fuel & Hydration Readiness Strip (Nourish + Water)
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: t.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: dark ? t.separator : CalmBluePalette.homeCardEdge,
-            ),
-            boxShadow: dark
-                ? null
-                : [
-                    BoxShadow(
-                      color: CalmBluePalette.cardShadow.withValues(alpha: 0.06),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
+        // On-demand rich Analytics drawer (Ring + Energy Curve w/ Now dot + Fuel strip)
+        AnimatedCrossFade(
+          duration: const Duration(milliseconds: 220),
+          crossFadeState: _insightsOpen
+              ? CrossFadeState.showSecond
+              : CrossFadeState.showFirst,
+          firstChild: const SizedBox.shrink(),
+          secondChild: Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: t.surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: dark ? t.separator : CalmBluePalette.homeCardEdge,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TimeMixRing(balance: snap.balance, size: 88, expanded: true),
+                  const SizedBox(height: 12),
+                  Divider(height: 1, color: t.separator),
+                  const SizedBox(height: 10),
+                  EnergyCurveRibbon(
+                    peak: snap.prefs.energyPeak,
+                    wakeMinute: snap.prefs.wakeMinute,
+                    sleepMinute: snap.prefs.sleepMinute,
+                    nowMinute: nowMin,
+                  ),
+                  const SizedBox(height: 12),
+                  Divider(height: 1, color: t.separator),
+                  const SizedBox(height: 10),
+                  FuelAnchorStrip(
+                    meals: snap.meals,
+                    waterMl: snap.waterMl,
+                    waterGoalMl: snap.waterGoalMl,
+                    onTapMeal: (slot) => showMealEditorSheet(
+                      context,
+                      dateKey: dateKey,
+                      slot: slot,
                     ),
-                  ],
-          ),
-          child: FuelAnchorStrip(
-            meals: snap.meals,
-            waterMl: snap.waterMl,
-            waterGoalMl: snap.waterGoalMl,
-            onTapMeal: (slot) =>
-                showMealEditorSheet(context, dateKey: dateKey, slot: slot),
-            onTapWater: () => context.push('/hydration'),
+                    onTapWater: () => context.push('/hydration'),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
 
-        // Carry-Over from yesterday (only shown when open items exist)
-        if (snap.carryOver.isNotEmpty) ...[
-          const SizedBox(height: 12),
+        // On-demand Carry-Over tray from previous days
+        if (_carryOpen && snap.carryOver.isNotEmpty) ...[
+          const SizedBox(height: 10),
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: t.actionTint.withValues(alpha: dark ? 0.55 : 0.72),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: t.action.withValues(alpha: 0.25)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Icon(AppIcons.history, size: 16, color: t.action),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'OPEN FROM BEFORE (${snap.carryOver.length})',
-                        style: AscentTextStyles.eyebrow.copyWith(
-                          color: t.action,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                for (final task in snap.carryOver.take(3)) ...[
+                for (final task in snap.carryOver.take(4))
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.only(bottom: 4),
                     child: Row(
                       children: [
                         Expanded(
@@ -474,15 +464,83 @@ class _DayLensViewState extends ConsumerState<DayLensView> {
                       ],
                     ),
                   ),
-                ],
               ],
             ),
           ),
         ],
 
-        // Proportional visual timeline
+        // Real visual timeline starts IMMEDIATELY above the fold!
         ..._buildTimelineWidgets(),
       ],
+    );
+  }
+}
+
+class _GlancePill extends StatelessWidget {
+  const _GlancePill({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.tint,
+    this.active = false,
+    this.trailingIcon,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color? tint;
+  final bool active;
+  final IconData? trailingIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final color = tint ?? t.action;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            color: active
+                ? color.withValues(alpha: dark ? 0.24 : 0.14)
+                : t.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: active
+                  ? color.withValues(alpha: 0.55)
+                  : dark
+                  ? t.separator
+                  : CalmBluePalette.homeCardEdge,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: color),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: AscentTextStyles.tabular(AscentTextStyles.caption)
+                    .copyWith(
+                      color: active ? color : t.label,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+              if (trailingIcon != null) ...[
+                const SizedBox(width: 3),
+                Icon(trailingIcon, size: 15, color: t.labelSecondary),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

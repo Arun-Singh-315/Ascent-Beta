@@ -5,20 +5,22 @@ import '../../../../app/theme/text_styles.dart';
 import '../../../../core/planning/energy_curve.dart';
 import '../../../../core/planning/planner_models.dart';
 
-/// Compact smooth Circadian Energy Curve graph showing the user's chosen peak
-/// focus rhythm (`Morning` / `Steady` / `Evening`) across their waking day.
+/// Smooth Circadian Energy Curve graph with real waking-hour axis labels and
+/// an optional live **Now** indicator dot showing where your energy sits right now.
 class EnergyCurveRibbon extends StatelessWidget {
   const EnergyCurveRibbon({
     super.key,
     required this.peak,
     required this.wakeMinute,
     required this.sleepMinute,
+    this.nowMinute,
     this.height = 54,
   });
 
   final EnergyPeak peak;
   final int wakeMinute;
   final int sleepMinute;
+  final int? nowMinute;
   final double height;
 
   @override
@@ -35,6 +37,25 @@ class EnergyCurveRibbon extends StatelessWidget {
       wakeMinute: wakeMinute,
       sleepMinute: sleepMinute,
     );
+    final midMinute = wakeMinute + (sleepMinute - wakeMinute) ~/ 2;
+    final showNow =
+        nowMinute != null &&
+        nowMinute! >= wakeMinute &&
+        nowMinute! <= sleepMinute;
+    final nowFrac = showNow
+        ? ((nowMinute! - wakeMinute) / (sleepMinute - wakeMinute)).clamp(
+            0.0,
+            1.0,
+          )
+        : null;
+    final nowScore = showNow
+        ? energyScoreAt(
+            minuteOfDay: nowMinute!,
+            peak: peak,
+            wakeMinute: wakeMinute,
+            sleepMinute: sleepMinute,
+          )
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -51,11 +72,15 @@ class EnergyCurveRibbon extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
-              'Peak ${window.label}',
-              style: AscentTextStyles.tabular(
-                AscentTextStyles.caption,
-              ).copyWith(color: t.action, fontWeight: FontWeight.w600),
+            Flexible(
+              child: Text(
+                'Peak ${window.label}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AscentTextStyles.tabular(
+                  AscentTextStyles.caption,
+                ).copyWith(color: t.action, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -68,8 +93,36 @@ class EnergyCurveRibbon extends StatelessWidget {
               lineColor: t.action,
               fillColor: t.action.withValues(alpha: 0.12),
               baselineColor: t.separator,
+              nowFrac: nowFrac,
+              nowScore: nowScore,
+              dotStrokeColor: t.surface,
             ),
           ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Text(
+              formatMinuteOfDay(wakeMinute),
+              style: AscentTextStyles.tabular(
+                AscentTextStyles.caption,
+              ).copyWith(color: t.labelTertiary, fontSize: 10),
+            ),
+            const Spacer(),
+            Text(
+              formatMinuteOfDay(midMinute),
+              style: AscentTextStyles.tabular(
+                AscentTextStyles.caption,
+              ).copyWith(color: t.labelTertiary, fontSize: 10),
+            ),
+            const Spacer(),
+            Text(
+              formatMinuteOfDay(sleepMinute),
+              style: AscentTextStyles.tabular(
+                AscentTextStyles.caption,
+              ).copyWith(color: t.labelTertiary, fontSize: 10),
+            ),
+          ],
         ),
       ],
     );
@@ -82,12 +135,18 @@ class _CurvePainter extends CustomPainter {
     required this.lineColor,
     required this.fillColor,
     required this.baselineColor,
+    this.nowFrac,
+    this.nowScore,
+    required this.dotStrokeColor,
   });
 
   final List<double> samples;
   final Color lineColor;
   final Color fillColor;
   final Color baselineColor;
+  final double? nowFrac;
+  final double? nowScore;
+  final Color dotStrokeColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -139,9 +198,25 @@ class _CurvePainter extends CustomPainter {
         ..strokeWidth = 2.2
         ..strokeCap = StrokeCap.round,
     );
+
+    if (nowFrac != null && nowScore != null) {
+      final nx = w * nowFrac!;
+      final ny = h - 6 - (h - 14) * nowScore!.clamp(0.1, 1.0);
+      canvas.drawLine(
+        Offset(nx, ny),
+        Offset(nx, h - 1),
+        Paint()
+          ..color = lineColor.withValues(alpha: 0.35)
+          ..strokeWidth = 1.2,
+      );
+      canvas.drawCircle(Offset(nx, ny), 5.5, Paint()..color = dotStrokeColor);
+      canvas.drawCircle(Offset(nx, ny), 3.6, Paint()..color = lineColor);
+    }
   }
 
   @override
   bool shouldRepaint(_CurvePainter old) =>
-      old.lineColor != lineColor || old.samples != samples;
+      old.lineColor != lineColor ||
+      old.samples != samples ||
+      old.nowFrac != nowFrac;
 }
